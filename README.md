@@ -5,9 +5,13 @@ OptoMech is an open-source simulator for free space optomechanical design.
 You can describe all the optical components in an agent-friendly YAML file, perform 3D ray-tracing and place detectors and monitors to measure relevant quantites such as optical power, beam diameter, divergence and wavefront error. There's also a Python API for configuring benches and running simulations.
 
 Using non-sequential tracing, the engine can keep track of where the beam hits a mount and gets clipped as well as multiple reflections on optical surfaces and forking the ray when it hits a beamsplitter. It includes a field solver for Gaussian sources as well as Jones vector based polarization tracking. You can use it to calculate beam waists, fibre coupling efficiency and intereference effects.
-![The 3D inspector showing the laser path, collection optics and grating of a confocal microscope](examples/showcase/images/confocal_spectrometer_3d.png)
 
-*The [confocal microscope and spectrometer](examples/showcase/confocal_spectrometer.yaml) in the live viewer.
+<p align="center">
+  <img src="examples/showcase/images/confocal_spectrometer_schematic.png" width="49%" alt="Schematic of the excitation and collection paths through the confocal microscope and spectrometer">
+  <img src="examples/showcase/images/confocal_spectrometer_iso.png" width="49%" alt="The same optical paths in 3D with the optics mounted on a breadboard">
+</p>
+
+*The [confocal microscope and spectrometer](examples/showcase/confocal_spectrometer.yaml) in schematic and 3D views.
 The green beam illuminates the sample. The collection arm sends five wavelengths through a pinhole and onto a
 grating.*
 
@@ -119,10 +123,12 @@ millimetres, wavelengths in nanometres and angles in degrees. The height above t
 | Centre a spot and correct defocus together | [Fibre-coupled confocal](examples/fiber_confocal_draft.yaml) |
 | See how laser linewidth affects fringe visibility | [Michelson with finite linewidth](examples/michelson_linewidth.yaml) |
 | Separate emission lines on a camera | [Confocal spectrometer](examples/showcase/confocal_spectrometer.yaml) |
+| Compare image sharpness across wavelengths | [BK7 singlet](examples/sequential/singlet.yaml) |
 
-| Confocal spectrometer | Five simulated emission lines on the camera |
-| --- | --- |
-| ![Optical paths through the microscope and spectrometer](examples/showcase/images/confocal_spectrometer_schematic.png) | ![Five lines spread across the camera with the 637 nm line at the centre](examples/showcase/images/confocal_spectrometer_lines.png) |
+![Simulated point spread function at 588 nm and contrast transfer curves at 486, 588 and 656 nm](examples/showcase/images/singlet_imaging.png)
+
+*The BK7 singlet spreads light from a single point into a spot surrounded by faint rings.
+At the same image plane, the lens preserves much less contrast in fine detail under blue light than under yellow or red light.*
 
 ### Check your results
 
