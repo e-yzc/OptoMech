@@ -1,0 +1,44 @@
+part_number: LMR05S/M
+vendor: Thorlabs
+description: Lens mount with internal and external SM05 threads for 1/2 inch optics, M4 tap
+kind: mount
+mechanical:
+  # vendor: optic diameter Ø1/2"
+  optic_diameter: 12.7
+  # vendor: optical height 0.63" (16.0 mm)
+  axis_height: 16.0
+  # vendor body: outer diameter of the ring
+  width: 17.78
+  # vendor body: overall thickness along the optical axis
+  thickness: 9.652
+  # vendor: max optic thickness 0.21" (5 mm) (thin lenses)
+  max_optic_thickness: 5.0
+  # vendor: clear aperture Ø0.43" (Ø10.9 mm) of the retaining ring
+  clear_aperture: 10.9
+  step:
+    url: https://media.thorlabs.com/globalassets/items/l/lm/lmr/lmr05s_m/18332-e0w.step
+    origin: [0.0, 0.0, 0.0]
+    x: [0, 0, -1]
+    z: [0, 1, 0]
+    audit:
+      checked: 2026-12-15
+      status: agrees
+      sha256: d5f3b104e88f1b085d04e6425288fb647816241d0008877c3100ef66739bd6e9
+      bytes: 1614239
+      record: 897d3f5db3504674
+      measured:
+        axis_height: 16.002
+        width: 17.78
+        thickness: 9.652
+commercial:
+  checked: 2026-12-15
+  url: https://www.thorlabs.com/item/LMR05S_M
+source:
+  checked: 2026-12-15
+  url: https://www.thorlabs.com/fixed-lens-mounts?pn=LMR05S/M
+  note: 'Optic diameter, max optic thickness, clear aperture and optical height from the family page''s specification
+    table ("Ø1/2" Lens Mount with Internal and External SM05 Threads, M4 Tap"). Width, thickness and the part frame
+    read off the vendor STEP body (18332-E0W): the bore axis of the ring, up from the M4 tap, origin at mid thickness.
+    Internal threads on one side, external on the other; one retaining ring included, which the vendor body carries
+    on the front face. The engine models the body as one disc over its whole length, the narrower externally threaded
+    collar included. The M4 tap is 1.02 mm ahead of mid thickness, where the engine puts the post.'

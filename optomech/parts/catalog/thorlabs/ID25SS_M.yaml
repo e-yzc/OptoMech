@@ -1,0 +1,38 @@
+part_number: ID25SS/M
+vendor: Thorlabs
+description: Stainless steel iris diaphragm, 1.4 to 25 mm opening, 43.7 mm housing, on post
+kind: block
+optical:
+  # vendor: aperture range, as a scene's `opening`
+  coating: stainless steel leaves, black-anodized aluminum housing
+  hole_range: [1.4, 25.0]
+mechanical:
+  # vendor: housing O.D. and thickness
+  diameter: 43.7
+  thickness: 6.6
+  step:
+    url: https://media.thorlabs.com/globalassets/items/i/id/id2/id25ss_m/id25ss_m-e0w.step
+    origin: [0, 0, 3.4036]
+    x: [-1, 0, 0]
+    z: [0, 0, -1]
+    audit:
+      checked: 2026-12-17
+      status: agrees
+      sha256: 1c3ce7d4f77856b9aa5ec33b5954adae076dfdc02ff4a0d47aefdf776b0bf082
+      bytes: 3167365
+      record: 7e87260c98b33c00
+      measured:
+        diameter: 43.7
+commercial:
+  checked: 2026-12-15
+  url: https://www.thorlabs.com/item/ID25SS_M
+source:
+  checked: 2026-12-15
+  url: https://www.thorlabs.com/post-mountable-iris-diaphragms?pn=ID25SS/M
+  note: "Aperture range (diameter 1.4 to 25 mm), number of leaves (14) and housing O.D. and thickness (43.7 mm / 6.6 mm)
+    from the family page table 'Item #' of its group; the page gives the O.D. and thickness in inches with the mm in
+    brackets, and the mm are used. Aperture tolerance +/- 0.13 mm (table footnote). The iris ships on a TR75/M post; the
+    record is the iris only (no catalog mount holds a 43.7 mm housing, so a scene places it without a mount). The
+    opening is traced round (no leaf polygon). The STEP datum is read off the vendor body: origin at the centre of the
+    iris face on the side of its leaves, z its normal into the iris, y from the post toward the axis; the body's iris
+    (without its post and lever knob) is 6.58 mm thick."

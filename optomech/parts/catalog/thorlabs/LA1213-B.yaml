@@ -1,0 +1,51 @@
+part_number: LA1213-B
+vendor: Thorlabs
+description: N-BK7 plano-convex lens, 1/2 inch diameter, f = 49.8 mm, AR coated 650-1050 nm
+kind: lens
+optical:
+  wavelength_range_nm: [650, 1050]
+  coating: "B: broadband AR 650-1050 nm"
+  ar_reflectance: 0.005
+  r1: 25.75
+  r2: .inf
+  thickness: 2.59
+  material: N-BK7
+  clear_aperture: 11.43
+mechanical:
+  diameter: 12.7
+  edge_thickness: 1.8
+  step:
+    url: https://media.thorlabs.com/globalassets/items/l/la/la1/la1213-b/4482-e0w.step
+    origin: [0, 0, 0]
+    x: [1, 0, 0]
+    z: [0, 0, -1]
+    audit:
+      checked: 2026-12-16
+      status: agrees
+      sha256: a5806c144b4115708dbf8b47e8436f9c1bf68cc8c596bc2f71504d3e4f1d6679
+      bytes: 19726
+      record: 15dd110d308560fb
+      measured:
+        diameter: 12.7
+        thickness: 2.59
+        edge_thickness: 1.795
+        r1: 25.75
+        r2: .inf
+nominal:
+  wavelength_nm: 587.6
+  efl: 49.8
+  bfl: 48.1
+commercial:
+  checked: 2026-12-15
+  url: https://www.thorlabs.com/item/LA1213-B
+source:
+  checked: 2026-12-15
+  url: https://www.thorlabs.com/n-bk7-plano-convex-lenses-ar-coating-650---1050-nm?pn=LA1213-B
+  note: 'Radius and centre thickness from the vendor''s Zemax catalog entry for the part ("Thorlabs Complete Zemax
+    Catalog", file THORLABS_MAY_2026.ZMF, from https://www.thorlabs.com/en/software-pages/zemax/; read with lens-import,
+    checked with lens-audit); the family page table prints them rounded to 0.1 mm. From the 1/2 inch table of the family
+    page "N-BK7 Plano-Convex Lenses (AR Coating: 650 - 1050 nm)": edge thickness, focal length and back focal length at
+    the design wavelength, 587.6 nm, as printed (to 0.1 mm). Coating 650-1050 nm, vendor "Reflectance over Coating Range
+    (Avg.) @ 0 deg AOI: <0.5%" (ar_reflectance 0.005, the bound, as the existing coated records). Clear aperture: vendor
+    ">90% of Diameter", stored as 0.9 x diameter as the existing records do.
+    STEP url from the item''s Step document.'

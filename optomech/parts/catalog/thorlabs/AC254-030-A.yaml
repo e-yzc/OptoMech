@@ -1,0 +1,52 @@
+part_number: AC254-030-A
+vendor: Thorlabs
+description: Cemented achromatic doublet, 1 inch diameter, f = 30 mm, N-BAF10/N-SF6HT, AR coated 400-700 nm
+kind: lens
+optical:
+  wavelength_range_nm: [400, 700]
+  coating: "A: broadband AR 400-700 nm"
+  ar_reflectance: 0.005
+  radii: [20.89, -16.73, -79.8]
+  thicknesses: [12, 2]
+  materials: [N-BAF10, N-SF6HT]
+  clear_aperture: 22.86
+mechanical:
+  diameter: 25.4
+  edge_thickness: 8.8
+  step:
+    url: https://media.thorlabs.com/globalassets/items/a/ac/ac2/ac254-030-a/20522-e0w.step?v=0116101814
+    origin: [0, 0, 0]
+    x: [1, 0, 0]
+    z: [0, 0, -1]
+    audit:
+      checked: 2026-12-08
+      status: agrees
+      sha256: a66ba71b28923018f7966a18a2ad33b823ddec5a7ce7194f69bc8b42702f14cc
+      bytes: 316945
+      record: 5cda76f0c2d66738
+      measured:
+        diameter: 25.4
+        radii:
+        - 20.89
+        - -16.73
+        - -79.8
+        thicknesses:
+        - 12.0
+        - 2.0
+        edge_thickness: 8.809
+nominal:
+  wavelength_nm: 587.6
+  efl: 30
+  bfl: 22.9
+commercial:
+  checked: 2026-12-08
+  url: https://www.thorlabs.com/item/AC254-030-A
+source:
+  checked: 2026-12-08
+  url: https://www.thorlabs.com/unmounted-achromatic-doublets-ar-coated-400---700-nm?pn=AC254-030-A
+  note: 'Radii, centre thicknesses and glasses from the vendor Zemax file https://media.thorlabs.com/globalassets/items/a/ac/ac2/ac254-030-a/20522-s03.zmx (lens-import, checked with
+    lens-audit); they agree with the family page table (R1, R2, R3, tc1, tc2). Edge thickness (nominal), focal length
+    and back focal length (from R3, the flatter side, with the collimated beam entering at R1) from that table; design
+    wavelengths 486.1, 587.6 and 656.3 nm, the file''s primary 587.6 nm. Coating 400-700 nm, Ravg < 0.5% per surface at
+    0 deg (ar_reflectance 0.005, the bound); clear aperture > 90% of the diameter (0.9 x 25.4 mm). The cemented face is a
+    bare step between the glasses (no cement layer, docs/known-limits.md). The paraxial back focal length of this prescription at 587.6 nm is 22.23 mm (its focal length 30.00 mm agrees with the table); the table''s 22.9 mm is not paraxial (the Zemax file puts its image 21.69 mm behind R3, at best focus over the full aperture), so the two differ by 0.67 mm.'

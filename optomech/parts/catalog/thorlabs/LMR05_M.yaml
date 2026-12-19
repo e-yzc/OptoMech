@@ -1,0 +1,39 @@
+part_number: LMR05/M
+vendor: Thorlabs
+description: Lens mount with retaining ring for 1/2 inch optics, M4 tap
+kind: mount
+mechanical:
+  # bore holds 12.7 mm optics; vendor notes it also secures 12.5 mm optics
+  optic_diameter: 12.7
+  also_holds: [12.5]
+  # drawing: bottom face to optical axis
+  axis_height: 16.0
+  # drawing: outer diameter of the round top
+  width: 17.8
+  # drawing: overall thickness along the optical axis
+  thickness: 7.6
+  max_optic_thickness: 5.0
+  # drawing: clear aperture through the SM05RR retaining ring
+  clear_aperture: 11.0
+  step:
+    url: https://media.thorlabs.com/globalassets/items/l/lm/lmr/lmr05_m/2607-e0w.step
+    origin: [0, 3.556, 0]
+    x: [0, 0, 1]
+    z: [0, 1, 0]
+    audit:
+      checked: 2026-12-08
+      status: agrees
+      sha256: 2482fa9550ac74e44d254cc04b6637254db7d35f1801c2fca97182deea562a9a
+      bytes: 1372610
+      record: e65a2317a9071b0a
+      measured:
+        axis_height: 16.002
+        width: 17.78
+        thickness: 7.62
+commercial:
+  checked: 2026-12-04
+  url: https://www.thorlabs.com/item/LMR05_M
+source:
+  checked: 2026-11-23
+  url: https://media.thorlabs.com/globalassets/items/l/lm/lmr/lmr05_m/2607-e0w.pdf
+  note: Read from drawing 2607-E0W rev E. Overall height 24.9 mm. The family page says the mount also secures 12.5 mm optics. M4 tap centred 3.8 mm from one face.

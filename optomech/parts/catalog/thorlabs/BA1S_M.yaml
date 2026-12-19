@@ -1,0 +1,37 @@
+part_number: BA1S/M
+vendor: Thorlabs
+description: Mounting base, 25 mm x 58 mm x 10 mm
+kind: base
+mechanical:
+  thickness: 10.0
+  width: 25.0
+  length: 58.4
+  # drawing: 58.4 mm less 45.7 mm, holder hole to the closed end
+  hole_from_end: 12.7
+  # drawing: counterbored hole at 45.7 mm and closed slot end at 27.9 mm from the open end
+  reach_min: 17.8
+  # derived: 45.7 mm less a 5 mm M6 cap-screw head radius, so the head stays on the base
+  reach_max: 40.7
+  step:
+    url: https://media.thorlabs.com/globalassets/items/b/ba/ba1/ba1s_m/19226-e0w.step
+    origin: [-6.217, 14.99, 6.571]
+    x: [-1, 0, 0]
+    z: [0, 0, -1]
+    audit:
+      checked: 2026-12-08
+      status: agrees
+      sha256: 2220a815c9e49c55bed4369dc866ee3abeb51acb975376bfa6f33290e6f02d7d
+      bytes: 92635
+      record: 8498a8259bfa0874
+      measured:
+        thickness: 10.008
+        width: 24.994
+        length: 58.42
+        hole_from_end: 12.7
+commercial:
+  checked: 2026-12-04
+  url: https://www.thorlabs.com/item/BA1S_M
+source:
+  checked: 2026-11-20
+  url: https://media.thorlabs.com/globalassets/items/b/ba/ba1/ba1s_m/19226-e0w.pdf
+  note: Read from drawing 19226-E0W rev A. reach_max is derived, not dimensioned; the slot is open at the end. The holder hole is 12.7 mm from the closed end.

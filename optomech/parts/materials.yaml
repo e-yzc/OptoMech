@@ -1,0 +1,1235 @@
+# Refractive index data for OptoMech, read by materials.py.
+#
+# Taken from the refractiveindex.info database (https://refractiveindex.info, Mikhail Polyanskiy), as bundled
+# with optiland 0.6 (optiland/database/data-nk). That database is in the public domain: its author waived all
+# copyright and related rights through the CC0 1.0 Universal Public Domain Dedication
+# (https://creativecommons.org/publicdomain/zero/1.0/). `source` names the database file of each material and
+# `reference` the publication or vendor catalogue it holds.
+#
+# formula: the refractiveindex.info dispersion formula number (database/doc/Dispersion formulas.pdf), wavelength
+#   in um. 1: Sellmeier, n^2 = 1 + c0 + sum c[i] l^2 / (l^2 - c[i+1]^2). 2: Sellmeier, n^2 = 1 + c0 + sum c[i] l^2 /
+#   (l^2 - c[i+1]). 3: polynomial, n^2 = c0 + sum c[i] l^c[i+1]. 4: RII 4. 5: Cauchy, n = c0 + sum c[i] l^c[i+1].
+#   6: gases. 7: Herzberger. 8: Retro. 9: Exotic.
+# range_um: where the formula is valid; a scene that needs the index outside it is refused.
+# n_is_absolute / wavelength_is_vacuum: as the database states them. The engine uses every formula as published,
+#   as optiland does: glass catalogue values are relative to air, most crystal data are absolute (a difference
+#   of about 3e-4 in n).
+# nd, vd: the catalogue's own n_d and Abbe number, where the database carries them.
+# aliases: other names a scene may use (matched without case, spaces, hyphens or underscores).
+
+N-BK7:
+  formula: 2
+  coefficients: [0.0, 1.03961212, 0.00600069867, 0.231792344, 0.0200179144, 1.01046945, 103.560653]
+  range_um: [0.3, 2.5]
+  n_is_absolute: false
+  wavelength_is_vacuum: false
+  nd: 1.5168
+  vd: 64.17
+  aliases: [BK7]
+  source: refractiveindex.info database, data-nk/glass/schott/N-BK7.yml
+  reference: SCHOTT Zemax catalog 2017-01-20b (obtained from http://www.schott.com); See also SCHOTT glass data sheets
+N-BK7HT:
+  formula: 2
+  coefficients: [0.0, 1.03961212, 0.00600069867, 0.231792344, 0.0200179144, 1.01046945, 103.560653]
+  range_um: [0.3, 2.5]
+  n_is_absolute: false
+  wavelength_is_vacuum: false
+  nd: 1.5168
+  vd: 64.17
+  source: refractiveindex.info database, data-nk/glass/schott/N-BK7HT.yml
+  reference: SCHOTT Zemax catalog 2017-01-20b (obtained from http://www.schott.com); See also SCHOTT glass data sheets
+N-BK10:
+  formula: 2
+  coefficients: [0.0, 0.888308131, 0.00516900822, 0.328964475, 0.0161190045, 0.984610769, 99.7575331]
+  range_um: [0.29, 2.5]
+  n_is_absolute: false
+  wavelength_is_vacuum: false
+  nd: 1.49782
+  vd: 66.95
+  source: refractiveindex.info database, data-nk/glass/schott/N-BK10.yml
+  reference: SCHOTT Zemax catalog 2017-01-20b (obtained from http://www.schott.com); See also SCHOTT glass data sheets
+N-K5:
+  formula: 2
+  coefficients: [0.0, 1.08511833, 0.00661099503, 0.199562005, 0.024110866, 0.930511663, 111.982777]
+  range_um: [0.31, 2.5]
+  n_is_absolute: false
+  wavelength_is_vacuum: false
+  nd: 1.52249
+  vd: 59.48
+  source: refractiveindex.info database, data-nk/glass/schott/N-K5.yml
+  reference: SCHOTT Zemax catalog 2017-01-20b (obtained from http://www.schott.com); See also SCHOTT glass data sheets
+N-ZK7:
+  formula: 2
+  coefficients: [0.0, 1.07715032, 0.00676601657, 0.168079109, 0.0230642817, 0.851889892, 89.0498778]
+  range_um: [0.3, 2.5]
+  n_is_absolute: false
+  wavelength_is_vacuum: false
+  nd: 1.50847
+  vd: 61.19
+  source: refractiveindex.info database, data-nk/glass/schott/N-ZK7.yml
+  reference: SCHOTT Zemax catalog 2017-01-20b (obtained from http://www.schott.com); See also SCHOTT glass data sheets
+N-FK5:
+  formula: 2
+  coefficients: [0.0, 0.844309338, 0.00475111955, 0.344147824, 0.0149814849, 0.910790213, 97.8600293]
+  range_um: [0.26, 2.5]
+  n_is_absolute: false
+  wavelength_is_vacuum: false
+  nd: 1.48749
+  vd: 70.41
+  source: refractiveindex.info database, data-nk/glass/schott/N-FK5.yml
+  reference: SCHOTT Zemax catalog 2017-01-20b (obtained from http://www.schott.com); See also SCHOTT glass data sheets
+N-FK51A:
+  formula: 2
+  coefficients: [0.0, 0.971247817, 0.00472301995, 0.216901417, 0.0153575612, 0.904651666, 168.68133]
+  range_um: [0.29, 2.5]
+  n_is_absolute: false
+  wavelength_is_vacuum: false
+  nd: 1.48656
+  vd: 84.47
+  source: refractiveindex.info database, data-nk/glass/schott/N-FK51A.yml
+  reference: SCHOTT Zemax catalog 2017-01-20b (obtained from http://www.schott.com); See also SCHOTT glass data sheets
+N-PK51:
+  formula: 2
+  coefficients: [0.0, 1.15610775, 0.00585597402, 0.153229344, 0.0194072416, 0.785618966, 140.537046]
+  range_um: [0.3, 2.5]
+  n_is_absolute: false
+  wavelength_is_vacuum: false
+  nd: 1.52855
+  vd: 76.98
+  source: refractiveindex.info database, data-nk/glass/schott/N-PK51.yml
+  reference: SCHOTT Zemax catalog 2017-01-20b (obtained from http://www.schott.com); See also SCHOTT glass data sheets
+N-PSK53A:
+  formula: 2
+  coefficients: [0.0, 1.38121836, 0.00706416337, 0.196745645, 0.0233251345, 0.886089205, 97.4847345]
+  range_um: [0.32, 2.5]
+  n_is_absolute: false
+  wavelength_is_vacuum: false
+  nd: 1.618
+  vd: 63.39
+  source: refractiveindex.info database, data-nk/glass/schott/N-PSK53A.yml
+  reference: SCHOTT Zemax catalog 2017-01-20b (obtained from http://www.schott.com); See also SCHOTT glass data sheets
+N-BAK1:
+  formula: 2
+  coefficients: [0.0, 1.12365662, 0.00644742752, 0.309276848, 0.0222284402, 0.881511957, 107.297751]
+  range_um: [0.3, 2.5]
+  n_is_absolute: false
+  wavelength_is_vacuum: false
+  nd: 1.5725
+  vd: 57.55
+  source: refractiveindex.info database, data-nk/glass/schott/N-BAK1.yml
+  reference: SCHOTT Zemax catalog 2017-01-20b (obtained from http://www.schott.com); See also SCHOTT glass data sheets
+N-BAK2:
+  formula: 2
+  coefficients: [0.0, 1.01662154, 0.00592383763, 0.319903051, 0.0203828415, 0.937232995, 113.118417]
+  range_um: [0.3, 2.5]
+  n_is_absolute: false
+  wavelength_is_vacuum: false
+  nd: 1.53996
+  vd: 59.71
+  source: refractiveindex.info database, data-nk/glass/schott/N-BAK2.yml
+  reference: SCHOTT Zemax catalog 2017-01-20b (obtained from http://www.schott.com); See also SCHOTT glass data sheets
+N-BAK4:
+  formula: 2
+  coefficients: [0.0, 1.28834642, 0.00779980626, 0.132817724, 0.0315631177, 0.945395373, 105.965875]
+  range_um: [0.334, 2.5]
+  n_is_absolute: false
+  wavelength_is_vacuum: false
+  nd: 1.56883
+  vd: 55.98
+  source: refractiveindex.info database, data-nk/glass/schott/N-BAK4.yml
+  reference: SCHOTT Zemax catalog 2017-01-20b (obtained from http://www.schott.com); See also SCHOTT glass data sheets
+N-BALF4:
+  formula: 2
+  coefficients: [0.0, 1.31004128, 0.0079659645, 0.142038259, 0.0330672072, 0.964929351, 109.19732]
+  range_um: [0.35, 2.5]
+  n_is_absolute: false
+  wavelength_is_vacuum: false
+  nd: 1.57956
+  vd: 53.87
+  source: refractiveindex.info database, data-nk/glass/schott/N-BALF4.yml
+  reference: SCHOTT Zemax catalog 2017-01-20b (obtained from http://www.schott.com); See also SCHOTT glass data sheets
+N-BAF4:
+  formula: 2
+  coefficients: [0.0, 1.42056328, 0.00942015382, 0.102721269, 0.0531087291, 1.14380976, 110.278856]
+  range_um: [0.365, 2.5]
+  n_is_absolute: false
+  wavelength_is_vacuum: false
+  nd: 1.60568
+  vd: 43.72
+  source: refractiveindex.info database, data-nk/glass/schott/N-BAF4.yml
+  reference: SCHOTT Zemax catalog 2017-01-20b (obtained from http://www.schott.com); See also SCHOTT glass data sheets
+N-BAF10:
+  formula: 2
+  coefficients: [0.0, 1.5851495, 0.00926681282, 0.143559385, 0.0424489805, 1.08521269, 105.613573]
+  range_um: [0.35, 2.5]
+  n_is_absolute: false
+  wavelength_is_vacuum: false
+  nd: 1.67003
+  vd: 47.11
+  source: refractiveindex.info database, data-nk/glass/schott/N-BAF10.yml
+  reference: SCHOTT Zemax catalog 2017-01-20b (obtained from http://www.schott.com); See also SCHOTT glass data sheets
+N-BAF52:
+  formula: 2
+  coefficients: [0.0, 1.43903433, 0.00907800128, 0.0967046052, 0.050821208, 1.09875818, 105.691856]
+  range_um: [0.365, 2.5]
+  n_is_absolute: false
+  wavelength_is_vacuum: false
+  nd: 1.60863
+  vd: 46.6
+  source: refractiveindex.info database, data-nk/glass/schott/N-BAF52.yml
+  reference: SCHOTT Zemax catalog 2017-01-20b (obtained from http://www.schott.com); See also SCHOTT glass data sheets
+N-BASF64:
+  formula: 2
+  coefficients: [0.0, 1.65554268, 0.0104485644, 0.17131977, 0.0499394756, 1.33664448, 118.961472]
+  range_um: [0.365, 2.5]
+  n_is_absolute: false
+  wavelength_is_vacuum: false
+  nd: 1.704
+  vd: 39.38
+  source: refractiveindex.info database, data-nk/glass/schott/N-BASF64.yml
+  reference: SCHOTT Zemax catalog 2017-01-20b (obtained from http://www.schott.com); See also SCHOTT glass data sheets
+N-SK2:
+  formula: 2
+  coefficients: [0.0, 1.28189012, 0.0072719164, 0.257738258, 0.0242823527, 0.96818604, 110.377773]
+  range_um: [0.31, 2.5]
+  n_is_absolute: false
+  wavelength_is_vacuum: false
+  nd: 1.60738
+  vd: 56.65
+  source: refractiveindex.info database, data-nk/glass/schott/N-SK2.yml
+  reference: SCHOTT Zemax catalog 2017-01-20b (obtained from http://www.schott.com); See also SCHOTT glass data sheets
+N-SK11:
+  formula: 2
+  coefficients: [0.0, 1.17963631, 0.00680282081, 0.229817295, 0.0219737205, 0.935789652, 101.513232]
+  range_um: [0.3, 2.5]
+  n_is_absolute: false
+  wavelength_is_vacuum: false
+  nd: 1.56384
+  vd: 60.8
+  source: refractiveindex.info database, data-nk/glass/schott/N-SK11.yml
+  reference: SCHOTT Zemax catalog 2017-01-20b (obtained from http://www.schott.com); See also SCHOTT glass data sheets
+N-SK14:
+  formula: 2
+  coefficients: [0.0, 0.936155374, 0.00461716525, 0.594052018, 0.016885927, 1.04374583, 103.736265]
+  range_um: [0.31, 2.5]
+  n_is_absolute: false
+  wavelength_is_vacuum: false
+  nd: 1.60311
+  vd: 60.6
+  source: refractiveindex.info database, data-nk/glass/schott/N-SK14.yml
+  reference: SCHOTT Zemax catalog 2017-01-20b (obtained from http://www.schott.com); See also SCHOTT glass data sheets
+N-SK16:
+  formula: 2
+  coefficients: [0.0, 1.34317774, 0.00704687339, 0.241144399, 0.0229005, 0.994317969, 92.7508526]
+  range_um: [0.31, 2.5]
+  n_is_absolute: false
+  wavelength_is_vacuum: false
+  nd: 1.62041
+  vd: 60.32
+  source: refractiveindex.info database, data-nk/glass/schott/N-SK16.yml
+  reference: SCHOTT Zemax catalog 2017-01-20b (obtained from http://www.schott.com); See also SCHOTT glass data sheets
+N-SSK2:
+  formula: 2
+  coefficients: [0.0, 1.4306027, 0.00823982975, 0.153150554, 0.0333736841, 1.01390904, 106.870822]
+  range_um: [0.35, 2.5]
+  n_is_absolute: false
+  wavelength_is_vacuum: false
+  nd: 1.62229
+  vd: 53.27
+  source: refractiveindex.info database, data-nk/glass/schott/N-SSK2.yml
+  reference: SCHOTT Zemax catalog 2017-01-20b (obtained from http://www.schott.com); See also SCHOTT glass data sheets
+N-SSK8:
+  formula: 2
+  coefficients: [0.0, 1.44857867, 0.00869310149, 0.117965926, 0.0421566593, 1.06937528, 111.300666]
+  range_um: [0.35, 2.5]
+  n_is_absolute: false
+  wavelength_is_vacuum: false
+  nd: 1.61773
+  vd: 49.83
+  source: refractiveindex.info database, data-nk/glass/schott/N-SSK8.yml
+  reference: SCHOTT Zemax catalog 2017-01-20b (obtained from http://www.schott.com); See also SCHOTT glass data sheets
+N-SSK5:
+  formula: 2
+  coefficients: [0.0, 1.59222659, 0.00920284626, 0.103520774, 0.0423530072, 1.05174016, 106.927374]
+  range_um: [0.35, 2.5]
+  n_is_absolute: false
+  wavelength_is_vacuum: false
+  nd: 1.65844
+  vd: 50.88
+  source: refractiveindex.info database, data-nk/glass/schott/N-SSK5.yml
+  reference: SCHOTT Zemax catalog 2017-01-20b (obtained from http://www.schott.com); See also SCHOTT glass data sheets
+N-KF9:
+  formula: 2
+  coefficients: [0.0, 1.19286778, 0.00839154696, 0.0893346571, 0.0404010786, 0.920819805, 112.572446]
+  range_um: [0.35, 2.5]
+  n_is_absolute: false
+  wavelength_is_vacuum: false
+  nd: 1.52346
+  vd: 51.54
+  source: refractiveindex.info database, data-nk/glass/schott/N-KF9.yml
+  reference: SCHOTT Zemax catalog 2017-01-20b (obtained from http://www.schott.com); See also SCHOTT glass data sheets
+N-F2:
+  formula: 2
+  coefficients: [0.0, 1.39757037, 0.00995906143, 0.159201403, 0.0546931752, 1.2686543, 119.248346]
+  range_um: [0.365, 2.5]
+  n_is_absolute: false
+  wavelength_is_vacuum: false
+  nd: 1.62005
+  vd: 36.43
+  source: refractiveindex.info database, data-nk/glass/schott/N-F2.yml
+  reference: SCHOTT Zemax catalog 2017-01-20b (obtained from http://www.schott.com); See also SCHOTT glass data sheets
+F2:
+  formula: 2
+  coefficients: [0.0, 1.34533359, 0.00997743871, 0.209073176, 0.0470450767, 0.937357162, 111.886764]
+  range_um: [0.32, 2.5]
+  n_is_absolute: false
+  wavelength_is_vacuum: false
+  nd: 1.62004
+  vd: 36.37
+  note: lead glass; N-F2 is the lead-free one
+  source: refractiveindex.info database, data-nk/glass/schott/F2.yml
+  reference: SCHOTT Zemax catalog 2017-01-20b (obtained from http://www.schott.com); See also SCHOTT glass data sheets
+N-KZFS4:
+  formula: 2
+  coefficients: [0.0, 1.35055424, 0.0087628207, 0.197575506, 0.0371767201, 1.09962992, 90.3866994]
+  range_um: [0.334, 2.5]
+  n_is_absolute: false
+  wavelength_is_vacuum: false
+  nd: 1.61336
+  vd: 44.49
+  source: refractiveindex.info database, data-nk/glass/schott/N-KZFS4.yml
+  reference: SCHOTT Zemax catalog 2017-01-20b (obtained from http://www.schott.com); See also SCHOTT glass data sheets
+N-KZFS8:
+  formula: 2
+  coefficients: [0.0, 1.62693651, 0.010880863, 0.24369876, 0.0494207753, 1.62007141, 131.009163]
+  range_um: [0.334, 2.5]
+  n_is_absolute: false
+  wavelength_is_vacuum: false
+  nd: 1.72047
+  vd: 34.7
+  source: refractiveindex.info database, data-nk/glass/schott/N-KZFS8.yml
+  reference: SCHOTT Zemax catalog 2017-01-20b (obtained from http://www.schott.com); See also SCHOTT glass data sheets
+N-LAK8:
+  formula: 2
+  coefficients: [0.0, 1.33183167, 0.00620023871, 0.546623206, 0.0216465439, 1.19084015, 82.5827736]
+  range_um: [0.31, 2.5]
+  n_is_absolute: false
+  wavelength_is_vacuum: false
+  nd: 1.713
+  vd: 53.83
+  source: refractiveindex.info database, data-nk/glass/schott/N-LAK8.yml
+  reference: SCHOTT Zemax catalog 2017-01-20b (obtained from http://www.schott.com); See also SCHOTT glass data sheets
+N-LAK9:
+  formula: 2
+  coefficients: [0.0, 1.46231905, 0.00724270156, 0.344399589, 0.0243353131, 1.15508372, 85.4686868]
+  range_um: [0.3, 2.5]
+  n_is_absolute: false
+  wavelength_is_vacuum: false
+  nd: 1.691
+  vd: 54.71
+  source: refractiveindex.info database, data-nk/glass/schott/N-LAK9.yml
+  reference: SCHOTT Zemax catalog 2017-01-20b (obtained from http://www.schott.com); See also SCHOTT glass data sheets
+N-LAK10:
+  formula: 2
+  coefficients: [0.0, 1.72878017, 0.00886014635, 0.169257825, 0.0363416509, 1.19386956, 82.9009069]
+  range_um: [0.35, 2.5]
+  n_is_absolute: false
+  wavelength_is_vacuum: false
+  nd: 1.72003
+  vd: 50.62
+  source: refractiveindex.info database, data-nk/glass/schott/N-LAK10.yml
+  reference: SCHOTT Zemax catalog 2017-01-20b (obtained from http://www.schott.com); See also SCHOTT glass data sheets
+N-LAK12:
+  formula: 2
+  coefficients: [0.0, 1.17365704, 0.00577031797, 0.588992398, 0.0200401678, 0.978014394, 95.4873482]
+  range_um: [0.32, 2.5]
+  n_is_absolute: false
+  wavelength_is_vacuum: false
+  nd: 1.6779
+  vd: 55.2
+  source: refractiveindex.info database, data-nk/glass/schott/N-LAK12.yml
+  reference: SCHOTT Zemax catalog 2017-01-20b (obtained from http://www.schott.com); See also SCHOTT glass data sheets
+N-LAK14:
+  formula: 2
+  coefficients: [0.0, 1.50781212, 0.00746098727, 0.318866829, 0.0242024834, 1.14287213, 80.9565165]
+  range_um: [0.31, 2.5]
+  n_is_absolute: false
+  wavelength_is_vacuum: false
+  nd: 1.6968
+  vd: 55.41
+  source: refractiveindex.info database, data-nk/glass/schott/N-LAK14.yml
+  reference: SCHOTT Zemax catalog 2017-01-20b (obtained from http://www.schott.com); See also SCHOTT glass data sheets
+N-LAK21:
+  formula: 2
+  coefficients: [0.0, 1.22718116, 0.00602075682, 0.420783743, 0.0196862889, 1.01284843, 88.4370099]
+  range_um: [0.32, 2.5]
+  n_is_absolute: false
+  wavelength_is_vacuum: false
+  nd: 1.64049
+  vd: 60.1
+  source: refractiveindex.info database, data-nk/glass/schott/N-LAK21.yml
+  reference: SCHOTT Zemax catalog 2017-01-20b (obtained from http://www.schott.com); See also SCHOTT glass data sheets
+N-LAK22:
+  formula: 2
+  coefficients: [0.0, 1.14229781, 0.00585778594, 0.535138441, 0.0198546147, 1.04088385, 100.834017]
+  range_um: [0.31, 2.5]
+  n_is_absolute: false
+  wavelength_is_vacuum: false
+  nd: 1.65113
+  vd: 55.89
+  source: refractiveindex.info database, data-nk/glass/schott/N-LAK22.yml
+  reference: SCHOTT Zemax catalog 2017-01-20b (obtained from http://www.schott.com); See also SCHOTT glass data sheets
+N-LAK34:
+  formula: 2
+  coefficients: [0.0, 1.26661442, 0.00589278062, 0.665919318, 0.0197509041, 1.1249612, 78.8894174]
+  range_um: [0.29, 2.5]
+  n_is_absolute: false
+  wavelength_is_vacuum: false
+  nd: 1.72916
+  vd: 54.5
+  source: refractiveindex.info database, data-nk/glass/schott/N-LAK34.yml
+  reference: SCHOTT Zemax catalog 2017-01-20b (obtained from http://www.schott.com); See also SCHOTT glass data sheets
+N-LAF2:
+  formula: 2
+  coefficients: [0.0, 1.80984227, 0.0101711622, 0.15729555, 0.0442431765, 1.0930037, 100.687748]
+  range_um: [0.35, 2.5]
+  n_is_absolute: false
+  wavelength_is_vacuum: false
+  nd: 1.74397
+  vd: 44.85
+  source: refractiveindex.info database, data-nk/glass/schott/N-LAF2.yml
+  reference: SCHOTT Zemax catalog 2017-01-20b (obtained from http://www.schott.com); See also SCHOTT glass data sheets
+N-LAF34:
+  formula: 2
+  coefficients: [0.0, 1.75836958, 0.00872810026, 0.313537785, 0.0293020832, 1.18925231, 85.1780644]
+  range_um: [0.31, 2.5]
+  n_is_absolute: false
+  wavelength_is_vacuum: false
+  nd: 1.7725
+  vd: 49.62
+  source: refractiveindex.info database, data-nk/glass/schott/N-LAF34.yml
+  reference: SCHOTT Zemax catalog 2017-01-20b (obtained from http://www.schott.com); See also SCHOTT glass data sheets
+LAFN7:
+  formula: 2
+  coefficients: [0.0, 1.66842615, 0.0103159999, 0.298512803, 0.0469216348, 1.0774376, 82.5078509]
+  range_um: [0.35, 2.5]
+  n_is_absolute: false
+  wavelength_is_vacuum: false
+  nd: 1.7495
+  vd: 34.95
+  source: refractiveindex.info database, data-nk/glass/schott/LAFN7.yml
+  reference: SCHOTT Zemax catalog 2017-01-20b (obtained from http://www.schott.com); See also SCHOTT glass data sheets
+N-LASF9:
+  formula: 2
+  coefficients: [0.0, 2.00029547, 0.0121426017, 0.298926886, 0.0538736236, 1.80691843, 156.530829]
+  range_um: [0.365, 2.5]
+  n_is_absolute: false
+  wavelength_is_vacuum: false
+  nd: 1.85025
+  vd: 32.17
+  source: refractiveindex.info database, data-nk/glass/schott/N-LASF9.yml
+  reference: SCHOTT Zemax catalog 2017-01-20b (obtained from http://www.schott.com); See also SCHOTT glass data sheets
+N-LASF40:
+  formula: 2
+  coefficients: [0.0, 1.98550331, 0.010958331, 0.274057042, 0.0474551603, 1.28945661, 96.9085286]
+  range_um: [0.365, 2.5]
+  n_is_absolute: false
+  wavelength_is_vacuum: false
+  nd: 1.83404
+  vd: 37.3
+  source: refractiveindex.info database, data-nk/glass/schott/N-LASF40.yml
+  reference: SCHOTT Zemax catalog 2017-01-20b (obtained from http://www.schott.com); See also SCHOTT glass data sheets
+N-LASF41:
+  formula: 2
+  coefficients: [0.0, 1.86348331, 0.00910368219, 0.413307255, 0.0339247268, 1.35784815, 93.3580595]
+  range_um: [0.334, 2.5]
+  n_is_absolute: false
+  wavelength_is_vacuum: false
+  nd: 1.83501
+  vd: 43.13
+  source: refractiveindex.info database, data-nk/glass/schott/N-LASF41.yml
+  reference: SCHOTT Zemax catalog 2017-01-20b (obtained from http://www.schott.com); See also SCHOTT glass data sheets
+N-LASF44:
+  formula: 2
+  coefficients: [0.0, 1.78897105, 0.00872506277, 0.38675867, 0.0308085023, 1.30506243, 92.7743824]
+  range_um: [0.334, 2.5]
+  n_is_absolute: false
+  wavelength_is_vacuum: false
+  nd: 1.8042
+  vd: 46.5
+  source: refractiveindex.info database, data-nk/glass/schott/N-LASF44.yml
+  reference: SCHOTT Zemax catalog 2017-01-20b (obtained from http://www.schott.com); See also SCHOTT glass data sheets
+N-LASF45:
+  formula: 2
+  coefficients: [0.0, 1.87140198, 0.011217192, 0.267777879, 0.0505134972, 1.73030008, 147.106505]
+  range_um: [0.365, 2.5]
+  n_is_absolute: false
+  wavelength_is_vacuum: false
+  nd: 1.80107
+  vd: 34.97
+  source: refractiveindex.info database, data-nk/glass/schott/N-LASF45.yml
+  reference: SCHOTT Zemax catalog 2017-01-20b (obtained from http://www.schott.com); See also SCHOTT glass data sheets
+N-SF1:
+  formula: 2
+  coefficients: [0.0, 1.60865158, 0.0119654879, 0.237725916, 0.0590589722, 1.51530653, 135.521676]
+  range_um: [0.37, 2.5]
+  n_is_absolute: false
+  wavelength_is_vacuum: false
+  nd: 1.71736
+  vd: 29.62
+  source: refractiveindex.info database, data-nk/glass/schott/N-SF1.yml
+  reference: SCHOTT Zemax catalog 2017-01-20b (obtained from http://www.schott.com); See also SCHOTT glass data sheets
+N-SF2:
+  formula: 2
+  coefficients: [0.0, 1.47343127, 0.0109019098, 0.163681849, 0.0585683687, 1.36920899, 127.404933]
+  range_um: [0.365, 2.5]
+  n_is_absolute: false
+  wavelength_is_vacuum: false
+  nd: 1.64769
+  vd: 33.82
+  source: refractiveindex.info database, data-nk/glass/schott/N-SF2.yml
+  reference: SCHOTT Zemax catalog 2017-01-20b (obtained from http://www.schott.com); See also SCHOTT glass data sheets
+N-SF4:
+  formula: 2
+  coefficients: [0.0, 1.67780282, 0.012679345, 0.282849893, 0.0602038419, 1.63539276, 145.760496]
+  range_um: [0.365, 2.5]
+  n_is_absolute: false
+  wavelength_is_vacuum: false
+  nd: 1.75513
+  vd: 27.38
+  source: refractiveindex.info database, data-nk/glass/schott/N-SF4.yml
+  reference: SCHOTT Zemax catalog 2017-01-20b (obtained from http://www.schott.com); See also SCHOTT glass data sheets
+N-SF5:
+  formula: 2
+  coefficients: [0.0, 1.52481889, 0.011254756, 0.187085527, 0.0588995392, 1.42729015, 129.141675]
+  range_um: [0.37, 2.5]
+  n_is_absolute: false
+  wavelength_is_vacuum: false
+  nd: 1.67271
+  vd: 32.25
+  source: refractiveindex.info database, data-nk/glass/schott/N-SF5.yml
+  reference: SCHOTT Zemax catalog 2017-01-20b (obtained from http://www.schott.com); See also SCHOTT glass data sheets
+N-SF6:
+  formula: 2
+  coefficients: [0.0, 1.77931763, 0.0133714182, 0.338149866, 0.0617533621, 2.08734474, 174.01759]
+  range_um: [0.37, 2.5]
+  n_is_absolute: false
+  wavelength_is_vacuum: false
+  nd: 1.80518
+  vd: 25.36
+  source: refractiveindex.info database, data-nk/glass/schott/N-SF6.yml
+  reference: SCHOTT Zemax catalog 2017-01-20b (obtained from http://www.schott.com); See also SCHOTT glass data sheets
+N-SF6HT:
+  formula: 2
+  coefficients: [0.0, 1.77931763, 0.0133714182, 0.338149866, 0.0617533621, 2.08734474, 174.01759]
+  range_um: [0.37, 2.5]
+  n_is_absolute: false
+  wavelength_is_vacuum: false
+  nd: 1.80518
+  vd: 25.36
+  source: refractiveindex.info database, data-nk/glass/schott/N-SF6HT.yml
+  reference: SCHOTT Zemax catalog 2017-01-20b (obtained from http://www.schott.com); See also SCHOTT glass data sheets
+N-SF8:
+  formula: 2
+  coefficients: [0.0, 1.55075812, 0.0114338344, 0.209816918, 0.0582725652, 1.46205491, 133.24165]
+  range_um: [0.37, 2.5]
+  n_is_absolute: false
+  wavelength_is_vacuum: false
+  nd: 1.68894
+  vd: 31.31
+  source: refractiveindex.info database, data-nk/glass/schott/N-SF8.yml
+  reference: SCHOTT Zemax catalog 2017-01-20b (obtained from http://www.schott.com); See also SCHOTT glass data sheets
+N-SF10:
+  formula: 2
+  coefficients: [0.0, 1.62153902, 0.0122241457, 0.256287842, 0.0595736775, 1.64447552, 147.468793]
+  range_um: [0.38, 2.5]
+  n_is_absolute: false
+  wavelength_is_vacuum: false
+  nd: 1.72828
+  vd: 28.53
+  source: refractiveindex.info database, data-nk/glass/schott/N-SF10.yml
+  reference: SCHOTT Zemax catalog 2017-01-20b (obtained from http://www.schott.com); See also SCHOTT glass data sheets
+N-SF11:
+  formula: 2
+  coefficients: [0.0, 1.73759695, 0.013188707, 0.313747346, 0.0623068142, 1.89878101, 155.23629]
+  range_um: [0.37, 2.5]
+  n_is_absolute: false
+  wavelength_is_vacuum: false
+  nd: 1.78472
+  vd: 25.68
+  source: refractiveindex.info database, data-nk/glass/schott/N-SF11.yml
+  reference: SCHOTT Zemax catalog 2017-01-20b (obtained from http://www.schott.com); See also SCHOTT glass data sheets
+N-SF14:
+  formula: 2
+  coefficients: [0.0, 1.69022361, 0.0130512113, 0.288870052, 0.061369188, 1.7045187, 149.517689]
+  range_um: [0.365, 2.5]
+  n_is_absolute: false
+  wavelength_is_vacuum: false
+  nd: 1.76182
+  vd: 26.53
+  source: refractiveindex.info database, data-nk/glass/schott/N-SF14.yml
+  reference: SCHOTT Zemax catalog 2017-01-20b (obtained from http://www.schott.com); See also SCHOTT glass data sheets
+N-SF15:
+  formula: 2
+  coefficients: [0.0, 1.57055634, 0.0116507014, 0.218987094, 0.0597856897, 1.50824017, 132.709339]
+  range_um: [0.37, 2.5]
+  n_is_absolute: false
+  wavelength_is_vacuum: false
+  nd: 1.69892
+  vd: 30.2
+  source: refractiveindex.info database, data-nk/glass/schott/N-SF15.yml
+  reference: SCHOTT Zemax catalog 2017-01-20b (obtained from http://www.schott.com); See also SCHOTT glass data sheets
+N-SF57:
+  formula: 2
+  coefficients: [0.0, 1.87543831, 0.0141749518, 0.37375749, 0.0640509927, 2.30001797, 177.389795]
+  range_um: [0.37, 2.5]
+  n_is_absolute: false
+  wavelength_is_vacuum: false
+  nd: 1.84666
+  vd: 23.78
+  source: refractiveindex.info database, data-nk/glass/schott/N-SF57.yml
+  reference: SCHOTT Zemax catalog 2017-01-20b (obtained from http://www.schott.com); See also SCHOTT glass data sheets
+N-SF57HT:
+  formula: 2
+  coefficients: [0.0, 1.87543831, 0.0141749518, 0.37375749, 0.0640509927, 2.30001797, 177.389795]
+  range_um: [0.37, 2.5]
+  n_is_absolute: false
+  wavelength_is_vacuum: false
+  nd: 1.84666
+  vd: 23.78
+  source: refractiveindex.info database, data-nk/glass/schott/N-SF57HT.yml
+  reference: SCHOTT Zemax catalog 2017-01-20b (obtained from http://www.schott.com); See also SCHOTT glass data sheets
+N-SF66:
+  formula: 2
+  coefficients: [0.0, 2.0245976, 0.0147053225, 0.470187196, 0.0692998276, 2.59970433, 161.817601]
+  range_um: [0.39, 2.5]
+  n_is_absolute: false
+  wavelength_is_vacuum: false
+  nd: 1.92286
+  vd: 20.88
+  source: refractiveindex.info database, data-nk/glass/schott/N-SF66.yml
+  reference: SCHOTT Zemax catalog 2017-01-20b (obtained from http://www.schott.com); See also SCHOTT glass data sheets
+SF2:
+  formula: 2
+  coefficients: [0.0, 1.40301821, 0.0105795466, 0.231767504, 0.0493226978, 0.939056586, 112.405955]
+  range_um: [0.35, 2.5]
+  n_is_absolute: false
+  wavelength_is_vacuum: false
+  nd: 1.64769
+  vd: 33.85
+  note: lead glass
+  source: refractiveindex.info database, data-nk/glass/schott/SF2.yml
+  reference: SCHOTT Zemax catalog 2017-01-20b (obtained from http://www.schott.com); See also SCHOTT glass data sheets
+SF5:
+  formula: 2
+  coefficients: [0.0, 1.46141885, 0.0111826126, 0.247713019, 0.0508594669, 0.949995832, 112.041888]
+  range_um: [0.35, 2.5]
+  n_is_absolute: false
+  wavelength_is_vacuum: false
+  nd: 1.6727
+  vd: 32.21
+  note: lead glass
+  source: refractiveindex.info database, data-nk/glass/schott/SF5.yml
+  reference: SCHOTT Zemax catalog 2017-01-20b (obtained from http://www.schott.com); See also SCHOTT glass data sheets
+SF6:
+  formula: 2
+  coefficients: [0.0, 1.72448482, 0.0134871947, 0.390104889, 0.0569318095, 1.04572858, 118.557185]
+  range_um: [0.365, 2.5]
+  n_is_absolute: false
+  wavelength_is_vacuum: false
+  nd: 1.80518
+  vd: 25.43
+  note: lead glass
+  source: refractiveindex.info database, data-nk/glass/schott/SF6.yml
+  reference: SCHOTT Zemax catalog 2017-01-20b (obtained from http://www.schott.com); See also SCHOTT glass data sheets
+SF10:
+  formula: 2
+  coefficients: [0.0, 1.61625977, 0.0127534559, 0.259229334, 0.0581983954, 1.07762317, 116.60768]
+  range_um: [0.38, 2.5]
+  n_is_absolute: false
+  wavelength_is_vacuum: false
+  nd: 1.72825
+  vd: 28.41
+  note: lead glass
+  source: refractiveindex.info database, data-nk/glass/schott/SF10.yml
+  reference: SCHOTT Zemax catalog 2017-01-20b (obtained from http://www.schott.com); See also SCHOTT glass data sheets
+SF11:
+  formula: 2
+  coefficients: [0.0, 1.73848403, 0.0136068604, 0.311168974, 0.0615960463, 1.17490871, 121.922711]
+  range_um: [0.39, 2.5]
+  n_is_absolute: false
+  wavelength_is_vacuum: false
+  nd: 1.78472
+  vd: 25.76
+  note: lead glass; N-SF11 is the lead-free one
+  source: refractiveindex.info database, data-nk/glass/schott/SF11.yml
+  reference: SCHOTT Zemax catalog 2017-01-20b (obtained from http://www.schott.com); See also SCHOTT glass data sheets
+SF57:
+  formula: 2
+  coefficients: [0.0, 1.81651371, 0.0143704198, 0.428893641, 0.0592801172, 1.07186278, 121.419942]
+  range_um: [0.37, 2.5]
+  n_is_absolute: false
+  wavelength_is_vacuum: false
+  nd: 1.84666
+  vd: 23.83
+  note: lead glass
+  source: refractiveindex.info database, data-nk/glass/schott/SF57.yml
+  reference: SCHOTT Zemax catalog 2017-01-20b (obtained from http://www.schott.com); See also SCHOTT glass data sheets
+P-BK7:
+  formula: 2
+  coefficients: [0.0, 1.18318503, 0.00722141956, 0.0871756426, 0.0268216805, 1.03133701, 101.702362]
+  range_um: [0.31, 2.5]
+  n_is_absolute: false
+  wavelength_is_vacuum: false
+  nd: 1.5164
+  vd: 64.06
+  note: for precision moulding
+  source: refractiveindex.info database, data-nk/glass/schott/P-BK7.yml
+  reference: SCHOTT Zemax catalog 2017-01-20b (obtained from http://www.schott.com); See also SCHOTT glass data sheets
+P-SK57:
+  formula: 2
+  coefficients: [0.0, 1.31053414, 0.00740877235, 0.169376189, 0.0254563489, 1.10987714, 107.751087]
+  range_um: [0.32, 2.5]
+  n_is_absolute: false
+  wavelength_is_vacuum: false
+  nd: 1.587
+  vd: 59.6
+  note: for precision moulding
+  source: refractiveindex.info database, data-nk/glass/schott/P-SK57.yml
+  reference: SCHOTT Zemax catalog 2017-01-20b (obtained from http://www.schott.com); See also SCHOTT glass data sheets
+P-LASF47:
+  formula: 2
+  coefficients: [0.0, 1.85543101, 0.0100328203, 0.315854649, 0.0387095168, 1.28561839, 94.5421507]
+  range_um: [0.334, 2.5]
+  n_is_absolute: false
+  wavelength_is_vacuum: false
+  nd: 1.8061
+  vd: 40.9
+  note: for precision moulding
+  source: refractiveindex.info database, data-nk/glass/schott/P-LASF47.yml
+  reference: SCHOTT Zemax catalog 2017-01-20b (obtained from http://www.schott.com); See also SCHOTT glass data sheets
+S-BSL7:
+  formula: 2
+  coefficients: [0.0, 1.1515019, 0.010598413, 0.118583612, -0.011822519, 1.26301359, 129.617662]
+  range_um: [0.29, 2.4]
+  n_is_absolute: false
+  wavelength_is_vacuum: false
+  nd: 1.51633
+  vd: 64.142022
+  note: N-BK7 equivalent
+  source: refractiveindex.info database, data-nk/glass/ohara/S-BSL7.yml
+  reference: OHARA Zemax catalog 2017-11-30 (obtained from http://www.ohara-inc.co.jp); See also OHARA glass data sheets
+S-FPL51:
+  formula: 2
+  coefficients: [0.0, 1.17010505, 0.00616203924, 0.0475710783, 0.0263372876, 0.763832445, 141.882642]
+  range_um: [0.28, 2.4]
+  n_is_absolute: false
+  wavelength_is_vacuum: false
+  nd: 1.496999
+  vd: 81.545888
+  source: refractiveindex.info database, data-nk/glass/ohara/S-FPL51.yml
+  reference: OHARA Zemax catalog 2017-11-30 (obtained from http://www.ohara-inc.co.jp); See also OHARA glass data sheets
+S-FPL53:
+  formula: 2
+  coefficients: [0.0, 0.983532327, 0.00492234955, 0.069568814, 0.0193581091, 1.11409238, 264.275294]
+  range_um: [0.28, 2.4]
+  n_is_absolute: false
+  wavelength_is_vacuum: false
+  nd: 1.43875
+  vd: 94.946025
+  source: refractiveindex.info database, data-nk/glass/ohara/S-FPL53.yml
+  reference: OHARA Zemax catalog 2017-11-30 (obtained from http://www.ohara-inc.co.jp); See also OHARA glass data sheets
+S-BAH11:
+  formula: 2
+  coefficients: [0.0, 1.5713886, 0.00910807936, 0.147869313, 0.0402401684, 1.28092846, 130.399367]
+  range_um: [0.34, 2.4]
+  n_is_absolute: false
+  wavelength_is_vacuum: false
+  nd: 1.666718
+  vd: 48.325247
+  source: refractiveindex.info database, data-nk/glass/ohara/S-BAH11.yml
+  reference: OHARA Zemax catalog 2017-11-30 (obtained from http://www.ohara-inc.co.jp); See also OHARA glass data sheets
+S-LAL8:
+  formula: 2
+  coefficients: [0.0, 1.30663291, 0.00611862448, 0.571377253, 0.021272147, 1.24303605, 90.6285686]
+  range_um: [0.29, 2.4]
+  n_is_absolute: false
+  wavelength_is_vacuum: false
+  nd: 1.712995
+  vd: 53.867058
+  source: refractiveindex.info database, data-nk/glass/ohara/S-LAL8.yml
+  reference: OHARA Zemax catalog 2017-11-30 (obtained from http://www.ohara-inc.co.jp); See also OHARA glass data sheets
+S-LAH64:
+  formula: 2
+  coefficients: [0.0, 1.83021453, 0.0090482329, 0.29156359, 0.0330756689, 1.28544024, 89.3675501]
+  range_um: [0.32, 2.4]
+  n_is_absolute: false
+  wavelength_is_vacuum: false
+  nd: 1.788001
+  vd: 47.368522
+  source: refractiveindex.info database, data-nk/glass/ohara/S-LAH64.yml
+  reference: OHARA Zemax catalog 2017-11-30 (obtained from http://www.ohara-inc.co.jp); See also OHARA glass data sheets
+S-NPH1:
+  formula: 2
+  coefficients: [0.0, 1.75156623, 0.0135004681, 0.364006304, 0.0668245147, 2.47874141, 170.756006]
+  range_um: [0.38, 2.4]
+  n_is_absolute: false
+  wavelength_is_vacuum: false
+  nd: 1.808095
+  vd: 22.760817
+  source: refractiveindex.info database, data-nk/glass/ohara/S-NPH1.yml
+  reference: OHARA Zemax catalog 2017-11-30 (obtained from http://www.ohara-inc.co.jp); See also OHARA glass data sheets
+S-NPH2:
+  formula: 2
+  coefficients: [0.0, 2.0386951, 0.0170796224, 0.437269641, 0.0749254813, 2.96711461, 174.155354]
+  range_um: [0.39, 2.4]
+  n_is_absolute: false
+  wavelength_is_vacuum: false
+  nd: 1.92286
+  vd: 18.896912
+  source: refractiveindex.info database, data-nk/glass/ohara/S-NPH2.yml
+  reference: OHARA Zemax catalog 2017-11-30 (obtained from http://www.ohara-inc.co.jp); See also OHARA glass data sheets
+S-TIH6:
+  formula: 2
+  coefficients: [0.0, 1.77227611, 0.0131182633, 0.34569125, 0.0614479619, 2.40788501, 200.753254]
+  range_um: [0.37, 2.4]
+  n_is_absolute: false
+  wavelength_is_vacuum: false
+  nd: 1.805181
+  vd: 25.425363
+  note: N-SF6 equivalent
+  source: refractiveindex.info database, data-nk/glass/ohara/S-TIH6.yml
+  reference: OHARA Zemax catalog 2017-11-30 (obtained from http://www.ohara-inc.co.jp); See also OHARA glass data sheets
+S-TIH11:
+  formula: 2
+  coefficients: [0.0, 1.72677471, 0.0129369958, 0.324568628, 0.0618255245, 2.65816809, 221.904637]
+  range_um: [0.37, 2.4]
+  n_is_absolute: false
+  wavelength_is_vacuum: false
+  nd: 1.784723
+  vd: 25.683446
+  note: N-SF11 equivalent
+  source: refractiveindex.info database, data-nk/glass/ohara/S-TIH11.yml
+  reference: OHARA Zemax catalog 2017-11-30 (obtained from http://www.ohara-inc.co.jp); See also OHARA glass data sheets
+S-TIH53:
+  formula: 2
+  coefficients: [0.0, 1.87904886, 0.014412177, 0.369719775, 0.063881799, 2.33730863, 182.66818]
+  range_um: [0.37, 2.4]
+  n_is_absolute: false
+  wavelength_is_vacuum: false
+  nd: 1.84666
+  vd: 23.77794
+  note: N-SF57 equivalent
+  source: refractiveindex.info database, data-nk/glass/ohara/S-TIH53.yml
+  reference: OHARA Zemax catalog 2017-11-30 (obtained from http://www.ohara-inc.co.jp); See also OHARA glass data sheets
+L-BAL35:
+  formula: 2
+  coefficients: [0.0, 1.1626263, 0.0125957437, 0.325661051, -0.0032691105, 1.35132486, 119.214596]
+  range_um: [0.3, 2.4]
+  n_is_absolute: false
+  wavelength_is_vacuum: false
+  nd: 1.58913
+  vd: 61.152601
+  note: for precision moulding
+  source: refractiveindex.info database, data-nk/glass/ohara/L-BAL35.yml
+  reference: OHARA Zemax catalog 2017-11-30 (obtained from http://www.ohara-inc.co.jp); See also OHARA glass data sheets
+H-K9L:
+  formula: 2
+  coefficients: [0.0, 0.614555251, 0.0145987884, 0.656775017, 0.00287769588, 1.02699346, 107.653051]
+  range_um: [0.302, 2.325]
+  n_is_absolute: false
+  wavelength_is_vacuum: false
+  nd: 1.5168
+  vd: 64.198732
+  aliases: [K9, H-K9]
+  note: N-BK7 equivalent
+  source: refractiveindex.info database, data-nk/glass/cdgm/H-K9L.yml
+  reference: CDGM Zemax catalog 2022-06 (obtained from http://www.cdgmgd.com); See also CDGM optical glass data sheets
+H-K9LGT:
+  formula: 2
+  coefficients: [0.0, 0.614555251, 0.0145987884, 0.656775017, 0.00287769588, 1.02699346, 107.653051]
+  range_um: [0.302, 2.325]
+  n_is_absolute: false
+  wavelength_is_vacuum: false
+  nd: 1.5168
+  vd: 64.198732
+  source: refractiveindex.info database, data-nk/glass/cdgm/H-K9LGT.yml
+  reference: CDGM Zemax catalog 2022-06 (obtained from http://www.cdgmgd.com); See also CDGM optical glass data sheets
+H-QK3L:
+  formula: 2
+  coefficients: [0.0, 0.601737491, 0.012574974, 0.858737004, 92.3325663, 0.586761501, 0.002687509]
+  range_um: [0.302, 2.325]
+  n_is_absolute: false
+  wavelength_is_vacuum: false
+  nd: 1.48749
+  vd: 70.440487
+  source: refractiveindex.info database, data-nk/glass/cdgm/H-QK3L.yml
+  reference: CDGM Zemax catalog 2022-06 (obtained from http://www.cdgmgd.com); See also CDGM optical glass data sheets
+H-ZK3:
+  formula: 2
+  coefficients: [0.0, 0.85567832, 0.00441734284, 0.897778708, 89.6045798, 0.631730586, 0.015804179]
+  range_um: [0.302, 2.325]
+  n_is_absolute: false
+  wavelength_is_vacuum: false
+  nd: 1.58913
+  vd: 61.253571
+  source: refractiveindex.info database, data-nk/glass/cdgm/H-ZK3.yml
+  reference: CDGM Zemax catalog 2022-06 (obtained from http://www.cdgmgd.com); See also CDGM optical glass data sheets
+H-BAK7:
+  formula: 2
+  coefficients: [0.0, 0.659469741, 0.000766009635, 0.7621967, 0.0177403402, 1.19935835, 129.975103]
+  range_um: [0.365, 2.325]
+  n_is_absolute: false
+  wavelength_is_vacuum: false
+  nd: 1.56883
+  vd: 56.041308
+  source: refractiveindex.info database, data-nk/glass/cdgm/H-BAK7.yml
+  reference: CDGM Zemax catalog 2022-06 (obtained from http://www.cdgmgd.com); See also CDGM optical glass data sheets
+H-ZF7LA:
+  formula: 2
+  coefficients: [0.0, 1.65846092, 144.874699, 0.298796445, 0.0635424599, 1.8184834, 0.0141908346]
+  range_um: [0.365, 2.325]
+  n_is_absolute: false
+  wavelength_is_vacuum: false
+  nd: 1.80518
+  vd: 25.456256
+  note: N-SF6 equivalent
+  source: refractiveindex.info database, data-nk/glass/cdgm/H-ZF7LA.yml
+  reference: CDGM Zemax catalog 2022-06 (obtained from http://www.cdgmgd.com); See also CDGM optical glass data sheets
+H-ZF52:
+  formula: 2
+  coefficients: [0.0, 0.409982615, 0.0621421199, 2.37517176, 185.055134, 1.83913582, 0.0136093459]
+  range_um: [0.4047, 2.325]
+  n_is_absolute: false
+  wavelength_is_vacuum: false
+  nd: 1.84666
+  vd: 23.784497
+  source: refractiveindex.info database, data-nk/glass/cdgm/H-ZF52.yml
+  reference: CDGM Zemax catalog 2022-06 (obtained from http://www.cdgmgd.com); See also CDGM optical glass data sheets
+H-ZF62:
+  formula: 2
+  coefficients: [0.0, 2.55246796, 162.450683, 0.465681607, 0.069560081, 2.0289468, 0.014771138]
+  range_um: [0.4047, 2.325]
+  n_is_absolute: false
+  wavelength_is_vacuum: false
+  nd: 1.92286
+  vd: 20.879915
+  source: refractiveindex.info database, data-nk/glass/cdgm/H-ZF62.yml
+  reference: CDGM Zemax catalog 2022-06 (obtained from http://www.cdgmgd.com); See also CDGM optical glass data sheets
+H-ZLAF52A:
+  formula: 2
+  coefficients: [0.0, 1.85313688, 0.00985534639, 0.317938591, 0.0392611678, 1.16396318, 93.1032763]
+  range_um: [0.365, 2.325]
+  n_is_absolute: false
+  wavelength_is_vacuum: false
+  nd: 1.8061
+  vd: 41.016887
+  source: refractiveindex.info database, data-nk/glass/cdgm/H-ZLAF52A.yml
+  reference: CDGM Zemax catalog 2022-06 (obtained from http://www.cdgmgd.com); See also CDGM optical glass data sheets
+H-LAK51A:
+  formula: 2
+  coefficients: [0.0, 0.639398694, 5.67124825e-05, 1.18748481, 0.0158001968, 1.26545352, 91.097053]
+  range_um: [0.302, 2.325]
+  n_is_absolute: false
+  wavelength_is_vacuum: false
+  nd: 1.6968
+  vd: 55.526357
+  source: refractiveindex.info database, data-nk/glass/cdgm/H-LAK51A.yml
+  reference: CDGM Zemax catalog 2022-06 (obtained from http://www.cdgmgd.com); See also CDGM optical glass data sheets
+D-ZK3:
+  formula: 2
+  coefficients: [0.0, 1.33936811, 0.00760612309, 0.148690268, 0.0238444644, 1.00954033, 89.0419787]
+  range_um: [0.302, 2.325]
+  n_is_absolute: false
+  wavelength_is_vacuum: false
+  nd: 1.58913
+  vd: 61.152901
+  note: for precision moulding
+  source: refractiveindex.info database, data-nk/glass/cdgm/D-ZK3.yml
+  reference: CDGM Zemax catalog 2022-06 (obtained from http://www.cdgmgd.com); See also CDGM optical glass data sheets
+D-ZLAF52LA:
+  formula: 2
+  coefficients: [0.0, 1.88205933, 0.00984915169, 0.302908859, 0.0406191391, 1.2538738, 95.893604]
+  range_um: [0.365, 2.325]
+  n_is_absolute: false
+  wavelength_is_vacuum: false
+  nd: 1.81
+  vd: 40.992863
+  note: for precision moulding
+  source: refractiveindex.info database, data-nk/glass/cdgm/D-ZLAF52LA.yml
+  reference: CDGM Zemax catalog 2022-06 (obtained from http://www.cdgmgd.com); See also CDGM optical glass data sheets
+E-BAF11:
+  formula: 3
+  coefficients: [2.71954649, -0.0100472501, 2.0, 0.0200301385, -2.0, 0.000465868302, -4.0, -7.51633336e-06, -6.0, 1.77544989e-06,
+    -8.0]
+  range_um: [0.4, 0.7]
+  n_is_absolute: false
+  wavelength_is_vacuum: false
+  nd: 1.666718
+  vd: 48.315694
+  source: refractiveindex.info database, data-nk/glass/hikari/E-BAF11.yml
+  reference: NIKON Zemax catalog 2017-11 (obtained from http://www.nikon.com); See also HIKARI glass data sheets
+K-VC89:
+  formula: 3
+  coefficients: [3.1860388, -0.013756822, 2.0, 0.029614017, -2.0, 0.0012383727, -4.0, -8.0134175e-05, -6.0, 7.2330635e-06,
+    -8.0]
+  range_um: [0.36, 1.55]
+  n_is_absolute: false
+  wavelength_is_vacuum: false
+  nd: 1.81
+  vd: 41.0
+  note: for precision moulding
+  source: refractiveindex.info database, data-nk/glass/sumita/K-VC89.yml
+  reference: SUMITA Zemax catalog 2017-02-02 (obtained from http://www.sumita-opt.co.jp); See also SUMITA optical glass data
+    book
+fused silica:
+  formula: 1
+  coefficients: [0.0, 0.6961663, 0.0684043, 0.4079426, 0.1162414, 0.8974794, 9.896161]
+  range_um: [0.21, 6.7]
+  n_is_absolute: false
+  wavelength_is_vacuum: false
+  aliases: [UVFS, UV fused silica, fused quartz, silica, HPFS, Corning 7980, Suprasil, Infrasil]
+  note: Malitson 1965; Corning HPFS 7980 and Heraeus Suprasil/Infrasil agree with it to about 1e-5 in the visible
+  source: refractiveindex.info database, data-nk/main/SiO2/Malitson.yml
+  reference: 1) I. H. Malitson. Interspecimen comparison of the refractive index of fused silica, J. Opt. Soc. Am. 55, 1205-1208
+    (1965); 2) C. Z. Tan. Determination of refractive index of silica glass for infrared wavelengths by IR spectroscopy, J.
+    Non-Cryst. Solids 223, 158-163 (1998); * Sellmeier formula is reported in Ref. 1 for the 0.21-3.71 μm wavelength range.
+    Ref. 2 verifies the validity of the formula up to 6.7 μm. [https://doi.org/10.1364/JOSA.55.001205]
+BGG:
+  formula: 2
+  coefficients: [0.0, 0.82725, 0.02978, 1.14635, 0.005117, 1.53923, 272.657]
+  range_um: [0.4, 5.0]
+  note: barium gallogermanate
+  source: refractiveindex.info database, data-nk/glass/misc/BGG/Zelmon.yml
+  reference: D. E. Zelmon, S. S. Bayya, J. S. Sanghera, I. D. Aggarwal. Dispersion of barium gallogermanate glass, Appl. Opt.
+    41, 1366 (2002) [https://doi.org/10.1364/AO.41.001366]
+CaF2:
+  formula: 1
+  coefficients: [0.0, 0.5675888, 0.050263605, 0.4710914, 0.1003909, 3.8484723, 34.64904]
+  range_um: [0.23, 9.7]
+  aliases: [calcium fluoride]
+  source: refractiveindex.info database, data-nk/main/CaF2/Malitson.yml
+  reference: I. H. Malitson. A redetermination of some optical properties of calcium fluoride, Appl. Opt. 2, 1103-1107 (1963)
+    [https://doi.org/doi:10.1364/AO.2.001103]
+BaF2:
+  formula: 1
+  coefficients: [0.0, 0.643356, 0.057789, 0.506762, 0.10968, 3.8261, 46.3864]
+  range_um: [0.2652, 10.346]
+  aliases: [barium fluoride]
+  source: refractiveindex.info database, data-nk/main/BaF2/Malitson.yml
+  reference: I. H. Malitson. Refractive properties of barium fluoride, J. Opt. Soc. Am. 54, 628-630 (1964) [https://doi.org/10.1364/JOSA.54.000628]
+MgF2:
+  formula: 1
+  coefficients: [0.0, 0.48755108, 0.04338408, 0.39875031, 0.09461442, 2.3120353, 23.793604]
+  range_um: [0.2, 7.0]
+  aliases: [magnesium fluoride, MgF2-o]
+  note: ordinary ray (uniaxial crystal)
+  source: refractiveindex.info database, data-nk/main/MgF2/Dodge-o.yml
+  reference: M. J. Dodge. Refractive properties of magnesium fluoride, Appl. Opt. 23, 1980-1985 (1984) [https://doi.org/10.1364/AO.23.001980]
+MgF2-e:
+  formula: 1
+  coefficients: [0.0, 0.41344023, 0.03684262, 0.50497499, 0.09076162, 2.4904862, 23.771995]
+  range_um: [0.2, 7.0]
+  note: extraordinary ray (uniaxial crystal)
+  source: refractiveindex.info database, data-nk/main/MgF2/Dodge-e.yml
+  reference: M. J. Dodge. Refractive properties of magnesium fluoride, Appl. Opt. 23, 1980-1985 (1984) [https://doi.org/10.1364/AO.23.001980]
+sapphire:
+  formula: 1
+  coefficients: [0.0, 1.4313493, 0.0726631, 0.65054713, 0.1193242, 5.3414021, 18.028251]
+  range_um: [0.2, 5.0]
+  n_is_absolute: false
+  wavelength_is_vacuum: false
+  aliases: [Al2O3, sapphire-o]
+  note: ordinary ray (uniaxial crystal); a c-cut window
+  source: refractiveindex.info database, data-nk/main/Al2O3/Malitson-o.yml
+  reference: '1) I. H. Malitson and M. J. Dodge. Refractive Index and Birefringence of Synthetic Sapphire, J. Opt. Soc. Am.
+    62, 1405 (1972); 2) M. J. Dodge, "Refractive Index" in Handbook of Laser Science and Technology, Volume IV, Optical Materials:
+    Part 2, CRC Press, Boca Raton, 1986, p. 30; * Ref. 1 is a talk abstract in a conference program; Ref. 2 provides a dispersion
+    formula'
+sapphire-e:
+  formula: 1
+  coefficients: [0.0, 1.5039759, 0.0740288, 0.55069141, 0.1216529, 6.5927379, 20.072248]
+  range_um: [0.2, 5.0]
+  note: extraordinary ray (uniaxial crystal)
+  source: refractiveindex.info database, data-nk/main/Al2O3/Malitson-e.yml
+  reference: '1) I. H. Malitson and M. J. Dodge. Refractive Index and Birefringence of Synthetic Sapphire, J. Opt. Soc. Am.
+    62, 1405 (1972); 2) M. J. Dodge, "Refractive Index" in Handbook of Laser Science and Technology, Volume IV, Optical Materials:
+    Part 2, CRC Press, Boca Raton, 1986, p. 30; * Ref. 1 is a talk abstract in a conference program; Ref. 2 provides a dispersion
+    formula'
+crystal quartz:
+  formula: 2
+  coefficients: [0.28604141, 1.07044083, 0.0100585997, 1.10202242, 100.0]
+  range_um: [0.198, 2.0531]
+  aliases: [crystal quartz-o]
+  note: ordinary ray (uniaxial crystal)
+  source: refractiveindex.info database, data-nk/main/SiO2/Ghosh-o.yml
+  reference: G. Ghosh. Dispersion-equation coefficients for the refractive index and birefringence of calcite and quartz crystals,
+    Opt. Commun. 163, 95-102 (1999) [https://doi.org/10.1016/S0030-4018(99)00091-7]
+crystal quartz-e:
+  formula: 2
+  coefficients: [0.28851804, 1.09509924, 0.0102101864, 1.15662475, 100.0]
+  range_um: [0.198, 2.0531]
+  note: extraordinary ray (uniaxial crystal)
+  source: refractiveindex.info database, data-nk/main/SiO2/Ghosh-e.yml
+  reference: G. Ghosh. Dispersion-equation coefficients for the refractive index and birefringence of calcite and quartz crystals,
+    Opt. Commun. 163, 95-102 (1999) [https://doi.org/10.1016/S0030-4018(99)00091-7]
+calcite:
+  formula: 2
+  coefficients: [0.73358749, 0.96464345, 0.0194325203, 1.82831454, 120.0]
+  range_um: [0.204, 2.172]
+  aliases: [CaCO3, calcite-o]
+  note: ordinary ray (uniaxial crystal)
+  source: refractiveindex.info database, data-nk/main/CaCO3/Ghosh-o.yml
+  reference: G. Ghosh. Dispersion-equation coefficients for the refractive index and birefringence of calcite and quartz crystals,
+    Opt. Commun. 163, 95-102 (1999) [https://doi.org/10.1016/S0030-4018(99)00091-7]
+calcite-e:
+  formula: 2
+  coefficients: [0.35859695, 0.8242783, 0.0106689543, 0.14429128, 120.0]
+  range_um: [0.204, 2.172]
+  note: extraordinary ray (uniaxial crystal)
+  source: refractiveindex.info database, data-nk/main/CaCO3/Ghosh-e.yml
+  reference: G. Ghosh. Dispersion-equation coefficients for the refractive index and birefringence of calcite and quartz crystals,
+    Opt. Commun. 163, 95-102 (1999) [https://doi.org/10.1016/S0030-4018(99)00091-7]
+YVO4:
+  formula: 2
+  coefficients: [0.0, 2.7665, 0.026884]
+  range_um: [0.488, 3.39]
+  aliases: [YVO4-o]
+  note: ordinary ray (uniaxial crystal)
+  source: refractiveindex.info database, data-nk/main/YVO4/Birnbaum-o.yml
+  reference: 1) M. Birnbaum, L. G. DeShazer. Low threshold CW Nd laser oscillator at 1060 nm study, NASA Report, Contract
+    Number NAS 5-22387 (1976); 2) T. S. Lomheim. L. G. DeShazer. Optical-absorption intensities of trivalent neodymium in
+    the uniaxial crystal yttrium orthovanadate, J. Appl. Phys. 49, 5517-5522 (1978); *Ref. 2 provides a dispersion formula
+    based on data from Ref. 1
+YVO4-e:
+  formula: 2
+  coefficients: [0.0, 3.593, 0.032103]
+  range_um: [0.488, 3.39]
+  note: extraordinary ray (uniaxial crystal)
+  source: refractiveindex.info database, data-nk/main/YVO4/Birnbaum-e.yml
+  reference: 1) M. Birnbaum, L. G. DeShazer. Low threshold CW Nd laser oscillator at 1060 nm study, NASA Report, Contract
+    Number NAS 5-22387 (1976); 2) T. S. Lomheim. L. G. DeShazer. Optical-absorption intensities of trivalent neodymium in
+    the uniaxial crystal yttrium orthovanadate, J. Appl. Phys. 49, 5517-5522 (1978); *Ref. 2 provides a dispersion formula
+    based on data from Ref. 1
+YAG:
+  formula: 2
+  coefficients: [0.0, 2.282, 0.01185, 3.27644, 282.734]
+  range_um: [0.4, 5.0]
+  aliases: [Y3Al5O12]
+  note: undoped
+  source: refractiveindex.info database, data-nk/main/Y3Al5O12/Zelmon.yml
+  reference: D. E. Zelmon, D. L. Small and R. Page. Refractive-index measurements of undoped yttrium aluminum garnet from
+    0.4 to 5.0 μm, Appl. Opt. 37, 4933-4935 (1998) [https://doi.org/10.1364/AO.37.004933]
+LiNbO3:
+  formula: 2
+  coefficients: [0.0, 2.6734, 0.01764, 1.229, 0.05914, 12.614, 474.6]
+  range_um: [0.4, 5.0]
+  aliases: [lithium niobate, LiNbO3-o]
+  note: congruent; ordinary ray (uniaxial crystal)
+  source: refractiveindex.info database, data-nk/main/LiNbO3/Zelmon-o.yml
+  reference: D. E. Zelmon, D. L. Small, and D. Jundt. Infrared corrected Sellmeier coefficients for congruently grown lithium
+    niobate and 5 mol.% magnesium oxide-doped lithium niobate, J. Opt. Soc. Am. B 14, 3319-3322 (1997) [https://doi.org/10.1364/JOSAB.14.003319]
+LiNbO3-e:
+  formula: 2
+  coefficients: [0.0, 2.9804, 0.02047, 0.5981, 0.0666, 8.9543, 416.08]
+  range_um: [0.4, 5.0]
+  note: congruent; extraordinary ray (uniaxial crystal)
+  source: refractiveindex.info database, data-nk/main/LiNbO3/Zelmon-e.yml
+  reference: D. E. Zelmon, D. L. Small, and D. Jundt. Infrared corrected Sellmeier coefficients for congruently grown lithium
+    niobate and 5 mol.% magnesium oxide-doped lithium niobate, J. Opt. Soc. Am. B 14, 3319-3322 (1997) [https://doi.org/10.1364/JOSAB.14.003319]
+LiF:
+  formula: 1
+  coefficients: [0.0, 0.92549, 0.07376, 6.96747, 32.79]
+  range_um: [0.1, 11.0]
+  aliases: [lithium fluoride]
+  source: refractiveindex.info database, data-nk/main/LiF/Li.yml
+  reference: H. H. Li. Refractive index of alkali halides and its wavelength and temperature derivatives. J. Phys. Chem. Ref.
+    Data 5, 329-528 (1976) and references therein.; * Sellmeier formula is derived by critical analysis of experimental data
+    from several sources. [https://doi.org/10.1063/1.555536]
+NaCl:
+  formula: 1
+  coefficients: [0.00055, 0.198, 0.05, 0.48398, 0.1, 0.38696, 0.128, 0.25998, 0.158, 0.08796, 40.5, 3.17064, 60.98, 0.30038,
+    120.34]
+  range_um: [0.2, 30.0]
+  aliases: [sodium chloride]
+  source: refractiveindex.info database, data-nk/main/NaCl/Li.yml
+  reference: H. H. Li. Refractive index of alkali halides and its wavelength and temperature derivatives. J. Phys. Chem. Ref.
+    Data 5, 329-528 (1976) and references therein.; * Sellmeier formula is derived by critical analysis of experimental data
+    from several sources. [https://doi.org/10.1063/1.555536]
+KBr:
+  formula: 1
+  coefficients: [0.39408, 0.79221, 0.146, 0.01981, 0.173, 0.15587, 0.187, 0.17673, 60.61, 2.06217, 87.72]
+  range_um: [0.2, 42.0]
+  aliases: [potassium bromide]
+  source: refractiveindex.info database, data-nk/main/KBr/Li.yml
+  reference: H. H. Li. Refractive index of alkali halides and its wavelength and temperature derivatives. J. Phys. Chem. Ref.
+    Data 5, 329-528 (1976) and references therein.; * Sellmeier formula is derived by critical analysis of experimental data
+    from several sources. [https://doi.org/10.1063/1.555536]
+ZnSe:
+  formula: 1
+  coefficients: [0.0, 4.45813734, 0.200859853, 0.467216334, 0.391371166, 2.8956629, 47.1362108]
+  range_um: [0.54, 18.2]
+  aliases: [zinc selenide]
+  note: CVD ZnSe
+  source: refractiveindex.info database, data-nk/main/ZnSe/Connolly.yml
+  reference: 1) J. Connolly, B. diBenedetto, and R. Donadio. Specifications of Raytran material, Proc. SPIE, 181, 141-144
+    (1979); 2) B. Tatian. Fitting refractive-index data with the Sellmeier dispersion formula, Appl. Opt. 23, 4477-4485 (1984);
+    *Ref. 2 provides a dispersion formula based on data from Ref. 1 [https://doi.org/10.1117/12.957359]
+ZnS:
+  formula: 4
+  coefficients: [8.393, 0.14383, 0.0, 0.2421, 2.0, 4430.99, 0.0, 36.71, 2.0]
+  range_um: [0.405, 13.0]
+  aliases: [zinc sulfide, Cleartran]
+  note: CVD ZnS, multispectral (Cleartran)
+  source: refractiveindex.info database, data-nk/main/ZnS/Debenham.yml
+  reference: 1) M. Debenham. Refractive indices of zinc sulfide in the 0.405-13-µm wavelength range, Appl. Opt., 23, 2238-2239
+    (1984); 2) C. A. Klein. Room-temperature dispersion equations for cubic zinc sulfide, Appl. Opt. 25, 1873-1875 (1986);
+    *Ref. 2 provides a modified Sellmeier equation based on data from Ref. 1 [https://doi.org/10.1364/AO.23.002238]
+Si:
+  formula: 1
+  coefficients: [0.0, 10.6684293, 0.301516485, 0.0030434748, 1.13475115, 1.54133408, 1104.0]
+  range_um: [1.357, 11.04]
+  aliases: [silicon]
+  source: refractiveindex.info database, data-nk/main/Si/Salzberg.yml
+  reference: 1) C. D. Salzberg and J. J. Villa. Infrared Refractive Indexes of Silicon, Germanium and Modified Selenium Glass,
+    J. Opt. Soc. Am., 47, 244-246 (1957); 2) B. Tatian. Fitting refractive-index data with the Sellmeier dispersion formula,
+    Appl. Opt. 23, 4477-4485 (1984); *Ref. 2 provides a dispersion formula based on data from Ref. 1 [https://doi.org/10.1364/JOSA.47.000244]
+Ge:
+  formula: 2
+  coefficients: [0.0, 0.4886331, 1.393959, 14.5142535, 0.1626427, 0.0091224, 752.19]
+  range_um: [2.0, 14.0]
+  n_is_absolute: false
+  wavelength_is_vacuum: false
+  aliases: [germanium]
+  source: refractiveindex.info database, data-nk/main/Ge/Burnett.yml
+  reference: J. H. Burnett, S. G. Kaplan, E. Stover, A. Phenis. Refractive index measurements of Ge, Proc. SPIE 9974, 99740X
+    (2016) [https://doi.org/10.1117/12.2237978]
+GaAs:
+  formula: 1
+  coefficients: [4.372514, 5.466742, 0.4431307, 0.0242996, 0.8746453, 1.957522, 36.9166]
+  range_um: [0.97, 17.0]
+  aliases: [gallium arsenide]
+  source: refractiveindex.info database, data-nk/main/GaAs/Skauli.yml
+  reference: T. Skauli, P. S. Kuo, K. L. Vodopyanov, T. J. Pinguet, O. Levi, L. A. Eyres, J. S. Harris, M. M. Fejer, B. Gerard,
+    L. Becouarn, and E. Lallier. Improved dispersion relations for GaAs and applications to nonlinear optics, J. Appl. Phys.,
+    94, 6447-6455 (2003) [https://doi.org/10.1063/1.1621740]
+PMMA:
+  formula: 2
+  coefficients: [0.0, 1.1819, 0.011313]
+  range_um: [0.4368, 1.052]
+  n_is_absolute: false
+  wavelength_is_vacuum: false
+  aliases: [acrylic]
+  source: refractiveindex.info database, data-nk/organic/(C5H8O2)n - poly(methyl methacrylate)/Sultanova.yml
+  reference: 'N. Sultanova, S. Kasarova and I. Nikolov. Dispersion properties of optical polymers, Acta Physica Polonica A
+    116, 585-587 (2009); (fit of the experimental data with the Sellmeier dispersion formula: Mikhail Polyanskiy)'
+polycarbonate:
+  formula: 2
+  coefficients: [0.0, 1.4182, 0.021304]
+  range_um: [0.4368, 1.052]
+  n_is_absolute: false
+  wavelength_is_vacuum: false
+  aliases: [PC]
+  source: refractiveindex.info database, data-nk/organic/(C16H14O3)n - polycarbonate/Sultanova.yml
+  reference: 'N. Sultanova, S. Kasarova and I. Nikolov. Dispersion properties of optical polymers, Acta Physica Polonica A
+    116, 585-587 (2009); (fit of the experimental data with the Sellmeier dispersion formula: Mikhail Polyanskiy)'

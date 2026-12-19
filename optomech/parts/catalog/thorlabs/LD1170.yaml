@@ -1,0 +1,55 @@
+part_number: LD1170
+vendor: Thorlabs
+description: N-BK7 bi-concave lens, 1 inch diameter, f = -75.0 mm, uncoated
+kind: lens
+optical:
+  r1: -77.85
+  r2: 77.85
+  thickness: 3.5
+  material: N-BK7
+  # vendor: >=90% of diameter
+  clear_aperture: 22.86
+  # vendor: 350 nm - 2.0 um (uncoated)
+  wavelength_range_nm: [350, 2000]
+  coating: "uncoated N-BK7"
+mechanical:
+  diameter: 25.4
+  edge_thickness: 5.6
+  step:
+    url: https://media.thorlabs.com/globalassets/items/l/ld/ld1/ld1170/3449-e0w.step
+    origin: [0, 0, 0]
+    x: [1, 0, 0]
+    z: [0, 0, -1]
+    audit:
+      checked: 2026-12-16
+      status: agrees
+      sha256: d5df54592295cc1cdf5f5e63fe01f4111d2c9eef4f9adf960148b710fb649612
+      bytes: 21443
+      record: fa072313c12fd710
+      measured:
+        diameter: 25.4
+        thickness: 3.5
+        edge_thickness: 5.586
+        r1: -77.85
+        r2: 77.85
+nominal:
+  wavelength_nm: 587.6
+  efl: -75.0
+  bfl: -75.9
+commercial:
+  checked: 2026-12-15
+  url: https://www.thorlabs.com/item/LD1170
+source:
+  checked: 2026-12-15
+  url: https://www.thorlabs.com/n-bk7-and-n-sf11-bi-concave-lenses-uncoated?pn=LD1170
+  note: 'Radii and centre thickness from the vendor''s Zemax catalog entry for the part ("Thorlabs Complete Zemax
+    Catalog", file THORLABS_MAY_2026.ZMF, from https://www.thorlabs.com/en/software-pages/zemax/; read with lens-import,
+    checked with lens-audit); the family page table prints them rounded to 0.1 mm. From the 1 inch table of the family
+    page "N-BK7 and N-SF11 Bi-Concave Lenses, Uncoated": edge thickness, focal length and back focal length at the
+    design wavelength, 587.6 nm, as printed (to 0.1 mm). Material N-BK7 from the item description ("N-BK7 Bi-Concave
+    Lens, Ø25.4 mm, f = -75.0 mm, Uncoated") and the Zemax entry. The table gives one radius of curvature for this
+    concave/concave lens; the Zemax entry has R1 = -R2. Its edge thickness is given before the 0.2 mm x 45 deg chamfer.
+    The table''s focal length is a round nominal value: the prescription gives a magnitude up to 0.8% smaller at 587.6
+    nm, while its back focal length agrees with the quoted one to 0.05 mm (the engine uses the prescription). Clear
+    aperture: vendor ">=90% of Diameter", stored as 0.9 x diameter as the existing records do; band from the page''s
+    wavelength range. STEP url from the item''s Step document.'

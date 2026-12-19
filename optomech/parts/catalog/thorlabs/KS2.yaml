@@ -1,0 +1,53 @@
+part_number: KS2
+vendor: Thorlabs
+description: Precision kinematic mirror mount for 2 inch optics, 3 adjusters, #8 (M4) counterbores
+kind: mount
+mechanical:
+  # vendor: "Optic Diameter 2" or 50.0 mm"
+  optic_diameter: 50.8
+  # vendor: "Optic Diameter 2" or 50.0 mm"
+  also_holds: [50.0]
+  # vendor: "Optical Axis Height 1.56" (39.6 mm)" (body: 39.62)
+  axis_height: 39.6
+  # vendor body: the two plates' outline across the optical axis (knobs and screws left out)
+  width: 76.45
+  # vendor body: the two plates along the optical axis, front face to back face (knobs left out)
+  thickness: 28.81
+  # vendor body: front face to the bottom of the Ø51.05 mm optic bore
+  seat_depth: 9.4
+  # vendor body: front face to the axis of the Ø4.78 mm post hole in the bottom face
+  post_offset: 21.06
+  # vendor: "Angular Adjustment ±4º"
+  adjust_range_deg: 4.0
+  # vendor body: the plate that carries the optic, from its back face (part-frame x = 2.97, across the gap from the
+  # plate on the post, which ends at x = 1.09) to the front face
+  front_plate_thickness: 11.43
+  # vendor: "Clear Aperture Ø1.94" (Ø49.3 mm)" (body: 49.28)
+  clear_aperture: 49.3
+  step:
+    url: https://media.thorlabs.com/globalassets/items/k/ks/ks2/ks2/1808-e0w.step
+    origin: [39.624, 39.624, -14.405]
+    x: [0, 0, -1]
+    z: [0, 1, 0]
+    audit:
+      checked: 2026-12-15
+      status: agrees
+      sha256: 4709743a239c89fce0c2c7b7e4a147b708fce87271c9b88a438008c60f0646df
+      bytes: 7962299
+      record: 5aed391df80364c0
+      measured:
+        axis_height: 39.624
+        width: 76.454
+        thickness: 28.809
+commercial:
+  checked: 2026-12-15
+  url: https://www.thorlabs.com/item/KS2
+source:
+  checked: 2026-12-15
+  url: https://www.thorlabs.com/precision-kinematic-mirror-mounts?pn=KS2
+  note: 'Optic size, angular range, axis height, clear aperture from the spec table of the family page;
+    every other dimension measured on the vendor STEP body (1808-e0w.step) in the part frame (origin on
+    the optic''s axis at mid thickness, x out of the front, z up; the body''s lower face with a post hole
+    on the optic''s plane is down). Optic held by a front-loaded double bore with a nylon-tipped setscrew:
+    the optic''s back rests on the bottom of the bore. Width and thickness are the two plates'' outline
+    (adjuster knobs and screws left out, as the engine models it); the engine centres the body on the optic.'

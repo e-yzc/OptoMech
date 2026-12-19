@@ -1,0 +1,52 @@
+part_number: I1064R3
+vendor: Thorlabs
+description: Faraday rotator, 45 deg at 1064 nm, 3.0 mm aperture, 30.5 mm x 67.31 mm housing
+kind: faraday_rotator
+optical:
+  # vendor: operating range 1020 - 1100 nm
+  wavelength_range_nm: [1020, 1100]
+  # vendor: Faraday rotation 45° ± 3° at the center wavelength
+  rotation_deg: 45.0
+  # vendor: minimum transmission 97.5%
+  transmittance: 0.975
+  # vendor: aperture 3.0 mm (max beam diameter 2.7 mm)
+  clear_aperture: 3.0
+mechanical:
+  # vendor: dimensions (D x L) Ø1.20" x 2.65" (Ø30.5 mm x 67.2 mm)
+  # vendor: 2.65" is 67.31 mm; the page's 67.2 mm is not its conversion (2.646"), so the length is taken from the inches
+  diameter: 30.5
+  thickness: 67.31
+  step:
+    url: https://media.thorlabs.com/globalassets/items/i/i1/i10/i1064r3/ttn165717-e0w.step
+    origin: [0, 0, -30.607]
+    x: [1, 0, 0]
+    z: [0, 0, 1]
+    audit:
+      checked: 2026-12-17
+      status: agrees
+      sha256: b738b08056c2f748163fe5110f6dce9d9a27e90f6247b9f694480b74ac872136
+      bytes: 654905
+      record: 17bb0e07b72c0826
+      measured:
+        diameter: 30.48
+        thickness: 67.31
+nominal:
+  wavelength_nm: 1064
+commercial:
+  checked: 2026-12-15
+  url: https://www.thorlabs.com/item/I1064R3
+source:
+  checked: 2026-12-15
+  url: https://www.thorlabs.com/faraday-rotators?pn=I1064R3
+  note: 'From the family page, table of the item (faraday-rotators): center wavelength 1064 nm, operating range 1020 -
+    1100 nm, aperture 3.0 mm (stored as clear_aperture), Faraday rotation 45° ± 3°, minimum transmission 97.5% (stored
+    as transmittance 0.975), max beam diameter 2.7 mm, max power 30 W, dimensions (D x L) Ø1.20" x 2.65" (Ø30.5 mm x
+    67.2 mm) (2.65" is 67.31 mm; the page''s 67.2 mm is not its conversion (2.646"), so the length is taken from the
+    inches); the housing is the body (diameter and length), centred on the element''s position. The vendor states
+    rotation and transmission at the center wavelength, 21 to 23 °C; the engine keeps 45 degrees at every wavelength
+    (no Verdet dispersion), and a source outside the operating range is named in the report. The page does not state
+    the sense of the turn (which way the polarization rotates about the housing axis); the record takes the engine''s
+    sense (from the part frame''s x toward y for light along +z). The STEP datum is read off
+    the vendor body: origin on the housing axis midway along its whole length (67.31 mm, the retaining ring at one end
+    included), z along the axis toward that ring. The body does not show which end the light enters nor the sense of the
+    turn, so the sign of z is a convention; x is the file''s X.'

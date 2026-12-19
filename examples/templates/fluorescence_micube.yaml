@@ -1,0 +1,131 @@
+# miCube-style epi-fluorescence widefield microscope: a fibre-delivered 488 nm laser is collimated, focused by
+# a 200 mm lens into the objective's back focal plane (so the sample sees a collimated, widefield beam), turned
+# into the objective by a multiband dichroic; the fluorescence comes back through the dichroic and an emission
+# filter, and a 200 mm tube lens images the sample on an sCMOS camera.
+# Source: Martens et al., Nat. Commun. 10, 3552 (2019) (objective, lenses, pixel size) and the miCube component
+# table (https://hohlbeinlab.github.io/miCube/component_table.html) (part numbers).
+#
+# The real instrument is a vertical build (objective up, in a milled cube); here the path is laid out flat on a
+# table, beam height 75 mm. Epi shown; TIRF/HILO = the TIRF lens moved sideways (see the note).
+# The engine has no fluorescence: `emission` is a point source at the sample focus, 520 nm (an assumed emission
+# wavelength between the laser lines), filling the objective pupil. Its power is a nominal 1e-3 of the excitation; a 4% coverslip reflection at the focus
+# sends laser light back, so `by_source` at the camera gives the excitation leak and the emission side by side.
+#
+#   uv run optomech trace examples/templates/fluorescence_micube.yaml --png micube.png
+#
+# Lengths in mm; the table top is z = 0.
+name: miCube epi-fluorescence microscope (flat layout), 488 nm excitation
+
+table:
+  part: MB4560/M # stands in for MB3060/M (300 x 600)
+  corner: [-112.5, -287.5] # tapped holes on multiples of 25 mm
+
+mount_defaults:
+  post: TR30/M
+  post_holder: PH30/M
+  base: BA1S/M
+
+sources:
+  # The collimated beam leaving the fibre collimator (RC12APC-P01 assumed: 12 mm 1/e^2 beam, TEM00).
+  - name: excitation
+    type: gaussian
+    waist_diameter: 12
+    position: [0, 0, 75]
+    axis: [1, 0, 0]
+    wavelength_nm: 488
+    power: 1.0
+    rays: 400
+
+  # Fluorescence stand-in: a point emitter in the sample plane, light going back into the objective.
+  # Half angle 57 deg overfills the objective's steepest ray (atan(4.97/3.33) = 56 deg).
+  - name: emission
+    type: point
+    position: [100, 141.25, 75]
+    axis: [0, -1, 0]
+    half_angle_deg: 57
+    wavelength_nm: 520
+    power: 0.001
+    rays: 400
+
+  # A second emitter 50 um off axis in the sample plane (a point of the field), to read the magnification.
+  - name: emission_off_axis
+    type: point
+    position: [100.05, 141.25, 75]
+    axis: [0, -1, 0]
+    half_angle_deg: 57
+    wavelength_nm: 520
+    power: 0.001
+    rays: 200
+
+elements:
+  # TIRF lens, f = 200 mm: focuses the beam at the objective's back focal plane. On a 25 mm translation
+  # stage (PT1/M) in the real build; the stage is not modelled.
+  - name: tirf_lens
+    part: AC254-200-A
+    position: [40, 0, 75]
+    axis: [1, 0, 0]
+    mount: {optic_mount: LMR1/M}
+
+  # Multiband dichroic (stands in for Chroma ZT405/488/561rpc-UF2, not in the catalog) in a DFM1/M holder (not
+  # in the catalog, so no mount). Reflects the 488 nm laser band, passes the emission. Band edges assumed.
+  - name: dichroic
+    type: beamsplitter
+    position: [100, 0, 75]
+    yaw_deg: 135
+    diameter: 25.4
+    reflectance: {band_nm: [478, 498], inside: 0.95, outside: 0.02, width_nm: 4}
+    transmittance: {band_nm: [478, 498], inside: 0.02, outside: 0.95, width_nm: 4}
+
+  # Objective: 100x oil, NA 1.49 (paper, Methods "miCube cube and sample mount"). Tube length 200 mm assumed
+  # (Nikon; the paper gives the tube lens f = 200 mm): f = 200/100 = 2.0 mm, pupil 2 f NA = 5.96 mm. The
+  # focus is 2.0 mm beyond it, at the sample.
+  - name: objective
+    type: ideal_lens
+    position: [100, 139.25, 75]
+    axis: [0, 1, 0]
+    focal_length: 2.0
+    diameter: 5.96
+    housing_diameter: 20
+
+  # Illumination reader: a monitor 0.05 mm before the sample plane; it lets all light pass both ways.
+  - name: illumination
+    type: monitor
+    position: [100, 141.2, 75]
+    axis: [0, 1, 0]
+    diameter: 1
+
+  # Coverslip stand-in: a weak reflector (4%) at the focus, 1 mm wide, so the excitation's way back through the
+  # dichroic and the emission filter shows up at the camera. A real sample reflects less.
+  - name: sample
+    type: mirror
+    position: [100, 141.25, 75]
+    axis: [0, -1, 0]
+    diameter: 1
+    reflectance: 0.04
+
+  # Emission filter: the paper used only the ZET405/488/561m-TRF (Chroma, not in the catalog), a multi-notch
+  # filter that blocks the laser lines and passes the rest. Only the 488 notch is written; its edges (481-495 nm),
+  # OD 6 and the 0.95 pass band are assumed.
+  - name: emission_filter
+    type: filter
+    position: [100, -30, 75]
+    axis: [0, -1, 0]
+    diameter: 25.4
+    transmittance: {band_nm: [481, 495], inside: 1.0e-6, outside: 0.95, width_nm: 2}
+
+  # Tube lens ITL200, f = 200 mm (not in the catalog): a perfect 200 mm lens, 25.4 mm aperture.
+  - name: tube_lens
+    type: ideal_lens
+    position: [100, -60, 75]
+    axis: [0, -1, 0]
+    focal_length: 200
+    diameter: 25.4
+
+  # Andor Zyla 4.2 PLUS (not in the catalog): 2048 x 2048 pixels of 6.5 um (datasheet values, not on the source
+  # page), at the tube lens's focal plane.
+  - name: camera
+    type: detector
+    position: [100, -260, 75]
+    axis: [0, -1, 0]
+    size: [13.312, 13.312]
+    pixel_um: 13 # 2 x 2 binning of the 6.5 um pixels

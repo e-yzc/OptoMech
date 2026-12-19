@@ -1,0 +1,47 @@
+part_number: LC1715
+vendor: Thorlabs
+description: N-BK7 plano-concave lens, 1 inch diameter, f = -49.8 mm, uncoated
+kind: lens
+optical:
+  r1: -25.7
+  r2: .inf
+  thickness: 3.5
+  material: N-BK7
+  # vendor: >90% of diameter
+  clear_aperture: 22.86
+  # vendor: 350 nm - 2.0 um (uncoated)
+  wavelength_range_nm: [350, 2000]
+  coating: "uncoated N-BK7"
+mechanical:
+  diameter: 25.4
+  edge_thickness: 6.9
+  step:
+    url: https://media.thorlabs.com/globalassets/items/l/lc/lc1/lc1715/3434-e0w.step
+    # the file's origin is the middle of its extent; the concave vertex lies inside it
+    origin: [0, 0, -1.6764]
+    x: [1, 0, 0]
+    z: [0, 0, -1]
+    audit:
+      checked: 2026-12-08
+      status: agrees
+      sha256: 07deb81509fdfda84354015f38f0d689046861850bec01c3d0b3ed88a522ab84
+      bytes: 19683
+      record: 1b440dc5903062b9
+      measured:
+        diameter: 25.4
+        thickness: 3.5
+        edge_thickness: 6.853
+        r1: -25.73
+        r2: .inf
+nominal:
+  wavelength_nm: 587.6
+  efl: -49.8
+  bfl: -52.1
+commercial:
+  checked: 2026-12-04
+  url: https://www.thorlabs.com/item/LC1715
+source:
+  checked: 2026-12-04
+  url: https://www.thorlabs.com/n-bk7-plano-concave-lenses-uncoated?pn=LC1715
+  note: Read from the Thorlabs family page table (radius, centre and edge thickness, focal lengths to 0.1 mm at
+    587.6 nm). The vendor STEP body agrees with the record (mechanical.step.audit).

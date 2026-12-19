@@ -1,0 +1,40 @@
+part_number: LK1662L1-A
+vendor: Thorlabs
+description: N-BK7 plano-concave cylindrical lens, f = -50 mm, 20 x 22 mm, AR coated 350-700 nm
+kind: lens
+optical:
+  # vendor: AR coating 350-700 nm, Ravg < 0.5% per surface
+  wavelength_range_nm: [350, 700]
+  coating: "A: broadband AR 350-700 nm"
+  ar_reflectance: 0.005
+  r1: -25.84
+  r2: .inf
+  thickness: 2.0
+  material: N-BK7
+  # curved along the first side of size (the vendor's height, 20 mm), flat along the cylinder axis (22 mm long)
+  cylinder_deg: 90
+  size: [20, 22]
+mechanical:
+  edge_thickness: 3.8
+  step:
+    url: https://media.thorlabs.com/globalassets/items/l/lk/lk1/lk1662l1-a/5795-e0w.step
+nominal:
+  wavelength_nm: 587.6
+  efl: -50
+  bfl: -51.3
+commercial:
+  checked: 2026-12-15
+  url: https://www.thorlabs.com/item/LK1662L1-A
+source:
+  checked: 2026-12-15
+  url: https://www.thorlabs.com/plano-concave-cylindrical-lenses-n-bk7-ar-coating-350-700-nm?pn=LK1662L1-A
+  note: 'Radius and centre thickness from the vendor''s Zemax catalog entry for the part ("Thorlabs Complete Zemax
+    Catalog", file THORLABS_MAY_2026.ZMF, from https://www.thorlabs.com/en/software-pages/zemax/; read with
+    lens-import, checked with lens-audit); the family page''s item table prints them rounded to 0.1 mm. Focal length,
+    length, height, edge thickness and back focal length from that table (focal lengths to 0.01 mm, the rest to 0.1
+    mm); glass N-BK7 (also the Zemax entry''s), design wavelength 587.6 nm and coating 350-700 nm with average
+    reflectance < 0.5% from its Common Specifications (ar_reflectance 0.005, the bound, as the LJ records). The curved
+    face is r1, as the page''s back focal length implies (measured from the plano face). Clear aperture > 90% of the
+    surface dimensions per the page; a rectangular lens has no clear_aperture in the engine, so the whole outline
+    passes light. The page''s edge thickness is the vendor''s nominal value; it is a little less than the full-height
+    sag of the printed radius gives.'

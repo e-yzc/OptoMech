@@ -1,0 +1,63 @@
+name: HeNe to 630HP fibre coupler
+table:
+  part: MB3045/M
+  corner: [-225, -150]
+mount_defaults:
+  post: TR50/M
+  post_holder: PH50/M
+  base: BA1S/M
+sources:
+  - name: HeNe
+    type: gaussian
+    waist_diameter: 0.8
+    position: [-215, -110, 90]
+    yaw_deg: 0
+    wavelength_nm: 633
+    rays: 2000
+elements:
+  - name: M1
+    part: BB1-E02
+    position: [-170, -110, 90]
+    yaw_deg: 135
+    mount: {optic_mount: KM100, post: TR30/M}
+  - name: M2
+    part: BB1-E02
+    position: [-170, 0, 90]
+    yaw_deg: -45
+    mount: {optic_mount: KM100, post: TR30/M}
+  - name: L1
+    part: LA1951-A
+    position: [-100, 0, 90]
+    yaw_deg: 0
+    mount: {optic_mount: LMR1/M}
+  - name: L2
+    part: LA1433-A
+    position: [73, 0, 90]
+    yaw_deg: 0
+    flip: true
+    mount: {optic_mount: LMR1/M}
+  - name: collimation
+    type: monitor
+    diameter: 25
+    position: [90, 0, 90]
+    yaw_deg: 0
+  - name: L3
+    part: AL1225-B
+    position: [110, 0, 90]
+    yaw_deg: 0
+    mount: {optic_mount: LMR05/M}
+  - name: fiber_in
+    type: detector
+    fiber: 630HP
+    diameter: 2.5
+    position: [134.3, 0, 90]
+    yaw_deg: 0
+optimize:
+  variables:
+    - {of: L2, vary: along_axis, range: 5}
+    - {of: fiber_in, vary: x, range: 2}
+    - {of: fiber_in, vary: y, range: 0.2}
+    - {of: fiber_in, vary: z, range: 0.2}
+  targets:
+    - {at: collimation, measure: wavefront_rms_waves, reference: plane}
+    - {at: fiber_in, measure: coupling}

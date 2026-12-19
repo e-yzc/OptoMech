@@ -1,0 +1,50 @@
+part_number: I532R5
+vendor: Thorlabs
+description: Faraday rotator, 45 deg at 532 nm, 5.0 mm aperture, 30.5 mm x 29.2 mm housing
+kind: faraday_rotator
+optical:
+  # vendor: operating range 510 - 550 nm
+  wavelength_range_nm: [510, 550]
+  # vendor: Faraday rotation 45° ± 3° at the center wavelength
+  rotation_deg: 45.0
+  # vendor: minimum transmission 95.5%
+  transmittance: 0.955
+  # vendor: aperture 5.0 mm (max beam diameter 4.7 mm)
+  clear_aperture: 5.0
+mechanical:
+  # vendor: dimensions (D x L) Ø1.20" x 1.15" (Ø30.5 mm x 29.2 mm)
+  diameter: 30.5
+  thickness: 29.2
+  step:
+    url: https://media.thorlabs.com/globalassets/items/i/i5/i53/i532r5/ttn165714-e0w.step
+    origin: [0, 0, -11.557]
+    x: [1, 0, 0]
+    z: [0, 0, 1]
+    audit:
+      checked: 2026-12-17
+      status: agrees
+      sha256: 3c7a94e753b631b8dfe54cef4b4b4b738e771c253de1b45625a04b8b58ccd2a1
+      bytes: 671625
+      record: d37d707430ee4dae
+      measured:
+        diameter: 30.48
+        thickness: 29.21
+nominal:
+  wavelength_nm: 532
+commercial:
+  checked: 2026-12-15
+  url: https://www.thorlabs.com/item/I532R5
+source:
+  checked: 2026-12-15
+  url: https://www.thorlabs.com/faraday-rotators?pn=I532R5
+  note: 'From the family page, table of the item (faraday-rotators): center wavelength 532 nm, operating range 510 -
+    550 nm, aperture 5.0 mm (stored as clear_aperture), Faraday rotation 45° ± 3°, minimum transmission 95.5% (stored
+    as transmittance 0.955), max beam diameter 4.7 mm, max power 40 W, dimensions (D x L) Ø1.20" x 1.15" (Ø30.5 mm x
+    29.2 mm); the housing is the body (diameter and length), centred on the element''s position. The vendor states
+    rotation and transmission at the center wavelength, 21 to 23 °C; the engine keeps 45 degrees at every wavelength
+    (no Verdet dispersion), and a source outside the operating range is named in the report. The page does not state
+    the sense of the turn (which way the polarization rotates about the housing axis); the record takes the engine''s
+    sense (from the part frame''s x toward y for light along +z). The STEP datum is read off
+    the vendor body: origin on the housing axis midway along its whole length (29.21 mm, the retaining ring at one end
+    included), z along the axis toward that ring. The body does not show which end the light enters nor the sense of the
+    turn, so the sign of z is a convention; x is the file''s X.'

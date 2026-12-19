@@ -1,0 +1,48 @@
+part_number: CM254-075-E02
+vendor: Thorlabs
+description: Dielectric (E02, 400-750 nm) concave mirror, f = 75 mm, 1 inch diameter
+kind: mirror
+nominal:
+  efl: 75.0
+optical:
+  # vendor: E02: dielectric 400-750 nm, Ravg > 99%
+  wavelength_range_nm: [400, 750]
+  coating: "E02: dielectric 400-750 nm, Ravg > 99%"
+  # vendor: Ravg > 99%
+  reflectance: 0.99
+  # vendor: radius of curvature 150.0 mm, concave
+  radius: 150.0
+  # vendor: >90% of diameter
+  clear_aperture: 22.86
+mechanical:
+  diameter: 25.4
+  thickness: 6.0
+  step:
+    url: https://media.thorlabs.com/globalassets/items/c/cm/cm2/cm254-075-e02/22628-e0w.step
+    origin: [0, 0, 3.0]
+    x: [1, 0, 0]
+    z: [0, 0, 1]
+    audit:
+      checked: 2026-12-16
+      status: agrees
+      sha256: d7f1cbe7c7a51343bfb0659399b56532bea617994e16e33f6eeec58686a50691
+      bytes: 868400
+      record: 23de37d5cad2a515
+      measured:
+        diameter: 25.4
+        thickness: 6.0
+        radius: 150.0
+commercial:
+  checked: 2026-12-15
+  url: https://www.thorlabs.com/item/CM254-075-E02
+source:
+  checked: 2026-12-15
+  url: https://www.thorlabs.com/concave-mirrors-visible-dielectric-coating-400---750-nm?pn=CM254-075-E02
+  note: 'Focal length, centre thickness and radius of curvature from the Thorlabs family page table for Ø1" mirrors
+    (focal length 75 mm, radius 150.0 mm (5.91"), centre thickness 6.0 mm, edge thickness 6.5 mm); thickness is the
+    centre thickness, the substrate behind the vertex. Common Specifications: coating "400 - 750 nm; Ravg >99%",
+    stored as reflectance 0.99, the quoted lower bound, as BB1-E02 does; clear aperture ">90% of Diameter", stored as
+    0.9 x 25.4 mm as PF10-03-P01 does; substrate N-BK7 (not traced: a front-surface mirror). Diameter is the item
+    group''s Ø1" size class in mm. The STEP datum is read off the vendor body: origin
+    at the centre of the reflecting face (the concave face''s vertex on the axis), z its outward normal; the body does
+    not fix the turn about the axis (x is taken along the file''s X).'

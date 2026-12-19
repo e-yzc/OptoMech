@@ -1,0 +1,41 @@
+part_number: PF20-03-F01
+vendor: Thorlabs
+description: UV-enhanced aluminum mirror, 2 inch diameter
+kind: mirror
+optical:
+  # vendor: F01: UV-enhanced aluminum, Ravg > 90% 250 - 450 nm
+  wavelength_range_nm: [250, 450]
+  coating: "F01: UV-enhanced aluminum, Ravg > 90% 250 - 450 nm"
+  # vendor: average > 90%
+  reflectance: 0.9
+  # vendor: >90% of diameter
+  clear_aperture: 45.72
+mechanical:
+  diameter: 50.8
+  thickness: 12.0
+  step:
+    url: https://media.thorlabs.com/globalassets/items/p/pf/pf2/pf20-03-f01/3607-e0w.step
+    origin: [0, 0, 6.0]
+    x: [1, 0, 0]
+    z: [0, 0, 1]
+    audit:
+      checked: 2026-12-16
+      status: agrees
+      sha256: 9ddf678fd0370ba6f7f903371e6ccc3f591888e48b2e78fbd3e482abeb1e3a81
+      bytes: 1444342
+      record: 74b9c7c4d69a584e
+      measured:
+        diameter: 50.8
+        thickness: 12.0
+commercial:
+  checked: 2026-12-15
+  url: https://www.thorlabs.com/item/PF20-03-F01
+source:
+  checked: 2026-12-15
+  url: https://www.thorlabs.com/uv-enhanced-aluminum-mirrors?pn=PF20-03-F01
+  note: 'Read from the Thorlabs family page item table (Reflectance: "Ravg >90% from 250 to 450 nm"), stored as
+    reflectance 0.9, the quoted lower bound of the first band, over the whole coating band as PF10-03-P01 does; clear
+    aperture ">90% of Diameter", stored as 0.9 x 50.8 mm as PF10-03-P01 does; diameter and thickness from the same
+    table. The STEP datum is read off the vendor body: origin at the centre of the
+    reflecting face (the face without the engraving, which is cut into the back), z its outward normal; the body does
+    not fix the turn about the axis (x is taken along the file''s X).'

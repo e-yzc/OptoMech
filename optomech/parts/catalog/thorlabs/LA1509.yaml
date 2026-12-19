@@ -1,0 +1,45 @@
+part_number: LA1509
+vendor: Thorlabs
+description: N-BK7 plano-convex lens, 1 inch diameter, f = 100 mm, uncoated
+kind: lens
+optical:
+  # vendor: uncoated N-BK7
+  wavelength_range_nm: [350, 2000]
+  coating: "uncoated N-BK7"
+  r1: 51.5
+  r2: .inf
+  thickness: 3.59
+  material: N-BK7
+  # vendor: >90% of diameter
+  clear_aperture: 22.86
+mechanical:
+  diameter: 25.4
+  edge_thickness: 2.0
+  step:
+    url: https://media.thorlabs.com/globalassets/items/l/la/la1/la1509/3252-e0w.step
+    origin: [0, 0, 0]
+    x: [1, 0, 0]
+    z: [0, 0, -1]
+    audit:
+      checked: 2026-12-08
+      status: agrees
+      sha256: 3582cbbe336e14f204e7ae6fb5532cc4cd0786654248327ddf2cf9db30d39f85
+      bytes: 19696
+      record: 595b599d0f5b6d14
+      measured:
+        diameter: 25.4
+        thickness: 3.59
+        edge_thickness: 2.0
+        r1: 51.5
+        r2: .inf
+nominal:
+  wavelength_nm: 587.6
+  efl: 99.7
+  bfl: 97.3
+commercial:
+  checked: 2026-12-04
+  url: https://www.thorlabs.com/item/LA1509
+source:
+  checked: 2026-11-20
+  url: https://www.thorlabs.com/n-bk7-plano-convex-lenses-uncoated?pn=LA1509
+  note: Radius and centre thickness are read from the vendor STEP body, which carries one more digit than the family page table (the page rounds to 0.1 mm). Edge thickness and focal lengths are from the page, at 587.6 nm.

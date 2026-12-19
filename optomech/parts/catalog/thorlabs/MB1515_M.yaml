@@ -1,0 +1,36 @@
+part_number: MB1515/M
+vendor: Thorlabs
+description: Aluminium breadboard, 150 mm x 150 mm x 12.7 mm, M6 taps
+kind: breadboard
+mechanical:
+  size: [150, 150]
+  thickness: 12.7
+  pitch: 25.0
+  hole_inset: 12.5
+  step:
+    url: https://media.thorlabs.com/globalassets/items/m/mb/mb1/mb1515_m/0689-e0w.step
+    origin: [-75, 12.7, 75]
+    x: [1, 0, 0]
+    z: [0, 1, 0]
+    audit:
+      checked: 2026-12-16
+      status: agrees
+      sha256: cc5b103b1e9c94d8e946a98e407218751f3ee9de5086c7323b8bb15ac19fba4d
+      bytes: 1485735
+      record: b3622f23f3430ecd
+      measured:
+        size:
+        - 150.0
+        - 150.0
+        thickness: 12.7
+commercial:
+  checked: 2026-12-15
+  url: https://www.thorlabs.com/item/MB1515_M
+source:
+  checked: 2026-12-15
+  url: https://www.thorlabs.com/solid-aluminum-optical-breadboards?pn=MB1515/M
+  note: Size and thickness as stated in the item description ("Aluminum Breadboard, 150 mm x 150 mm x 12.7
+    mm, M6 Taps"); M6 holes on 25 mm centres and 12.5 mm from the edge to the first hole on all sides from
+    the family page's specification table (metric boards). The STEP datum is read off the vendor body, origin at the
+    corner with the smallest x and y on the top face (the face whose holes are countersunk), z up, x along the file's X;
+    the body's M6 holes lie on the 25 mm grid 12.5 mm from the edges.

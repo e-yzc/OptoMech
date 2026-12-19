@@ -1,0 +1,28 @@
+part_number: TR75/M
+vendor: Thorlabs
+description: Optical post, 12.7 mm diameter, 75 mm long, M4 setscrew and M6 tap
+kind: post
+mechanical:
+  length: 75.0
+  diameter: 12.7
+  step:
+    url: https://media.thorlabs.com/globalassets/items/t/tr/tr7/tr75_m/0332-e0w.step
+    origin: [0, 0, 0]
+    x: [1, 0, 0]
+    z: [0, 1, 0]
+    audit:
+      checked: 2026-12-08
+      status: agrees
+      sha256: eb1f1561ead23f7091de641fede6ef2a995e5304e6b118c5ee3be8fc71a7e9aa
+      bytes: 281925
+      record: aa8dbb24fe8040ae
+      measured:
+        length: 75.006
+        diameter: 12.675
+commercial:
+  checked: 2026-12-04
+  url: https://www.thorlabs.com/item/TR75_M
+source:
+  checked: 2026-11-20
+  url: https://www.thorlabs.com/item/TR75_M
+  note: Length and diameter as stated in the Thorlabs product title.

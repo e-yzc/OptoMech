@@ -1,0 +1,26 @@
+part_number: ID50/M
+vendor: Thorlabs
+description: Standard iris diaphragm, 2.5 to 50 mm opening, 79.4 mm housing, on post
+kind: block
+optical:
+  # vendor: aperture range, as a scene's `opening`
+  coating: black spring steel leaves, black-anodized aluminum housing
+  hole_range: [2.5, 50.0]
+mechanical:
+  # vendor: housing O.D. and thickness
+  diameter: 79.4
+  thickness: 8.9
+  step:
+    url: https://media.thorlabs.com/globalassets/items/i/id/id5/id50_m/0439-e0w.step
+commercial:
+  checked: 2026-12-15
+  url: https://www.thorlabs.com/item/ID50_M
+source:
+  checked: 2026-12-15
+  url: https://www.thorlabs.com/post-mountable-iris-diaphragms?pn=ID50/M
+  note: "Aperture range (diameter 2.5 to 50 mm), number of leaves (16) and housing O.D. and thickness (79.4 mm / 8.9 mm)
+    from the family page table 'Item #' of its group; the page gives the O.D. and thickness in inches with the mm in
+    brackets, and the mm are used. Aperture tolerance +/- 0.13 mm (table footnote). The iris ships on a TR75/M post; the
+    record is the iris only (no catalog mount holds a 79.4 mm housing, so a scene places it without a mount). The
+    opening is traced round (no leaf polygon). The vendor body is not used: the body's iris is 8.51 mm thick (0.335 in)
+    where the page states 0.35 in (8.9 mm)."

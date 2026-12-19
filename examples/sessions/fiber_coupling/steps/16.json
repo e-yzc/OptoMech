@@ -1,0 +1,52 @@
+{
+ "k": 16,
+ "say": "Coupling is only 49%: the plano-convex focusing lens adds spherical aberration (M^2 2.4 at the fibre, 0.86 waves RMS). I'm checking the AL1225-B asphere (f=25 mm), which should focus without that; its AR coating is for 650-1050 nm, so at 633 nm it will lose a few percent as bare glass.",
+ "tool": "get_part",
+ "args": {
+  "part_number": "AL1225-B"
+ },
+ "ok": true,
+ "result": {
+  "part_number": "AL1225-B",
+  "vendor": "Thorlabs",
+  "kind": "lens",
+  "description": "N-BK7 precision asphere, 12.5 mm diameter, f = 25 mm, NA 0.23, AR coated 650-1050 nm",
+  "specs": {
+   "wavelength_nm": 780,
+   "efl": 25.0,
+   "bfl": 22.354,
+   "wavelength_range_nm": [
+    650,
+    1050
+   ],
+   "coating": "B: broadband AR 650-1050 nm",
+   "ar_reflectance": 0.005,
+   "r1": 12.78,
+   "conic1": -0.6,
+   "asphere1": [
+    1.842989761529e-06,
+    -3.817225154451e-09,
+    -2.434545726277e-11,
+    3.173049559587e-14,
+    -3.700237030871e-15,
+    6.510782069663e-17,
+    -4.960414659811e-19
+   ],
+   "r2": "inf",
+   "thickness": 4.0,
+   "material": "N-BK7",
+   "clear_aperture": 11.25,
+   "diameter": 12.5
+  },
+  "body_audit": "agrees (2026-12-07)",
+  "orderable": true,
+  "source": {
+   "checked": "2026-11-23",
+   "url": "https://media.thorlabs.com/globalassets/items/a/al/al1/al1225-b/21402-e0w.pdf",
+   "note": "Prescription from drawing 21402-E0W rev D and the vendor Zemax file 21402-S03 (EVENASPH, A4 to A16, A2 = 0), which agree. Back focal length is the Zemax plano face to paraxial focus at 780 nm; the drawing quotes a 22.4 mm working distance (ref). Edge thickness 2.4 mm (ref) at the full diameter; the vendor body has chamfers on both rims, which the engine model leaves out. Coating BBAR 650-1050 nm, Ravg < 0.5 % per face (ar_reflectance 0.005, the bound)."
+  },
+  "vendor_body_cached": true
+ },
+ "scene_yaml": null,
+ "at": "2026-12-09T19:56:17+00:00"
+}

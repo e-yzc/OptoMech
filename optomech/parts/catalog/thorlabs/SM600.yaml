@@ -1,0 +1,23 @@
+part_number: SM600
+vendor: Thorlabs
+description: Single mode optical fiber, 633 - 780 nm, 125 um cladding
+kind: fiber
+optical:
+  # vendor: operating wavelength band; the MFD is stated as 1/e^2 near field (fiber.py fits its model to it)
+  wavelength_range_nm: [633, 780]
+  cutoff_range_nm: [500, 600]
+  na: [0.10, 0.14]
+  mode_field_diameter_um:
+    - {wavelength_nm: 633, min: 3.6, max: 5.3}
+mechanical:
+  # a fibre has no solid in an assembly (it is a detector's mode): no step block (docs/catalog-schema.md)
+  cladding_diameter: 0.125
+  coating_diameter: 0.245
+commercial:
+  checked: 2026-12-08
+  url: https://www.thorlabs.com/item/SM600
+source:
+  checked: 2026-12-08
+  url: https://media.thorlabs.com/globalassets/items/s/sm/sm6/sm600/ttn027881-s01.pdf
+  family_page: https://www.thorlabs.com/single-mode-fiber
+  note: "Spec sheet rev G. The MFD is a range, 'a nominal, calculated value, estimated at the operating wavelength(s) using typical value of numerical aperture and cut-off wavelength'; the core is not stated. Band, cutoff, NA, cladding, coating and MFD read from the spec sheet and agree with the family page. Not checked field by field against a vendor drawing (a fibre has none)."

@@ -1,0 +1,42 @@
+part_number: LMR3/M
+vendor: Thorlabs
+description: Lens mount with retaining ring for 3 inch optics, M4 tap
+kind: mount
+mechanical:
+  # vendor: optic diameter Ø3"
+  optic_diameter: 76.2
+  # vendor: optical height 2.00" (50.8 mm)
+  axis_height: 50.8
+  # vendor body: outer diameter of the ring
+  width: 83.312
+  # vendor body: overall thickness along the optical axis
+  thickness: 12.7
+  # vendor: max optic thickness 0.36" (9.2 mm) (thin lenses)
+  max_optic_thickness: 9.2
+  # vendor: clear aperture Ø2.81" (Ø71.4 mm) of the retaining ring
+  clear_aperture: 71.4
+  step:
+    url: https://media.thorlabs.com/globalassets/items/l/lm/lmr/lmr3_m/20976-e0w.step
+    origin: [0.0, 0.0, -6.35]
+    x: [0, 0, 1]
+    z: [0, 1, 0]
+    audit:
+      checked: 2026-12-15
+      status: agrees
+      sha256: ae04bfc8bd32fbdb638f0dac649d4235f16efebe18fcbadddc738704614b8bee
+      bytes: 1304053
+      record: e31326d4002c57a5
+      measured:
+        axis_height: 50.8
+        width: 83.312
+        thickness: 12.7
+commercial:
+  checked: 2026-12-15
+  url: https://www.thorlabs.com/item/LMR3_M
+source:
+  checked: 2026-12-15
+  url: https://www.thorlabs.com/fixed-lens-mounts?pn=LMR3/M
+  note: 'Optic diameter, max optic thickness, clear aperture and optical height from the family page''s specification
+    table ("Lens Mount with Retaining Ring for Ø3" Optics, M4 Tap"). Width, thickness and the part frame read off
+    the vendor STEP body (20976-E0W): the bore axis of the ring, up from the M4 tap, origin at mid thickness. Internally
+    threaded mount with a retaining lip; one retaining ring included, which the vendor body carries on the front face.'

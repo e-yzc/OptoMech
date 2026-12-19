@@ -1,0 +1,63 @@
+# A double-pass acousto-optic modulator at 820 nm in the cat's eye arrangement. The cell (110 MHz, TeO2) is turned by
+# the Bragg angle, asin(lambda f / 2 v) = 0.615 deg, so its order 1 takes the most light it can (its efficiency) and
+# leaves 1.23 deg (lambda f / v) from the beam. A lens one focal length from the cell and a mirror at its focus send
+# that order back through the cell along itself, where it is diffracted in order 1 again: it leaves along the
+# incoming beam, the way it came, whatever the RF (change rf_mhz within the cell's band: the return stays put while
+# its power falls with the Bragg mismatch). Order 0 focuses 2.6 mm beside the mirror's centre onto a small stop.
+# A quarter-wave plate, passed twice, turns the returning light to s, so the polarizing cube sends it to 'returned'.
+#
+#   uv run optomech trace examples/aom_double_pass.yaml --png aom.png
+#
+# 'returned' reads the cell's efficiency squared times the losses of the cube, the lens faces and the mirror. In a
+# real double-pass AOM the light comes back shifted by twice the RF; the trace keeps its frequency (a shifted beam
+# would be another source). Generated parts (vendor Generic, no one sells them). Lengths in mm.
+name: Double-pass AOM
+
+table: {part: GT-4560, corner: [-200, -150]}
+
+sources:
+  - name: laser
+    type: collimated
+    position: [-170, 0, 75]
+    axis: [1, 0, 0]
+    wavelength_nm: 820
+    diameter: 1
+    rays: 200
+    polarization: {linear_deg: 0} # p at the cube: it passes
+
+elements:
+  - name: cube # passes the p light in, reflects the returning s light to +y
+    part: GPBS25-N
+    position: [-100, 0, 75]
+    yaw_deg: 45
+    mount: {optic_mount: GCM-25, post: GP-40, post_holder: GH-25, base: GB-60}
+
+  - name: qwp
+    part: GWPQ25-820
+    position: [-45, 0, 75]
+    axis: [1, 0, 0]
+    fast_axis_deg: 45
+    mount: {optic_mount: GRM-25, post: GP-25, post_holder: GH-40, base: GB-60}
+
+  - name: aom # turned by the Bragg angle toward +y: the light meets it at -0.615 deg in its frame
+    part: GAOM110T-N
+    position: [0, 0, 75]
+    yaw_deg: 0.6153
+    rf_mhz: 110
+    mount: {optic_mount: GHC-25, post: GP-25, post_holder: GH-40, base: GB-60}
+
+  - name: lens # on the order-1 beam (1.2305 deg), its front focus at the cell
+    part: GPX25-122-B
+    position: [124.861, 2.682, 75]
+    yaw_deg: 1.2305
+    mount: {optic_mount: GLM-25, post: GP-25, post_holder: GH-40, base: GB-60}
+
+  - name: mirror # at the lens's back focus, square to the order-1 beam
+    part: GM25-DN
+    position: [247.533, 5.317, 75]
+    yaw_deg: 181.2305
+    mount: {optic_mount: GKM-25, post: GP-25, post_holder: GH-40, base: GB-60}
+
+  - {name: zero_stop, type: block, position: [243.59, 2.582, 75], yaw_deg: 1.2305, diameter: 2} # order 0's focus
+
+  - {name: returned, type: detector, position: [-100, 150, 75], axis: [0, 1, 0], diameter: 3}

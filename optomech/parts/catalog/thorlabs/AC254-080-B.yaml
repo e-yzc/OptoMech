@@ -1,0 +1,36 @@
+part_number: AC254-080-B
+vendor: Thorlabs
+description: Cemented achromatic doublet, 1 inch diameter, f = 80.3 mm, N-BAF10/N-SF6HT, AR coated 650-1050 nm
+kind: lens
+optical:
+  wavelength_range_nm: [650, 1050]
+  coating: "B: broadband AR 650-1050 nm"
+  ar_reflectance: 0.005
+  radii: [38.669852, -43.203878, 373.969617]
+  thicknesses: [6.582145, 2.027306]
+  materials: [N-BAF10, N-SF6HT]
+  clear_aperture: 22.86
+mechanical:
+  diameter: 25.4
+  edge_thickness: 6.4
+  step:
+    url: https://media.thorlabs.com/globalassets/items/a/ac/ac2/ac254-080-b/ttn005491-e0w.step
+nominal:
+  wavelength_nm: 855
+  efl: 80.3
+  bfl: 73.5
+commercial:
+  checked: 2026-12-15
+  url: https://www.thorlabs.com/item/AC254-080-B
+source:
+  checked: 2026-12-15
+  url: https://www.thorlabs.com/unmounted-achromatic-doublets-ar-coated-650---1050-nm?pn=AC254-080-B
+  note: 'Radii (R1, R2, R3), centre thicknesses (tc1, tc2) and glasses from the vendor''s Zemax catalog entry for the
+    part ("Thorlabs Complete Zemax Catalog", file THORLABS_MAY_2026.ZMF, from
+    https://www.thorlabs.com/en/software-pages/zemax/; read with lens-import, checked with lens-audit); the family
+    page''s item table prints the radii rounded to 0.1 mm and the thicknesses to 0.1 mm. Edge thickness (te, nominal),
+    focal length (f) and back focal length (fb, from R3 with the collimated beam entering at R1) from that table,
+    which prints the focal lengths to 0.1 mm. Design wavelengths 706.5, 855 and 1015 nm (General Specifications);
+    nominal values at 855 nm, the middle one and the Zemax entry''s primary wavelength. Coating 650-1050 nm, Ravg <
+    0.5% per surface at 0 deg (ar_reflectance 0.005, the bound, as the AC254 records); clear aperture > 90% of the
+    diameter (0.9 x 25.4 mm). The cemented face is a bare step between the glasses (no cement layer, docs/known-limits.md).'

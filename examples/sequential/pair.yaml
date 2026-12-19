@@ -1,0 +1,12 @@
+# A pair of positive singlets with a deliberately defocused sensor.
+kind: sequential
+name: Air-spaced pair
+wavelengths_nm: [486.1, 587.6, 656.3]
+entrance_pupil_mm: 4
+lenses:
+  - {name: front, r1: 50, r2: .inf, thickness: 3, diameter: 12, material: N-BK7, gap_after: 8}
+  - {name: rear, r1: 50, r2: .inf, thickness: 3, diameter: 12, material: N-BK7, gap_after: 42}
+optimize:
+  variables:
+    - {of: front, vary: r1, bounds: [46, 54]}
+    - {of: rear, vary: gap_after, bounds: [40, 48]}

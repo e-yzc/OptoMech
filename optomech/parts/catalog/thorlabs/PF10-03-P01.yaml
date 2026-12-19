@@ -1,0 +1,36 @@
+part_number: PF10-03-P01
+vendor: Thorlabs
+description: Protected silver mirror, 1 inch diameter
+kind: mirror
+optical:
+  # vendor: P01: protected silver, Ravg > 97% 450 nm - 2 um, > 95% 2 - 20 um
+  wavelength_range_nm: [450, 20000]
+  coating: "P01: protected silver, Ravg > 97% 450 nm - 2 um, > 95% 2 - 20 um"
+  # vendor: average > 97%
+  reflectance: 0.97
+  # vendor: >90% of diameter
+  clear_aperture: 22.86
+mechanical:
+  diameter: 25.4
+  thickness: 6.0
+  step:
+    url: https://media.thorlabs.com/globalassets/items/p/pf/pf1/pf10-03-p01/7711-e0w.step
+    origin: [-22.417, 5.454, 11.124]
+    x: [1, 0, 0]
+    z: [0, 0, 1]
+    audit:
+      checked: 2026-12-08
+      status: agrees
+      sha256: 2887c546944ead917b6cd58561170b35bddc1141eedd35966919da0a697112d1
+      bytes: 1392486
+      record: d0d04bec55b343da
+      measured:
+        diameter: 25.4
+        thickness: 6.0
+commercial:
+  checked: 2026-12-04
+  url: https://www.thorlabs.com/item/PF10-03-P01
+source:
+  checked: 2026-11-20
+  url: https://www.thorlabs.com/protected-silver-mirrors?pn=PF10-03-P01
+  note: Read from the Thorlabs family page table. Reflectance is the quoted lower bound (average > 97%, 450 nm - 2 um).

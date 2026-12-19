@@ -1,0 +1,46 @@
+part_number: LA1027
+vendor: Thorlabs
+description: N-BK7 plano-convex lens, 1 inch diameter, f = 34.9 mm, uncoated
+kind: lens
+optical:
+  r1: 18.0
+  r2: .inf
+  thickness: 7.2
+  material: N-BK7
+  # vendor: >90% of diameter
+  clear_aperture: 22.86
+  # vendor: 350 nm - 2.0 um (uncoated)
+  wavelength_range_nm: [350, 2000]
+  coating: "uncoated N-BK7"
+mechanical:
+  diameter: 25.4
+  edge_thickness: 2.0
+  step:
+    url: https://media.thorlabs.com/globalassets/items/l/la/la1/la1027/3247-e0w.step
+    origin: [0, 0, 0]
+    x: [1, 0, 0]
+    z: [0, 0, -1]
+    audit:
+      checked: 2026-12-08
+      status: agrees
+      sha256: 1311efc0f6470b2bab8f1b6af321279a39b206f721f047e6c1f564c540773ce5
+      bytes: 19714
+      record: ae6aba0a4ce357cc
+      measured:
+        diameter: 25.4
+        thickness: 7.23
+        edge_thickness: 1.994
+        r1: 18.02
+        r2: .inf
+nominal:
+  wavelength_nm: 587.6
+  efl: 34.9
+  bfl: 30.1
+commercial:
+  checked: 2026-12-04
+  url: https://www.thorlabs.com/item/LA1027
+source:
+  checked: 2026-12-04
+  url: https://www.thorlabs.com/n-bk7-plano-convex-lenses-uncoated?pn=LA1027
+  note: Read from the Thorlabs family page table (radius, centre and edge thickness, focal lengths to 0.1 mm at
+    587.6 nm). The vendor STEP body agrees with the record (mechanical.step.audit).

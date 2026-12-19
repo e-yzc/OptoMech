@@ -1,0 +1,56 @@
+part_number: KS05T/M
+vendor: Thorlabs
+description: SM05-threaded precision kinematic mirror mount for 1/2 inch optics, 3 adjusters, M4 taps
+kind: mount
+mechanical:
+  # vendor: "Optic Diameter 1/2" or 12.0 mm"
+  optic_diameter: 12.7
+  # vendor: "Optic Diameter 1/2" or 12.0 mm"
+  also_holds: [12.0]
+  # vendor: "Optical Axis Height 0.58" (14.7 mm)" (body: 14.73)
+  axis_height: 14.7
+  # vendor body: the two plates' outline across the optical axis (knobs and screws left out)
+  width: 29.46
+  # vendor body: the two plates along the optical axis, front face to back face (knobs left out)
+  thickness: 18.29
+  # vendor body: front face to the rear retaining ring as the body draws it (the two rings leave 3.81 mm for the optic)
+  seat_depth: 5.46
+  # vendor: "Maximum Optic Thickness 0.16" (4.1 mm)"
+  max_optic_thickness: 4.1
+  # vendor body: front face to the axis of the Ø4.00 mm post hole in the bottom face
+  post_offset: 13.08
+  # vendor: "Angular Adjustment ±4º"
+  adjust_range_deg: 4.0
+  # vendor body: the plate that carries the optic, from its back face (part-frame x = 2.03, across the gap from the
+  # plate on the post, which ends at x = 1.27) to the front face
+  front_plate_thickness: 7.11
+  # vendor: "Clear Aperture Ø0.44" (Ø11.2 mm)" (body: 11.05)
+  clear_aperture: 11.2
+  step:
+    url: https://media.thorlabs.com/globalassets/items/k/ks/ks0/ks05t_m/ks05t_m-e0w.step
+    origin: [-11.437, -8.213, 15.552]
+    x: [0, 0, 1]
+    z: [0, 1, 0]
+    audit:
+      checked: 2026-12-15
+      status: agrees
+      sha256: e8667b788cc6faa4c5fd55c9f812779042856fe96d92530a82d046263f9bd662
+      bytes: 7240441
+      record: c1d04caaea7285dd
+      measured:
+        axis_height: 14.732
+        width: 29.464
+        thickness: 18.288
+commercial:
+  checked: 2026-12-15
+  url: https://www.thorlabs.com/item/KS05T_M
+source:
+  checked: 2026-12-15
+  url: https://www.thorlabs.com/precision-kinematic-mirror-mounts?pn=KS05T/M
+  note: Optic size, angular range, axis height, clear aperture, thickest optic from the spec table of the
+    family page; every other dimension measured on the vendor STEP body (ks05t_m-e0w.step) in the part frame
+    (origin on the optic's axis at mid thickness, x out of the front, z up; the body's lower face with a
+    post hole on the optic's plane is down). Optic held by a SM-threaded cell with two retaining rings;
+    seat_depth puts the optic against the rear ring where the vendor body draws it (the rings can be turned
+    to other depths). Width and thickness are the two plates' outline (adjuster knobs and screws left out,
+    as the engine models it); the engine centres the body on the optic.

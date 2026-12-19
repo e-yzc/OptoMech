@@ -1,0 +1,60 @@
+# A free-space optical isolator at 832 nm: a polarizer, a 45 degree Faraday rotator and a second polarizer (the
+# analyzer) at 45 degrees to the first. Forward, the rotator turns the light from the polarizer's axis onto the
+# analyzer's, so it passes. A mirror sends it back: the rotator turns it by another 45 degrees the same way in the lab
+# (Faraday rotation is not reciprocal, as a waveplate's would be), so it reaches the input polarizer at 90 degrees to
+# its axis and is absorbed there, all but 1 / extinction ratio. A 50:50 cube in front picks off what comes back,
+# onto 'returned'; without the rotator half of the light would come back (less the cube's and polarizers' losses).
+#
+#   uv run optomech trace examples/isolator.yaml --png isolator.png
+#
+# Generated parts (vendor Generic, no one sells them): nanoparticle polarizers for 700-1100 nm in rotation mounts,
+# a Faraday rotator for 832 nm in a housing clamp, a dielectric mirror and a non-polarizing cube. The isolator is
+# three elements: the engine has no single isolator part. Lengths in mm.
+name: Optical isolator
+
+table: {part: GT-4560, corner: [-150, -225]}
+
+sources:
+  - name: laser
+    type: collimated
+    position: [-120, 0, 75]
+    axis: [1, 0, 0]
+    wavelength_nm: 832
+    diameter: 2
+    rays: 200
+    polarization: {linear_deg: 0}
+
+elements:
+  - name: pickoff # sends the returning light to 'returned' (+y); half the forward light goes to -y and is lost
+    part: GBC25-50N
+    position: [-50, 0, 75]
+    yaw_deg: 45
+    mount: {optic_mount: GCM-25, post: GP-40, post_holder: GH-25, base: GB-60}
+
+  - name: polarizer
+    part: GPOL25-N
+    position: [25, 0, 75]
+    axis: [1, 0, 0]
+    transmission_axis_deg: 0
+    mount: {optic_mount: GRM-25, post: GP-25, post_holder: GH-40, base: GB-60}
+
+  - name: rotator
+    part: GFR5-832
+    position: [100, 0, 75]
+    axis: [1, 0, 0] # turns the light by 45 deg from local x toward local y going along +x
+    mount: {optic_mount: GHC-25, post: GP-25, post_holder: GH-40, base: GB-60}
+
+  - name: analyzer
+    part: GPOL25-N
+    position: [175, 0, 75]
+    axis: [1, 0, 0]
+    transmission_axis_deg: 45
+    mount: {optic_mount: GRM-25, post: GP-25, post_holder: GH-40, base: GB-60}
+
+  - name: mirror
+    part: GM25-DN
+    position: [250, 0, 75]
+    axis: [-1, 0, 0] # straight back
+    mount: {optic_mount: GKM-25, post: GP-25, post_holder: GH-40, base: GB-60}
+
+  - {name: returned, type: detector, position: [-50, 100, 75], axis: [0, 1, 0], diameter: 10}

@@ -1,0 +1,25 @@
+part_number: SMF-28-J9
+vendor: Thorlabs
+description: SMF-28 Ultra single mode fiber, 1260 - 1625 nm, 125 um cladding, 900 um jacket
+kind: fiber
+optical:
+  # vendor: operating wavelength band; the MFD is stated as 1/e^2 near field (fiber.py fits its model to it)
+  wavelength_range_nm: [1260, 1625]
+  cutoff_max_nm: 1260
+  na: 0.14
+  core_diameter_um: 8.2
+  mode_field_diameter_um:
+    - {wavelength_nm: 1310, value: 9.2, tolerance: 0.4}
+    - {wavelength_nm: 1550, value: 10.4, tolerance: 0.5}
+mechanical:
+  # a fibre has no solid in an assembly (it is a detector's mode): no step block (docs/catalog-schema.md)
+  cladding_diameter: 0.125
+  coating_diameter: 0.242
+commercial:
+  checked: 2026-12-08
+  url: https://www.thorlabs.com/item/SMF-28-J9
+source:
+  checked: 2026-12-08
+  url: https://media.thorlabs.com/globalassets/items/s/sm/smf/smf-28-j9/ttn015884-s01.pdf
+  family_page: https://www.thorlabs.com/single-mode-fiber
+  note: "Spec sheet rev I. The cutoff (< 1260 nm) is from the family page table only (the spec sheet gives none); the NA is 'measured at the 1% power level of a one-dimensional far-field scan at 1310 nm'. Coating 242 +/- 5 um. Band, cutoff, NA, cladding, coating and MFD read from the spec sheet and agree with the family page. Not checked field by field against a vendor drawing (a fibre has none)."

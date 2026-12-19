@@ -1,0 +1,1776 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>OptoMech viewer</title>
+<style>
+  :root {
+    --bg: #0d1014; --panel: #151a21; --panel2: #1a2029; --line: #262d38; --text: #e6e9ee; --muted: #8b95a5;
+    --accent: #ff5a3c; --ok: #4cc38a; --warn: #f2b84b; --bad: #ff6b6b; --sel: #4fb3ff; --note: #ffd166;
+    font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Inter, sans-serif;
+  }
+  * { box-sizing: border-box; }
+  html, body { margin: 0; height: 100%; background: var(--bg); color: var(--text); font-size: 13px; }
+  #app { display: grid; grid-template-columns: 210px 1fr 380px; grid-template-rows: 1fr auto; height: 100%; }
+  #tree { grid-row: 1 / span 2; background: var(--panel); border-right: 1px solid var(--line); overflow-y: auto; padding: 12px 8px; }
+  #stage { position: relative; min-width: 0; overflow: hidden; }
+  #stage canvas { display: block; }
+  #labels { position: absolute; z-index: 0; inset: 0; pointer-events: none; }
+  .label { color: var(--text); font-size: 11px; padding: 1px 5px; border-radius: 3px;
+           background: rgba(13,16,20,.72); border: 1px solid var(--line); white-space: nowrap; }
+  .label.src { color: var(--accent); }
+  .label.meas { color: #9fe8ff; border-color: #2f6f87; font-variant-numeric: tabular-nums; }
+  .pin { pointer-events: auto; cursor: pointer; background: var(--note); color: #1b1600; font-weight: 700; font-size: 11px;
+         border-radius: 10px 10px 10px 2px; padding: 1px 6px; box-shadow: 0 1px 4px rgba(0,0,0,.6); max-width: 220px;
+         overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .pin.resolved { background: #6c7380; color: #e6e9ee; }
+  .pin.orphan { background: var(--bad); }
+  .pin.sel { outline: 2px solid var(--sel); }
+  #hint { position: absolute; left: 12px; bottom: 10px; color: var(--muted); font-size: 11px; pointer-events: none; }
+  #toolbar { position: absolute; left: 12px; right: 250px; top: 12px; display: flex; gap: 6px; flex-wrap: wrap; align-items: center; }
+  .seg { display: inline-flex; border: 1px solid var(--line); border-radius: 6px; overflow: hidden; background: rgba(21,26,33,.92); }
+  .seg button { background: transparent; color: var(--text); border: 0; padding: 5px 9px; font: inherit; font-size: 12px; cursor: pointer; }
+  .seg button + button { border-left: 1px solid var(--line); }
+  .seg button.on { background: #24405a; color: #fff; }
+  .seg button:hover { background: #222a35; }
+  .seg button:disabled { cursor: default; background: #24405a; }
+  #toggles { position: absolute; right: 12px; top: 12px; padding: 7px 10px; border-radius: 6px; font-size: 12px;
+             background: rgba(21,26,33,.92); border: 1px solid var(--line); max-width: 230px; max-height: calc(100% - 24px); overflow-y: auto; }
+  #toggles label { display: flex; gap: 6px; align-items: center; cursor: pointer; }
+  #toggles .grp { color: var(--muted); font-size: 10px; text-transform: uppercase; letter-spacing: .06em; margin: 6px 0 2px; }
+  #toggles label[hidden] { display: none; }
+  #toggles small { display: block; color: var(--muted); margin: 3px 0 0 21px; }
+  #toggles .n { color: var(--muted); margin-left: auto; font-variant-numeric: tabular-nums; }
+  #scalebar { position: absolute; right: 12px; bottom: 28px; color: var(--muted); font-size: 11px; text-align: center; pointer-events: none; }
+  #scalebar div { height: 6px; border: 1px solid var(--muted); border-top: 0; margin-bottom: 2px; }
+  #modehint { position: absolute; left: 50%; bottom: 44px; transform: translateX(-50%); background: #24405a; color: #fff;
+              padding: 4px 10px; border-radius: 4px; font-size: 12px; display: none; }
+  #banner { position: absolute; left: 12px; right: 12px; top: 52px; padding: 10px 12px; border-radius: 6px;
+            background: #3a1518; border: 1px solid var(--bad); color: #ffd7d7; display: none;
+            font-family: ui-monospace, Menlo, monospace; font-size: 12px; white-space: pre-wrap; }
+  #busy { position: absolute; left: 50%; top: 45%; transform: translate(-50%, -50%); color: var(--muted); display: none;
+          background: rgba(21,26,33,.92); padding: 8px 14px; border-radius: 6px; border: 1px solid var(--line); }
+  aside { grid-row: 1 / span 2; grid-column: 3; background: var(--panel); border-left: 1px solid var(--line); overflow-y: auto; padding: 0 14px 16px; }
+  #tabs { position: sticky; top: 0; background: var(--panel); display: flex; gap: 2px; border-bottom: 1px solid var(--line); margin: 0 -14px 10px; padding: 8px 10px 0; z-index: 2; }
+  #tabs button { background: transparent; border: 0; color: var(--muted); font: inherit; padding: 6px 10px; cursor: pointer; border-bottom: 2px solid transparent; }
+  #tabs button.on { color: var(--text); border-bottom-color: var(--accent); }
+  #tabs button .badge { background: var(--note); color: #1b1600; border-radius: 8px; padding: 0 5px; font-size: 10px; margin-left: 4px; }
+  .tab { display: none; } .tab.on { display: block; }
+  h1 { font-size: 15px; margin: 4px 0 2px; font-weight: 600; }
+  h2 { font-size: 11px; letter-spacing: .08em; text-transform: uppercase; color: var(--muted); margin: 18px 0 6px; font-weight: 600; }
+  h3 { margin: 0 0 6px; font-size: 13px; font-weight: 600; }
+  .meta { color: var(--muted); font-size: 12px; }
+  .dot { display: inline-block; width: 7px; height: 7px; border-radius: 50%; background: var(--ok); margin-right: 6px; }
+  .dot.flash { background: var(--accent); }
+  .card { border: 1px solid var(--line); border-radius: 8px; padding: 10px; margin-bottom: 10px; }
+  .card.spot { display: grid; grid-template-columns: 112px 1fr; gap: 10px; align-items: start; cursor: pointer; }
+  .card canvas { width: 112px; height: 112px; background: #0a0c10; border-radius: 6px; }
+  dl { margin: 0; display: grid; grid-template-columns: auto 1fr; gap: 2px 8px; }
+  dt { color: var(--muted); } dd { margin: 0; text-align: right; font-variant-numeric: tabular-nums; word-break: break-word; }
+  .diag { border-left: 3px solid var(--warn); padding: 6px 10px; margin-bottom: 6px; background: #1d1f1a; border-radius: 0 6px 6px 0; }
+  .card.spot > div { min-width: 0; overflow-wrap: anywhere; }
+  .card.spot dl { grid-template-columns: minmax(0, 1fr) auto; }
+  .card.spot dd { max-width: 98px; }
+  .card.spot .meta { margin-top: 5px; }
+  #diagnostics { overflow-wrap: anywhere; }
+  #diagnostics .meta { margin-bottom: 6px; }
+  table { width: 100%; border-collapse: collapse; }
+  td, th { padding: 3px 4px; text-align: left; border-bottom: 1px solid var(--line); vertical-align: top; }
+  th { color: var(--muted); font-weight: 500; font-size: 11px; }
+  td.n, th.n { text-align: right; font-variant-numeric: tabular-nums; }
+  td small { color: var(--muted); display: block; }
+  table.small td, table.small th { font-size: 11px; padding: 2px 3px; }
+  tr.click { cursor: pointer; } tr.click:hover { background: #1d242e; } tr.click.sel { background: #24405a; }
+  .clip { color: var(--warn); } .miss { color: var(--bad); }
+  pre { background: #0f1318; border: 1px solid var(--line); border-radius: 6px; padding: 8px; font-size: 11px; overflow: auto; max-height: 360px; margin: 0; white-space: pre-wrap; word-break: break-word; }
+  .tree-h { color: var(--muted); font-size: 10px; text-transform: uppercase; letter-spacing: .08em; margin: 12px 4px 4px; }
+  .tree-i { padding: 3px 6px; border-radius: 4px; cursor: pointer; display: flex; gap: 6px; align-items: baseline; }
+  .tree-i:hover, .tree-i.hover { background: #1f2630; }
+  .tree-i.sel { background: #24405a; }
+  .tree-i small { color: var(--muted); margin-left: auto; font-size: 10px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; max-width: 90px; }
+  .tree-i .sw { width: 8px; height: 8px; border-radius: 2px; flex: none; position: relative; top: 1px; }
+  button.btn { background: #222a35; color: var(--text); border: 1px solid var(--line); border-radius: 5px; padding: 4px 9px; font: inherit; font-size: 12px; cursor: pointer; }
+  button.btn:hover { background: #2a3442; } button.btn.primary { background: #24405a; border-color: #2f5a80; }
+  button.btn.danger { color: var(--bad); }
+  textarea { width: 100%; min-height: 70px; background: #0f1318; color: var(--text); border: 1px solid var(--line); border-radius: 6px; padding: 6px; font: inherit; }
+  .note { border: 1px solid var(--line); border-left: 3px solid var(--note); border-radius: 6px; padding: 8px; margin-bottom: 8px; }
+  .note.resolved { border-left-color: #6c7380; opacity: .75; }
+  .note.sel { border-color: var(--sel); }
+  .note .t { white-space: pre-wrap; margin: 4px 0 6px; }
+  .note .a { color: var(--muted); font-size: 11px; }
+  .row { display: flex; gap: 6px; align-items: center; flex-wrap: wrap; }
+  .pill { display: inline-block; border: 1px solid var(--line); border-radius: 10px; padding: 0 7px; font-size: 11px; color: var(--muted); }
+  .pill.ok { color: var(--ok); border-color: #2c6b4d; }
+  #epbar { grid-column: 2; min-width: 0; background: var(--panel2); border-top: 1px solid var(--line); padding: 8px 12px; display: none; }
+  #epbar input[type=range] { width: 100%; }
+  #epticks { display: flex; justify-content: space-between; font-size: 10px; color: var(--muted); margin-top: 2px; }
+  #epticks span { cursor: pointer; text-align: center; flex: 1; min-width: 0; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
+  #epticks span.on { color: var(--text); font-weight: 600; }
+  #epticks span.has-note::after { content: '•'; color: var(--note); margin-left: 2px; }
+  #epticks span.failed { color: var(--bad); }
+  .bubble { border: 1px solid var(--line); border-radius: 8px; padding: 8px 10px; margin: 6px 0; line-height: 1.45; white-space: pre-wrap; }
+  .bubble.user { background: #1d2836; } .bubble.agent { background: var(--panel2); }
+  .bubble .who { display: block; font-size: 10px; text-transform: uppercase; letter-spacing: .06em; color: var(--muted); margin-bottom: 3px; }
+  a { color: var(--sel); }
+  @media (max-width: 900px) { #app { grid-template-columns: 1fr; grid-template-rows: 55% auto 45%; }
+    #tree { display: none; } aside { grid-column: 1; grid-row: 3; border-left: 0; border-top: 1px solid var(--line); } #epbar { grid-column: 1; } }
+</style>
+<script type="importmap">
+{ "imports": {
+  "three": "https://cdn.jsdelivr.net/npm/three@0.160.0/build/three.module.js",
+  "three/addons/": "https://cdn.jsdelivr.net/npm/three@0.160.0/examples/jsm/"
+} }
+</script>
+</head>
+<body>
+<div id="app">
+  <nav id="tree"><div class="meta">Loading…</div></nav>
+  <div id="stage">
+    <div id="labels"></div>
+    <div id="toolbar">
+      <span class="seg" id="views"><button data-view="persp" title="perspective (1)">3D</button><button data-view="top" title="orthographic, from above (2)">Top</button><button data-view="side" title="orthographic, from -y (3)">Side</button><button data-view="iso" title="orthographic, from a corner: drag to turn (5)">Iso</button><button data-view="schematic" title="schematic: the optics and each source's chief and edge rays, projected on the table plane (4)">Schematic</button><button data-view="fit" title="fit the scene (F)">Fit</button></span>
+      <span class="seg" id="modes"><button data-mode="select" class="on" title="click to inspect (Esc)">Select</button><button data-mode="distance" title="distance between two picked points (D)">Distance</button><button data-mode="angle" title="angle at the second of three points (A)">Angle</button><button data-mode="height" title="height above the table top, z (H)">Height</button><button data-mode="note" title="pin a note: click an element, a ray or the table (N)">Note</button></span>
+      <span class="seg"><button id="snapBtn" title="measure from element centres instead of the picked surface point (S)">Snap: centre</button><button id="clearMeas" title="remove measurements">Clear</button></span>
+    </div>
+    <div id="modehint"></div>
+    <div id="banner"></div>
+    <div id="busy">Tracing…</div>
+    <div id="toggles">
+      <label><input type="checkbox" id="vendorBodies" checked>Vendor bodies</label>
+      <label><input type="checkbox" id="gridOn" checked>Grid (25 mm)</label>
+      <label><input type="checkbox" id="labelsOn" checked>Labels</label>
+      <small id="bodyNote"></small>
+      <div class="grp">Rays by source</div><div id="srcToggles"></div>
+      <div class="grp">Paths by fate</div>
+      <small id="raySample"></small>
+      <label><input type="checkbox" data-status="arriving" checked>Arriving<span class="n" id="n-arriving"></span></label>
+      <label><input type="checkbox" data-status="stopped" checked>Stopped<span class="n" id="n-stopped"></span></label>
+      <label title="passed just outside an aperture (an optic without a mount lets it go on)"><input type="checkbox" data-status="clipped" checked>Clipped<span class="n" id="n-clipped"></span></label>
+      <label><input type="checkbox" data-status="escaped" checked>Escaped<span class="n" id="n-escaped"></span></label>
+      <label id="unfinishedRow" hidden><input type="checkbox" data-status="unfinished" checked>Unfinished<span class="n" id="n-unfinished"></span></label>
+      <label><input type="checkbox" id="diffractedOn" checked>Diffracted<span class="n" id="n-diffracted"></span></label>
+      <label><input type="checkbox" id="ghostRays" checked>Ghost rays<span class="n" id="n-ghost"></span></label>
+      <div class="grp">Schematic</div>
+      <label title="each source's chief ray, along every branch it takes"><input type="checkbox" id="chiefOn" checked>Chief rays</label>
+      <label title="two marginal rays per source in first-order optics, at the rim of its cone or beam (a Gaussian's 1/e^2 angle), limited by the smallest aperture on the way"><input type="checkbox" id="edgeOn" checked>Edge rays</label>
+      <label title="off: every optic the same height, with amber marks at the real aperture of the element that limits a beam (its stop)"><input type="checkbox" id="realSizes" checked>Real sizes</label>
+    </div>
+    <div id="hint">drag to orbit · right-drag to pan · scroll to zoom · click to inspect · redraws when the scene file is saved</div>
+    <div id="scalebar"><div id="scaleline"></div><span id="scaletext"></span></div>
+  </div>
+  <aside>
+    <div id="tabs">
+      <button data-tab="inspect" class="on">Inspect</button><button data-tab="scene">Scene</button><button data-tab="notes">Notes<span class="badge" id="noteCount" style="display:none"></span></button><button data-tab="session" id="epTab" style="display:none">Session</button>
+    </div>
+    <div class="tab on" id="tab-inspect"><div id="inspect"><p class="meta">Click an element, a source, a ray or a detector card to inspect it. Hover highlights.</p></div><div id="measures"></div></div>
+    <div class="tab" id="tab-scene">
+      <h1 id="title">Loading…</h1>
+      <div class="meta"><span class="dot" id="dot"></span><span id="meta"></span></div>
+      <h2>Diagnostics</h2><div id="diagnostics"></div>
+      <h2>Detectors</h2><div id="detectors"></div>
+      <h2>Elements</h2><div id="elements"></div>
+      <h2>Parts list</h2><div id="parts"></div>
+    </div>
+    <div class="tab" id="tab-notes"><div id="noteForm"></div><div id="notesList"></div></div>
+    <div class="tab" id="tab-session"><div id="session"></div></div>
+  </aside>
+  <div id="epbar">
+    <div class="row"><button class="btn" id="epPrev">◀</button><button class="btn" id="epNext">▶</button>
+      <strong id="epLabel"></strong><span class="meta" id="epAction"></span>
+      <label class="meta" style="margin-left:auto"><input type="checkbox" id="epFollow"> follow the last step</label></div>
+    <input type="range" id="epSlider" min="0" max="0" value="0">
+    <div id="epticks"></div>
+  </div>
+</div>
+
+<script>
+// three.js comes from the jsDelivr CDN (the import map above). Where it cannot be loaded the page below never starts:
+// say so in the page instead of leaving it at "Loading…". A module script runs before DOMContentLoaded.
+addEventListener('DOMContentLoaded', () => {
+  if (window.optomechViewerStarted) return;
+  const say = text => {
+    const box = document.createElement('div');
+    box.id = 'offline'; box.setAttribute('role', 'alert');
+    box.style.cssText = 'position:fixed;inset:0;display:flex;align-items:center;justify-content:center;padding:24px;background:#0d1014;color:#e6e9ee;font:14px/1.5 system-ui,sans-serif;text-align:center;z-index:100';
+    box.textContent = text;
+    document.body.append(box);
+  };
+  if (window.optomechViewerError) return say(window.optomechViewerError);
+  Promise.all(['three', 'three/addons/controls/OrbitControls.js', 'three/addons/renderers/CSS2DRenderer.js'].map(m => import(m))).then(
+    () => say('The viewer failed to start: see the browser console for the error.'),
+    () => say('The 3D view needs an internet connection: it loads three.js from cdn.jsdelivr.net, which could not be reached. Reload this page once online.'));
+});
+</script>
+<script type="module">
+import * as THREE from 'three';
+import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
+import { CSS2DRenderer, CSS2DObject } from 'three/addons/renderers/CSS2DRenderer.js';
+
+// ------------------------------------------------------------------ renderer, cameras, controls
+const stage = document.getElementById('stage');
+let renderer;
+try {
+  renderer = new THREE.WebGLRenderer({ antialias: true, preserveDrawingBuffer: true });
+} catch (error) {
+  window.optomechViewerError = 'The 3D viewer could not start WebGL 2. Enable hardware acceleration and reload, or try another browser with WebGL 2 support. You can still run optomech trace from the command line.';
+  throw error;
+}
+renderer.setPixelRatio(Math.min(devicePixelRatio, 2));
+renderer.localClippingEnabled = true;  // the plates of a kinematic mount are cut from one vendor body
+stage.prepend(renderer.domElement);
+const labelRenderer = new CSS2DRenderer({ element: document.getElementById('labels') });
+
+const scene = new THREE.Scene();
+scene.background = new THREE.Color(0x0d1014);
+const persp = new THREE.PerspectiveCamera(35, 1, 1, 50000);
+persp.up.set(0, 0, 1);
+const ortho = new THREE.OrthographicCamera(-1, 1, 1, -1, -100000, 100000);
+let camera = persp;
+const controlsP = new OrbitControls(persp, renderer.domElement);
+controlsP.enableDamping = true;
+const controlsO = new OrbitControls(ortho, renderer.domElement);
+controlsO.enableRotate = false; controlsO.enabled = false; controlsO.screenSpacePanning = true;
+let controls = controlsP;
+scene.add(new THREE.HemisphereLight(0xffffff, 0x1a2230, 1.6));
+const sun = new THREE.DirectionalLight(0xffffff, 1.4);
+sun.position.set(-200, -300, 500);
+scene.add(sun);
+let content = new THREE.Group(); scene.add(content);
+const overlay = new THREE.Group(); scene.add(overlay);      // hover and selection boxes, the picked ray
+const measureGroup = new THREE.Group(); scene.add(measureGroup);
+const noteGroup = new THREE.Group(); scene.add(noteGroup);
+let grid = null;
+
+function resize() {
+  const w = stage.clientWidth, h = stage.clientHeight;
+  renderer.setSize(w, h); labelRenderer.setSize(w, h);
+  persp.aspect = w / h; persp.updateProjectionMatrix();
+  const hh = (ortho.top - ortho.bottom) / 2;
+  ortho.left = -hh * w / h; ortho.right = hh * w / h; ortho.updateProjectionMatrix();
+}
+new ResizeObserver(resize).observe(stage);
+
+// ------------------------------------------------------------------ helpers
+function wavelengthRGB(nm) {
+  if (nm < 380 || nm > 750) return [0.6, 0.6, 0.6];
+  if (nm < 440) return [(440 - nm) / 60, 0, 1];
+  if (nm < 490) return [0, (nm - 440) / 50, 1];
+  if (nm < 510) return [0, 1, (510 - nm) / 20];
+  if (nm < 580) return [(nm - 510) / 70, 0.9, 0];
+  if (nm < 645) return [1, (645 - nm) / 65 * 0.85, 0];
+  return [1, 0.08, 0.05];
+}
+const css = rgb => `rgb(${rgb.map(v => Math.round(v * 255)).join(',')})`;
+const $ = id => document.getElementById(id);
+function h(tag, attrs = {}, ...kids) {
+  const e = document.createElement(tag);
+  for (const [k, v] of Object.entries(attrs || {})) {
+    if (k === 'class') e.className = v; else if (k === 'text') e.textContent = v;
+    else if (k.startsWith('on')) e.addEventListener(k.slice(2), v); else if (v !== undefined && v !== null) e.setAttribute(k, v);
+  }
+  for (const k of kids.flat()) if (k !== null && k !== undefined) e.append(k instanceof Node ? k : document.createTextNode(String(k)));
+  return e;
+}
+function num(v, sig = 5) {
+  if (typeof v !== 'number') return v;
+  if (v === 0) return '0';
+  if (Number.isInteger(v) && Math.abs(v) < 1e9) return String(v);
+  const a = Math.abs(v);
+  return a >= 1e-3 && a < 1e6 ? String(+v.toPrecision(sig)) : v.toExponential(3);
+}
+function val(v) {
+  if (v === null || v === undefined) return '—';
+  if (typeof v === 'number') return num(v);
+  if (typeof v === 'boolean') return v ? 'yes' : 'no';
+  if (Array.isArray(v)) return v.every(x => typeof x !== 'object' || x === null) ? '[' + v.map(val).join(', ') + ']' : JSON.stringify(v);
+  if (typeof v === 'object') return Object.entries(v).map(([k, x]) => `${k}: ${val(x)}`).join(', ');
+  return String(v);
+}
+function dl(rows) {
+  const d = h('dl');
+  for (const [k, v] of rows) if (v !== undefined) {
+    const nested = Array.isArray(v) && v.some(x => x && typeof x === 'object');  // a list of records: as JSON, full width
+    if (nested) d.append(h('dt', { text: k, style: 'grid-column: 1 / -1' }), h('dd', { style: 'grid-column: 1 / -1; text-align: left' }, h('pre', { text: JSON.stringify(v, null, 1) })));
+    else d.append(h('dt', { text: k }), h('dd', {}, v instanceof Node ? v : val(v)));
+  }
+  return d;
+}
+const fmt = (v, d = 3) => v === null || v === undefined ? '—' : Number(v).toFixed(d);
+async function getJSON(url, opts) {
+  const r = await fetch(url, opts); const j = await r.json();
+  if (j && j.stale) setTimeout(() => poll(true));  // asked about a version the server no longer traces: load the scene again
+  if (j && j.error && r.status !== 200) throw Object.assign(new Error(j.error), { stale: !!j.stale });
+  return j;
+}
+
+const MATERIALS = {
+  lens: new THREE.MeshPhysicalMaterial({ color: 0x9fd3ff, transparent: true, opacity: 0.32, roughness: 0.05, side: THREE.DoubleSide, depthWrite: false }),
+  prism: new THREE.MeshPhysicalMaterial({ color: 0x9fd3ff, transparent: true, opacity: 0.32, roughness: 0.05, side: THREE.DoubleSide, depthWrite: false }),
+  ideal_lens: new THREE.MeshPhysicalMaterial({ color: 0xffd27a, transparent: true, opacity: 0.45, roughness: 0.05, side: THREE.DoubleSide, depthWrite: false }),
+  mirror: new THREE.MeshStandardMaterial({ color: 0xd9dde3, metalness: 0.95, roughness: 0.18, side: THREE.DoubleSide }),
+  beamsplitter: new THREE.MeshStandardMaterial({ color: 0xb48cff, transparent: true, opacity: 0.55, side: THREE.DoubleSide, depthWrite: false }),
+  filter: new THREE.MeshPhysicalMaterial({ color: 0xe0563a, transparent: true, opacity: 0.45, roughness: 0.1, side: THREE.DoubleSide, depthWrite: false }),
+  grating: new THREE.MeshStandardMaterial({ color: 0x9fb4c8, metalness: 0.7, roughness: 0.25, side: THREE.DoubleSide }),
+  phase_plate: new THREE.MeshStandardMaterial({ color: 0x4f6b8a, metalness: 0.4, roughness: 0.3, side: THREE.DoubleSide }),
+  polarizer: new THREE.MeshPhysicalMaterial({ color: 0x3d4450, transparent: true, opacity: 0.6, roughness: 0.2, side: THREE.DoubleSide, depthWrite: false }),
+  waveplate: new THREE.MeshPhysicalMaterial({ color: 0xc8e6a8, transparent: true, opacity: 0.4, roughness: 0.05, side: THREE.DoubleSide, depthWrite: false }),
+  faraday_rotator: new THREE.MeshStandardMaterial({ color: 0xa0402a, metalness: 0.6, roughness: 0.35, side: THREE.DoubleSide }),
+  detector: new THREE.MeshStandardMaterial({ color: 0x2f9e62, roughness: 0.6, side: THREE.DoubleSide }),
+  block: new THREE.MeshStandardMaterial({ color: 0x23272e, roughness: 0.9, side: THREE.DoubleSide }),
+  monitor: new THREE.MeshBasicMaterial({ color: 0x2f9e62, transparent: true, opacity: 0.18, side: THREE.DoubleSide, depthWrite: false }),
+  hardware: new THREE.MeshStandardMaterial({ color: 0x3b414b, metalness: 0.5, roughness: 0.55, side: THREE.DoubleSide }),
+  post: new THREE.MeshStandardMaterial({ color: 0xb9c0cb, metalness: 0.9, roughness: 0.3 }),
+  laser: new THREE.MeshStandardMaterial({ color: 0x2f4468, metalness: 0.3, roughness: 0.6 }),
+  clash: new THREE.MeshStandardMaterial({ color: 0xff4d4d, emissive: 0x5a0d0d, metalness: 0.2, roughness: 0.6 }),
+  table: new THREE.MeshStandardMaterial({ color: 0x4a505b, metalness: 0.6, roughness: 0.7 }),
+  cube: new THREE.MeshPhysicalMaterial({ color: 0x9fd3ff, transparent: true, opacity: 0.32, roughness: 0.05, side: THREE.DoubleSide, depthWrite: false }),  // glass, as a lens
+};
+
+function label(text, position, cls = '') {
+  const div = document.createElement('div');
+  div.className = 'label ' + cls; div.textContent = text;
+  const obj = new CSS2DObject(div); obj.position.copy(position); return obj;
+}
+function tag(obj, pick) { obj.traverse(o => { o.userData.pick = pick; }); return obj; }
+
+// ------------------------------------------------------------------ drawing the scene
+function buildElement(el, drawRing) {
+  const [xl, , zl] = el.frame.map(r => new THREE.Vector3(...r));
+  const group = new THREE.Group();
+  // The lathe turns the outline about its Y axis; map that axis onto the element axis.
+  group.applyMatrix4(new THREE.Matrix4().makeBasis(xl, zl, new THREE.Vector3().crossVectors(xl, zl))
+    .setPosition(new THREE.Vector3(...el.position)));
+  if (el.mesh) {  // lens, prism or wedge triangles in local x, y, z: to group (x, z, -y)
+    const p = el.mesh.positions, pos = new Float32Array(p.length);
+    for (let i = 0; i < p.length; i += 3) { pos[i] = p[i]; pos[i + 1] = p[i + 2]; pos[i + 2] = -p[i + 1]; }
+    const geometry = new THREE.BufferGeometry();
+    geometry.setAttribute('position', new THREE.BufferAttribute(pos, 3));
+    geometry.setIndex(el.mesh.index);
+    geometry.computeVertexNormals();
+    const coating = el.mesh.coating_count;
+    if (coating) {  // the wedge's coated front face, then its sloping rear and cylindrical glass rim
+      geometry.addGroup(0, coating, 0);
+      geometry.addGroup(coating, el.mesh.index.length - coating, 1);
+    }
+    group.add(new THREE.Mesh(geometry, coating ? [MATERIALS[el.type], MATERIALS.lens] : MATERIALS[el.type]));
+  } else if (el.outline) {  // a shaped opening: group X is local x, group Y the axis, group Z is -local y
+    const shape = new THREE.Shape(el.outline.map(([x, y]) => new THREE.Vector2(x, y)));
+    if (el.hole_radius) shape.holes.push(new THREE.Path().absarc(0, 0, el.hole_radius, 0, 2 * Math.PI, true));
+    const depth = el.depth || 1.5;
+    const [z0, z1] = el.span || (depth < 0 ? [depth, 0] : [0, depth]);  // the body from z0 to z1 along the axis
+    const geometry = el.cube_side ? new THREE.ShapeGeometry(shape)  // coating across the diagonal
+      : new THREE.ExtrudeGeometry(shape, { depth: z1 - z0, bevelEnabled: false });
+    const plate = new THREE.Mesh(geometry, MATERIALS[el.type]);
+    plate.rotation.x = -Math.PI / 2;  // shape (x, y) to group (x, 0, -y), extruded along group +Y
+    plate.position.y = z0;
+    group.add(plate);
+  } else {
+    const outline = el.profile.map(([r, z]) => new THREE.Vector2(r, z));
+    group.add(new THREE.Mesh(new THREE.LatheGeometry(outline, 72), MATERIALS[el.type]));
+  }
+  if (el.ring && drawRing) {
+    const { inner_radius: ri, outer_radius: ro, thickness: t, axis_height: ah, style, offset } = el.ring;
+    if (style === 'plate') {  // square body with the optic bore; group Y is the element axis, group Z points down
+      const plate = new THREE.Shape([[-ro, ah], [ro, ah], [ro, ah - 2 * ro], [-ro, ah - 2 * ro]].map(p => new THREE.Vector2(...p)));
+      plate.holes.push(new THREE.Path().absarc(0, 0, ri, 0, 2 * Math.PI, true));
+      const body = new THREE.Mesh(new THREE.ExtrudeGeometry(plate, { depth: t, bevelEnabled: false, curveSegments: 48 }), MATERIALS.hardware);
+      body.rotation.x = Math.PI / 2;
+      body.position.y = offset + t / 2;
+      group.add(body);
+    } else {
+      const ring = [[ri, -t / 2], [ro, -t / 2], [ro, t / 2], [ri, t / 2], [ri, -t / 2]].map(p => new THREE.Vector2(...p));
+      group.add(new THREE.Mesh(new THREE.LatheGeometry(ring, 72), MATERIALS.hardware));
+    }
+    if (style !== 'plate' && ah > ro) {  // short stem between the ring and the top of the post; the lathe Z axis points down
+      const stem = new THREE.Mesh(new THREE.BoxGeometry(14, t, ah - ro), MATERIALS.hardware);
+      stem.position.set(0, 0, (ah + ro) / 2);
+      group.add(stem);
+    }
+  }
+  if (el.cube_side) {
+    const cube = new THREE.Mesh(new THREE.BoxGeometry(el.cube_side, el.cube_side, el.cube_side), MATERIALS.cube);
+    cube.rotation.z = Math.PI / 4;
+    const edges = new THREE.LineSegments(new THREE.EdgesGeometry(cube.geometry), new THREE.LineBasicMaterial({ color: 0x8fa3bd, transparent: true, opacity: 0.6 }));
+    edges.rotation.z = Math.PI / 4;
+    group.add(cube, edges);
+  }
+  return group;
+}
+
+let lastData = null;
+// Vendor bodies: one geometry per part, fetched once and shared by every instance.
+const partGeometry = new Map();  // part number -> BufferGeometry, or null when the server has no body
+const requested = new Set();
+function loadBodies(data) {  // the scene is drawn at once with simplified shapes; each body swaps in as it arrives
+  const wanted = new Set((data.shapes || []).filter(s => s.vendor).map(s => s.part));
+  if (data.table && data.table.vendor) wanted.add(data.table.part);
+  const missing = [...wanted].filter(part => !requested.has(part));
+  missing.forEach(part => requested.add(part));
+  return Promise.all(missing.map(async part => {
+    let geometry = null;
+    try {
+      const m = await (await fetch('/api/mesh?part=' + encodeURIComponent(part))).json();
+      if (!m.error) {
+        geometry = new THREE.BufferGeometry();
+        geometry.setAttribute('position', new THREE.Float32BufferAttribute(m.positions, 3));
+        geometry.setIndex(m.indices);
+        geometry.computeVertexNormals();
+        geometry.userData.shared = true;
+      }
+    } catch (e) { /* fall back to the simplified shape */ }
+    partGeometry.set(part, geometry);
+    if (lastData) draw(lastData);
+  }));
+}
+
+function disposeGroup(group) {
+  group.traverse(o => {
+    if (o.geometry && !o.geometry.userData.shared) o.geometry.dispose();
+    if (o.isCSS2DObject) o.element.remove();
+  });
+}
+
+function resetContent() {
+  scene.remove(content);
+  disposeGroup(content);
+  content = new THREE.Group();
+  scene.add(content);
+  pickables.length = 0;
+  byName.clear();
+}
+
+function lineSegments(positions, options, colors) {
+  const geometry = new THREE.BufferGeometry();
+  geometry.setAttribute('position', new THREE.BufferAttribute(positions, 3));
+  if (colors) geometry.setAttribute('color', new THREE.BufferAttribute(colors, 3));
+  return new THREE.LineSegments(geometry, new THREE.LineBasicMaterial(options));
+}
+
+function coloredRays(rows, sourceOf, opacity, bounds) {
+  const positions = new Float32Array(rows.length * 6), colors = new Float32Array(rows.length * 6);
+  rows.forEach((row, i) => {
+    const start = place(row.slice(0, 3)), end = place(row.slice(3, 6));
+    positions.set([...start, ...end], i * 6);
+    if (bounds) {
+      bounds.expandByPoint(new THREE.Vector3(...start));
+      bounds.expandByPoint(new THREE.Vector3(...end));
+    }
+    const source = sourceOf(row, i);
+    const color = (source && srcColor.get(source.name)) || wavelengthRGB(row[6]);
+    colors.set(color, i * 6);
+    colors.set(color, i * 6 + 3);
+  });
+  return lineSegments(positions, { vertexColors: true, transparent: true, opacity, depthWrite: false }, colors);
+}
+
+let fitted = false, bounds = new THREE.Box3();
+let rayLines = null, rayIndex = [];   // the drawn ray segments and, per drawn segment, its index in data.segments
+const pickables = [];                 // objects a click or hover can hit
+const byName = new Map();             // element or source name -> its drawn objects
+const srcOn = new Map();              // source name -> drawn
+const srcColor = new Map();           // source name -> [r, g, b] picked in the ray list, else its wavelength's colour
+const sourceRGB = s => srcColor.get(s.name) || wavelengthRGB(s.wavelength_nm);
+const hexRGB = hex => [1, 3, 5].map(k => parseInt(hex.slice(k, k + 2), 16) / 255);
+const rgbHex = rgb => '#' + rgb.map(v => Math.round(v * 255).toString(16).padStart(2, '0')).join('');
+
+function pathVisible(fates) {
+  return fates.some(fate => document.querySelector(`[data-status="${fate}"]`).checked);
+}
+function rayVisible(data, i) {
+  if (view === 'schematic') return false;  // it draws schematic_rays instead
+  const rayId = data.seg_info[i][0];
+  if (!rayVisibleSource(data, rayId)) return false;
+  if (data.rays[rayId]?.[2] && !$('diffractedOn').checked) return false;
+  return pathVisible(data.seg_fates[i]);
+}
+
+// The schematic: the scene from above with its empty stretches squeezed, as a ray diagram is drawn. Each table
+// axis is mapped on its own through knots at the elements' and sources' positions: a gap of d mm between knots
+// becomes 8 d^(1/3) units (1200 mm draws about 4 times 20 mm). Within SCHEMATIC_ZONE mm of a knot, and across any
+// gap shorter than two zones, the scale is one fixed SCHEMATIC_SCALE units per mm, so optics and the beams through
+// them keep their true proportions, a cone stays symmetric about its chief, and a beam stays straight and its rays
+// parallel from one optic to the next; only the middle of a long gap is squeezed. The
+// map is for looking at: distances and angles in it are not the bench's.
+const SCHEMATIC_ZONE = 10, SCHEMATIC_SCALE = 1.0;  // 2 x 10 mm at 1.0 fits in 8 x 20^(1/3) = 21.7 units
+let place = p => p;  // world [x, y, z] -> drawn [x, y, z]: the identity outside the schematic
+function schematicPlace(data) {
+  const knotsOf = k => {
+    const v = [...data.elements.map(e => e.position[k]), ...data.sources.map(e => e.position[k])].sort((a, b) => a - b);
+    const out = [];
+    for (const x of v) if (!out.length || x - out[out.length - 1] > 2) out.push(x);  // within 2 mm: one knot
+    return out;
+  };
+  const axis = k => {
+    const kn = knotsOf(k), at = [0], Z = SCHEMATIC_ZONE, S = SCHEMATIC_SCALE;
+    for (let i = 1; i < kn.length; i++) {
+      const d = kn[i] - kn[i - 1];
+      at.push(at[i - 1] + (d <= 2 * Z ? S * d : Math.max(8 * Math.cbrt(d), 2 * S * Z)));
+    }
+    return x => {
+      if (!kn.length) return x;
+      const n = kn.length - 1;
+      if (x <= kn[0]) return at[0] - S * (kn[0] - x);
+      if (x >= kn[n]) return at[n] + S * (x - kn[n]);
+      let i = 0; while (kn[i + 1] < x) i++;
+      const d = kn[i + 1] - kn[i], dd = at[i + 1] - at[i], t = x - kn[i];
+      if (d <= 2 * Z) return at[i] + S * t;  // a short gap: true proportions across it
+      if (t <= Z) return at[i] + S * t;
+      if (t >= d - Z) return at[i + 1] - S * (d - t);
+      return at[i] + S * Z + (dd - 2 * S * Z) * (t - Z) / (d - 2 * Z);
+    };
+  };
+  const fx = axis(0), fy = axis(1);
+  return p => [fx(p[0]), fy(p[1]), p[2]];
+}
+// An element as a ray-diagram symbol: the line across its aperture in the table plane, mapped, and a shape on it,
+// drawn with borders SCHEMATIC_STROKE units wide (the mapped frame's units, as schematicPlace makes them).
+const SCHEMATIC_STROKE = 0.7;
+const SCHEMATIC_INCH = 25.4;  // with Real sizes off, every optic is drawn as a 1 inch one would be in its place
+function schematicSymbol(el, isStop) {
+  const c = new THREE.Vector3(...el.position), n = new THREE.Vector3(...el.axis);
+  let w = new THREE.Vector3(0, 0, 1).cross(n);
+  if (w.lengthSq() < 1e-9) w = new THREE.Vector3(1, 0, 0); else w.normalize();
+  const half = (el.cube_side || el.diameter || (el.size ? el.size[0] : 25.4)) / 2;
+  const at = v => new THREE.Vector3(...place([v.x, v.y, v.z]));
+  const m = at(c), real = $('realSizes').checked;
+  const dirOf = v => at(c.clone().add(v)).sub(m).normalize();  // a world direction as drawn at this element
+  const H = at(c.clone().addScaledVector(w, SCHEMATIC_INCH / 2)).distanceTo(m);  // half of a 1 inch optic, drawn
+  const a = real ? at(c.clone().addScaledVector(w, -half)) : m.clone().addScaledVector(dirOf(w), -H);
+  const b = real ? at(c.clone().addScaledVector(w, half)) : m.clone().addScaledVector(dirOf(w), H);
+  const along = b.clone().sub(a), len = Math.max(along.length(), 1e-6), u = along.clone().divideScalar(len);
+  const across = new THREE.Vector3(-u.y, u.x, 0);
+  const group = new THREE.Group();
+  const lift = pts => pts.map(p => new THREE.Vector3(p.x, p.y, m.z));
+  const stroke = (pts, color, closed = true) => {  // a polyline as one strip of quads with mitred joins
+    const P = pts.filter((p, k) => k === 0 || p.distanceToSquared(pts[k - 1]) > 1e-12);
+    if (closed && P.length > 2 && P[0].distanceToSquared(P[P.length - 1]) < 1e-12) P.pop();
+    const n = P.length, w = SCHEMATIC_STROKE / 2, tri = [];
+    if (n < 2) return;
+    const normal = (p, q) => { const d = q.clone().sub(p).normalize(); return new THREE.Vector3(-d.y, d.x, 0); };
+    const side = [];  // per vertex: the offset to the strip's left edge, mitred, limited to 3 half widths
+    for (let k = 0; k < n; k++) {
+      const prev = closed || k > 0 ? P[(k - 1 + n) % n] : null, next = closed || k < n - 1 ? P[(k + 1) % n] : null;
+      const n0 = prev ? normal(prev, P[k]) : null, n1 = next ? normal(P[k], next) : null;
+      if (!n0 || !n1) { side.push((n0 || n1).multiplyScalar(w)); continue; }
+      const m = n0.clone().add(n1), len = m.length();
+      if (len < 1e-6) { side.push(n1.multiplyScalar(w)); continue; }
+      m.divideScalar(len);
+      side.push(m.multiplyScalar(Math.min(w / Math.max(m.dot(n1), 1e-6), 3 * w)));
+    }
+    for (let k = 0; k < (closed ? n : n - 1); k++) {
+      const j = (k + 1) % n, a0 = P[k].clone().add(side[k]), a1 = P[k].clone().sub(side[k]);
+      const b0 = P[j].clone().add(side[j]), b1 = P[j].clone().sub(side[j]);
+      tri.push(a0, b0, b1, a0, b1, a1);
+    }
+    const g = new THREE.BufferGeometry().setFromPoints(lift(tri));
+    const mesh = new THREE.Mesh(g, new THREE.MeshBasicMaterial({ color, side: THREE.DoubleSide }));
+    mesh.position.z = 0.02; mesh.renderOrder = 3; group.add(mesh);
+  };
+  const fill = (pts, color, opacity) => {
+    const shape = new THREE.Shape(pts.map(p => new THREE.Vector2(p.x, p.y)));
+    const mesh = new THREE.Mesh(new THREE.ShapeGeometry(shape), new THREE.MeshBasicMaterial({ color, transparent: true, opacity, side: THREE.DoubleSide, depthWrite: false }));
+    mesh.position.z = m.z; group.add(mesh);
+  };
+  const bar = (k, color, opacity) => {  // a strip along the aperture, k of its length thick
+    const t = across.clone().multiplyScalar(len * k / 2);
+    const pts = [a.clone().add(t), b.clone().add(t), b.clone().sub(t), a.clone().sub(t)];
+    fill(pts, color, opacity); stroke(pts, color);
+  };
+  if (el.type === 'lens') {
+    // Each face from its radius (positive: centre of curvature along the axis): the face met first (on the -axis
+    // side) bulges out when its radius is positive, the last one when it is negative; a plane face is flat.
+    const faces = (el.surfaces || []).filter(f => Math.hypot(...f.origin.map((v, k) => v - el.position[k])) > 1e-3)
+      .sort((p, q) => n.dot(new THREE.Vector3(...p.origin)) - n.dot(new THREE.Vector3(...q.origin)));
+    const R = f => (f && typeof f.radius_mm === 'number') ? f.radius_mm : Infinity;
+    const r1 = faces.length ? R(faces[0]) : 1, r2 = faces.length ? R(faces[faces.length - 1]) : -1;
+    const shapeOf = (r, outward) => !isFinite(r) ? 0 : (r > 0) === outward ? 0.1 : -0.025;  // convex, concave
+    const k1 = shapeOf(r1, true), k2 = shapeOf(r2, false);
+    const side = Math.sign(at(c.clone().add(n)).sub(m).dot(across)) || 1;  // +1: the axis points along `across`
+    const t0 = 0.04;  // half the edge thickness, of the aperture's length
+    const face = (k, dir) => Array.from({ length: 17 }, (_, i) => {
+      const t = i / 16; return a.clone().lerp(b, t).addScaledVector(across, dir * len * (t0 + k * Math.sin(Math.PI * t)));
+    });
+    const pts = [...face(k1, -side), ...face(k2, side).reverse()];
+    fill(pts, 0x7fb2e5, 0.55); stroke(pts, 0xb5d6f7);
+  } else if (el.type === 'ideal_lens') {  // a double arrow
+    const head = len * 0.08;
+    stroke([a, b], 0xf2c879, false);
+    for (const [p, dir] of [[a, u], [b, u.clone().negate()]]) {
+      stroke([p.clone().addScaledVector(dir, head).addScaledVector(across, head), p, p.clone().addScaledVector(dir, head).addScaledVector(across, -head)], 0xf2c879, false);
+    }
+  } else if (el.type === 'beamsplitter') {  // the coating as the diagonal of its cube
+    if (el.cube_side) {
+      // the cube's own corners, each mapped: the map acts on x and y apart, so a square with sides along them
+      // stays a rectangle, and its diagonal, the coating, runs corner to corner
+      const h = el.cube_side / 2, e1 = w.clone().add(n).normalize(), e2 = w.clone().sub(n).normalize();
+      const hc = real ? h : SCHEMATIC_INCH / 2;  // Real sizes off: a 1 inch cube in its place, mapped as one
+      const corner = (s1, s2) => at(c.clone().addScaledVector(e1, s1 * hc).addScaledVector(e2, s2 * hc));
+      const pts = [corner(1, 1), corner(1, -1), corner(-1, -1), corner(-1, 1)];
+      fill(pts, 0x6f9fd0, 0.45); stroke(pts, 0x9cc0e6);
+      stroke([corner(1, 1), corner(-1, -1)], 0x9cc0e6, false);  // e1 + e2 runs along the coating, parallel to w
+    } else stroke([a, b], 0xb5d6f7, false);
+  } else if (el.type === 'mirror') bar(0.06, 0xd8dde6, 0.95);
+  else if (el.type === 'detector') bar(0.1, 0x3fb27f, 0.9);
+  else if (el.type === 'monitor') bar(0.04, 0x3fb27f, 0.45);
+  else bar(0.05, 0xaab3c0, 0.75);
+  if (isStop) {  // the aperture stop of some beam: amber marks at its real clear aperture, across the symbol
+    const r = (el.clear_aperture || el.diameter || 25.4) / 2, tick = Math.max(len * 0.12, 2);
+    for (const sgn of [1, -1]) {
+      const p = at(c.clone().addScaledVector(w, sgn * r));
+      stroke([p.clone().addScaledVector(across, -tick), p.clone().addScaledVector(across, tick)], 0xffb347, false);
+    }
+  }
+  return group;
+}
+
+// A fallback camera or plate has the same local-x bore as the tracer and CAD model.
+// Extrude the face from -x, stopping at the sensor for a blind bore. Rotation around
+// y maps the face's horizontal coordinate to -z and the extrusion axis to +x.
+function housing(s, material) {
+  const [length, width, height] = s.size;
+  const front = -length / 2, back = length / 2, end = s.bore_end ?? back;
+  const face = new THREE.Shape([
+    [-height / 2, -width / 2], [height / 2, -width / 2],
+    [height / 2, width / 2], [-height / 2, width / 2],
+  ].map(p => new THREE.Vector2(...p)));
+  face.holes.push(new THREE.Path().absarc(-s.bore_z, 0, s.bore_radius, 0, 2 * Math.PI, true));
+  const shell = new THREE.ExtrudeGeometry(face, { depth: end - front, bevelEnabled: false, curveSegments: 48 });
+  shell.rotateY(Math.PI / 2).translate(front, 0, 0);
+  const group = new THREE.Group();
+  group.add(new THREE.Mesh(shell, material));
+  if (end < back) {
+    const rear = new THREE.Mesh(new THREE.BoxGeometry(back - end, width, height), material);
+    rear.position.x = (end + back) / 2;
+    group.add(rear);
+  }
+  return group;
+}
+
+function draw(data) {
+  place = view === 'schematic' ? schematicPlace(data) : (p => p);
+  resetContent();
+  const box = new THREE.Box3();
+  const add = (name, obj) => { if (!byName.has(name)) byName.set(name, []); byName.get(name).push(obj); };
+
+  // Rays: the light itself, shown by source and by what became of it.
+  rayIndex = [];
+  data.segments.forEach((s, i) => {
+    box.expandByPoint(new THREE.Vector3(...place(s.slice(0, 3)))); box.expandByPoint(new THREE.Vector3(...place(s.slice(3, 6))));
+    if (rayVisible(data, i)) rayIndex.push(i);
+  });
+  rayLines = coloredRays(rayIndex.map(i => data.segments[i]), (_, j) => {
+    const ray = data.rays[data.seg_info[rayIndex[j]][0]];
+    return data.sources[ray?.[0]];
+  }, view === 'schematic' ? 0.9 : 0.3);
+  rayLines.userData.pick = { kind: 'ray' };
+  content.add(rayLines); pickables.push(rayLines);
+  // The schematic draws, in place of traced rays, each source's chief path and its two first-order marginal rays
+  // (payload.schematic_rays): a ray diagram, for looking at; the traced rays are in the other views.
+  if (view === 'schematic') {
+    const rows = (data.schematic_rays || []).filter((r, i) => {
+      if (!pathVisible(data.schematic_fates[i])) return false;
+      const src = data.sources[r[7]];
+      if (src && srcOn.get(src.name) === false) return false;
+      return r[8] === 0 ? $('chiefOn').checked : $('edgeOn').checked;
+    });
+    content.add(coloredRays(rows, row => data.sources[row[7]], 0.9, box));
+  }
+  // Ghost rays (Fresnel reflections at lens faces), fainter with each reflection.
+  const ghosts = $('ghostRays').checked && view !== 'schematic' ? (data.ghost_segments || []).filter((s, i) => !data.ghost_info || rayVisibleSource(data, data.ghost_info[i][0])) : [];
+  for (const order of [...new Set(ghosts.map(s => s[6]))]) {
+    const gs = ghosts.filter(s => s[6] === order);
+    const gp = new Float32Array(gs.length * 6);
+    gs.forEach((s, i) => gp.set(s.slice(0, 6), i * 6));
+    const share = data.ghosts_drawn && data.ghosts_drawn.of ? data.ghosts_drawn.segments / data.ghosts_drawn.of : 1;  // the payload sends a sample of the drawn rays' ghosts
+    content.add(lineSegments(gp, { color: 0xc04fd0, transparent: true, opacity: Math.min(0.3, 0.02 / order / Math.max(share, 1e-3)), depthWrite: false }));
+  }
+
+  const vendorOn = $('vendorBodies').checked;
+  const body = s => (vendorOn && s.vendor && partGeometry.get(s.part)) || null;
+  const waiting = [...requested].filter(part => !partGeometry.has(part)).length;
+  const shapes = data.shapes || [];
+  // Bodies named in a collision are drawn red.
+  const clashing = new Set((data.report.collisions || []).flatMap(c => [c.a, c.b]).map(p => p.element + '|' + p.role));
+  const ringOwners = new Set(data.elements.filter(e => e.ring).map(e => e.name));
+  const vendorMounts = new Set(shapes.filter(s => s.role === 'mount' && body(s)).map(s => s.owner));
+  const parts = shapes.filter(s => s.part);  // generic bodies such as a laser box have no vendor file to wait for
+  const drawn = parts.filter(body).length + (data.table && body(data.table) ? 1 : 0), total = parts.length + (data.table ? 1 : 0);
+  $('bodyNote').textContent = !total ? 'no hardware in this scene' :
+    !vendorOn ? 'showing simplified shapes' : waiting ? `loading ${waiting} vendor ${waiting === 1 ? 'body' : 'bodies'}…` : drawn === total ? `${drawn} of ${total} from vendor files` : `${drawn} of ${total} from vendor files; run optomech fetch`;
+
+  const showLabels = $('labelsOn').checked;
+  const stopElements = new Set(Object.entries(data.schematic_stops || {}).filter(([src]) => srcOn.get(src) !== false).map(([, el]) => el));
+  for (const el of data.elements) {
+    const g = tag(view === 'schematic' ? schematicSymbol(el, stopElements.has(el.name)) : buildElement(el, !vendorMounts.has(el.name)), { kind: 'element', name: el.name });
+    content.add(g); pickables.push(g); add(el.name, g);
+    const p = new THREE.Vector3(...place(el.position)); box.expandByPoint(p);
+    if (showLabels) content.add(label(el.part ? `${el.name} · ${el.part}` : el.name, p.clone().add(new THREE.Vector3(0, 0, view === 'schematic' ? 1 : el.diameter / 2 + 5))));
+  }
+  sourceMarkers.length = 0;
+  for (const s of data.sources) {
+    const p = new THREE.Vector3(...place(s.position)); box.expandByPoint(p);
+    const ball = new THREE.Mesh(new THREE.SphereGeometry(1, 20, 12), new THREE.MeshBasicMaterial({ color: new THREE.Color(...sourceRGB(s)) }));
+    ball.position.copy(p); ball.scale.setScalar(SOURCE_MARKER_MM); tag(ball, { kind: 'source', name: s.name });
+    content.add(ball); pickables.push(ball); add(s.name, ball); sourceMarkers.push(ball);
+    if (showLabels) content.add(label(`${s.name} · ${s.wavelength_nm} nm`, p.clone().add(new THREE.Vector3(0, 0, 9)), 'src'));
+  }
+
+  for (const s of view === 'schematic' ? [] : shapes) {  // the schematic draws the optics alone
+    const [lx, ly, lz] = s.size;
+    box.expandByPoint(new THREE.Vector3(...s.center));
+    const mat = clashing.has(s.owner + '|' + s.role) ? MATERIALS.clash : s.role === 'post' ? MATERIALS.post : s.role === 'laser' ? MATERIALS.laser : MATERIALS.hardware;
+    let mesh;
+    const pick = { kind: data.sources.some(x => x.name === s.owner) ? 'source' : 'element', name: s.owner, role: s.role, part: s.part };
+    // local x turned by the yaw about z, then raised by the pitch (a tilted front plate)
+    const orient = m => m.rotation.set(0, -(s.pitch || 0), s.yaw, 'ZYX');
+    if (body(s)) {  // the vendor body sits at the part frame origin, turned about z
+      let m = mat;
+      if (s.piece) {  // keep the side of part-frame x = split this plate is on
+        const ex = new THREE.Vector3(1, 0, 0).applyEuler(new THREE.Euler(0, -(s.pitch || 0), s.yaw, 'ZYX'));
+        const normal = s.piece === 'front' ? ex : ex.clone().negate();
+        const at = new THREE.Vector3(...s.anchor).addScaledVector(ex, s.split);
+        m = mat.clone(); m.clippingPlanes = [new THREE.Plane().setFromNormalAndCoplanarPoint(normal, at)];
+      }
+      mesh = new THREE.Mesh(body(s), m);
+      mesh.position.set(...s.anchor); orient(mesh);
+    } else {
+      if (s.role === 'mount' && ringOwners.has(s.owner)) continue;  // a simplified bore mount is the ring drawn with its element
+      if (s.round) { mesh = new THREE.Mesh(new THREE.CylinderGeometry(lx / 2, lx / 2, lz, 40), mat); mesh.rotation.x = Math.PI / 2; }
+      else { mesh = s.bore_radius > 0 ? housing(s, mat) : new THREE.Mesh(new THREE.BoxGeometry(lx, ly, lz), mat); orient(mesh); }
+      mesh.position.set(...s.center);
+    }
+    tag(mesh, pick);
+    content.add(mesh); pickables.push(mesh); add(s.owner, mesh);
+  }
+  const size = box.getSize(new THREE.Vector3()), centre = box.getCenter(new THREE.Vector3());
+  let tableZ = box.min.z - 50;
+  if (view === 'schematic') { /* no table */ }
+  else if (data.table && body(data.table)) {
+    const plate = new THREE.Mesh(body(data.table), MATERIALS.table);
+    plate.position.set(data.table.corner[0], data.table.corner[1], data.table.top_z);
+    plate.userData.pick = { kind: 'table' };
+    content.add(plate); pickables.push(plate); tableZ = data.table.top_z;
+  } else if (data.table) {
+    const t = data.table, [sx, sy] = t.size;
+    const slab = new THREE.Mesh(new THREE.BoxGeometry(sx, sy, t.thickness), MATERIALS.table);
+    slab.position.set(t.corner[0] + sx / 2, t.corner[1] + sy / 2, t.top_z - t.thickness / 2);
+    slab.userData.pick = { kind: 'table' };
+    const holes = new Float32Array(t.holes[0] * t.holes[1] * 3);
+    for (let i = 0, n = 0; i < t.holes[0]; i++) for (let j = 0; j < t.holes[1]; j++, n += 3)
+      holes.set([t.first_hole[0] + i * t.pitch, t.first_hole[1] + j * t.pitch, t.top_z + 0.05], n);
+    const hg = new THREE.BufferGeometry(); hg.setAttribute('position', new THREE.BufferAttribute(holes, 3));
+    content.add(slab, new THREE.Points(hg, new THREE.PointsMaterial({ color: 0x14171c, size: 6, sizeAttenuation: true })));
+    pickables.push(slab); tableZ = t.top_z;
+  }
+  // Reference grid on a 25 mm pitch (100 mm lines brighter), its lines on multiples of 25 mm of the scene's frame:
+  // over the table top and no further, else a square around the scene 50 mm below its lowest point.
+  if (grid) { scene.remove(grid); grid.geometry.dispose(); }
+  const span = (Math.ceil(Math.max(size.x, size.y, 100) / 100) + 2) * 100;
+  const gx = Math.round(centre.x / 100) * 100, gy = Math.round(centre.y / 100) * 100;
+  let [x0, x1, y0, y1] = [gx - span / 2, gx + span / 2, gy - span / 2, gy + span / 2];
+  if (data.table) [x0, x1, y0, y1] = [data.table.corner[0], data.table.corner[0] + data.table.size[0],
+                                      data.table.corner[1], data.table.corner[1] + data.table.size[1]];
+  const lines = { fine: [], coarse: [] }, EPS = 1e-6;
+  for (let k = Math.ceil((x0 - EPS) / 25); k * 25 <= x1 + EPS; k++) (k % 4 ? lines.fine : lines.coarse).push(k * 25, y0, 0, k * 25, y1, 0);
+  for (let k = Math.ceil((y0 - EPS) / 25); k * 25 <= y1 + EPS; k++) (k % 4 ? lines.fine : lines.coarse).push(x0, k * 25, 0, x1, k * 25, 0);
+  grid = new THREE.Group();
+  const gridLines = (pts, color) => {
+    const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(pts, 3));
+    return new THREE.LineSegments(g, new THREE.LineBasicMaterial({ color }));
+  };
+  const fine = gridLines(lines.fine, 0x2b3646), coarse = gridLines(lines.coarse, 0x4a5a70);
+  grid.add(fine, coarse);
+  grid.position.set(0, 0, tableZ + (data.table ? 0.2 : 0));
+  grid.userData.z = tableZ;
+  grid.geometry = { dispose() { fine.geometry.dispose(); coarse.geometry.dispose(); } };
+  grid.visible = view !== 'schematic' && ($('gridOn').checked || !data.table);
+  scene.add(grid);
+  bounds = box.clone();
+
+  if (!fitted) { fit(); fitted = true; }
+  refreshHighlights();
+}
+function rayVisibleSource(data, rayId) {
+  const r = data.rays[rayId];
+  if (!r) return true;
+  const src = data.sources[r[0]];
+  return !(src && srcOn.get(src.name) === false);
+}
+
+// ------------------------------------------------------------------ views
+let view = 'persp';
+function fit() {
+  const size = bounds.getSize(new THREE.Vector3()), centre = bounds.getCenter(new THREE.Vector3());
+  const reach = Math.max(size.x, size.y, size.z, 50);
+  if (view === 'persp') {
+    controlsP.target.copy(centre);
+    persp.position.copy(centre).add(new THREE.Vector3(-0.55, -1.0, 0.75).multiplyScalar(reach * 1.35));
+    persp.near = reach / 500; persp.far = reach * 50; persp.updateProjectionMatrix();
+  } else {
+    const w = stage.clientWidth, hgt = stage.clientHeight;
+    const above = view === 'top' || view === 'schematic';
+    const half = above ? Math.max(size.y / 2, size.x / 2 * hgt / w) * 1.15 + 10 : Math.max(size.z / 2, size.x / 2 * hgt / w) * 1.15 + 10;
+    ortho.top = half; ortho.bottom = -half; ortho.left = -half * w / hgt; ortho.right = half * w / hgt; ortho.zoom = 1;
+    controlsO.target.copy(centre);
+    if (view === 'iso') {  // the perspective view's direction, without perspective
+      const r = bounds.getBoundingSphere(new THREE.Sphere()).radius * 0.8 + 10;
+      ortho.top = r; ortho.bottom = -r; ortho.left = -r * w / hgt; ortho.right = r * w / hgt;
+      ortho.up.set(0, 0, 1); ortho.position.copy(centre).add(new THREE.Vector3(-0.55, -1.0, 0.75).multiplyScalar(reach * 10));
+    } else if (above) { ortho.up.set(0, 1, 0); ortho.position.copy(centre).add(new THREE.Vector3(0, 0, reach * 10)); }
+    else { ortho.up.set(0, 0, 1); ortho.position.copy(centre).add(new THREE.Vector3(0, -reach * 10, 0)); }
+    ortho.lookAt(centre); ortho.updateProjectionMatrix();
+  }
+  controls.update();
+}
+function setView(v) {
+  if (v === 'fit') { fit(); return; }
+  const redraw = (v === 'schematic') !== (view === 'schematic');
+  view = v;
+  document.querySelectorAll('#views button').forEach(b => b.classList.toggle('on', b.dataset.view === v));
+  camera = v === 'persp' ? persp : ortho;
+  controlsP.enabled = v === 'persp'; controlsO.enabled = v !== 'persp'; controlsO.enableRotate = v === 'iso';
+  controls = v === 'persp' ? controlsP : controlsO;
+  $('scalebar').hidden = view === 'schematic';
+  updatePickTools();
+  if (redraw && lastData) {
+    draw(lastData); drawMeasures(); drawNotes();
+    if (selected?.kind === 'ray') renderInspect();
+  }
+  fit();
+}
+document.querySelectorAll('#views button').forEach(b => b.addEventListener('click', () => setView(b.dataset.view)));
+
+function updateScale() {
+  if (view === 'schematic') return;  // no single scale applies to the compressed diagram
+  const w = stage.clientWidth, hgt = stage.clientHeight;
+  let mmPerPx;
+  if (camera === ortho) mmPerPx = (ortho.top - ortho.bottom) / ortho.zoom / hgt;
+  else mmPerPx = 2 * persp.position.distanceTo(controlsP.target) * Math.tan(THREE.MathUtils.degToRad(persp.fov / 2)) / hgt;
+  if (!isFinite(mmPerPx) || mmPerPx <= 0) return;
+  const target = mmPerPx * 120, p = Math.pow(10, Math.floor(Math.log10(target)));
+  const nice = [1, 2, 5, 10].map(k => k * p).filter(v => v <= target).pop() || p;
+  $('scaleline').style.width = (nice / mmPerPx) + 'px';
+  $('scaletext').textContent = `${num(nice)} mm${camera === persp ? ' (at the orbit centre)' : ''}`;
+}
+
+// ------------------------------------------------------------------ picking, hover, selection
+const raycaster = new THREE.Raycaster();
+const mouse = new THREE.Vector2();
+function pickAt(ev) {
+  const r = renderer.domElement.getBoundingClientRect();
+  mouse.set(((ev.clientX - r.left) / r.width) * 2 - 1, -((ev.clientY - r.top) / r.height) * 2 + 1);
+  raycaster.setFromCamera(mouse, camera);
+  const mmPerPx = camera === ortho ? (ortho.top - ortho.bottom) / ortho.zoom / r.height : null;
+  raycaster.params.Line.threshold = mmPerPx ? mmPerPx * 4 : Math.max(bounds.getSize(new THREE.Vector3()).length() / 400, 0.3);
+  const hits = raycaster.intersectObjects(pickables, true).filter(x => x.object.userData.pick);
+  // A ray drawn in front of a body wins; otherwise the nearest thing.
+  let hit = hits[0] || null;
+  if (hit && hit.object.userData.pick.kind === 'ray') {
+    const j = Math.floor(hit.index / 2), i = rayIndex[j];
+    const [rayId, surf, bounce] = lastData.seg_info[i];
+    const s = lastData.segments[i], a = new THREE.Vector3(s[0], s[1], s[2]), b = new THREE.Vector3(s[3], s[4], s[5]);
+    const da = new THREE.Vector3(...place(s.slice(0, 3))), db = new THREE.Vector3(...place(s.slice(3, 6)));  // as drawn
+    const t = Math.min(1, Math.max(0, hit.point.clone().sub(da).dot(db.clone().sub(da)) / Math.max(db.distanceToSquared(da), 1e-12)));
+    return { kind: 'ray', id: rayId, bounce, branch: lastData.seg_branch[i], t, segment: i, point: a.clone().lerp(b, t) };
+  }
+  if (hit) return { ...hit.object.userData.pick, point: hit.point.clone() };
+  // Nothing hit: the point on the grid plane (the table top), for notes and measures.
+  const plane = new THREE.Plane(new THREE.Vector3(0, 0, 1), -(grid ? grid.userData.z : 0));
+  const p = new THREE.Vector3();
+  if (raycaster.ray.intersectPlane(plane, p)) return { kind: 'point', point: p };
+  return null;
+}
+
+const hoverBox = new THREE.Box3Helper(new THREE.Box3(), 0x9aa7b8); hoverBox.visible = false; overlay.add(hoverBox);
+const selBox = new THREE.Box3Helper(new THREE.Box3(), 0x4fb3ff); selBox.visible = false; overlay.add(selBox);
+let rayHighlight = null, ghostHighlight = null;
+let hovered = null, selected = null;  // {kind, name} or {kind: 'ray', id}
+
+function boxOf(name) {
+  const b = new THREE.Box3();
+  for (const o of byName.get(name) || []) b.expandByObject(o);
+  return b;
+}
+function refreshHighlights() {
+  hoverBox.visible = !!(hovered && hovered.name && byName.has(hovered.name) && (!selected || selected.name !== hovered.name));
+  if (hoverBox.visible) hoverBox.box.copy(boxOf(hovered.name)).expandByScalar(1);
+  selBox.visible = !!(selected && selected.name && byName.has(selected.name));
+  if (selBox.visible) selBox.box.copy(boxOf(selected.name)).expandByScalar(1.5);
+  if (rayHighlight) { overlay.remove(rayHighlight); rayHighlight.geometry.dispose(); rayHighlight = null; }
+  if (ghostHighlight) { overlay.remove(ghostHighlight); ghostHighlight.geometry.dispose(); ghostHighlight = null; }
+  if (selected && selected.kind === 'ray' && selected.ghosts && selected.ghosts.length && $('ghostRays').checked && view !== 'schematic') {  // all its ghost segments, fetched
+    const gp = new Float32Array(selected.ghosts.length * 6);
+    selected.ghosts.forEach((s, i) => gp.set(s.slice(0, 6), i * 6));
+    ghostHighlight = lineSegments(gp, { color: 0xe08af0, transparent: true, opacity: 0.6, depthTest: false });
+    ghostHighlight.renderOrder = 9; overlay.add(ghostHighlight);
+  }
+  if (selected && selected.kind === 'ray' && lastData) {
+    const pts = [];
+    rayIndex.forEach(i => { if (lastData.seg_info[i][0] === selected.id) pts.push(...place(lastData.segments[i].slice(0, 3)), ...place(lastData.segments[i].slice(3, 6))); });
+    rayHighlight = lineSegments(new Float32Array(pts), { color: 0xffffff, depthTest: false });
+    rayHighlight.renderOrder = 10; overlay.add(rayHighlight);
+  }
+  document.querySelectorAll('.tree-i').forEach(e => {
+    e.classList.toggle('sel', !!selected && selected.name === e.dataset.name);
+    e.classList.toggle('hover', !!hovered && hovered.name === e.dataset.name);
+  });
+}
+function setHover(p) {
+  const key = p && p.name ? p.name : null;
+  if ((hovered && hovered.name) === key) return;
+  hovered = key ? { name: key } : null;
+  refreshHighlights();
+}
+
+let mode = 'select', snapCentre = false;
+const MODE_HINT = { distance: 'Distance: click two points', angle: 'Angle: click three points (the angle is at the second)',
+  height: 'Height: click a point (z above the table top)', note: 'Note: click an element, a ray or the table to pin a note' };
+function updatePickTools() {
+  const schematic = view === 'schematic', snap = $('snapBtn');
+  snap.disabled = schematic;
+  snap.classList.toggle('on', schematic || snapCentre);
+  snap.title = schematic ? 'Schematic picks always use physical centres' : 'Measure from element centres (S)';
+  $('modehint').style.display = mode === 'select' ? 'none' : 'block';
+  $('modehint').textContent = schematic
+    ? (mode === 'note' ? 'Pin to an element or source centre. Switch views for surface, ray or table notes.'
+      : 'Pick element or source centres. Measurements use 3D bench coordinates.')
+    : MODE_HINT[mode] || '';
+}
+function setMode(m) {
+  mode = m;
+  if (pending.length) { pending = []; drawMeasures(); }
+  document.querySelectorAll('#modes button').forEach(b => b.classList.toggle('on', b.dataset.mode === m));
+  updatePickTools();
+  renderer.domElement.style.cursor = m === 'select' ? '' : 'crosshair';
+}
+document.querySelectorAll('#modes button').forEach(b => b.addEventListener('click', () => setMode(b.dataset.mode)));
+$('snapBtn').addEventListener('click', () => { snapCentre = !snapCentre; updatePickTools(); });
+
+let down = null;
+renderer.domElement.addEventListener('pointerdown', e => { down = [e.clientX, e.clientY]; });
+renderer.domElement.addEventListener('pointerup', e => {
+  if (!down || Math.hypot(e.clientX - down[0], e.clientY - down[1]) > 4 || e.button !== 0) return;  // a drag orbits
+  const p = pickAt(e);
+  if (mode === 'select') select(p && p.kind !== 'point' && p.kind !== 'table' ? p : null);
+  else if (mode === 'note') { if (p) startNote(p); }
+  else if (p) measurePick(p);
+});
+let hoverQueued = null;
+renderer.domElement.addEventListener('pointermove', e => {
+  if (e.buttons) return;
+  if (!hoverQueued) requestAnimationFrame(() => { const ev = hoverQueued; hoverQueued = null; const p = pickAt(ev); setHover(p && p.kind !== 'ray' ? p : null); renderer.domElement.title = p && p.kind === 'ray' ? `ray ${p.id}` : (p && p.name) || ''; });
+  hoverQueued = e;
+});
+renderer.domElement.addEventListener('pointerleave', () => setHover(null));
+addEventListener('keydown', e => {
+  if (e.target.closest && e.target.closest('textarea, input')) return;
+  const k = e.key.toLowerCase();
+  if (k === 'escape') { setMode('select'); select(null); }
+  else if (k === 'd') setMode('distance'); else if (k === 'a') setMode('angle'); else if (k === 'h') setMode('height');
+  else if (k === 'n') setMode('note'); else if (k === 's') $('snapBtn').click(); else if (k === 'f') fit();
+  else if (k === '1') setView('persp'); else if (k === '2') setView('top'); else if (k === '3') setView('side'); else if (k === '4') setView('schematic'); else if (k === '5') setView('iso');
+  else if (stepped(shown) && (k === 'arrowleft' || k === 'arrowright')) stepBy(k === 'arrowleft' ? -1 : 1);
+});
+
+// ------------------------------------------------------------------ the inspector
+function switchTab(t) {
+  document.querySelectorAll('#tabs button').forEach(b => b.classList.toggle('on', b.dataset.tab === t));
+  document.querySelectorAll('.tab').forEach(e => e.classList.toggle('on', e.id === 'tab-' + t));
+}
+document.querySelectorAll('#tabs button').forEach(b => b.addEventListener('click', () => switchTab(b.dataset.tab)));
+
+function select(p) {
+  selected = p ? (p.kind === 'ray' ? { kind: 'ray', id: p.id, bounce: p.bounce, branch: p.branch, t: p.t } : { kind: p.kind, name: p.name, role: p.role }) : null;
+  refreshHighlights(); renderInspect(); switchTab('inspect');
+}
+
+function section(title, ...kids) { return [h("h2", { text: title }), ...kids.filter(k => k !== null && k !== undefined)]; }
+function entryBlock(entry) {
+  if (!entry) return h('p', { class: 'meta', text: 'Not in the scene file as written (added by the engine).' });
+  return h('pre', { text: toYAML(entry) });
+}
+function toYAML(v, ind = '') {  // the entry as the scene file has it
+  if (Array.isArray(v)) return v.every(x => typeof x !== 'object' || x === null) ? '[' + v.map(x => typeof x === 'string' ? x : val(x)).join(', ') + ']'
+    : v.map(x => `\n${ind}- ` + toYAML(x, ind + '  ').replace(/^\n\s*/, '')).join('');
+  if (v && typeof v === 'object') return Object.entries(v).map(([k, x]) => {
+    const s = toYAML(x, ind + '  ');
+    return `\n${ind}${k}:` + (s.startsWith('\n') ? s : ' ' + s);
+  }).join('').replace(/^\n/, ind ? '\n' : '');
+  return v === null ? 'null' : String(v);
+}
+function recordBlock(r) {
+  if (!r) return h('p', { class: 'meta', text: 'No catalog part: the element is described in the scene file.' });
+  if (r.error) return h('p', { class: 'miss', text: r.error });
+  const rows = [['part', r.part_number], ['vendor', r.vendor + (r.synthetic ? ' (generated)' : '')], ['kind', r.kind]];
+  if (r.focal_length_mm !== null && r.focal_length_mm !== undefined) rows.push(['focal length', `${num(r.focal_length_mm)} mm`]);
+  if (r.coating) rows.push(['coating', r.coating]);
+  if (r.band_nm) rows.push(['band', `${r.band_nm[0]}–${r.band_nm[1]} nm`]);
+  for (const [k, v] of Object.entries(r.optical || {})) rows.push([k, v]);
+  for (const [k, v] of Object.entries(r.mechanical || {})) rows.push([k, v]);
+  if (r.nominal) rows.push(['nominal', r.nominal]);
+  rows.push(['price', r.price_usd === null || r.price_usd === undefined ? '—' : `$${r.price_usd.toFixed(2)}`]);
+  rows.push(['vendor body audit', r.audit || (r.synthetic ? 'synthetic' : '—')]);
+  const out = [h('div', { class: 'meta', text: r.description || '' }), dl(rows)];
+  const links = h('div', { class: 'row', style: 'margin-top:6px' });
+  if (r.url) links.append(h('a', { href: r.url, target: '_blank', rel: 'noopener', text: 'vendor page' }));
+  if (r.record_file) links.append(h('span', { class: 'meta', text: r.record_file.split('/').slice(-3).join('/') }));
+  out.push(links);
+  return h('div', {}, out);
+}
+function stackBlock(st) {
+  if (!st) return h('p', { class: 'meta', text: 'Not mounted.' });
+  const rows = [];
+  for (const k of ['beam_height_mm', 'reachable', 'post_inserted_mm', 'height_range_mm', 'post_position_mm', 'bolt_hole_mm', 'base_deg', 'tilt_deg', 'adjust_range_deg'])
+    if (k in st) rows.push([k.replace(/_/g, ' '), st[k]]);
+  const t = h('table', { class: 'small' }, h('tr', {}, h('th', { text: 'Role' }), h('th', { text: 'Part' }), h('th', { class: 'n', text: 'Price' })));
+  let total = 0, priced = !st.placeholder_holder && Object.keys(st.parts || {}).length > 0;
+  for (const [role, r] of Object.entries(st.parts || {})) {
+    if (r?.price_usd == null) priced = false;
+    else total += r.price_usd;
+    t.append(h('tr', {}, h('td', { text: role.replace('_', ' ') }), h('td', {}, r ? r.part_number : '—', h('small', { text: r ? r.description || '' : '' })),
+      h('td', { class: 'n', text: r?.price_usd != null ? '$' + r.price_usd.toFixed(2) : '—' })));
+  }
+  t.append(h('tr', {}, h('td'), h('td', { text: 'stack total' }), h('td', { class: 'n', text: priced ? '$' + total.toFixed(2) : '—' })));
+  return h('div', {}, dl(rows), t);
+}
+function surfacesBlock(surfaces) {
+  const t = h('table', { class: 'small' }, h('tr', {}, ...['Surface', 'R / mm', 'medium', 'hit', 'power', 'clipped', 'stopped'].map((x, i) => h('th', { class: i > 2 ? 'n' : '', text: x }))));
+  for (const s of surfaces) {
+    const extra = [s.kind, s.conic ? `k ${num(s.conic)}` : null, s.asphere ? 'asphere' : null, s.cylinder ? 'cylinder' : null, `ap r ${num(s.aperture_radius_mm)}`, s.aperture !== 'circle' ? s.aperture : null,
+      s.coating_reflectance !== null && s.coating_reflectance !== undefined ? `AR ${num(s.coating_reflectance)}` : null].filter(Boolean).join(' · ');
+    t.append(h('tr', {}, h('td', {}, s.name, h('small', { text: extra })), h('td', { text: val(s.radius_mm) }),
+      h('td', { text: `${val(s.material_before)} → ${val(s.material_after)}` }),
+      h('td', { class: 'n', text: val(s.rays_hit) }), h('td', { class: 'n', text: s.power_hit === null ? '—' : num(s.power_hit, 4) }),
+      h('td', { class: 'n' + (s.rays_clipped ? ' clip' : ''), text: s.rays_clipped ? `${s.rays_clipped} (${num(s.power_clipped, 3)})` : '0' }),
+      h('td', { class: 'n' + (s.rays_stopped ? ' clip' : ''), text: s.rays_stopped ? `${s.rays_stopped} (${num(s.power_stopped, 3)})` : '0' })));
+  }
+  return t;
+}
+function diagBlock(list) {
+  if (!list.length) return h('div', { class: 'meta', text: 'No trace diagnostics name this item.' });
+  return h('div', {}, list.map(d => h('div', { class: 'diag', text: d })));
+}
+// The ray spot and geometric power count every crossing. Only the integrated port
+// includes interference. Use the same coupling model as the human-readable report.
+function detectorValues(d, el) {
+  const rows = [];
+  if (d.wave?.port_power != null) rows.push(['port power', d.wave.port_power]);
+  if (d.power != null) rows.push(['geometric power', d.power]);
+  const coupling = d.fiber?.coupling != null ? d.fiber : d.wave;
+  if (coupling?.coupling != null) {
+    const model = coupling.model || 'field';
+    rows.push(['coupling', coupling.coupling], ['coupling model', model]);
+    if (coupling.coupled_power != null) rows.push(['coupled power', coupling.coupled_power]);
+  }
+  if (el.optimizer_coupling_model) rows.push(['optimizer model', el.optimizer_coupling_model]);
+  return rows;
+}
+function detectorBlock(name, d, el) {
+  if (!d) return h('p', { class: 'meta', text: 'Nothing reached it.' });
+  const rows = Object.entries(d).filter(([k]) => !['power', 'wave', 'fiber', 'ghosts', 'polarization'].includes(k));
+  const out = [h('p', { class: 'meta', text: 'The spot shows ray hits. Geometric power sums their powers without interference.' }),
+    dl([...detectorValues(d, el), ...rows])];
+  if (d.fiber) out.push(h('h2', { text: 'Fibre coupling' }), dl(Object.entries(d.fiber)));
+  if (d.polarization) {
+    const { field, ...rays } = d.polarization;
+    out.push(h('h2', { text: 'Polarization' }), dl(Object.entries(rays)),
+      h('p', { class: 'meta', text: 'Stokes S1..S3 over S0 from the rays, each weighed by its power (S1 along the detector\'s x against y, S2 +45° against −45°, S3 right against left circular); pol angle from the detector\'s x toward its y; ellipticity minor over major axis, + right-handed.' }));
+    if (field) out.push(h('h2', { text: 'Polarization (summed field)' }), dl(Object.entries(field)));
+  }
+  if (d.ghosts) out.push(h('h2', { text: 'Ghosts' }), dl(Object.entries(d.ghosts)));
+  if (d.wave) {
+    out.push(h('h2', { text: 'Traced field (wave)' }), dl(Object.entries(d.wave)));
+    const img = h('img', { style: 'width:100%;margin-top:8px;border-radius:6px;display:none;background:#fff' });
+    const btn = h('button', { class: 'btn', text: 'Draw the beam image', onclick: () => {
+      btn.textContent = 'Drawing…'; btn.disabled = true;
+      img.onload = () => { img.style.display = 'block'; btn.remove(); };
+      img.onerror = async () => { btn.textContent = 'No image: ' + ((await getJSON(beamURL(name)).catch(e => ({ error: e.message }))).error || 'failed'); };
+      img.src = beamURL(name);
+    } });
+    out.push(h('div', { style: 'margin-top:8px' }, btn), img);
+  }
+  const c = h('canvas', { style: 'width:224px;height:224px;margin-top:8px;background:#0a0c10;border-radius:6px' });
+  out.unshift(c);
+  requestAnimationFrame(() => drawSpot(c, lastData.spots[name], el.diameter / 2, el.outline, el.hole_radius));
+  return h('div', {}, out);
+}
+// Every request about what is drawn names the step and the version drawn (shownVersion): the server answers it from
+// exactly that trace, or refuses it as stale (getJSON then loads the scene again), never from a newer file.
+const stepQ = () => (stepped(shown) ? `&step=${stepped(shown).step}` : '') + (shownVersion !== null ? `&version=${encodeURIComponent(shownVersion)}` : '');
+const beamURL = name => `/api/beam?detector=${encodeURIComponent(name)}${stepQ()}`;
+
+async function renderInspect() {
+  const box = $('inspect'); box.replaceChildren();
+  const data = lastData;
+  if (!selected || !data) { box.append(h('p', { class: 'meta', text: 'Click an element, a source, a ray or a detector card to inspect it. Hover highlights.' })); return; }
+  if (selected.kind === 'ray') return renderRay(box, selected);
+  const el = data.elements.find(e => e.name === selected.name);
+  const src = data.sources.find(s => s.name === selected.name);
+  const r = data.report;
+  const cages = Object.entries(r.mechanics?.cages || {});
+  const fixture = cages.find(([name]) => name === selected.name);
+  if (fixture) {
+    const [name, cage] = fixture;
+    const pieces = data.shapes.filter(s => s.owner === name);
+    box.append(h('h1', { text: name }), h('div', { class: 'meta', text: 'Vertical cage · custom fixture' }),
+      dl([['centre (mm)', cage.center_mm], ['bolt hole (mm)', cage.bolt_hole_mm],
+          ['base (mm)', pieces.find(s => s.role === 'cage_base')?.size],
+          ['rods', pieces.filter(s => s.role === 'cage_rod').length]]),
+      ...section('Mounted optics', ...cage.members.map(member => {
+        const optic = data.elements.find(e => e.name === member);
+        return h('button', { class: 'btn', text: member + ' · z = ' + fmt(optic.position[2], 1) + ' mm',
+          onclick: () => select({ kind: 'element', name: member }) });
+      })));
+    return;
+  }
+  const support = cages.find(([, cage]) => cage.members.includes(selected.name));
+  const addNote = h('button', { class: 'btn', text: 'Pin a note here', onclick: () => {
+    const objs = byName.get(selected.name) || [];
+    const p = new THREE.Vector3(...(el || src).position);
+    startNote({ kind: el ? 'element' : 'source', name: selected.name, point: p.add(new THREE.Vector3(0, 0, el ? el.diameter / 2 + 8 : 10)) });
+  } });
+  if (src) {
+    box.append(h('h1', { text: src.name }), h('div', { class: 'meta', text: `source · ${src.type} · ${src.wavelength_nm} nm` }),
+      ...section('Scene entry', entryBlock(src.entry)),
+      ...section('As built', dl([['position', src.position], ['axis', src.axis], ['rays', src.rays], ['ray ids', `${src.first_ray} – ${src.first_ray + src.rays - 1}`], ['power', src.power], ['diameter', src.diameter], ['field traced', src.wave]])),
+      ...section('Chief ray', chiefBlock(r.chief_rays[src.name])),
+      ...section('Diagnostics', diagBlock(src.diagnostics)),
+      ...section('Notes', notesFor(n => n.anchor && n.anchor.element === src.name), addNote));
+    return;
+  }
+  if (!el) { box.append(h('p', { class: 'miss', text: `'${selected.name}' is not in this scene any more.` })); return; }
+  const stat = r.elements[el.name] || {};
+  const blocked = (r.blocked || []).filter(b => b.element === el.name);
+  const coll = (r.collisions || []).filter(c => c.a.element === el.name || c.b.element === el.name);
+  box.append(h('h1', { text: el.name }), h('div', { class: 'meta', text: `${el.type}${el.part ? ' · ' + el.part : ''}${selected.role ? ' · picked: ' + selected.role : ''}` }),
+    ...section('Scene entry', entryBlock(el.entry)),
+    ...section('As built', dl([['position', el.position], ['axis', el.axis.map(v => +v.toFixed(6))], ['yaw', `${num(el.yaw_deg)}°`], ['pitch', `${num(el.pitch_deg)}°`],
+      ['flip', el.entry ? !!el.entry.flip : undefined], ['diameter', el.diameter], ['clear aperture', el.clear_aperture],
+      ...Object.entries(el.polarization || {}).map(([k, v]) => [k.replace(/_/g, ' '), v])])),
+    ...section('Catalog record', recordBlock(el.record)),
+    ...section('Mount stack', support ? h('button', { class: 'btn', text: 'Vertical cage · ' + support[0],
+      onclick: () => select({ kind: 'element', name: support[0] }) }) : stackBlock(el.stack)),
+    ...section('Trace', dl([['rays hit', stat.rays_hit], ['rays clipped', stat.rays_clipped]]),
+      blocked.length ? h('div', {}, blocked.map(b => h('div', { class: 'diag', text: `${b.what || b.role + ' ' + b.part}: stopped ${b.rays} rays, power ${num(b.power, 4)}` }))) : null,
+      coll.length ? h('div', {}, coll.map(c => h('div', { class: 'diag', text: `collision: ${c.a.element} ${c.a.role} × ${c.b.element} ${c.b.role}` + (c.depth_mm ? ` (${num(c.depth_mm)} mm)` : '') }))) : null),
+    ...section('Surfaces', surfacesBlock(el.surfaces)),
+    ...(el.type === 'detector' || el.type === 'monitor' ? section('Detector', detectorBlock(el.name, r.detectors[el.name], el)) : []),
+    ...section('Diagnostics', diagBlock(el.diagnostics)),
+    ...section('Notes', notesFor(n => n.anchor && n.anchor.element === el.name), addNote));
+}
+function chiefBlock(chief) {
+  if (!chief || !chief.length) return h('p', { class: 'meta', text: '—' });
+  const t = h('table', { class: 'small' }, h('tr', {}, h('th', { text: '#' }), h('th', { text: 'hits' }), h('th', { class: 'n', text: 'length mm' })));
+  for (const c of chief) t.append(h('tr', {}, h('td', { text: c.bounce }), h('td', { text: c.hits || c.stopped_by || 'escapes' }), h('td', { class: 'n', text: num(c.length_mm) })));
+  return t;
+}
+async function renderRay(box, sel) {
+  box.append(h('h1', { text: `Ray ${sel.id}` }), h('div', { class: 'meta', text: 'loading its path…' }));
+  // What is fetched here is of the scene version shown now: a reply that comes back after the scene or step changed is
+  // dropped (the redraw for the new version asks again), and the ghost segments are kept per version. The version is
+  // the one drawn (a scene error keeps the last good one drawn), which the server answers from or refuses.
+  const v = shownVersion;
+  if (selected.ghostsFor !== v) {
+    const had = !!selected.ghosts;
+    selected.ghosts = null; selected.ghostsFor = v;
+    if (had) refreshHighlights();
+  }
+  let p;
+  try { p = await getJSON(`/api/ray?id=${sel.id}${stepQ()}`); } catch (e) { if (v === shownVersion) box.replaceChildren(h('p', { class: 'miss', text: e.message })); return; }
+  if (selected !== sel || v !== shownVersion) return;
+  if (p.ghost_segments && !selected.ghosts) getJSON(`/api/ghosts?id=${sel.id}${stepQ()}`).then(g => {
+    if (selected && selected.kind === 'ray' && selected.id === sel.id && selected.ghostsFor === v && v === shownVersion) { selected.ghosts = g.segments; refreshHighlights(); }
+  }).catch(() => {});
+  box.replaceChildren(h('h1', { text: `Ray ${p.ray}${p.chief ? ' (chief)' : ''}` }),
+    h('div', { class: 'row' }, h('span', { class: 'pill', text: p.source }), h('span', { class: 'pill ' + (p.status === 'arriving' ? 'ok' : p.status === 'stopped' || p.status === 'clipped' ? 'bad' : ''), text: p.status === 'mixed' ? p.fates.join(' + ') : p.status }),
+      p.diffracted ? h('span', { class: 'pill', text: 'diffracted' }) : null, p.ghost_segments ? h('span', { class: 'pill', text: `${p.ghost_segments} ghost segments` }) : null));
+  const segPol = p.segments.some(s => s.field);
+  const cx2 = c => `${num(c[0], 3)}${c[1] < 0 ? '−' : '+'}${num(Math.abs(c[1]), 3)}i`;
+  const t = h('table', { class: 'small' }, h('tr', {}, ...['#', 'ends at', 'medium (n)', 'length', 'n·L', 'OPL at end', 'power', ...(segPol ? ['E (x, y, z)', 'S1 S2 S3 / S0'] : [])].map((x, i) => h('th', { class: i > 2 ? 'n' : '', text: x }))));
+  const matches = s => s.bounce === (sel.bounce ?? 0) && s.branch === (sel.branch ?? null);
+  for (const s of p.segments) {
+    const where = (s.ends === 'blocked' ? `blocked: ${s.blocked_by}` : s.ends === 'escaped' ? 'escapes' : `${s.surface} · ${s.ends}`)
+      + (s.clipped_by ? ` (passed outside ${s.clipped_by})` : '') + (s.added_opl_mm ? ` (+${num(s.added_opl_mm, 6)} mm at its start)` : '');
+    t.append(h('tr', { class: matches(s) ? 'click sel' : 'click', onclick: () => {
+      sel.bounce = s.bounce; sel.branch = s.branch; sel.t = 0.5;
+      t.querySelectorAll('tr.click').forEach((row, i) => row.classList.toggle('sel', matches(p.segments[i])));
+    } }, h('td', { text: s.bounce }), h('td', { text: where }),
+      h('td', { text: s.medium ? `${s.medium} (${num(s.index, 6)})` : `n ${num(s.index, 6)}` }),
+      h('td', { class: 'n', text: num(s.length_mm) }), h('td', { class: 'n', text: num(s.opl_mm) }),
+      h('td', { class: 'n', text: num(s.path_opl_mm, 7) }), h('td', { class: 'n', text: num(s.power, 4) }),
+      ...(segPol ? [h('td', { class: 'n', text: s.field ? s.field.map(cx2).join(', ') : '—' }), h('td', { class: 'n', text: s.stokes ? s.stokes.map(v => num(v, 3)).join(' ') : '—' })] : [])));
+  }
+  box.append(...section('Path, segment by segment', t,
+    h('p', { class: 'meta', text: `As the tracer recorded each piece: the index of the medium it crossed, n·L along it, the optical path the ray carries at its end (what a detector there records; a split ray's branches share its id, rows of the same # are branches; what an ideal lens or a phase surface adds is shown at the piece after it), the power it carries, and an aperture it passed just outside of.` + (segPol ? ' E is the field along the piece in world x, y, z (unit: its power is apart); the Stokes vector is over S0 in horizontal (in the table plane, across the ray) and vertical.' : '') })));
+  if (p.arrivals.length) {
+    const pol = p.arrivals.some(x => x.jones);
+    const cols = ['detector', 'x mm', 'y mm', 'power', 'OPL mm', ...(pol ? ['Jones (Ex, Ey)', 'S1 S2 S3 / S0'] : [])];
+    const a = h('table', { class: 'small' }, h('tr', {}, ...cols.map((x, i) => h('th', { class: i ? 'n' : '', text: x }))));
+    const cx = c => `${num(c[0], 4)}${c[1] < 0 ? '−' : '+'}${num(Math.abs(c[1]), 4)}i`;
+    for (const x of p.arrivals) a.append(h('tr', {}, h('td', { text: x.detector + (x.pol_copy ? ' (copy y)' : '') }), h('td', { class: 'n', text: num(x.x_mm) }), h('td', { class: 'n', text: num(x.y_mm) }), h('td', { class: 'n', text: num(x.power, 4) }), h('td', { class: 'n', text: num(x.opl_mm, 8) }),
+      ...(pol ? [h('td', { class: 'n', text: x.jones ? x.jones.map(cx).join(', ') : '—' }), h('td', { class: 'n', text: x.stokes ? x.stokes.map(v => num(v, 4)).join(' ') : '—' })] : [])));
+    box.append(...section('Arrives', a, pol ? h('p', { class: 'meta', text: 'The shortest rotation that aligns the ray with the detector axis (+z forward, −z backward) carries its field into local x and y. Stokes values are divided by S0 (S3 +1 is right circular). An unpolarized source is traced as two copies along its x and y, each with half the power. The y copy is marked.' }) : null));
+  }
+  box.append(...section('Notes', notesFor(n => n.anchor && n.anchor.ray && (n.ray_now ?? n.anchor.ray.id) === p.ray),
+    view === 'schematic' ? h('p', { class: 'meta', text: 'Switch to a physical view to pin a ray note.' })
+    : h('button', { class: 'btn', text: 'Pin a note on this ray', onclick: () => {
+      const s = p.segments.find(matches);
+      if (!s || selected !== sel || v !== shownVersion) { alert('Pick a segment in the current ray path first.'); return; }
+      const t = sel.t ?? 0.5;
+      startNote({ kind: 'ray', id: p.ray, bounce: s.bounce, branch: s.branch, t,
+        point: new THREE.Vector3(...s.from_mm).lerp(new THREE.Vector3(...s.to_mm), t) });
+    } })));
+}
+
+// ------------------------------------------------------------------ measuring
+let pending = [];
+const measures = [];
+// All picks stored by a tool are in world mm. Schematic symbols have no physical surface to pick.
+function physicalPick(p, snap) {
+  if (!lastData) return null;
+  if (view === 'schematic' || snap) {
+    const el = p.name && (lastData.elements.find(e => e.name === p.name) || lastData.sources.find(s => s.name === p.name));
+    if (el) return { ...p, point: new THREE.Vector3(...el.position) };
+    if (view === 'schematic') return null;
+  }
+  return p;
+}
+function measurePick(hit) {
+  const p = physicalPick(hit, snapCentre);
+  if (!p) return;
+  const what = p.kind === 'ray' ? `ray ${p.id}` : p.name || (p.kind === 'table' ? 'table' : 'point');
+  pending.push({ at: p.point.clone(), what });
+  const need = { distance: 2, angle: 3, height: 1 }[mode];
+  if (pending.length < need) { drawMeasures(); return; }
+  const [a, b, c] = pending.map(x => x.at);
+  let m;
+  if (mode === 'distance') {
+    const d = b.clone().sub(a);
+    m = { kind: 'distance', pts: [a, b], whats: pending.map(x => x.what), text: `${num(d.length(), 6)} mm`, detail: `dx ${num(d.x, 6)} · dy ${num(d.y, 6)} · dz ${num(d.z, 6)} mm. In the table plane ${num(Math.hypot(d.x, d.y), 6)} mm at ${num(THREE.MathUtils.radToDeg(Math.atan2(d.y, d.x)), 4)}° from +x` };
+  } else if (mode === 'angle') {
+    const u = a.clone().sub(b), v = c.clone().sub(b);
+    const ang = THREE.MathUtils.radToDeg(u.angleTo(v));
+    m = { kind: 'angle', pts: [a, b, c], whats: pending.map(x => x.what), text: `${num(ang, 5)}°`, detail: `at ${pending[1].what}; arms ${num(u.length())} and ${num(v.length())} mm` };
+  } else {
+    const z0 = lastData.table ? lastData.table.top_z : 0;
+    m = { kind: 'height', pts: [a, new THREE.Vector3(a.x, a.y, z0)], whats: [pending[0].what], text: `z ${num(a.z - z0, 5)} mm`, detail: `${lastData.table ? 'above the table top' : 'z (no table in this scene)'} at (${num(a.x)}, ${num(a.y)})` };
+  }
+  measures.push(m); pending = [];
+  drawMeasures();
+}
+// A source is drawn as a ball of 2.2 mm, but never more than SOURCE_MARKER_PX across on screen: zoomed in on a
+// sample a few mm wide, a fixed ball would hide it (and half sunk in a mirror's face, look like a dome on it).
+const SOURCE_MARKER_MM = 2.2, SOURCE_MARKER_PX = 6;
+const sourceMarkers = [];
+function sizeSourceMarkers() {
+  const h = renderer.domElement.clientHeight || 1;
+  for (const m of sourceMarkers) {
+    const mmPerPx = camera === ortho ? (ortho.top - ortho.bottom) / ortho.zoom / h
+      : 2 * Math.tan(THREE.MathUtils.degToRad(persp.fov) / 2) * camera.position.distanceTo(m.position) / h;
+    m.scale.setScalar(Math.min(SOURCE_MARKER_MM, SOURCE_MARKER_PX / 2 * mmPerPx));
+  }
+}
+function markerSize() { return Math.max(bounds.getSize(new THREE.Vector3()).length() / 400, 0.4); }
+function drawMeasures() {
+  disposeGroup(measureGroup); measureGroup.clear();
+  const displayed = v => new THREE.Vector3(...place(v.toArray()));
+  const mark = p => {
+    const dot = new THREE.Mesh(new THREE.SphereGeometry(1, 12, 8), new THREE.MeshBasicMaterial({ color: 0x9fe8ff, depthTest: false }));
+    dot.position.copy(p); dot.scale.setScalar(markerSize()); dot.renderOrder = 11; measureGroup.add(dot);
+  };
+  for (const p of pending) mark(displayed(p.at));
+  for (const m of measures) {
+    const pts = m.pts.map(displayed);
+    const g = new THREE.BufferGeometry().setFromPoints(pts);
+    const line = new THREE.Line(g, new THREE.LineDashedMaterial({ color: 0x9fe8ff, dashSize: markerSize() * 3, gapSize: markerSize() * 2, depthTest: false }));
+    line.computeLineDistances(); line.renderOrder = 11; measureGroup.add(line);
+    pts.forEach(mark);
+    const at = m.kind === 'angle' ? pts[1] : pts[0].clone().lerp(pts[1], 0.5);
+    measureGroup.add(label(m.text, at, 'meas'));
+  }
+  const box = $('measures'); box.replaceChildren();
+  if (!measures.length) return;
+  box.append(h('h2', { text: 'Measurements' }));
+  measures.forEach((m, i) => box.append(h('div', { class: 'card' }, h('div', { class: 'row' }, h('strong', { text: `${m.kind}: ${m.text}` }),
+    h('button', { class: 'btn', style: 'margin-left:auto', text: '×', onclick: () => { measures.splice(i, 1); drawMeasures(); } })),
+    h('div', { class: 'meta', text: `${m.whats.join(' → ')}` }), h('div', { class: 'meta', text: m.detail }))));
+}
+function clearMeasures() {
+  down = null; pending = []; measures.length = 0; drawMeasures();
+}
+$('clearMeas').addEventListener('click', clearMeasures);
+
+// ------------------------------------------------------------------ notes
+let notes = [], notesFile = '', notesError = '', selectedNote = null;
+const editing = new Map();  // id -> draft text and the original revision, even across redraws
+let notesSeq = 0;
+async function loadNotes() {
+  const s = ++notesSeq;  // a reply for a step no longer shown (a newer read was made) is dropped
+  let j = null, error = '';
+  try { j = await getJSON(`/api/notes?${stepQ().slice(1)}`); } catch (e) { if (e.stale) return; error = e.message; }
+  if (s !== notesSeq) return;
+  notesError = error;
+  notes = (j && j.notes) || []; if (j) notesFile = j.file;
+  drawNotes(); renderNotes();
+}
+function anchorText(n) {
+  const a = n.anchor || {};
+  if (a.element) return `on ${a.element} at (${(a.offset_mm ?? [0, 0, 0]).map(v => num(v, 4)).join(', ')}) mm in its frame`;
+  if (a.ray) return `on ray ${a.ray.id}, segment ${a.ray.bounce}, t ${a.ray.t}` + (n.ray_now !== undefined ? ` (now ray ${n.ray_now}: launched nearest to it, ${num(n.ray_off_mm, 3)} mm off)` : '');
+  if (a.point_mm) return `at (${a.point_mm.map(v => num(v)).join(', ')}) mm`;
+  return '';
+}
+function visibleNotes() { return notes.filter(n => n.here === undefined || n.here); }
+function drawNotes() {
+  disposeGroup(noteGroup); noteGroup.clear();
+  if (!lastData) return;  // no bench drawn (a step without one): its notes are listed, not pinned
+  visibleNotes().forEach(n => {
+    if (!n.at_mm) return;
+    const div = h('div', { class: 'pin' + (n.resolved ? ' resolved' : '') + (n.orphaned ? ' orphan' : '') + (selectedNote === n.id ? ' sel' : ''), title: n.text, text: `${n.id} ${n.text.split('\n')[0].slice(0, 32)}` });
+    div.addEventListener('pointerdown', e => e.stopPropagation());
+    div.addEventListener('click', e => { e.stopPropagation(); selectedNote = n.id; switchTab('notes'); renderNotes(); drawNotes(); });
+    const at = place(n.at_mm);
+    const obj = new CSS2DObject(div); obj.position.set(...at); obj.center.set(0, 1); noteGroup.add(obj);
+    const dot = new THREE.Mesh(new THREE.SphereGeometry(1, 10, 8), new THREE.MeshBasicMaterial({ color: n.resolved ? 0x6c7380 : 0xffd166, depthTest: false }));
+    dot.position.set(...at); dot.scale.setScalar(markerSize() * 0.8); dot.renderOrder = 12; noteGroup.add(dot);
+  });
+  const open = visibleNotes().filter(n => !n.resolved).length;
+  $('noteCount').style.display = open ? '' : 'none'; $('noteCount').textContent = open;
+}
+function notesFor(pred) {
+  const list = visibleNotes().filter(pred);
+  if (!list.length) return h('p', { class: 'meta', text: 'No notes pinned here.' });
+  return h('div', {}, list.map(noteCard));
+}
+function noteCard(n, keepEdit = false) {  // keepEdit: the Notes tab's card, which reopens an edit in progress
+  const card = h('div', { class: 'note' + (n.resolved ? ' resolved' : '') + (selectedNote === n.id ? ' sel' : '') });
+  const text = h('div', { class: 't', text: n.text || '(empty)' });
+  const meta = h('div', { class: 'a', text: `${n.id} · ${anchorText(n)}${n.step !== undefined ? ' · step ' + n.step : ''}${n.orphaned ? ' · its anchor is gone: shown where it was' : ''} · ${n.updated || n.created}` });
+  const openEdit = () => {
+    // The text typed is kept in `editing` until the server stored it: a redraw of the notes (a scene saved, the notes
+    // read again) opens the form again with it, and a failed save shows why next to it.
+    const draft = editing.get(n.id) ?? { text: n.text, revision: n.revision };
+    const ta = h('textarea'); ta.value = draft.text;
+    editing.set(n.id, draft);
+    ta.addEventListener('input', () => { draft.text = ta.value; });
+    const err = h('div', { class: 'diag', style: 'display:none' });
+    card.replaceChildren(ta, err, h('div', { class: 'row', style: 'margin-top:6px' },
+      h('button', { class: 'btn primary', text: 'Save', onclick: async () => {
+        const text = ta.value;
+        if (await noteOp('update', { id: n.id, revision: draft.revision, text }, { err }) && editing.get(n.id) === draft && draft.text === text) { editing.delete(n.id); renderNotes(); }
+      } }),
+      h('button', { class: 'btn', text: 'Cancel', onclick: () => { editing.delete(n.id); renderNotes(); } })));
+    return ta;
+  };
+  const edit = h('button', { class: 'btn', text: 'Edit', onclick: () => openEdit().focus() });
+  const ref = { id: n.id, revision: n.revision };
+  const res = h('button', { class: 'btn', text: n.resolved ? 'Reopen' : 'Resolve', onclick: () => noteOp('update', { ...ref, resolved: !n.resolved }) });
+  const del = h('button', { class: 'btn danger', text: 'Delete', onclick: () => { if (confirm(`Delete note ${n.id}?`)) noteOp('delete', ref); } });
+  const go = h('button', { class: 'btn', text: 'Show', onclick: () => {
+    if (n.at_mm) { controls.target.set(...place(n.at_mm)); controls.update(); }
+    if (n.anchor && n.anchor.element) select({ kind: 'element', name: n.anchor.element });
+    else if (!n.orphaned && n.anchor && n.anchor.ray) select({ kind: 'ray', id: n.ray_now ?? n.anchor.ray.id, bounce: n.anchor.ray.bounce, branch: n.anchor.ray.branch, t: n.anchor.ray.t });
+    selectedNote = n.id; drawNotes();
+  } });
+  card.append(text, meta, h('div', { class: 'row', style: 'margin-top:6px' }, go, edit, res, del));
+  if (keepEdit === true && editing.has(n.id)) openEdit();
+  return card;
+}
+function renderNotes() {
+  const list = $('notesList'); list.replaceChildren();
+  if (notesError) { list.append(h('div', { class: 'diag', text: notesError })); drawTicks(); return; }
+  list.append(h('p', { class: 'meta', text: `Stored in ${notesFile || 'the sidecar file'}. Press N or use Note. The schematic pins to centres. Other views also support surface, ray and table points.` }));
+  const here = visibleNotes(), other = notes.filter(n => n.here === false);
+  if (!here.length) list.append(h('p', { class: 'meta', text: 'No notes yet.' }));
+  here.slice().sort((a, b) => (a.resolved - b.resolved)).forEach(n => list.append(noteCard(n, true)));
+  if (other.length) {
+    list.append(h('h2', { text: 'Notes of other steps' }));
+    other.forEach(n => list.append(h('div', { class: 'note' + (n.resolved ? ' resolved' : '') }, h('div', { class: 't', text: n.text }),
+      h('div', { class: 'row' }, h('span', { class: 'a', text: `${n.id} · step ${n.step}` }), h('button', { class: 'btn', text: `Go to step ${n.step}`, onclick: () => goStep(n.step) })))));
+  }
+  drawTicks();
+}
+let draft = null;
+function startNote(hit) {
+  const p = physicalPick(hit, false);
+  if (!p) return;
+  let anchor, what;
+  if (p.kind === 'element' || p.kind === 'source') { anchor = { element: p.name, at_mm: p.point.toArray() }; what = `${p.name}${p.role ? ' (' + p.role + ')' : ''}`; }
+  else if (p.kind === 'ray') {
+    anchor = { ray: { id: p.id, bounce: p.bounce, branch: p.branch, t: p.t } };
+    what = `ray ${p.id}, segment ${p.bounce}` + (p.branch ? ` at (${p.point.toArray().map(v => num(v)).join(', ')}) mm` : '');
+  }
+  else { anchor = { point_mm: p.point.toArray() }; what = `point (${p.point.toArray().map(v => num(v, 4)).join(', ')})`; }
+  // The draft keeps the step and scene version it was pinned on: saved later, it goes to that bench, not to the one
+  // shown at the time (the server refuses a scene file traced again since).
+  const step = stepped(shown) ? stepped(shown).step : null;
+  const ta = h('textarea', { placeholder: 'What you see, what to change…' });
+  ta.value = draft?.textarea.value ?? '';  // repinning changes the location and preserves unsaved text
+  const mine = { note: { anchor, point_mm: p.point.toArray(), ...(step !== null ? { step } : {}) }, step, version: shownVersion, textarea: ta };
+  draft = mine;
+  switchTab('notes');
+  const err = h('div', { class: 'diag', style: 'display:none' });
+  const close = () => { if (draft === mine) { $('noteForm').replaceChildren(); draft = null; } };
+  $('noteForm').replaceChildren(h('div', { class: 'card' }, h('h3', { text: `New note on ${what}${step !== null ? ' (step ' + step + ')' : ''}` }), ta, err,
+    h('div', { class: 'row', style: 'margin-top:6px' },
+      h('button', { class: 'btn primary', text: 'Save', onclick: async () => {
+        if (await noteOp('create', { ...mine.note, text: ta.value }, { step: mine.step, version: mine.version, err })) close();  // kept until stored
+      } }),
+      h('button', { class: 'btn', text: 'Cancel', onclick: close }))));
+  ta.focus();
+  setMode('select');
+}
+// One edit of the notes. at.step: the step it is made on (default: the step shown); at.version: the scene version a
+// new note was pinned on; at.err: an element next to the form that shows why the edit was not stored (else an alert).
+// True once the server stored it; the notes shown are then read again for the step shown.
+async function noteOp(op, note, at = {}) {
+  const shownStep = stepped(shown) ? stepped(shown).step : null;
+  const step = at.step !== undefined ? at.step : shownStep;
+  const q = new URLSearchParams();
+  if (step !== null) q.set('step', step);
+  const ver = at.version !== undefined ? at.version : step === shownStep ? shownVersion : null;  // what it is placed on
+  if (ver) q.set('version', ver);
+  if (at.err) at.err.style.display = 'none';
+  let j;
+  try {
+    j = await getJSON('/api/notes?' + q, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ op, note }) });
+    if (j.error) throw new Error(j.error);
+  } catch (e) {
+    const why = 'The note was not stored: ' + e.message;
+    if (at.err) { at.err.textContent = why; at.err.style.display = ''; } else alert(why);
+    return false;
+  }
+  if (j.note && j.note.id) selectedNote = j.note.id;
+  if (j.stale) return true;  // stored; the bench drawn is older than the server's: getJSON loads it and its notes again
+  const now = stepped(shown) ? stepped(shown).step : null;
+  if (step === now && ver === shownVersion) { ++notesSeq; notesError = ''; notes = j.notes; drawNotes(); renderNotes(); }
+  else await loadNotes();  // stored on another step than the one shown: place the notes on this one
+  if (selected) renderInspect();
+  return true;
+}
+
+// ------------------------------------------------------------------ the scene tab, the tree
+function drawSpot(canvas, spot, radius, outline, hole) {
+  const px = 224; canvas.width = canvas.height = px;
+  const g = canvas.getContext('2d'), scale = (px / 2 - 8) / radius;
+  g.strokeStyle = '#2b3442'; g.lineWidth = 2;
+  g.beginPath();
+  if (outline) {
+    outline.forEach(([x, y], i) => g[i ? 'lineTo' : 'moveTo'](px / 2 + x * scale, px / 2 - y * scale));
+    g.closePath();
+  } else g.arc(px / 2, px / 2, radius * scale, 0, 2 * Math.PI);
+  if (hole) { g.moveTo(px / 2 + hole * scale, px / 2); g.arc(px / 2, px / 2, hole * scale, 0, 2 * Math.PI); }
+  g.stroke();
+  g.beginPath(); g.moveTo(px / 2, 8); g.lineTo(px / 2, px - 8); g.moveTo(8, px / 2); g.lineTo(px - 8, px / 2); g.stroke();
+  if (!spot) return;
+  spot.x.forEach((x, i) => {
+    g.fillStyle = css(wavelengthRGB(spot.wavelength_nm[i]));
+    g.fillRect(px / 2 + x * scale - 1.5, px / 2 - spot.y[i] * scale - 1.5, 3, 3);
+  });
+}
+
+function hardwareReview(r) {
+  const m = r.mechanics || {}, parts = r.parts_list || {};
+  const checks = [];
+  if (m.unmounted?.length) checks.push('Unmounted elements — ' + m.unmounted.join(', '));
+  const holders = Object.entries(m.assemblies || {}).filter(([, stack]) => stack.placeholder_holder).map(([name]) => name);
+  if (holders.length) checks.push('Choose holders to replace placeholders for ' + holders.join(', '));
+  if (parts.not_in_catalog?.length) checks.push('Outside the parts catalog — ' + parts.not_in_catalog.join(', '));
+  if (parts.not_orderable?.length) checks.push('Parts that cannot be ordered — ' + parts.not_orderable.join(', '));
+  return checks;
+}
+function panel(data) {
+  const r = data.report;
+  $('title').textContent = r.scene;
+  $('meta').textContent = `${data.file} · ${r.rays_launched} rays · ${r.device} ${r.dtype}`;
+  const diag = $('diagnostics'); diag.replaceChildren();
+  if (!r.diagnostics.length) diag.append(h('div', { class: 'meta', text: 'No trace diagnostics.' }));
+  for (const text of r.diagnostics) diag.append(h('div', { class: 'diag', text }));
+  const mode = r.mechanics?.collision_bodies?.mode;
+  const method = ({ cad: 'CAD models', vendor: 'vendor bodies', primitives: 'simplified shapes' })[mode];
+  diag.append(h('h2', { text: 'Hardware review' }), h('div', { class: 'meta',
+    text: (method ? 'Collision checks use ' + method + '. ' : '') + 'Verify mounts, clearances and parts before building.' }));
+  for (const text of hardwareReview(r)) diag.append(h('div', { class: 'diag', text }));
+
+  const dets = $('detectors'); dets.replaceChildren();
+  for (const [name, d] of Object.entries(r.detectors)) {
+    const canvas = h('canvas');
+    const focus = d.collimated ? 'collimated' : d.best_focus_shift_mm == null ? '—' : `${fmt(d.best_focus_shift_mm, 2)} mm`;
+    const rms = d.rms_radius_px == null ? `${fmt(d.rms_radius_mm)} mm` : `${fmt(d.rms_radius_mm)} mm · ${fmt(d.rms_radius_px, 0)} px`;
+    const el = data.elements.find(e => e.name === name);
+    const rows = detectorValues(d, el);
+    if (d.rays && !d.dark) rows.push(['RMS radius', rms], ['divergence', `${fmt(d.divergence_rms_mrad)} mrad`], ['focus', focus]);
+    else rows.push(['rays', d.rays || 0]);
+    if (d.wave && d.wave.m2) rows.push(['M²', d.wave.m2.map(v => fmt(v, 2)).join(' × ')]);
+    if (d.polarization) rows.push(['polarization', `DOP ${fmt(d.polarization.dop, 3)}` + (d.polarization.pol_angle_deg == null ? '' : ` · ${fmt(d.polarization.pol_angle_deg, 1)}°`) + (Math.abs(d.polarization.stokes_s3) > 1e-3 ? ` · S3 ${fmt(d.polarization.stokes_s3, 3)}` : '')]);
+    if (d.ghosts && d.ghosts.rays) rows.push(['ghosts', `${d.ghosts.power.toPrecision(2)}` + (d.ghosts.share_of_signal == null ? '' : ` · ${d.ghosts.share_of_signal.toPrecision(2)} of signal`)]);
+    const details = h('div', {}, h('h3', { text: name }), dl(rows));
+    if (d.wave?.skipped) details.append(h('div', { class: 'meta', text: 'Field unavailable. ' + d.wave.skipped }));
+    if (d.fiber?.rough || d.fiber?.clipped_mismatch) details.append(h('div', { class: 'meta', text: 'Inspect the paraxial estimate before relying on it.' }));
+    dets.append(h('div', { class: 'card spot', onclick: () => select({ kind: 'element', name }) },
+      h('div', {}, canvas, h('div', { class: 'meta', text: 'Ray hits' })), details));
+    drawSpot(canvas, data.spots[name], el.diameter / 2, el.outline, el.hole_radius);
+  }
+
+  const table = h('table', {}, h('tr', {}, h('th', { text: 'Element' }), h('th', { class: 'n', text: 'Hit' }), h('th', { class: 'n', text: 'Clipped' })));
+  for (const el of data.elements) {
+    const s = r.elements[el.name];
+    table.append(h('tr', { class: 'click', onclick: () => select({ kind: 'element', name: el.name }) },
+      h('td', {}, el.name, h('small', { text: el.part ? `${el.part} — ${el.description}` : el.type })),
+      h('td', { class: 'n' + (s.rays_hit ? '' : ' miss'), text: s.rays_hit }), h('td', { class: 'n' + (s.rays_clipped ? ' clip' : ''), text: s.rays_clipped })));
+  }
+  $('elements').replaceChildren(table);
+
+  const parts = h('table', {}, h('tr', {}, h('th', { class: 'n', text: 'Qty' }), h('th', { text: 'Part' })));
+  for (const item of r.parts_list.items) parts.append(h('tr', {}, h('td', { class: 'n', text: item.quantity }), h('td', {}, item.part_number, h('small', { text: item.description }))));
+  $('parts').replaceChildren(parts);
+}
+
+const TYPE_COLOR = { lens: '#9fd3ff', ideal_lens: '#ffd27a', mirror: '#d9dde3', beamsplitter: '#b48cff', filter: '#e0563a', grating: '#9fb4c8', phase_plate: '#4f6b8a', detector: '#2f9e62', monitor: '#2f9e62', block: '#555' };
+function tree(data) {
+  const t = $('tree'); t.replaceChildren();
+  const item = (name, sub, color) => {
+    const e = h('div', { class: 'tree-i', 'data-name': name, onclick: () => select({ kind: data.sources.some(s => s.name === name) ? 'source' : 'element', name }),
+      onmouseenter: () => setHover({ name }), onmouseleave: () => setHover(null) },
+      h('span', { class: 'sw', style: `background:${color}` }), h('span', { text: name }), h('small', { text: sub || '' }));
+    const n = visibleNotes().filter(x => x.anchor && x.anchor.element === name && !x.resolved).length;
+    if (n) e.append(h('span', { class: 'pill', style: 'color:var(--note)', text: n }));
+    return e;
+  };
+  t.append(h('div', { class: 'tree-h', text: 'Sources' }));
+  for (const s of data.sources) t.append(item(s.name, `${s.wavelength_nm} nm`, css(sourceRGB(s))));
+  const groups = {};
+  for (const el of data.elements) (groups[el.type] = groups[el.type] || []).push(el);
+  for (const [type, els] of Object.entries(groups)) {
+    t.append(h('div', { class: 'tree-h', text: type.replace('_', ' ') + (type.endsWith('s') ? 'es' : 's') }));
+    for (const el of els) t.append(item(el.name, el.part || '', TYPE_COLOR[type] || '#888'));
+  }
+  refreshHighlights();
+}
+
+// A source's colour: a palette, its wavelength's colour, or a hex code, in a popover beside its swatch.
+const PALETTE = ['#e6194b', '#f58231', '#ffe119', '#bfef45', '#3cb44b', '#42d4f4', '#4363d8', '#911eb4',
+                 '#f032e6', '#fabed4', '#ffffff', '#a9a9a9'];
+let activeColour = null;
+function colourPopover(anchor, src) {
+  activeColour?.close();
+  const set = rgb => { if (rgb) srcColor.set(src.name, rgb); else srcColor.delete(src.name); close(); recolour(); };
+  const chip = (bg, title, rgb, extra = '') => {
+    const c = h('span', { title, style: `width:18px;height:18px;border-radius:4px;cursor:pointer;background:${bg};box-shadow:inset 0 0 0 1px rgba(255,255,255,.2);${extra}` });
+    c.addEventListener('click', () => set(rgb)); return c;
+  };
+  const cur = rgbHex(sourceRGB(src));
+  const hex = h('input', { type: 'text', value: cur, spellcheck: 'false',
+    style: 'width:70px;background:#0f141b;color:var(--text);border:1px solid var(--line);border-radius:4px;padding:2px 5px;font:inherit;font-size:11px' });
+  hex.addEventListener('keydown', e => { if (e.key === 'Enter' && /^#?[0-9a-f]{6}$/i.test(hex.value.trim())) set(hexRGB('#' + hex.value.trim().replace('#', ''))); if (e.key === 'Escape') close(); });
+  const wl = css(wavelengthRGB(src.wavelength_nm));
+  const pop = h('div', { id: 'colourPop', style: 'position:fixed;z-index:50;background:#161c25;border:1px solid var(--line);border-radius:8px;padding:8px;box-shadow:0 6px 20px rgba(0,0,0,.5);font-size:11px' },
+    h('div', { style: 'margin-bottom:6px;color:var(--muted)', text: src.name }),
+    h('div', { style: 'display:grid;grid-template-columns:repeat(6,18px);gap:5px' },
+      ...PALETTE.map(c => chip(c, c, hexRGB(c), c === cur ? 'box-shadow:0 0 0 2px #fff' : ''))),
+    h('div', { style: 'display:flex;align-items:center;gap:6px;margin-top:8px' },
+      chip(wl, `back to its wavelength (${src.wavelength_nm} nm)`, null, srcColor.has(src.name) ? '' : 'box-shadow:0 0 0 2px #fff'),
+      h('span', { text: 'by wavelength', style: 'flex:1;color:var(--muted)' })),
+    h('div', { style: 'display:flex;align-items:center;gap:6px;margin-top:6px' }, h('span', { text: 'hex', style: 'color:var(--muted)' }), hex));
+  document.body.append(pop);
+  const r = anchor.getBoundingClientRect(), pr = pop.getBoundingClientRect();
+  pop.style.left = Math.min(r.left, innerWidth - pr.width - 8) + 'px';
+  pop.style.top = (r.bottom + pr.height + 6 > innerHeight ? r.top - pr.height - 6 : r.bottom + 6) + 'px';
+  const away = e => { if (!pop.contains(e.target) && e.target !== anchor) close(); };
+  const esc = e => { if (e.key === 'Escape') close(); };
+  function close() {
+    pop.remove(); document.removeEventListener('pointerdown', away, true); document.removeEventListener('keydown', esc);
+    activeColour = null;
+  }
+  activeColour = { name: src.name, close };
+  document.addEventListener('pointerdown', away, true); document.addEventListener('keydown', esc);
+}
+function recolour() {  // a source's colour changed: its swatches, marker and rays
+  if (!lastData) return;
+  rayToggles(lastData); tree(lastData); draw(lastData);
+}
+function rayToggles(data) {
+  const box = $('srcToggles');
+  const key = JSON.stringify(data.sources.map(s => [s.name, s.wavelength_nm, srcColor.get(s.name)]));
+  if (box.dataset.sources !== key) {
+    // Keep visibility and explicit colours by name, but refresh the wavelength
+    // in both the swatch and an open colour picker when a file or step changes.
+    const editing = activeColour?.name;
+    activeColour?.close();
+    let reopen;
+    box.dataset.sources = key; box.replaceChildren();
+    for (const s of data.sources) {
+      if (!srcOn.has(s.name)) srcOn.set(s.name, true);
+      const cb = h('input', { type: 'checkbox' }); cb.checked = srcOn.get(s.name);
+      cb.addEventListener('change', () => { srcOn.set(s.name, cb.checked); if (lastData) draw(lastData); });
+      const sw = h('span', { class: 'sw', title: 'click to change the colour of its rays',
+        style: `display:inline-block;width:12px;height:12px;border-radius:3px;margin-right:5px;vertical-align:-2px;cursor:pointer;outline:1px solid rgba(255,255,255,.25);background:${css(sourceRGB(s))}` });
+      sw.addEventListener('click', e => { e.preventDefault(); e.stopPropagation(); colourPopover(sw, s); });
+      box.append(h('label', {}, cb, sw, `${s.name} · ${s.wavelength_nm} nm`));
+      if (editing === s.name) reopen = () => colourPopover(sw, s);
+    }
+    const all = on => { for (const s of data.sources) srcOn.set(s.name, on); box.querySelectorAll('input[type=checkbox]').forEach(c => { c.checked = on; }); if (lastData) draw(lastData); };
+    box.prepend(h('div', { style: 'display:flex;gap:4px;margin:2px 0 4px' },
+      h('button', { class: 'btn', style: 'padding:1px 7px;font-size:11px', text: 'Show all', onclick: () => all(true) }), h('button', { class: 'btn', style: 'padding:1px 7px;font-size:11px', text: 'Hide all', onclick: () => all(false) })));
+    reopen?.();
+  }
+  // Shared prefixes count once in each fate, even across many branches of a single launch.
+  const ids = { arriving: new Set(), stopped: new Set(), clipped: new Set(), escaped: new Set(), unfinished: new Set() };
+  (data.seg_fates || []).forEach((fates, i) => {
+    for (const fate of fates) ids[fate].add(data.seg_info[i][0]);
+  });
+  for (const [fate, rays] of Object.entries(ids)) $('n-' + fate).textContent = rays.size;
+  $('unfinishedRow').hidden = !ids.unfinished.size;
+  const launches = Object.values(data.rays);
+  $('n-diffracted').textContent = launches.filter(r => r[2]).length;
+  $('raySample').textContent = `${launches.length} of ${data.report?.rays_launched ?? launches.length} launches sampled. Counts overlap for splits and clips.`;
+  const gd = data.ghosts_drawn;
+  $('n-ghost').textContent = !gd ? '0' : gd.left_out ? `${gd.segments} of ${gd.of} seg` : `${gd.segments} seg`;
+  $('n-ghost').title = !gd ? '' : gd.left_out ? `The page was sent the ghost segments of ${gd.rays[0]} of the ${gd.rays[1]} drawn rays (at most ${gd.cap}); ${gd.left_out} left out. Select a ray to draw all of its own.` : '';
+}
+for (const id of ['vendorBodies', 'ghostRays', 'diffractedOn', 'gridOn', 'labelsOn', 'chiefOn', 'edgeOn', 'realSizes']) $(id).addEventListener('change', () => { if (lastData) draw(lastData); });
+document.querySelectorAll('[data-status]').forEach(cb => cb.addEventListener('change', () => { if (lastData) draw(lastData); }));
+
+// ------------------------------------------------------------------ recorded sessions
+let epStep = null, epFollow = false, sessionOpened = false;
+let shown = null;  // the last stepped payload received, also one whose step could not be drawn
+function stepped(d) { return d ? d.session : null; }
+const pj = v => JSON.stringify(v, null, 1).replace(/\[\s*([^\[\]{}]*?)\s*\]/g, (m, inner) => "[" + inner.split(/,\s*/).map(s => s.trim()).join(", ") + "]");  // short arrays on one line
+function stepPanel(data) {
+  const step = stepped(data);
+  if (!step) return;
+  $("hint").textContent = "drag to orbit · right-drag to pan · scroll to zoom · click to inspect · ← → step through the " + data.mode;
+  $('epTab').style.display = '';
+  $('epbar').style.display = 'block';
+  if (!sessionOpened) { sessionOpened = true; switchTab('session'); }
+  const slider = $('epSlider');
+  slider.max = step.steps;
+  slider.value = step.step;
+  $('epLabel').textContent = `step ${step.step} / ${step.steps}`;
+  drawTicks();
+  const box = $('session');
+  box.replaceChildren();
+  sessionPanel(step, box);
+}
+function drawTicks() {
+  const ep = stepped(shown);
+  if (!ep) return;
+  const t = $('epticks'); t.replaceChildren();
+  const noted = new Set(notes.map(n => n.step ?? 0));
+  for (let k = 0; k <= ep.steps; k++) {
+    const call = k ? ep.calls[k - 1] : null;
+    const a = k ? call.tool : 'start';
+    t.append(h('span', { class: (k === ep.step ? 'on' : '') + (noted.has(k) ? ' has-note' : '') + (call && call.ok === false ? ' failed' : ''), title: `step ${k}: ${a}`, text: `${k} ${a.replace('_scene', '')}`, onclick: () => goStep(k) }));
+  }
+}
+function sessionPanel(se, box) {
+  const c = se.call || {};
+  $('epAction').textContent = se.step ? `${c.tool}${c.ok === false ? ' · refused' : ''}` : 'the request';
+  const last = se.step === se.steps && se.final;
+  const benchNote = se.bench_step === null ? 'No bench yet.' : !se.step ? '' : se.bench_step === se.step ? 'The bench drawn is the one this call worked on.' : `The bench drawn is the one from step ${se.bench_step}; this call changed nothing on it.`;
+  box.append(h('h1', { text: se.title || 'Agent session' }),
+    h('div', { class: 'row', style: 'margin-top:4px' },
+      se.agent ? h('span', { class: 'pill', text: se.agent }) : null,
+      h('span', { class: 'pill', text: `${se.steps} tool calls` }),
+      se.final ? h('span', { class: 'pill ok', text: 'finished' }) : h('span', { class: 'pill', text: 'in progress' })),
+    h('div', { class: 'bubble user' }, h('span', { class: 'who', text: 'request' }), se.instruction || ''),
+    ...(se.step ? [
+      h('div', { class: 'bubble agent' }, h('span', { class: 'who', text: `agent · step ${se.step}` }), c.say || ''),
+      ...section(`Call: ${c.tool}`, h('pre', { text: pj(se.args) })),
+      ...(c.ok === false ? section('Refused', h('pre', { text: c.error || '' })) : section('Result', h('pre', { text: typeof se.result === 'string' ? se.result : pj(se.result) }))),
+    ] : [h('p', { class: 'meta', text: se.scene_file ? `Step 0: the bench handed to the agent (${se.scene_file}).` : 'Step 0: the agent starts from an empty bench.' })]),
+    ...(last ? [h('div', { class: 'bubble agent' }, h('span', { class: 'who', text: 'agent · final message' }), se.final)] : []),
+    h('p', { class: 'meta', text: benchNote }),
+    ...section('Notes on this step', notesFor(() => true)));
+}
+async function goStep(k) {
+  epFollow = false; $('epFollow').checked = false;
+  epStep = k; version = null; await poll(true);
+}
+function stepBy(d) { const ep = stepped(shown); if (ep) goStep(Math.max(0, Math.min(ep.steps, ep.step + d))); }
+$('epSlider').addEventListener('change', e => goStep(+e.target.value));
+$('epSlider').addEventListener('input', e => { $('epLabel').textContent = `step ${e.target.value} / ${stepped(shown).steps}`; });
+$('epPrev').addEventListener('click', () => stepBy(-1));
+$('epNext').addEventListener('click', () => stepBy(1));
+$('epFollow').addEventListener('change', e => { epFollow = e.target.checked; if (epFollow) { epStep = null; version = null; poll(true); } });
+
+// ------------------------------------------------------------------ polling
+// version: of the last scene reply; shownVersion: of what is drawn (a scene error keeps the last good bench drawn, a
+// step without a bench draws none), which every request about rays, ghosts, beams and notes names.
+let version = null, shownVersion = null, polling = false, pollSeq = 0;
+const banner = $('banner'), dot = $('dot');
+function showBench(data) {
+  // The recording timeline may refresh while the same step still shows the same trace.
+  if ((lastData?.bench_version ?? shownVersion) !== (data.bench_version ?? data.version)) clearMeasures();
+  lastData = data; shownVersion = data.version;
+}
+// A step without a bench (or whose bench could not be traced): every display drawn from a bench goes, so that nothing
+// of the step before is shown as this one's: the 3D content and note pins, the measurements, the tree, the scene tab,
+// the inspector and the ray counts. Its notes are read again by the caller.
+function clearBench(data) {
+  resetContent();
+  activeColour?.close();
+  $('srcToggles').replaceChildren(); delete $('srcToggles').dataset.sources;
+  $('tree').replaceChildren(); lastData = null; selected = null; hovered = null;
+  shownVersion = data.version;
+  refreshHighlights();
+  disposeGroup(noteGroup); noteGroup.clear();
+  clearMeasures();
+  $('title').textContent = data.file || ''; $('meta').textContent = `step ${stepped(data).step}: no bench drawn`;
+  for (const id of ['diagnostics', 'detectors', 'elements', 'parts']) $(id).replaceChildren(h('p', { class: 'meta', text: '—' }));
+  $('raySample').textContent = '';
+  for (const k of ['arriving', 'stopped', 'clipped', 'escaped', 'unfinished', 'diffracted', 'ghost']) $('n-' + k).textContent = '';
+  renderInspect();
+}
+async function poll(force = false) {
+  if (polling && !force) return;
+  polling = true;
+  // Each request is tagged with what it was made for (its sequence number and the step asked for): a reply that comes
+  // back after a newer request was made, or after the step to show changed, is dropped, so an older step never
+  // replaces a newer one.
+  const seq = ++pollSeq, want = epStep !== null && !epFollow ? epStep : null;
+  const current = () => seq === pollSeq;
+  const slow = setTimeout(() => { $('busy').style.display = 'block'; }, 300);
+  try {
+    const q = new URLSearchParams({ have: version ?? '' });
+    if (want !== null) q.set('step', want);
+    const data = await (await fetch('/api/scene?' + q)).json();
+    if (!current() || want !== (epStep !== null && !epFollow ? epStep : null) || data.unchanged) return;
+    version = data.version;
+    if (stepped(data)) shown = data;
+    stepPanel(data);
+    if (stepped(data) && (epStep === null || epFollow)) epStep = stepped(data).step;
+    if (data.error) {
+      banner.textContent = (stepped(data) ? `Step ${stepped(data).step}: ` : 'Scene error — showing the last good version.\n') + data.error; banner.style.display = 'block';
+      if (stepped(data)) {  // a step is its own bench: never show another step's in its place
+        clearBench(data);
+        await loadNotes();  // this step's notes (listed: no bench to pin them on), not the step before's
+        if (current()) stepPanel(data);
+      }
+      return;
+    }
+    banner.style.display = 'none';
+    showBench(data);
+    loadBodies(data);
+    rayToggles(data);
+    draw(data); panel(data);
+    await loadNotes();
+    if (!current()) return;  // a newer request is under way: it draws the rest
+    tree(data);
+    stepPanel(data);
+    if (selected) renderInspect();
+    dot.classList.add('flash'); setTimeout(() => dot.classList.remove('flash'), 500);
+  } catch (e) {
+    if (current()) { banner.textContent = 'Lost contact with the OptoMech server.'; banner.style.display = 'block'; }
+  } finally { clearTimeout(slow); if (current()) { $('busy').style.display = 'none'; polling = false; } }
+}
+setView('schematic');  // initialize after the picking and measurement tools
+resize(); poll(); setInterval(poll, 1000);
+window.__viewer = { select, setView, setMode, goStep, state: () => ({ selected, view, mode, measures: measures.map(m => ({ kind: m.kind, text: m.text })), notes }) };
+
+renderer.setAnimationLoop(() => { controls.update(); updateScale(); sizeSourceMarkers(); renderer.render(scene, camera); labelRenderer.render(scene, camera); });
+window.optomechViewerStarted = true;  // the renderer and controls initialized (see the script above)
+</script>
+</body>
+</html>

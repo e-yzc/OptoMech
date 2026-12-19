@@ -1,0 +1,51 @@
+part_number: LA1631-B
+vendor: Thorlabs
+description: N-BK7 plano-convex lens, 1 inch diameter, f = 450.0 mm, AR coated 650-1050 nm
+kind: lens
+optical:
+  wavelength_range_nm: [650, 1050]
+  coating: "B: broadband AR 650-1050 nm"
+  ar_reflectance: 0.005
+  r1: 232.559297
+  r2: .inf
+  thickness: 2.4
+  material: N-BK7
+  clear_aperture: 22.86
+mechanical:
+  diameter: 25.4
+  edge_thickness: 2.1
+  step:
+    url: https://media.thorlabs.com/globalassets/items/l/la/la1/la1631-b/la1631-b-e0w.step
+    origin: [8.2943, 14.1124, 19.5405]
+    x: [1, 0, 0]
+    z: [0, 0, -1]
+    audit:
+      checked: 2026-12-16
+      status: agrees
+      sha256: f9374fab00c7b2737ac5fc3d47501a799546c3ff640319f7530a241c04be0804
+      bytes: 195468
+      record: 9af1fe316aa30a7e
+      measured:
+        diameter: 25.4
+        thickness: 2.4
+        r1: 232.559
+        edge_thickness: 2.061
+        r2: .inf
+nominal:
+  wavelength_nm: 587.6
+  efl: 450.0
+  bfl: 448.4
+commercial:
+  checked: 2026-12-15
+  url: https://www.thorlabs.com/item/LA1631-B
+source:
+  checked: 2026-12-15
+  url: https://www.thorlabs.com/n-bk7-plano-convex-lenses-ar-coating-650---1050-nm?pn=LA1631-B
+  note: 'Radius and centre thickness from the vendor''s Zemax catalog entry for the part ("Thorlabs Complete Zemax
+    Catalog", file THORLABS_MAY_2026.ZMF, from https://www.thorlabs.com/en/software-pages/zemax/; read with lens-import,
+    checked with lens-audit); the family page table prints them rounded to 0.1 mm. From the 1 inch table of the family
+    page "N-BK7 Plano-Convex Lenses (AR Coating: 650 - 1050 nm)": edge thickness, focal length and back focal length at
+    the design wavelength, 587.6 nm, as printed (to 0.1 mm). Coating 650-1050 nm, vendor "Reflectance over Coating Range
+    (Avg.) @ 0 deg AOI: <0.5%" (ar_reflectance 0.005, the bound, as the existing coated records). Clear aperture: vendor
+    ">90% of Diameter", stored as 0.9 x diameter as the existing records do.
+    STEP url from the item''s Step document.'

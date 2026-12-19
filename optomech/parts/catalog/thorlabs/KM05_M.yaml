@@ -1,0 +1,52 @@
+part_number: KM05/M
+vendor: Thorlabs
+description: Kinematic mirror mount for 1/2 inch optics, M4 taps
+kind: mount
+mechanical:
+  # vendor: "kinematic mirror mounts are compatible with Ø1/2" optics"
+  optic_diameter: 12.7
+  # vendor: "The KM05(/M) mount puts the center of the mirror 0.58" (14.7 mm) above the post." (body: 14.73)
+  axis_height: 14.7
+  # vendor body: the two plates' outline across the optical axis (knobs and screws left out)
+  width: 29.46
+  # vendor body: the two plates along the optical axis, front face to back face (knobs left out)
+  thickness: 16.56
+  # vendor body: front face to the bottom of the Ø12.95 mm optic bore
+  seat_depth: 5.33
+  # vendor body: front face to the axis of the Ø4.17 mm post hole in the bottom face
+  post_offset: 12.62
+  # vendor: "Aligns Front Surface of Mirror with Post-Mounting Hole to Simplify Beam Alignment Angular Range: ±4°
+  # Resolution: 13 mrad"
+  adjust_range_deg: 4.0
+  # vendor body: the plate that carries the optic, from its back face (part-frame x = 1.17, across the gap from the
+  # plate on the post, which ends at x = -0.41) to the front face
+  front_plate_thickness: 7.11
+  # vendor body: the narrowest opening about the optical axis, through the front plate
+  clear_aperture: 11.94
+  step:
+    url: https://media.thorlabs.com/globalassets/items/k/km/km0/km05_m/2369-e0w.step
+    origin: [1.148, -0.498, -5.03]
+    x: [0, 0, 1]
+    z: [0, 1, 0]
+    audit:
+      checked: 2026-12-15
+      status: agrees
+      sha256: 6b5f4344377850492d78801a8a206fca7238e6cd65bf81e13ae9c565e9d4d0f4
+      bytes: 5818234
+      record: 33434b83c9c7408a
+      measured:
+        axis_height: 14.732
+        width: 29.464
+        thickness: 16.561
+commercial:
+  checked: 2026-12-15
+  url: https://www.thorlabs.com/item/KM05_M
+source:
+  checked: 2026-12-15
+  url: https://www.thorlabs.com/kinematic-mirror-mounts-with-two-adjusters?pn=KM05/M
+  note: 'Optic size, angular range, axis height from the item group''s text on the family page; every other
+    dimension measured on the vendor STEP body (2369-e0w.step) in the part frame (origin on the optic''s
+    axis at mid thickness, x out of the front, z up; the body''s lower face with a post hole on the optic''s
+    plane is down). Optic held by a front-loaded double bore with a nylon-tipped setscrew: the optic''s
+    back rests on the bottom of the bore. Width and thickness are the two plates'' outline (adjuster knobs
+    and screws left out, as the engine models it); the engine centres the body on the optic.'

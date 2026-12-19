@@ -1,0 +1,25 @@
+part_number: 460HP
+vendor: Thorlabs
+description: Single mode optical fiber, 450 - 600 nm, 125 um cladding
+kind: fiber
+optical:
+  # vendor: operating wavelength band; the MFD is stated as 1/e^2 near field (fiber.py fits its model to it)
+  wavelength_range_nm: [450, 600]
+  cutoff_nm: 430
+  cutoff_tolerance_nm: 20
+  na: 0.13
+  core_diameter_um: 2.5
+  mode_field_diameter_um:
+    - {wavelength_nm: 515, value: 3.5, tolerance: 0.5}
+mechanical:
+  # a fibre has no solid in an assembly (it is a detector's mode): no step block (docs/catalog-schema.md)
+  cladding_diameter: 0.125
+  coating_diameter: 0.245
+commercial:
+  checked: 2026-12-08
+  url: https://www.thorlabs.com/item/460HP
+source:
+  checked: 2026-12-08
+  url: https://media.thorlabs.com/globalassets/items/4/46/460/460hp/ttn014150-s01.pdf
+  family_page: https://www.thorlabs.com/single-mode-fiber
+  note: "Spec sheet rev H. Band, cutoff, NA, cladding, coating and MFD read from the spec sheet and agree with the family page. Not checked field by field against a vendor drawing (a fibre has none)."

@@ -1,0 +1,42 @@
+part_number: LMR18/M
+vendor: Thorlabs
+description: Lens mount with retaining ring for 18 mm optics, M4 tap
+kind: mount
+mechanical:
+  # vendor: optic diameter Ø18 mm
+  optic_diameter: 18.0
+  # vendor: optical height 0.75" (19.1 mm)
+  axis_height: 19.1
+  # vendor body: outer diameter of the ring
+  width: 22.86
+  # vendor body: overall thickness along the optical axis
+  thickness: 10.16
+  # vendor: max optic thickness 0.29" (7.4 mm) (thin lenses)
+  max_optic_thickness: 7.4
+  # vendor: clear aperture Ø0.61" (Ø15.5 mm) of the retaining ring
+  clear_aperture: 15.5
+  step:
+    url: https://media.thorlabs.com/globalassets/items/l/lm/lmr/lmr18_m/8641-e0w.step
+    origin: [-19.728, 14.637, 3.055]
+    x: [0, 0, 1]
+    z: [0, 1, 0]
+    audit:
+      checked: 2026-12-15
+      status: agrees
+      sha256: 4193b4bcff5f4206e1ada792c0800dcbb5efcdf671ea02afc078629cc8d2dc6f
+      bytes: 1500319
+      record: 3f53a1289519ae2f
+      measured:
+        axis_height: 19.05
+        width: 22.86
+        thickness: 10.16
+commercial:
+  checked: 2026-12-15
+  url: https://www.thorlabs.com/item/LMR18_M
+source:
+  checked: 2026-12-15
+  url: https://www.thorlabs.com/fixed-lens-mounts?pn=LMR18/M
+  note: 'Optic diameter, max optic thickness, clear aperture and optical height from the family page''s specification
+    table ("Lens Mount with Retaining Ring for Ø18 mm Optics, M4 Tap"). Width, thickness and the part frame read off
+    the vendor STEP body (8641-E0W): the bore axis of the ring, up from the M4 tap, origin at mid thickness. Internally
+    threaded mount with a retaining lip; one retaining ring included, which the vendor body carries on the front face.'

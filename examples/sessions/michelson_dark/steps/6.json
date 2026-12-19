@@ -1,0 +1,34 @@
+{
+ "k": 6,
+ "say": "I'm checking the MB4560/M breadboard's size so the laser, cube, two arms and camera all fit on it.",
+ "tool": "get_part",
+ "args": {
+  "part_number": "MB4560/M"
+ },
+ "ok": true,
+ "result": {
+  "part_number": "MB4560/M",
+  "vendor": "Thorlabs",
+  "kind": "breadboard",
+  "description": "Aluminium breadboard, 450 mm x 600 mm x 12.7 mm, M6 taps",
+  "specs": {
+   "size": [
+    600,
+    450
+   ],
+   "thickness": 12.7,
+   "pitch": 25.0,
+   "hole_inset": 12.5
+  },
+  "body_audit": "agrees (2026-12-08)",
+  "orderable": true,
+  "source": {
+   "checked": "2026-11-20",
+   "url": "https://www.thorlabs.com/solid-aluminum-optical-breadboards?pn=MB4560/M",
+   "note": "Size from the product title; thickness, M6 holes on 25 mm centres and 12.5 mm edge inset from the family page."
+  },
+  "vendor_body_cached": true
+ },
+ "scene_yaml": null,
+ "at": "2026-12-09T20:08:58+00:00"
+}

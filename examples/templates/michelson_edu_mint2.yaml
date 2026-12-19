@@ -1,0 +1,77 @@
+# Michelson interferometer of the Thorlabs EDU-MINT2 teaching kit: a 532 nm diode laser, a 50:50 cube, a fixed mirror
+# in a kinematic mount and a movable mirror on a micrometer stage, and a lens behind the cube that spreads the
+# beam into a ring pattern on a screen at the output port.
+# Source: Thorlabs EDU-MINT2 user guide (MTN006503-D02, Rev A, 27 Nov 2018), chapters 4, 5 and 7.
+#
+#   uv run optomech trace examples/templates/michelson_edu_mint2.yaml
+#   uv run optomech optimize examples/templates/michelson_edu_mint2.yaml -o dark.yaml
+#
+# Lengths in mm; the table top is z = 0. Light runs +x from the laser to the cube; the cube sends half to +y (fixed
+# mirror F) and passes half to +x (movable mirror M); the screen sits at -y, the output port.
+name: Michelson interferometer, EDU-MINT2 kit (532 nm)
+
+table:
+  part: MB3045/M # kit: B3045AX (B1218FX imperial) (300 x 450 mm); the catalog MB3045/M is the same size
+  corner: [-37.5, -162.5] # tapped holes on multiples of 25 mm
+
+mount_defaults:
+  post: TR30/M # the kit's holders are UPH30/M and posts TR30/M or TR40/M; the catalog has the 30 mm ones only
+  post_holder: PH30/M
+  base: BA1S/M
+
+sources:
+  # CPS532-C2 collimated 532 nm module. The beam diameter is not in the user guide: 3 mm is assumed.
+  - name: laser
+    type: gaussian
+    waist_diameter: 3.0
+    position: [0, 0, 75]
+    axis: [1, 0, 0]
+    wavelength_nm: 532
+    rays: 1300
+
+elements:
+  # stands in for LB1471: N-BK7 bi-convex, 25.4 mm, f = 50 mm, uncoated. Radii and 7 mm centre
+  # thickness are derived to give f = 50.0 mm at 532 nm (see the note).
+  - name: lens
+    type: lens
+    position: [150, -60, 75]
+    axis: [0, -1, 0]
+    diameter: 25.4
+    r1: 50.7
+    r2: -50.7
+    thickness: 7.0
+    material: N-BK7
+    mount: {optic_mount: LMR1/M}
+
+  # kit: CCM1-BS013(/M), the BS013 cube in a cage cube mount (not in the catalog); BSH1/M holds the cube here
+  - name: BS
+    part: BS013
+    position: [150, 0, 75]
+    yaw_deg: 135 # reflects the +x beam to +y
+    mount: {optic_mount: BSH1/M}
+
+  # the movable mirror: PF10-03-P01 on the SM1ZP stage (not in the catalog), so no mount here; it stands on its own
+  - name: M
+    part: PF10-03-P01
+    position: [250, 0, 75]
+    yaw_deg: 180 # straight back along -x
+
+  # the fixed mirror, in a KM100 as in the kit
+  - name: F
+    part: PF10-03-P01
+    position: [150, 100, 75]
+    yaw_deg: 270 # straight back along -y
+    mount: {optic_mount: KM100}
+
+  # the viewing screen EDU-VS1 (not in the catalog; its size is not in the guide): a detector 300 mm below the cube
+  - name: screen
+    type: detector
+    position: [150, -300, 75]
+    axis: [0, -1, 0]
+    diameter: 80
+
+optimize:
+  variables:
+    - {of: M, vary: x, range: 0.0003} # a few hundred nm: about a wavelength of travel
+  targets:
+    - {at: screen, measure: port_power, target: 0, tolerance: 0.001}

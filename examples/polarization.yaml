@@ -1,0 +1,41 @@
+# A variable beamsplitter: a half-wave plate turns a laser's linear polarization, and a polarizing beamsplitter cube
+# splits it by polarization. The laser is polarized horizontally (along its local x, in the table plane). The plate's
+# fast axis at 15 deg turns the polarization to 30 deg from horizontal; the cube passes p (horizontal here: its plane
+# of incidence is the table plane) and reflects s, so 'transmitted' gets cos^2 30 = 75% and 'reflected' 25%, less
+# the cube's extinction (Tp:Ts 1000:1, Rs:Rp 50:1). Turn fast_axis_deg to set the ratio: 0 sends all of it to
+# 'transmitted', 22.5 splits it 50:50, 45 sends it all to 'reflected'.
+#
+#   uv run optomech trace examples/polarization.yaml --png polarization.png
+#
+# Generated parts (vendor Generic, no one sells them): the plate is a zero-order half-wave plate for 537 nm in a
+# rotation mount, the cube a 25.4 mm polarizing cube for 400-700 nm on a platform mount. Lengths in mm.
+name: Half-wave plate and polarizing beamsplitter
+
+table: {part: GT-4560, corner: [-150, -225]}
+
+sources:
+  - name: laser
+    type: collimated
+    position: [-100, 0, 75]
+    axis: [1, 0, 0]
+    wavelength_nm: 537
+    diameter: 2
+    rays: 200
+    polarization: {linear_deg: 0} # horizontal: along the source's local x, in the table plane
+
+elements:
+  - name: HWP
+    part: GWPH25-537
+    position: [0, 0, 75]
+    axis: [1, 0, 0]
+    fast_axis_deg: 15 # set by turning the rotation mount
+    mount: {optic_mount: GRM-25, post: GP-25, post_holder: GH-40, base: GB-60}
+
+  - name: PBS
+    part: GPBS25-V
+    position: [100, 0, 75]
+    yaw_deg: 45 # reflects s light to -y
+    mount: {optic_mount: GCM-25, post: GP-40, post_holder: GH-25, base: GB-60}
+
+  - {name: transmitted, type: detector, position: [200, 0, 75], axis: [1, 0, 0], diameter: 10}
+  - {name: reflected, type: detector, position: [100, -100, 75], axis: [0, -1, 0], diameter: 10}

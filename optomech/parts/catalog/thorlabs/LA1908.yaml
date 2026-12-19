@@ -1,0 +1,51 @@
+part_number: LA1908
+vendor: Thorlabs
+description: N-BK7 plano-convex lens, 1 inch diameter, f = 498.3 mm, uncoated
+kind: lens
+optical:
+  r1: 257.54
+  r2: .inf
+  thickness: 2.31
+  material: N-BK7
+  # vendor: >90% of diameter
+  clear_aperture: 22.86
+  # vendor: 350 nm - 2.0 um (uncoated)
+  wavelength_range_nm: [350, 2000]
+  coating: "uncoated N-BK7"
+mechanical:
+  diameter: 25.4
+  edge_thickness: 2.0
+  step:
+    url: https://media.thorlabs.com/globalassets/items/l/la/la1/la1908/3260-e0w.step
+    origin: [0, 0, 0]
+    x: [1, 0, 0]
+    z: [0, 0, -1]
+    audit:
+      checked: 2026-12-16
+      status: agrees
+      sha256: 77f8ce59672817e467a4b53ef9f1691727f5d922518b3dea2750015939f2523b
+      bytes: 19702
+      record: 41d40b7e4191536b
+      measured:
+        diameter: 25.4
+        thickness: 2.31
+        edge_thickness: 1.997
+        r1: 257.54
+        r2: .inf
+nominal:
+  wavelength_nm: 587.6
+  efl: 498.3
+  bfl: 496.8
+commercial:
+  checked: 2026-12-15
+  url: https://www.thorlabs.com/item/LA1908
+source:
+  checked: 2026-12-15
+  url: https://www.thorlabs.com/n-bk7-plano-convex-lenses-uncoated?pn=LA1908
+  note: 'Radius and centre thickness from the vendor''s Zemax catalog entry for the part ("Thorlabs Complete Zemax
+    Catalog", file THORLABS_MAY_2026.ZMF, from https://www.thorlabs.com/en/software-pages/zemax/; read with lens-import,
+    checked with lens-audit); the family page table prints them rounded to 0.1 mm. From the 1 inch table of the family
+    page "N-BK7 Plano-Convex Lenses (Uncoated)": edge thickness, focal length and back focal length at the design
+    wavelength, 587.6 nm, as printed (to 0.1 mm). Clear aperture: vendor ">90% of Diameter", stored as 0.9 x diameter as
+    the existing records do; band from the page''s wavelength range. STEP url
+    from the item''s Step document.'

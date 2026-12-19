@@ -1,0 +1,17 @@
+name: Gaussian pupil before a virtual slit
+sources:
+  - name: green
+    type: gaussian
+    position: [0, 0, 0]
+    axis: [1, 0, 0]
+    waist_position: 50
+    waist_diameter: 2
+    wavelength_nm: 532
+    rays: 512
+elements:
+  - name: pupil
+    type: monitor
+    position: [50, 0, 0]
+    axis: [1, 0, 0]
+    diameter: 16
+    direction: forward

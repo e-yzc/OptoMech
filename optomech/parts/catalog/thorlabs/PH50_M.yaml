@@ -1,0 +1,31 @@
+part_number: PH50/M
+vendor: Thorlabs
+description: Post holder for 12.7 mm posts, spring-loaded thumbscrew, L = 50 mm
+kind: post_holder
+mechanical:
+  height: 50.0
+  # drawing: 12.8 mm bore, this deep
+  bore_depth: 43.2
+  diameter: 25.0
+  bore_diameter: 12.8
+  step:
+    url: https://media.thorlabs.com/globalassets/items/p/ph/ph5/ph50_m/23132-e0w.step
+    origin: [-0.249, -19.171, -5.26]
+    x: [0, 0, 1]
+    z: [0, 1, 0]
+    audit:
+      checked: 2026-12-08
+      status: agrees
+      sha256: 7e6701d90a65167892b36fbffdb787bc08e7aef607443d9787cfc6543523b393
+      bytes: 2033679
+      record: 0ff9e5123e21ea26
+      measured:
+        height: 50.0
+        diameter: 25.0
+commercial:
+  checked: 2026-12-04
+  url: https://www.thorlabs.com/item/PH50_M
+source:
+  checked: 2026-11-20
+  url: https://media.thorlabs.com/globalassets/items/p/ph/ph5/ph50_m/23132-e0w.pdf
+  note: Read from drawing 23132-E0W rev B. The thumbscrew stands 10.0 mm out from the body and is not modelled.

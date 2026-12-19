@@ -1,0 +1,43 @@
+part_number: PBS121
+vendor: Thorlabs
+description: Polarizing beamsplitter cube, 1/2 inch, 420-680 nm, Tp:Ts > 1000:1
+kind: beamsplitter
+nominal:
+  substrate: N-SF1
+optical:
+  # vendor: TP:TS > 1000:1, TP > 90%, RS,avg > 95%, 420-680 nm
+  wavelength_range_nm: [420, 680]
+  coating: "polarizing, 420-680 nm: passes p, reflects s"
+  polarizing: true
+  extinction_ratio: 1000
+mechanical:
+  diameter: 12.7
+  cube_side: 12.7
+  step:
+    url: https://media.thorlabs.com/globalassets/items/p/pb/pbs/pbs121/24811-e0w.step
+    origin: [0, 0, 0]
+    x: [-0.70710678, 0, -0.70710678]
+    z: [0.70710678, 0, -0.70710678]
+    audit:
+      checked: 2026-12-16
+      status: agrees
+      sha256: 2b27e4298ad174ed14ead4d93c4df895a118e7307811b576dbb14425746249b0
+      bytes: 666679
+      record: de2462f780a80eb0
+      measured:
+        cube_side: 12.7
+commercial:
+  checked: 2026-12-15
+  url: https://www.thorlabs.com/item/PBS121
+source:
+  checked: 2026-12-15
+  url: https://www.thorlabs.com/broadband-polarizing-beamsplitter-cubes?pn=PBS121
+  note: 'Read from the Thorlabs family page, Specs tab and the item table for the 1/2 inch cubes. Vendor quotes
+    extinction ratio TP:TS > 1000:1, transmission efficiency TP > 90% and reflection efficiency RS,avg > 95% over 420 -
+    680 nm; N-SF1; clear aperture > 10.16 mm x 10.16 mm. extinction_ratio is the vendor''s lower bound, as the generated
+    polarizing cubes store theirs. The vendor states no Rs / Rp, so reflected_extinction_ratio is left out (the
+    engine''s default, .inf: no p light reflected); the lossless model then passes all the p light, where the vendor
+    guarantees TP > 90%. The STEP datum is read off the vendor body: origin at the cube
+    centre, z the normal of the splitting plane (the diagonal that splits two opposite side faces), y up the normal of
+    those faces; the body does not tell the signs of z and x apart, which follow BS013. The default ideal
+    plane omits the cube glass. Set trace_substrate to true to trace it.'

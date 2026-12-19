@@ -1,0 +1,37 @@
+part_number: LMR1/M
+vendor: Thorlabs
+description: Lens mount with retaining ring for 1 inch optics, M4 tap
+kind: mount
+mechanical:
+  optic_diameter: 25.4
+  # drawing: bottom face to optical axis
+  axis_height: 22.1
+  # drawing: outer diameter of the ring
+  width: 30.5
+  # drawing: thickness along the optical axis
+  thickness: 10.2
+  max_optic_thickness: 7.1
+  # drawing: clear aperture through the retaining ring
+  clear_aperture: 22.9
+  step:
+    url: https://media.thorlabs.com/globalassets/items/l/lm/lmr/lmr1_m/0002-e0w.step
+    origin: [-9.516, 8.229, 1.76]
+    x: [0, 0, 1]
+    z: [0, 1, 0]
+    audit:
+      checked: 2026-12-08
+      status: agrees
+      sha256: cf779637f670686cc4b315f554d23d065e3a7ea55fdc3d188ffb21050cea832b
+      bytes: 1378363
+      record: eda3d0da8211f6d0
+      measured:
+        axis_height: 22.098
+        width: 30.48
+        thickness: 10.16
+commercial:
+  checked: 2026-12-04
+  url: https://www.thorlabs.com/item/LMR1_M
+source:
+  checked: 2026-11-20
+  url: https://media.thorlabs.com/globalassets/items/l/lm/lmr/lmr1_m/0002-e0w.pdf
+  note: Read from drawing 0002-E0W rev C. Overall height 37.3 mm, clear aperture 22.9 mm.

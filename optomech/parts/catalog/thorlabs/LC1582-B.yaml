@@ -1,0 +1,48 @@
+part_number: LC1582-B
+vendor: Thorlabs
+description: N-BK7 plano-concave lens, 1 inch diameter, f = -74.7 mm, AR coated 650-1050 nm
+kind: lens
+optical:
+  wavelength_range_nm: [650, 1050]
+  coating: "B: broadband AR 650-1050 nm"
+  ar_reflectance: 0.005
+  r1: -38.6
+  r2: .inf
+  thickness: 3.5
+  material: N-BK7
+  clear_aperture: 22.86
+mechanical:
+  diameter: 25.4
+  edge_thickness: 5.6
+  step:
+    url: https://media.thorlabs.com/globalassets/items/l/lc/lc1/lc1582-b/4793-e0w.step
+    # the file's origin is the middle of its extent; the concave vertex lies inside it
+    origin: [0, 0, -1.0748]
+    x: [1, 0, 0]
+    z: [0, 0, -1]
+    audit:
+      checked: 2026-12-08
+      status: agrees
+      sha256: 227f9e4333d40ed0362a5d8b428ea9443c3f5e68d5ef862d0deee066e325c821
+      bytes: 19681
+      record: cbc93cb96b37ecd2
+      measured:
+        diameter: 25.4
+        thickness: 3.5
+        edge_thickness: 5.65
+        r1: -38.59
+        r2: .inf
+nominal:
+  wavelength_nm: 587.6
+  efl: -74.7
+  bfl: -77.0
+commercial:
+  checked: 2026-12-07
+  url: https://www.thorlabs.com/item/LC1582-B
+source:
+  checked: 2026-12-07
+  url: https://www.thorlabs.com/n-bk7-plano-concave-lenses-ar-coating-650---1050-nm?pn=LC1582-B
+  note: 'The LC1582 substrate with the -B coating: the family page table gives the same radius, centre and edge thickness
+    and focal length as for LC1582, so the prescription, clear aperture and nominal values are copied from that record.
+    Coating 650-1050 nm, Ravg < 0.5% per surface at 0 deg (ar_reflectance 0.005, the bound). The -A and -B family pages quote a back focal length of -77.3 mm (the uncoated and -C
+    tables agree with this record); the engine computes its own from the prescription. The vendor STEP body agrees with the record (mechanical.step.audit).'

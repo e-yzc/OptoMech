@@ -1,0 +1,41 @@
+part_number: BB2-E03
+vendor: Thorlabs
+description: Broadband dielectric mirror, 2 inch diameter, 750-1100 nm
+kind: mirror
+optical:
+  # vendor: E03: broadband dielectric 750-1100 nm
+  wavelength_range_nm: [750, 1100]
+  coating: "E03: broadband dielectric 750-1100 nm"
+  # vendor: Ravg > 99%
+  reflectance: 0.99
+  # vendor: >85% of diameter
+  clear_aperture: 43.18
+mechanical:
+  diameter: 50.8
+  thickness: 12.0
+  step:
+    url: https://media.thorlabs.com/globalassets/items/b/bb/bb2/bb2-e03/3545-e0w.step
+    origin: [-20.833, 11.37, 9.269]
+    x: [1, 0, 0]
+    z: [0, 0, 1]
+    audit:
+      checked: 2026-12-16
+      status: agrees
+      sha256: 3490c29e05125dc2eec4a0c5c344a77f8ee79c8a93d542e23018035d26662ff8
+      bytes: 1300770
+      record: f9e02eae545f8f22
+      measured:
+        diameter: 50.8
+        thickness: 12.0
+commercial:
+  checked: 2026-12-15
+  url: https://www.thorlabs.com/item/BB2-E03
+source:
+  checked: 2026-12-15
+  url: https://www.thorlabs.com/fused-silica-broadband-dielectric-mirrors?pn=BB2-E03
+  note: 'Read from the Thorlabs family Specs tab: coating -E03 "Ravg >99% (750 - 1100 nm)" (S and P, 0-45 deg AOI per
+    the page), stored as reflectance 0.99, the quoted lower bound, as BB1-E02 does; clear aperture ">85% of Diameter
+    (Round)", stored as 0.85 x 50.8 mm as BB1-E02 does; thickness from the Thickness row for Ø2" Optics (12 mm);
+    diameter is the 2 inch size class in mm. The STEP datum is read off the vendor
+    body: origin at the centre of the reflecting face (the face without the engraving, which is cut into the back), z
+    its outward normal; the body does not fix the turn about the axis (x is taken along the file''s X).'

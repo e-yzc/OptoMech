@@ -1,0 +1,123 @@
+{
+ "k": 5,
+ "say": "I'm listing Thorlabs optic mounts: kinematic mounts for the arm mirrors and a platform for the cube.",
+ "tool": "list_parts",
+ "args": {
+  "kind": "mount",
+  "vendor": "Thorlabs"
+ },
+ "ok": true,
+ "result": {
+  "parts": [
+   {
+    "part_number": "BSH1/M",
+    "vendor": "Thorlabs",
+    "kind": "mount",
+    "description": "Platform mount for 1 inch beamsplitter cubes and right-angle prisms, M4 tap",
+    "body_audit": "agrees (2026-12-08)",
+    "orderable": true,
+    "specs": {
+     "style": "platform",
+     "optic_diameter": 25.4,
+     "axis_height": 19.05,
+     "width": 38.1,
+     "thickness": 38.1,
+     "height": 8.26
+    }
+   },
+   {
+    "part_number": "CH1A",
+    "vendor": "Thorlabs",
+    "kind": "mount",
+    "description": "Cylindrical lens holder for rectangular optics up to 40.6 mm tall, fixed, M4 counterbore",
+    "body_audit": "agrees (2026-12-08)",
+    "orderable": true,
+    "specs": {
+     "style": "clamp",
+     "max_optic_height": 40.6,
+     "base_height": 9.576,
+     "top_height": 5.639,
+     "seat_x": -3.746,
+     "seat_y": 11.049,
+     "body_x": [
+      -10.668,
+      5.156
+     ],
+     "body_y": [
+      -11.43,
+      30.988
+     ],
+     "rods": {
+      "x": [
+       -9.22,
+       -3.226
+      ],
+      "y": [
+       -10.109,
+       10.109
+      ]
+     },
+     "width": 42.418,
+     "thickness": 15.824
+    }
+   },
+   {
+    "part_number": "KM100",
+    "vendor": "Thorlabs",
+    "kind": "mount",
+    "description": "Kinematic mirror mount for 1 inch optics",
+    "body_audit": "agrees (2026-12-08)",
+    "orderable": true,
+    "specs": {
+     "optic_diameter": 25.4,
+     "axis_height": 25.4,
+     "width": 49.9,
+     "thickness": 21.1,
+     "seat_depth": 7.0,
+     "max_optic_thickness": 7,
+     "post_offset": 16.0,
+     "adjust_range_deg": 4.0,
+     "front_plate_thickness": 8.4,
+     "clear_aperture": 24.0
+    }
+   },
+   {
+    "part_number": "LMR05/M",
+    "vendor": "Thorlabs",
+    "kind": "mount",
+    "description": "Lens mount with retaining ring for 1/2 inch optics, M4 tap",
+    "body_audit": "agrees (2026-12-08)",
+    "orderable": true,
+    "specs": {
+     "optic_diameter": 12.7,
+     "also_holds": [
+      12.5
+     ],
+     "axis_height": 16.0,
+     "width": 17.8,
+     "thickness": 7.6,
+     "max_optic_thickness": 5.0,
+     "clear_aperture": 11.0
+    }
+   },
+   {
+    "part_number": "LMR1/M",
+    "vendor": "Thorlabs",
+    "kind": "mount",
+    "description": "Lens mount with retaining ring for 1 inch optics, M4 tap",
+    "body_audit": "agrees (2026-12-08)",
+    "orderable": true,
+    "specs": {
+     "optic_diameter": 25.4,
+     "axis_height": 22.1,
+     "width": 30.5,
+     "thickness": 10.2,
+     "max_optic_thickness": 7.1,
+     "clear_aperture": 22.9
+    }
+   }
+  ]
+ },
+ "scene_yaml": null,
+ "at": "2026-12-09T20:08:58+00:00"
+}

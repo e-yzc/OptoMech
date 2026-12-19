@@ -1,0 +1,12 @@
+{
+ "k": 13,
+ "say": "First layout: two BB1-E02 steering mirrors in KM100s, an 8x Keplerian expander (LA1951-A f=25 + LA1708-A f=200) taking the 0.8 mm beam to ~6.3 mm, then an AC254-030-A doublet focusing to a ~3.8 um spot on the 630HP face (4.0 um MFD). Positions are from paraxial numbers; tracing to see what the engine says.",
+ "tool": "trace_scene",
+ "args": {
+  "scene_path": "coupler.yaml"
+ },
+ "ok": false,
+ "error": "element 'L3' mount: 'L3' does not fit LMR1/M, which takes optics up to 7.1 mm thick: its glass outside the mount's 22.9 mm opening spans 9.76 mm. Choose a thinner optic or a mount that takes it",
+ "scene_yaml": null,
+ "at": "2026-12-09T19:55:37+00:00"
+}

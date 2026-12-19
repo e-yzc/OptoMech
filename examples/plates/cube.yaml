@@ -1,0 +1,15 @@
+name: Two equal glass paths through a splitter cube
+sources:
+  - {name: green, type: collimated, position: [0, 0, 0], axis: [1, 0, 0], diameter: 1, wavelength_nm: 532}
+elements:
+  - name: cube
+    type: beamsplitter
+    position: [50, 0, 0]
+    yaw_deg: 45
+    diameter: 10
+    cube_side: 10
+    substrate: N-BK7
+    reflectance: 0.5
+    face_ar_reflectance: 0.005
+  - {name: transmitted, type: detector, position: [100, 0, 0], axis: [1, 0, 0], diameter: 12}
+  - {name: reflected, type: detector, position: [50, -50, 0], axis: [0, -1, 0], diameter: 12}

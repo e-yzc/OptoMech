@@ -1,0 +1,46 @@
+part_number: PS995
+vendor: Thorlabs
+description: N-BK7 Dove prism, 25 mm square aperture, 105.7 mm long, uncoated
+kind: prism
+optical:
+  # vendor: Uncoated N-BK7 for the 350 nm to 2.0 µm Wavelength Range
+  wavelength_range_nm: [350, 2000]
+  coating: "uncoated N-BK7"
+  # vendor: A = 25 mm square, B = 35.4 mm angled faces, L = 105.7 mm unbeveled length
+  profile: [[-52.85, -12.5], [52.85, -12.5], [27.85, 12.5], [-27.85, 12.5]]
+  height: 25.0
+  material: N-BK7
+  # vendor: polished S1, S2 (angled faces) and S3 (longest face); all others fine ground
+  ground_faces: [3]
+mechanical:
+  size: [105.7, 25.0, 25.0]
+  step:
+    url: https://media.thorlabs.com/globalassets/items/p/ps/ps9/ps995/ttn032076-e0w.step
+    origin: [0, 0, 0]
+    x: [0, 1, 0]
+    z: [0, 0, -1]
+    audit:
+      checked: 2026-12-17
+      status: agrees
+      sha256: 7db9c758cbb0343e92116f2ce6a105704ebf4641876d6509bbf36254361bbb2b
+      bytes: 46908
+      record: 9d995737a15cee61
+      measured:
+        height: 25.0
+commercial:
+  checked: 2026-12-15
+  url: https://www.thorlabs.com/item/PS995
+source:
+  checked: 2026-12-15
+  url: https://www.thorlabs.com/unmounted-dove-prisms?pn=PS995
+  note: 'Read from the Thorlabs family page table Dimensions of Unmounted Prisms: A = 25 mm (square cross section), B =
+    35.4 mm (the angled faces), L = 105.7 mm (unbeveled length of the longest face); B = A / sin 45 deg gives the 45
+    deg ends (the page: "right-angle prisms with the triangular apex removed"), so the short face is L - 2A. The
+    profile is the outline seen from above at roll 0 (a along the element axis, b to its left), centred on the middle
+    of its bounding box: side 1 is the longest face S3 (polished; the beam along the axis reflects totally there),
+    sides 2 and 4 the angled faces S1 and S2, side 3 the short top face, fine ground (General Specifications: "Fine
+    Ground Surfaces: All Surfaces Except S1, S2, and S3"). Bevels are not drawn. Clear aperture ">70% of Max Face
+    Length and Width" is not recorded (a prism record has no clear aperture). Band from the uncoated subgroup text. The STEP datum is read off the vendor body: its side faces and ends,
+    extended to sharp corners (bevels left out), match the profile within 0.0118 mm and the height (25 mm); origin at
+    the profile''s [0, 0] at mid height; the body does not tell its two ends apart, so which end is which is a
+    convention.'

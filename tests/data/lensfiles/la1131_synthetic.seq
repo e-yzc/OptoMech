@@ -1,0 +1,16 @@
+! LA1131 synthetic test prescription, flat side first (the record has the curved side first)
+RDM;LEN "LA1131 SYNTHETIC"
+TITLE 'LA1131 synthetic'
+EPD 20
+DIM M
+WL 587.6
+REF 1
+XAN 0
+SO 0 1e+18
+S 0 5.34 NBK7_SCHOTT
+  STO
+  CIR 12.7
+S -25.75 46.3
+  CIR 12.7
+SI 0 0
+GO

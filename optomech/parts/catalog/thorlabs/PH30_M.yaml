@@ -1,0 +1,31 @@
+part_number: PH30/M
+vendor: Thorlabs
+description: Post holder for 12.7 mm posts, spring-loaded thumbscrew, L = 30 mm
+kind: post_holder
+mechanical:
+  height: 30.0
+  # drawing: 12.8 mm bore, this deep
+  bore_depth: 23.9
+  diameter: 25.0
+  bore_diameter: 12.8
+  step:
+    url: https://media.thorlabs.com/globalassets/items/p/ph/ph3/ph30_m/23130-e0w.step
+    origin: [1.391, -9.445, -4.764]
+    x: [0, 0, 1]
+    z: [0, 1, 0]
+    audit:
+      checked: 2026-12-08
+      status: agrees
+      sha256: 7f222c33d9dbc984100694f9717f2895e4a11a414eab4813f7d624db64fb6852
+      bytes: 2033164
+      record: 0b31d2630f75a6ef
+      measured:
+        height: 30.0
+        diameter: 25.0
+commercial:
+  checked: 2026-12-04
+  url: https://www.thorlabs.com/item/PH30_M
+source:
+  checked: 2026-11-20
+  url: https://media.thorlabs.com/globalassets/items/p/ph/ph3/ph30_m/23130-e0w.pdf
+  note: Read from drawing 23130-E0W rev B. The thumbscrew stands 7.9 mm out from the body and is not modelled.

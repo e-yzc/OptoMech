@@ -1,0 +1,36 @@
+part_number: MB2020/M
+vendor: Thorlabs
+description: Aluminium breadboard, 200 mm x 200 mm x 12.7 mm, M6 taps
+kind: breadboard
+mechanical:
+  size: [200, 200]
+  thickness: 12.7
+  pitch: 25.0
+  hole_inset: 12.5
+  step:
+    url: https://media.thorlabs.com/globalassets/items/m/mb/mb2/mb2020_m/0477-e0w.step
+    origin: [-100, 12.7, 100]
+    x: [1, 0, 0]
+    z: [0, 1, 0]
+    audit:
+      checked: 2026-12-16
+      status: agrees
+      sha256: dee31683f22267f3b604bf4e890fa7200f538f759de6e057cd31af1d63b23969
+      bytes: 2037936
+      record: 2a19003a1bee2128
+      measured:
+        size:
+        - 200.0
+        - 200.0
+        thickness: 12.7
+commercial:
+  checked: 2026-12-15
+  url: https://www.thorlabs.com/item/MB2020_M
+source:
+  checked: 2026-12-15
+  url: https://www.thorlabs.com/solid-aluminum-optical-breadboards?pn=MB2020/M
+  note: Size and thickness as stated in the item description ("Aluminum Breadboard, 200 mm x 200 mm x 12.7
+    mm, M6 Taps"); M6 holes on 25 mm centres and 12.5 mm from the edge to the first hole on all sides from
+    the family page's specification table (metric boards). The STEP datum is read off the vendor body, origin at the
+    corner with the smallest x and y on the top face (the face whose holes are countersunk), z up, x along the file's X;
+    the body's M6 holes lie on the 25 mm grid 12.5 mm from the edges.

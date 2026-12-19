@@ -1,0 +1,62 @@
+part_number: NF533-17
+vendor: Thorlabs
+description: Notch filter, 533 nm center, 17 nm FWHM, 25 mm diameter, mounted
+kind: filter
+optical:
+  # vendor: passbands 400-517 nm and 548-710 nm (Tavg > 90%), OD > 6.0 at 533 nm, blocking FWHM 17 nm (max)
+  wavelength_range_nm: [400, 710]
+  coating: "dielectric notch, CWL 533 nm, FWHM 17 nm; back AR"
+  # vendor passbands, CWL and FWHM as a table, n* per polarization: see source.note
+  transmittance:
+    s:
+      wavelengths_nm: [400, 517, 524.5, 533, 541.5, 548, 710]
+      values: [0.9, 0.9, 0.45, 1.0e-06, 0.45, 0.9, 0.9]
+      n_eff: 1.91
+      aoi_deg: 0
+    p:
+      wavelengths_nm: [400, 517, 524.5, 533, 541.5, 548, 710]
+      values: [0.9, 0.9, 0.45, 1.0e-06, 0.45, 0.9, 0.9]
+      n_eff: 1.74
+      aoi_deg: 0
+  # vendor: clear aperture >= 21.0 mm
+  clear_aperture: 21.0
+mechanical:
+  # vendor: 25 mm housing, 3.5 mm thickness
+  diameter: 25.0
+  thickness: 3.5
+  step:
+    url: https://media.thorlabs.com/globalassets/items/n/nf/nf5/nf533-17/19043-e0w.step
+    origin: [3.542, -5.582, 4.441]
+    x: [1, 0, 0]
+    z: [0, 0, 1]
+    audit:
+      checked: 2026-12-16
+      status: agrees
+      sha256: 2c976101aed32e8014201ed3f03d2eb20f3a0b353d53592c5e2fde8b5aa189c0
+      bytes: 1229533
+      record: 44ad780f7007e5ba
+      measured:
+        diameter: 25.0
+        thickness: 3.5
+commercial:
+  checked: 2026-12-15
+  url: https://www.thorlabs.com/item/NF533-17
+source:
+  checked: 2026-12-15
+  url: https://www.thorlabs.com/notch-filters?pn=NF533-17
+  note: 'Item row of Table G1.1: Center Wavelength 533 nm, FWHM of Blocking Region (Max) 17 nm, Passbands (Tavg >
+    90%) "400 - 517 nm 548 - 710 nm"; Table 1.1 Common Specifications: Transmission in Passbands "Tavg > 90%", Peak
+    Optical Density at Center Wavelength ">6.0", Clear Aperture "≥Ø21.0 mm", Thickness 3.5 mm, Angle of Incidence 0
+    deg, back surface AR coated; Ø25 mm housing (item name). The page gives no transmission curve values (the raw
+    data files were not read), so the transmittance is the stated points only: Tavg > 90% stored as 0.9 (the lower
+    bound) at both ends of each passband, OD > 6.0 stored as 1.0e-06 at the CWL (as FELH0500 floors its curve at the
+    OD the page states), and half the passband value (0.45) at CWL -/+ FWHM/2 (524.5 and 541.5 nm, the stated maximum
+    full width at half maximum); the engine interpolates linearly between these points, which the vendor does not
+    state. The table covers only the stated passbands, so a source outside 400-710 nm is refused. n_eff is the
+    vendor''s calculated effective index n* (Table 4.5), given for s- (1.91) and p-polarized (1.74) light apart, so
+    the part traces polarized; the 0 deg curve is the same for both. Clear aperture "≥Ø21.0 mm" stored as 21.0, the
+    lower bound. The filter absorbs what it does not pass in the trace (no ''reflects'').
+    The part frame is that of FELH0500 (origin on the face of the 3.5 mm ring, z its normal), the same 25.0 mm ring
+    housing; the vendor drawing does not show which face is coated. The STEP datum is read off the vendor body: origin
+    on the ring face nearer the glass (the glass, 23.3 mm across and 3.0 mm thick, lies 0.2 mm behind it), z into the
+    part, as FELH0500; the body does not show which face is coated.'

@@ -1,0 +1,39 @@
+part_number: P5K
+vendor: Thorlabs
+description: Precision pinhole, 5 um, stainless steel foil in a 25.4 mm housing
+kind: block
+optical:
+  # vendor: pinhole diameter
+  coating: blackened 300 series stainless steel foil
+  hole_diameter: 0.005
+mechanical:
+  # vendor: housing diameter and thickness
+  diameter: 25.4
+  thickness: 2.5
+  step:
+    url: https://media.thorlabs.com/globalassets/items/p/p5/p5k/p5k/ttn236908-e0w.step
+    origin: [0, 0, 0]
+    x: [0, 1, 0]
+    z: [-1, 0, 0]
+    audit:
+      checked: 2026-12-17
+      status: agrees
+      sha256: 37857d4709b0357e9c950e77e092ed497eeb84fd93ad83e5fc5e3d1ca255fc08
+      bytes: 352339
+      record: 1b1b3db6e73b54fd
+      measured:
+        diameter: 25.4
+        thickness: 2.54
+commercial:
+  checked: 2026-12-15
+  url: https://www.thorlabs.com/item/P5K
+source:
+  checked: 2026-12-15
+  url: https://www.thorlabs.com/circular-precision-pinholes-stainless-steel-foils?pn=P5K
+  note: "Pinhole diameter (5 um) from the family page table of the diameter 1\" housing group; tolerance 5 +/- 1 um from
+    the item description. Foil 50 um 300 Series Stainless Steel, Black-Oxide Conversion Coating; housing diameter 1 in
+    (the page: 'diameter 1\" Mounted Pinhole', 'housings with 1\" outer diameters'), stored as 25.4 mm; housing
+    thickness from the group text ('0.10\" (2.5 mm) thick'). The hole is an edge in the trace (no diffraction at it).
+    The STEP datum is read off the vendor body: origin at the centre of the housing face nearer the foil (the foil lies
+    0.64 mm behind it), z its normal into the housing; the turn about the axis is not fixed by the round housing (x
+    along the file's Y)."

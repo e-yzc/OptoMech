@@ -1,0 +1,28 @@
+part_number: AE4M6M
+vendor: Thorlabs
+description: Thread adapter, internal M4 x 0.7 to external M6 x 1.0, 10 mm long
+kind: adapter
+mechanical:
+  length: 10.0
+  diameter: 6.0
+  step:
+    url: https://media.thorlabs.com/globalassets/items/a/ae/ae4/ae4m6m/12074-e0w.step
+    origin: [0, -5, 0]
+    x: [1, 0, 0]
+    z: [0, 1, 0]
+    audit:
+      checked: 2026-12-08
+      status: agrees
+      sha256: b326dacec0dac0a6b8c382f87ab5c5ce802a8dcf27e27ef1b1f9bef55b589a68
+      bytes: 125400
+      record: 7bbdeb3799491c0e
+      measured:
+        length: 10.008
+        diameter: 6.0
+commercial:
+  checked: 2026-12-04
+  url: https://www.thorlabs.com/item/AE4M6M
+source:
+  checked: 2026-11-20
+  url: https://www.thorlabs.com/item/AE4M6M
+  note: Threads and length from the Thorlabs product title; diameter and length confirmed on the vendor STEP body (12074-E0W). A plain sleeve that sits inside an M6 tap, so it adds no height to a mount stack.

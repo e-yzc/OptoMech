@@ -1,0 +1,35 @@
+# An on-axis parabolic mirror as a collimator: a point source (a pinhole or a bare fibre tip, which has no body here)
+# sits at the mirror's focus, 108.7 mm in front of its vertex, and the paraboloid (conic -1) sends every ray back
+# parallel to its axis, at any height: the detector 250 mm behind the source sees a beam of no divergence. A sphere
+# of the same vertex radius (drop the part and write `type: mirror`, `radius: 217.4`, `diameter: 50.8`) would leave
+# its marginal rays converging, the spherical aberration of a mirror.
+#
+#   uv run optomech trace examples/parabolic_mirror.yaml --png parabolic_mirror.png
+#
+# Generated parts (vendor Generic, no one sells them): a 50.8 mm dielectric parabolic mirror, f = 108.7 mm, in its
+# kinematic mount. Lengths in mm.
+name: Parabolic collimator
+
+table: {part: GT-4560, corner: [-350, -225]}
+
+sources:
+  - name: pinhole
+    type: point
+    position: [0, 0, 100]
+    axis: [1, 0, 0]
+    half_angle_deg: 10 # fills about 38 mm of the 45.7 mm clear aperture
+    wavelength_nm: 633
+    rays: 400
+
+elements:
+  - name: parabola
+    part: GPM50-109-DV
+    position: [108.7, 0, 100] # the vertex, one focal length from the source
+    axis: [-1, 0, 0]
+    mount: {optic_mount: GKM-50, post: GP-40, post_holder: GH-40, base: GB-60}
+
+  - name: collimated # the returning beam travels -x
+    type: detector
+    position: [-250, 0, 100]
+    axis: [-1, 0, 0]
+    diameter: 60

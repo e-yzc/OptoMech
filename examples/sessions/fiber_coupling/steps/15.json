@@ -1,0 +1,857 @@
+{
+ "k": 15,
+ "say": "Swapped the focusing lens to LA1027-A (curved side toward the beam) and moved the fibre face to its back focus, 30.1 mm behind the flat face. Tracing again.",
+ "tool": "trace_scene",
+ "args": {
+  "scene_path": "coupler.yaml"
+ },
+ "ok": true,
+ "result": {
+  "scene": "HeNe to 630HP fibre coupler",
+  "device": "cpu",
+  "dtype": "float64",
+  "rays_launched": 1000,
+  "ghost_order": 2,
+  "rays_escaped": 0,
+  "rays_blocked": 0,
+  "blocked": [],
+  "detectors": {
+   "collimation": {
+    "rays": 1000,
+    "power": 0.960645,
+    "centroid_mm": [
+     0.001254,
+     -0.000298
+    ],
+    "rms_radius_mm": 2.216771,
+    "max_radius_mm": 7.84871,
+    "divergence_rms_mrad": 0.037359,
+    "tilt_mrad": [
+     2.3e-05,
+     -5e-06
+    ],
+    "wavefront_rms_waves": 0.065378,
+    "wavefront_reference": "plane",
+    "mean_opl_mm": 467.468737,
+    "collimated": true,
+    "best_focus_shift_mm": null,
+    "rms_radius_at_best_focus_mm": null,
+    "wave": {
+     "beamlets": 1000,
+     "beam_diameter_mm": [
+      6.3960862,
+      6.3968928
+     ],
+     "waist_diameter_mm": [
+      4.3487162,
+      4.3487926
+     ],
+     "waist_shift_mm": [
+      -25259.4310011,
+      -25268.1291607
+     ],
+     "rayleigh_range_mm": [
+      23420.0186857,
+      23423.356126
+     ],
+     "m2": [
+      1.0019,
+      1.0018
+     ]
+    },
+    "ghosts": {
+     "order_traced": 2,
+     "rays": 4966,
+     "power": 0.009814,
+     "paths": [
+      {
+       "reflections": [
+        "L3.s2"
+       ],
+       "orders": [
+        1
+       ],
+       "rays": 1001,
+       "power": 0.004805,
+       "share_of_signal": 0.005002,
+       "centroid_mm": [
+        0.030887,
+        0.017733
+       ],
+       "rms_radius_mm": 0.4694,
+       "irradiance_vs_signal": 0.1116
+      },
+      {
+       "reflections": [
+        "L3.s1"
+       ],
+       "orders": [
+        1
+       ],
+       "rays": 399,
+       "power": 0.00477,
+       "share_of_signal": 0.004966,
+       "centroid_mm": [
+        0.002301,
+        -0.000547
+       ],
+       "rms_radius_mm": 5.129,
+       "irradiance_vs_signal": 0.0009275
+      },
+      {
+       "reflections": [
+        "L2.s2"
+       ],
+       "orders": [
+        1
+       ],
+       "rays": 3,
+       "power": 7.001e-05,
+       "share_of_signal": 7.288e-05,
+       "centroid_mm": [
+        3.920388,
+        0.182465
+       ],
+       "rms_radius_mm": 5.987
+      },
+      {
+       "reflections": [
+        "L2.s2",
+        "L2.s1"
+       ],
+       "orders": [
+        2
+       ],
+       "rays": 1000,
+       "power": 2.402e-05,
+       "share_of_signal": 2.5e-05,
+       "centroid_mm": [
+        0.000732,
+        -0.000174
+       ],
+       "rms_radius_mm": 1.291,
+       "irradiance_vs_signal": 7.366e-05
+      },
+      {
+       "reflections": [
+        "L3.s2",
+        "L2.s2"
+       ],
+       "orders": [
+        2
+       ],
+       "rays": 919,
+       "power": 2.378e-05,
+       "share_of_signal": 2.475e-05,
+       "centroid_mm": [
+        -0.001297,
+        0.000307
+       ],
+       "rms_radius_mm": 2.459,
+       "irradiance_vs_signal": 2.012e-05
+      }
+     ],
+     "share_of_signal": 0.01022,
+     "other_paths": {
+      "count": 19,
+      "power": 0.0001211
+     }
+    }
+   },
+   "fiber_in": {
+    "rays": 1000,
+    "power": 0.951062,
+    "centroid_mm": [
+     4e-06,
+     -1e-06
+    ],
+    "rms_radius_mm": 0.019015,
+    "max_radius_mm": 0.46722,
+    "divergence_rms_mrad": 64.153189,
+    "tilt_mrad": [
+     -0.035942,
+     0.008533
+    ],
+    "wavefront_rms_waves": 0.85666,
+    "wavefront_reference": "focus",
+    "mean_opl_mm": 519.878004,
+    "collimated": false,
+    "best_focus_shift_mm": -0.194593,
+    "rms_radius_at_best_focus_mm": 0.014313,
+    "wave": {
+     "beamlets": 1000,
+     "beamlet_phase_error_rad": 1.684,
+     "rays_needed": 8300,
+     "beam_diameter_mm": [
+      0.014998,
+      0.0150027
+     ],
+     "waist_diameter_mm": [
+      0.0148152,
+      0.0148183
+     ],
+     "waist_shift_mm": [
+      0.0181239,
+      0.0181996
+     ],
+     "rayleigh_range_mm": [
+      0.115031,
+      0.1150104
+     ],
+     "m2": [
+      2.3675,
+      2.3689
+     ],
+     "coupling": 0.486575,
+     "coupled_power": 0.462763
+    },
+    "ghosts": {
+     "order_traced": 2,
+     "rays": 301,
+     "power": 8.002e-05,
+     "paths": [
+      {
+       "reflections": [
+        "L2.s2"
+       ],
+       "orders": [
+        1
+       ],
+       "rays": 1,
+       "power": 2.339e-05,
+       "share_of_signal": 2.46e-05,
+       "centroid_mm": [
+        0.06954,
+        -0.062467
+       ],
+       "rms_radius_mm": 0.0
+      },
+      {
+       "reflections": [
+        "L1.s2",
+        "L1.s1"
+       ],
+       "orders": [
+        2
+       ],
+       "rays": 122,
+       "power": 1.858e-05,
+       "share_of_signal": 1.953e-05,
+       "centroid_mm": [
+        0.001186,
+        0.001994
+       ],
+       "rms_radius_mm": 0.4804,
+       "irradiance_vs_signal": 3.061e-08
+      },
+      {
+       "reflections": [
+        "L2.s1",
+        "L1.s2"
+       ],
+       "orders": [
+        2
+       ],
+       "rays": 102,
+       "power": 1.686e-05,
+       "share_of_signal": 1.773e-05,
+       "centroid_mm": [
+        -0.003227,
+        0.002781
+       ],
+       "rms_radius_mm": 0.7012,
+       "irradiance_vs_signal": 1.304e-08
+      },
+      {
+       "reflections": [
+        "L2.s2",
+        "L2.s1"
+       ],
+       "orders": [
+        2
+       ],
+       "rays": 25,
+       "power": 6.278e-06,
+       "share_of_signal": 6.601e-06,
+       "centroid_mm": [
+        0.013217,
+        0.015731
+       ],
+       "rms_radius_mm": 0.8523,
+       "irradiance_vs_signal": 3.286e-09
+      },
+      {
+       "reflections": [
+        "L2.s2",
+        "L1.s2"
+       ],
+       "orders": [
+        2
+       ],
+       "rays": 15,
+       "power": 3.774e-06,
+       "share_of_signal": 3.969e-06,
+       "centroid_mm": [
+        -0.032272,
+        0.029011
+       ],
+       "rms_radius_mm": 0.7434,
+       "irradiance_vs_signal": 2.597e-09
+      }
+     ],
+     "share_of_signal": 8.414e-05,
+     "other_paths": {
+      "count": 12,
+      "power": 1.114e-05
+     }
+    }
+   }
+  },
+  "elements": {
+   "M1": {
+    "type": "mirror",
+    "part": "BB1-E02",
+    "rays_hit": 1000,
+    "rays_clipped": 0
+   },
+   "M2": {
+    "type": "mirror",
+    "part": "BB1-E02",
+    "rays_hit": 1000,
+    "rays_clipped": 0
+   },
+   "L1": {
+    "type": "lens",
+    "part": "LA1951-A",
+    "rays_hit": 1000,
+    "rays_clipped": 0
+   },
+   "L2": {
+    "type": "lens",
+    "part": "LA1708-A",
+    "rays_hit": 1000,
+    "rays_clipped": 0
+   },
+   "collimation": {
+    "type": "monitor",
+    "part": null,
+    "rays_hit": 1000,
+    "rays_clipped": 0
+   },
+   "L3": {
+    "type": "lens",
+    "part": "LA1027-A",
+    "rays_hit": 1000,
+    "rays_clipped": 0
+   },
+   "fiber_in": {
+    "type": "detector",
+    "part": null,
+    "rays_hit": 1000,
+    "rays_clipped": 0
+   }
+  },
+  "chief_rays": {
+   "HeNe": [
+    {
+     "bounce": 0,
+     "from_mm": [
+      -215.0,
+      -110.0,
+      90.0
+     ],
+     "to_mm": [
+      -170.0,
+      -110.0,
+      90.0
+     ],
+     "hits": "M1",
+     "stopped_by": null,
+     "length_mm": 45.0
+    },
+    {
+     "bounce": 1,
+     "from_mm": [
+      -170.0,
+      -110.0,
+      90.0
+     ],
+     "to_mm": [
+      -170.0,
+      0.0,
+      90.0
+     ],
+     "hits": "M2",
+     "stopped_by": null,
+     "length_mm": 110.0
+    },
+    {
+     "bounce": 2,
+     "from_mm": [
+      -170.0,
+      0.0,
+      90.0
+     ],
+     "to_mm": [
+      -105.85,
+      0.0,
+      90.0
+     ],
+     "hits": "L1.s1",
+     "stopped_by": null,
+     "length_mm": 64.15
+    },
+    {
+     "bounce": 3,
+     "from_mm": [
+      -105.85,
+      0.0,
+      90.0
+     ],
+     "to_mm": [
+      -94.15,
+      0.0,
+      90.0
+     ],
+     "hits": "L1.s2",
+     "stopped_by": null,
+     "length_mm": 11.7
+    },
+    {
+     "bounce": 4,
+     "from_mm": [
+      -94.15,
+      0.0,
+      90.0
+     ],
+     "to_mm": [
+      120.95,
+      -0.0,
+      90.0
+     ],
+     "hits": "L2.s1",
+     "stopped_by": null,
+     "length_mm": 215.1
+    },
+    {
+     "bounce": 5,
+     "from_mm": [
+      120.95,
+      -0.0,
+      90.0
+     ],
+     "to_mm": [
+      123.75,
+      -0.0,
+      90.0
+     ],
+     "hits": "L2.s2",
+     "stopped_by": null,
+     "length_mm": 2.8
+    },
+    {
+     "bounce": 6,
+     "from_mm": [
+      123.75,
+      -0.0,
+      90.0
+     ],
+     "to_mm": [
+      135.0,
+      -0.0,
+      90.0
+     ],
+     "hits": "collimation",
+     "stopped_by": null,
+     "length_mm": 11.25
+    },
+    {
+     "bounce": 7,
+     "from_mm": [
+      135.0,
+      -0.0,
+      90.0
+     ],
+     "to_mm": [
+      146.4,
+      -0.0,
+      90.0
+     ],
+     "hits": "L3.s1",
+     "stopped_by": null,
+     "length_mm": 11.4
+    },
+    {
+     "bounce": 8,
+     "from_mm": [
+      146.4,
+      -0.0,
+      90.0
+     ],
+     "to_mm": [
+      153.6,
+      -0.0,
+      90.0
+     ],
+     "hits": "L3.s2",
+     "stopped_by": null,
+     "length_mm": 7.2
+    },
+    {
+     "bounce": 9,
+     "from_mm": [
+      153.6,
+      -0.0,
+      90.0
+     ],
+     "to_mm": [
+      183.7,
+      -0.0,
+      90.0
+     ],
+     "hits": "fiber_in",
+     "stopped_by": null,
+     "length_mm": 30.1
+    }
+   ]
+  },
+  "mechanics": {
+   "table": {
+    "part": "MB3045/M",
+    "corner": [
+     -225.0,
+     -150.0
+    ],
+    "size": [
+     450,
+     300
+    ],
+    "thickness": 12.7,
+    "pitch": 25.0,
+    "first_hole": [
+     -212.5,
+     -137.5
+    ],
+    "holes": [
+     18,
+     12
+    ],
+    "top_z": 0.0
+   },
+   "assemblies": {
+    "M1": {
+     "post": "TR50/M",
+     "post_holder": "PH50/M",
+     "base": "BA1S/M",
+     "optic_mount": "KM100",
+     "beam_height_mm": 90.0,
+     "reachable": false,
+     "post_inserted_mm": null,
+     "height_range_mm": [
+      92.2,
+      125.4
+     ],
+     "bolt_hole_mm": [
+      -137.5,
+      -87.5
+     ],
+     "post_position_mm": [
+      -159.393,
+      -120.607
+     ],
+     "tilt_deg": 0.0,
+     "adjust_range_deg": 4.0,
+     "base_deg": 56.5
+    },
+    "M2": {
+     "post": "TR50/M",
+     "post_holder": "PH50/M",
+     "base": "BA1S/M",
+     "optic_mount": "KM100",
+     "beam_height_mm": 90.0,
+     "reachable": false,
+     "post_inserted_mm": null,
+     "height_range_mm": [
+      92.2,
+      125.4
+     ],
+     "bolt_hole_mm": [
+      -212.5,
+      -12.5
+     ],
+     "post_position_mm": [
+      -180.607,
+      10.607
+     ],
+     "tilt_deg": 0.0,
+     "adjust_range_deg": 4.0,
+     "base_deg": 215.9
+    },
+    "L1": {
+     "post": "TR50/M",
+     "post_holder": "PH50/M",
+     "base": "BA1S/M",
+     "optic_mount": "LMR1/M",
+     "beam_height_mm": 90.0,
+     "reachable": true,
+     "post_inserted_mm": 42.1,
+     "height_range_mm": [
+      88.9,
+      122.1
+     ],
+     "bolt_hole_mm": [
+      -112.5,
+      -37.5
+     ],
+     "post_position_mm": [
+      -100.0,
+      0.0
+     ],
+     "tilt_deg": 0.0,
+     "adjust_range_deg": 0.0,
+     "base_deg": 251.6
+    },
+    "L2": {
+     "post": "TR50/M",
+     "post_holder": "PH50/M",
+     "base": "BA1S/M",
+     "optic_mount": "LMR1/M",
+     "beam_height_mm": 90.0,
+     "reachable": true,
+     "post_inserted_mm": 42.1,
+     "height_range_mm": [
+      88.9,
+      122.1
+     ],
+     "bolt_hole_mm": [
+      112.5,
+      -37.5
+     ],
+     "post_position_mm": [
+      122.35,
+      0.0
+     ],
+     "tilt_deg": 0.0,
+     "adjust_range_deg": 0.0,
+     "base_deg": 255.3
+    },
+    "L3": {
+     "post": "TR50/M",
+     "post_holder": "PH50/M",
+     "base": "BA1S/M",
+     "optic_mount": "LMR1/M",
+     "beam_height_mm": 90.0,
+     "reachable": true,
+     "post_inserted_mm": 42.1,
+     "height_range_mm": [
+      88.9,
+      122.1
+     ],
+     "bolt_hole_mm": [
+      162.5,
+      37.5
+     ],
+     "post_position_mm": [
+      150.0,
+      0.0
+     ],
+     "tilt_deg": 0.0,
+     "adjust_range_deg": 0.0,
+     "base_deg": 71.6
+    }
+   },
+   "unmounted": [
+    "collimation",
+    "fiber_in"
+   ],
+   "collision_bodies": {
+    "vendor": 0,
+    "modelled": 20,
+    "modelled_parts": [
+     "BA1S/M",
+     "KM100",
+     "LMR1/M",
+     "PH50/M",
+     "TR50/M"
+    ]
+   }
+  },
+  "collisions": [],
+  "parts_list": {
+   "items": [
+    {
+     "part_number": "MB3045/M",
+     "vendor": "Thorlabs",
+     "quantity": 1,
+     "kind": "breadboard",
+     "description": "Aluminium breadboard, 300 mm x 450 mm x 12.7 mm, M6 taps",
+     "used_by": [
+      "table"
+     ],
+     "orderable": true,
+     "price_usd": null,
+     "cost_usd": null
+    },
+    {
+     "part_number": "LA1027-A",
+     "vendor": "Thorlabs",
+     "quantity": 1,
+     "kind": "lens",
+     "description": "N-BK7 plano-convex lens, 1 inch diameter, f = 34.9 mm, AR coated 350-700 nm",
+     "used_by": [
+      "L3"
+     ],
+     "orderable": true,
+     "price_usd": null,
+     "cost_usd": null
+    },
+    {
+     "part_number": "LA1708-A",
+     "vendor": "Thorlabs",
+     "quantity": 1,
+     "kind": "lens",
+     "description": "N-BK7 plano-convex lens, 1 inch diameter, f = 199.3 mm, AR coated 350-700 nm",
+     "used_by": [
+      "L2"
+     ],
+     "orderable": true,
+     "price_usd": null,
+     "cost_usd": null
+    },
+    {
+     "part_number": "LA1951-A",
+     "vendor": "Thorlabs",
+     "quantity": 1,
+     "kind": "lens",
+     "description": "N-BK7 plano-convex lens, 1 inch diameter, f = 25.3 mm, AR coated 350-700 nm",
+     "used_by": [
+      "L1"
+     ],
+     "orderable": true,
+     "price_usd": null,
+     "cost_usd": null
+    },
+    {
+     "part_number": "BB1-E02",
+     "vendor": "Thorlabs",
+     "quantity": 2,
+     "kind": "mirror",
+     "description": "Broadband dielectric mirror, 1 inch diameter, 400-750 nm",
+     "used_by": [
+      "M1",
+      "M2"
+     ],
+     "orderable": true,
+     "price_usd": null,
+     "cost_usd": null
+    },
+    {
+     "part_number": "KM100",
+     "vendor": "Thorlabs",
+     "quantity": 2,
+     "kind": "mount",
+     "description": "Kinematic mirror mount for 1 inch optics",
+     "used_by": [
+      "M1",
+      "M2"
+     ],
+     "orderable": true,
+     "price_usd": null,
+     "cost_usd": null
+    },
+    {
+     "part_number": "LMR1/M",
+     "vendor": "Thorlabs",
+     "quantity": 3,
+     "kind": "mount",
+     "description": "Lens mount with retaining ring for 1 inch optics, M4 tap",
+     "used_by": [
+      "L1",
+      "L2",
+      "L3"
+     ],
+     "orderable": true,
+     "price_usd": null,
+     "cost_usd": null
+    },
+    {
+     "part_number": "TR50/M",
+     "vendor": "Thorlabs",
+     "quantity": 5,
+     "kind": "post",
+     "description": "Optical post, 12.7 mm diameter, 50 mm long, M4 setscrew and M6 tap",
+     "used_by": [
+      "M1",
+      "M2",
+      "L1",
+      "L2",
+      "L3"
+     ],
+     "orderable": true,
+     "price_usd": null,
+     "cost_usd": null
+    },
+    {
+     "part_number": "PH50/M",
+     "vendor": "Thorlabs",
+     "quantity": 5,
+     "kind": "post_holder",
+     "description": "Post holder for 12.7 mm posts, spring-loaded thumbscrew, L = 50 mm",
+     "used_by": [
+      "M1",
+      "M2",
+      "L1",
+      "L2",
+      "L3"
+     ],
+     "orderable": true,
+     "price_usd": null,
+     "cost_usd": null
+    },
+    {
+     "part_number": "BA1S/M",
+     "vendor": "Thorlabs",
+     "quantity": 5,
+     "kind": "base",
+     "description": "Mounting base, 25 mm x 58 mm x 10 mm",
+     "used_by": [
+      "M1",
+      "M2",
+      "L1",
+      "L2",
+      "L3"
+     ],
+     "orderable": true,
+     "price_usd": null,
+     "cost_usd": null
+    }
+   ],
+   "total_parts": 26,
+   "not_in_catalog": [
+    "fiber_in"
+   ],
+   "not_orderable": [],
+   "priced_subtotal_usd": 0,
+   "total_cost_usd": null,
+   "unpriced": [
+    "MB3045/M",
+    "LA1027-A",
+    "LA1708-A",
+    "LA1951-A",
+    "BB1-E02",
+    "KM100",
+    "LMR1/M",
+    "TR50/M",
+    "PH50/M",
+    "BA1S/M"
+   ]
+  },
+  "diagnostics": [
+   "The field at 'fiber_in' is blurred: its beamlets are too wide for how unevenly the optics bend the light, a 1.684 rad phase error. Give 'HeNe' about 'rays: 8300', or put the detector where the beam is less divergent.",
+   "'M1': beam height 90 mm is out of reach for PH50/M with TR50/M (range 92.2 to 125.4 mm). These reach it: PH50/M with TR30/M.",
+   "'M2': beam height 90 mm is out of reach for PH50/M with TR50/M (range 92.2 to 125.4 mm). These reach it: PH50/M with TR30/M."
+  ]
+ },
+ "scene_yaml": "name: HeNe to 630HP fibre coupler\ntable:\n  part: MB3045/M\n  corner: [-225, -150]\nmount_defaults:\n  post: TR50/M\n  post_holder: PH50/M\n  base: BA1S/M\nsources:\n  - name: HeNe\n    type: gaussian\n    waist_diameter: 0.8\n    position: [-215, -110, 90]\n    yaw_deg: 0\n    wavelength_nm: 633\n    rays: 1000\nelements:\n  - name: M1\n    part: BB1-E02\n    position: [-170, -110, 90]\n    yaw_deg: 135\n    mount: {optic_mount: KM100}\n  - name: M2\n    part: BB1-E02\n    position: [-170, 0, 90]\n    yaw_deg: -45\n    mount: {optic_mount: KM100}\n  - name: L1\n    part: LA1951-A\n    position: [-100, 0, 90]\n    yaw_deg: 0\n    mount: {optic_mount: LMR1/M}\n  - name: L2\n    part: LA1708-A\n    position: [122.35, 0, 90]\n    yaw_deg: 0\n    flip: true\n    mount: {optic_mount: LMR1/M}\n  - name: collimation\n    type: monitor\n    diameter: 25\n    position: [135, 0, 90]\n    yaw_deg: 0\n  - name: L3\n    part: LA1027-A\n    position: [150, 0, 90]\n    yaw_deg: 0\n    mount: {optic_mount: LMR1/M}\n  - name: fiber_in\n    type: detector\n    fiber: 630HP\n    diameter: 2.5\n    position: [183.7, 0, 90]\n    yaw_deg: 0\n",
+ "at": "2026-12-09T19:56:02+00:00"
+}

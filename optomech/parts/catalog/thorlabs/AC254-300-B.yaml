@@ -1,0 +1,55 @@
+part_number: AC254-300-B
+vendor: Thorlabs
+description: Cemented achromatic doublet, 1 inch diameter, f = 300 mm, SF5/N-SF6HT, AR coated 650-1050 nm
+kind: lens
+optical:
+  wavelength_range_nm: [650, 1050]
+  coating: "B: broadband AR 650-1050 nm"
+  ar_reflectance: 0.005
+  radii: [62.40, -77.40, 134.00]
+  thicknesses: [4.0, 2.0]
+  materials: [SF5, N-SF6HT]
+  clear_aperture: 22.86
+mechanical:
+  diameter: 25.4
+  edge_thickness: 5.3
+  step:
+    url: https://media.thorlabs.com/globalassets/items/a/ac/ac2/ac254-300-b/7413-e0w.step
+    origin: [0, 0, 0.3016]
+    x: [1, 0, 0]
+    z: [0, 0, -1]
+    audit:
+      checked: 2026-12-16
+      status: agrees
+      sha256: 31cf827a34bdb16c965d90bd3a1671b0238dd815e1aa3472aa0da3abc0b05f43
+      bytes: 333447
+      record: ea930c93cc66c385
+      measured:
+        diameter: 25.4
+        radii:
+        - 62.4
+        - -77.4
+        - 134.0
+        thicknesses:
+        - 4.0
+        - 2.0
+        edge_thickness: 5.297
+nominal:
+  wavelength_nm: 855
+  efl: 300
+  bfl: 290
+commercial:
+  checked: 2026-12-15
+  url: https://www.thorlabs.com/item/AC254-300-B
+source:
+  checked: 2026-12-15
+  url: https://www.thorlabs.com/unmounted-achromatic-doublets-ar-coated-650---1050-nm?pn=AC254-300-B
+  note: 'Radii (R1, R2, R3), centre thicknesses (tc1, tc2) and glasses from the vendor''s Zemax catalog entry for the
+    part ("Thorlabs Complete Zemax Catalog", file THORLABS_MAY_2026.ZMF, from
+    https://www.thorlabs.com/en/software-pages/zemax/; read with lens-import, checked with lens-audit); they agree
+    with the family page''s item table. Edge thickness (te, nominal), focal length (f) and back focal length (fb, from
+    R3 with the collimated beam entering at R1) from that table, which prints the focal lengths to 0.1 mm. Design
+    wavelengths 706.5, 855 and 1015 nm (General Specifications); nominal values at 855 nm, the middle one and the
+    Zemax entry''s primary wavelength. Coating 650-1050 nm, Ravg < 0.5% per surface at 0 deg (ar_reflectance 0.005,
+    the bound, as the AC254 records); clear aperture > 90% of the diameter (0.9 x 25.4 mm). The cemented face is a
+    bare step between the glasses (no cement layer, docs/known-limits.md).'

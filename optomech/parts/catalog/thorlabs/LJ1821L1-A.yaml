@@ -1,0 +1,54 @@
+part_number: LJ1821L1-A
+vendor: Thorlabs
+description: N-BK7 plano-convex cylindrical lens, f = 50 mm, 20 x 22 mm, AR coated 350-700 nm
+kind: lens
+optical:
+  # vendor: AR coating 350-700 nm, Ravg < 0.5% per surface
+  wavelength_range_nm: [350, 700]
+  coating: "A: broadband AR 350-700 nm"
+  ar_reflectance: 0.005
+  r1: 25.84
+  r2: .inf
+  thickness: 4.01
+  material: N-BK7
+  # curved along the first side of size (the vendor's height, 20 mm), flat along the cylinder axis (22 mm long)
+  cylinder_deg: 90
+  size: [20, 22]
+mechanical:
+  edge_thickness: 2
+  step:
+    url: https://media.thorlabs.com/globalassets/items/l/lj/lj1/lj1821l1-a/5757-e0w.step?v=0116124556
+    origin: [0, 0, 0]
+    x: [1, 0, 0]
+    z: [0, 0, -1]
+    audit:
+      checked: 2026-12-08
+      status: agrees
+      sha256: 2038f733fc5069c77c5144aebb4c0383f327db0cc90a650092c8c1fbf1f56872
+      bytes: 60347
+      record: 6de026652e605756
+      measured:
+        size:
+        - 20.0
+        - 22.0
+        thickness: 4.01
+        r1: 25.84
+        edge_thickness: 1.997
+        r2: .inf
+nominal:
+  wavelength_nm: 587.6
+  efl: 50
+  bfl: 47.4
+commercial:
+  checked: 2026-12-08
+  url: https://www.thorlabs.com/item/LJ1821L1-A
+source:
+  checked: 2026-12-08
+  url: https://www.thorlabs.com/plano-convex-cylindrical-lenses-n-bk7-ar-coated-350-700-nm?pn=LJ1821L1-A
+  note: 'Radius, centre thickness, glass and outline from the vendor Zemax file
+    https://media.thorlabs.com/globalassets/items/l/lj/lj1/lj1821l1-a/ (the -s03.zmx of drawing 5757; lens-import, checked
+    with lens-audit): its faces are TOROIDAL without radius of rotation, curved in the file''s y-z, and its outline
+    the rectangular aperture (SQAP, 20 x 22 mm). Edge thickness, focal length and back focal length (design
+    wavelength 587.6 nm) from the family page table, which agrees with the file to the table''s rounding. Clear
+    aperture > 90% of the outline per the page; a rectangular lens has no clear_aperture in the engine, so the whole
+    outline passes light.'

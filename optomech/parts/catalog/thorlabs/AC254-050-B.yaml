@@ -1,0 +1,51 @@
+part_number: AC254-050-B
+vendor: Thorlabs
+description: Cemented achromatic doublet, 1 inch diameter, f = 50 mm, N-LAK22/N-SF6HT, AR coated 650-1050 nm
+kind: lens
+optical:
+  wavelength_range_nm: [650, 1050]
+  coating: "B: broadband AR 650-1050 nm"
+  ar_reflectance: 0.005
+  radii: [33.55, -27.05, -125.6]
+  thicknesses: [7.5, 1.8]
+  materials: [N-LAK22, N-SF6HT]
+  clear_aperture: 22.86
+mechanical:
+  diameter: 25.4
+  edge_thickness: 6.2
+  step:
+    url: https://media.thorlabs.com/globalassets/items/a/ac/ac2/ac254-050-b/7406-e0w.step
+    origin: [0, 0, 0]
+    x: [1, 0, 0]
+    z: [0, 0, -1]
+    audit:
+      checked: 2026-12-08
+      status: agrees
+      sha256: c8f274b84f8c9302d29568dedb79a67e98e1264286afb48113270a95543486b7
+      bytes: 326955
+      record: 9458e854717a9c6b
+      measured:
+        diameter: 25.4
+        radii:
+        - 33.55
+        - -27.05
+        - -125.6
+        thicknesses:
+        - 7.5
+        - 1.8
+        edge_thickness: 6.231
+nominal:
+  wavelength_nm: 855
+  efl: 50.0
+  bfl: 45.0
+commercial:
+  checked: 2026-12-08
+  url: https://www.thorlabs.com/item/AC254-050-B
+source:
+  checked: 2026-12-08
+  url: https://www.thorlabs.com/unmounted-achromatic-doublets-ar-coated-650---1050-nm?pn=AC254-050-B
+  note: 'Radii, centre thicknesses and glasses from the vendor Zemax file https://media.thorlabs.com/globalassets/items/a/ac/ac2/ac254-050-b/7406-s03.zmx (lens-import); they agree
+    with the family page table (R1, R2, R3, tc1, tc2). Edge thickness, focal length and back focal length (from R3,
+    with the collimated beam entering at R1) from that table; the file''s primary wavelength is 855 nm. Coating
+    650-1050 nm, Ravg < 0.5% per surface at 0 deg (ar_reflectance 0.005, the bound); clear aperture > 90% of the
+    diameter (0.9 x 25.4 mm). The cemented face is a bare step between the glasses (no cement layer, docs/known-limits.md).'

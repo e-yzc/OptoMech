@@ -1,0 +1,137 @@
+# OpenSPIM-style light-sheet microscope: an illumination arm that forms the sheet and a detection arm at 90 degrees.
+# Source: OpenSPIM (https://openspim.org/), table of parts and illumination-axis assembly pages.
+# A 488 nm laser beam (1 mm) is expanded to 2 mm by
+# a 25/50 mm pair, a cylindrical lens (f = 50 mm) focuses it in height only, a 50/25 mm telescope carries that line
+# focus to the front focal plane of the 10x/0.3 illumination objective (18 mm before it, so the height axis leaves it collimated), and the objective focuses the beam in the
+# table plane: a sheet thin sideways (y) and tall (z). The detection objective (20x/0.5) looks along +y at a bead on
+# the sheet, through a 180 mm tube lens, onto a camera. Fold mirrors, the slit and the water chamber are left out
+# (see the note). Objectives are ideal lenses in air.
+#
+#   uv run optomech trace examples/templates/light_sheet_openspim.yaml --png out.png
+#
+# Lengths in mm; the table top is z = 0; the beam is 75 mm high (the source's is 50: see the note).
+name: light sheet, OpenSPIM-style (488 nm, 10x/0.3 illumination, 20x/0.5 detection)
+
+table:
+  part: MB4560/M # the source has MB3045/M; its beam is folded, ours runs straight
+  corner: [-112.5, -137.5] # holes on multiples of 25 mm
+
+mount_defaults:
+  post: TR30/M
+  post_holder: PH30/M
+  base: BA1S/M
+
+sources:
+  - name: laser
+    type: gaussian
+    position: [0, 0, 75]
+    axis: [1, 0, 0]
+    waist_diameter: 1.0 # the laser's output beam, 1/e^2, collimated
+    waist_position: 100
+    wavelength_nm: 488
+    rays: 400
+    body: {size: [100, 40, 40]}
+
+  # A fluorescent bead on the sheet, emitting toward the detection objective. Half angle 26.6 deg = atan(0.5): an ideal
+  # lens takes rays out to tan(angle) f, so this fills the 9 mm pupil (a sine-condition 30 deg would overfill it).
+  - name: bead
+    type: point
+    position: [469.7, 0, 75]
+    axis: [0, 1, 0]
+    half_angle_deg: 26.6
+    wavelength_nm: 520
+    rays: 300
+
+elements:
+  # --- beam expander: 25 mm then 50 mm, 75 mm apart (2x) ---
+  # stands in for AC127-025-A-ML (1/2 inch f = 25 mm doublet; not in the catalog)
+  - name: L1
+    type: ideal_lens
+    focal_length: 25
+    diameter: 12.7
+    position: [60, 0, 75]
+    axis: [1, 0, 0]
+    mount: {optic_mount: LMR05/M}
+
+  # stands in for AC127-050-A-ML (1/2 inch f = 50 mm doublet; not in the catalog)
+  - name: L2
+    type: ideal_lens
+    focal_length: 50
+    diameter: 12.7
+    position: [135, 0, 75]
+    axis: [1, 0, 0]
+    mount: {optic_mount: LMR05/M}
+
+  # stands in for ACY254-050-A (cemented cylindrical achromat, f = 50 mm; housed, not in the catalog): a plano-convex
+  # N-BK7 singlet of the same focal length (49.5 mm at 488 nm), curved in height (cylinder_deg 90): a horizontal line focus
+  - name: CYL
+    type: lens
+    r1: 25.84
+    r2: .inf
+    thickness: 5.0
+    material: N-BK7
+    diameter: 25.4
+    cylinder_deg: 90
+    ar_reflectance: 0.005
+    position: [235, 0, 75]
+    axis: [1, 0, 0]
+    mount: {optic_mount: LMR1/M} # the source uses a rotation mount, RSP1X15/M
+
+  # --- back-focal-plane telescope: 50 mm then 25 mm, 75 mm apart (0.5x) ---
+  # stands in for AC127-050-A-ML
+  - name: LA
+    type: ideal_lens
+    focal_length: 50
+    diameter: 12.7
+    position: [333.7, 0, 75]
+    axis: [1, 0, 0]
+    mount: {optic_mount: LMR05/M}
+
+  # stands in for AC127-025-A-ML
+  - name: LB
+    type: ideal_lens
+    focal_length: 25
+    diameter: 12.7
+    position: [408.7, 0, 75]
+    axis: [1, 0, 0]
+    mount: {optic_mount: LMR05/M}
+
+  # Olympus UMPLFLN10XW, 10x / 0.3, f = 180 / 10 = 18 mm, pupil 2 f NA = 10.8 mm (water dipping, modelled in air)
+  - name: obj_ill
+    type: ideal_lens
+    focal_length: 18
+    diameter: 10.8
+    position: [451.7, 0, 75]
+    axis: [1, 0, 0]
+
+  # the sheet: its waist per axis is in the report's wave block
+  - name: sample
+    type: monitor
+    size: [4, 4]
+    position: [469.7, 0, 75]
+    axis: [1, 0, 0]
+
+  # --- detection arm along +y ---
+  # Olympus UMPLFLN20XW, 20x / 0.5, f = 180 / 20 = 9 mm, pupil 2 f NA = 9 mm
+  - name: obj_det
+    type: ideal_lens
+    focal_length: 9
+    diameter: 9.0
+    position: [469.7, 9, 75]
+    axis: [0, 1, 0]
+
+  # stands in for the Olympus U-TLU tube lens, f = 180 mm (not in the catalog)
+  - name: tube
+    type: ideal_lens
+    focal_length: 180
+    diameter: 25.4
+    position: [469.7, 109, 75]
+    axis: [0, 1, 0]
+
+  # the camera, a bare sensor at the tube lens focus (the source offers several sCMOS cameras)
+  - name: camera
+    type: detector
+    size: [13.3, 13.3]
+    pixel_um: 6.5
+    position: [469.7, 289, 75]
+    axis: [0, 1, 0]

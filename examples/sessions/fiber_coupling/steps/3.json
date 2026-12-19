@@ -1,0 +1,1860 @@
+{
+ "k": 3,
+ "say": "Listing Thorlabs lenses: a 0.8 mm beam into a ~4 um mode needs a focal length of about 4 mm, so I'm looking for a short-focus asphere.",
+ "tool": "list_parts",
+ "args": {
+  "kind": "lens",
+  "vendor": "Thorlabs"
+ },
+ "ok": true,
+ "result": {
+  "parts": [
+   {
+    "part_number": "AC254-030-A",
+    "vendor": "Thorlabs",
+    "kind": "lens",
+    "description": "Cemented achromatic doublet, 1 inch diameter, f = 30 mm, N-BAF10/N-SF6HT, AR coated 400-700 nm",
+    "body_audit": "agrees (2026-12-08)",
+    "orderable": true,
+    "specs": {
+     "wavelength_nm": 587.6,
+     "efl": 30,
+     "bfl_tolerance": 0.7,
+     "bfl": 22.9,
+     "wavelength_range_nm": [
+      400,
+      700
+     ],
+     "coating": "A: broadband AR 400-700 nm",
+     "ar_reflectance": 0.005,
+     "radii": [
+      20.89,
+      -16.73,
+      -79.8
+     ],
+     "thicknesses": [
+      12,
+      2
+     ],
+     "materials": [
+      "N-BAF10",
+      "N-SF6HT"
+     ],
+     "clear_aperture": 22.86,
+     "diameter": 25.4,
+     "edge_thickness": 8.8
+    }
+   },
+   {
+    "part_number": "AC254-030-B",
+    "vendor": "Thorlabs",
+    "kind": "lens",
+    "description": "Cemented achromatic doublet, 1 inch diameter, f = 30 mm, N-BAF10/N-SF6HT, AR coated 650-1050 nm",
+    "body_audit": "agrees (2026-12-08)",
+    "orderable": true,
+    "specs": {
+     "wavelength_nm": 855,
+     "efl": 30.0,
+     "bfl": 23.0,
+     "wavelength_range_nm": [
+      650,
+      1050
+     ],
+     "coating": "B: broadband AR 650-1050 nm",
+     "ar_reflectance": 0.005,
+     "radii": [
+      21.09,
+      -16.18,
+      -79.08
+     ],
+     "thicknesses": [
+      12,
+      1.5
+     ],
+     "materials": [
+      "N-BAF10",
+      "N-SF6HT"
+     ],
+     "clear_aperture": 22.86,
+     "diameter": 25.4,
+     "edge_thickness": 8.35
+    }
+   },
+   {
+    "part_number": "AC254-050-A",
+    "vendor": "Thorlabs",
+    "kind": "lens",
+    "description": "Cemented achromatic doublet, 1 inch diameter, f = 50.2 mm, N-BAF10/SF10, AR coated 400-700 nm",
+    "body_audit": "agrees (2026-12-08)",
+    "orderable": true,
+    "specs": {
+     "wavelength_nm": 587.6,
+     "efl": 50.2,
+     "bfl": 43.4,
+     "wavelength_range_nm": [
+      400,
+      700
+     ],
+     "coating": "A: broadband AR 400-700 nm",
+     "ar_reflectance": 0.005,
+     "radii": [
+      33.34,
+      -22.28,
+      -291.07
+     ],
+     "thicknesses": [
+      9,
+      2.5
+     ],
+     "materials": [
+      "N-BAF10",
+      "SF10"
+     ],
+     "clear_aperture": 22.86,
+     "diameter": 25.4,
+     "edge_thickness": 8.77
+    }
+   },
+   {
+    "part_number": "AC254-050-B",
+    "vendor": "Thorlabs",
+    "kind": "lens",
+    "description": "Cemented achromatic doublet, 1 inch diameter, f = 50 mm, N-LAK22/N-SF6HT, AR coated 650-1050 nm",
+    "body_audit": "agrees (2026-12-08)",
+    "orderable": true,
+    "specs": {
+     "wavelength_nm": 855,
+     "efl": 50.0,
+     "bfl": 45.0,
+     "wavelength_range_nm": [
+      650,
+      1050
+     ],
+     "coating": "B: broadband AR 650-1050 nm",
+     "ar_reflectance": 0.005,
+     "radii": [
+      33.55,
+      -27.05,
+      -125.6
+     ],
+     "thicknesses": [
+      7.5,
+      1.8
+     ],
+     "materials": [
+      "N-LAK22",
+      "N-SF6HT"
+     ],
+     "clear_aperture": 22.86,
+     "diameter": 25.4,
+     "edge_thickness": 6.2
+    }
+   },
+   {
+    "part_number": "AC254-075-A",
+    "vendor": "Thorlabs",
+    "kind": "lens",
+    "description": "Cemented achromatic doublet, 1 inch diameter, f = 74.9 mm, N-BK7/N-SF5, AR coated 400-700 nm",
+    "body_audit": "agrees (2026-12-08)",
+    "orderable": true,
+    "specs": {
+     "wavelength_nm": 587.6,
+     "efl": 74.9,
+     "bfl": 70.3,
+     "wavelength_range_nm": [
+      400,
+      700
+     ],
+     "coating": "A: broadband AR 400-700 nm",
+     "ar_reflectance": 0.005,
+     "radii": [
+      46.54,
+      -33.91,
+      -95.54
+     ],
+     "thicknesses": [
+      7,
+      2.5
+     ],
+     "materials": [
+      "N-BK7",
+      "N-SF5"
+     ],
+     "clear_aperture": 22.86,
+     "diameter": 25.4,
+     "edge_thickness": 6.9
+    }
+   },
+   {
+    "part_number": "AC254-075-B",
+    "vendor": "Thorlabs",
+    "kind": "lens",
+    "description": "Cemented achromatic doublet, 1 inch diameter, f = 75 mm, N-BAF10/N-SF6HT, AR coated 650-1050 nm",
+    "body_audit": "agrees (2026-12-08)",
+    "orderable": true,
+    "specs": {
+     "wavelength_nm": 855,
+     "efl": 75.0,
+     "bfl": 69.9,
+     "wavelength_range_nm": [
+      650,
+      1050
+     ],
+     "coating": "B: broadband AR 650-1050 nm",
+     "ar_reflectance": 0.005,
+     "radii": [
+      36.9,
+      -42.17,
+      417.8
+     ],
+     "thicknesses": [
+      5,
+      1.6
+     ],
+     "materials": [
+      "N-BAF10",
+      "N-SF6HT"
+     ],
+     "clear_aperture": 22.86,
+     "diameter": 25.4,
+     "edge_thickness": 4.59
+    }
+   },
+   {
+    "part_number": "AC254-100-A",
+    "vendor": "Thorlabs",
+    "kind": "lens",
+    "description": "Cemented achromatic doublet, 1 inch diameter, f = 100.1 mm, N-BK7/SF5, AR coated 400-700 nm",
+    "body_audit": "agrees (2026-12-08)",
+    "orderable": true,
+    "specs": {
+     "wavelength_nm": 587.6,
+     "efl": 100.1,
+     "bfl_tolerance": 0.1,
+     "bfl": 97.1,
+     "wavelength_range_nm": [
+      400,
+      700
+     ],
+     "coating": "A: broadband AR 400-700 nm",
+     "ar_reflectance": 0.005,
+     "radii": [
+      62.75,
+      -45.71,
+      -128.23
+     ],
+     "thicknesses": [
+      4,
+      2.5
+     ],
+     "materials": [
+      "N-BK7",
+      "SF5"
+     ],
+     "clear_aperture": 22.86,
+     "diameter": 25.4,
+     "edge_thickness": 4.61
+    }
+   },
+   {
+    "part_number": "AC254-100-B",
+    "vendor": "Thorlabs",
+    "kind": "lens",
+    "description": "Cemented achromatic doublet, 1 inch diameter, f = 100 mm, N-LAK22/N-SF6HT, AR coated 650-1050 nm",
+    "body_audit": "agrees (2026-12-08)",
+    "orderable": true,
+    "specs": {
+     "wavelength_nm": 855,
+     "efl": 100.0,
+     "bfl": 97.1,
+     "wavelength_range_nm": [
+      650,
+      1050
+     ],
+     "coating": "B: broadband AR 650-1050 nm",
+     "ar_reflectance": 0.005,
+     "radii": [
+      66.68,
+      -53.7,
+      -259.41
+     ],
+     "thicknesses": [
+      4,
+      1.5
+     ],
+     "materials": [
+      "N-LAK22",
+      "N-SF6HT"
+     ],
+     "clear_aperture": 22.86,
+     "diameter": 25.4,
+     "edge_thickness": 4.0
+    }
+   },
+   {
+    "part_number": "AC254-150-A",
+    "vendor": "Thorlabs",
+    "kind": "lens",
+    "description": "Cemented achromatic doublet, 1 inch diameter, f = 150 mm, N-BK7/SF5, AR coated 400-700 nm",
+    "body_audit": "agrees (2026-12-08)",
+    "orderable": true,
+    "specs": {
+     "wavelength_nm": 587.6,
+     "efl": 150,
+     "bfl": 146.1,
+     "wavelength_range_nm": [
+      400,
+      700
+     ],
+     "coating": "A: broadband AR 400-700 nm",
+     "ar_reflectance": 0.005,
+     "radii": [
+      91.62,
+      -66.68,
+      -197.7
+     ],
+     "thicknesses": [
+      5.7,
+      2.2
+     ],
+     "materials": [
+      "N-BK7",
+      "SF5"
+     ],
+     "clear_aperture": 22.86,
+     "diameter": 25.4,
+     "edge_thickness": 6.6
+    }
+   },
+   {
+    "part_number": "AC254-150-B",
+    "vendor": "Thorlabs",
+    "kind": "lens",
+    "description": "Cemented achromatic doublet, 1 inch diameter, f = 150 mm, N-LAK22/N-SF6HT, AR coated 650-1050 nm",
+    "body_audit": "agrees (2026-12-08)",
+    "orderable": true,
+    "specs": {
+     "wavelength_nm": 855,
+     "efl": 150.0,
+     "bfl": 144.6,
+     "wavelength_range_nm": [
+      650,
+      1050
+     ],
+     "coating": "B: broadband AR 650-1050 nm",
+     "ar_reflectance": 0.005,
+     "radii": [
+      83.6,
+      -89.33,
+      -1330.5
+     ],
+     "thicknesses": [
+      4,
+      3.5
+     ],
+     "materials": [
+      "N-LAK22",
+      "N-SF6HT"
+     ],
+     "clear_aperture": 22.86,
+     "diameter": 25.4,
+     "edge_thickness": 6.5
+    }
+   },
+   {
+    "part_number": "AC254-200-A",
+    "vendor": "Thorlabs",
+    "kind": "lens",
+    "description": "Cemented achromatic doublet, 1 inch diameter, f = 200.2 mm, N-SSK5/LAFN7, AR coated 400-700 nm",
+    "body_audit": "agrees (2026-12-08)",
+    "orderable": true,
+    "specs": {
+     "wavelength_nm": 587.6,
+     "efl": 200.2,
+     "bfl": 194,
+     "wavelength_range_nm": [
+      400,
+      700
+     ],
+     "coating": "A: broadband AR 400-700 nm",
+     "ar_reflectance": 0.005,
+     "radii": [
+      77.4,
+      -87.57,
+      291.07
+     ],
+     "thicknesses": [
+      4,
+      2.5
+     ],
+     "materials": [
+      "N-SSK5",
+      "LAFN7"
+     ],
+     "clear_aperture": 22.86,
+     "diameter": 25.4,
+     "edge_thickness": 5.7
+    }
+   },
+   {
+    "part_number": "AC254-200-B",
+    "vendor": "Thorlabs",
+    "kind": "lens",
+    "description": "Cemented achromatic doublet, 1 inch diameter, f = 200 mm, N-LAK22/SF10, AR coated 650-1050 nm",
+    "body_audit": "agrees (2026-12-08)",
+    "orderable": true,
+    "specs": {
+     "wavelength_nm": 855,
+     "efl": 200.0,
+     "bfl": 194.8,
+     "wavelength_range_nm": [
+      650,
+      1050
+     ],
+     "coating": "B: broadband AR 650-1050 nm",
+     "ar_reflectance": 0.005,
+     "radii": [
+      106.41,
+      -96.61,
+      2000
+     ],
+     "thicknesses": [
+      4,
+      4
+     ],
+     "materials": [
+      "N-LAK22",
+      "SF10"
+     ],
+     "clear_aperture": 22.86,
+     "diameter": 25.4,
+     "edge_thickness": 7.3
+    }
+   },
+   {
+    "part_number": "AL1225-B",
+    "vendor": "Thorlabs",
+    "kind": "lens",
+    "description": "N-BK7 precision asphere, 12.5 mm diameter, f = 25 mm, NA 0.23, AR coated 650-1050 nm",
+    "body_audit": "agrees (2026-12-07)",
+    "orderable": true,
+    "specs": {
+     "wavelength_nm": 780,
+     "efl": 25.0,
+     "bfl": 22.354,
+     "wavelength_range_nm": [
+      650,
+      1050
+     ],
+     "coating": "B: broadband AR 650-1050 nm",
+     "ar_reflectance": 0.005,
+     "r1": 12.78,
+     "conic1": -0.6,
+     "asphere1": [
+      1.842989761529e-06,
+      -3.817225154451e-09,
+      -2.434545726277e-11,
+      3.173049559587e-14,
+      -3.700237030871e-15,
+      6.510782069663e-17,
+      -4.960414659811e-19
+     ],
+     "r2": "inf",
+     "thickness": 4.0,
+     "material": "N-BK7",
+     "clear_aperture": 11.25,
+     "diameter": 12.5
+    }
+   },
+   {
+    "part_number": "LA1027-A",
+    "vendor": "Thorlabs",
+    "kind": "lens",
+    "description": "N-BK7 plano-convex lens, 1 inch diameter, f = 34.9 mm, AR coated 350-700 nm",
+    "body_audit": "agrees (2026-12-08)",
+    "orderable": true,
+    "specs": {
+     "wavelength_nm": 587.6,
+     "efl": 34.9,
+     "bfl": 30.1,
+     "bfl_tolerance": 0.15,
+     "wavelength_range_nm": [
+      350,
+      700
+     ],
+     "coating": "A: broadband AR 350-700 nm",
+     "ar_reflectance": 0.005,
+     "r1": 18.0,
+     "r2": "inf",
+     "thickness": 7.2,
+     "material": "N-BK7",
+     "clear_aperture": 22.86,
+     "diameter": 25.4,
+     "edge_thickness": 2.0
+    }
+   },
+   {
+    "part_number": "LA1027-B",
+    "vendor": "Thorlabs",
+    "kind": "lens",
+    "description": "N-BK7 plano-convex lens, 1 inch diameter, f = 34.9 mm, AR coated 650-1050 nm",
+    "body_audit": "agrees (2026-12-08)",
+    "orderable": true,
+    "specs": {
+     "wavelength_nm": 587.6,
+     "efl": 34.9,
+     "bfl": 30.1,
+     "bfl_tolerance": 0.15,
+     "wavelength_range_nm": [
+      650,
+      1050
+     ],
+     "coating": "B: broadband AR 650-1050 nm",
+     "ar_reflectance": 0.005,
+     "r1": 18.0,
+     "r2": "inf",
+     "thickness": 7.2,
+     "material": "N-BK7",
+     "clear_aperture": 22.86,
+     "diameter": 25.4,
+     "edge_thickness": 2.0
+    }
+   },
+   {
+    "part_number": "LA1027-C",
+    "vendor": "Thorlabs",
+    "kind": "lens",
+    "description": "N-BK7 plano-convex lens, 1 inch diameter, f = 34.9 mm, AR coated 1050-1700 nm",
+    "body_audit": "agrees (2026-12-08)",
+    "orderable": true,
+    "specs": {
+     "wavelength_nm": 587.6,
+     "efl": 34.9,
+     "bfl": 30.1,
+     "bfl_tolerance": 0.15,
+     "wavelength_range_nm": [
+      1050,
+      1700
+     ],
+     "coating": "C: broadband AR 1050-1700 nm",
+     "ar_reflectance": 0.005,
+     "r1": 18.0,
+     "r2": "inf",
+     "thickness": 7.2,
+     "material": "N-BK7",
+     "clear_aperture": 22.86,
+     "diameter": 25.4,
+     "edge_thickness": 2.0
+    }
+   },
+   {
+    "part_number": "LA1027",
+    "vendor": "Thorlabs",
+    "kind": "lens",
+    "description": "N-BK7 plano-convex lens, 1 inch diameter, f = 34.9 mm, uncoated",
+    "body_audit": "agrees (2026-12-08)",
+    "orderable": true,
+    "specs": {
+     "wavelength_nm": 587.6,
+     "efl": 34.9,
+     "bfl": 30.1,
+     "bfl_tolerance": 0.15,
+     "r1": 18.0,
+     "r2": "inf",
+     "thickness": 7.2,
+     "material": "N-BK7",
+     "clear_aperture": 22.86,
+     "wavelength_range_nm": [
+      350,
+      2000
+     ],
+     "coating": "uncoated N-BK7",
+     "diameter": 25.4,
+     "edge_thickness": 2.0
+    }
+   },
+   {
+    "part_number": "LA1131-A",
+    "vendor": "Thorlabs",
+    "kind": "lens",
+    "description": "N-BK7 plano-convex lens, 1 inch diameter, f = 50 mm, AR coated 350-700 nm",
+    "body_audit": "agrees (2026-12-08)",
+    "orderable": true,
+    "specs": {
+     "wavelength_nm": 587.6,
+     "efl": 49.8,
+     "bfl": 46.3,
+     "wavelength_range_nm": [
+      350,
+      700
+     ],
+     "coating": "A: broadband AR 350-700 nm",
+     "ar_reflectance": 0.005,
+     "r1": 25.75,
+     "r2": "inf",
+     "thickness": 5.34,
+     "material": "N-BK7",
+     "clear_aperture": 22.86,
+     "diameter": 25.4,
+     "edge_thickness": 2.0
+    }
+   },
+   {
+    "part_number": "LA1131-B",
+    "vendor": "Thorlabs",
+    "kind": "lens",
+    "description": "N-BK7 plano-convex lens, 1 inch diameter, f = 50 mm, AR coated 650-1050 nm",
+    "body_audit": "agrees (2026-12-08)",
+    "orderable": true,
+    "specs": {
+     "wavelength_nm": 587.6,
+     "efl": 49.8,
+     "bfl": 46.3,
+     "wavelength_range_nm": [
+      650,
+      1050
+     ],
+     "coating": "B: broadband AR 650-1050 nm",
+     "ar_reflectance": 0.005,
+     "r1": 25.75,
+     "r2": "inf",
+     "thickness": 5.34,
+     "material": "N-BK7",
+     "clear_aperture": 22.86,
+     "diameter": 25.4,
+     "edge_thickness": 2.0
+    }
+   },
+   {
+    "part_number": "LA1131-C",
+    "vendor": "Thorlabs",
+    "kind": "lens",
+    "description": "N-BK7 plano-convex lens, 1 inch diameter, f = 50 mm, AR coated 1050-1700 nm",
+    "body_audit": "agrees (2026-12-08)",
+    "orderable": true,
+    "specs": {
+     "wavelength_nm": 587.6,
+     "efl": 49.8,
+     "bfl": 46.3,
+     "wavelength_range_nm": [
+      1050,
+      1700
+     ],
+     "coating": "C: broadband AR 1050-1700 nm",
+     "ar_reflectance": 0.005,
+     "r1": 25.75,
+     "r2": "inf",
+     "thickness": 5.34,
+     "material": "N-BK7",
+     "clear_aperture": 22.86,
+     "diameter": 25.4,
+     "edge_thickness": 2.0
+    }
+   },
+   {
+    "part_number": "LA1131",
+    "vendor": "Thorlabs",
+    "kind": "lens",
+    "description": "N-BK7 plano-convex lens, 1 inch diameter, f = 50 mm, uncoated",
+    "body_audit": "agrees (2026-12-08)",
+    "orderable": true,
+    "specs": {
+     "wavelength_nm": 587.6,
+     "efl": 49.8,
+     "bfl": 46.3,
+     "wavelength_range_nm": [
+      350,
+      2000
+     ],
+     "coating": "uncoated N-BK7",
+     "r1": 25.75,
+     "r2": "inf",
+     "thickness": 5.34,
+     "material": "N-BK7",
+     "clear_aperture": 22.86,
+     "diameter": 25.4,
+     "edge_thickness": 2.0
+    }
+   },
+   {
+    "part_number": "LA1134-A",
+    "vendor": "Thorlabs",
+    "kind": "lens",
+    "description": "N-BK7 plano-convex lens, 1 inch diameter, f = 59.8 mm, AR coated 350-700 nm",
+    "body_audit": "agrees (2026-12-08)",
+    "orderable": true,
+    "specs": {
+     "wavelength_nm": 587.6,
+     "efl": 59.8,
+     "bfl": 56.7,
+     "bfl_tolerance": 0.15,
+     "wavelength_range_nm": [
+      350,
+      700
+     ],
+     "coating": "A: broadband AR 350-700 nm",
+     "ar_reflectance": 0.005,
+     "r1": 30.9,
+     "r2": "inf",
+     "thickness": 4.7,
+     "material": "N-BK7",
+     "clear_aperture": 22.86,
+     "diameter": 25.4,
+     "edge_thickness": 2.0
+    }
+   },
+   {
+    "part_number": "LA1134-B",
+    "vendor": "Thorlabs",
+    "kind": "lens",
+    "description": "N-BK7 plano-convex lens, 1 inch diameter, f = 59.8 mm, AR coated 650-1050 nm",
+    "body_audit": "agrees (2026-12-08)",
+    "orderable": true,
+    "specs": {
+     "wavelength_nm": 587.6,
+     "efl": 59.8,
+     "bfl": 56.7,
+     "bfl_tolerance": 0.15,
+     "wavelength_range_nm": [
+      650,
+      1050
+     ],
+     "coating": "B: broadband AR 650-1050 nm",
+     "ar_reflectance": 0.005,
+     "r1": 30.9,
+     "r2": "inf",
+     "thickness": 4.7,
+     "material": "N-BK7",
+     "clear_aperture": 22.86,
+     "diameter": 25.4,
+     "edge_thickness": 2.0
+    }
+   },
+   {
+    "part_number": "LA1134-C",
+    "vendor": "Thorlabs",
+    "kind": "lens",
+    "description": "N-BK7 plano-convex lens, 1 inch diameter, f = 59.8 mm, AR coated 1050-1700 nm",
+    "body_audit": "agrees (2026-12-08)",
+    "orderable": true,
+    "specs": {
+     "wavelength_nm": 587.6,
+     "efl": 59.8,
+     "bfl": 56.7,
+     "bfl_tolerance": 0.15,
+     "wavelength_range_nm": [
+      1050,
+      1700
+     ],
+     "coating": "C: broadband AR 1050-1700 nm",
+     "ar_reflectance": 0.005,
+     "r1": 30.9,
+     "r2": "inf",
+     "thickness": 4.7,
+     "material": "N-BK7",
+     "clear_aperture": 22.86,
+     "diameter": 25.4,
+     "edge_thickness": 2.0
+    }
+   },
+   {
+    "part_number": "LA1134",
+    "vendor": "Thorlabs",
+    "kind": "lens",
+    "description": "N-BK7 plano-convex lens, 1 inch diameter, f = 59.8 mm, uncoated",
+    "body_audit": "agrees (2026-12-08)",
+    "orderable": true,
+    "specs": {
+     "wavelength_nm": 587.6,
+     "efl": 59.8,
+     "bfl": 56.7,
+     "bfl_tolerance": 0.15,
+     "r1": 30.9,
+     "r2": "inf",
+     "thickness": 4.7,
+     "material": "N-BK7",
+     "clear_aperture": 22.86,
+     "wavelength_range_nm": [
+      350,
+      2000
+     ],
+     "coating": "uncoated N-BK7",
+     "diameter": 25.4,
+     "edge_thickness": 2.0
+    }
+   },
+   {
+    "part_number": "LA1433-A",
+    "vendor": "Thorlabs",
+    "kind": "lens",
+    "description": "N-BK7 plano-convex lens, 1 inch diameter, f = 149.5 mm, AR coated 350-700 nm",
+    "body_audit": "agrees (2026-12-08)",
+    "orderable": true,
+    "specs": {
+     "wavelength_nm": 587.6,
+     "efl": 149.5,
+     "bfl": 147.5,
+     "bfl_tolerance": 0.15,
+     "wavelength_range_nm": [
+      350,
+      700
+     ],
+     "coating": "A: broadband AR 350-700 nm",
+     "ar_reflectance": 0.005,
+     "r1": 77.3,
+     "r2": "inf",
+     "thickness": 3.05,
+     "material": "N-BK7",
+     "clear_aperture": 22.86,
+     "diameter": 25.4,
+     "edge_thickness": 2.0
+    }
+   },
+   {
+    "part_number": "LA1433-B",
+    "vendor": "Thorlabs",
+    "kind": "lens",
+    "description": "N-BK7 plano-convex lens, 1 inch diameter, f = 149.5 mm, AR coated 650-1050 nm",
+    "body_audit": "agrees (2026-12-08)",
+    "orderable": true,
+    "specs": {
+     "wavelength_nm": 587.6,
+     "efl": 149.5,
+     "bfl": 147.5,
+     "bfl_tolerance": 0.15,
+     "wavelength_range_nm": [
+      650,
+      1050
+     ],
+     "coating": "B: broadband AR 650-1050 nm",
+     "ar_reflectance": 0.005,
+     "r1": 77.3,
+     "r2": "inf",
+     "thickness": 3.05,
+     "material": "N-BK7",
+     "clear_aperture": 22.86,
+     "diameter": 25.4,
+     "edge_thickness": 2.0
+    }
+   },
+   {
+    "part_number": "LA1433-C",
+    "vendor": "Thorlabs",
+    "kind": "lens",
+    "description": "N-BK7 plano-convex lens, 1 inch diameter, f = 149.5 mm, AR coated 1050-1700 nm",
+    "body_audit": "agrees (2026-12-08)",
+    "orderable": true,
+    "specs": {
+     "wavelength_nm": 587.6,
+     "efl": 149.5,
+     "bfl": 147.5,
+     "bfl_tolerance": 0.15,
+     "wavelength_range_nm": [
+      1050,
+      1700
+     ],
+     "coating": "C: broadband AR 1050-1700 nm",
+     "ar_reflectance": 0.005,
+     "r1": 77.3,
+     "r2": "inf",
+     "thickness": 3.05,
+     "material": "N-BK7",
+     "clear_aperture": 22.86,
+     "diameter": 25.4,
+     "edge_thickness": 2.0
+    }
+   },
+   {
+    "part_number": "LA1433",
+    "vendor": "Thorlabs",
+    "kind": "lens",
+    "description": "N-BK7 plano-convex lens, 1 inch diameter, f = 149.5 mm, uncoated",
+    "body_audit": "agrees (2026-12-08)",
+    "orderable": true,
+    "specs": {
+     "wavelength_nm": 587.6,
+     "efl": 149.5,
+     "bfl": 147.5,
+     "bfl_tolerance": 0.15,
+     "r1": 77.3,
+     "r2": "inf",
+     "thickness": 3.05,
+     "material": "N-BK7",
+     "clear_aperture": 22.86,
+     "wavelength_range_nm": [
+      350,
+      2000
+     ],
+     "coating": "uncoated N-BK7",
+     "diameter": 25.4,
+     "edge_thickness": 2.0
+    }
+   },
+   {
+    "part_number": "LA1484-A",
+    "vendor": "Thorlabs",
+    "kind": "lens",
+    "description": "N-BK7 plano-convex lens, 1 inch diameter, f = 299 mm, AR coated 350-700 nm",
+    "body_audit": "agrees (2026-12-08)",
+    "orderable": true,
+    "specs": {
+     "wavelength_nm": 587.6,
+     "efl": 299.0,
+     "bfl": 297.3,
+     "bfl_tolerance": 0.15,
+     "wavelength_range_nm": [
+      350,
+      700
+     ],
+     "coating": "A: broadband AR 350-700 nm",
+     "ar_reflectance": 0.005,
+     "r1": 154.5,
+     "r2": "inf",
+     "thickness": 2.5,
+     "material": "N-BK7",
+     "clear_aperture": 22.86,
+     "diameter": 25.4,
+     "edge_thickness": 2.0
+    }
+   },
+   {
+    "part_number": "LA1484-B",
+    "vendor": "Thorlabs",
+    "kind": "lens",
+    "description": "N-BK7 plano-convex lens, 1 inch diameter, f = 299 mm, AR coated 650-1050 nm",
+    "body_audit": "agrees (2026-12-08)",
+    "orderable": true,
+    "specs": {
+     "wavelength_nm": 587.6,
+     "efl": 299.0,
+     "bfl": 297.3,
+     "bfl_tolerance": 0.15,
+     "wavelength_range_nm": [
+      650,
+      1050
+     ],
+     "coating": "B: broadband AR 650-1050 nm",
+     "ar_reflectance": 0.005,
+     "r1": 154.5,
+     "r2": "inf",
+     "thickness": 2.5,
+     "material": "N-BK7",
+     "clear_aperture": 22.86,
+     "diameter": 25.4,
+     "edge_thickness": 2.0
+    }
+   },
+   {
+    "part_number": "LA1484-C",
+    "vendor": "Thorlabs",
+    "kind": "lens",
+    "description": "N-BK7 plano-convex lens, 1 inch diameter, f = 299 mm, AR coated 1050-1700 nm",
+    "body_audit": "agrees (2026-12-08)",
+    "orderable": true,
+    "specs": {
+     "wavelength_nm": 587.6,
+     "efl": 299.0,
+     "bfl": 297.3,
+     "bfl_tolerance": 0.15,
+     "wavelength_range_nm": [
+      1050,
+      1700
+     ],
+     "coating": "C: broadband AR 1050-1700 nm",
+     "ar_reflectance": 0.005,
+     "r1": 154.5,
+     "r2": "inf",
+     "thickness": 2.5,
+     "material": "N-BK7",
+     "clear_aperture": 22.86,
+     "diameter": 25.4,
+     "edge_thickness": 2.0
+    }
+   },
+   {
+    "part_number": "LA1484",
+    "vendor": "Thorlabs",
+    "kind": "lens",
+    "description": "N-BK7 plano-convex lens, 1 inch diameter, f = 299 mm, uncoated",
+    "body_audit": "agrees (2026-12-08)",
+    "orderable": true,
+    "specs": {
+     "wavelength_nm": 587.6,
+     "efl": 299.0,
+     "bfl": 297.3,
+     "bfl_tolerance": 0.15,
+     "r1": 154.5,
+     "r2": "inf",
+     "thickness": 2.5,
+     "material": "N-BK7",
+     "clear_aperture": 22.86,
+     "wavelength_range_nm": [
+      350,
+      2000
+     ],
+     "coating": "uncoated N-BK7",
+     "diameter": 25.4,
+     "edge_thickness": 2.0
+    }
+   },
+   {
+    "part_number": "LA1509-A",
+    "vendor": "Thorlabs",
+    "kind": "lens",
+    "description": "N-BK7 plano-convex lens, 1 inch diameter, f = 100 mm, AR coated 350-700 nm",
+    "body_audit": "agrees (2026-12-08)",
+    "orderable": true,
+    "specs": {
+     "wavelength_nm": 587.6,
+     "efl": 99.7,
+     "bfl": 97.3,
+     "wavelength_range_nm": [
+      350,
+      700
+     ],
+     "coating": "A: broadband AR 350-700 nm",
+     "ar_reflectance": 0.005,
+     "r1": 51.5,
+     "r2": "inf",
+     "thickness": 3.59,
+     "material": "N-BK7",
+     "clear_aperture": 22.86,
+     "diameter": 25.4,
+     "edge_thickness": 2.0
+    }
+   },
+   {
+    "part_number": "LA1509-B",
+    "vendor": "Thorlabs",
+    "kind": "lens",
+    "description": "N-BK7 plano-convex lens, 1 inch diameter, f = 100 mm, AR coated 650-1050 nm",
+    "body_audit": "agrees (2026-12-08)",
+    "orderable": true,
+    "specs": {
+     "wavelength_nm": 587.6,
+     "efl": 99.7,
+     "bfl": 97.3,
+     "wavelength_range_nm": [
+      650,
+      1050
+     ],
+     "coating": "B: broadband AR 650-1050 nm",
+     "ar_reflectance": 0.005,
+     "r1": 51.5,
+     "r2": "inf",
+     "thickness": 3.59,
+     "material": "N-BK7",
+     "clear_aperture": 22.86,
+     "diameter": 25.4,
+     "edge_thickness": 2.0
+    }
+   },
+   {
+    "part_number": "LA1509-C",
+    "vendor": "Thorlabs",
+    "kind": "lens",
+    "description": "N-BK7 plano-convex lens, 1 inch diameter, f = 100 mm, AR coated 1050-1700 nm",
+    "body_audit": "agrees (2026-12-08)",
+    "orderable": true,
+    "specs": {
+     "wavelength_nm": 587.6,
+     "efl": 99.7,
+     "bfl": 97.3,
+     "wavelength_range_nm": [
+      1050,
+      1700
+     ],
+     "coating": "C: broadband AR 1050-1700 nm",
+     "ar_reflectance": 0.005,
+     "r1": 51.5,
+     "r2": "inf",
+     "thickness": 3.59,
+     "material": "N-BK7",
+     "clear_aperture": 22.86,
+     "diameter": 25.4,
+     "edge_thickness": 2.0
+    }
+   },
+   {
+    "part_number": "LA1509",
+    "vendor": "Thorlabs",
+    "kind": "lens",
+    "description": "N-BK7 plano-convex lens, 1 inch diameter, f = 100 mm, uncoated",
+    "body_audit": "agrees (2026-12-08)",
+    "orderable": true,
+    "specs": {
+     "wavelength_nm": 587.6,
+     "efl": 99.7,
+     "bfl": 97.3,
+     "wavelength_range_nm": [
+      350,
+      2000
+     ],
+     "coating": "uncoated N-BK7",
+     "r1": 51.5,
+     "r2": "inf",
+     "thickness": 3.59,
+     "material": "N-BK7",
+     "clear_aperture": 22.86,
+     "diameter": 25.4,
+     "edge_thickness": 2.0
+    }
+   },
+   {
+    "part_number": "LA1608-A",
+    "vendor": "Thorlabs",
+    "kind": "lens",
+    "description": "N-BK7 plano-convex lens, 1 inch diameter, f = 75 mm, AR coated 350-700 nm",
+    "body_audit": "agrees (2026-12-08)",
+    "orderable": true,
+    "specs": {
+     "wavelength_nm": 587.6,
+     "efl": 74.8,
+     "bfl": 72.0,
+     "wavelength_range_nm": [
+      350,
+      700
+     ],
+     "coating": "A: broadband AR 350-700 nm",
+     "ar_reflectance": 0.005,
+     "r1": 38.63,
+     "r2": "inf",
+     "thickness": 4.14,
+     "material": "N-BK7",
+     "clear_aperture": 22.86,
+     "diameter": 25.4,
+     "edge_thickness": 2.0
+    }
+   },
+   {
+    "part_number": "LA1608-B",
+    "vendor": "Thorlabs",
+    "kind": "lens",
+    "description": "N-BK7 plano-convex lens, 1 inch diameter, f = 75 mm, AR coated 650-1050 nm",
+    "body_audit": "agrees (2026-12-08)",
+    "orderable": true,
+    "specs": {
+     "wavelength_nm": 587.6,
+     "efl": 74.8,
+     "bfl": 72.0,
+     "wavelength_range_nm": [
+      650,
+      1050
+     ],
+     "coating": "B: broadband AR 650-1050 nm",
+     "ar_reflectance": 0.005,
+     "r1": 38.63,
+     "r2": "inf",
+     "thickness": 4.14,
+     "material": "N-BK7",
+     "clear_aperture": 22.86,
+     "diameter": 25.4,
+     "edge_thickness": 2.0
+    }
+   },
+   {
+    "part_number": "LA1608-C",
+    "vendor": "Thorlabs",
+    "kind": "lens",
+    "description": "N-BK7 plano-convex lens, 1 inch diameter, f = 75 mm, AR coated 1050-1700 nm",
+    "body_audit": "agrees (2026-12-08)",
+    "orderable": true,
+    "specs": {
+     "wavelength_nm": 587.6,
+     "efl": 74.8,
+     "bfl": 72.0,
+     "wavelength_range_nm": [
+      1050,
+      1700
+     ],
+     "coating": "C: broadband AR 1050-1700 nm",
+     "ar_reflectance": 0.005,
+     "r1": 38.63,
+     "r2": "inf",
+     "thickness": 4.14,
+     "material": "N-BK7",
+     "clear_aperture": 22.86,
+     "diameter": 25.4,
+     "edge_thickness": 2.0
+    }
+   },
+   {
+    "part_number": "LA1608",
+    "vendor": "Thorlabs",
+    "kind": "lens",
+    "description": "N-BK7 plano-convex lens, 1 inch diameter, f = 75 mm, uncoated",
+    "body_audit": "agrees (2026-12-08)",
+    "orderable": true,
+    "specs": {
+     "wavelength_nm": 587.6,
+     "efl": 74.8,
+     "bfl": 72.0,
+     "wavelength_range_nm": [
+      350,
+      2000
+     ],
+     "coating": "uncoated N-BK7",
+     "r1": 38.63,
+     "r2": "inf",
+     "thickness": 4.14,
+     "material": "N-BK7",
+     "clear_aperture": 22.86,
+     "diameter": 25.4,
+     "edge_thickness": 2.0
+    }
+   },
+   {
+    "part_number": "LA1708-A",
+    "vendor": "Thorlabs",
+    "kind": "lens",
+    "description": "N-BK7 plano-convex lens, 1 inch diameter, f = 199.3 mm, AR coated 350-700 nm",
+    "body_audit": "agrees (2026-12-08)",
+    "orderable": true,
+    "specs": {
+     "wavelength_nm": 587.6,
+     "efl": 199.3,
+     "bfl": 197.5,
+     "bfl_tolerance": 0.15,
+     "wavelength_range_nm": [
+      350,
+      700
+     ],
+     "coating": "A: broadband AR 350-700 nm",
+     "ar_reflectance": 0.005,
+     "r1": 103.0,
+     "r2": "inf",
+     "thickness": 2.8,
+     "material": "N-BK7",
+     "clear_aperture": 22.86,
+     "diameter": 25.4,
+     "edge_thickness": 2.0
+    }
+   },
+   {
+    "part_number": "LA1708-B",
+    "vendor": "Thorlabs",
+    "kind": "lens",
+    "description": "N-BK7 plano-convex lens, 1 inch diameter, f = 200 mm, AR coated 650-1050 nm",
+    "body_audit": "agrees (2026-12-07)",
+    "orderable": true,
+    "specs": {
+     "wavelength_nm": 587.6,
+     "efl": 199.3,
+     "bfl": 197.5,
+     "wavelength_range_nm": [
+      650,
+      1050
+     ],
+     "coating": "B: broadband AR 650-1050 nm",
+     "ar_reflectance": 0.005,
+     "r1": 103.01,
+     "r2": "inf",
+     "thickness": 2.78,
+     "material": "N-BK7",
+     "clear_aperture": 22.86,
+     "diameter": 25.4,
+     "edge_thickness": 2.0
+    }
+   },
+   {
+    "part_number": "LA1708-C",
+    "vendor": "Thorlabs",
+    "kind": "lens",
+    "description": "N-BK7 plano-convex lens, 1 inch diameter, f = 199.3 mm, AR coated 1050-1700 nm",
+    "body_audit": "agrees (2026-12-08)",
+    "orderable": true,
+    "specs": {
+     "wavelength_nm": 587.6,
+     "efl": 199.3,
+     "bfl": 197.5,
+     "bfl_tolerance": 0.15,
+     "wavelength_range_nm": [
+      1050,
+      1700
+     ],
+     "coating": "C: broadband AR 1050-1700 nm",
+     "ar_reflectance": 0.005,
+     "r1": 103.0,
+     "r2": "inf",
+     "thickness": 2.8,
+     "material": "N-BK7",
+     "clear_aperture": 22.86,
+     "diameter": 25.4,
+     "edge_thickness": 2.0
+    }
+   },
+   {
+    "part_number": "LA1708",
+    "vendor": "Thorlabs",
+    "kind": "lens",
+    "description": "N-BK7 plano-convex lens, 1 inch diameter, f = 199.3 mm, uncoated",
+    "body_audit": "agrees (2026-12-08)",
+    "orderable": true,
+    "specs": {
+     "wavelength_nm": 587.6,
+     "efl": 199.3,
+     "bfl": 197.5,
+     "bfl_tolerance": 0.15,
+     "r1": 103.0,
+     "r2": "inf",
+     "thickness": 2.8,
+     "material": "N-BK7",
+     "clear_aperture": 22.86,
+     "wavelength_range_nm": [
+      350,
+      2000
+     ],
+     "coating": "uncoated N-BK7",
+     "diameter": 25.4,
+     "edge_thickness": 2.0
+    }
+   },
+   {
+    "part_number": "LA1951-A",
+    "vendor": "Thorlabs",
+    "kind": "lens",
+    "description": "N-BK7 plano-convex lens, 1 inch diameter, f = 25.3 mm, AR coated 350-700 nm",
+    "body_audit": "agrees (2026-12-08)",
+    "orderable": true,
+    "specs": {
+     "wavelength_nm": 587.6,
+     "efl": 25.3,
+     "bfl": 17.6,
+     "bfl_tolerance": 0.15,
+     "wavelength_range_nm": [
+      350,
+      700
+     ],
+     "coating": "A: broadband AR 350-700 nm",
+     "ar_reflectance": 0.005,
+     "r1": 13.1,
+     "r2": "inf",
+     "thickness": 11.7,
+     "material": "N-BK7",
+     "clear_aperture": 22.86,
+     "diameter": 25.4,
+     "edge_thickness": 1.8
+    }
+   },
+   {
+    "part_number": "LA1951-B",
+    "vendor": "Thorlabs",
+    "kind": "lens",
+    "description": "N-BK7 plano-convex lens, 1 inch diameter, f = 25.3 mm, AR coated 650-1050 nm",
+    "body_audit": "agrees (2026-12-08)",
+    "orderable": true,
+    "specs": {
+     "wavelength_nm": 587.6,
+     "efl": 25.3,
+     "bfl": 17.6,
+     "bfl_tolerance": 0.15,
+     "wavelength_range_nm": [
+      650,
+      1050
+     ],
+     "coating": "B: broadband AR 650-1050 nm",
+     "ar_reflectance": 0.005,
+     "r1": 13.1,
+     "r2": "inf",
+     "thickness": 11.7,
+     "material": "N-BK7",
+     "clear_aperture": 22.86,
+     "diameter": 25.4,
+     "edge_thickness": 1.8
+    }
+   },
+   {
+    "part_number": "LA1951-C",
+    "vendor": "Thorlabs",
+    "kind": "lens",
+    "description": "N-BK7 plano-convex lens, 1 inch diameter, f = 25.3 mm, AR coated 1050-1700 nm",
+    "body_audit": "agrees (2026-12-08)",
+    "orderable": true,
+    "specs": {
+     "wavelength_nm": 587.6,
+     "efl": 25.3,
+     "bfl": 17.6,
+     "bfl_tolerance": 0.15,
+     "wavelength_range_nm": [
+      1050,
+      1700
+     ],
+     "coating": "C: broadband AR 1050-1700 nm",
+     "ar_reflectance": 0.005,
+     "r1": 13.1,
+     "r2": "inf",
+     "thickness": 11.7,
+     "material": "N-BK7",
+     "clear_aperture": 22.86,
+     "diameter": 25.4,
+     "edge_thickness": 1.8
+    }
+   },
+   {
+    "part_number": "LA1951",
+    "vendor": "Thorlabs",
+    "kind": "lens",
+    "description": "N-BK7 plano-convex lens, 1 inch diameter, f = 25.3 mm, uncoated",
+    "body_audit": "agrees (2026-12-08)",
+    "orderable": true,
+    "specs": {
+     "wavelength_nm": 587.6,
+     "efl": 25.3,
+     "bfl": 17.6,
+     "bfl_tolerance": 0.15,
+     "r1": 13.1,
+     "r2": "inf",
+     "thickness": 11.7,
+     "material": "N-BK7",
+     "clear_aperture": 22.86,
+     "wavelength_range_nm": [
+      350,
+      2000
+     ],
+     "coating": "uncoated N-BK7",
+     "diameter": 25.4,
+     "edge_thickness": 1.8
+    }
+   },
+   {
+    "part_number": "LC1120-A",
+    "vendor": "Thorlabs",
+    "kind": "lens",
+    "description": "N-BK7 plano-concave lens, 1 inch diameter, f = -99.6 mm, AR coated 350-700 nm",
+    "body_audit": "agrees (2026-12-08)",
+    "orderable": true,
+    "specs": {
+     "wavelength_nm": 587.6,
+     "efl": -99.6,
+     "bfl": -102.2,
+     "bfl_tolerance": 0.15,
+     "wavelength_range_nm": [
+      350,
+      700
+     ],
+     "coating": "A: broadband AR 350-700 nm",
+     "ar_reflectance": 0.005,
+     "r1": -51.5,
+     "r2": "inf",
+     "thickness": 4.0,
+     "material": "N-BK7",
+     "clear_aperture": 22.86,
+     "diameter": 25.4,
+     "edge_thickness": 5.6
+    }
+   },
+   {
+    "part_number": "LC1120-B",
+    "vendor": "Thorlabs",
+    "kind": "lens",
+    "description": "N-BK7 plano-concave lens, 1 inch diameter, f = -99.6 mm, AR coated 650-1050 nm",
+    "body_audit": "agrees (2026-12-08)",
+    "orderable": true,
+    "specs": {
+     "wavelength_nm": 587.6,
+     "efl": -99.6,
+     "bfl": -102.2,
+     "bfl_tolerance": 0.15,
+     "wavelength_range_nm": [
+      650,
+      1050
+     ],
+     "coating": "B: broadband AR 650-1050 nm",
+     "ar_reflectance": 0.005,
+     "r1": -51.5,
+     "r2": "inf",
+     "thickness": 4.0,
+     "material": "N-BK7",
+     "clear_aperture": 22.86,
+     "diameter": 25.4,
+     "edge_thickness": 5.6
+    }
+   },
+   {
+    "part_number": "LC1120-C",
+    "vendor": "Thorlabs",
+    "kind": "lens",
+    "description": "N-BK7 plano-concave lens, 1 inch diameter, f = -99.6 mm, AR coated 1050-1700 nm",
+    "body_audit": "agrees (2026-12-08)",
+    "orderable": true,
+    "specs": {
+     "wavelength_nm": 587.6,
+     "efl": -99.6,
+     "bfl": -102.2,
+     "bfl_tolerance": 0.15,
+     "wavelength_range_nm": [
+      1050,
+      1700
+     ],
+     "coating": "C: broadband AR 1050-1700 nm",
+     "ar_reflectance": 0.005,
+     "r1": -51.5,
+     "r2": "inf",
+     "thickness": 4.0,
+     "material": "N-BK7",
+     "clear_aperture": 22.86,
+     "diameter": 25.4,
+     "edge_thickness": 5.6
+    }
+   },
+   {
+    "part_number": "LC1120",
+    "vendor": "Thorlabs",
+    "kind": "lens",
+    "description": "N-BK7 plano-concave lens, 1 inch diameter, f = -99.6 mm, uncoated",
+    "body_audit": "agrees (2026-12-08)",
+    "orderable": true,
+    "specs": {
+     "wavelength_nm": 587.6,
+     "efl": -99.6,
+     "bfl": -102.2,
+     "bfl_tolerance": 0.15,
+     "r1": -51.5,
+     "r2": "inf",
+     "thickness": 4.0,
+     "material": "N-BK7",
+     "clear_aperture": 22.86,
+     "wavelength_range_nm": [
+      350,
+      2000
+     ],
+     "coating": "uncoated N-BK7",
+     "diameter": 25.4,
+     "edge_thickness": 5.6
+    }
+   },
+   {
+    "part_number": "LC1582-A",
+    "vendor": "Thorlabs",
+    "kind": "lens",
+    "description": "N-BK7 plano-concave lens, 1 inch diameter, f = -74.7 mm, AR coated 350-700 nm",
+    "body_audit": "agrees (2026-12-08)",
+    "orderable": true,
+    "specs": {
+     "wavelength_nm": 587.6,
+     "efl": -74.7,
+     "bfl": -77.0,
+     "bfl_tolerance": 0.15,
+     "wavelength_range_nm": [
+      350,
+      700
+     ],
+     "coating": "A: broadband AR 350-700 nm",
+     "ar_reflectance": 0.005,
+     "r1": -38.6,
+     "r2": "inf",
+     "thickness": 3.5,
+     "material": "N-BK7",
+     "clear_aperture": 22.86,
+     "diameter": 25.4,
+     "edge_thickness": 5.6
+    }
+   },
+   {
+    "part_number": "LC1582-B",
+    "vendor": "Thorlabs",
+    "kind": "lens",
+    "description": "N-BK7 plano-concave lens, 1 inch diameter, f = -74.7 mm, AR coated 650-1050 nm",
+    "body_audit": "agrees (2026-12-08)",
+    "orderable": true,
+    "specs": {
+     "wavelength_nm": 587.6,
+     "efl": -74.7,
+     "bfl": -77.0,
+     "bfl_tolerance": 0.15,
+     "wavelength_range_nm": [
+      650,
+      1050
+     ],
+     "coating": "B: broadband AR 650-1050 nm",
+     "ar_reflectance": 0.005,
+     "r1": -38.6,
+     "r2": "inf",
+     "thickness": 3.5,
+     "material": "N-BK7",
+     "clear_aperture": 22.86,
+     "diameter": 25.4,
+     "edge_thickness": 5.6
+    }
+   },
+   {
+    "part_number": "LC1582-C",
+    "vendor": "Thorlabs",
+    "kind": "lens",
+    "description": "N-BK7 plano-concave lens, 1 inch diameter, f = -74.7 mm, AR coated 1050-1700 nm",
+    "body_audit": "agrees (2026-12-08)",
+    "orderable": true,
+    "specs": {
+     "wavelength_nm": 587.6,
+     "efl": -74.7,
+     "bfl": -77.0,
+     "bfl_tolerance": 0.15,
+     "wavelength_range_nm": [
+      1050,
+      1700
+     ],
+     "coating": "C: broadband AR 1050-1700 nm",
+     "ar_reflectance": 0.005,
+     "r1": -38.6,
+     "r2": "inf",
+     "thickness": 3.5,
+     "material": "N-BK7",
+     "clear_aperture": 22.86,
+     "diameter": 25.4,
+     "edge_thickness": 5.6
+    }
+   },
+   {
+    "part_number": "LC1582",
+    "vendor": "Thorlabs",
+    "kind": "lens",
+    "description": "N-BK7 plano-concave lens, 1 inch diameter, f = -74.7 mm, uncoated",
+    "body_audit": "agrees (2026-12-08)",
+    "orderable": true,
+    "specs": {
+     "wavelength_nm": 587.6,
+     "efl": -74.7,
+     "bfl": -77.0,
+     "bfl_tolerance": 0.15,
+     "r1": -38.6,
+     "r2": "inf",
+     "thickness": 3.5,
+     "material": "N-BK7",
+     "clear_aperture": 22.86,
+     "wavelength_range_nm": [
+      350,
+      2000
+     ],
+     "coating": "uncoated N-BK7",
+     "diameter": 25.4,
+     "edge_thickness": 5.6
+    }
+   },
+   {
+    "part_number": "LC1715-A",
+    "vendor": "Thorlabs",
+    "kind": "lens",
+    "description": "N-BK7 plano-concave lens, 1 inch diameter, f = -49.8 mm, AR coated 350-700 nm",
+    "body_audit": "agrees (2026-12-08)",
+    "orderable": true,
+    "specs": {
+     "wavelength_nm": 587.6,
+     "efl": -49.8,
+     "bfl": -52.1,
+     "bfl_tolerance": 0.15,
+     "wavelength_range_nm": [
+      350,
+      700
+     ],
+     "coating": "A: broadband AR 350-700 nm",
+     "ar_reflectance": 0.005,
+     "r1": -25.7,
+     "r2": "inf",
+     "thickness": 3.5,
+     "material": "N-BK7",
+     "clear_aperture": 22.86,
+     "diameter": 25.4,
+     "edge_thickness": 6.9
+    }
+   },
+   {
+    "part_number": "LC1715-B",
+    "vendor": "Thorlabs",
+    "kind": "lens",
+    "description": "N-BK7 plano-concave lens, 1 inch diameter, f = -49.8 mm, AR coated 650-1050 nm",
+    "body_audit": "agrees (2026-12-08)",
+    "orderable": true,
+    "specs": {
+     "wavelength_nm": 587.6,
+     "efl": -49.8,
+     "bfl": -52.1,
+     "bfl_tolerance": 0.15,
+     "wavelength_range_nm": [
+      650,
+      1050
+     ],
+     "coating": "B: broadband AR 650-1050 nm",
+     "ar_reflectance": 0.005,
+     "r1": -25.7,
+     "r2": "inf",
+     "thickness": 3.5,
+     "material": "N-BK7",
+     "clear_aperture": 22.86,
+     "diameter": 25.4,
+     "edge_thickness": 6.9
+    }
+   },
+   {
+    "part_number": "LC1715-C",
+    "vendor": "Thorlabs",
+    "kind": "lens",
+    "description": "N-BK7 plano-concave lens, 1 inch diameter, f = -49.8 mm, AR coated 1050-1700 nm",
+    "body_audit": "agrees (2026-12-08)",
+    "orderable": true,
+    "specs": {
+     "wavelength_nm": 587.6,
+     "efl": -49.8,
+     "bfl": -52.1,
+     "bfl_tolerance": 0.15,
+     "wavelength_range_nm": [
+      1050,
+      1700
+     ],
+     "coating": "C: broadband AR 1050-1700 nm",
+     "ar_reflectance": 0.005,
+     "r1": -25.7,
+     "r2": "inf",
+     "thickness": 3.5,
+     "material": "N-BK7",
+     "clear_aperture": 22.86,
+     "diameter": 25.4,
+     "edge_thickness": 6.9
+    }
+   },
+   {
+    "part_number": "LC1715",
+    "vendor": "Thorlabs",
+    "kind": "lens",
+    "description": "N-BK7 plano-concave lens, 1 inch diameter, f = -49.8 mm, uncoated",
+    "body_audit": "agrees (2026-12-08)",
+    "orderable": true,
+    "specs": {
+     "wavelength_nm": 587.6,
+     "efl": -49.8,
+     "bfl": -52.1,
+     "bfl_tolerance": 0.15,
+     "r1": -25.7,
+     "r2": "inf",
+     "thickness": 3.5,
+     "material": "N-BK7",
+     "clear_aperture": 22.86,
+     "wavelength_range_nm": [
+      350,
+      2000
+     ],
+     "coating": "uncoated N-BK7",
+     "diameter": 25.4,
+     "edge_thickness": 6.9
+    }
+   },
+   {
+    "part_number": "LJ1567L1-A",
+    "vendor": "Thorlabs",
+    "kind": "lens",
+    "description": "N-BK7 plano-convex cylindrical lens, f = 100 mm, 30 x 32 mm, AR coated 350-700 nm",
+    "body_audit": "agrees (2026-12-08)",
+    "orderable": true,
+    "specs": {
+     "wavelength_nm": 587.6,
+     "efl": 100,
+     "bfl": 96.6,
+     "wavelength_range_nm": [
+      350,
+      700
+     ],
+     "coating": "A: broadband AR 350-700 nm",
+     "ar_reflectance": 0.005,
+     "r1": 51.68,
+     "r2": "inf",
+     "thickness": 5.22,
+     "material": "N-BK7",
+     "cylinder_deg": 90,
+     "size": [
+      30,
+      32
+     ],
+     "edge_thickness": 3
+    }
+   },
+   {
+    "part_number": "LJ1629L1-A",
+    "vendor": "Thorlabs",
+    "kind": "lens",
+    "description": "N-BK7 plano-convex cylindrical lens, f = 150 mm, 30 x 32 mm, AR coated 350-700 nm",
+    "body_audit": "agrees (2026-12-08)",
+    "orderable": true,
+    "specs": {
+     "wavelength_nm": 587.6,
+     "efl": 150,
+     "bfl": 147.1,
+     "wavelength_range_nm": [
+      350,
+      700
+     ],
+     "coating": "A: broadband AR 350-700 nm",
+     "ar_reflectance": 0.005,
+     "r1": 77.52,
+     "r2": "inf",
+     "thickness": 4.46,
+     "material": "N-BK7",
+     "cylinder_deg": 90,
+     "size": [
+      30,
+      32
+     ],
+     "edge_thickness": 3
+    }
+   },
+   {
+    "part_number": "LJ1653L1-A",
+    "vendor": "Thorlabs",
+    "kind": "lens",
+    "description": "N-BK7 plano-convex cylindrical lens, f = 200 mm, 30 x 32 mm, AR coated 350-700 nm",
+    "body_audit": "agrees (2026-12-08)",
+    "orderable": true,
+    "specs": {
+     "wavelength_nm": 587.6,
+     "efl": 200,
+     "bfl": 197.3,
+     "wavelength_range_nm": [
+      350,
+      700
+     ],
+     "coating": "A: broadband AR 350-700 nm",
+     "ar_reflectance": 0.005,
+     "r1": 103.36,
+     "r2": "inf",
+     "thickness": 4.09,
+     "material": "N-BK7",
+     "cylinder_deg": 90,
+     "size": [
+      30,
+      32
+     ],
+     "edge_thickness": 3
+    }
+   },
+   {
+    "part_number": "LJ1821L1-A",
+    "vendor": "Thorlabs",
+    "kind": "lens",
+    "description": "N-BK7 plano-convex cylindrical lens, f = 50 mm, 20 x 22 mm, AR coated 350-700 nm",
+    "body_audit": "agrees (2026-12-08)",
+    "orderable": true,
+    "specs": {
+     "wavelength_nm": 587.6,
+     "efl": 50,
+     "bfl": 47.4,
+     "wavelength_range_nm": [
+      350,
+      700
+     ],
+     "coating": "A: broadband AR 350-700 nm",
+     "ar_reflectance": 0.005,
+     "r1": 25.84,
+     "r2": "inf",
+     "thickness": 4.01,
+     "material": "N-BK7",
+     "cylinder_deg": 90,
+     "size": [
+      20,
+      22
+     ],
+     "edge_thickness": 2
+    }
+   }
+  ]
+ },
+ "scene_yaml": null,
+ "at": "2026-12-09T19:54:37+00:00"
+}

@@ -1,0 +1,27 @@
+part_number: 1060XP
+vendor: Thorlabs
+description: Single mode optical fiber, 980 - 1600 nm, extra-high performance, 125 um cladding
+kind: fiber
+optical:
+  # vendor: operating wavelength band; the MFD is stated as 1/e^2 near field (fiber.py fits its model to it)
+  wavelength_range_nm: [980, 1600]
+  cutoff_nm: 920
+  cutoff_tolerance_nm: 30
+  na: 0.14
+  core_diameter_um: 5.8
+  mode_field_diameter_um:
+    - {wavelength_nm: 980, value: 5.9, tolerance: 0.5}
+    - {wavelength_nm: 1060, value: 6.2, tolerance: 0.5}
+    - {wavelength_nm: 1550, value: 9.5, tolerance: 0.5}
+mechanical:
+  # a fibre has no solid in an assembly (it is a detector's mode): no step block (docs/catalog-schema.md)
+  cladding_diameter: 0.125
+  coating_diameter: 0.245
+commercial:
+  checked: 2026-12-08
+  url: https://www.thorlabs.com/item/1060XP
+source:
+  checked: 2026-12-08
+  url: https://media.thorlabs.com/globalassets/items/1/10/106/1060xp/ttn028441-s01.pdf
+  family_page: https://www.thorlabs.com/single-mode-fiber
+  note: "Spec sheet rev G. Band, cutoff, NA, cladding, coating and MFD read from the spec sheet and agree with the family page. Not checked field by field against a vendor drawing (a fibre has none)."

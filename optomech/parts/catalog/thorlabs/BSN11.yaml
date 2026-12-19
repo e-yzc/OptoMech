@@ -1,0 +1,39 @@
+part_number: BSN11
+vendor: Thorlabs
+description: 10:90 (R:T) plate beamsplitter, 1 inch, UV fused silica, 700-1100 nm
+kind: beamsplitter
+nominal:
+  substrate: fused silica
+  wedge_arcmin: 30
+optical:
+  # vendor: 10:90 (R:T), 700-1100 nm
+  wavelength_range_nm: [700, 1100]
+  coating: "10:90 (R:T), 700-1100 nm"
+  # vendor typical measured at 780 nm, 45 deg, unpolarized; the guaranteed spec is R 10 +/- 8 %, T 90 +/- 8 %
+  reflectance: 0.1072
+  transmittance: 0.883
+  clear_aperture: 22.86
+mechanical:
+  diameter: 25.4
+  thickness: 5.0
+  step:
+    url: https://media.thorlabs.com/globalassets/items/b/bs/bsn/bsn11/23283-e0w.step
+    origin: [0, 0, 5.0]
+    x: [1, 0, 0]
+    z: [0, 0, 1]
+    audit:
+      checked: 2026-12-08
+      status: agrees
+      sha256: 0e5f20360d766619550c84c08eed27a56ee9b0e46fa06818325c71e5b1127ae0
+      bytes: 235696
+      record: 7714fac28f6645f2
+      measured:
+        diameter: 25.4
+        thickness: 4.999
+commercial:
+  checked: 2026-12-04
+  url: https://www.thorlabs.com/item/BSN11
+source:
+  checked: 2026-11-23
+  url: https://media.thorlabs.com/globalassets/items/b/bs/bsn/bsn11/23283-e0w.pdf
+  note: Drawing 23283-E0W rev C (its title block says 90:10, the item number and spec say 10:90 R:T). Split from the vendor raw data (bsn11_data-a1.xlsx) at 780 nm, 45 deg - P T 95.56 % R 3.58 %, S T 81.04 % R 17.85 %. S1 carries the splitter coating, S2 BBAR (< 1 % at 45 deg) with a 30 arcmin wedge. The default ideal plane omits the glass path. Set trace_substrate to true and supply wedge_azimuth_deg to model the wedge.

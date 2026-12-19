@@ -1,0 +1,46 @@
+part_number: LA1608-B
+vendor: Thorlabs
+description: N-BK7 plano-convex lens, 1 inch diameter, f = 75 mm, AR coated 650-1050 nm
+kind: lens
+optical:
+  wavelength_range_nm: [650, 1050]
+  coating: "B: broadband AR 650-1050 nm"
+  ar_reflectance: 0.005
+  r1: 38.63
+  r2: .inf
+  thickness: 4.14
+  material: N-BK7
+  clear_aperture: 22.86
+mechanical:
+  diameter: 25.4
+  edge_thickness: 2.0
+  step:
+    url: https://media.thorlabs.com/globalassets/items/l/la/la1/la1608-b/4494-e0w.step
+    origin: [0, 0, 0]
+    x: [1, 0, 0]
+    z: [0, 0, -1]
+    audit:
+      checked: 2026-12-08
+      status: agrees
+      sha256: 128a3429ab3ae53879d9334ac1dcd63dd7a72256ca3ff50a60b157af83b3a16d
+      bytes: 19705
+      record: ca24a2506e5566fc
+      measured:
+        diameter: 25.4
+        thickness: 4.14
+        edge_thickness: 1.993
+        r1: 38.63
+        r2: .inf
+nominal:
+  wavelength_nm: 587.6
+  efl: 74.8
+  bfl: 72.0
+commercial:
+  checked: 2026-12-07
+  url: https://www.thorlabs.com/item/LA1608-B
+source:
+  checked: 2026-12-07
+  url: https://www.thorlabs.com/n-bk7-plano-convex-lenses-ar-coating-650---1050-nm?pn=LA1608-B
+  note: 'The LA1608 substrate with the -B coating: the family page table gives the same radius, centre and edge thickness
+    and focal length as for LA1608, so the prescription, clear aperture and nominal values are copied from that record.
+    Coating 650-1050 nm, Ravg < 0.5% per surface at 0 deg (ar_reflectance 0.005, the bound). The vendor STEP body agrees with the record (mechanical.step.audit).'

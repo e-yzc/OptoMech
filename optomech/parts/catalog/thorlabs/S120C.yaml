@@ -1,0 +1,39 @@
+part_number: S120C
+vendor: Thorlabs
+description: Photodiode power sensor, Si, 400 - 1100 nm, 9.5 mm aperture, 30.5 mm housing
+kind: detector
+optical:
+  # vendor: wavelength range and sensor aperture (what lands within it is counted)
+  wavelength_range_nm: [400, 1100]
+  clear_aperture: 9.5
+mechanical:
+  # vendor: sensor dimensions, diameter x thickness (the housing behind the face)
+  diameter: 30.5
+  thickness: 12.7
+  step:
+    url: https://media.thorlabs.com/globalassets/items/s/s1/s12/s120c/18356-e0w.step
+    origin: [0.402, 30.866, -16.0815]
+    x: [0, -1, 0]
+    z: [-0.866025, 0, -0.5]
+    audit:
+      checked: 2026-12-16
+      status: agrees
+      sha256: 22e20d0df3658f38772f822fab5100d3f19a6c2bd6ae7de50defec6505dba342
+      bytes: 976697
+      record: 41259f050a586a33
+      measured:
+        thickness: 12.69
+commercial:
+  checked: 2026-12-15
+  url: https://www.thorlabs.com/item/S120C
+source:
+  checked: 2026-12-15
+  url: https://www.thorlabs.com/photodiode-power-sensors-c-series?pn=S120C
+  note: "Wavelength range, sensor dimensions (diameter 30.5 mm x 12.7 mm), sensor aperture (diameter 9.5 mm) and the
+    distance to the detector (5.9 mm) from the Standard Photodiode Power Sensors table. The sensor aperture is the
+    opening the engine counts (clear_aperture, at the element's position); the photodiode (9.7 mm x 9.7 mm active area)
+    lies 5.9 mm behind it, behind its Reflective ND (OD1) filter, neither modelled. Calibrated power readings,
+    responsivity and the filter's attenuation have no field. No catalog mount holds the 30.5 mm housing (it has its own
+    8-32 / M4 tap). The STEP datum is read off the vendor body (one file for S120C, S120VC and S122C): origin at the
+    centre of the front face, with the SM1 thread (the 9.5 mm aperture lies 2.05 to 2.63 mm behind it, the back face
+    12.69 mm), x the way the light travels, z from the M4 tap toward the axis."

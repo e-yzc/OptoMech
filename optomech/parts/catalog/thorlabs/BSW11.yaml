@@ -1,0 +1,46 @@
+part_number: BSW11
+vendor: Thorlabs
+description: 50:50 plate beamsplitter, 1 inch, UV fused silica, 700-1100 nm
+kind: beamsplitter
+nominal:
+  substrate: fused silica
+  wedge_arcmin: 30
+optical:
+  # vendor: 50:50, 700-1100 nm, 45 deg AOI
+  wavelength_range_nm: [700, 1100]
+  coating: "50:50, 700-1100 nm"
+  reflectance: 0.5
+  transmittance: 0.5
+mechanical:
+  diameter: 25.4
+  thickness: 5.0
+  step:
+    url: https://media.thorlabs.com/globalassets/items/b/bs/bsw/bsw11/8674-e0w.step
+    origin: [-2.5, 0, 0]
+    x: [0, 1, 0]
+    z: [-1, 0, 0]
+    audit:
+      checked: 2026-12-16
+      status: agrees
+      sha256: 54febad27307ac3b2aede187b2f6a0d588b8485e97a2c5fba96d44e8180fb829
+      bytes: 235864
+      record: 6b229ff000da6377
+      measured:
+        diameter: 25.401
+        thickness: 4.999
+commercial:
+  checked: 2026-12-15
+  url: https://www.thorlabs.com/item/BSW11
+source:
+  checked: 2026-12-15
+  url: https://www.thorlabs.com/uv-fused-silica-broadband-plate-beamsplitters-coating-700---1100-nm?pn=BSW11
+  note: 'Read from the Thorlabs family page, the 50:50 plate beamsplitter table (group 3): size, thickness 5 mm, wedge
+    30 arcmin, and Overall Performance Tabs = 50 +/- 8%, Rabs = 50 +/- 8%, Tabs + Rabs > 99%, |Ts - Tp| < 35% and |Rs -
+    Rp| < 35%, 45 deg AOI. reflectance and transmittance are the nominal Rabs and Tabs, as the cube BS013 stores its
+    nominal values (BSN11 uses the raw data file at 780 nm, which is not in the saved page data). Front surface:
+    splitter coating for 700 - 1100 nm; back surface: AR coating for the same range, wedged; UV fused silica (Overview
+    tab). The saved page states no clear aperture. The STEP datum is read off the vendor
+    body: origin at the centre of the coated face (the face square to the axis, the other being wedged, as BSN11''s
+    drawing places the coating), z its outward normal, the plate behind it. The default ideal plane omits the glass
+    path. Set
+    trace_substrate to true and supply wedge_azimuth_deg to model the wedge.'

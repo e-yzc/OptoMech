@@ -1,0 +1,44 @@
+{
+ "k": 11,
+ "say": "Reading LA1708-A's prescription to see which face comes first, so I can orient it with its curved side toward the collimated beam.",
+ "tool": "get_part",
+ "args": {
+  "part_number": "LA1708-A"
+ },
+ "ok": true,
+ "result": {
+  "part_number": "LA1708-A",
+  "vendor": "Thorlabs",
+  "kind": "lens",
+  "description": "N-BK7 plano-convex lens, 1 inch diameter, f = 199.3 mm, AR coated 350-700 nm",
+  "specs": {
+   "wavelength_nm": 587.6,
+   "efl": 199.3,
+   "bfl": 197.5,
+   "bfl_tolerance": 0.15,
+   "wavelength_range_nm": [
+    350,
+    700
+   ],
+   "coating": "A: broadband AR 350-700 nm",
+   "ar_reflectance": 0.005,
+   "r1": 103.0,
+   "r2": "inf",
+   "thickness": 2.8,
+   "material": "N-BK7",
+   "clear_aperture": 22.86,
+   "diameter": 25.4,
+   "edge_thickness": 2.0
+  },
+  "body_audit": "agrees (2026-12-08)",
+  "orderable": true,
+  "source": {
+   "checked": "2026-12-07",
+   "url": "https://www.thorlabs.com/n-bk7-plano-convex-lenses-ar-coating-350---700-nm?pn=LA1708-A",
+   "note": "The LA1708 substrate with the -A coating: the family page table gives the same radius, centre and edge thickness and focal length as for LA1708, so the prescription, clear aperture and nominal values are copied from that record. Coating 350-700 nm, Ravg < 0.5% per surface at 0 deg (ar_reflectance 0.005, the bound). The vendor STEP body agrees with the record (mechanical.step.audit)."
+  },
+  "vendor_body_cached": true
+ },
+ "scene_yaml": null,
+ "at": "2026-12-09T19:55:18+00:00"
+}

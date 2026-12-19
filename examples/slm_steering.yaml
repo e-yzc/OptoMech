@@ -1,0 +1,46 @@
+# Beam steering with a phase-only SLM, as in holographic optical tweezers. A 1064 nm Gaussian beam meets a reflective
+# SLM at 45 deg that shows a blazed phase ramp of 2 pi per 32 um, rising upward (along the SLM's local y). Order 1 leaves
+# lambda / period = 33.25 mrad above the mirror reflection. A 4f relay (f = 200 and 100 mm) images the SLM onto the back
+# aperture of an objective (a perfect lens, f = 10 mm) and doubles the angle (turning the image over), so the spot in
+# the focal plane sits f_obj x 2 tan(33.25 mrad) = 0.665 mm below the axis: change the period to move it (a shorter
+# one steers further). It also sits 0.011 mm to the side: met at 45 deg, a ramp across the plane of incidence
+# diffracts on a cone (conical diffraction). The `wave` block gives the spot's size, 2 lambda f / (pi w) = 14 um.
+#
+# The SLM puts 85% of the light into order 1 and leaves 10% unmodulated (order 0, traced as a ray of its own), which
+# the relay focuses on the axis in its Fourier plane, where a 1 mm block (the zero-order block) stops it; order 1
+# passes 6.65 mm above it.
+#
+#   uv run optomech trace examples/slm_steering.yaml --png slm_steering.png
+#   uv run optomech beam examples/slm_steering.yaml focal_plane --png spot.png
+#
+# The relay lenses and the objective are perfect thin lenses and the SLM has no pixels (its phase is the ideal ramp):
+# no catalog parts. Lengths in mm.
+name: SLM beam steering through a 4f relay
+
+sources:
+  - {name: laser, type: gaussian, position: [0, 0, 0], axis: [1, 0, 0], waist_diameter: 2, wavelength_nm: 1064,
+     rays: 400}
+
+elements:
+  - name: SLM
+    type: phase_plate
+    position: [100, 0, 0]
+    yaw_deg: 135 # reflects the +x beam to +y, as a fold mirror would
+    size: [15.36, 8.64]
+    reflects: true
+    phase:
+      ramp: {period_um: 32, angle_deg: 90} # 2 pi per 32 um, rising along local y (up)
+    efficiency: 0.85
+    second_order: {order: 0, efficiency: 0.1} # the unmodulated light
+
+  - {name: L1, type: ideal_lens, position: [100, 200, 0], axis: [0, 1, 0], focal_length: 200, diameter: 25.4}
+
+  - name: zero_order_block # on the axis in the relay's Fourier plane
+    type: block
+    position: [100, 400, 0]
+    axis: [0, 1, 0]
+    diameter: 1
+
+  - {name: L2, type: ideal_lens, position: [100, 500, 0], axis: [0, 1, 0], focal_length: 100, diameter: 25.4}
+  - {name: objective, type: ideal_lens, position: [100, 600, 0], axis: [0, 1, 0], focal_length: 10, diameter: 10}
+  - {name: focal_plane, type: detector, position: [100, 610, 0], axis: [0, 1, 0], diameter: 4}

@@ -1,0 +1,56 @@
+# Michelson interferometer with unequal arms and a laser of finite linewidth (a 1 GHz diode line, coherence length
+# c / 1 GHz = 300 mm). Arm M1 is 50 mm longer than arm M2, so the two paths to the camera differ by 100 mm, and
+# they interfere times the line's degree of coherence there, exp(-(pi 100 / 300)^2 / (4 ln 2)) = 0.67 for a
+# Gaussian line: the camera's `wave` block gives `path_difference_mm`, `degree_of_coherence` and a `visibility` of
+# about 0.67, and the report's `sources` block the coherence length. Without `linewidth_mhz` (examples/michelson.yaml
+# with these arms) the visibility is 1. The beam's size and images are those of coherent light.
+#
+#   uv run optomech trace examples/michelson_linewidth.yaml
+#
+# Lengths in mm; the table top is z = 0.
+name: Michelson interferometer, 633 nm, 1 GHz linewidth
+
+table:
+  part: MB4560/M
+  corner: [-112.5, -137.5] # puts the tapped holes on multiples of 25 mm
+
+mount_defaults:
+  post: TR30/M
+  post_holder: PH30/M
+  base: BA1S/M
+
+sources:
+  - name: diode
+    type: gaussian
+    waist_diameter: 0.8
+    position: [0, 0, 75]
+    axis: [1, 0, 0]
+    wavelength_nm: 633
+    rays: 200
+    linewidth_mhz: 1000 # FWHM of the line; line_shape: gaussian (the default) or lorentzian
+
+elements:
+  - name: BS
+    part: BS013 # 50:50 non-polarizing cube, 400-700 nm
+    position: [100, 0, 75]
+    yaw_deg: 135 # reflects the +x beam to +y
+    mount: {optic_mount: BSH1/M}
+
+  - name: M1
+    part: BB1-E02
+    position: [250, 0, 75] # 150 mm from the splitter
+    yaw_deg: 180 # straight back along -x
+    mount: {optic_mount: KM100}
+
+  - name: M2
+    part: BB1-E02
+    position: [100, 100, 75] # 100 mm from the splitter
+    yaw_deg: 270 # straight back along -y
+    mount: {optic_mount: KM100}
+
+  # The output port: both returns, the one from M1 reflected and the one from M2 passed by the cube.
+  - name: cam
+    part: CS165MU/M
+    position: [100, -75, 75]
+    axis: [0, -1, 0]
+    mount: {adapter: AE4M6M}

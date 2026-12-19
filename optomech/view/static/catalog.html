@@ -1,0 +1,319 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>OptoMech catalog audit</title>
+<style>
+  :root {
+    --bg: #0d1014; --panel: #151a21; --line: #262d38; --text: #e6e9ee; --muted: #8b95a5;
+    --accent: #ff5a3c; --ok: #4cc38a; --warn: #f2b84b; --bad: #ff6b6b;
+    font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Inter, sans-serif;
+  }
+  * { box-sizing: border-box; }
+  html, body { margin: 0; height: 100%; background: var(--bg); color: var(--text); font-size: 13px; }
+  #app { display: grid; grid-template-columns: 250px 1fr 370px; height: 100%; }
+  nav, aside { background: var(--panel); overflow-y: auto; }
+  nav { border-right: 1px solid var(--line); padding: 14px 0; }
+  aside { border-left: 1px solid var(--line); padding: 16px; }
+  nav h1 { padding: 0 14px; }
+  nav .meta { padding: 0 14px 8px; }
+  nav h2 { padding: 0 14px; margin: 16px 0 4px; }
+  nav button { display: grid; grid-template-columns: 10px 1fr; gap: 8px; align-items: baseline; width: 100%; text-align: left;
+               background: none; border: 0; border-left: 3px solid transparent; color: var(--text); font: inherit;
+               padding: 6px 14px 6px 11px; cursor: pointer; }
+  nav button:hover { background: #1b212a; }
+  nav button[aria-current="true"] { background: #1f2630; border-left-color: var(--accent); }
+  nav button small { display: block; color: var(--muted); font-size: 11px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .mark { width: 8px; height: 8px; border-radius: 50%; background: var(--muted); display: inline-block; }
+  .mark.ok { background: var(--ok); } .mark.bad { background: var(--bad); } .mark.none { background: none; border: 1px solid var(--muted); }
+  #stage { position: relative; min-width: 0; overflow: hidden; }
+  #stage canvas { display: block; }
+  #labels { position: absolute; inset: 0; pointer-events: none; }
+  .label { font-size: 12px; font-weight: 600; padding: 0 4px; border-radius: 3px; background: rgba(13,16,20,.72); }
+  #toggles { position: absolute; left: 12px; top: 12px; display: flex; gap: 14px; padding: 8px 10px; border-radius: 6px;
+             background: rgba(21,26,33,.9); border: 1px solid var(--line); }
+  #toggles label { display: flex; gap: 6px; align-items: center; cursor: pointer; }
+  .swatch { width: 10px; height: 10px; border-radius: 2px; display: inline-block; }
+  #note { position: absolute; left: 12px; right: 12px; top: 56px; padding: 8px 10px; border-radius: 6px; color: var(--muted);
+          background: rgba(21,26,33,.9); border: 1px solid var(--line); }
+  tr.none td { color: var(--warn); } tr.none td:first-child { color: var(--text); }
+  .chip.warn { color: var(--warn); border-color: #6b5426; }
+  .mark.warn { background: var(--warn); }
+  #hint { position: absolute; left: 12px; right: 12px; bottom: 10px; color: var(--muted); font-size: 11px; }
+  #frame { color: var(--text); font-size: 12px; margin-bottom: 3px; }
+  h1 { font-size: 15px; margin: 0 0 2px; font-weight: 600; }
+  h2 { font-size: 11px; letter-spacing: .08em; text-transform: uppercase; color: var(--muted); margin: 22px 0 8px; font-weight: 600; }
+  .meta { color: var(--muted); font-size: 12px; }
+  .chips { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 10px; }
+  .chip { border: 1px solid var(--line); border-radius: 999px; padding: 2px 9px; font-size: 11px; color: var(--muted); }
+  .chip.ok { color: var(--ok); border-color: #24543e; } .chip.bad { color: var(--bad); border-color: #6b2d2d; }
+  table { width: 100%; border-collapse: collapse; }
+  td, th { padding: 4px 4px; text-align: left; border-bottom: 1px solid var(--line); vertical-align: top; }
+  th { color: var(--muted); font-weight: 500; font-size: 11px; }
+  td.n, th.n { text-align: right; font-variant-numeric: tabular-nums; }
+  tr.bad td { color: var(--bad); } tr.bad td:first-child { color: var(--text); }
+  td.k { color: var(--muted); } td.v { text-align: right; font-variant-numeric: tabular-nums; word-break: break-word; }
+  p { margin: 0 0 8px; line-height: 1.45; } a { color: #8fb8ff; word-break: break-all; }
+  code { font-family: ui-monospace, Menlo, monospace; font-size: 12px; }
+  .empty { color: var(--muted); }
+  @media (max-width: 900px) { #app { grid-template-columns: 1fr; grid-template-rows: 30% 40% 30%; } }
+</style>
+<script type="importmap">
+{ "imports": {
+  "three": "https://cdn.jsdelivr.net/npm/three@0.160.0/build/three.module.js",
+  "three/addons/": "https://cdn.jsdelivr.net/npm/three@0.160.0/examples/jsm/"
+} }
+</script>
+</head>
+<body>
+<div id="app">
+  <nav>
+    <h1>Catalog audit</h1>
+    <div class="meta" id="summary">Loading the catalog…</div>
+    <div id="list"></div>
+  </nav>
+  <div id="stage">
+    <div id="labels"></div>
+    <div id="note" style="display:none"></div>
+    <div id="toggles">
+      <label><input type="checkbox" id="showVendor" checked><span class="swatch" style="background:#aab3c2"></span>Vendor body</label>
+      <label><input type="checkbox" id="showModel" checked><span class="swatch" style="background:#ff5a3c"></span>Engine model</label>
+      <label><input type="checkbox" id="showAxes" checked>Part frame</label>
+    </div>
+    <div id="hint"><div id="frame"></div>x red · y green · z blue · drag to orbit · right-drag to pan · scroll to zoom · lengths in mm</div>
+  </div>
+  <aside id="detail"><p class="empty">Pick a part on the left.</p></aside>
+</div>
+
+<script type="module">
+const $ = id => document.getElementById(id);
+const el = (tag, props = {}, ...kids) => {
+  const node = Object.assign(document.createElement(tag), props);
+  node.append(...kids.filter(k => k !== null && k !== undefined));
+  return node;
+};
+const show = v => Array.isArray(v) ? '[' + v.map(show).join(', ') + ']' : (typeof v === 'object' && v !== null ? JSON.stringify(v) : String(v));
+
+const stage = $('stage');
+function note(text) { $('note').textContent = text || ''; $('note').style.display = text ? 'block' : 'none'; }
+
+// three.js comes from a CDN. Without it (offline) the list and each part's audit still load; the stage says why it
+// draws nothing.
+let view = null;
+try {
+  const [THREE, controls, labels] = await Promise.all([import('three'), import('three/addons/controls/OrbitControls.js'),
+                                                      import('three/addons/renderers/CSS2DRenderer.js')]);
+  view = makeView(THREE, controls.OrbitControls, labels.CSS2DRenderer, labels.CSS2DObject);
+} catch (e) {
+  $('toggles').style.display = 'none'; $('hint').style.display = 'none';
+  note('The 3D view needs an internet connection: it loads three.js from cdn.jsdelivr.net, which could not be reached. '
+       + 'The audit of each part (on the right) does not need it.');
+}
+
+function makeView(THREE, OrbitControls, CSS2DRenderer, CSS2DObject) {
+  const renderer = new THREE.WebGLRenderer({ antialias: true });
+  renderer.setPixelRatio(Math.min(devicePixelRatio, 2));
+  stage.prepend(renderer.domElement);
+  const labelRenderer = new CSS2DRenderer({ element: $('labels') });
+  const scene = new THREE.Scene();
+  scene.background = new THREE.Color(0x0d1014);
+  const camera = new THREE.PerspectiveCamera(35, 1, 0.1, 50000);
+  camera.up.set(0, 0, 1);
+  const controls = new OrbitControls(camera, renderer.domElement);
+  controls.enableDamping = true;
+  scene.add(new THREE.HemisphereLight(0xffffff, 0x1a2230, 1.7));
+  const sun = new THREE.DirectionalLight(0xffffff, 1.5);
+  sun.position.set(-200, -300, 500);
+  scene.add(sun);
+  const groups = { vendor: new THREE.Group(), model: new THREE.Group(), axes: new THREE.Group() };
+  scene.add(groups.vendor, groups.model, groups.axes);
+
+  function resize() {
+    const w = stage.clientWidth, h = stage.clientHeight;
+    renderer.setSize(w, h); labelRenderer.setSize(w, h);
+    camera.aspect = w / h; camera.updateProjectionMatrix();
+  }
+  new ResizeObserver(resize).observe(stage);
+  resize();
+  (function loop() { controls.update(); renderer.render(scene, camera); labelRenderer.render(scene, camera); requestAnimationFrame(loop); })();
+
+  function clear(group) {
+    group.traverse(o => { if (o.geometry) o.geometry.dispose(); if (o.isCSS2DObject) o.element.remove(); });
+    group.clear();
+  }
+
+  function addMesh(group, mesh, fill, edge) {
+    const geometry = new THREE.BufferGeometry();
+    geometry.setAttribute('position', new THREE.Float32BufferAttribute(mesh.positions, 3));
+    geometry.setIndex(mesh.indices);
+    geometry.computeVertexNormals();
+    group.add(new THREE.Mesh(geometry, fill));
+    group.add(new THREE.LineSegments(new THREE.EdgesGeometry(geometry, 28), edge));
+  }
+
+  const FILL = {
+    vendor: new THREE.MeshStandardMaterial({ color: 0xaab3c2, metalness: 0.35, roughness: 0.6, side: THREE.DoubleSide,
+                                             polygonOffset: true, polygonOffsetFactor: 1, polygonOffsetUnits: 1 }),
+    model: new THREE.MeshBasicMaterial({ color: 0xff5a3c, transparent: true, opacity: 0.16, side: THREE.DoubleSide, depthWrite: false }),
+  };
+  const EDGE = {
+    vendor: new THREE.LineBasicMaterial({ color: 0x2a303a }),
+    model: new THREE.LineBasicMaterial({ color: 0xff5a3c }),
+  };
+
+  function drawAxes(length) {
+    clear(groups.axes);
+    for (const [dir, color, name] of [[[1, 0, 0], 0xff5c5c, 'x'], [[0, 1, 0], 0x4cc38a, 'y'], [[0, 0, 1], 0x5aa2ff, 'z']]) {
+      const v = new THREE.Vector3(...dir);
+      const arrow = new THREE.ArrowHelper(v, new THREE.Vector3(), length, color, length * 0.12, length * 0.05);
+      arrow.traverse(o => { if (o.material) { o.material.depthTest = false; o.renderOrder = 5; } });
+      const tag = el('div', { className: 'label', textContent: name });
+      tag.style.color = '#' + color.toString(16).padStart(6, '0');
+      const label = new CSS2DObject(tag);
+      label.position.copy(v.multiplyScalar(length * 1.08));
+      groups.axes.add(arrow, label);
+    }
+    const origin = new THREE.Mesh(new THREE.SphereGeometry(length * 0.02, 16, 10), new THREE.MeshBasicMaterial({ color: 0xffffff, depthTest: false }));
+    origin.renderOrder = 6;
+    groups.axes.add(origin);
+  }
+
+  function draw(part) {  // the vendor body and the engine model where both are sent, the model alone where only it is
+    clear(groups.vendor); clear(groups.model); clear(groups.axes);
+    if (!part.meshes) return;
+    if (part.meshes.vendor) addMesh(groups.vendor, part.meshes.vendor, FILL.vendor, EDGE.vendor);
+    if (part.meshes.model) addMesh(groups.model, part.meshes.model, FILL.model, EDGE.model);
+    const [lo, hi] = part.extent.map(p => new THREE.Vector3(...p));
+    const box = new THREE.Box3(lo, hi).expandByPoint(new THREE.Vector3());
+    const size = box.getSize(new THREE.Vector3()), centre = box.getCenter(new THREE.Vector3());
+    const span = Math.max(size.x, size.y, size.z);
+    drawAxes(Math.max(span * 0.45, 8));
+    controls.target.copy(centre);
+    camera.position.copy(centre).add(new THREE.Vector3(1.3, -1.4, 0.9).multiplyScalar(span * 1.25));
+    camera.near = span / 500; camera.far = span * 100; camera.updateProjectionMatrix();
+  }
+
+  for (const [box, group] of [['showVendor', 'vendor'], ['showModel', 'model'], ['showAxes', 'axes']]) {
+    $(box).addEventListener('change', e => { groups[group].visible = e.target.checked; });
+  }
+  return { draw };
+}
+
+function drawPart(part) {
+  $('frame').textContent = part.frame || '';
+  if (!view) return;  // the stage already says why
+  view.draw(part);
+  if (part.error) note('');
+  else if (part.kind === 'fiber') note('A fibre has no solid: it is the mode of a detector\'s face. There is nothing to draw.');
+  else if (part.preview) note(part.preview);
+  else if (part.meshes && !part.meshes.vendor) note(part.status === 'synthetic'
+    ? 'Engine model only: a generated part has no vendor body. The record is the part.'
+    : 'Engine model only: no vendor body can be drawn here (the hint on the right says why).');
+  else note('');
+}
+
+function chip(text, cls = '') { return el('span', { className: 'chip ' + cls, textContent: text }); }
+// agrees: green; differs: red; not measured (a body on file, no rule that measures it) or stale: amber; others hollow
+const markClass = s => s.startsWith('agrees') ? 'ok' : s.startsWith('differs') ? 'bad'
+  : (s.startsWith('not measured') || s.startsWith('stale')) ? 'warn' : 'none';
+
+function detail(part) {
+  const root = $('detail');
+  root.replaceChildren();
+  if (part.error) { root.append(el('p', { className: 'empty', textContent: part.error })); return; }
+  root.append(el('h1', { textContent: part.part_number }), el('div', { className: 'meta', textContent: `${part.vendor} · ${part.kind.replace('_', ' ')} · ${part.description}` }));
+  const chips = el('div', { className: 'chips' },
+    chip(part.status === 'agrees' ? 'vendor body agrees' : part.status, markClass(part.status)));
+  root.append(chips);
+
+  root.append(el('h2', { textContent: 'Record against the vendor body' }));
+  if (part.checks.length) {
+    const table = el('table', {}, el('tr', {}, el('th', { textContent: 'Field' }), el('th', { className: 'n', textContent: 'Record' }),
+      el('th', { className: 'n', textContent: 'Vendor body' }), el('th', { className: 'n', textContent: 'Δ' })));
+    for (const c of part.checks) {  // agrees: true, false, or null where the field could not be read off the body
+      const got = c.agrees === null ? 'not measured' : show(c.vendor_body) + (c.samples ? ` (${c.samples} points)` : '');
+      table.append(el('tr', { className: c.agrees === null ? 'none' : (c.agrees ? '' : 'bad') }, el('td', { textContent: c.field }), el('td', { className: 'n', textContent: show(c.record) }),
+        el('td', { className: 'n', textContent: got }), el('td', { className: 'n', textContent: c.difference === null ? '—' : c.difference.toFixed(3) })));
+    }
+    root.append(table, el('p', { className: 'meta', textContent: 'Measured on the main solids of the STEP file. A row turns red beyond 0.05 mm (an aspheric face: beyond 0.002 mm of sag).' }));
+    if (part.hint) root.append(el('p', { className: 'empty', textContent: part.hint }));
+  } else {
+    root.append(el('p', { className: 'empty', textContent: part.hint || 'Nothing to compare.' }));
+  }
+
+  if (part.volumes) {
+    const v = part.volumes;
+    const rows = [['Vendor body', v.vendor_body_mm3], ['Engine model', v.engine_model_mm3]];
+    if (v.shared_mm3 !== undefined) rows.push(['Shared', v.shared_mm3]);
+    root.append(el('h2', { textContent: 'Volume (mm³)' }), el('table', {}, ...rows.map(([k, n]) => el('tr', {}, el('td', { className: 'k', textContent: k }), el('td', { className: 'v', textContent: n.toLocaleString('en-US') })))));
+    if (v.shared_mm3 !== undefined) {
+      root.append(el('p', { className: 'meta', textContent: `The model covers ${(100 * v.shared_mm3 / v.vendor_body_mm3).toFixed(1)}% of the vendor body. In assemblies this part uses the ${part.used_in_assemblies}.` }));
+    }
+  }
+
+  root.append(el('h2', { textContent: 'Part frame' }), el('p', { textContent: part.frame }));
+  const d = part.step.datum;
+  if (d.origin) root.append(el('p', { className: 'meta' }, 'In the vendor file: origin ', el('code', { textContent: show(d.origin) }), ', x ', el('code', { textContent: show(d.x) }), ', z ', el('code', { textContent: show(d.z) })));
+
+  root.append(el('h2', { textContent: 'Record fields' }));
+  root.append(el('table', {}, ...Object.entries(part.fields).map(([k, v]) => el('tr', {}, el('td', { className: 'k', textContent: k }), el('td', { className: 'v', textContent: show(v) })))));
+
+  root.append(el('h2', { textContent: 'Sources' }));
+  const src = part.source;
+  if (src.url) root.append(el('p', {}, 'Checked ', src.checked || '', ' against ', el('a', { href: src.url, target: '_blank', rel: 'noopener', textContent: src.url })));
+  if (part.step.url) root.append(el('p', {}, 'STEP file: ', el('a', { href: part.step.url, target: '_blank', rel: 'noopener', textContent: part.step.url }),
+    part.step.bytes ? ` (${(part.step.bytes / 1e6).toFixed(2)} MB, ${part.step.solids} solid${part.step.solids === 1 ? '' : 's'})` : ' (not downloaded)'));
+  if (src.note) root.append(el('p', { textContent: src.note }));
+}
+
+let current = null;
+async function select(pn) {
+  current = pn;
+  for (const b of document.querySelectorAll('nav button')) b.setAttribute('aria-current', String(b.dataset.pn === pn));
+  $('detail').replaceChildren(el('p', { className: 'empty', textContent: `Loading ${pn}…` }));
+  const part = await (await fetch('/api/part?pn=' + encodeURIComponent(pn))).json();
+  if (current !== pn) return;
+  detail(part); drawPart(part);
+  try { history.replaceState(null, '', '#' + encodeURIComponent(pn)); } catch (e) { /* not essential */ }
+}
+
+// The kinds come from the catalog: these set their order and names; a kind not here follows them, named from its key.
+const NAMES = { lens: 'Lenses', mirror: 'Mirrors', beamsplitter: 'Beamsplitters', filter: 'Filters', polarizer: 'Polarizers',
+  waveplate: 'Waveplates', faraday_rotator: 'Faraday rotators', prism: 'Prisms', grating: 'Gratings', phase_plate: 'Phase plates',
+  aom: 'Acousto-optic modulators', block: 'Beam blocks, pinholes and irises', detector: 'Cameras and detectors', fiber: 'Fibres',
+  mount: 'Optic mounts', adapter: 'Adapters', post: 'Posts', post_holder: 'Post holders', base: 'Bases', breadboard: 'Breadboards' };
+const ORDER = Object.keys(NAMES);
+const kindName = k => NAMES[k] || k.replaceAll('_', ' ').replace(/^./, c => c.toUpperCase());
+async function start() {
+  const data = await (await fetch('/api/parts')).json();
+  if (data.error) { $('summary').textContent = data.error; return; }
+  const s = data.summary;
+  $('summary').textContent = `${s.parts} parts · ${s.agree} agree · ${s.differ} differ · ${s.not_measured} not measured `
+    + `(${s.from_record} from the record, no body here) · ${s.stale} stale · ${s.no_vendor_body + s.not_recorded} unchecked · `
+    + `${s.synthetic} generated · ${s.fiber} fibres. Opening a part measures it now.`;
+  const list = $('list');
+  const kinds = [...new Set(data.parts.map(p => p.kind))];
+  kinds.sort((a, b) => (ORDER.includes(a) ? ORDER.indexOf(a) : ORDER.length) - (ORDER.includes(b) ? ORDER.indexOf(b) : ORDER.length) || a.localeCompare(b));
+  for (const kind of kinds) {
+    const parts = data.parts.filter(p => p.kind === kind);
+    list.append(el('h2', { textContent: kindName(kind) }));
+    for (const p of parts) {
+      const cls = markClass(p.status);
+      const button = el('button', { type: 'button', title: p.status }, el('span', { className: 'mark ' + cls }), el('span', {}, p.part_number, el('small', { textContent: p.description })));
+      button.dataset.pn = p.part_number;
+      button.addEventListener('click', () => select(p.part_number));
+      list.append(button);
+    }
+  }
+  const wanted = decodeURIComponent(location.hash.slice(1));
+  select(data.parts.some(p => p.part_number === wanted) ? wanted : 'KM100');
+}
+window.addEventListener('hashchange', () => {
+  const pn = decodeURIComponent(location.hash.slice(1));
+  if (pn && pn !== current && document.querySelector(`nav button[data-pn="${CSS.escape(pn)}"]`)) select(pn);
+});
+start().catch(e => { $('summary').textContent = `Could not load the catalog from this server: ${e.message}`; });
+</script>
+</body>
+</html>

@@ -1,0 +1,55 @@
+part_number: LB1844-A
+vendor: Thorlabs
+description: N-BK7 bi-convex lens, 1/2 inch diameter, f = 50.0 mm, AR coated 350-700 nm
+kind: lens
+optical:
+  wavelength_range_nm: [350, 700]
+  coating: "A: broadband AR 350-700 nm"
+  ar_reflectance: 0.005
+  r1: 51.06
+  r2: -51.06
+  thickness: 2.59
+  material: N-BK7
+  clear_aperture: 11.43
+mechanical:
+  diameter: 12.7
+  edge_thickness: 1.8
+  step:
+    url: https://media.thorlabs.com/globalassets/items/l/lb/lb1/lb1844-a/4632-e0w.step
+    origin: [0, 0, 0]
+    x: [1, 0, 0]
+    z: [0, 0, -1]
+    audit:
+      checked: 2026-12-16
+      status: agrees
+      sha256: 0f2fa2be4d8d38d23f58d4cec556f6c949fc996422e56452c3934494ead7cf34
+      bytes: 23332
+      record: 6477c634c40f34f8
+      measured:
+        diameter: 12.7
+        thickness: 2.59
+        r2: -51.06
+        edge_thickness: 1.797
+        r1: 51.06
+nominal:
+  wavelength_nm: 632.8
+  efl: 50.0
+  bfl: 49.1
+commercial:
+  checked: 2026-12-15
+  url: https://www.thorlabs.com/item/LB1844-A
+source:
+  checked: 2026-12-15
+  url: https://www.thorlabs.com/n-bk7-bi-convex-lenses-ar-coating-350---700-nm?pn=LB1844-A
+  note: 'Radii and centre thickness from the vendor''s Zemax catalog entry for the part ("Thorlabs Complete Zemax
+    Catalog", file THORLABS_MAY_2026.ZMF, from https://www.thorlabs.com/en/software-pages/zemax/; read with lens-import,
+    checked with lens-audit); the family page table prints them rounded to 0.1 mm. From the 12.7 mm table of the family
+    page "N-BK7 Bi-Convex Lenses (AR Coating: 350 - 700 nm)": edge thickness, focal length and back focal length as
+    printed (to 0.1 mm). The page states a design wavelength of 587.6 nm, but its quoted focal lengths are at 632.8 nm,
+    the Zemax entry''s primary wavelength: the entry''s prescription gives them there within 0.05 mm and not at 587.6
+    nm, so the nominal values are at 632.8 nm. The Zemax entry has R1 = -R2, as the page states for its bi-convex
+    lenses. Coating 350-700 nm, vendor "AR Coating Reflectance: Ravg < 0.5%" (ar_reflectance 0.005, the bound, as the
+    existing coated records). (The page''s common specifications print the coating range as "350 - 700 nm (Uncoated)";
+    its title and item descriptions give the -A coating.) Clear aperture: vendor ">90% of Diameter", stored as 0.9 x
+    diameter as the existing records do. STEP url from the item''s Step
+    document.'

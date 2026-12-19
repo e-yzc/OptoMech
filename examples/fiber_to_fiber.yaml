@@ -1,0 +1,63 @@
+# Single-mode fibre to fibre at 780 nm: what fraction of the light enters the second fibre.
+#
+# A 780HP fibre (mode field diameter 5.0 um) is collimated by an AL1225-B asphere and refocused by
+# a second one into another 780HP fibre. The source is the fibre's Gaussian mode, so the report
+# gives the beam's waist, M^2 and, at the receiving fibre, the coupling into its mode.
+#
+# This file is the misaligned start: the receiving fibre is 30 um too far, 2 um too high and
+# 1 um to the side. Its `optimize` block moves the fibre to maximise the coupling:
+#
+#   uv run optomech optimize examples/fiber_to_fiber.yaml -o solved.yaml
+#   uv run optomech beam examples/fiber_to_fiber.yaml fiber_out --png beam.png
+#
+# Lengths in mm; the table top is z = 0.
+name: fibre to fibre, 780 nm
+
+table:
+  part: MB4560/M
+  corner: [-112.5, -137.5]
+
+mount_defaults:
+  post: TR30/M
+  post_holder: PH30/M
+  base: BA1S/M
+
+sources:
+  - name: fiber_in
+    type: gaussian
+    waist_diameter: 0.005 # the mode field diameter
+    position: [0, 0, 75]
+    axis: [1, 0, 0]
+    wavelength_nm: 780
+
+elements:
+  # Plano side toward the fibre, which sits at the back focal length (22.354 mm) from the plano face.
+  - name: C_in
+    part: AL1225-B
+    position: [24.354, 0, 75]
+    axis: [1, 0, 0]
+    flip: true
+    mount: {optic_mount: LMR05/M}
+
+  - name: C_out
+    part: AL1225-B
+    position: [125, 0, 75]
+    axis: [1, 0, 0]
+    mount: {optic_mount: LMR05/M}
+
+  # The receiving fibre's face. `diameter` is the ferrule that catches the rays; the coupling is the
+  # overlap of the arriving field with the fibre's mode.
+  - name: fiber_out
+    type: detector
+    diameter: 2.5
+    mode_field_diameter: 0.005
+    position: [149.384, 0.001, 75.002]
+    axis: [1, 0, 0]
+
+optimize:
+  variables:
+    - {of: fiber_out, vary: x, range: 0.2}
+    - {of: fiber_out, vary: y, range: 0.02}
+    - {of: fiber_out, vary: z, range: 0.02}
+  targets:
+    - {at: fiber_out, measure: coupling, target: 1}

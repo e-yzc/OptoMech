@@ -1,0 +1,19 @@
+# A cemented achromatic doublet (crown N-BK7, flint SF5, 100 mm) focusing red, green and blue light.
+# The prescription is that of a common 25.4 mm visible achromat, written here from memory and not checked against a
+# vendor drawing. The catalog's vendor achromats are the AC254-xxx-A records (AC254-100-A for this focal length).
+sources:
+  - {name: blue, type: collimated, position: [0, 0, 0], axis: [1, 0, 0], diameter: 15, wavelength_nm: 486.1, rays: 300}
+  - {name: green, type: collimated, position: [0, 0, 0], axis: [1, 0, 0], diameter: 15, wavelength_nm: 587.6, rays: 300}
+  - {name: red, type: collimated, position: [0, 0, 0], axis: [1, 0, 0], diameter: 15, wavelength_nm: 656.3, rays: 300}
+elements:
+  - name: doublet
+    type: lens
+    position: [50, 0, 0]
+    axis: [1, 0, 0]
+    diameter: 25.4
+    radii: [62.75, -45.71, -128.23]   # every face in order; the middle one is cemented
+    thicknesses: [4.0, 2.5]           # centre thickness of each glass
+    materials: [N-BK7, SF5]
+    ar_reflectance: 0.005             # on the two faces that meet air
+    ar_band_nm: [400, 700]
+  - {name: focus, type: detector, position: [150.36, 0, 0], axis: [1, 0, 0], diameter: 5}

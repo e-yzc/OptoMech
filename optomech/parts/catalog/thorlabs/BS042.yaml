@@ -1,0 +1,42 @@
+part_number: BS042
+vendor: Thorlabs
+description: 10:90 (R:T) non-polarizing beamsplitter cube, 1/2 inch, 1100-1600 nm
+kind: beamsplitter
+nominal:
+  substrate: N-BK7
+optical:
+  # vendor: non-polarizing 10:90 (R:T), 1100-1600 nm
+  wavelength_range_nm: [1100, 1600]
+  coating: "non-polarizing 10:90 (R:T), 1100-1600 nm"
+  reflectance: 0.07
+  transmittance: 0.87
+mechanical:
+  diameter: 12.7
+  cube_side: 12.7
+  step:
+    url: https://media.thorlabs.com/globalassets/items/b/bs/bs0/bs042/ttn140571-e0w.step
+    origin: [6.35, 6.35, -6.35]
+    x: [-0.70710678, 0, -0.70710678]
+    z: [0.70710678, 0, -0.70710678]
+    audit:
+      checked: 2026-12-16
+      status: agrees
+      sha256: 54884a85d5b13477e83135a7be1a31c7a947fb9bab96db3bfc5039224e03bad3
+      bytes: 732830
+      record: e522337ff311e943
+      measured:
+        cube_side: 12.7
+commercial:
+  checked: 2026-12-15
+  url: https://www.thorlabs.com/item/BS042
+source:
+  checked: 2026-12-15
+  url: https://www.thorlabs.com/non-polarizing-cube-beamsplitters-1100---1600-nm?pn=BS042
+  note: 'Read from the Thorlabs family page, table G1.3 (Specifications) and the Specs tab. Vendor quotes, over the 1100
+    - 1600 nm coating range at 0 deg AOI (Tabs = (Tp + Ts)/2, Rabs = (Rp + Rs)/2): Tabs = 87 +/- 10%, Rabs = 7 +10/-5%,
+    Tabs + Rabs > 85%, |Ts - Tp| < 10%, and |Rs - Rp| < 10% (5 mm to 1 inch cubes). reflectance and transmittance are
+    the nominal Rabs and Tabs, as BS013 stores its Tabs = 47 +/- 10% and Rabs = 47 +/- 10%. Clear aperture > 10.2 x 10.2
+    mm; N-BK7; cube side from the table. The STEP datum is read off the vendor body: origin
+    at the cube centre, z the normal of the splitting plane (the diagonal that splits two opposite side faces), y up the
+    normal of those faces; the body does not tell the signs of z and x apart, which follow BS013. The default ideal
+    plane omits the cube glass. Set trace_substrate to true to trace it.'

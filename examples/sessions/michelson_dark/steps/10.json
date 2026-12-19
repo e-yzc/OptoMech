@@ -1,0 +1,45 @@
+{
+ "k": 10,
+ "say": "Port power is now 5e-6 of the launch (from 0.875) with visibility 1. I'm drawing the field on the camera to show the dark fringe.",
+ "tool": "beam_profile",
+ "args": {
+  "scene_path": "michelson_dark.yaml",
+  "detector": "cam",
+  "png_path": "cam_dark.png"
+ },
+ "ok": true,
+ "result": {
+  "detector": "cam",
+  "power": 0.437382,
+  "wave": {
+   "beamlets": 2000,
+   "beam_diameter_mm": [
+    0.9444869,
+    0.9444605
+   ],
+   "waist_diameter_mm": [
+    0.629872,
+    0.6299661
+   ],
+   "waist_shift_mm": [
+    -549.9991166,
+    -550.0010047
+   ],
+   "rayleigh_range_mm": [
+    492.235265,
+    492.3942305
+   ],
+   "m2": [
+    1.0,
+    1.0
+   ],
+   "paths": 2,
+   "port_power": 5e-06,
+   "visibility": 1.0
+  },
+  "diagnostics": [],
+  "png": "cam_dark.png"
+ },
+ "scene_yaml": "name: Michelson interferometer, 633 nm HeNe, dark output port\ntable:\n  part: MB4560/M\n  corner: [-300, -225]\nmount_defaults:\n  post: TR30/M\n  post_holder: PH30/M\n  base: BA1S/M\nsources:\n  - name: HeNe\n    type: gaussian\n    position: [-150, 0, 75]\n    axis: [1, 0, 0]\n    wavelength_nm: 633\n    waist_diameter: 0.63\n    rays: 1000\n    polarization: {linear_deg: 0}\n    body: {size: [130, 40, 40]}\nelements:\n  - name: BS\n    part: BS013\n    position: [100, 0, 75]\n    yaw_deg: 135\n    mount: {optic_mount: BSH1/M}\n  - name: M1\n    part: BB1-E02\n    position: [199.999842, 0, 75]\n    yaw_deg: 180\n    mount: {optic_mount: KM100}\n  - name: M2\n    part: BB1-E02\n    position: [100, 100, 75]\n    yaw_deg: 270\n    mount: {optic_mount: KM100}\n  - name: cam\n    part: CS165MU/M\n    position: [100, -100, 75]\n    yaw_deg: 270\n    mount: {adapter: AE4M6M}\noptimize:\n  variables:\n    - {of: M1, vary: along_axis, range: 0.0004}\n  targets:\n    - {at: cam, measure: port_power, target: 0}\n",
+ "at": "2026-12-09T20:09:09+00:00"
+}

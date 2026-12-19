@@ -1,0 +1,13 @@
+# Centered singlet in air. The image plane stays fixed as the wavelength changes.
+kind: sequential
+name: BK7 singlet
+wavelengths_nm: [486.1, 587.6, 656.3]
+entrance_pupil_mm: 6
+lenses:
+  - name: objective
+    r1: 50
+    r2: -50
+    thickness: 5
+    diameter: 20
+    material: N-BK7
+    gap_after: 47.54

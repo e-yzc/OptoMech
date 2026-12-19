@@ -1,0 +1,90 @@
+{
+ "k": 8,
+ "say": "The arms are equal, so the camera sits on a bright fringe (port power 0.875, visibility 1). The one diagnostic is the Michelson's second port: the light that recombines back toward the laser, which is expected. To darken the camera port I let M1 slide up to 0.4 um along its axis (a quarter wave is 0.16 um) and target port_power 0.",
+ "tool": "optimize_scene",
+ "args": {
+  "scene_path": "michelson.yaml",
+  "output_path": "michelson_dark.yaml"
+ },
+ "ok": true,
+ "result": {
+  "scene": "Michelson interferometer, 633 nm HeNe, dark output port",
+  "converged": true,
+  "status": "converged",
+  "all_targets_met": true,
+  "iterations": 8,
+  "traces": 18,
+  "rays_traced": 95000,
+  "merit": {
+   "start": 29.57641,
+   "end": 0.073399,
+   "history": [
+    29.57641,
+    29.431117,
+    28.293622,
+    23.289092,
+    10.454721,
+    0.571196,
+    0.000924,
+    6e-06,
+    5e-06
+   ],
+   "meaning": "root sum of squares of the target errors, each in units of its tolerance (a coupling or a visibility wanted at 1 adds ln(measure) / ln(1 - tolerance) to the sum of squares, a dark port its power / tolerance)"
+  },
+  "variables": [
+   {
+    "of": [
+     "M1"
+    ],
+    "vary": "along_axis",
+    "unit": "mm",
+    "change": 0.000158,
+    "allowed": [
+     -0.0004,
+     0.0004
+    ],
+    "at_limit": false
+   }
+  ],
+  "targets": [
+   {
+    "at": "cam",
+    "measure": "port_power",
+    "target": 0.0,
+    "tolerance": 0.001,
+    "start": 0.874764,
+    "value": 5.387e-06,
+    "met": true
+   }
+  ],
+  "sensitivity": {
+   "meaning": "for each variable at the solution, with the others held: 'slopes_per_unit' is the change of each measure per mm or degree (spreads at a zero target have none: they grow both ways), 'holds_targets' is how far it may move [down, up] before a target leaves its tolerance, and 'limited_by' names that target. null where a target is not met at all; a linear estimate.",
+   "variables": [
+    {
+     "of": [
+      "M1"
+     ],
+     "vary": "along_axis",
+     "unit": "mm",
+     "slopes_per_unit": {},
+     "holds_targets": [
+      -3.41186489e-06,
+      3.41186494e-06
+     ],
+     "limited_by": [
+      "port_power at 'cam'",
+      "port_power at 'cam'"
+     ]
+    }
+   ]
+  },
+  "diagnostics": [],
+  "scene_diagnostics": [
+   "2000 rays (43.7% of the launched power) are stopped by the laser box of 'HeNe'. This includes the chief ray of 'HeNe', 'HeNe'."
+  ],
+  "saved": "michelson_dark.yaml",
+  "scene_yaml": "name: Michelson interferometer, 633 nm HeNe, dark output port\ntable:\n  part: MB4560/M\n  corner: [-300, -225]\nmount_defaults:\n  post: TR30/M\n  post_holder: PH30/M\n  base: BA1S/M\nsources:\n  - name: HeNe\n    type: gaussian\n    position: [-150, 0, 75]\n    axis: [1, 0, 0]\n    wavelength_nm: 633\n    waist_diameter: 0.63\n    rays: 1000\n    polarization: {linear_deg: 0}\n    body: {size: [130, 40, 40]}\nelements:\n  - name: BS\n    part: BS013\n    position: [100, 0, 75]\n    yaw_deg: 135\n    mount: {optic_mount: BSH1/M}\n  - name: M1\n    part: BB1-E02\n    position: [199.999842, 0, 75]\n    yaw_deg: 180\n    mount: {optic_mount: KM100}\n  - name: M2\n    part: BB1-E02\n    position: [100, 100, 75]\n    yaw_deg: 270\n    mount: {optic_mount: KM100}\n  - name: cam\n    part: CS165MU/M\n    position: [100, -100, 75]\n    yaw_deg: 270\n    mount: {adapter: AE4M6M}\noptimize:\n  variables:\n    - {of: M1, vary: along_axis, range: 0.0004}\n  targets:\n    - {at: cam, measure: port_power, target: 0}\n"
+ },
+ "scene_yaml": "name: Michelson interferometer, 633 nm HeNe, dark output port\ntable:\n  part: MB4560/M\n  corner: [-300, -225]\nmount_defaults:\n  post: TR30/M\n  post_holder: PH30/M\n  base: BA1S/M\nsources:\n  - name: HeNe\n    type: gaussian\n    position: [-150, 0, 75]\n    axis: [1, 0, 0]\n    wavelength_nm: 633\n    waist_diameter: 0.63\n    rays: 1000\n    polarization: {linear_deg: 0}\n    body: {size: [130, 40, 40]}\nelements:\n  - name: BS\n    part: BS013\n    position: [100, 0, 75]\n    yaw_deg: 135\n    mount: {optic_mount: BSH1/M}\n  - name: M1\n    part: BB1-E02\n    position: [199.999842, 0, 75]\n    yaw_deg: 180\n    mount: {optic_mount: KM100}\n  - name: M2\n    part: BB1-E02\n    position: [100, 100, 75]\n    yaw_deg: 270\n    mount: {optic_mount: KM100}\n  - name: cam\n    part: CS165MU/M\n    position: [100, -100, 75]\n    yaw_deg: 270\n    mount: {adapter: AE4M6M}\noptimize:\n  variables:\n    - {of: M1, vary: along_axis, range: 0.0004}\n  targets:\n    - {at: cam, measure: port_power, target: 0}\n",
+ "at": "2026-12-09T20:09:04+00:00"
+}

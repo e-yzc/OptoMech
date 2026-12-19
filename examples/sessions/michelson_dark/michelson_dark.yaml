@@ -1,0 +1,44 @@
+name: Michelson interferometer, 633 nm HeNe, dark output port
+table:
+  part: MB4560/M
+  corner: [-300, -225]
+mount_defaults:
+  post: TR30/M
+  post_holder: PH30/M
+  base: BA1S/M
+sources:
+  - name: HeNe
+    type: gaussian
+    position: [-150, 0, 75]
+    axis: [1, 0, 0]
+    wavelength_nm: 633
+    waist_diameter: 0.63
+    rays: 1000
+    polarization: {linear_deg: 0}
+    body: {size: [130, 40, 40]}
+elements:
+  - name: BS
+    part: BS013
+    position: [100, 0, 75]
+    yaw_deg: 135
+    mount: {optic_mount: BSH1/M}
+  - name: M1
+    part: BB1-E02
+    position: [199.999842, 0, 75]
+    yaw_deg: 180
+    mount: {optic_mount: KM100}
+  - name: M2
+    part: BB1-E02
+    position: [100, 100, 75]
+    yaw_deg: 270
+    mount: {optic_mount: KM100}
+  - name: cam
+    part: CS165MU/M
+    position: [100, -100, 75]
+    yaw_deg: 270
+    mount: {adapter: AE4M6M}
+optimize:
+  variables:
+    - {of: M1, vary: along_axis, range: 0.0004}
+  targets:
+    - {at: cam, measure: port_power, target: 0}

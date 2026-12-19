@@ -1,0 +1,31 @@
+part_number: PH75/M
+vendor: Thorlabs
+description: Post holder for 12.7 mm posts, spring-loaded thumbscrew, L = 75 mm
+kind: post_holder
+mechanical:
+  height: 75.0
+  # drawing: 12.8 mm bore, this deep
+  bore_depth: 68.2
+  diameter: 25.0
+  bore_diameter: 12.8
+  step:
+    url: https://media.thorlabs.com/globalassets/items/p/ph/ph7/ph75_m/23133-e0w.step
+    origin: [1.391, -31.945, -4.764]
+    x: [0, 0, 1]
+    z: [0, 1, 0]
+    audit:
+      checked: 2026-12-08
+      status: agrees
+      sha256: ec26270fcc2f78c1a7041b56cb017be12abaf185ff9f8ec7d0b859ca04e2497c
+      bytes: 2026323
+      record: 4de35c60c3115a36
+      measured:
+        height: 75.0
+        diameter: 25.0
+commercial:
+  checked: 2026-12-04
+  url: https://www.thorlabs.com/item/PH75_M
+source:
+  checked: 2026-11-20
+  url: https://media.thorlabs.com/globalassets/items/p/ph/ph7/ph75_m/23133-e0w.pdf
+  note: Read from drawing 23133-E0W rev B. The thumbscrew stands 10.0 mm out from the body and is not modelled.

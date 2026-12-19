@@ -1,0 +1,67 @@
+part_number: DMLP567
+vendor: Thorlabs
+description: Longpass dichroic mirror, 567 nm cut-on, 1 inch diameter, UV fused silica, 45 deg
+kind: beamsplitter
+nominal:
+  substrate: fused silica
+optical:
+  # vendor: reflection band 380-550 nm, transmission band 584-800 nm
+  wavelength_range_nm: [380, 800]
+  coating: "longpass dichroic, reflects 380-550 nm, passes 584-800 nm at 45 deg; back AR 400-800 nm"
+  # vendor raw data (unpolarized, 45 deg), down-sampled: see source.note
+  reflectance:
+    wavelengths_nm: [250, 259, 272, 282, 288, 294, 297, 303, 309, 312, 317, 320, 323, 326, 329, 338, 339, 347,
+      354, 375, 457, 552, 556, 563, 570, 572, 578, 580, 605, 821, 853, 875, 899, 952, 979, 1004,
+      1033, 1062, 1092, 1127, 1160, 1348, 1390, 1409, 1455, 1616, 1686, 1760, 1840, 1933, 2035,
+      2161, 2184, 2214, 2283, 2382, 2432, 2500]
+    values: [0.0518, 0.0869, 0.314, 0.383, 0.522, 0.787, 0.869, 0.952, 0.945, 0.841, 0.576, 0.49, 0.46,
+      0.482, 0.594, 0.784, 0.81, 0.911, 0.947, 0.984, 0.998, 0.977, 0.892, 0.563, 0.497, 0.449,
+      0.0997, 0.043, 0.0139, 0.0289, 0.057, 0.117, 0.116, 0.215, 0.219, 0.287, 0.266, 0.32, 0.289,
+      0.348, 0.312, 0.305, 0.239, 0.247, 0.282, 0.169, 0.204, 0.155, 0.185, 0.0955, 0.201, 0.131,
+      0.139, 0.15, 0.178, 0.126, 0.129, 0.171]
+    aoi_deg: 45
+  transmittance:
+    wavelengths_nm: [250, 259, 272, 282, 288, 294, 297, 303, 309, 312, 317, 320, 323, 326, 329, 338, 339, 347,
+      354, 375, 457, 552, 556, 563, 570, 572, 578, 580, 605, 821, 853, 875, 899, 952, 979, 1004,
+      1033, 1062, 1092, 1127, 1160, 1348, 1390, 1409, 1455, 1616, 1686, 1760, 1840, 1933, 2035,
+      2161, 2184, 2214, 2283, 2382, 2432, 2500]
+    values: [0.015, 0.0109, 0.00636, 0.0196, 0.0103, 0.0139, 0.02, 0.00502, 0.0115, 0.0581, 0.237, 0.3,
+      0.387, 0.369, 0.297, 0.116, 0.123, 0.0298, 0.0156, 0.00407, 0.000509, 0.0227, 0.108, 0.437,
+      0.503, 0.551, 0.9, 0.957, 0.986, 0.971, 0.943, 0.883, 0.884, 0.785, 0.781, 0.713, 0.734,
+      0.677, 0.707, 0.649, 0.686, 0.694, 0.715, 0.739, 0.718, 0.831, 0.796, 0.845, 0.815, 0.904,
+      0.799, 0.853, 0.819, 0.706, 0.765, 0.857, 0.836, 0.755]
+    aoi_deg: 45
+  # vendor: clear aperture >= 22.9 mm (1 inch size)
+  clear_aperture: 22.9
+mechanical:
+  diameter: 25.4
+  # vendor STEP body: 3.0 mm plate
+  thickness: 3.0
+  step:
+    url: https://media.thorlabs.com/globalassets/items/d/dm/dml/dmlp567/dmlp567-e0w.step?v=0116111301
+    origin: [0, 0, 1.5]
+    x: [1, 0, 0]
+    z: [0, 0, 1]
+    audit:
+      checked: 2026-12-08
+      status: agrees
+      sha256: f2216397c3e257b6d343bb492858fbbf6f15521132c6204d457024c9eefa0aa1
+      bytes: 893631
+      record: 6a64f808ce880084
+      measured:
+        diameter: 25.4
+        thickness: 3.0
+commercial:
+  checked: 2026-12-08
+  url: https://www.thorlabs.com/item/DMLP567
+source:
+  checked: 2026-12-08
+  url: https://www.thorlabs.com/longpass-dichroic-mirrorsbeamsplitters?pn=DMLP567
+  note: 'Reflectance and transmittance from the vendor raw data file
+    https://media.thorlabs.com/contentassets/982dbb4aadca4ef9bb48674198febcc0/dmlp567.xlsx?v=1116065908, sheet
+    ''Unpolarized'' (measured at 45 deg incidence, per the file; 2251 points at 1 nm, 250-2500 nm), down-sampled to
+    the 58 measured points that keep both curves within 0.02 of the raw data (Ramer-Douglas-Peucker on both at once;
+    no smoothing, the edge kept at 1 nm), in power fraction. The vendor quotes no effective index, so n_eff is the
+    engine''s default (2.0). At 22 points the measured R + T exceeds 1 (by up to 0.0063, measurement noise); both
+    are scaled to sum to 1 there. The file says the transmission differs for other substrate thicknesses of the same
+    coating. Bands and clear aperture from the family page; thickness from the vendor STEP body (a 3.0 mm plate, the same both sides). The vendor drawing of DMLP505 (rev J) puts the dichroic coating on S1 and the AR coating on S2, the face the engraved arrow on the edge points to; the part frame''s origin is the coated face S1, the plate behind it (the drawing of this part was not read; taken as the family''s)).'

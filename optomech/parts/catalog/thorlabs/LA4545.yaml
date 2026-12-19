@@ -1,0 +1,54 @@
+part_number: LA4545
+vendor: Thorlabs
+description: UV fused silica plano-convex lens, 2 inch diameter, f = 100.0 mm, uncoated
+kind: lens
+optical:
+  r1: 46.01
+  r2: .inf
+  thickness: 10.64
+  material: FUSED_SILICA
+  # vendor: >90% of diameter
+  clear_aperture: 45.72
+  # vendor: 185 nm - 2.1 um
+  wavelength_range_nm: [185, 2100]
+  coating: "uncoated UV fused silica"
+mechanical:
+  diameter: 50.8
+  edge_thickness: 3.0
+  step:
+    url: https://media.thorlabs.com/globalassets/items/l/la/la4/la4545/3312-e0w.step
+    origin: [0, 0, 0]
+    x: [0, 1, 0]
+    z: [1, 0, 0]
+    audit:
+      checked: 2026-12-16
+      status: agrees
+      sha256: 160db637bd36a9b268c985c2a6625a1d1ab52c88403eb7e7cf2eb689678e1d5d
+      bytes: 39247
+      record: 01877e221cffee07
+      measured:
+        diameter: 50.8
+        thickness: 10.646
+        r1: 46.01
+        edge_thickness: 3.0
+        r2: .inf
+nominal:
+  wavelength_nm: 587.6
+  efl: 100.0
+  bfl: 93.0
+commercial:
+  checked: 2026-12-15
+  url: https://www.thorlabs.com/item/LA4545
+source:
+  checked: 2026-12-15
+  url: https://www.thorlabs.com/uv-fused-silica-plano-convex-lenses-uncoated?pn=LA4545
+  note: 'Radius from the vendor''s Zemax catalog entry for the part ("Thorlabs Complete Zemax Catalog", file
+    THORLABS_MAY_2026.ZMF, from https://www.thorlabs.com/en/software-pages/zemax/; read with lens-import, checked with
+    lens-audit); the family page table prints it rounded to 0.1 mm. From the 2 inch table of the family page "UV Fused
+    Silica Plano-Convex Lenses, Uncoated": edge thickness, focal length and back focal length at the design wavelength,
+    587.6 nm, as printed (to 0.1 mm). The Zemax entry gives a centre thickness of 10.64 mm, of which the page''s 10.7 mm
+    is not a rounding; the vendor STEP body measures 10.646 mm between its vertices, so the record takes the Zemax
+    entry''s. The table''s focal length, 100.0 mm, does not follow from the radius at 587.6 nm: 46.01 mm gives 100.3 mm
+    at the page''s index, 1.458; the Zemax entry is designed at 546.07 nm, where its prescription gives 100.0 mm. The
+    quoted back focal length agrees with the prescription. Clear aperture: vendor ">90% of Diameter", stored as 0.9 x
+    diameter as the existing records do; band from the page''s wavelength range. STEP url from the item''s Step document.'

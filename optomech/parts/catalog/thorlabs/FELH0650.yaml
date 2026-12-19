@@ -1,0 +1,51 @@
+part_number: FELH0650
+vendor: Thorlabs
+description: Hard-coated longpass filter, 650 nm cut-on, 25 mm diameter, mounted
+kind: filter
+optical:
+  # vendor: transmission band 660-2150 nm (T > 90%), blocking 200-641 nm (OD > 5)
+  wavelength_range_nm: [200, 2150]
+  coating: "hard-coated longpass, cut-on 650 nm"
+  # vendor bands as a table: see source.note
+  transmittance:
+    wavelengths_nm: [200, 641, 660, 2150]
+    values: [1.0e-05, 1.0e-05, 0.9, 0.9]
+    aoi_deg: 0
+  # vendor: clear aperture 21.1 mm
+  clear_aperture: 21.1
+mechanical:
+  # vendor: 25.0 mm mounted diameter, 3.5 mm mounted thickness
+  diameter: 25.0
+  thickness: 3.5
+  step:
+    url: https://media.thorlabs.com/globalassets/items/f/fe/fel/felh0650/23328-e0w.step
+    origin: [0, 0, 0]
+    x: [1, 0, 0]
+    z: [0, 0, 1]
+    audit:
+      checked: 2026-12-16
+      status: agrees
+      sha256: 149d493166557a3e03c6ebeabdfdad00f5b6a4fbf1ead4aec4413ccd1baa018d
+      bytes: 1392621
+      record: 01ed357251627970
+      measured:
+        diameter: 25.0
+        thickness: 3.5
+commercial:
+  checked: 2026-12-15
+  url: https://www.thorlabs.com/item/FELH0650
+source:
+  checked: 2026-12-15
+  url: https://www.thorlabs.com/hard-coated-edgepass-filters?pn=FELH0650
+  note: 'Item row of the family page spec table: Cut-On Wavelength "650 nm (T > 90%)", Transmission Region "660 -
+    2150 nm", Rejection Region (OD > 5) "200 - 641 nm". Mounted diameter (the item table), clear aperture Ø21.1 mm,
+    thickness 3.5 mm and substrate (2 mm UV fused silica) from the family page, Table 2.1 Specifications. The page
+    gives no transmission curve values (the raw data file was not read), so the transmittance is the stated regions
+    only: T > 90% stored as 0.9 (the lower bound) at both ends of the transmission region and OD > 5 stored as
+    1.0e-05 (as FELH0500 floors its curve at the OD the page states) at both ends of the rejection region; between
+    the two regions (641-660 nm, around the cut-on wavelength) the engine interpolates linearly, which the vendor
+    does not state. The table covers only the stated regions, so a source outside 200-2150 nm is refused. The page
+    states all values at normal incidence (aoi 0) and gives no effective index (n_eff is the default 2.0). The filter
+    absorbs what it does not pass in the trace (no ''reflects''). The part frame is that of
+    FELH0500 (origin on the face of the 3.5 mm ring, z its normal), the same 25.0 mm ring housing; the vendor drawing
+    does not show which face is coated.'

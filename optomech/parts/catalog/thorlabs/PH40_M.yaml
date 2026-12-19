@@ -1,0 +1,36 @@
+part_number: PH40/M
+vendor: Thorlabs
+description: Post holder for 12.7 mm posts, spring-loaded thumbscrew, L = 40 mm
+kind: post_holder
+mechanical:
+  # vendor: L in the item description
+  height: 40.0
+  # vendor body: top face down to the floor of the 12.8 mm bore
+  bore_depth: 33.142
+  # vendor body: outer diameter of the body
+  diameter: 25.0
+  # vendor body: the post bore
+  bore_diameter: 12.776
+  step:
+    url: https://media.thorlabs.com/globalassets/items/p/ph/ph4/ph40_m/23131-e0w.step
+    origin: [1.391, -14.445, -4.764]
+    x: [0, 0, 1]
+    z: [0, 1, 0]
+    audit:
+      checked: 2026-12-15
+      status: agrees
+      sha256: e1461277434200a0ff90537bac2e105bd214e9061bb960ce5e26f769868840de
+      bytes: 2032397
+      record: 6ca68f1fe977176f
+      measured:
+        height: 40.0
+        diameter: 25.0
+commercial:
+  checked: 2026-12-15
+  url: https://www.thorlabs.com/item/PH40_M
+source:
+  checked: 2026-12-15
+  url: https://www.thorlabs.com/half-inch-post-holders?pn=PH40/M
+  note: Height as stated in the item description on the family page ("Ø12.7 mm Post Holder, Spring-Loaded Hex-Locking
+    Thumbscrew, L=40 mm"). Bore depth, body and bore diameter read off the vendor STEP body (23131-E0W); the part
+    frame is that body's own (the 25.0 mm body cylinder, bottom face, thumbscrew). The thumbscrew is not modelled.

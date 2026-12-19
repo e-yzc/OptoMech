@@ -1,0 +1,22 @@
+part_number: PDP90A
+vendor: Thorlabs
+description: 2D lateral effect position sensor, 320 - 1100 nm, 9 x 9 mm active area
+kind: detector
+optical:
+  wavelength_range_nm: [320, 1100]
+  # vendor: sensor size (active area), width x height; the housing is not modelled
+  size: [9.0, 9.0]
+mechanical:
+  step:
+    url: https://media.thorlabs.com/globalassets/items/p/pd/pdp/pdp90a/17149-e0w.step
+commercial:
+  checked: 2026-12-15
+  url: https://www.thorlabs.com/item/PDP90A
+source:
+  checked: 2026-12-15
+  url: https://www.thorlabs.com/position-sensing-detectors?pn=PDP90A
+  note: "Wavelength range and sensor size (active area 9 mm x 9 mm) from the PDP90A specifications table. The record is
+    the sensing area only: the housing is not modelled. A lateral-effect sensor gives the beam's centroid, which the
+    detector's report gives too; its resolution, position error and gain have no field. The vendor body is not used: the
+    largest solid of the file is the cable (22,270 mm3, 200 mm long) beside the 9,384 mm3 housing, so the engine's
+    measure reads the cable as part of the housing."

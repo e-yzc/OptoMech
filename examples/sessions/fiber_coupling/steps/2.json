@@ -1,0 +1,259 @@
+{
+ "k": 2,
+ "say": "Looking up the 630HP fibre to get its mode field diameter at 633 nm.",
+ "tool": "list_parts",
+ "args": {
+  "kind": "fiber",
+  "vendor": "Thorlabs"
+ },
+ "ok": true,
+ "result": {
+  "parts": [
+   {
+    "part_number": "1060XP",
+    "vendor": "Thorlabs",
+    "kind": "fiber",
+    "description": "Single mode optical fiber, 980 - 1600 nm, extra-high performance, 125 um cladding",
+    "body_audit": "no body (fiber)",
+    "orderable": true,
+    "specs": {
+     "wavelength_range_nm": [
+      980,
+      1600
+     ],
+     "cutoff_nm": 920,
+     "cutoff_tolerance_nm": 30,
+     "na": 0.14,
+     "core_diameter_um": 5.8,
+     "mode_field_diameter_um": [
+      {
+       "wavelength_nm": 980,
+       "value": 5.9,
+       "tolerance": 0.5
+      },
+      {
+       "wavelength_nm": 1060,
+       "value": 6.2,
+       "tolerance": 0.5
+      },
+      {
+       "wavelength_nm": 1550,
+       "value": 9.5,
+       "tolerance": 0.5
+      }
+     ],
+     "cladding_diameter": 0.125,
+     "coating_diameter": 0.245
+    }
+   },
+   {
+    "part_number": "460HP",
+    "vendor": "Thorlabs",
+    "kind": "fiber",
+    "description": "Single mode optical fiber, 450 - 600 nm, 125 um cladding",
+    "body_audit": "no body (fiber)",
+    "orderable": true,
+    "specs": {
+     "wavelength_range_nm": [
+      450,
+      600
+     ],
+     "cutoff_nm": 430,
+     "cutoff_tolerance_nm": 20,
+     "na": 0.13,
+     "core_diameter_um": 2.5,
+     "mode_field_diameter_um": [
+      {
+       "wavelength_nm": 515,
+       "value": 3.5,
+       "tolerance": 0.5
+      }
+     ],
+     "cladding_diameter": 0.125,
+     "coating_diameter": 0.245
+    }
+   },
+   {
+    "part_number": "630HP",
+    "vendor": "Thorlabs",
+    "kind": "fiber",
+    "description": "Single mode optical fiber, 600 - 770 nm, 125 um cladding",
+    "body_audit": "no body (fiber)",
+    "orderable": true,
+    "specs": {
+     "wavelength_range_nm": [
+      600,
+      770
+     ],
+     "cutoff_nm": 570,
+     "cutoff_tolerance_nm": 30,
+     "na": 0.13,
+     "core_diameter_um": 3.5,
+     "mode_field_diameter_um": [
+      {
+       "wavelength_nm": 630,
+       "value": 4.0,
+       "tolerance": 0.5
+      }
+     ],
+     "cladding_diameter": 0.125,
+     "coating_diameter": 0.245
+    }
+   },
+   {
+    "part_number": "780HP",
+    "vendor": "Thorlabs",
+    "kind": "fiber",
+    "description": "Single mode optical fiber, 780 - 970 nm, 125 um cladding",
+    "body_audit": "no body (fiber)",
+    "orderable": true,
+    "specs": {
+     "wavelength_range_nm": [
+      780,
+      970
+     ],
+     "cutoff_nm": 730,
+     "cutoff_tolerance_nm": 30,
+     "na": 0.13,
+     "core_diameter_um": 4.4,
+     "mode_field_diameter_um": [
+      {
+       "wavelength_nm": 850,
+       "value": 5.0,
+       "tolerance": 0.5
+      }
+     ],
+     "cladding_diameter": 0.125,
+     "coating_diameter": 0.245
+    }
+   },
+   {
+    "part_number": "S405-XP",
+    "vendor": "Thorlabs",
+    "kind": "fiber",
+    "description": "Single mode optical fiber, 400 - 680 nm, 125 um cladding",
+    "body_audit": "no body (fiber)",
+    "orderable": true,
+    "specs": {
+     "wavelength_range_nm": [
+      400,
+      680
+     ],
+     "cutoff_nm": 380,
+     "cutoff_tolerance_nm": 20,
+     "na": 0.12,
+     "core_diameter_um": 3.0,
+     "mode_field_diameter_um": [
+      {
+       "wavelength_nm": 405,
+       "value": 3.3,
+       "tolerance": 0.5
+      },
+      {
+       "wavelength_nm": 630,
+       "value": 4.6,
+       "tolerance": 0.5
+      }
+     ],
+     "cladding_diameter": 0.125,
+     "coating_diameter": 0.245
+    }
+   },
+   {
+    "part_number": "SM600",
+    "vendor": "Thorlabs",
+    "kind": "fiber",
+    "description": "Single mode optical fiber, 633 - 780 nm, 125 um cladding",
+    "body_audit": "no body (fiber)",
+    "orderable": true,
+    "specs": {
+     "wavelength_range_nm": [
+      633,
+      780
+     ],
+     "cutoff_range_nm": [
+      500,
+      600
+     ],
+     "na": [
+      0.1,
+      0.14
+     ],
+     "mode_field_diameter_um": [
+      {
+       "wavelength_nm": 633,
+       "min": 3.6,
+       "max": 5.3
+      }
+     ],
+     "cladding_diameter": 0.125,
+     "coating_diameter": 0.245
+    }
+   },
+   {
+    "part_number": "SM800-5.6-125",
+    "vendor": "Thorlabs",
+    "kind": "fiber",
+    "description": "Single mode optical fiber, 830 nm, 125 um cladding",
+    "body_audit": "no body (fiber)",
+    "orderable": true,
+    "specs": {
+     "wavelength_range_nm": [
+      830,
+      980
+     ],
+     "cutoff_range_nm": [
+      660,
+      800
+     ],
+     "na": [
+      0.1,
+      0.14
+     ],
+     "mode_field_diameter_um": [
+      {
+       "wavelength_nm": 830,
+       "min": 4.7,
+       "max": 6.9
+      }
+     ],
+     "cladding_diameter": 0.125,
+     "coating_diameter": 0.245
+    }
+   },
+   {
+    "part_number": "SMF-28-J9",
+    "vendor": "Thorlabs",
+    "kind": "fiber",
+    "description": "SMF-28 Ultra single mode fiber, 1260 - 1625 nm, 125 um cladding, 900 um jacket",
+    "body_audit": "no body (fiber)",
+    "orderable": true,
+    "specs": {
+     "wavelength_range_nm": [
+      1260,
+      1625
+     ],
+     "cutoff_max_nm": 1260,
+     "na": 0.14,
+     "core_diameter_um": 8.2,
+     "mode_field_diameter_um": [
+      {
+       "wavelength_nm": 1310,
+       "value": 9.2,
+       "tolerance": 0.4
+      },
+      {
+       "wavelength_nm": 1550,
+       "value": 10.4,
+       "tolerance": 0.5
+      }
+     ],
+     "cladding_diameter": 0.125,
+     "coating_diameter": 0.242
+    }
+   }
+  ]
+ },
+ "scene_yaml": null,
+ "at": "2026-12-09T19:54:36+00:00"
+}

@@ -1,0 +1,55 @@
+# A light sheet: a cylindrical lens focuses a collimated 488 nm Gaussian beam in one direction only, to a line.
+# The lens is curved across the table (cylinder_deg: 0), so the beam is focused sideways and keeps its height:
+# a vertical sheet, as in a light-sheet microscope's illumination arm. Lengths in mm; the table top is z = 0.
+#
+# The lens is a plano-convex cylinder written by its prescription (no cylindrical lens is in the catalog yet):
+# f = R / (n - 1) = 25.84 / 0.5224 = 49.5 mm at 488 nm in N-BK7, so the waist across the sheet is
+# 2 lambda f / (pi w0) = 15.4 um for the 2 mm beam, while the sheet stays 2 mm tall.
+name: light sheet from a cylindrical lens
+
+table:
+  part: MB4560/M
+  corner: [-112.5, -137.5]
+
+mount_defaults:
+  post: TR30/M
+  post_holder: PH30/M
+  base: BA1S/M
+
+sources:
+  - name: laser
+    type: gaussian
+    position: [0, 0, 75]
+    axis: [1, 0, 0]
+    waist_diameter: 2.0 # 1/e^2, collimated
+    waist_position: 100
+    wavelength_nm: 488
+    rays: 1000
+    body: {size: [100, 40, 40]}
+
+elements:
+  - name: CYL
+    type: lens
+    r1: 25.84 # curved side toward the collimated beam
+    r2: .inf
+    thickness: 5.0
+    material: N-BK7
+    diameter: 25.4
+    cylinder_deg: 0 # curved along the lens's horizontal: focuses across the table, not in height
+    ar_reflectance: 0.005
+    position: [100, 0, 75]
+    axis: [1, 0, 0]
+    mount: {optic_mount: LMR1/M}
+
+  # The sheet's waist: 46.2 mm behind the flat face (f - t / n).
+  - name: sheet
+    type: monitor
+    size: [6, 6]
+    position: [148.68, 0, 75]
+    axis: [1, 0, 0]
+
+  - name: screen
+    type: block
+    diameter: 25.4
+    position: [200, 0, 75]
+    axis: [1, 0, 0]

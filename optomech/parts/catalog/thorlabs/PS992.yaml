@@ -1,0 +1,34 @@
+part_number: PS992
+vendor: Thorlabs
+description: N-BK7 Dove prism, 15 mm square aperture, 63.4 mm long, uncoated
+kind: prism
+optical:
+  # vendor: Uncoated N-BK7 for the 350 nm to 2.0 µm Wavelength Range
+  wavelength_range_nm: [350, 2000]
+  coating: "uncoated N-BK7"
+  # vendor: A = 15 mm square, B = 21.2 mm angled faces, L = 63.4 mm unbeveled length
+  profile: [[-31.7, -7.5], [31.7, -7.5], [16.7, 7.5], [-16.7, 7.5]]
+  height: 15.0
+  material: N-BK7
+  # vendor: polished S1, S2 (angled faces) and S3 (longest face); all others fine ground
+  ground_faces: [3]
+mechanical:
+  size: [63.4, 15.0, 15.0]
+  step:
+    url: https://media.thorlabs.com/globalassets/items/p/ps/ps9/ps992/3214-e0w.step
+commercial:
+  checked: 2026-12-15
+  url: https://www.thorlabs.com/item/PS992
+source:
+  checked: 2026-12-15
+  url: https://www.thorlabs.com/unmounted-dove-prisms?pn=PS992
+  note: 'Read from the Thorlabs family page table Dimensions of Unmounted Prisms: A = 15 mm (square cross section), B =
+    21.2 mm (the angled faces), L = 63.4 mm (unbeveled length of the longest face); B = A / sin 45 deg gives the 45 deg
+    ends (the page: "right-angle prisms with the triangular apex removed"), so the short face is L - 2A. The profile is
+    the outline seen from above at roll 0 (a along the element axis, b to its left), centred on the middle of its
+    bounding box: side 1 is the longest face S3 (polished; the beam along the axis reflects totally there), sides 2 and
+    4 the angled faces S1 and S2, side 3 the short top face, fine ground (General Specifications: "Fine Ground
+    Surfaces: All Surfaces Except S1, S2, and S3"). Bevels are not drawn. Clear aperture ">70% of Max Face Length and
+    Width" is not recorded (a prism record has no clear aperture). Band from the uncoated subgroup text. The vendor body is not used: its STEP body''s faces, extended to sharp corners,
+    make the longest face 0.2 mm longer than the page''s unbeveled length L (and the short face likewise), past the
+    stated ±0.15 mm, so the body does not hold this profile.'

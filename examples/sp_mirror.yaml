@@ -1,0 +1,35 @@
+# A cavity's input coupler met at 44 degrees, whose coating passes p light about nine times more than s light: a
+# laser polarized at 45 degrees between s and p leaves it turned toward p in what passes and toward s in what it
+# reflects. The coupler (a generated part) gives Ts 0.41% and Tp 3.71% at 44 degrees, R = 1 - T, each across its
+# reflection band; so 'transmitted' gets (Ts + Tp) / 2 = 2.06% polarized at atan(sqrt(Ts / Tp)) = 18.4 deg from p
+# (horizontal), and 'reflected' 97.94% at -45.5 deg (in its own x, y: a reflection mirrors the frame). A coating
+# that treats s and p apart turns polarization on for the scene: an unpolarized laser would be traced as its two
+# copies (SCENE.md, Polarization).
+#
+#   uv run optomech trace examples/sp_mirror.yaml --png sp_mirror.png
+#
+# Generated parts (vendor Generic, no one sells them): the coupler is a 25.4 mm partially reflecting plate in a ring
+# mount. Lengths in mm.
+name: Input coupler with s and p transmittance
+
+table: {part: GT-4560, corner: [-150, -100]}
+
+sources:
+  - name: laser
+    type: collimated
+    position: [-100, 0, 75]
+    axis: [1, 0, 0]
+    wavelength_nm: 1052
+    diameter: 2
+    rays: 200
+    polarization: {linear_deg: 45} # between p (horizontal: the table plane is the plane of incidence) and s (up)
+
+elements:
+  - name: IC
+    part: GIC25-1052L
+    position: [0, 0, 75]
+    yaw_deg: 136 # met at 44 degrees, the angle its coating is specified at
+    mount: {optic_mount: GLM-25, post: GP-40, post_holder: GH-25, base: GB-60}
+
+  - {name: transmitted, type: detector, position: [150, 0, 75], axis: [1, 0, 0], diameter: 10}
+  - {name: reflected, type: detector, position: [-5.235, 149.909, 75], axis: [-0.0349, 0.99939, 0], diameter: 10}

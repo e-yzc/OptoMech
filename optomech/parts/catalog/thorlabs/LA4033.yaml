@@ -1,0 +1,50 @@
+part_number: LA4033
+vendor: Thorlabs
+description: UV fused silica plano-convex lens, 2 inch diameter, f = 125.0 mm, uncoated
+kind: lens
+optical:
+  r1: 57.308875
+  r2: .inf
+  thickness: 8.94
+  material: FUSED_SILICA
+  # vendor: >90% of diameter
+  clear_aperture: 45.72
+  # vendor: 185 nm - 2.1 um
+  wavelength_range_nm: [185, 2100]
+  coating: "uncoated UV fused silica"
+mechanical:
+  diameter: 50.8
+  edge_thickness: 3.0
+  step:
+    url: https://media.thorlabs.com/globalassets/items/l/la/la4/la4033/la4033-e0w.step
+    origin: [19.0393, 24.9284, 40.0274]
+    x: [1, 0, 0]
+    z: [0, 0, -1]
+    audit:
+      checked: 2026-12-16
+      status: agrees
+      sha256: cd559943a0266d8fb108723619fe3f2dbc24f750355f70e067ffc14593840d7a
+      bytes: 277801
+      record: 422697870010bf73
+      measured:
+        diameter: 50.8
+        thickness: 8.94
+        r1: 57.309
+        edge_thickness: 3.004
+        r2: .inf
+nominal:
+  wavelength_nm: 587.6
+  efl: 125.0
+  bfl: 118.9
+commercial:
+  checked: 2026-12-15
+  url: https://www.thorlabs.com/item/LA4033
+source:
+  checked: 2026-12-15
+  url: https://www.thorlabs.com/uv-fused-silica-plano-convex-lenses-uncoated?pn=LA4033
+  note: 'Radius and centre thickness from the vendor''s Zemax catalog entry for the part ("Thorlabs Complete Zemax
+    Catalog", file THORLABS_MAY_2026.ZMF, from https://www.thorlabs.com/en/software-pages/zemax/; read with lens-import,
+    checked with lens-audit); the family page table prints them rounded to 0.1 mm. From the 2 inch table of the family
+    page "UV Fused Silica Plano-Convex Lenses, Uncoated": edge thickness, focal length and back focal length at the
+    design wavelength, 587.6 nm, as printed (to 0.1 mm). Clear aperture: vendor ">90% of Diameter", stored as 0.9 x
+    diameter as the existing records do; band from the page''s wavelength range. STEP url from the item''s Step document.'

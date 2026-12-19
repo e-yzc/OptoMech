@@ -1,0 +1,48 @@
+part_number: CM127-025-E02
+vendor: Thorlabs
+description: Dielectric (E02, 400-750 nm) concave mirror, f = 25 mm, 1/2 inch diameter
+kind: mirror
+nominal:
+  efl: 25.0
+optical:
+  # vendor: E02: dielectric 400-750 nm, Ravg > 99%
+  wavelength_range_nm: [400, 750]
+  coating: "E02: dielectric 400-750 nm, Ravg > 99%"
+  # vendor: Ravg > 99%
+  reflectance: 0.99
+  # vendor: radius of curvature 50.0 mm, concave
+  radius: 50.0
+  # vendor: >90% of diameter
+  clear_aperture: 11.43
+mechanical:
+  diameter: 12.7
+  thickness: 3.0
+  step:
+    url: https://media.thorlabs.com/globalassets/items/c/cm/cm1/cm127-025-e02/22624-e0w.step
+    origin: [0, 0, 1.5]
+    x: [1, 0, 0]
+    z: [0, 0, 1]
+    audit:
+      checked: 2026-12-16
+      status: agrees
+      sha256: a3096420e103703b314608cb0089c19ce8da96b77f597c9ba4b7836be7eab4b1
+      bytes: 953706
+      record: 1016df69113e2794
+      measured:
+        diameter: 12.7
+        thickness: 3.0
+        radius: 50.0
+commercial:
+  checked: 2026-12-15
+  url: https://www.thorlabs.com/item/CM127-025-E02
+source:
+  checked: 2026-12-15
+  url: https://www.thorlabs.com/concave-mirrors-visible-dielectric-coating-400---750-nm?pn=CM127-025-E02
+  note: 'Focal length, centre thickness and radius of curvature from the Thorlabs family page table for Ø1/2" mirrors
+    (focal length 25 mm, radius 50.0 mm (1.97"), centre thickness 3.0 mm, edge thickness 3.4 mm); thickness is the
+    centre thickness, the substrate behind the vertex. Common Specifications: coating "400 - 750 nm; Ravg >99%",
+    stored as reflectance 0.99, the quoted lower bound, as BB1-E02 does; clear aperture ">90% of Diameter", stored as
+    0.9 x 12.7 mm as PF10-03-P01 does; substrate N-BK7 (not traced: a front-surface mirror). Diameter is the item
+    group''s Ø1/2" size class in mm. The STEP datum is read off the vendor body: origin
+    at the centre of the reflecting face (the concave face''s vertex on the axis), z its outward normal; the body does
+    not fix the turn about the axis (x is taken along the file''s X).'

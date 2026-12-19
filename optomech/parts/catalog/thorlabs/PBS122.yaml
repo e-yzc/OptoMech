@@ -1,0 +1,43 @@
+part_number: PBS122
+vendor: Thorlabs
+description: Polarizing beamsplitter cube, 1/2 inch, 620-1000 nm, Tp:Ts > 1000:1
+kind: beamsplitter
+nominal:
+  substrate: N-SF1
+optical:
+  # vendor: TP:TS > 1000:1, TP > 90%, RS,avg > 95%, 620-1000 nm
+  wavelength_range_nm: [620, 1000]
+  coating: "polarizing, 620-1000 nm: passes p, reflects s"
+  polarizing: true
+  extinction_ratio: 1000
+mechanical:
+  diameter: 12.7
+  cube_side: 12.7
+  step:
+    url: https://media.thorlabs.com/globalassets/items/p/pb/pbs/pbs122/24812-e0w.step
+    origin: [0, 0, 0]
+    x: [-0.70710678, 0, -0.70710678]
+    z: [0.70710678, 0, -0.70710678]
+    audit:
+      checked: 2026-12-16
+      status: agrees
+      sha256: 4ce01c8ccfa8a3cca48b0e7f6f7b10ae33cb69322901edd01acee59c5b8d7bd9
+      bytes: 721150
+      record: 7794686b66d0966e
+      measured:
+        cube_side: 12.7
+commercial:
+  checked: 2026-12-15
+  url: https://www.thorlabs.com/item/PBS122
+source:
+  checked: 2026-12-15
+  url: https://www.thorlabs.com/broadband-polarizing-beamsplitter-cubes?pn=PBS122
+  note: 'Read from the Thorlabs family page, Specs tab and the item table for the 1/2 inch cubes. Vendor quotes
+    extinction ratio TP:TS > 1000:1, transmission efficiency TP > 90% and reflection efficiency RS,avg > 95% over 620 -
+    1000 nm; N-SF1; clear aperture > 10.16 mm x 10.16 mm. extinction_ratio is the vendor''s lower bound, as the
+    generated polarizing cubes store theirs. The vendor states no Rs / Rp, so reflected_extinction_ratio is left out
+    (the engine''s default, .inf: no p light reflected); the lossless model then passes all the p light, where the
+    vendor guarantees TP > 90%. The STEP datum is read off the vendor body: origin at the
+    cube centre, z the normal of the splitting plane (the diagonal that splits two opposite side faces), y up the normal
+    of those faces; the body does not tell the signs of z and x apart, which follow BS013. The default
+    ideal plane omits the cube glass. Set trace_substrate to true to trace it.'

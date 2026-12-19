@@ -1,0 +1,46 @@
+part_number: RSP1D/M
+vendor: Thorlabs
+description: Rotation mount for 1 inch optics, adjustable zero, M4 tap
+kind: mount
+mechanical:
+  # vendor: internally SM1-threaded carriage for 1 inch (25.4 mm) optics
+  optic_diameter: 25.4
+  # vendor body: bottom face (with the M4 tap) to the optical axis
+  axis_height: 27.732
+  # vendor body: housing across the optical axis
+  width: 56.388
+  # vendor body: housing and rotating carriage along the optical axis
+  thickness: 17.018
+  # vendor: maximum accepted optic thickness 0.51" (12.9 mm)
+  max_optic_thickness: 12.9
+  # vendor body: bore of the SM1 retaining ring in the carriage
+  clear_aperture: 22.911
+  # vendor: manual, 360 deg continuous rotation of the carriage
+  rotates: true
+  step:
+    url: https://media.thorlabs.com/globalassets/items/r/rs/rsp/rsp1d_m/ttn049332-e0w.step
+    origin: [0.0, 0.0, 1.524]
+    x: [0, 0, 1]
+    z: [0, 1, 0]
+    audit:
+      checked: 2026-12-15
+      status: agrees
+      sha256: 2d7cc131c0be41088e57f8fac3b72ab65832bf6cdc5a996956f9807895fd8168
+      bytes: 15332781
+      record: 16cd872392844dbe
+      measured:
+        axis_height: 27.732
+        width: 56.388
+        thickness: 17.018
+commercial:
+  checked: 2026-12-15
+  url: https://www.thorlabs.com/item/RSP1D_M
+source:
+  checked: 2026-12-15
+  url: https://www.thorlabs.com/sm1-compatible-manual-rotation-mounts?pn=RSP1D/M
+  note: 'Optic size, maximum accepted optic thickness and rotation from the family page (comparison table of rotation
+    mounts for 1 inch optics; item "Rotation Mount for Ø1" (Ø25.4 mm) Optics with Adjustable Zero, M4 Tap"). Axis
+    height, outline, clear aperture and the part frame read off the vendor STEP body (TTN049332-E0W): the axis of
+    the housing, up from the face with the M4 tap, origin at mid thickness, x toward the retaining ring. The M4 tap
+    is 1.52 mm behind mid thickness, where the engine puts the post. The engine draws the housing as a disc of this
+    width; graduations, locking screw and indexing are not modelled.'

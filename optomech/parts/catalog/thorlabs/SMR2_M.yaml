@@ -1,0 +1,43 @@
+part_number: SMR2/M
+vendor: Thorlabs
+description: Lens mount with SM2 internal threads and no retaining lip for 2 inch optics, M4 tap
+kind: mount
+mechanical:
+  # vendor: optic diameter Ø2"
+  optic_diameter: 50.8
+  # vendor body: bottom face to the optical axis (the page's optical height 1.35" (34.0 mm) differs by 0.42 mm)
+  axis_height: 34.417
+  # vendor body: outer diameter of the ring
+  width: 55.88
+  # vendor body: overall thickness along the optical axis
+  thickness: 12.7
+  # vendor: max optic thickness 0.30" (7.6 mm) (thin lenses)
+  max_optic_thickness: 7.6
+  # vendor: clear aperture Ø2.01" (Ø51.0 mm) of the mount without a retaining ring
+  clear_aperture: 51.0
+  step:
+    url: https://media.thorlabs.com/globalassets/items/s/sm/smr/smr2_m/0724-e0w.step
+    origin: [0.0, 0.0, -6.35]
+    x: [0, 0, 1]
+    z: [0, 1, 0]
+    audit:
+      checked: 2026-12-15
+      status: agrees
+      sha256: 389fd8a13ff0de909fc772eec1b1f459f2682f5a9c8b3e7441bea9ebdbe0ddb9
+      bytes: 1210328
+      record: aecbb6947c0fda97
+      measured:
+        axis_height: 34.417
+        width: 55.88
+        thickness: 12.7
+commercial:
+  checked: 2026-12-15
+  url: https://www.thorlabs.com/item/SMR2_M
+source:
+  checked: 2026-12-15
+  url: https://www.thorlabs.com/fixed-lens-mounts?pn=SMR2/M
+  note: 'Optic diameter, max optic thickness, clear aperture and optical height from the family page''s specification
+    table ("Ø2" Lens Mount with SM2 Internal Threads and No Retaining Lip, M4 Tap"). Width, thickness and the part
+    frame read off the vendor STEP body (0724-E0W): the bore axis of the ring, up from the M4 tap, origin at mid thickness.
+    Threaded through without a lip: an unmounted optic is held between two retaining rings (not included). The bore
+    is the same from both faces, so the front (part-frame x) is the file''s own +z face.'

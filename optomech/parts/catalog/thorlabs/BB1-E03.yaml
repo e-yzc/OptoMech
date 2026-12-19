@@ -1,0 +1,35 @@
+part_number: BB1-E03
+vendor: Thorlabs
+description: Broadband dielectric mirror, 1 inch diameter, 750-1100 nm
+kind: mirror
+optical:
+  # vendor: E03: broadband dielectric 750-1100 nm
+  wavelength_range_nm: [750, 1100]
+  coating: "E03: broadband dielectric 750-1100 nm"
+  # vendor typical measured at 780 nm, 45 deg, unpolarized; spec Ravg > 99 % over 750-1100 nm, 0-45 deg
+  reflectance: 0.995
+  clear_aperture: 21.6
+mechanical:
+  diameter: 25.4
+  thickness: 6.0
+  step:
+    url: https://media.thorlabs.com/globalassets/items/b/bb/bb1/bb1-e03/3544-e0w.step
+    origin: [-34.412, 10.815, 13.811]
+    x: [1, 0, 0]
+    z: [0, 0, 1]
+    audit:
+      checked: 2026-12-08
+      status: agrees
+      sha256: 014ea3295d648282bfc9dae4eae54aa685583883cc356cc98097a472c0bdca6b
+      bytes: 1207895
+      record: b0e695a05ebca774
+      measured:
+        diameter: 25.4
+        thickness: 6.0
+commercial:
+  checked: 2026-12-04
+  url: https://www.thorlabs.com/item/BB1-E03
+source:
+  checked: 2026-11-23
+  url: https://media.thorlabs.com/globalassets/items/b/bb/bb1/bb1-e03/3544-e0w.pdf
+  note: Drawing 3544-E0W rev E. Reflectance from the vendor raw data (e03reflectiondata2.xlsx) at 780 nm, 45 deg - P 99.31 %, S 99.69 %.

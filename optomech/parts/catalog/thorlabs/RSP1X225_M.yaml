@@ -1,0 +1,45 @@
+part_number: RSP1X225/M
+vendor: Thorlabs
+description: Rotation mount for 1 inch optics, 360 deg continuous or 22.5 deg indexed, M4 tap
+kind: mount
+mechanical:
+  # vendor: internally SM1-threaded carriage for 1 inch (25.4 mm) optics
+  optic_diameter: 25.4
+  # vendor body: bottom face (with the M4 tap) to the optical axis
+  axis_height: 33.261
+  # vendor body: housing across the optical axis
+  width: 58.42
+  # vendor body: housing and rotating carriage along the optical axis
+  thickness: 15.494
+  # vendor: maximum accepted optic thickness 0.50" (12.7 mm)
+  max_optic_thickness: 12.7
+  # vendor body: bore of the SM1 retaining ring in the carriage
+  clear_aperture: 22.911
+  # vendor: manual, 360 deg continuous rotation of the carriage
+  rotates: true
+  step:
+    url: https://media.thorlabs.com/globalassets/items/r/rs/rsp/rsp1x225_m/rsp1x225_m-e0w.step
+    origin: [23.988, 36.686, 45.893]
+    x: [0, 0, -1]
+    z: [1, 0, 0]
+    audit:
+      checked: 2026-12-15
+      status: agrees
+      sha256: 383e0be154b95df33f37258ea13d0e3c25e0330b8298ffb733be59cd9d14cc4c
+      bytes: 15025735
+      record: bd4a7df55d30f2d8
+      measured:
+        axis_height: 33.261
+        width: 58.42
+        thickness: 15.494
+commercial:
+  checked: 2026-12-15
+  url: https://www.thorlabs.com/item/RSP1X225_M
+source:
+  checked: 2026-12-15
+  url: https://www.thorlabs.com/sm1-compatible-manual-rotation-mounts?pn=RSP1X225/M
+  note: 'Optic size, maximum accepted optic thickness and rotation from the family page (comparison table of rotation
+    mounts for 1 inch optics; item "Rotation Mount for Ø1" (Ø25.4 mm) Optics, 360° Continuous or 22.5° Indexed Rotation,
+    M4 Tap"). Axis height, outline, clear aperture and the part frame read off the vendor STEP body (RSP1X225_M-E0W):
+    the axis of the housing, up from the face with the M4 tap, origin at mid thickness, x toward the retaining ring.
+    The engine draws the housing as a disc of this width; graduations, locking screw and indexing are not modelled.'

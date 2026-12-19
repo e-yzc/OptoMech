@@ -1,0 +1,125 @@
+# Reflection confocal microscope at 650 nm, from a teaching-lab paper (Am. J. Phys., arXiv 2301.08326, Sec. II and
+# Table I). A diode laser is widened by a two-lens expander (an iris at its focus), turned by a mirror, and focused by a
+# 10X objective on a sample. The light the sample returns goes back through the objective, is taken out by a 50:50
+# plate, focused by one lens on a second iris (the pinhole) and read by a photodiode.
+# Only light from the focal plane passes the pinhole: moving the sample out of focus cuts the signal (the sectioning).
+#
+# What the source does not give is assumed: which lenses form the
+# expander, the objective's NA and focal length, the pinhole diameter, the laser's own beam size. The scene has no
+# table and no mounts: the source's breadboard (PBG2424F, 610 mm) is not in the catalog and the beam runs about 1.1 m,
+# longer than the largest table that is (MB4560/M).
+#
+#   uv run optomech trace examples/templates/confocal_ajp_lowcost.yaml --png confocal.png
+#
+# Lengths in mm; beam height is z = 75. The beam goes +x through the expander, +y after the mirror.
+name: low-cost reflection confocal, 650 nm
+
+sources:
+  # Adafruit 1054 diode laser, 650 nm, 5 mW (Table I). Its beam size is not given: 1 mm waist diameter assumed, so
+  # that the 5:1 expander makes the 5 mm beam the paper states.
+  - name: laser
+    type: gaussian
+    waist_diameter: 1.0
+    position: [0, 0, 75]
+    axis: [1, 0, 0]
+    wavelength_nm: 650
+    power: 0.005
+    rays: 400
+
+elements:
+  # Expander lens 1: f = 100 mm (LA1509-B in Table I), convex face to the laser.
+  - name: L1
+    part: LA1509-B
+    position: [50, 0, 75]
+    axis: [1, 0, 0]
+
+  # The iris at the expander's focus (a spatial filter). SM1D12D opens from 0.8 mm; the beam focus is ~0.07 mm, so it
+  # passes everything. L1's back focus is at x = 50 + 1.8 + 97.6 = 149.4.
+  - name: spatial_iris
+    type: block
+    position: [149.4, 0, 75]
+    axis: [1, 0, 0]
+    aperture: {annulus: [0.8, 25.4]}
+
+  # Expander lens 2: f = 500 mm (LA1908-B in Table I), flat face to the focus.
+  # Plano-convex N-BK7, R = (n - 1) f = 0.5145 x 500 = 257.3 mm at 650 nm; thickness assumed (3.0 mm).
+  - name: L2
+    type: lens # stands in for LA1908-B
+    r1: .inf
+    r2: -257.3
+    thickness: 3.0
+    diameter: 25.4
+    material: N-BK7
+    ar_reflectance: 0.005
+    ar_band_nm: [650, 1050]
+    position: [645, 0, 75]
+    axis: [1, 0, 0]
+
+  # Beam monitor: the expanded beam, for the 5 mm of the source.
+  - name: expanded
+    type: monitor
+    position: [700, 0, 75]
+    axis: [1, 0, 0]
+    diameter: 25.4
+
+  # Steering mirror BB1-E02 (Table I), turns +x to +y.
+  - name: fold
+    part: BB1-E02
+    position: [750, 0, 75]
+    yaw_deg: 135
+
+  # 50:50 plate beamsplitter, 25.4 mm (EBS1 in Table I; not in the catalog). Passes the outgoing beam to the
+  # objective and sends the returning light to +x.
+  - name: BS
+    type: beamsplitter # stands in for EBS1 (not in the catalog)
+    position: [750, 100, 75]
+    yaw_deg: 45
+    diameter: 25.4
+    reflectance: 0.5
+
+  # 10X infinite-conjugate objective (Amscope PL10X-INF-V300 in Table I; NA and f not given). Assumed a 200 mm tube
+  # length: f = 200 / 10 = 20 mm, NA 0.25 assumed, pupil 2 f NA = 10 mm.
+  - name: objective
+    type: ideal_lens
+    focal_length: 20
+    diameter: 10
+    housing_diameter: 20
+    position: [750, 170, 75]
+    axis: [0, 1, 0]
+
+  # The sample: a plane reflector in the focal plane (a slide face; 4% would be real glass, a full mirror is the
+  # clearest signal).
+  - name: sample
+    type: mirror
+    diameter: 5
+    position: [750, 190, 75]
+    axis: [0, -1, 0]
+
+  # Imaging lens, f = 150 mm (LB1437-B in Table I). Biconvex N-BK7, R = 2 (n - 1) f = 154.4 mm,
+  # thickness assumed (4.0 mm). Light arrives collimated from the objective, so it focuses 150 mm behind.
+  - name: L3
+    type: lens # stands in for LB1437-B
+    r1: 154.4
+    r2: -154.4
+    thickness: 4.0
+    diameter: 25.4
+    material: N-BK7
+    ar_reflectance: 0.005
+    ar_band_nm: [650, 1050]
+    position: [850, 100, 75]
+    axis: [1, 0, 0]
+
+  # The pinhole: the second iris (SM1D12D) at the image plane. The paper gives no opening. 0.05 mm is about twice the
+  # diffraction spot of the return beam (25 um) and is assumed. The plane is where L3 focuses (trace: x = 1001.7).
+  - name: pinhole
+    type: block
+    position: [1001.7, 100, 75]
+    axis: [1, 0, 0]
+    aperture: {annulus: [0.05, 25.4]}
+
+  # Photodiode DET36A2 (Table I), a few mm behind the pinhole.
+  - name: photodiode
+    type: detector
+    diameter: 5
+    position: [1006.7, 100, 75]
+    axis: [1, 0, 0]

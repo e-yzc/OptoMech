@@ -1,0 +1,110 @@
+# Mach-Zehnder quantum eraser at 532 nm, after the Thorlabs EDU-QE1 kit: a green laser polarized at 45 deg, a first
+# plate beamsplitter, one mirror per arm with a linear polarizer in each arm, and a second beamsplitter that
+# recombines them on two screens. Arm 1 carries a polarizer at 0 deg (in the table plane), arm 2 one at 90 deg
+# (vertical): the paths are marked and the fringe is gone. A third polarizer at 45 deg (the eraser) in front of
+# screen 1 brings it back; screen 2 has none and stays without a fringe.
+#
+# Source: Thorlabs EDU-QE1 user guide, Rev F (2 June 2025), ch. 3-5, parts list in 4.1. The manual gives no spacings
+# or beam size: the layout is a square with equal arms (first principles) and the beam is assumed. See the note.
+#
+#   uv run optomech trace examples/templates/mach_zehnder_edu_qe1.yaml --png qe1.png
+#
+# To see the other states, set P2's transmission_axis_deg to 0 (marking off: fringe on both screens) and/or move
+# the eraser's transmission_axis_deg to 90 / delete it.
+# Lengths in mm; the table top is z = 0.
+name: Mach-Zehnder quantum eraser (EDU-QE1)
+
+table:
+  part: MB4560/M # the kit's MB4560/M (18 x 24 in)
+  corner: [-50, -100]
+
+mount_defaults:
+  post: TR30/M
+  post_holder: PH30/M
+  base: BA1S/M
+
+sources:
+  # stands in for CPS532-C2 (a source has no catalog part). 532 nm; the manual sets its polarization to 45 deg.
+  # The beam diameter is not given by the manual: 1 mm is assumed.
+  - name: laser
+    type: gaussian
+    waist_diameter: 1.0
+    position: [0, 0, 75]
+    axis: [1, 0, 0]
+    wavelength_nm: 532
+    rays: 200
+    polarization: {linear_deg: 45}
+
+elements:
+  # stands in for LB1901 (not in the catalog): N-BK7 bi-convex, f = 75 mm, 25.4 mm diameter. Radii from the lensmaker's
+  # equation for n = 1.519 at 532 nm (derived); the 4.5 mm centre thickness is assumed.
+  - name: lens
+    type: lens
+    r1: 77.9
+    r2: -77.9
+    thickness: 4.5
+    diameter: 25.4
+    material: N-BK7
+    position: [50, 0, 75]
+    axis: [1, 0, 0]
+    mount: {optic_mount: LMR1/M}
+
+  # stands in for EBS2 (not in the catalog): 50 mm plate beamsplitter, 50:50, an ideal plane here (no glass path).
+  - name: BS1
+    type: beamsplitter
+    diameter: 50.8
+    reflectance: 0.5
+    position: [150, 0, 75]
+    yaw_deg: 135 # reflects the +x beam to +y (arm 2)
+
+  # stands in for ME1-G01 (not in the catalog): 25.4 mm protected aluminium mirror, 6 mm thick, taken as ideal.
+  - name: M1
+    type: mirror
+    diameter: 25.4
+    thickness: 6.0 # ME1-G01; KM100 takes up to 7 mm
+    position: [400, 0, 75]
+    yaw_deg: 135 # +x to +y
+    mount: {optic_mount: KM100}
+
+  - name: M2
+    type: mirror
+    diameter: 25.4
+    thickness: 6.0 # ME1-G01; KM100 takes up to 7 mm
+    position: [150, 200, 75]
+    yaw_deg: 315 # +y to +x
+    mount: {optic_mount: KM100}
+
+  # stands in for LPVISE2X2 in an RSP1D mount (neither in the catalog): ideal polarizers (extinction not given).
+  - name: P1
+    type: polarizer
+    diameter: 25.4
+    transmission_axis_deg: 0 # in the table plane
+    position: [275, 0, 75]
+    axis: [1, 0, 0]
+
+  - name: P2
+    type: polarizer
+    diameter: 25.4
+    transmission_axis_deg: 90 # vertical
+    position: [150, 100, 75]
+    axis: [0, 1, 0]
+
+  # stands in for EBS2 (not in the catalog), the recombiner; same orientation as BS1.
+  - name: BS2
+    type: beamsplitter
+    diameter: 50.8
+    reflectance: 0.5
+    position: [400, 200, 75]
+    yaw_deg: 135
+
+  # the eraser: the third polarizer, 45 deg to the other two, in front of screen 1 only.
+  - name: eraser
+    type: polarizer
+    diameter: 25.4
+    transmission_axis_deg: 45
+    position: [450, 200, 75]
+    axis: [1, 0, 0]
+
+  # EDU-VS1 screens (not in the catalog), taken as detectors in the output planes.
+  - {name: screen1, type: detector, position: [500, 200, 75], axis: [1, 0, 0], diameter: 25}
+  - {name: screen2, type: detector, position: [400, 300, 75], axis: [0, 1, 0], diameter: 25}

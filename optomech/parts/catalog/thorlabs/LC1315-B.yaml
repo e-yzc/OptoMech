@@ -1,0 +1,52 @@
+part_number: LC1315-B
+vendor: Thorlabs
+description: N-BK7 plano-concave lens, 2 inch diameter, f = -74.7 mm, AR coated 650-1050 nm
+kind: lens
+optical:
+  wavelength_range_nm: [650, 1050]
+  coating: "B: broadband AR 650-1050 nm"
+  ar_reflectance: 0.005
+  r1: -38.63
+  r2: .inf
+  thickness: 3.5
+  material: N-BK7
+  clear_aperture: 45.72
+mechanical:
+  diameter: 50.8
+  edge_thickness: 13.0
+  step:
+    url: https://media.thorlabs.com/globalassets/items/l/lc/lc1/lc1315-b/4795-e0w.step
+    origin: [0, 0, -4.7689]
+    x: [1, 0, 0]
+    z: [0, 0, -1]
+    audit:
+      checked: 2026-12-16
+      status: agrees
+      sha256: 994e4bc0782eb8cb0647f543f1c3b11af8d2352607ffa6eeb7e150bebec95c6c
+      bytes: 19683
+      record: e71570a0cdee61e9
+      measured:
+        diameter: 50.8
+        thickness: 3.5
+        edge_thickness: 13.038
+        r1: -38.59
+        r2: .inf
+nominal:
+  wavelength_nm: 587.6
+  efl: -74.7
+  bfl: -77.0
+commercial:
+  checked: 2026-12-15
+  url: https://www.thorlabs.com/item/LC1315-B
+source:
+  checked: 2026-12-15
+  url: https://www.thorlabs.com/n-bk7-plano-concave-lenses-ar-coating-650---1050-nm?pn=LC1315-B
+  note: 'Radius and centre thickness from the vendor''s Zemax catalog entry for the part ("Thorlabs Complete Zemax
+    Catalog", file THORLABS_MAY_2026.ZMF, from https://www.thorlabs.com/en/software-pages/zemax/; read with lens-import,
+    checked with lens-audit); the family page table prints them rounded to 0.1 mm. From the 2 inch table of the family
+    page "N-BK7 Plano-Concave Lenses, AR Coating 650 - 1050 nm": edge thickness, focal length and back focal length at
+    the design wavelength, 587.6 nm, as printed (to 0.1 mm). Curved face first (r1), as the existing LC records. The -B
+    family page quotes f = -75.0 mm and a back focal length of -77.3 mm; the nominal values are the uncoated table''s
+    (-74.7, -77.0 mm) for the same substrate, as the existing LC -A and -B records do. Coating 650-1050 nm, vendor "AR
+    Coating Reflectance: Ravg < 0.5% per Surface" (ar_reflectance 0.005, the bound, as the existing coated records).
+    Clear aperture: vendor ">90% of Diameter", stored as 0.9 x diameter as the existing records do. STEP url from the item''s Step document.'

@@ -1,0 +1,46 @@
+part_number: CLR1/M
+vendor: Thorlabs
+description: Rotation mount for 1 inch optics, rotates the optic within a fixed lens tube system, M4 tap
+kind: mount
+mechanical:
+  # vendor: internally SM1-threaded carriage for 1 inch (25.4 mm) optics
+  optic_diameter: 25.4
+  # vendor body: bottom face (with the M4 tap) to the optical axis
+  axis_height: 26.035
+  # vendor body: housing across the optical axis
+  width: 41.374
+  # vendor body: housing and rotating carriage along the optical axis
+  thickness: 23.622
+  # vendor: maximum accepted optic thickness 0.27" (6.8 mm)
+  max_optic_thickness: 6.8
+  # vendor body: bore of the SM1 retaining ring in the carriage
+  clear_aperture: 22.911
+  # vendor: manual, 360 deg continuous rotation of the carriage
+  rotates: true
+  step:
+    url: https://media.thorlabs.com/globalassets/items/c/cl/clr/clr1_m/19003-e0w.step
+    origin: [0.0, 0.0, -2.222]
+    x: [0, 0, -1]
+    z: [0, 1, 0]
+    audit:
+      checked: 2026-12-15
+      status: agrees
+      sha256: 245825ef32715b1c773323160a7afdc3da5b00e2495f2f3175fafba1308766f4
+      bytes: 12293091
+      record: 564b6659ea019e2d
+      measured:
+        axis_height: 26.035
+        width: 41.374
+        thickness: 23.622
+commercial:
+  checked: 2026-12-15
+  url: https://www.thorlabs.com/item/CLR1_M
+source:
+  checked: 2026-12-15
+  url: https://www.thorlabs.com/sm1-compatible-manual-rotation-mounts?pn=CLR1/M
+  note: 'Optic size, maximum accepted optic thickness and rotation from the family page (comparison table of rotation
+    mounts for 1 inch optics; item "Rotatable Ø1" (Ø25.4 mm) Lens Mount, M4 Tap"). Axis height, outline, clear aperture
+    and the part frame read off the vendor STEP body (19003-E0W): the axis of the housing, up from the face with the
+    M4 tap, origin at mid thickness, x toward the retaining ring. The M4 tap is 1.02 mm behind mid thickness, where
+    the engine puts the post. The engine draws the housing as a disc of this width; graduations, locking screw and
+    indexing are not modelled.'

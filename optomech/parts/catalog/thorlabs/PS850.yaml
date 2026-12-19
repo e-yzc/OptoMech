@@ -1,0 +1,49 @@
+part_number: PS850
+vendor: Thorlabs
+description: F2 equilateral dispersive prism, 10 mm faces, uncoated
+kind: prism
+optical:
+  # vendor: F2 Equilateral Dispersive Prisms (385 nm - 2 µm)
+  wavelength_range_nm: [385, 2000]
+  coating: "uncoated F2"
+  # vendor: A = B = C = H = 10 ± 0.15 mm, equilateral
+  profile: [[-5.0, -4.3301], [5.0, -4.3301], [0.0, 4.3301]]
+  height: 10.0
+  material: F2
+  # vendor: one face and the bases are fine ground
+  ground_faces: [1]
+mechanical:
+  size: [10.0, 8.66, 10.0]
+  step:
+    url: https://media.thorlabs.com/globalassets/items/p/ps/ps8/ps850/2134-e0w.step
+    origin: [0, 4.3301, 0]
+    x: [0, 1, 0]
+    z: [1, 0, 0]
+    audit:
+      checked: 2026-12-17
+      status: agrees
+      sha256: 166602fd9d9ac1418cd996f2af0081ab5ac59c7eaa57c166b8b8cef0391a7577
+      bytes: 16807
+      record: b28379852d83ab41
+      measured:
+        height: 10.0
+nominal:
+  wavelength_nm: 633
+  min_deviation_deg: 47.9
+commercial:
+  checked: 2026-12-15
+  url: https://www.thorlabs.com/item/PS850
+source:
+  checked: 2026-12-15
+  url: https://www.thorlabs.com/equilateral-dispersive-prisms?pn=PS850
+  note: 'Read from the Thorlabs family page table (Item #, A=B=C=H, Material, Minimum Angle of Deviation): F2, A = B =
+    C = H = 10 ± 0.15 mm (an equilateral triangle, 60 deg corners, as tall as a side), minimum deviation 47.9° @ 633 nm
+    (nominal). The profile is the outline seen from above at roll 0 (a along the element axis, b to its left), centred
+    on the middle of its bounding box; side 1 lies along the axis and the apex points to the left. A beam along the
+    axis meets side 3 at 30 deg; turn the prism by yaw_deg = 30 - incidence for minimum deviation. General
+    specifications: 2 polished faces, "One face and the bases are fine ground": the page does not say which face, so
+    side 1 (the base, along the axis) is the ground one. Clear aperture "70%" is not recorded (a prism record has no
+    clear aperture). Band from the subgroup heading. The STEP datum is
+    read off the vendor body: its side faces and ends, extended to sharp corners (bevels left out), match the profile
+    within 0.001 mm and the height (10 mm); origin at the profile''s [0, 0] at mid height; the body does not tell its
+    three faces (nor its ends) apart, so which face is side 1 (the ground one) is a convention.'

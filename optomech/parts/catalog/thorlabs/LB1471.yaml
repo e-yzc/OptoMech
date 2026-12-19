@@ -1,0 +1,53 @@
+part_number: LB1471
+vendor: Thorlabs
+description: N-BK7 bi-convex lens, 1 inch diameter, f = 50.0 mm, uncoated
+kind: lens
+optical:
+  r1: 50.6
+  r2: -50.6
+  thickness: 5.24
+  material: N-BK7
+  # vendor: >90% of diameter
+  clear_aperture: 22.86
+  # vendor: 350 nm - 2.0 um (uncoated)
+  wavelength_range_nm: [350, 2000]
+  coating: "uncoated N-BK7"
+mechanical:
+  diameter: 25.4
+  edge_thickness: 2.0
+  step:
+    url: https://media.thorlabs.com/globalassets/items/l/lb/lb1/lb1471/3361-e0w.step
+    origin: [0, 0, 0]
+    x: [1, 0, 0]
+    z: [0, 0, -1]
+    audit:
+      checked: 2026-12-16
+      status: agrees
+      sha256: 51a7ca68c363bad1e19771fdaf9ac717e0423f3724ebe93a99d37ee29d0f8aec
+      bytes: 24422
+      record: 55bee4851ad9cb7c
+      measured:
+        diameter: 25.4
+        thickness: 5.24
+        r1: 50.6
+        edge_thickness: 2.001
+        r2: -50.6
+nominal:
+  wavelength_nm: 632.8
+  efl: 50.0
+  bfl: 48.2
+commercial:
+  checked: 2026-12-15
+  url: https://www.thorlabs.com/item/LB1471
+source:
+  checked: 2026-12-15
+  url: https://www.thorlabs.com/n-bk7-bi-convex-lenses-uncoated?pn=LB1471
+  note: 'Radii and centre thickness from the vendor''s Zemax catalog entry for the part ("Thorlabs Complete Zemax
+    Catalog", file THORLABS_MAY_2026.ZMF, from https://www.thorlabs.com/en/software-pages/zemax/; read with lens-import,
+    checked with lens-audit); the family page table prints them rounded to 0.1 mm. From the 1 inch table of the family
+    page "N-BK7 Bi-Convex Lenses, Uncoated": edge thickness, focal length and back focal length as printed (to 0.1 mm).
+    The page states a design wavelength of 587.6 nm, but its quoted focal lengths are at 632.8 nm, the Zemax entry''s
+    primary wavelength: the entry''s prescription gives them there within 0.05 mm and not at 587.6 nm, so the nominal
+    values are at 632.8 nm. The Zemax entry has R1 = -R2, as the page states for its bi-convex lenses. Clear aperture:
+    vendor ">90% of Diameter", stored as 0.9 x diameter as the existing records do; band from the page''s wavelength
+    range. STEP url from the item''s Step document.'

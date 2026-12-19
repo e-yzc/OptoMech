@@ -1,0 +1,71 @@
+name: dichroic confocal
+# The detection path of a fluorescence (or photoluminescence) microscope. A 532 nm laser is turned to the objective
+# by a long-pass dichroic, which reflects below its 567 nm edge and passes above it. The sample reflects 4% of the
+# laser back (a coverslip face); the engine has no fluorescence, so the emission is a second source at the focus,
+# a 700 nm point source near the focus that fills the objective. On the way back the dichroic passes the emission
+# (95%) and only 4% of the laser, and a long-pass filter (OD 6 below its 600 nm edge, 93% above) takes that leak
+# down to 0.95 x 0.04 x 0.04 x 1e-6 = 1.52e-9 of the laser power. The report gives it under `by_source` at the
+# camera: `emission` 1e-3 x 0.95 x 0.93 = 8.835e-4, `laser` 1.52e-9, a suppression of the excitation by 8.8 decades
+# from the laser and an excitation-to-emission ratio of 1.7e-6 on the camera.
+sources:
+  - name: laser
+    type: collimated
+    position: [0, 0, 0]
+    axis: [1, 0, 0]
+    diameter: 2
+    wavelength_nm: 532
+    power: 1.0
+    rays: 200
+
+  - name: emission
+    type: point
+    position: [100, 89.99, 0]
+    axis: [0, -1, 0]
+    half_angle_deg: 15
+    wavelength_nm: 700
+    power: 0.001
+    rays: 200
+
+elements:
+  - name: dichroic
+    type: beamsplitter
+    position: [100, 0, 0]
+    yaw_deg: 135
+    diameter: 25.4
+    # A long-pass dichroic: reflects the laser, passes the emission. 50% points at 567 nm, 10 nm transitions.
+    reflectance: {edge_nm: 567, below: 0.95, above: 0.03, width_nm: 10}
+    transmittance: {edge_nm: 567, below: 0.04, above: 0.95, width_nm: 10}
+
+  - name: dump
+    type: block
+    position: [150, 0, 0]
+    axis: [1, 0, 0]
+    diameter: 25.4
+
+  - name: objective
+    type: ideal_lens
+    position: [100, 80, 0]
+    axis: [0, 1, 0]
+    focal_length: 10
+    diameter: 8
+
+  - name: sample
+    type: mirror
+    position: [100, 90, 0]
+    axis: [0, -1, 0]
+    diameter: 5
+    reflectance: 0.04
+
+  - name: longpass
+    type: filter
+    position: [100, -50, 0]
+    axis: [0, -1, 0]
+    diameter: 25.4
+    # OD 6 below 600 nm, 93% above it.
+    transmittance: {edge_nm: 600, below: 1.0e-6, above: 0.93, width_nm: 8}
+
+  - name: camera
+    type: detector
+    position: [100, -100, 0]
+    axis: [0, -1, 0]
+    diameter: 25

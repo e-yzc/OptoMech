@@ -1,0 +1,58 @@
+{
+ "k": 8,
+ "say": "Post holders to match the posts.",
+ "tool": "list_parts",
+ "args": {
+  "kind": "post_holder",
+  "vendor": "Thorlabs"
+ },
+ "ok": true,
+ "result": {
+  "parts": [
+   {
+    "part_number": "PH30/M",
+    "vendor": "Thorlabs",
+    "kind": "post_holder",
+    "description": "Post holder for 12.7 mm posts, spring-loaded thumbscrew, L = 30 mm",
+    "body_audit": "agrees (2026-12-08)",
+    "orderable": true,
+    "specs": {
+     "height": 30.0,
+     "bore_depth": 23.9,
+     "diameter": 25.0,
+     "bore_diameter": 12.8
+    }
+   },
+   {
+    "part_number": "PH50/M",
+    "vendor": "Thorlabs",
+    "kind": "post_holder",
+    "description": "Post holder for 12.7 mm posts, spring-loaded thumbscrew, L = 50 mm",
+    "body_audit": "agrees (2026-12-08)",
+    "orderable": true,
+    "specs": {
+     "height": 50.0,
+     "bore_depth": 43.2,
+     "diameter": 25.0,
+     "bore_diameter": 12.8
+    }
+   },
+   {
+    "part_number": "PH75/M",
+    "vendor": "Thorlabs",
+    "kind": "post_holder",
+    "description": "Post holder for 12.7 mm posts, spring-loaded thumbscrew, L = 75 mm",
+    "body_audit": "agrees (2026-12-08)",
+    "orderable": true,
+    "specs": {
+     "height": 75.0,
+     "bore_depth": 68.2,
+     "diameter": 25.0,
+     "bore_diameter": 12.8
+    }
+   }
+  ]
+ },
+ "scene_yaml": null,
+ "at": "2026-12-09T19:54:59+00:00"
+}

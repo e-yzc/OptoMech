@@ -1,0 +1,50 @@
+part_number: APD130A2/M
+vendor: Thorlabs
+description: Si avalanche photodetector, UV enhanced, 200 - 1000 nm, 1 mm active area, M4 taps
+kind: detector
+optical:
+  wavelength_range_nm: [200, 1000]
+mechanical:
+  # vendor: active area diameter (a round sensor)
+  diameter: 1.0
+  # vendor body: housing across the light, along it, and upright (without the BNC and power connectors)
+  width: 50.8
+  thickness: 27.43
+  height: 63.5
+  # vendor body: sensor centre above the face with the tap
+  axis_height: 16.51
+  # vendor body: the tap axis is 12.46 mm behind the sensor plane (negative is toward the light)
+  tap_offset: 12.46
+  # vendor body: middle of the housing relative to the sensor plane
+  body_offset: 11.44
+  # vendor body: opening of the TO can's cap over the die (the housing's SM05 bore in front of it is 12.88 mm)
+  clear_aperture: 2.0
+  step:
+    url: https://media.thorlabs.com/globalassets/items/a/ap/apd/apd130a2_m/mtn004762-e0w.step
+    origin: [25.4, 46.99, 25.156]
+    x: [0, 0, -1]
+    z: [0, -1, 0]
+    audit:
+      checked: 2026-12-16
+      status: agrees
+      sha256: 04bdf54df5843a678005b6079366478f1c7096516bd2f45528181cf1247f8664
+      bytes: 11264195
+      record: b273728b26d5798f
+      measured:
+        axis_height: 16.51
+        width: 50.8
+        thickness: 27.432
+        height: 63.5
+        body_offset: 11.44
+commercial:
+  checked: 2026-12-15
+  url: https://www.thorlabs.com/item/APD130A2_M
+source:
+  checked: 2026-12-15
+  url: https://www.thorlabs.com/free-space-si-avalanche-photodetectors?pn=APD130A2/M
+  note: "Wavelength range and active area diameter (1 mm) from the APD130A2(/M) specifications table. The housing, its
+    tap and the sensor plane are measured off the vendor STEP body (the fields marked vendor body); the page gives the
+    housing as 75.5 mm x 50.8 mm x 27.4 mm (H x W x D), its height with the BNC connector. Gain (M factor),
+    responsivity, bandwidth and saturation power have no field. The STEP datum is read off the vendor body: origin at
+    the centre of the sensor (the top face of the APD die in its TO can), x the way the light travels, z up with the
+    housing standing on the tap in its end face away from the BNC (the page's height upright)."

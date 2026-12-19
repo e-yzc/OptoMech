@@ -1,0 +1,47 @@
+part_number: PS863
+vendor: Thorlabs
+description: CaF2 equilateral dispersive prism, 25 mm faces, uncoated
+kind: prism
+optical:
+  # vendor: CaF2 Equilateral Dispersive Prisms (180 nm - 8 µm)
+  wavelength_range_nm: [180, 8000]
+  coating: "uncoated CaF2"
+  # vendor: A = B = C = H = 25 +0.0/-0.3 mm, equilateral
+  profile: [[-12.5, -10.8253], [12.5, -10.8253], [0.0, 10.8253]]
+  height: 25.0
+  material: CaF2
+mechanical:
+  size: [25.0, 21.651, 25.0]
+  step:
+    url: https://media.thorlabs.com/globalassets/items/p/ps/ps8/ps863/21644-e0w.step
+    origin: [0, 10.8253, 0]
+    x: [0, 1, 0]
+    z: [1, 0, 0]
+    audit:
+      checked: 2026-12-17
+      status: agrees
+      sha256: eee57272eaf756dbeaf2f365205d71f2f57696912677719530f490d5f93b13c4
+      bytes: 28203
+      record: bfd1413b78c274ef
+      measured:
+        height: 25.0
+nominal:
+  wavelength_nm: 633
+  min_deviation_deg: 31.6
+commercial:
+  checked: 2026-12-15
+  url: https://www.thorlabs.com/item/PS863
+source:
+  checked: 2026-12-15
+  url: https://www.thorlabs.com/equilateral-dispersive-prisms?pn=PS863
+  note: 'Read from the Thorlabs family page table (Item #, A=B=C=H, Material, Minimum Angle of Deviation): CaF2, A = B
+    = C = H = 25 +0.0/-0.3 mm (an equilateral triangle, 60 deg corners, as tall as a side), minimum deviation 31.6° @
+    633 nm (nominal). The profile is the outline seen from above at roll 0 (a along the element axis, b to its left),
+    centred on the middle of its bounding box; side 1 lies along the axis and the apex points to the left. A beam along
+    the axis meets side 3 at 30 deg; turn the prism by yaw_deg = 30 - incidence for minimum deviation. General
+    specifications: 3 polished faces, "The bases are fine ground" (the triangular ends, which the engine always treats
+    as absorbing). Clear aperture "70%" is not recorded (a prism record has no clear aperture). Band from the subgroup
+    heading. The STEP datum is read off the vendor body: its side faces
+    and ends, extended to sharp corners (bevels left out), match the profile within 0.001 mm and the height (25 mm);
+    origin at the profile''s [0, 0] at mid height; the body does not tell its three faces (nor its ends) apart, so which
+    face is side 1 is a convention.'

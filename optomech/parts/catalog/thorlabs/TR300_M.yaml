@@ -1,0 +1,31 @@
+part_number: TR300/M
+vendor: Thorlabs
+description: Optical post, 12.7 mm diameter, 300 mm long, M4 setscrew and M6 tap
+kind: post
+mechanical:
+  length: 300.0
+  diameter: 12.7
+  step:
+    url: https://media.thorlabs.com/globalassets/items/t/tr/tr3/tr300_m/0348-e0w.step
+    origin: [0, 0, 0]
+    x: [1, 0, 0]
+    z: [0, 1, 0]
+    audit:
+      checked: 2026-12-16
+      status: agrees
+      sha256: 2d3e1b1eeef2b32afc13b11ee1c080e040a4926d830abc667d3d5718f6e6fe04
+      bytes: 281569
+      record: 287cd7318f3f17d6
+      measured:
+        length: 299.999
+        diameter: 12.675
+commercial:
+  checked: 2026-12-15
+  url: https://www.thorlabs.com/item/TR300_M
+source:
+  checked: 2026-12-15
+  url: https://www.thorlabs.com/optical-posts-half-inch-and-12-mm?pn=TR300/M
+  note: Length and diameter as stated in the item description on the family page ("Ø12.7 mm Optical Post,
+    SS, M4 Setscrew, M6 Tap, L = 300 mm"); the page prints no dimension table and no tolerances. The STEP datum is read
+    off the vendor body, origin at the centre of the bottom end (the end with the M6 tap; the M4 setscrew stands out of
+    the top), z up the post's axis; the turn about the axis is not fixed by a round post (x along the file's X).

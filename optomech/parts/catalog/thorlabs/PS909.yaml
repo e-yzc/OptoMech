@@ -1,0 +1,45 @@
+part_number: PS909
+vendor: Thorlabs
+description: N-BK7 right-angle prism, 5 mm legs, uncoated
+kind: prism
+optical:
+  # vendor: N-BK7 Right-Angle Prisms, Uncoated (350 nm - 2 µm)
+  wavelength_range_nm: [350, 2000]
+  coating: "uncoated N-BK7"
+  # vendor: legs L = 5 mm, hypotenuse X = 7.1 mm, height L (see source.note)
+  profile: [[-2.5, -2.5], [2.5, -2.5], [-2.5, 2.5]]
+  height: 5.0
+  material: N-BK7
+mechanical:
+  size: [5.0, 5.0, 5.0]
+  step:
+    url: https://media.thorlabs.com/globalassets/items/p/ps/ps9/ps909/7704-e0w.step
+    origin: [-0.215, 0.1638, 0.0021]
+    x: [0, 1, 0]
+    z: [1, 0, 0]
+    audit:
+      checked: 2026-12-17
+      status: agrees
+      sha256: da60bdddb157e488c3e38f3b6e56d2b799d17be6ef8fc1c400fb26f0bc2388f6
+      bytes: 17924
+      record: ff36ebd032bb624e
+      measured:
+        height: 5.0
+commercial:
+  checked: 2026-12-15
+  url: https://www.thorlabs.com/item/PS909
+source:
+  checked: 2026-12-15
+  url: https://www.thorlabs.com/right-angle-prisms?pn=PS909
+  note: 'Read from the Thorlabs family page, table 2.3 (Uncoated Prisms Specifications): material N-BK7, leg L = 5 mm,
+    hypotenuse X = 7.1 mm (angle tolerance ±3 arcmin, dimensional ±0.1 mm, not recorded). The profile is the outline
+    seen from above at roll 0 (a along the element axis, b to its left), centred on the middle of its bounding box: the
+    right angle is corner 1, side 3 (a = -L/2) and side 1 (b = -L/2) are the legs and side 2 the hypotenuse, so a beam
+    along the axis enters side 3, reflects totally at the hypotenuse and leaves side 1 turned 90 deg to the right. The
+    page gives only L and X; the height is taken as L from its figure 1.1 caption ("The size of these prisms is defined
+    by the leg dimension, L") and its CaF2 graph ("two 25 mm right-angle prisms contacted into a cube"): square leg
+    faces. Bevels are not drawn. Table 2.1: "Number of Polished Faces: 3 (Triangular Faces are Fine Ground)" (the
+    triangular ends, which the engine always treats as absorbing); clear aperture "70% of Face Length and Width" is not
+    recorded (a prism record has no clear aperture). Band from the subgroup heading. The STEP datum is read off the vendor body: its side faces and ends, extended to sharp corners (bevels
+    left out), match the profile within 0.001 mm and the height (5 mm); origin at the profile''s [0, 0] at mid height;
+    the body does not tell the two legs apart, so which leg is side 3 is a convention.'

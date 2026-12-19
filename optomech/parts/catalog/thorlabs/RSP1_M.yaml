@@ -1,0 +1,46 @@
+part_number: RSP1/M
+vendor: Thorlabs
+description: Rotation mount for 1 inch optics, SM1-threaded carriage, M4 tap
+kind: mount
+mechanical:
+  # vendor: internally SM1-threaded carriage for 1 inch (25.4 mm) optics
+  optic_diameter: 25.4
+  # vendor body: bottom face (with the M4 tap) to the optical axis
+  axis_height: 27.732
+  # vendor body: housing across the optical axis
+  width: 56.388
+  # vendor body: housing and rotating carriage along the optical axis
+  thickness: 15.494
+  # vendor: maximum accepted optic thickness 0.47" (11.9 mm)
+  max_optic_thickness: 11.9
+  # vendor body: bore of the SM1 retaining ring in the carriage
+  clear_aperture: 22.911
+  # vendor: manual, 360 deg continuous rotation of the carriage
+  rotates: true
+  step:
+    url: https://media.thorlabs.com/globalassets/items/r/rs/rsp/rsp1_m/0322-e0w.step
+    origin: [0.0, 0.0, 0.0]
+    x: [0, 1, 0]
+    z: [0, 0, -1]
+    audit:
+      checked: 2026-12-15
+      status: agrees
+      sha256: 5e9084f9462d78df0206926a563da2f553474ea4a726c663213adac5fc39e774
+      bytes: 14161761
+      record: 75e62210337b1385
+      measured:
+        axis_height: 27.732
+        width: 56.388
+        thickness: 15.494
+commercial:
+  checked: 2026-12-15
+  url: https://www.thorlabs.com/item/RSP1_M
+source:
+  checked: 2026-12-15
+  url: https://www.thorlabs.com/sm1-compatible-manual-rotation-mounts?pn=RSP1/M
+  note: 'Optic size, maximum accepted optic thickness and rotation from the family page (comparison table of rotation
+    mounts for 1 inch optics; item "Rotation Mount for Ø1" (25.4 mm) Optics, M4 Tap"). Axis height, outline, clear
+    aperture and the part frame read off the vendor STEP body (0322-E0W): the axis of the housing, up from the face
+    with the M4 tap, origin at mid thickness, x toward the retaining ring. The M4 tap is 0.51 mm behind mid thickness,
+    where the engine puts the post. The engine draws the housing as a disc of this width; graduations, locking screw
+    and indexing are not modelled.'

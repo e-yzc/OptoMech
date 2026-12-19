@@ -1,0 +1,58 @@
+part_number: AL5040-A
+vendor: Thorlabs
+description: S-LAH64 precision asphere, 50 mm diameter, f = 40 mm, NA 0.55, AR coated 350-700 nm
+kind: lens
+optical:
+  # vendor: AR coating range 350 - 700 nm, Ravg < 0.5%
+  wavelength_range_nm: [350, 700]
+  coating: "A: broadband AR 350-700 nm"
+  ar_reflectance: 0.005
+  # r1 is the aspheric face; it faces the collimated beam, the fibre or focus is on the plano side
+  r1: 31.075
+  conic1: -0.744
+  asphere1: [4.366522135427e-07, -2.271359087825e-10, -1.704217360999e-13, -3.680934404878e-17, 8.944345914633e-21,
+             1.850118782323e-23, -6.270433312134e-27]
+  r2: .inf
+  thickness: 15.5
+  material: S-LAH64
+  # vendor: 46.0 mm for collimation (aspheric side), 41.7 mm for focusing (plano side)
+  clear_aperture: 46.0
+mechanical:
+  diameter: 50
+  step:
+    url: https://media.thorlabs.com/globalassets/items/a/al/al5/al5040-a/16056-e0w.step
+    origin: [0, 0, -7.75]
+    x: [1, 0, 0]
+    z: [0, 0, -1]
+    audit:
+      checked: 2026-12-17
+      status: agrees
+      sha256: a3816daa88f0348b4f9bf751e29d453e3622322ee7128b387ff00c968c220592
+      bytes: 73878
+      record: 9097410aa46cacbe
+      measured:
+        diameter: 50.0
+        thickness: 15.5
+        asphere1 sag:
+          error: 0.0004
+          samples: 36
+        r2: .inf
+nominal:
+  wavelength_nm: 780
+  efl: 40.0
+  bfl: 31.3
+commercial:
+  checked: 2026-12-15
+  url: https://www.thorlabs.com/item/AL5040-A
+source:
+  checked: 2026-12-15
+  url: https://www.thorlabs.com/high-precision-aspheres-cnc-polished-n-bk7-or-s-lah64-substrate?pn=AL5040-A
+  note: 'Aspheric face (radius, conic and the terms A4 and up; A2 = 0) and centre thickness (as the page prints it) from
+    the vendor''s Zemax catalog entry for the part ("Thorlabs Complete Zemax Catalog", file THORLABS_MAY_2026.ZMF, from
+    https://www.thorlabs.com/en/software-pages/zemax/; read with lens-import, checked with lens-audit); the entry''s
+    primary wavelength is 780 nm, the page''s design wavelength (DW). From the family page item table: substrate
+    S-LAH64, coating range, EFL, outer diameter, clear apertures and the working distance (WD), all at the design
+    wavelength as the table states; the back focal length is the WD, from the plano face, which the Zemax prescription
+    gives within 0.05 mm (paraxial, 780 nm). Coating 350-700 nm, vendor "AR Coating Reflectance: Ravg < 0.5%"
+    (ar_reflectance 0.005, the bound, as AL1225-B). Clear aperture: the page''s for collimation (light on the aspheric
+    side), as AL1225-B stores it; the page''s focusing value (41.7 mm) is in the comment. STEP url from the item''s Step document. No edge thickness on the page.'

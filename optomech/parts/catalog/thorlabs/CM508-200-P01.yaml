@@ -1,0 +1,48 @@
+part_number: CM508-200-P01
+vendor: Thorlabs
+description: Protected silver concave mirror, f = 200 mm, 2 inch diameter
+kind: mirror
+nominal:
+  efl: 200.0
+optical:
+  # vendor: P01: protected silver, Ravg > 97% 450 nm - 2 um, > 95% 2 - 20 um
+  wavelength_range_nm: [450, 20000]
+  coating: "P01: protected silver, Ravg > 97% 450 nm - 2 um, > 95% 2 - 20 um"
+  # vendor: average > 97%
+  reflectance: 0.97
+  # vendor: radius of curvature 400.0 mm, concave
+  radius: 400.0
+  # vendor: >90% of diameter
+  clear_aperture: 45.72
+mechanical:
+  diameter: 50.8
+  thickness: 9.0
+  step:
+    url: https://media.thorlabs.com/globalassets/items/c/cm/cm5/cm508-200-p01/17574-e0w.step
+    origin: [0, 0, 4.5]
+    x: [1, 0, 0]
+    z: [0, 0, 1]
+    audit:
+      checked: 2026-12-16
+      status: agrees
+      sha256: 7ec60f935ac73ff47ebac17e77a7c47a7bf5eab9ad811edae109601d0718b1b5
+      bytes: 2831301
+      record: ede2e466f8a36a74
+      measured:
+        diameter: 50.8
+        thickness: 9.0
+        radius: 400.0
+commercial:
+  checked: 2026-12-15
+  url: https://www.thorlabs.com/item/CM508-200-P01
+source:
+  checked: 2026-12-15
+  url: https://www.thorlabs.com/concave-mirrors-protected-silver-450-nm---20-m?pn=CM508-200-P01
+  note: 'Focal length, centre thickness and radius of curvature from the Thorlabs family page table for Ø2" mirrors
+    (focal length 200.0 mm, radius 400.0 mm (15.75"), centre thickness 9.0 mm, edge thickness 9.8 mm); thickness is
+    the centre thickness, the substrate behind the vertex. Common Specifications: coating "450 - 20 µm; Ravg > 97%
+    from 450 nm - 2 µm; Ravg > 95% from 2 µm - 20 µm", stored as reflectance 0.97, the quoted lower bound of the first
+    band, as PF10-03-P01 does; clear aperture ">90% of Diameter", stored as 0.9 x 50.8 mm as PF10-03-P01 does;
+    substrate N-BK7 (not traced: a front-surface mirror). Diameter is the item group''s Ø2" size class in mm. The STEP datum is read off the vendor body: origin at the centre of the reflecting face
+    (the concave face''s vertex on the axis), z its outward normal; the body does not fix the turn about the axis (x is
+    taken along the file''s X).'

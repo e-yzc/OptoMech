@@ -1,0 +1,163 @@
+# OptoMech
+
+OptoMech is an open-source simulator for free space optomechanical design.
+
+You can describe all the optical components in an agent-friendly YAML file, perform 3D ray-tracing and place detectors and monitors to measure relevant quantites such as optical power, beam diameter, divergence and wavefront error. There's also a Python API for configuring benches and running simulations.
+
+Using non-sequential tracing, the engine can keep track of where the beam hits a mount and gets clipped as well as multiple reflections on optical surfaces and forking the ray when it hits a beamsplitter. It includes a field solver for Gaussian sources as well as Jones vector based polarization tracking. You can use it to calculate beam waists, fibre coupling efficiency and intereference effects.
+![The 3D inspector showing the laser path, collection optics and grating of a confocal microscope](examples/showcase/images/confocal_spectrometer_3d.png)
+
+*The [confocal microscope and spectrometer](examples/showcase/confocal_spectrometer.yaml) in the live viewer.
+The green beam illuminates the sample. The collection arm sends five wavelengths through a pinhole and onto a
+grating.*
+
+You can specify lenses, mirrors, mounts and posts by their Thorlabs part numbers or make your designs with
+synthetic parts from the generic catalog or fully custom parts. In the same YAML file, you can tell the optimizer which components may move, how far and what reading to aim for at a detector. In the [fibre-to-fibre example](examples/fiber_to_fiber.yaml),
+the optimizer keeps both lenses fixed and moves the receiving fibre by about 30 µm, raising the predicted
+coupling from 41% to over 99% in the paraxial model.
+
+## Developer's Note
+
+When I started working on this project, my initial goal was to simulate my own optical setups including the mechanical constraints due to mounts and layout. Commercial solvers could already do what I wanted, but they were cumbersome to use for this purpose, especially when interfacing with AI agents. This is why I wanted to build a minimal tool. You can see that it grew beyond this scope and I believe this has potential to be useful for many people that can't justify investing in commercial tools but would nevertheless like to perform optomechanical simulations or prefer a more scriptable alternative that includes mechanical hardware as well as the optics. 
+
+The initial release might have rough patches; I plan to polish the interface and user experience in later updates. Feedback, bug reports and suggestions are more than welcome and I would appreciate it a lot.
+
+I'm also working on benchmarking AI models on optical design and designing RL environments around this project. If you're interested in either of those I would be happy to hear from you.
+
+All the code was written by various AI agents including Claude, ChatGPT and Gemini. I directed the development, reviewed the implementation and am responsible for the resulting software. I've also tried to keep the codebase modular, maintainable and economical in its use of context when working with coding agents.
+
+## Installation
+
+Download or clone this repository and install [uv](https://docs.astral.sh/uv/).
+From the repository root, run the following command to set up Python and the project dependencies.
+
+```bash
+uv sync --locked
+```
+
+OptoMech uses Python 3.12 or newer. The standard installation includes CAD for checking clearances
+and exporting STEP files. The [lighter installation](docs/commands.md#lightweight-installation-and-python)
+uses simplified shapes for collision checks.
+
+## Try the beam expander
+
+Save a copy of [beam_expander.yaml](examples/beam_expander.yaml) as `bench.yaml` in the repository root.
+Open it in your editor and start the viewer.
+
+```bash
+uv run optomech view bench.yaml
+```
+
+Open [localhost:8765](http://localhost:8765) and switch to **Schematic**. Follow the beam through the
+two lenses that double its diameter. Mirror `M1` turns the beam towards a beamsplitter, which sends
+light to two cameras.
+
+In the **Scene** tab, look under **Detectors**. Both spots should be centred.
+Now change `yaw_deg: 135` to `yaw_deg: 135.1` under `M1` in `bench.yaml` and save. The viewer updates
+automatically. Notice how the two spots move in opposite directions.
+
+### Measure the shift
+
+Press Ctrl+C to stop the viewer. The following command prints a report and saves top and side views
+of the bench to `bench.png`.
+
+```bash
+uv run optomech trace bench.yaml --png bench.png
+```
+
+Under `detectors`, `centroid_mm` gives each spot's position relative to the centre of its camera.
+To calculate the horizontal shift, run `uv run python` and paste the following code.
+
+```python
+from optomech import load_scene, trace_report
+
+before = trace_report(load_scene("examples/beam_expander.yaml"))["detectors"]
+after = trace_report(load_scene("bench.yaml"))["detectors"]
+
+for camera in before:
+    dx = after[camera]["centroid_mm"][0] - before[camera]["centroid_mm"][0]
+    print(f"{camera}: {dx:+.1f} mm")
+```
+
+Turning the mirror by a tenth of a degree moves each spot by about **0.7 mm**. The extra reflection
+in one arm reverses the horizontal shift on that camera. Type `exit()` to return to the terminal.
+
+## Align an interferometer
+
+How far would you have to move a mirror to turn a bright fringe dark? In the
+[Michelson example](examples/michelson.yaml), the two beams return to the camera in phase.
+The scene's [`optimize` block](optomech/scene/guide/optimize.md) lets the solver move one mirror
+to minimise the power at the camera. The solver saves the adjusted bench as `dark.yaml`.
+
+```bash
+uv run optomech trace examples/michelson.yaml
+uv run optomech optimize examples/michelson.yaml -o dark.yaml
+uv run optomech trace dark.yaml
+```
+
+Compare `detectors.cam` in the two trace reports. Moving the mirror about **160 nm** changes the
+round-trip distance by half a wavelength. The returning fields now nearly cancel.
+
+| Fraction of input power | Equal arms | After alignment |
+| --- | ---: | ---: |
+| Camera port (`wave.port_power`) | 87% | Nearly zero |
+| Sum of ray powers (`power`) | 44% | 44% |
+
+Use `wave.port_power` for interference measurements. The geometric sum ignores the phase difference
+between the arms.
+
+## Design your own bench
+
+Start with a similar [example](examples) and edit a copy. Run `uv run optomech catalog` to browse
+optics and mounts by part number. In a [scene file](optomech/scene/SCENE.md), lengths are in
+millimetres, wavelengths in nanometres and angles in degrees. The height above the breadboard is `z`.
+
+| What would you like to try? | Starting point |
+| --- | --- |
+| Find the mount or post clipping a beam | [Clipped beam](examples/clipped_beam.yaml) |
+| Maximise coupling into a single-mode fibre | [Fibre to fibre](examples/fiber_to_fiber.yaml) |
+| Centre a spot and correct defocus together | [Fibre-coupled confocal](examples/fiber_confocal_draft.yaml) |
+| See how laser linewidth affects fringe visibility | [Michelson with finite linewidth](examples/michelson_linewidth.yaml) |
+| Separate emission lines on a camera | [Confocal spectrometer](examples/showcase/confocal_spectrometer.yaml) |
+
+| Confocal spectrometer | Five simulated emission lines on the camera |
+| --- | --- |
+| ![Optical paths through the microscope and spectrometer](examples/showcase/images/confocal_spectrometer_schematic.png) | ![Five lines spread across the camera with the 637 nm line at the centre](examples/showcase/images/confocal_spectrometer_lines.png) |
+
+### Check your results
+
+Read the diagnostics in the trace report. Repeat the trace with more rays (for example,
+`uv run optomech trace bench.yaml --rays 3000`) to see how sensitive your results are to sampling.
+
+If an aperture clips a beam going into a fibre, compare the paraxial and field estimates of
+[coupling efficiency](optomech/scene/guide/report.md). Check `fiber.model` first. The report can
+switch to the field estimate when the paraxial approximation is poor, while the optimizer keeps
+the model you chose.
+
+### Check the hardware
+
+Look under **Hardware review** in the viewer's **Scene** tab for unmounted optics and placeholder holders.
+For more detailed geometry, [download the vendor STEP files](docs/commands.md#fetch) before exporting.
+The exporter uses cached files automatically. To use them for collision checks in `trace`, add `--vendor-bodies`.
+
+Use `bom` to list the parts you'll need and `step` to export the assembly for inspection in CAD.
+
+```bash
+uv run optomech bom bench.yaml
+uv run optomech step bench.yaml -o bench.step
+```
+
+Open `bench.step` in your CAD software to check clearances. Before ordering, replace Generic parts
+with real components and verify the dimensions and optical specifications against current vendor data.
+Generic prices are illustrative.
+
+## Further reading
+
+- [Scene format](optomech/scene/SCENE.md) and [parts catalog](docs/catalog-schema.md)
+- [Command reference](docs/commands.md) and [detector readings](optomech/scene/guide/report.md)
+- [Model limits](docs/known-limits.md) and [known issues](docs/known-issues.md)
+- [Physics tests](tests/physics) and [comparisons with Optiland](tests/verification)
+- [Working with an agent](AGENTS.md) and [MCP setup](docs/commands.md#mcp)
+
+Please report bugs and feature requests in the repository's issue tracker.
+OptoMech is distributed under the [MIT licence](LICENSE).

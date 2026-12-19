@@ -1,0 +1,52 @@
+part_number: DET10A2
+vendor: Thorlabs
+description: Si biased photodetector, 200 - 1100 nm, 1 mm diameter active area
+kind: detector
+optical:
+  wavelength_range_nm: [200, 1100]
+mechanical:
+  # vendor: active area diameter (a round sensor)
+  diameter: 1.0
+  # vendor body: housing across the light, along it, and upright (without the BNC connector)
+  width: 49.77
+  thickness: 22.48
+  height: 59.31
+  # vendor body: sensor centre above the face with the tap
+  axis_height: 25.0
+  # vendor body: the tap axis is 10.55 mm behind the sensor plane (negative is toward the light)
+  tap_offset: 10.55
+  # vendor body: middle of the housing relative to the sensor plane
+  body_offset: 8.96
+  # vendor body: opening of the TO can's cap in front of the die
+  clear_aperture: 6.1
+  step:
+    url: https://media.thorlabs.com/globalassets/items/d/de/det/det10a2/ttn133878-e0w.step
+    origin: [0, 0, -19.866]
+    x: [0, 0, 1]
+    z: [0, 1, 0]
+    audit:
+      checked: 2026-12-16
+      status: agrees
+      sha256: f2bd26bed86bfc86c7caf8cfbcf6ccef379c280928b6a1706510f83c5b884328
+      bytes: 15863883
+      record: 0626586d32e1a298
+      measured:
+        axis_height: 25.0
+        width: 49.765
+        thickness: 22.479
+        height: 59.315
+        body_offset: 8.957
+commercial:
+  checked: 2026-12-15
+  url: https://www.thorlabs.com/item/DET10A2
+source:
+  checked: 2026-12-15
+  url: https://www.thorlabs.com/free-space-biased-detectors?pn=DET10A2
+  note: "Active area (0.8 mm2 (diameter 1.0 mm)) and wavelength range (200 - 1100 nm) from the family page table of its
+    group. The page states that the active area surface is flush with the front of the housing (table footnote); in the
+    body the die's face lies 0.12 mm behind the housing's front plate and 2.28 mm behind the end of its SM1 boss, and
+    the element's position is the die's face. The housing, its tap and the sensor plane are measured off the vendor STEP
+    body (the fields marked vendor body); the page gives the housing as 49.8 mm x 22.5 mm x 70.9 mm (Housing Features),
+    the 70.9 mm with the BNC connector. Electrical figures (responsivity, bandwidth, NEP) have no field. The STEP datum
+    is read off the vendor body: origin at the centre of the sensor (the face of the die, a disc), x the way the light
+    travels, z up with the housing standing on the tap in its end face away from the BNC (the page's 70.9 mm upright)."

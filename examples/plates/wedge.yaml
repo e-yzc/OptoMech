@@ -1,0 +1,15 @@
+name: Half-degree wedge at normal entry
+sources:
+  - {name: laser, type: collimated, position: [0, 0, 0], axis: [1, 0, 0], diameter: 1, wavelength_nm: 780}
+elements:
+  - name: window
+    type: filter
+    position: [50, 0, 0]
+    axis: [1, 0, 0]
+    diameter: 25
+    thickness: 5
+    substrate: fused silica
+    transmittance: 1
+    wedge_deg: 0.5
+    wedge_azimuth_deg: 90  # thick edge upward
+  - {name: screen, type: detector, position: [555, 0, 0], axis: [1, 0, 0], diameter: 12}

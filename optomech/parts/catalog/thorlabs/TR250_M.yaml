@@ -1,0 +1,31 @@
+part_number: TR250/M
+vendor: Thorlabs
+description: Optical post, 12.7 mm diameter, 250 mm long, M4 setscrew and M6 tap
+kind: post
+mechanical:
+  length: 250.0
+  diameter: 12.7
+  step:
+    url: https://media.thorlabs.com/globalassets/items/t/tr/tr2/tr250_m/0347-e0w.step
+    origin: [0, 0, 0]
+    x: [1, 0, 0]
+    z: [0, 1, 0]
+    audit:
+      checked: 2026-12-16
+      status: agrees
+      sha256: a39dec43aaa6ea1955bae02409e3c1d0e3b091d37e6e81f68955a2d0afdd4267
+      bytes: 281396
+      record: fcd4a71f8669172b
+      measured:
+        length: 249.987
+        diameter: 12.675
+commercial:
+  checked: 2026-12-15
+  url: https://www.thorlabs.com/item/TR250_M
+source:
+  checked: 2026-12-15
+  url: https://www.thorlabs.com/optical-posts-half-inch-and-12-mm?pn=TR250/M
+  note: Length and diameter as stated in the item description on the family page ("Ø12.7 mm Optical Post,
+    SS, M4 Setscrew, M6 Tap, L = 250 mm"); the page prints no dimension table and no tolerances. The STEP datum is read
+    off the vendor body, origin at the centre of the bottom end (the end with the M6 tap; the M4 setscrew stands out of
+    the top), z up the post's axis; the turn about the axis is not fixed by a round post (x along the file's X).

@@ -1,0 +1,71 @@
+part_number: DMLP900
+vendor: Thorlabs
+description: Longpass dichroic mirror, 900 nm cut-on, 1 inch diameter, UV fused silica, 45 deg
+kind: beamsplitter
+nominal:
+  substrate: fused silica
+optical:
+  # vendor: reflection band 400-872 nm, transmission band 932-1300 nm
+  wavelength_range_nm: [400, 1300]
+  coating: "longpass dichroic, reflects 400-872 nm, passes 932-1300 nm at 45 deg; back AR 932-1700 nm"
+  # vendor raw data (unpolarized, 45 deg), down-sampled: see source.note
+  reflectance:
+    wavelengths_nm: [250, 255, 265, 269, 274, 280, 282, 287, 291, 293, 295, 302, 304, 309, 310, 315, 320, 323,
+      328, 332, 334, 338, 339, 340, 343, 344, 349, 354, 358, 363, 369, 373, 375, 380, 385, 389, 436,
+      881, 886, 898, 909, 920, 927, 929, 931, 952, 1320, 1368, 1398, 1426, 1452, 1479, 1510, 1537,
+      1569, 1602, 1637, 1662, 1697, 1732, 1774, 1810, 1850, 1892, 1932, 1981, 2032, 2080, 2136,
+      2182, 2204, 2256, 2314, 2378, 2446, 2500]
+    values: [0.0536, 0.0197, 0.0199, 0.0686, 0.193, 0.117, 0.162, 0.381, 0.611, 0.663, 0.611, 0.33, 0.4,
+      0.822, 0.836, 0.764, 0.642, 0.701, 0.845, 0.87, 0.819, 0.409, 0.364, 0.359, 0.494, 0.506,
+      0.408, 0.491, 0.641, 0.623, 0.762, 0.682, 0.684, 0.776, 0.916, 0.977, 0.997, 0.992, 0.956,
+      0.706, 0.573, 0.271, 0.182, 0.107, 0.0758, 0.025, 0.0168, 0.144, 0.0813, 0.147, 0.098, 0.195,
+      0.122, 0.206, 0.0969, 0.174, 0.0819, 0.132, 0.0849, 0.202, 0.101, 0.181, 0.0988, 0.17, 0.107,
+      0.231, 0.134, 0.221, 0.158, 0.231, 0.222, 0.142, 0.23, 0.164, 0.23, 0.186]
+    aoi_deg: 45
+  transmittance:
+    wavelengths_nm: [250, 255, 265, 269, 274, 280, 282, 287, 291, 293, 295, 302, 304, 309, 310, 315, 320, 323,
+      328, 332, 334, 338, 339, 340, 343, 344, 349, 354, 358, 363, 369, 373, 375, 380, 385, 389, 436,
+      881, 886, 898, 909, 920, 927, 929, 931, 952, 1320, 1368, 1398, 1426, 1452, 1479, 1510, 1537,
+      1569, 1602, 1637, 1662, 1697, 1732, 1774, 1810, 1850, 1892, 1932, 1981, 2032, 2080, 2136,
+      2182, 2204, 2256, 2314, 2378, 2446, 2500]
+    values: [0.0103, 0.0148, 0.0206, 0.0099, 0.00756, 0.00449, 0.0204, 0.0132, 0.00647, 0.0161, 0.00493,
+      0.0155, 0.0121, 0.0108, 0.0234, 0.0188, 0.137, 0.147, 0.0877, 0.0763, 0.118, 0.451, 0.514,
+      0.504, 0.4, 0.391, 0.522, 0.442, 0.306, 0.333, 0.201, 0.283, 0.288, 0.205, 0.075, 0.0199,
+      0.0016, 0.0058, 0.042, 0.292, 0.426, 0.729, 0.818, 0.891, 0.922, 0.975, 0.983, 0.856, 0.916,
+      0.853, 0.902, 0.805, 0.878, 0.794, 0.903, 0.826, 0.918, 0.868, 0.915, 0.798, 0.899, 0.819,
+      0.901, 0.83, 0.893, 0.769, 0.866, 0.779, 0.842, 0.758, 0.73, 0.815, 0.761, 0.83, 0.753, 0.781]
+    aoi_deg: 45
+  # vendor: clear aperture >= 22.9 mm (1 inch size)
+  clear_aperture: 22.9
+mechanical:
+  diameter: 25.4
+  # vendor STEP body: 3.0 mm plate
+  thickness: 3.0
+  step:
+    url: https://media.thorlabs.com/globalassets/items/d/dm/dml/dmlp900/dmlp900-e0w.step?v=0116111319
+    origin: [0, 0, 1.5]
+    x: [1, 0, 0]
+    z: [0, 0, 1]
+    audit:
+      checked: 2026-12-08
+      status: agrees
+      sha256: b14b64d7513250a0ff6b789ade0ea5ddcf3a983f3b60c4a69ba671ac59a9a006
+      bytes: 1048249
+      record: edb15963d5f048f8
+      measured:
+        diameter: 25.4
+        thickness: 3.0
+commercial:
+  checked: 2026-12-08
+  url: https://www.thorlabs.com/item/DMLP900
+source:
+  checked: 2026-12-08
+  url: https://www.thorlabs.com/longpass-dichroic-mirrorsbeamsplitters?pn=DMLP900
+  note: 'Reflectance and transmittance from the vendor raw data file
+    https://media.thorlabs.com/contentassets/c549d43f47dd4caf8187196a92598d63/dmlp900.xlsx?v=1116065915, sheet
+    ''Unpolarized'' (measured at 45 deg incidence, per the file; 2251 points at 1 nm, 250-2500 nm), down-sampled to
+    the 76 measured points that keep both curves within 0.02 of the raw data (Ramer-Douglas-Peucker on both at once;
+    no smoothing, the edge kept at 1 nm), in power fraction. The vendor quotes no effective index, so n_eff is the
+    engine''s default (2.0). At 25 points the measured R + T exceeds 1 (by up to 0.0083, measurement noise); both
+    are scaled to sum to 1 there. The file says the transmission differs for other substrate thicknesses of the same
+    coating. Bands and clear aperture from the family page; thickness from the vendor STEP body (a 3.0 mm plate, the same both sides). The vendor drawing of DMLP505 (rev J) puts the dichroic coating on S1 and the AR coating on S2, the face the engraved arrow on the edge points to; the part frame''s origin is the coated face S1, the plate behind it (the drawing of this part was not read; taken as the family''s)).'

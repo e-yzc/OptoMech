@@ -1,0 +1,24 @@
+part_number: 1310BHP
+vendor: Thorlabs
+description: Single mode optical fiber, 1300 - 1625 nm, 125 um cladding
+kind: fiber
+optical:
+  # vendor: operating wavelength band; the MFD is stated as 1/e^2 (fiber.py fits its model to it)
+  wavelength_range_nm: [1300, 1625]
+  cutoff_nm: 1260
+  cutoff_tolerance_nm: 30
+  na: 0.13
+  mode_field_diameter_um:
+    - {wavelength_nm: 1310, value: 8.6, tolerance: 0.5}
+    - {wavelength_nm: 1550, value: 9.7, tolerance: 0.5}
+mechanical:
+  # a fibre has no solid in an assembly (it is a detector's mode): no step block (docs/catalog-schema.md)
+  cladding_diameter: 0.125
+  coating_diameter: 0.245
+commercial:
+  checked: 2026-12-15
+  url: https://www.thorlabs.com/item/1310BHP
+source:
+  checked: 2026-12-15
+  url: https://www.thorlabs.com/single-mode-fiber?pn=1310BHP
+  note: "Band, MFD, cladding, coating and cutoff from the family page Fiber Specifications table, NA from the second table of its group (cutoff as printed: '1260 +/- 30 nm', NA '0.13'). The page footnote on the MFD: 'MFD is a nominal, calculated value, estimated at the operating wavelength(s) using a typical value of NA & cut-off wavelength.' Spec sheet not read. The core is not stated. Not checked field by field against a vendor drawing (a fibre has none)."

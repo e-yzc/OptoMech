@@ -1,0 +1,78 @@
+# A 300 mm lens focused on a sensor that sits right above it: the beam path is folded onto two levels
+# of a small breadboard by three four-rod cages (`cages`, see the scene guide).
+#
+# A kinematic mirror on a post steers the laser into the stack at 80 mm. The beam passes the lens in
+# the `readout` cage, turns in the `fold` cage (horizontal normal: two plates grip the mirror's top
+# and bottom edge), climbs 40 mm in the `lift` cage (normals pitched 45 deg: side jaws leave the
+# vertical beam free), and returns on the upper level through `fold` to the sensor, which the
+# `readout` cage holds above the lens. From the middle of the lens to the sensor the beam travels
+# 75 + 54 + 40 + 54 + 76.5 = 299.5 mm, the lens's focus at 633 nm. The lift cage stands 4 mm off its
+# table hole to get there (a cage may be up to 10 mm off).
+#
+#   uv run optomech trace examples/cage_stack.yaml
+#   uv run optomech view examples/cage_stack.yaml
+#
+# The trace has no diagnostics: no rod, plate or jaw is in the beam, and nothing collides. `sensor`
+# gets 0.99^5 x 0.995^2 = 0.94 of the power (five mirrors, two coated lens faces), and its plane is
+# within 0.02 mm of the best focus. The cages are fixed supports of the scene's own, not catalog parts.
+#
+# Lengths in mm; the table top is z = 0.
+name: Two-level folded focus in three cages
+
+table:
+  part: MB3045/M
+  corner: [-137.5, -187.5] # puts the tapped holes on multiples of 25 mm
+
+cages:
+  readout: {center: [75, 0], members: [lens, sensor]} # a centre lets its members sit at different x
+  fold: [fold_lower, fold_upper]
+  lift: [lift_lower, lift_upper]
+
+sources:
+  - name: laser
+    type: collimated
+    position: [0, -75, 80]
+    axis: [0, 1, 0]
+    diameter: 8
+    wavelength_nm: 633
+    rays: 300
+    body: {size: [100, 40, 40]} # generic laser box behind the beam exit; not a catalog part
+
+elements:
+  - name: steer # the one adjustable optic: the cages hold theirs fixed
+    part: BB1-E02
+    position: [0, 0, 80]
+    axis: [1, -1, 0]
+    mount: {optic_mount: KM100, post: TR30/M, post_holder: PH30/M, base: BA1S/M}
+
+  - name: lens
+    part: LA1484-A # f = 299 mm at 588 nm; curved side toward the collimated beam
+    position: [75, 0, 80]
+    axis: [1, 0, 0]
+
+  - name: fold_lower
+    part: BB1-E02
+    position: [150, 0, 80]
+    axis: [-1, -1, 0] # +x to -y
+
+  - name: lift_lower
+    part: BB1-E02
+    position: [150, -54, 80]
+    axis: [0, 1, 1] # -y to +z
+
+  - name: lift_upper
+    part: BB1-E02
+    position: [150, -54, 120]
+    axis: [0, 1, -1] # +z to +y
+
+  - name: fold_upper
+    part: BB1-E02
+    position: [150, 0, 120]
+    axis: [-1, -1, 0] # +y to -x
+
+  - name: sensor # a bare 1/3 inch sensor of 7.4 um pixels; a cage takes a detector given by its size
+    type: detector
+    position: [73.5, 0, 120]
+    axis: [-1, 0, 0]
+    size: [4.8, 3.6]
+    pixel_um: 7.4

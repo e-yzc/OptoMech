@@ -1,0 +1,42 @@
+part_number: LMR30/M
+vendor: Thorlabs
+description: Lens mount with retaining ring for 30 mm optics, M4 tap
+kind: mount
+mechanical:
+  # vendor: optic diameter Ø30 mm
+  optic_diameter: 30.0
+  # vendor: optical height 1.00" (25.4 mm)
+  axis_height: 25.4
+  # vendor body: outer diameter of the ring
+  width: 35.56
+  # vendor body: overall thickness along the optical axis
+  thickness: 10.16
+  # vendor: max optic thickness 0.28" (7.1 mm) (thin lenses)
+  max_optic_thickness: 7.1
+  # vendor: clear aperture Ø1.10" (Ø28.0 mm) of the retaining ring
+  clear_aperture: 28.0
+  step:
+    url: https://media.thorlabs.com/globalassets/items/l/lm/lmr/lmr30_m/6660-e0w.step
+    origin: [0.0, 0.0, -5.08]
+    x: [0, 0, 1]
+    z: [0, 1, 0]
+    audit:
+      checked: 2026-12-15
+      status: agrees
+      sha256: 8e2534c048c18f07e2997663963d60044d86ae575a244c299a63eb68fd5b7727
+      bytes: 1368958
+      record: 91226494c3fbc4df
+      measured:
+        axis_height: 25.4
+        width: 35.56
+        thickness: 10.16
+commercial:
+  checked: 2026-12-15
+  url: https://www.thorlabs.com/item/LMR30_M
+source:
+  checked: 2026-12-15
+  url: https://www.thorlabs.com/fixed-lens-mounts?pn=LMR30/M
+  note: 'Optic diameter, max optic thickness, clear aperture and optical height from the family page''s specification
+    table ("Lens Mount with Retaining Ring for Ø30 mm Optics, M4 Tap"). Width, thickness and the part frame read off
+    the vendor STEP body (6660-E0W): the bore axis of the ring, up from the M4 tap, origin at mid thickness. Internally
+    threaded mount with a retaining lip; one retaining ring included, which the vendor body carries on the front face.'

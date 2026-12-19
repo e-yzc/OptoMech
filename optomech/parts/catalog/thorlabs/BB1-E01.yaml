@@ -1,0 +1,41 @@
+part_number: BB1-E01
+vendor: Thorlabs
+description: Broadband dielectric mirror, 1 inch diameter, 350-400 nm
+kind: mirror
+optical:
+  # vendor: E01: broadband dielectric 350-400 nm
+  wavelength_range_nm: [350, 400]
+  coating: "E01: broadband dielectric 350-400 nm"
+  # vendor: Ravg > 99%
+  reflectance: 0.99
+  # vendor: >85% of diameter
+  clear_aperture: 21.59
+mechanical:
+  diameter: 25.4
+  thickness: 6.0
+  step:
+    url: https://media.thorlabs.com/globalassets/items/b/bb/bb1/bb1-e01/3538-e0w.step
+    origin: [-16.037, 3.79, 8.888]
+    x: [1, 0, 0]
+    z: [0, 0, 1]
+    audit:
+      checked: 2026-12-16
+      status: agrees
+      sha256: ae7009192d03eb24507f33acc2ad9351f874db602cf3bf7b075ea04b6b220a76
+      bytes: 1087507
+      record: 87346ca2fba42faa
+      measured:
+        diameter: 25.4
+        thickness: 6.0
+commercial:
+  checked: 2026-12-15
+  url: https://www.thorlabs.com/item/BB1-E01
+source:
+  checked: 2026-12-15
+  url: https://www.thorlabs.com/fused-silica-broadband-dielectric-mirrors?pn=BB1-E01
+  note: 'Read from the Thorlabs family Specs tab: coating -E01 "Ravg >99% (350 - 400 nm)" (S and P, 0-45 deg AOI per
+    the page), stored as reflectance 0.99, the quoted lower bound, as BB1-E02 does; clear aperture ">85% of Diameter
+    (Round)", stored as 0.85 x 25.4 mm as BB1-E02 does; thickness from the Thickness row for Ø1" Optics (6 mm);
+    diameter is the 1 inch size class in mm. The STEP datum is read off the vendor
+    body: origin at the centre of the reflecting face (the face without the engraving, which is cut into the back), z
+    its outward normal; the body does not fix the turn about the axis (x is taken along the file''s X).'

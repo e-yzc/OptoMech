@@ -1,0 +1,38 @@
+part_number: ID5MS/M
+vendor: Thorlabs
+description: Mini-series iris diaphragm, 0.6 to 5 mm opening, 11.2 mm housing, on post
+kind: block
+optical:
+  # vendor: aperture range, as a scene's `opening`
+  coating: black spring steel leaves, black-anodized aluminum housing
+  hole_range: [0.6, 5.0]
+mechanical:
+  # vendor: housing O.D. and thickness
+  diameter: 11.2
+  thickness: 4.8
+  step:
+    url: https://media.thorlabs.com/globalassets/items/i/id/id5/id5ms_m/8645-e0w.step
+    origin: [0, 0, 4.572]
+    x: [-1, 0, 0]
+    z: [0, 0, -1]
+    audit:
+      checked: 2026-12-17
+      status: agrees
+      sha256: e78e567d566ef88231928d2f24caaaeb001adfdea1142fc319e4f9ff818cd77f
+      bytes: 2345181
+      record: 45ceb7e7bc3a7529
+      measured:
+        diameter: 11.176
+commercial:
+  checked: 2026-12-15
+  url: https://www.thorlabs.com/item/ID5MS_M
+source:
+  checked: 2026-12-15
+  url: https://www.thorlabs.com/post-mountable-iris-diaphragms?pn=ID5MS/M
+  note: "Aperture range (diameter 0.6 to 5 mm), number of leaves (6) and housing O.D. and thickness (11.2 mm / 4.8 mm)
+    from the family page table 'Item #' of its group; the page gives the O.D. and thickness in inches with the mm in
+    brackets, and the mm are used. The iris ships on a 38 mm long, 6 mm diameter post; the record is the iris only (no
+    catalog mount holds a 11.2 mm housing, so a scene places it without a mount). The opening is traced round (no leaf
+    polygon). The STEP datum is read off the vendor body: origin at the centre of the iris face on the side of its
+    leaves, z its normal into the iris, y from the post toward the axis; the body's iris (without its post and lever
+    knob) is 4.83 mm thick."

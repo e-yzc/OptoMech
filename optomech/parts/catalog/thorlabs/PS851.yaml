@@ -1,0 +1,49 @@
+part_number: PS851
+vendor: Thorlabs
+description: N-SF11 equilateral dispersive prism, 10 mm faces, uncoated
+kind: prism
+optical:
+  # vendor: N-SF11 Equilateral Dispersive Prisms (420 nm - 2.3 µm)
+  wavelength_range_nm: [420, 2300]
+  coating: "uncoated N-SF11"
+  # vendor: A = B = C = H = 10 ± 0.15 mm, equilateral
+  profile: [[-5.0, -4.3301], [5.0, -4.3301], [0.0, 4.3301]]
+  height: 10.0
+  material: N-SF11
+  # vendor: one face and the bases are fine ground
+  ground_faces: [1]
+mechanical:
+  size: [10.0, 8.66, 10.0]
+  step:
+    url: https://media.thorlabs.com/globalassets/items/p/ps/ps8/ps851/ps851-e0w.step
+    origin: [-5.0, -2.1651, 1.25]
+    x: [0, -0.5, 0.866025]
+    z: [0, 0.866025, 0.5]
+    audit:
+      checked: 2026-12-17
+      status: agrees
+      sha256: 022c4f3a0f74a7a03c59028626549f64c272ad19779e0cbd64dae144905dd0a1
+      bytes: 55001
+      record: fea0a30aa43edb94
+      measured:
+        height: 10.0
+nominal:
+  wavelength_nm: 633
+  min_deviation_deg: 65.6
+commercial:
+  checked: 2026-12-15
+  url: https://www.thorlabs.com/item/PS851
+source:
+  checked: 2026-12-15
+  url: https://www.thorlabs.com/equilateral-dispersive-prisms?pn=PS851
+  note: 'Read from the Thorlabs family page table (Item #, A=B=C=H, Material, Minimum Angle of Deviation): N-SF11, A =
+    B = C = H = 10 ± 0.15 mm (an equilateral triangle, 60 deg corners, as tall as a side), minimum deviation 65.6° @
+    633 nm (nominal). The profile is the outline seen from above at roll 0 (a along the element axis, b to its left),
+    centred on the middle of its bounding box; side 1 lies along the axis and the apex points to the left. A beam along
+    the axis meets side 3 at 30 deg; turn the prism by yaw_deg = 30 - incidence for minimum deviation. General
+    specifications: 2 polished faces, "One face and the bases are fine ground": the page does not say which face, so
+    side 1 (the base, along the axis) is the ground one. Clear aperture "70%" is not recorded (a prism record has no
+    clear aperture). Band from the subgroup heading. The STEP datum is
+    read off the vendor body: its side faces and ends, extended to sharp corners (bevels left out), match the profile
+    within 0.001 mm and the height (10 mm); origin at the profile''s [0, 0] at mid height; the body does not tell its
+    three faces (nor its ends) apart, so which face is side 1 (the ground one) is a convention.'

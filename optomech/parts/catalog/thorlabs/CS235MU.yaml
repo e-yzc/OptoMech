@@ -1,0 +1,25 @@
+part_number: CS235MU
+vendor: Thorlabs
+description: Kiralux 2.3 MP monochrome CMOS camera, 11.251 x 7.032 mm sensor, 5.86 um pixels
+kind: detector
+optical:
+  # vendor: imaging area 11.251 mm x 7.032 mm (H x V), 1920 x 1200 pixels of 5.86 um
+  size: [11.251, 7.032]
+  pixel_um: 5.86
+mechanical:
+  # sensor only: the housing fields need the vendor body (see note)
+  step:
+    url: https://media.thorlabs.com/globalassets/items/c/cs/cs2/cs235mu/itn003399-e0w.step
+commercial:
+  checked: 2026-12-15
+  url: https://www.thorlabs.com/item/CS235MU
+source:
+  checked: 2026-12-15
+  url: https://www.thorlabs.com/kiralux-r-cmos-compact-scientific-cameras?pn=CS235MU
+  note: "Imaging area (11.251 mm x 7.032 mm, H x V), pixel size (5.86 um) and pixel count (1920 x 1200) from the family
+    page Specs table. The record is the sensor only: the housing, its 1/4\"-20 taps and the sensor plane's place in it
+    are not on the page in a form the camera fields take (the page gives the compact housing as 70.4 mm x 60.3 mm x 47.6
+    mm without saying which is which), so there is no width, thickness, height, axis_height, tap_offset or body_offset
+    and a scene places the sensor without a mount. The removable AR-coated window and the quantum efficiency are not
+    modelled. The vendor body is not used: the file does not model the sensor or its window seat, and the page does not
+    state the sensor's depth, so the sensor plane cannot be placed in it."

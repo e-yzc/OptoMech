@@ -1,0 +1,53 @@
+part_number: KM200
+vendor: Thorlabs
+description: Kinematic mirror mount for 2 inch optics, #8 (M4) counterbores
+kind: mount
+mechanical:
+  # vendor: "kinematic mirror mounts are compatible with Ø2" optics"
+  optic_diameter: 50.8
+  # vendor: "The KM200 mount puts the center of the mirror 1.56" (39.6 mm) above the post." (body: 39.62)
+  axis_height: 39.6
+  # vendor body: the two plates' outline across the optical axis (knobs and screws left out)
+  width: 76.45
+  # vendor body: the two plates along the optical axis, front face to back face (knobs left out)
+  thickness: 25.08
+  # vendor body: front face to the bottom of the Ø51.05 mm optic bore
+  seat_depth: 9.4
+  # vendor body: front face to the axis of the Ø4.76 mm post hole in the bottom face
+  post_offset: 20.0
+  # vendor: "Secures Ø2" Optics at Least 0.16" (4 mm) Thick Two Designs Available: KM200 Front-Loaded Mirror Mount
+  # KM200CP(/M) Rear-Loaded Mirror Mount Aligns Front Surface of Mirror with Post-Mounting Hole to Simplify Beam
+  # Alignment Angular Range: ±3°"
+  adjust_range_deg: 3.0
+  # vendor body: the plate that carries the optic, from its back face (part-frame x = 1.11, across the gap from the
+  # plate on the post, which ends at x = -2.38) to the front face
+  front_plate_thickness: 11.43
+  # vendor body: the narrowest opening about the optical axis, through the plate on the post
+  clear_aperture: 44.57
+  step:
+    url: https://media.thorlabs.com/globalassets/items/k/km/km2/km200/6635-e0w.step
+    origin: [38.1, 38.1, -1.111]
+    x: [0, 0, 1]
+    z: [1, 0, 0]
+    audit:
+      checked: 2026-12-15
+      status: agrees
+      sha256: 33e97f4d38836b25ad6511fdf214d3db080797ac9d2d2d5b70e19f8e795181b1
+      bytes: 7160591
+      record: d2b91b7add1e52a1
+      measured:
+        axis_height: 39.624
+        width: 76.454
+        thickness: 25.083
+commercial:
+  checked: 2026-12-15
+  url: https://www.thorlabs.com/item/KM200
+source:
+  checked: 2026-12-15
+  url: https://www.thorlabs.com/kinematic-mirror-mounts-with-two-adjusters?pn=KM200
+  note: 'Optic size, angular range, axis height from the item group''s text on the family page; every other
+    dimension measured on the vendor STEP body (6635-e0w.step) in the part frame (origin on the optic''s
+    axis at mid thickness, x out of the front, z up; the body''s lower face with a post hole on the optic''s
+    plane is down). Optic held by a front-loaded double bore with a nylon-tipped setscrew: the optic''s
+    back rests on the bottom of the bore. Width and thickness are the two plates'' outline (adjuster knobs
+    and screws left out, as the engine models it); the engine centres the body on the optic.'

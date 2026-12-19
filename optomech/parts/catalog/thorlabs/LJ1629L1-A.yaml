@@ -1,0 +1,54 @@
+part_number: LJ1629L1-A
+vendor: Thorlabs
+description: N-BK7 plano-convex cylindrical lens, f = 150 mm, 30 x 32 mm, AR coated 350-700 nm
+kind: lens
+optical:
+  # vendor: AR coating 350-700 nm, Ravg < 0.5% per surface
+  wavelength_range_nm: [350, 700]
+  coating: "A: broadband AR 350-700 nm"
+  ar_reflectance: 0.005
+  r1: 77.52
+  r2: .inf
+  thickness: 4.46
+  material: N-BK7
+  # curved along the first side of size (the vendor's height, 30 mm), flat along the cylinder axis (32 mm long)
+  cylinder_deg: 90
+  size: [30, 32]
+mechanical:
+  edge_thickness: 3
+  step:
+    url: https://media.thorlabs.com/globalassets/items/l/lj/lj1/lj1629l1-a/5920-e0w.step?v=0116124501
+    origin: [0, 0, 0]
+    x: [1, 0, 0]
+    z: [0, 0, -1]
+    audit:
+      checked: 2026-12-08
+      status: agrees
+      sha256: b84bb5b6411b94b59a51b21ef8a881ff7caa545f61de7c42f4d60205111c2595
+      bytes: 60302
+      record: 745823e41a08a1a4
+      measured:
+        size:
+        - 30.0
+        - 32.0
+        thickness: 4.46
+        r1: 77.52
+        edge_thickness: 2.995
+        r2: .inf
+nominal:
+  wavelength_nm: 587.6
+  efl: 150
+  bfl: 147.1
+commercial:
+  checked: 2026-12-08
+  url: https://www.thorlabs.com/item/LJ1629L1-A
+source:
+  checked: 2026-12-08
+  url: https://www.thorlabs.com/plano-convex-cylindrical-lenses-n-bk7-ar-coated-350-700-nm?pn=LJ1629L1-A
+  note: 'Radius, centre thickness, glass and outline from the vendor Zemax file
+    https://media.thorlabs.com/globalassets/items/l/lj/lj1/lj1629l1-a/ (the -s03.zmx of drawing 5920; lens-import, checked
+    with lens-audit): its faces are TOROIDAL without radius of rotation, curved in the file''s y-z, and its outline
+    the rectangular aperture (SQAP, 30 x 32 mm). Edge thickness, focal length and back focal length (design
+    wavelength 587.6 nm) from the family page table, which agrees with the file to the table''s rounding. Clear
+    aperture > 90% of the outline per the page; a rectangular lens has no clear_aperture in the engine, so the whole
+    outline passes light.'

@@ -1,0 +1,68 @@
+part_number: DMLP650
+vendor: Thorlabs
+description: Longpass dichroic mirror, 650 nm cut-on, 1 inch diameter, UV fused silica, 45 deg
+kind: beamsplitter
+nominal:
+  substrate: fused silica
+optical:
+  # vendor: reflection band 400-633 nm, transmission band 685-1600 nm
+  wavelength_range_nm: [400, 1600]
+  coating: "longpass dichroic, reflects 400-633 nm, passes 685-1600 nm at 45 deg; back AR 685-1600 nm"
+  # vendor raw data (unpolarized, 45 deg), down-sampled: see source.note
+  reflectance:
+    wavelengths_nm: [250, 262, 271, 272, 275, 280, 282, 283, 284, 287, 289, 291, 292, 295, 296, 297, 302, 304,
+      306, 312, 318, 321, 325, 326, 327, 331, 333, 335, 349, 352, 359, 366, 382, 391, 631, 640, 652,
+      661, 664, 670, 673, 680, 694, 1578, 1637, 1671, 1691, 1723, 1741, 1757, 1790, 1803, 1854,
+      1935, 1994, 2056, 2111, 2176, 2206, 2241, 2318, 2394, 2460, 2500]
+    values: [0.257, 0.219, 0.0696, 0.0768, 0.162, 0.477, 0.555, 0.573, 0.567, 0.445, 0.468, 0.553, 0.549,
+      0.425, 0.423, 0.457, 0.805, 0.89, 0.92, 0.857, 0.681, 0.662, 0.537, 0.53, 0.577, 0.865, 0.95,
+      0.978, 0.956, 0.893, 0.817, 0.771, 0.941, 0.975, 0.998, 0.917, 0.655, 0.506, 0.425, 0.182,
+      0.105, 0.04, 0.021, 0.0358, 0.0517, 0.094, 0.155, 0.314, 0.354, 0.333, 0.211, 0.191, 0.304,
+      0.346, 0.282, 0.38, 0.351, 0.396, 0.349, 0.317, 0.404, 0.364, 0.384, 0.359]
+    aoi_deg: 45
+  transmittance:
+    wavelengths_nm: [250, 262, 271, 272, 275, 280, 282, 283, 284, 287, 289, 291, 292, 295, 296, 297, 302, 304,
+      306, 312, 318, 321, 325, 326, 327, 331, 333, 335, 349, 352, 359, 366, 382, 391, 631, 640, 652,
+      661, 664, 670, 673, 680, 694, 1578, 1637, 1671, 1691, 1723, 1741, 1757, 1790, 1803, 1854,
+      1935, 1994, 2056, 2111, 2176, 2206, 2241, 2318, 2394, 2460, 2500]
+    values: [0.0145, 0.00373, 0.0114, 0.00367, 0.0057, 0.00882, 0.0296, 0.00768, 0.0185, 0.0168, 0.00802,
+      0.00506, 0.00527, 0.00233, 0.0185, 0.00394, 0.0166, 0.00773, 0.00515, 0.00999, 0.0612, 0.138,
+      0.277, 0.277, 0.259, 0.0528, 0.0153, 0.00401, 0.00894, 0.0511, 0.124, 0.169, 0.0342, 0.00812,
+      0.000763, 0.081, 0.343, 0.492, 0.574, 0.818, 0.895, 0.96, 0.979, 0.964, 0.948, 0.906, 0.845,
+      0.686, 0.646, 0.667, 0.789, 0.809, 0.696, 0.654, 0.718, 0.62, 0.649, 0.592, 0.581, 0.617,
+      0.582, 0.625, 0.589, 0.6]
+    aoi_deg: 45
+  # vendor: clear aperture >= 22.9 mm (1 inch size)
+  clear_aperture: 22.9
+mechanical:
+  diameter: 25.4
+  # vendor STEP body: 3.0 mm plate
+  thickness: 3.0
+  step:
+    url: https://media.thorlabs.com/globalassets/items/d/dm/dml/dmlp650/dmlp650-e0w.step?v=0116111312
+    origin: [0, 0, 1.5]
+    x: [1, 0, 0]
+    z: [0, 0, 1]
+    audit:
+      checked: 2026-12-08
+      status: agrees
+      sha256: 90f70792928284380f7d365e510334d5cbc971857ab768a75d7960ff2a0f5514
+      bytes: 1029051
+      record: 61c0709af1d467f6
+      measured:
+        diameter: 25.4
+        thickness: 3.0
+commercial:
+  checked: 2026-12-08
+  url: https://www.thorlabs.com/item/DMLP650
+source:
+  checked: 2026-12-08
+  url: https://www.thorlabs.com/longpass-dichroic-mirrorsbeamsplitters?pn=DMLP650
+  note: 'Reflectance and transmittance from the vendor raw data file
+    https://media.thorlabs.com/contentassets/082e00468bb84cdc8e9e00a58776cf5e/dmlp650.xlsx?v=1116065911, sheet
+    ''Unpolarized'' (measured at 45 deg incidence, per the file; 2251 points at 1 nm, 250-2500 nm), down-sampled to
+    the 64 measured points that keep both curves within 0.02 of the raw data (Ramer-Douglas-Peucker on both at once;
+    no smoothing, the edge kept at 1 nm), in power fraction. The vendor quotes no effective index, so n_eff is the
+    engine''s default (2.0). At 15 points the measured R + T exceeds 1 (by up to 0.0069, measurement noise); both
+    are scaled to sum to 1 there. The file says the transmission differs for other substrate thicknesses of the same
+    coating. Bands and clear aperture from the family page; thickness from the vendor STEP body (a 3.0 mm plate, the same both sides). The vendor drawing of DMLP505 (rev J) puts the dichroic coating on S1 and the AR coating on S2, the face the engraved arrow on the edge points to; the part frame''s origin is the coated face S1, the plate behind it (the drawing of this part was not read; taken as the family''s)).'

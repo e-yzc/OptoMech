@@ -1,0 +1,37 @@
+{
+ "k": 6,
+ "say": "Checking BSN11's full record (thickness, focal and back focal lengths, coating, which face is which) before placing it.",
+ "tool": "get_part",
+ "args": {
+  "part_number": "BSN11"
+ },
+ "ok": true,
+ "result": {
+  "part_number": "BSN11",
+  "vendor": "Thorlabs",
+  "kind": "beamsplitter",
+  "description": "10:90 (R:T) plate beamsplitter, 1 inch, UV fused silica, 700-1100 nm",
+  "specs": {
+   "wavelength_range_nm": [
+    700,
+    1100
+   ],
+   "coating": "10:90 (R:T), 700-1100 nm",
+   "reflectance": 0.1072,
+   "transmittance": 0.883,
+   "clear_aperture": 22.86,
+   "diameter": 25.4,
+   "thickness": 5.0
+  },
+  "body_audit": "agrees (2026-12-08)",
+  "orderable": true,
+  "source": {
+   "checked": "2026-11-23",
+   "url": "https://media.thorlabs.com/globalassets/items/b/bs/bsn/bsn11/23283-e0w.pdf",
+   "note": "Drawing 23283-E0W rev C (its title block says 90:10, the item number and spec say 10:90 R:T). Split from the vendor raw data (bsn11_data-a1.xlsx) at 780 nm, 45 deg - P T 95.56 % R 3.58 %, S T 81.04 % R 17.85 %. S1 carries the splitter coating, S2 BBAR (< 1 % at 45 deg) with a 30 arcmin wedge. Modelled as one ideal splitting plane at the coated face; the substrate is not traced, so the transmitted beam's lateral shift (about 1.7 mm for 5 mm of fused silica at 45 deg) is left out."
+  },
+  "vendor_body_cached": true
+ },
+ "scene_yaml": null,
+ "at": "2026-12-09T19:55:35+00:00"
+}

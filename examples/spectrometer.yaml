@@ -1,0 +1,53 @@
+# Czerny-Turner spectrometer resolving the sodium D lines (589.0 and 589.6 nm). Light from a point on the entrance
+# slit is collimated by a concave mirror (R = 401.1 mm, so f = 200.6 mm, the distance from the slit), dispersed by a
+# 1200 lines/mm reflection grating in order -1, and focused by a second concave mirror (R = 400 mm) onto a line
+# sensor. The two lines land 0.162 mm apart, by the linear dispersion f m dlambda / (d cos beta) with beta = 28.0 deg
+# the angle of the order from the grating normal; each focus is a few um RMS across the dispersion, so the doublet is
+# resolved 60 times over. `by_source` at the sensor gives each line's centroid and size.
+#
+# The grating sends 70% into order -1 and 20% into order 0 (its mirror reflection), traced as a ray of its own that
+# leaves the instrument; the report counts it apart from the light that reaches the sensor.
+#
+#   uv run optomech trace examples/spectrometer.yaml --png spectrometer.png
+#
+# No catalog parts: the mirrors and the grating are written as prescriptions. Lengths in mm.
+name: Czerny-Turner spectrometer, sodium D lines
+
+sources:
+  - {name: D2, type: point, position: [0, 40, 0], yaw_deg: -4.289153, half_angle_deg: 1.5, wavelength_nm: 589.0,
+     rays: 300}
+  - {name: D1, type: point, position: [0, 40, 0], yaw_deg: -4.289153, half_angle_deg: 1.5, wavelength_nm: 589.6,
+     rays: 300}
+
+elements:
+  - name: collimator
+    type: mirror
+    position: [200, 25, 0]
+    yaw_deg: -178.582068 # turns the light from the slit to the grating
+    diameter: 25.4
+    radius: 401.1234 # concave: its centre of curvature lies along the axis, toward the light
+
+  - name: grating
+    type: grating
+    position: [0, 0, 0]
+    yaw_deg: 20.875 # sends 589.3 nm in order -1 to the camera mirror
+    diameter: 25.4
+    lines_per_mm: 1200
+    order: -1
+    reflects: true
+    efficiency: 0.7
+    second_order: {order: 0, efficiency: 0.2}
+
+  - name: camera_mirror
+    type: mirror
+    position: [200, -25, 0]
+    yaw_deg: 178.582068
+    diameter: 25.4
+    radius: 400
+
+  - name: sensor
+    type: detector
+    position: [2.554537, -39.808410, 0] # 198.0 mm from the camera mirror: the best focus across the dispersion
+    yaw_deg: -175.710847
+    size: [10, 4]
+    pixel_um: 7

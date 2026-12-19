@@ -1,0 +1,35 @@
+part_number: BS013
+vendor: Thorlabs
+description: 50:50 non-polarizing beamsplitter cube, 1 inch, 400-700 nm
+kind: beamsplitter
+nominal:
+  substrate: N-BK7
+optical:
+  # vendor: non-polarizing 50:50, 400-700 nm
+  wavelength_range_nm: [400, 700]
+  coating: "non-polarizing 50:50, 400-700 nm"
+  reflectance: 0.47
+  transmittance: 0.47
+mechanical:
+  diameter: 25.4
+  cube_side: 25.4
+  step:
+    url: https://media.thorlabs.com/globalassets/items/b/bs/bs0/bs013/3618-e0w.step
+    origin: [12.7, 12.7, -12.7]
+    x: [-0.70710678, 0, -0.70710678]
+    z: [0.70710678, 0, -0.70710678]
+    audit:
+      checked: 2026-12-08
+      status: agrees
+      sha256: 5f3d1a0b61bf2cc441612a4312946989d8139359852f08662210c0563afd9aa3
+      bytes: 63789
+      record: 1ff937136cc4c436
+      measured:
+        cube_side: 25.4
+commercial:
+  checked: 2026-12-04
+  url: https://www.thorlabs.com/item/BS013
+source:
+  checked: 2026-11-20
+  url: https://www.thorlabs.com/non-polarizing-cube-beamsplitters-400---700-nm?pn=BS013
+  note: Read from the Thorlabs family page. Vendor quotes Tabs = 47 +/- 10% and Rabs = 47 +/- 10%; clear aperture > 20.3 x 20.3 mm; N-BK7. The default ideal plane omits the cube glass. Set trace_substrate to true to trace it.

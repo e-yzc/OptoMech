@@ -1,0 +1,58 @@
+part_number: GR25-0608
+vendor: Thorlabs
+description: Ruled reflection grating, 600 lines/mm, blazed for 750 nm, 25 mm x 25 mm
+kind: grating
+optical:
+  # vendor: "All gratings utilize an aluminum reflective coating."
+  coating: "aluminum reflective coating"
+  lines_per_mm: 600
+  reflects: true
+  # vendor: blaze wavelength 750 nm; efficiency 60 to 80% at the blaze wavelength, measured in Littrow
+  blaze:
+    wavelength_nm: 750
+    # read off the vendor's efficiency plot (its Average curve at the blaze wavelength): typical, not a specification
+    peak: 0.66
+  size: [25.0, 25.0]
+mechanical:
+  thickness: 6.0
+  step:
+    url: https://media.thorlabs.com/globalassets/items/g/gr/gr2/gr25-0608/11749-e0w.step
+    origin: [-6.4808, 6.5516, 1.9688]
+    x: [1, 0, 0]
+    z: [0, 0, 1]
+    audit:
+      checked: 2026-12-17
+      status: agrees
+      sha256: 2ef6a84ecc74c8a3e787e23feac4e33f2dafdb0cd3ba7f965b2b7a455807f2f4
+      bytes: 24692
+      record: a717153472dba3c8
+      measured:
+        thickness: 6.0
+        size:
+        - 25.0
+        - 25.0
+nominal:
+  wavelength_nm: 750
+  blaze_angle_deg: 13.0
+commercial:
+  checked: 2026-12-15
+  url: https://www.thorlabs.com/item/GR25-0608
+source:
+  checked: 2026-12-15
+  url: https://www.thorlabs.com/near-ir-ruled-reflective-diffraction-gratings?pn=GR25-0608
+  note: 'Read from the Thorlabs family page table (Item #, Dimensions (W x H x D), Blaze Wavelength, Grooves/mm, Blaze
+    Angle): 25 mm x 25 mm x 6 mm, 600 grooves/mm, blaze wavelength 750 nm, blaze angle 13° 0''
+    (nominal.blaze_angle_deg). Efficiency: column "Efficiency at Blaze Wavelength": "60 - 80%"; the footnote says the
+    efficiency data are measured in the Littrow mounting. The record gives the blaze (optical.blaze, the engine''s
+    scalar blaze model) with peak 0.66: the "Average" curve (the mean of light polarized parallel and perpendicular to
+    the grooves) of the vendor''s efficiency plot for this blaze and groove density
+    (750_600_ruled_grating_efficiency_graph_780-2.gif, linked from the family page as Efficiency Curves), read at the
+    blaze wavelength from the plot image on 2026-12-16, to about 0.02. It is a typical curve measured in Littrow, not
+    a specification and not a measurement of the part in hand; the plot gives the two polarizations apart, the record
+    one number for both. The blaze wavelength in Littrow (2 d sin(blaze) = lambda) gives 13.003 deg against the stated
+    13° 0'' (0.2 arcmin apart). Size is the face (W x H), thickness the substrate depth D behind the ruled face; the
+    grooves run along the part''s y. No clear aperture is stated. No wavelength band is stated, so none is recorded.
+    The STEP datum is read off the vendor body, a plain 25 x 25 x 6 mm block: origin at the centre of the ruled face
+    (the one face the file colours dark), z its outward normal. Neither the body (no grooves drawn, a square face) nor
+    the saved page marks the groove direction of these reflection gratings: x is taken along the file''s X, so the
+    grooves along y are not checked.'

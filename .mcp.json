@@ -1,0 +1,12 @@
+{
+  "mcpServers": {
+    "optomech": {
+      "command": "uv",
+      "args": [
+        "run",
+        "optomech",
+        "mcp"
+      ]
+    }
+  }
+}

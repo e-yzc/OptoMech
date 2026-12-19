@@ -1,0 +1,88 @@
+# Lint, type check and test on every push and pull request. The golden traces are checked to their portable
+# tolerance here (tests/engine/test_golden.py); --bit-exact holds only on the machine that wrote them.
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  lint:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+      - uses: astral-sh/setup-uv@v10.4.2
+        with:
+          version: "0.11.1"
+          enable-cache: true
+      - run: uv sync --locked --python 3.12
+      - run: uv run --no-sync ruff check optomech tests
+      - run: uv run --no-sync mypy
+
+  test:
+    runs-on: ubuntu-latest
+    env:
+      NUMBA_NUM_THREADS: "4"
+    steps:
+      - uses: actions/checkout@v7
+      - uses: astral-sh/setup-uv@v10.4.2
+        with:
+          version: "0.11.1"
+          enable-cache: true
+      - run: uv sync --locked --python 3.12 --compile-bytecode
+      # The fast tier (tests marked slow are skipped; run them locally with --slow).
+      - run: uv run --no-sync pytest -q
+      # The engine against independent references (optiland).
+      - run: uv sync --locked --python 3.12 --group verify
+      - run: uv run --no-sync pytest -q tests/verification
+
+  # The optional backends: HCIPy (the wave extra) and Optiland with SciPy (the design extra). The fast tier above
+  # skips every test that needs one of them.
+  extras:
+    runs-on: ubuntu-latest
+    env:
+      NUMBA_NUM_THREADS: "4"
+    steps:
+      - uses: actions/checkout@v7
+      - uses: astral-sh/setup-uv@v10.4.2
+        with:
+          version: "0.11.1"
+          enable-cache: true
+      - run: uv sync --locked --python 3.12 --compile-bytecode --extra wave --extra design
+      - run: >
+          uv run --no-sync pytest -q
+          tests/interfaces/test_diffraction.py tests/scene/test_sequential.py
+          tests/physics/test_sampled_fiber.py tests/physics/test_sampled_diffraction.py
+          tests/physics/test_angular_fiber.py tests/physics/test_pupil_sampling.py
+          tests/physics/test_fresnel_propagation.py tests/physics/test_sequential_imaging.py
+      # Sequential autodiff needs PyTorch, which no extra declares (docs/commands.md: `--with torch`): the CPU wheel
+      # is installed into the synced environment for this step only, and OPTOMECH_REQUIRE_TORCH turns a missing
+      # torch into a failure instead of a skip.
+      - run: uv pip install --index-url https://download.pytorch.org/whl/cpu "torch==2.16.0"
+      - run: uv run --no-sync pytest -q -rs tests/physics/test_sequential_autodiff.py
+        env:
+          OPTOMECH_REQUIRE_TORCH: "1"
+
+  # The wheel as a stranger installs it: outside the checkout, it must carry the catalog, the scene guide and the
+  # viewer's pages, and trace a scene.
+  wheel:
+    name: Installed wheel without CAD
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+      - uses: astral-sh/setup-uv@v10.4.2
+        with:
+          version: "0.11.1"
+          enable-cache: true
+      - run: uv build --wheel
+      - run: uv venv --python 3.12 /tmp/wheel-env
+      - run: uv pip install --python /tmp/wheel-env dist/*.whl
+      - run: |
+          cd /tmp
+          /tmp/wheel-env/bin/python -c "from importlib.util import find_spec; assert find_spec('build123d') is None"
+          /tmp/wheel-env/bin/python "$GITHUB_WORKSPACE/tests/wheel_smoke.py"

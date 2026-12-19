@@ -1,0 +1,51 @@
+part_number: AL1225-B
+vendor: Thorlabs
+description: N-BK7 precision asphere, 12.5 mm diameter, f = 25 mm, NA 0.23, AR coated 650-1050 nm
+kind: lens
+optical:
+  # vendor: B: broadband AR 650-1050 nm
+  wavelength_range_nm: [650, 1050]
+  coating: "B: broadband AR 650-1050 nm"
+  # vendor: B coating, Ravg < 0.5% per face over 650-1050 nm (the bound, taken as the residual)
+  ar_reflectance: 0.005
+  # r1 is the aspheric face; it faces the collimated beam, the fibre or focus is on the plano side
+  r1: 12.780
+  conic1: -0.6
+  asphere1: [1.842989761529e-6, -3.817225154451e-9, -2.434545726277e-11, 3.173049559587e-14,
+             -3.700237030871e-15, 6.510782069663e-17, -4.960414659811e-19]
+  r2: .inf
+  thickness: 4.0
+  material: N-BK7
+  # vendor: 11.25 mm for collimation (light on the aspheric side), 10.4 mm for focusing
+  clear_aperture: 11.25
+mechanical:
+  diameter: 12.5
+  step:
+    url: https://media.thorlabs.com/globalassets/items/a/al/al1/al1225-b/21402-e0w.step
+    origin: [0, 0, -2]
+    x: [1, 0, 0]
+    z: [0, 0, -1]
+    audit:
+      checked: 2026-12-17
+      status: agrees
+      sha256: d885ea0181d943fa79a24268883b20477a2a77503248140a98db3cc51bf11ee1
+      bytes: 64930
+      record: 618539a785dfb127
+      measured:
+        diameter: 12.5
+        thickness: 4.0
+        asphere1 sag:
+          error: 0.0001
+          samples: 36
+        r2: .inf
+nominal:
+  wavelength_nm: 780
+  efl: 25.0
+  bfl: 22.354
+commercial:
+  checked: 2026-12-04
+  url: https://www.thorlabs.com/item/AL1225-B
+source:
+  checked: 2026-11-23
+  url: https://media.thorlabs.com/globalassets/items/a/al/al1/al1225-b/21402-e0w.pdf
+  note: Prescription from drawing 21402-E0W rev D and the vendor Zemax file 21402-S03 (EVENASPH, A4 to A16, A2 = 0), which agree. Back focal length is the Zemax plano face to paraxial focus at 780 nm; the drawing quotes a 22.4 mm working distance (ref). Edge thickness 2.4 mm (ref) at the full diameter; the vendor body has chamfers on both rims, which the engine model leaves out. Coating BBAR 650-1050 nm, Ravg < 0.5 % per face (ar_reflectance 0.005, the bound).

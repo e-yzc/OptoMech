@@ -1,0 +1,56 @@
+part_number: AC508-100-A
+vendor: Thorlabs
+description: Cemented achromatic doublet, 2 inch diameter, f = 100 mm, N-BAF10/SF10, AR coated 400-700 nm
+kind: lens
+optical:
+  wavelength_range_nm: [400, 700]
+  coating: "A: broadband AR 400-700 nm"
+  ar_reflectance: 0.005
+  radii: [71.12, -44.17, -363.1]
+  thicknesses: [16.0, 4.0]
+  materials: [N-BAF10, SF10]
+  clear_aperture: 45.72
+mechanical:
+  diameter: 50.8
+  edge_thickness: 14.4
+  step:
+    url: https://media.thorlabs.com/globalassets/items/a/ac/ac5/ac508-100-a/20541-e0w.step
+    origin: [0, 0, 0]
+    x: [1, 0, 0]
+    z: [0, 0, -1]
+    audit:
+      checked: 2026-12-16
+      status: agrees
+      sha256: 6b3a97fe3f69ebf2e5b462100ad786dd81f31a35a999c46eea944cf98ab6200d
+      bytes: 382486
+      record: d95325a2e2c8ac6c
+      measured:
+        diameter: 50.8
+        radii:
+        - 71.12
+        - -44.17
+        - -363.1
+        thicknesses:
+        - 16.0
+        - 4.0
+        edge_thickness: 14.42
+nominal:
+  wavelength_nm: 587.6
+  efl: 100
+  bfl: 89
+commercial:
+  checked: 2026-12-15
+  url: https://www.thorlabs.com/item/AC508-100-A
+source:
+  checked: 2026-12-15
+  url: https://www.thorlabs.com/unmounted-achromatic-doublets-ar-coated-400---700-nm?pn=AC508-100-A
+  note: 'Radii (R1, R2, R3), centre thicknesses (tc1, tc2) and glasses from the vendor''s Zemax catalog entry for the
+    part ("Thorlabs Complete Zemax Catalog", file THORLABS_MAY_2026.ZMF, from
+    https://www.thorlabs.com/en/software-pages/zemax/; read with lens-import, checked with lens-audit); the family
+    page''s item table prints the radii rounded to 0.1 mm. Edge thickness (te, nominal), focal length (f) and back
+    focal length (fb, from R3 with the collimated beam entering at R1) from that table, which prints the focal lengths
+    to 0.1 mm. Design wavelengths 486.1, 587.6 and 656.3 nm (General Specifications); nominal values at 587.6 nm, the
+    middle one and the Zemax entry''s primary wavelength. The family table names the glasses N-BAF10/N-SF10; the Zemax
+    entry has N-BAF10/SF10, which the record follows, as AC254-050-A does. Coating 400-700 nm, Ravg < 0.5% per surface
+    at 0 deg (ar_reflectance 0.005, the bound, as the AC254 records); clear aperture > 90% of the diameter (0.9 x 50.8
+    mm). The cemented face is a bare step between the glasses (no cement layer, docs/known-limits.md).'

@@ -1,0 +1,38 @@
+part_number: ID12/M
+vendor: Thorlabs
+description: Standard iris diaphragm, 1 to 12 mm opening, 26.4 mm housing, on post
+kind: block
+optical:
+  # vendor: aperture range, as a scene's `opening`
+  coating: black spring steel leaves, black-anodized aluminum housing
+  hole_range: [1.0, 12.0]
+mechanical:
+  # vendor: housing O.D. and thickness
+  diameter: 26.4
+  thickness: 5.8
+  step:
+    url: https://media.thorlabs.com/globalassets/items/i/id/id1/id12_m/0699-e0w.step
+    origin: [9.1089, 12.1973, 24.7214]
+    x: [-1, 0, 0]
+    z: [0, 0, -1]
+    audit:
+      checked: 2026-12-17
+      status: agrees
+      sha256: 5ba9abe080f349234c5faf976f763b7eb52305da12902d1eb01709c0df4a384e
+      bytes: 1659285
+      record: 3383f11947645a86
+      measured:
+        diameter: 26.416
+commercial:
+  checked: 2026-12-15
+  url: https://www.thorlabs.com/item/ID12_M
+source:
+  checked: 2026-12-15
+  url: https://www.thorlabs.com/post-mountable-iris-diaphragms?pn=ID12/M
+  note: "Aperture range (diameter 1 to 12 mm), number of leaves (10) and housing O.D. and thickness (26.4 mm / 5.8 mm)
+    from the family page table 'Item #' of its group; the page gives the O.D. and thickness in inches with the mm in
+    brackets, and the mm are used. Aperture tolerance +/- 0.13 mm (table footnote). The iris ships on a TR75/M post; the
+    record is the iris only (no catalog mount holds a 26.4 mm housing, so a scene places it without a mount). The
+    opening is traced round (no leaf polygon). The STEP datum is read off the vendor body: origin at the centre of the
+    iris face on the side of its leaves, z its normal into the iris, y from the post toward the axis; the body's iris
+    (without its post and lever knob) is 5.89 mm thick."

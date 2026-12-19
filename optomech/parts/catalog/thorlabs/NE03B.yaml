@@ -1,0 +1,45 @@
+part_number: NE03B
+vendor: Thorlabs
+description: Absorptive neutral density filter, OD 0.3, 25 mm diameter, unmounted, NG11 glass
+kind: filter
+optical:
+  # vendor: NExx uncoated, 400 - 650 nm; OD 0.3 at 633 nm
+  wavelength_range_nm: [400, 650]
+  coating: "uncoated absorptive NG11 glass, OD 0.3"
+  # vendor: optical density 0.3 (50%)
+  transmittance: 0.5
+  # vendor: clear aperture >Ø20.0 mm
+  clear_aperture: 20.0
+mechanical:
+  # vendor: Ø25 mm, substrate thickness 2.3 mm
+  diameter: 25.0
+  thickness: 2.3
+  step:
+    url: https://media.thorlabs.com/globalassets/items/n/ne/ne0/ne03b/5135-e0w.step
+    origin: [0, 0, -1.15]
+    x: [1, 0, 0]
+    z: [0, 0, 1]
+    audit:
+      checked: 2026-12-16
+      status: agrees
+      sha256: c1c84fcb77382844c46e94134abecc8b4069330d403f4cc54f4f4251bb388712
+      bytes: 19660
+      record: fe75e82a66bd2bb9
+      measured:
+        diameter: 25.0
+        thickness: 2.3
+commercial:
+  checked: 2026-12-15
+  url: https://www.thorlabs.com/item/NE03B
+source:
+  checked: 2026-12-15
+  url: https://www.thorlabs.com/unmounted-absorptive-neutral-density-filters?pn=NE03B
+  note: 'Item row of the family page table (Ø25 mm filters): Substrate NG11, Substrate Thickness "2.3 mm", Optical
+    Density (Transmission) "0.3 (50%)"; the transmittance is that stated transmission (0.5), constant over 400-650
+    nm, the band of the page''s selection table (NExx: 400 - 650 nm, uncoated), which describes the glass as selected
+    for its spectrally flat absorption there; the optical density is specified at 633 nm (± 5% of the OD, spec
+    table). The vendor notes that the thickness depends on the lot of glass. Clear aperture ">Ø20.0 mm" (spec table,
+    Ø25 mm column) stored as 20.0, the lower bound. Diameter 25 mm (+0.0/-0.25 mm) from the item name and spec table.
+    The uncoated glass absorbs what it does not pass (no ''reflects''); its Fresnel reflection is not traced. The part frame (origin at the centre of a face, z its normal) is the schema''s for a plain
+    disc. The STEP datum is read off the vendor body: origin at the centre of a face, z its normal into the glass; the
+    body does not tell the faces apart (the one at the file''s low end along the axis is taken).'

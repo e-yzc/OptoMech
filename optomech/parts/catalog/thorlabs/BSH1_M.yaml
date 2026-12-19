@@ -1,0 +1,38 @@
+part_number: BSH1/M
+vendor: Thorlabs
+description: Platform mount for 1 inch beamsplitter cubes and right-angle prisms, M4 tap
+kind: mount
+mechanical:
+  # the optic sits on top of the mount, not in a bore
+  style: platform
+  # side of the cube it holds
+  optic_diameter: 25.4
+  # vendor body: seat face 6.35 mm above the bottom, plus half the 25.4 mm cube
+  axis_height: 19.05
+  width: 38.1
+  thickness: 38.1
+  # vendor body: overall, including the 1.9 mm clamping lip
+  height: 8.26
+  step:
+    url: https://media.thorlabs.com/globalassets/items/b/bs/bsh/bsh1_m/ttn048504-e0w.step
+    origin: [0, 14.923, 0]
+    x: [1, 0, 0]
+    z: [0, 1, 0]
+    audit:
+      checked: 2026-12-08
+      status: agrees
+      sha256: 7fc66ee607ab49963a8f4dccf9e2f97022919fc6e7218332d37853d6a63b5b89
+      bytes: 3169362
+      record: 8a0495eea9376a29
+      measured:
+        axis_height: 19.051
+        width: 38.1
+        thickness: 38.1
+        height: 8.255
+commercial:
+  checked: 2026-12-04
+  url: https://www.thorlabs.com/item/BSH1_M
+source:
+  checked: 2026-11-20
+  url: https://www.thorlabs.com/fixed-compact-platform-mounts?pn=BSH1/M
+  note: Dimensions read from the vendor STEP body (TTN048504-E0W). The M4 post tap is under the centre of the cube. The family page confirms the bottom tap for 1/2 inch posts and the side clamp.

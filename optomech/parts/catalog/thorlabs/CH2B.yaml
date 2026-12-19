@@ -1,0 +1,58 @@
+part_number: CH2B
+vendor: Thorlabs
+description: Cylindrical lens holder for rectangular optics up to 66.0 mm tall, fixed, M4 counterbore
+kind: mount
+mechanical:
+  style: clamp
+  # vendor: optic height 0 to 66.0 mm
+  max_optic_height: 66.0
+  # vendor body (part frame): from the bottom of the bottom arm up to the rubber pad the optic rests on
+  base_height: 9.576
+  # vendor body: from the top arm's pad (the optic's top) to the top of the top arm
+  top_height: 5.639
+  # vendor body: the optic's mid-plane along the axis (the middle of the bottom arm's 7.49 mm pad), behind the post
+  seat_x: -3.749
+  # vendor body: post axis to the start of the bottom arm's pad, where the optic's near side sits
+  seat_y: 11.052
+  # vendor body: the arms with the counterbore boss, along the axis and across it
+  body_x: [-10.668, 5.156]
+  body_y: [-11.43, 30.988]
+  # vendor body: the two ER rods, side by side between the post and the optic
+  rods: {x: [-9.22, -3.226], y: [-10.109, 10.109]}
+  # vendor body: arm length across the beam
+  width: 42.418
+  # vendor body: arm depth along the axis, with the boss
+  thickness: 15.824
+  step:
+    url: https://media.thorlabs.com/globalassets/items/c/ch/ch2/ch2b/8643-e0w.step
+    origin: [11.43, 10.668, -4.496]
+    x: [0, 1, 0]
+    z: [0, 0, -1]
+    audit:
+      checked: 2026-12-15
+      status: agrees
+      sha256: 73cab6f2fb16d7c64b737889c78797f7621f8c734edf17cc0ce19e01d6c69c94
+      bytes: 2292027
+      record: 15acef7b27e40552
+      measured:
+        base_height: 9.576
+        width: 42.418
+        thickness: 15.824
+        body_x:
+        - -10.668
+        - 5.156
+        body_y:
+        - -11.43
+        - 30.988
+commercial:
+  checked: 2026-12-15
+  url: https://www.thorlabs.com/item/CH2B
+source:
+  checked: 2026-12-15
+  url: https://www.thorlabs.com/cylindrical-lens-mounts?pn=CH2B
+  note: 'Optic height range from the family page ("Fixed Cylindrical Lens Mount, Max Optic Height: 2.60" (66.0 mm)":
+    0 to 2.60 in, 0 to 66.0 mm). Every other number and the part frame read off the vendor STEP body (8643-E0W), which
+    has the top arm at the end of its rods (68.6 mm between the pads) and the holder upside down in the file: the
+    post axis is the M4 counterbore in the bottom arm, the optic rests on that arm''s pad and is clamped by the top
+    arm''s; the engine places the top arm on the optic, not where the body has it. Same construction as CH1A (arms,
+    ER rods, pads), longer rods.'

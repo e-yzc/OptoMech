@@ -1,0 +1,657 @@
+"""Solid models: one body per optic and hardware part, STEP export and solid collisions.
+
+Every body is first made in its part frame (parts.audit.FRAMES) and then placed. Hardware uses
+the vendor STEP body when it is in the cache (`optomech fetch`) and falls back to a model
+built from the catalog dimensions. Optics always use the model, because that is the geometry
+the tracer sees. build123d is imported inside the functions: loading OpenCascade takes seconds.
+"""
+
+from __future__ import annotations
+
+import logging
+import math
+from collections.abc import Callable
+from dataclasses import dataclass
+from pathlib import Path
+from typing import Any, cast
+
+from .. import mechanics
+from ..parts import catalog, vendor
+from ..scene import Element, Scene, SceneError, Surface, _build_element, sag, surface_sag
+from .primitives import _MIRROR_THICKNESS, _THIN
+from .primitives import _checked as _checked
+from .shapes import describe as _describe
+
+_MATED = mechanics.MATED
+
+# build123d logs at INFO each builder context requested outside a builder (make_face, revolve): noise on stderr
+# wherever logging is configured at INFO (the MCP server)
+logging.getLogger("build123d").setLevel(logging.WARNING)
+
+MIN_OVERLAP_MM3 = 1.0  # smaller overlaps are touching faces, not collisions
+_STEM_WIDTH = 14.0
+_COLORS = {"lens": (0.62, 0.83, 1.0, 0.45), "prism": (0.62, 0.83, 1.0, 0.45), "mirror": (0.85, 0.87, 0.89, 1.0), "beamsplitter": (0.7, 0.55, 1.0, 0.5),
+           "detector": (0.18, 0.62, 0.38, 1.0), "block": (0.14, 0.15, 0.18, 1.0), "ideal_lens": (1.0, 0.82, 0.48, 0.45), "post": (0.73, 0.75, 0.8, 1.0),
+           "polarizer": (0.25, 0.27, 0.32, 0.8), "waveplate": (0.8, 0.9, 0.7, 0.5), "faraday_rotator": (0.55, 0.2, 0.15, 1.0),
+           "table": (0.29, 0.31, 0.36, 1.0), "laser": (0.17, 0.23, 0.33, 1.0)}
+_COLORS["aom"] = (0.75, 0.7, 0.35, 1.0)
+_HARDWARE_COLOR = (0.23, 0.25, 0.29, 1.0)
+
+
+@dataclass
+class Body:
+    owner: str  # element name, or 'table'
+    role: str  # optic | mount | post | post_holder | base | table
+    part: str | None
+    kind: str  # colour key
+    solid: Any  # a build123d shape
+    source: str = "model"  # model | vendor
+    piece: str | None = None  # 'front' or 'back' plate of a kinematic mount whose optic is tilted, or another piece
+    number: int = 0  # which of several bodies alike (shapes.Shape.number); with the rest, its identity (`instance`)
+
+
+# ---------------------------------------------------------------- optics (part frame: z is the axis)
+
+
+def _revolved(a: float, z_back: float, c_back, z_front: float, c_front):
+    """Solid of revolution about z, radius a, between two caps. A cap is a curvature (sphere or flat)
+    or a Surface, whose conic and aspheric terms are then followed with a spline."""
+    import build123d as bd
+
+    def cap(z0, c, outward: bool):
+        surface = c if isinstance(c, Surface) else None
+        profile = (lambda r: surface_sag(surface, r)) if surface else (lambda r: sag(c, r))
+        p_axis, p_rim = (0, 0, z0), (a, 0, z0 + profile(a))
+        ends = (p_axis, p_rim) if outward else (p_rim, p_axis)
+        # a toroid's cap follows its larger sag at each radius (surface_sag): the body of revolution around it
+        if surface is not None and (surface.conic or surface.asphere or surface.curvature_y is not None):
+            pts = [(a * i / 16, 0, z0 + profile(a * i / 16)) for i in range(17)]
+            return bd.Spline(*(pts if outward else pts[::-1]))
+        curvature = surface.curvature if surface else c
+        if curvature == 0 or abs(profile(a)) < 1e-6:  # a sag under 1 nm at the rim: no arc the kernel can make
+            return bd.Line(*ends)
+        r = a / math.sqrt(2)
+        return bd.ThreePointArc(ends[0], (r, 0, z0 + profile(r)), ends[1])
+
+    back, front = cap(z_back, c_back, True), cap(z_front, c_front, False)
+    rim = bd.Line(back @ 1, front @ 0)  # back runs axis to rim, front rim to axis
+    axis = bd.Line((0, 0, z_front), (0, 0, z_back))
+    return bd.revolve(bd.make_face([back, rim, front, axis]), bd.Axis.Z)
+
+
+def _cylindrical(el: Element):
+    """The glass of a cylindrical lens in its frame (local x the curved direction): its profile in x-z between the
+    two outer faces, drawn along y, then cut to its outline (a rectangle, or the round of its diameter)."""
+    import build123d as bd
+
+    s1, s2 = el.surfaces[0], el.surfaces[-1]
+    half = math.dist(s1.origin, s2.origin) / 2
+    ap = s1.aperture
+    a, b = (ap.size[0], ap.size[1]) if ap is not None else (el.outer_radius, el.outer_radius)
+
+    def cap(s, z0, forward: bool):  # from x = -a to x = a, or back
+        xs = [a * (2 * i / 32 - 1) for i in range(33)]
+        pts = [(x, 0, z0 + surface_sag(s, abs(x))) for x in (xs if forward else xs[::-1])]
+        if s.curvature == 0 and not s.asphere:
+            return bd.Line(pts[0], pts[-1])
+        if s.conic or s.asphere:
+            return bd.Spline(*pts)
+        return bd.ThreePointArc(pts[0], (0, 0, z0), pts[-1])
+
+    back, front = cap(s1, -half, True), cap(s2, half, False)
+    face = bd.make_face([back, bd.Line(back @ 1, front @ 0), front, bd.Line(front @ 1, back @ 0)])
+    body = bd.extrude(face, amount=b, both=True)
+    if ap is None:
+        return body & bd.Cylinder(a, 2 * _optic_reach(el))
+    return body
+
+
+def optic_solid(el: Element):
+    """The glass (or body) of one element, placed in world coordinates."""
+    import build123d as bd
+
+    record = catalog.load_part(el.part) if el.part else None
+    mech = record["mechanical"] if record else {}
+    a = el.outer_radius
+    if el.type == "prism":  # its outline at the bottom end, drawn up the element's local y: already in the world
+        from ..scene import prism_corners, prism_frame
+
+        corners = prism_corners(el)
+        bottom, up = corners[len(corners) // 2:], prism_frame(el)[1]
+        height = math.dist(corners[0], bottom[0])
+        return bd.extrude(bd.make_face(bd.Polyline(*bottom, close=True)), amount=height, dir=up)
+    if el.edge is not None and any(el.edge.edge_slope):
+        # The wedge stays within a blank twice the central thickness (positive thickness all
+        # around the rim). Its midplane passes through the centre of the tilted rear surface.
+        front, rear = el.surfaces
+        blank = bd.Plane(origin=rear.origin, x_dir=front.frame[0], z_dir=front.frame[2])
+        cylinder = blank.location * bd.Cylinder(a, 2 * math.dist(front.origin, rear.origin))
+        cut = bd.Plane(origin=rear.origin, x_dir=rear.frame[0], z_dir=rear.frame[2])
+        return bd.split(cylinder, bisect_by=cut, keep=bd.Keep.BOTTOM if el.type == "filter" else bd.Keep.TOP)
+    toroid = el.type == "lens" and any(s.curvature_y is not None for s in el.surfaces)
+    if el.type == "lens" and el.surfaces[0].cylinder and not toroid:
+        local = _cylindrical(el)
+    elif el.type == "lens":
+        s1, s2 = el.surfaces[0], el.surfaces[-1]  # a cemented lens is one body: its outer faces
+        half = math.dist(s1.origin, s2.origin) / 2
+        local = _revolved(a, -half, s1, half, s2)
+        if s1.aperture is not None:  # a rectangular lens: the round lens of its diagonal cut to the rectangle
+            reach = _optic_reach(el)
+            local = local & _shaped(s1.aperture, -reach, reach)
+    elif el.cube_side is not None:
+        side = el.cube_side
+        local = bd.Rot(0, 45, 0) * bd.Box(side, side, side)  # local y is up; the splitting plane is z = 0
+    elif el.type == "detector" and el.surfaces[0].aperture:  # a shaped sensor: a thin plate behind the sensitive face
+        local = _shaped(el.surfaces[0].aperture, 0.0, _THIN["detector"])
+    elif el.type == "mirror" or el.type == "beamsplitter" or mechanics.reflecting_plate(el):
+        # a plate beamsplitter or a reflecting grating has its substrate behind the coated face, like a mirror
+        depth = mechanics.optic_thickness(el, _MIRROR_THICKNESS if el.type == "mirror" else _THIN[el.type])
+        local = _revolved(a, -depth, 0.0, 0.0, el.surfaces[0])  # the face's conic and aspheric terms followed
+    elif el.type in mechanics.CENTRED:  # a Faraday rotator's housing, about its plane
+        half = mechanics.optic_thickness(el, _THIN[el.type]) / 2
+        local = _revolved(a, -half, 0.0, half, 0.0)
+    else:  # detector, block, filter, transmitting grating or phase plate: the body lies behind the face at +z
+        depth = mechanics.body_depth(el, mech)
+        local = _revolved(a, 0.0, el.surfaces[0].curvature, depth, 0.0)
+    ap = el.surfaces[0].aperture
+    if ap is not None and el.type in ("mirror", "beamsplitter", "block", *mechanics.PLATES) and el.cube_side is None:
+        reach = _optic_reach(el)
+        local = local & _shaped(ap, -reach, reach)  # the round body cut to the opening
+    frame = el.surfaces[0].frame
+    return bd.Plane(origin=el.position, x_dir=frame[0], z_dir=frame[2]).location * local
+
+
+def _shaped(ap, z0: float, z1: float):
+    """A prism with the outline of an aperture between two local z, with the hole of an annulus cut out."""
+    import build123d as bd
+
+    pts = [(x, y, z0) for x, y in ap.outline()]
+    face = bd.make_face(bd.Polyline(*pts, close=True))
+    prism = bd.extrude(face, amount=z1 - z0)
+    if ap.hole_radius:
+        prism -= bd.Pos(0, 0, (z0 + z1) / 2) * bd.Cylinder(ap.hole_radius, z1 - z0 + 2)
+    return prism
+
+
+# ---------------------------------------------------------------- hardware models (part frame)
+
+
+def _mount_model(m: dict):
+    """x is the optical axis, z is up, the origin is on the axis at mid thickness."""
+    import build123d as bd
+
+    if m.get("style") == "clamp":  # opened to its largest optic: the arms, and the rods beside the optic between them
+        (x0, x1), (y0, y1), h = m["body_x"], m["body_y"], m["max_optic_height"]
+        (rx0, rx1), (ry0, ry1) = m["rods"]["x"], m["rods"]["y"]
+        b = m["base_height"]
+        return (bd.Pos((x0 + x1) / 2, (y0 + y1) / 2, -b / 2) * bd.Box(x1 - x0, y1 - y0, b)
+                + bd.Pos((x0 + x1) / 2, (y0 + y1) / 2, h + m["top_height"] / 2) * bd.Box(x1 - x0, y1 - y0, m["top_height"])
+                + bd.Pos((rx0 + rx1) / 2, (ry0 + ry1) / 2, h / 2) * bd.Box(rx1 - rx0, ry1 - ry0, h))
+    if m.get("style") == "platform":  # a slab under the optic; the origin is the centre of the optic it carries
+        return bd.Pos(0, 0, m["height"] / 2 - m["axis_height"]) * bd.Box(m["thickness"], m["width"], m["height"])
+    ri, ro, t, ah = m["optic_diameter"] / 2, m["width"] / 2, m["thickness"], m["axis_height"]
+    bore = bd.Rot(0, 90, 0) * bd.Cylinder(ri, t + 2)
+    if "seat_depth" in m:
+        return bd.Pos(0, 0, ro - ah) * bd.Box(t, 2 * ro, 2 * ro) - bore
+    body = bd.Rot(0, 90, 0) * bd.Cylinder(ro, t)
+    if ah > ro:
+        body += bd.Pos(0, 0, -(ah + ro) / 2 + 0.5) * bd.Box(t, _STEM_WIDTH, ah - ro + 1)
+    return body - bore
+
+
+def _breadboard_model(m: dict, holes: bool = True):
+    """The origin is the corner with the smallest x and y, on the top face."""
+    import build123d as bd
+
+    (sx, sy), t = m["size"], m["thickness"]
+    slab = bd.Pos(sx / 2, sy / 2, -t / 2) * bd.Box(sx, sy, t)
+    if holes:
+        nx, ny = (int((s - 2 * m["hole_inset"]) // m["pitch"]) + 1 for s in (sx, sy))
+        slab -= [bd.Pos(m["hole_inset"] + i * m["pitch"], m["hole_inset"] + j * m["pitch"], -t / 2) * bd.Cylinder(2.5, t + 2)
+                 for i in range(nx) for j in range(ny)]
+    return slab
+
+
+def _model_settings(record: dict) -> dict:
+    """What a scene must set on such a part, at a neutral value: a part alone has no order, axis or opening, and its
+    solid does not depend on the first three. An iris is taken fully open, its largest hole."""
+    kind, optical = record["kind"], record.get("optical", {})
+    if kind == "grating":
+        return {"order": 1}
+    if kind == "waveplate":
+        return {"fast_axis_deg": 0.0}
+    if kind == "polarizer":
+        return {"transmission_axis_deg": 0.0}
+    if "hole_range" in optical:
+        return {"opening": optical["hole_range"][1]}
+    return {}
+
+
+def model_body(record: dict, table_holes: bool = True):
+    """A body built from the record's dimensions, in the part frame."""
+    import build123d as bd
+
+    kind, m = record["kind"], record["mechanical"]
+    if kind == "detector" and "axis_height" in m:  # a camera body: x along the light, z up, origin at the sensor
+        return bd.Pos(m.get("body_offset", 0.0), 0, m["height"] / 2 - m["axis_height"]) * bd.Box(m["thickness"], m["width"], m["height"])
+    if kind == "adapter":  # a sleeve, the origin at the centre of its lower end
+        return bd.Pos(0, 0, m["length"] / 2) * bd.Cylinder(m.get("diameter", 6.0) / 2, m["length"])
+    if kind in catalog.OPTIC_KINDS:
+        return optic_solid(_build_element({"name": record["part_number"], "part": record["part_number"],
+                                           "position": [0, 0, 0], "axis": [0, 0, 1], **_model_settings(record)}))
+    if kind == "mount":
+        return _mount_model(m)
+    if kind == "post":  # the origin is the bottom end
+        return bd.Pos(0, 0, m["length"] / 2) * bd.Cylinder(m["diameter"] / 2, m["length"])
+    if kind == "post_holder":  # the origin is the centre of the bottom face
+        h, depth = m["height"], m["bore_depth"]
+        bore = bd.Pos(0, 0, h - depth / 2 + 0.5) * bd.Cylinder(m.get("bore_diameter", 12.8) / 2, depth + 1)
+        return bd.Pos(0, 0, h / 2) * bd.Cylinder(m["diameter"] / 2, h) - bore
+    if kind == "base":  # the origin is under the holder hole, x points along the slot
+        end = m.get("hole_from_end", m["width"] / 2)
+        return bd.Pos(m["length"] / 2 - end, 0, m["thickness"] / 2) * bd.Box(m["length"], m["width"], m["thickness"])
+    if kind == "breadboard":
+        return _breadboard_model(m, table_holes)
+    raise catalog.CatalogError(f"no body model for a {kind}")
+
+
+def part_body(record: dict, use_vendor: bool = True, table_holes: bool = True) -> tuple[object, str]:
+    """(body in the part frame, 'vendor' or 'model')."""
+    housing = record["kind"] not in catalog.OPTIC_KINDS or "axis_height" in record["mechanical"]  # hardware, or a camera body
+    if use_vendor and housing and vendor.has_body(record):
+        return vendor.load_body(record), "vendor"
+    return model_body(record, table_holes), "model"
+
+
+def mesh(shape, tolerance: float) -> dict:
+    """Triangles for drawing: flat lists of vertex coordinates and vertex indices."""
+    from OCP.BRep import BRep_Tool
+    from OCP.TopAbs import TopAbs_Orientation
+    from OCP.TopLoc import TopLoc_Location
+
+    shape.mesh(tolerance, 0.3)
+    positions: list[float] = []
+    indices: list[int] = []
+    for face in shape.faces():
+        place = TopLoc_Location()
+        poly = BRep_Tool.Triangulation_s(face.wrapped, place)
+        if poly is None:  # a degenerate face in a vendor file; nothing to draw for it
+            continue
+        move, first = place.Transformation(), len(positions) // 3
+        for i in range(1, poly.NbNodes() + 1):
+            node = poly.Node(i).Transformed(move)
+            positions += [round(node.X(), 3), round(node.Y(), 3), round(node.Z(), 3)]
+        flipped = face.wrapped.Orientation() == TopAbs_Orientation.TopAbs_REVERSED
+        for t in poly.Triangles():
+            a, b, c = (t.Value(k) + first - 1 for k in (1, 2, 3))
+            indices += [a, c, b] if flipped else [a, b, c]
+    return {"positions": positions, "indices": indices}
+
+
+def vendor_mesh(part_number: str) -> dict:
+    """The vendor body of a part, in its part frame, as triangles. Tessellating a breadboard takes
+    seconds, so the result is kept in the vendor cache."""
+    record = catalog.load_part(part_number)
+
+    def tessellate():
+        body = vendor.load_body(record)
+        lo, hi = vendor._extent(body, main_only=False)
+        return mesh(body, max(0.04, max(hi[i] - lo[i] for i in range(3)) / 2500))
+
+    return vendor.derived(record, "mesh", tessellate)
+
+
+# ---------------------------------------------------------------- assembly
+
+
+@dataclass
+class _Item:
+    """A body before it is built: whose it is, a box that surely contains it, and how to make it."""
+    owner: str
+    role: str
+    part: str | None
+    kind: str
+    source: str
+    bounds: mechanics.Shape | None  # upright box around the body, for a cheap first collision pass; None for the table
+    make: Callable[..., Any]  # called without arguments; the lambdas bind theirs as defaults
+    piece: str | None = None
+    number: int = 0  # see Body
+
+
+def _optic_reach(el: Element) -> float:
+    """Radius of a sphere around the element position that contains the optic."""
+    from ..engine.packing import _sag_bound
+
+    a = el.outer_radius
+    # Bound the entire profile out to the glass rim, including turns between the vertex and the rim.
+    if el.type == "lens":
+        first, last = el.surfaces[0], el.surfaces[-1]
+        half = math.dist(first.origin, last.origin) / 2
+        return a + half + max(_sag_bound(first, a), _sag_bound(last, a))
+    if el.type == "mirror":
+        return a + max(mechanics.optic_thickness(el, _MIRROR_THICKNESS), _sag_bound(el.surfaces[0], a))
+    if el.type == "prism":
+        from ..scene import prism_corners
+
+        return max(math.dist(p, el.position) for p in prism_corners(el))
+    if el.cube_side is not None:
+        return el.cube_side * math.sqrt(3) / 2
+    return a + mechanics.optic_thickness(el, _THIN[el.type])
+
+
+_FAR = 1000.0  # half the size of the box that keeps one side of a cut
+# The pieces of an adjustable mount (mechanics.xy, and the axial rail and carriage in mechanics.build): each has its own
+# centre, size and bore, so each is built as its box with that bore, never cut from the mount's whole body.
+_ADJUSTABLE = frozenset({"xy_back", "xyz_back", "xy_foot", "xy_carriage", "axial_rail", "axial_carriage"})
+
+
+def _piece(s: mechanics.Shape, local):
+    """The plate of a part body (in its part frame) that a kinematic-mount piece keeps; the body itself otherwise (the
+    pieces of an adjustable mount are their own boxes, `_ADJUSTABLE`, and never reach here)."""
+    if s.piece not in ("front", "back"):
+        return local
+    import build123d as bd
+
+    side = 1.0 if s.piece == "front" else -1.0
+    return local & bd.Pos(s.split + side * _FAR, 0, 0) * bd.Box(2 * _FAR, 2 * _FAR, 2 * _FAR)
+
+
+def _vendor_bounds(s: mechanics.Shape, yaw: float) -> mechanics.Shape:
+    """The upright box around a placed vendor body (or the plate of it a piece keeps), from its extent in the part
+    frame."""
+    assert s.part is not None  # only a catalog part has a vendor body
+    lo, hi = (list(v) for v in vendor.extent(catalog.load_part(s.part)))
+    if s.piece == "front":
+        lo[0] = max(lo[0], s.split)
+    elif s.piece == "back":
+        hi[0] = min(hi[0], s.split)
+    mid = [(lo[i] + hi[i]) / 2 for i in range(3)]
+    axes = mechanics.frame(mechanics.Shape(s.owner, s.role, s.part, s.anchor, (0, 0, 0), yaw, pitch=s.pitch))
+    centre = cast(tuple[float, float, float], tuple(s.anchor[i] + sum(mid[k] * axes[k][i] for k in range(3)) for i in range(3)))
+    size = cast(tuple[float, float, float], tuple(hi[i] - lo[i] for i in range(3)))
+    return mechanics.upright(mechanics.Shape(s.owner, s.role, s.part, centre, size, yaw, pitch=s.pitch))
+
+
+def _items(scene: Scene, table_holes: bool = True, use_vendor: bool = True, built: dict | None = None) -> list[_Item]:
+    def placed(s, yaw, local):
+        import build123d as bd
+
+        if getattr(s, "pitch", 0.0):  # turned out of the table plane: the part frame's x and z axes in the world
+            ex, _, ez = mechanics.frame(s)
+            return bd.Plane(origin=s.anchor, x_dir=ex, z_dir=ez).location * _piece(s, local)
+        return bd.Pos(*s.anchor) * bd.Rot(0, 0, math.degrees(yaw)) * (_piece(s, local) if hasattr(s, "piece") else local)
+
+    def box(s):
+        import build123d as bd
+
+        if s.role == "cage_rod":
+            return bd.Pos(*s.center) * bd.Cylinder(s.size[0] / 2, s.size[2])
+        if s.role == "cage_clamp":
+            plate = bd.Pos(*s.center) * bd.Box(*s.size)
+            for rod in mech["shapes"]:
+                if rod.owner == s.owner and rod.role == "cage_rod" and all(
+                        abs(rod.center[i] - s.center[i]) < s.size[i] / 2 for i in (0, 1)):
+                    plate -= bd.Pos(*rod.center[:2], s.center[2]) * bd.Cylinder(rod.size[0] / 2, s.size[2] + 2)
+            return plate
+
+        local = bd.Box(*s.size)
+        if s.bore_radius > 0:  # the opening along local x, at the anchor's height (as the tracer takes it)
+            ez = mechanics.frame(s)[2]
+            bz = sum((s.anchor[i] - s.center[i]) * ez[i] for i in range(3))
+            if s.bore_end is None:
+                local -= bd.Pos(0, 0, bz) * bd.Rot(0, 90, 0) * bd.Cylinder(s.bore_radius, s.size[0] + 2)
+            else:  # open on the -x side, up to local x = bore_end
+                x0 = -s.size[0] / 2 - 1
+                local -= bd.Pos((x0 + s.bore_end) / 2, 0, bz) * bd.Rot(0, 90, 0) * bd.Cylinder(s.bore_radius, s.bore_end - x0)
+        if s.pitch:  # a laser box turned with its source: local x and z in the world
+            ex, _, ez = mechanics.frame(s)
+            return bd.Plane(origin=s.center, x_dir=ex, z_dir=ez).location * local
+        return bd.Pos(*s.center) * bd.Rot(0, 0, math.degrees(s.yaw)) * local
+
+    mech = mechanics.build(scene) if built is None else built
+    items = []
+    for el in scene.elements:
+        if el.type == "monitor":  # a plane in the beam, not a thing on the table
+            continue
+        reach = 2 * _optic_reach(el)
+        bounds = mechanics.Shape(el.name, "optic", el.part, el.position, (reach, reach, reach), 0.0)
+        items.append(_Item(el.name, "optic", el.part, el.type, "model", bounds, lambda el=el: optic_solid(el)))
+    for s in mech["shapes"]:
+        if s.part is None:  # generic placeholder, such as a laser box: the shape is the body (turned with its source
+            # where it is pitched: the first pass takes the upright box around it)
+            items.append(_Item(s.owner, s.role, None, s.role, "model", mechanics.upright(s), lambda s=s: box(s), s.piece,
+                               s.number))
+            continue
+        if s.role in _ADJUSTABLE:  # a piece of an adjustable mount: its own box and bore
+            items.append(_Item(s.owner, s.role, s.part, s.role, "model", mechanics.upright(s), lambda s=s: box(s),
+                               s.piece, s.number))
+            continue
+        record = catalog.load_part(s.part)
+        if record["mechanical"].get("style") == "clamp":  # its arms open to the optic: each piece is its box
+            items.append(_Item(s.owner, s.role, s.part, s.role, "model", mechanics.upright(s), lambda s=s: box(s),
+                               s.piece, s.number))
+            continue
+        yaw = s.yaw if s.role not in ("post", "adapter") else 0.0
+        housing = record["kind"] not in catalog.OPTIC_KINDS or "axis_height" in record["mechanical"]  # hardware, or a camera body
+        source = "vendor" if use_vendor and housing and vendor.has_body(record) else "model"
+        # A model fits inside the shape mechanics laid out for it; a vendor body can stick out of it (knobs, screws).
+        bounds = _vendor_bounds(s, yaw) if source == "vendor" else mechanics.upright(s)
+        items.append(_Item(s.owner, s.role, s.part, s.role, source, bounds,
+                           lambda s=s, yaw=yaw, record=record, source=source: placed(s, yaw, part_body(record, source == "vendor")[0]),
+                           s.piece, s.number))
+    table = mech["table"]
+    if table:
+        import types
+
+        record = catalog.load_part(table["part"])
+        # without its holes: the simplified board, since a vendor body has them all
+        source = "vendor" if use_vendor and table_holes and vendor.has_body(record) else "model"
+        at = types.SimpleNamespace(anchor=(*table["corner"], table["top_z"]))
+        items.append(_Item("table", "table", table["part"], "table", source, None,
+                           lambda: placed(at, 0.0, part_body(record, source == "vendor", table_holes)[0])))
+    return items
+
+
+def build_bodies(scene: Scene, table_holes: bool = True, use_vendor: bool = True) -> list[Body]:
+    return [Body(i.owner, i.role, i.part, i.kind, i.make(), i.source, i.piece, i.number) for i in _items(scene, table_holes, use_vendor)]
+
+
+def _label(b: Body) -> str:
+    if b.role == "table":
+        assert b.part is not None  # the table is always a catalog part
+        return b.part
+    if b.role == "optic":
+        return f"{b.owner} {b.part}" if b.part else b.owner
+    piece = (f" {b.piece} plate" if b.piece in ("front", "back") else f" {b.piece}") if b.piece else ""
+    number = f" {b.number}" if b.number else ""  # one of several alike: every body its own name
+    return f"{b.owner} {mechanics._ROLE_WORDS[b.role]}{number}{piece}" + (f" {b.part}" if b.part else "")
+
+
+def _freeform(*solids) -> bool:
+    import build123d as bd
+
+    kinds = {bd.GeomType.BSPLINE, bd.GeomType.REVOLUTION, bd.GeomType.BEZIER}
+    return all(any(f.geom_type in kinds for f in s.faces()) for s in solids)
+
+
+def _boxes_meet(a, b) -> bool:
+    p, q = a.bounding_box(), b.bounding_box()
+    return all(lo_a < hi_b and lo_b < hi_a for lo_a, hi_a, lo_b, hi_b in zip(p.min, p.max, q.min, q.max))
+
+
+def _overlap(a, b) -> tuple[float, float]:
+    """Shared volume of two bodies and how deep it is: the smaller horizontal size of the shared
+    region. A vendor body can be several solids."""
+    total, lo, hi = 0.0, [math.inf, math.inf], [-math.inf, -math.inf]
+    for sa in a.solids():
+        for sb in b.solids():
+            common = sa.intersect(sb)
+            if not common and _freeform(sa, sb) and _boxes_meet(sa, sb):
+                # OpenCascade finds nothing where two spline faces nearly coincide (an asphere against its
+                # vendor body). Moved by 1 um they intersect cleanly; the volume changes by under area x 1 um.
+                import build123d as bd
+
+                common = sa.intersect(bd.Pos(0, 0, 0.001) * sb)
+            for shape in ([] if common is None else (list(common) if isinstance(common, (list, tuple)) else [common])):
+                volume = getattr(shape, "volume", 0.0)
+                if volume > 0:
+                    total += volume
+                    box = shape.bounding_box()
+                    lo = [min(lo[0], box.min.X), min(lo[1], box.min.Y)]
+                    hi = [max(hi[0], box.max.X), max(hi[1], box.max.Y)]
+    return total, (min(hi[0] - lo[0], hi[1] - lo[1]) if total > 0 else 0.0)
+
+
+def _who(i) -> dict:
+    """A body in a collision entry: its element, role and part, and its number where several are alike."""
+    return {"element": i.owner, "role": i.role, "part": i.part, **({"number": i.number} if i.number else {})}
+
+
+def _collision(a, b, solid_a, solid_b) -> dict | None:
+    volume, depth = _overlap(solid_a, solid_b)
+    if volume <= MIN_OVERLAP_MM3:
+        return None
+    return {"a": _who(a), "b": _who(b),
+            "overlap_mm3": round(volume, 1), "depth_mm": round(depth, 2),
+            "message": f"T{_describe(a)[1:]} and {_describe(b)} overlap by {volume:.0f} mm3, about {depth:.1f} mm deep."}
+
+
+def collisions(bodies: list[Body]) -> list[dict]:
+    """Overlap between every pair of built bodies that should not touch (see _checked). The table is left out."""
+    def extent(solid):
+        box = solid.bounding_box()
+        return tuple(box.min), tuple(box.max)
+
+    items = [(b, extent(b.solid)) for b in bodies if b.role != "table"]
+    found = []
+    for i, (a, box_a) in enumerate(items):
+        for b, box_b in items[i + 1:]:
+            if not _checked(a, b):
+                continue
+            if any(lo_a > hi_b or lo_b > hi_a for lo_a, hi_a, lo_b, hi_b in zip(*box_a, *box_b)):
+                continue
+            hit = _collision(a, b, a.solid, b.solid)
+            if hit:
+                found.append(hit)
+    return found
+
+
+def missing_vendor_bodies(scene: Scene, built: dict | None = None) -> list[str]:
+    """The hardware parts of a scene that the collision check would draw from a vendor body, but whose body is not
+    in the cache."""
+    out = set()
+    mech = mechanics.build(scene) if built is None else built
+    for s in mech["shapes"]:
+        if s.part is None or s.role in _ADJUSTABLE:  # an adjustable mount's pieces are their boxes
+            continue
+        record = catalog.load_part(s.part)
+        housing = record["kind"] not in catalog.OPTIC_KINDS or "axis_height" in record["mechanical"]
+        clamp = record["mechanical"].get("style") == "clamp"  # drawn as its boxes, which open to the optic
+        if housing and not clamp and not vendor.has_body(record) and not record["source"].get("synthetic"):  # a generated part's model is its body
+            out.add(s.part)
+    return sorted(out)
+
+
+def scene_collisions(scene: Scene, use_vendor: bool = True, items: list[_Item] | None = None, solids: dict | None = None,
+                     strict: bool = False, *, built: dict | None = None) -> dict:
+    """The collision check of the report, the viewer and the STEP export.
+
+    Bodies are compared as solids: vendor bodies where they are cached, models from the catalog dimensions
+    otherwise. With strict, a check asked to use vendor bodies refuses (CatalogError) rather than fall back to a
+    model for a part whose body is not cached, so its verdict does not depend on what this machine has fetched. Every pair is checked except parts of one element that are made to touch (_MATED), and every
+    body is checked against the breadboard, taken as a plain slab: what stands on it touches, what reaches
+    into it collides. A box around each body rules out most pairs first, so a layout with room between its
+    parts never loads the CAD kernel.
+    """
+    if built is None and (items is None or (use_vendor and strict)):
+        built = mechanics.build(scene)
+    if use_vendor and strict:
+        missing = missing_vendor_bodies(scene, built)
+        if missing:
+            raise catalog.CatalogError(
+                f"the collision check was asked to use vendor bodies, but these parts have none cached: "
+                f"{', '.join(missing)}. Run 'optomech fetch --scene <scene>' first, or check against the models "
+                "(the default with CAD installed)")
+    items = [i for i in (items if items is not None else _items(scene, False, use_vendor, built)) if i.bounds is not None]
+    solids = {} if solids is None else solids
+
+    def solid(i: _Item):
+        key = mechanics.instance(i)  # (element, role, plate), and the number of one of several alike
+        if key not in solids:
+            solids[key] = i.make()
+        return solids[key]
+
+    found = []
+    for n, a in enumerate(items):
+        for b in items[n + 1:]:
+            if _checked(a, b) and mechanics._collide(cast(mechanics.Shape, a.bounds), cast(mechanics.Shape, b.bounds)):  # items without bounds left out above
+                hit = _collision(a, b, solid(a), solid(b))
+                if hit:
+                    found.append(hit)
+    found += _table_collisions(scene, items, solid)
+    hardware = [i for i in items if i.role != "optic" and i.part]
+    return {"collisions": found,
+            "bodies": {"vendor": sum(i.source == "vendor" for i in hardware), "modelled": sum(i.source == "model" for i in hardware),
+                       "modelled_parts": sorted({i.part for i in hardware if i.source == "model"})}}
+
+
+def _table_collisions(scene: Scene, items: list[_Item], solid) -> list[dict]:
+    t = mechanics.table_geometry(scene)
+    slab = mechanics.table_slab({"table": t})
+    if slab is None or t is None:
+        return []
+    found = []
+    for i in items:
+        if not mechanics._collide(cast(mechanics.Shape, i.bounds), slab):  # items come with bounds
+            continue
+        import build123d as bd  # only reached when a box reaches below the table top
+
+        common = solid(i).intersect(bd.Pos(*slab.center) * bd.Box(*slab.size))
+        shapes = [] if common is None else (list(common) if isinstance(common, (list, tuple)) else [common])
+        volume = sum(getattr(c, "volume", 0.0) for c in shapes)
+        if volume <= MIN_OVERLAP_MM3:
+            continue
+        depth = t["top_z"] - min(c.bounding_box().min.Z for c in shapes if getattr(c, "volume", 0.0) > 0)
+        found.append({"a": _who(i),
+                      "b": {"element": "table", "role": "table", "part": t["part"]},
+                      "overlap_mm3": round(volume, 1), "depth_mm": round(depth, 2),
+                      "message": f"T{_describe(i)[1:]} reaches {depth:.1f} mm into the breadboard ({t['part']}), "
+                                 f"{volume:.0f} mm3. Raise it or lower what it stands on."})
+    return found
+
+
+def export_step(scene: Scene, path: str | Path, table_holes: bool = True, use_vendor: bool = True) -> dict:
+    """Write the whole setup as one STEP assembly with a named body per part."""
+    path = Path(path)
+    if path.suffix.lower() not in (".step", ".stp"):
+        raise SceneError(f"'output_path' must end in .step or .stp, got {str(path)!r}")
+    if path.is_symlink() or (path.is_file() and path.stat().st_nlink > 1):
+        raise SceneError(f"choose a separate STEP output file. {path} is a link")
+    import build123d as bd
+
+    items = _items(scene, table_holes, use_vendor)
+    bodies = [Body(i.owner, i.role, i.part, i.kind, i.make(), i.source, i.piece, i.number) for i in items]
+    children, rows = [], []
+    for b in bodies:
+        label = _label(b)
+        if b.source == "vendor":  # keep the vendor's own solids and colours, grouped under one name
+            child = bd.Compound(label=label, children=list(b.solid.solids()))
+        else:
+            child = b.solid
+            child.label = label
+            child.color = bd.Color(*_COLORS.get(b.kind, _HARDWARE_COLOR))
+        children.append(child)
+        rows.append({"name": label, "source": b.source, "volume_mm3": round(sum(s.volume for s in b.solid.solids()), 1)})
+    if not bd.export_step(bd.Compound(label=scene.name, children=children), str(path)):
+        raise RuntimeError(f"could not write the STEP file to {path}")
+    hits = scene_collisions(scene, use_vendor, items, {mechanics.instance(b): b.solid for b in bodies})["collisions"]
+    missing = sorted({b.part for b in bodies if b.source == "model" and b.role != "optic" and b.part})
+    return {
+        "step": str(path),
+        "bodies": rows,
+        "collisions": hits,
+        "diagnostics": [h["message"] for h in hits],
+        "modelled_hardware": missing,
+        "note": "Optics are built from the catalog prescription. Hardware uses the vendor STEP body when it is cached "
+                "(optomech fetch); parts listed under modelled_hardware fell back to a simplified model.",
+    }

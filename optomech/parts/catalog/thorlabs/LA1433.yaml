@@ -1,0 +1,47 @@
+part_number: LA1433
+vendor: Thorlabs
+description: N-BK7 plano-convex lens, 1 inch diameter, f = 149.5 mm, uncoated
+kind: lens
+optical:
+  r1: 77.3
+  r2: .inf
+  # vendor STEP body: 3.05 (the family page rounds to 3.1)
+  thickness: 3.05
+  material: N-BK7
+  # vendor: >90% of diameter
+  clear_aperture: 22.86
+  # vendor: 350 nm - 2.0 um (uncoated)
+  wavelength_range_nm: [350, 2000]
+  coating: "uncoated N-BK7"
+mechanical:
+  diameter: 25.4
+  edge_thickness: 2.0
+  step:
+    url: https://media.thorlabs.com/globalassets/items/l/la/la1/la1433/3254-e0w.step
+    origin: [0, 0, 0]
+    x: [1, 0, 0]
+    z: [0, 0, -1]
+    audit:
+      checked: 2026-12-08
+      status: agrees
+      sha256: 3e9d9cdfcffcd0e14f91b2314ddf5f5888d4c55f8ee1e434732c3001d26661a1
+      bytes: 19706
+      record: 837a2d2e984c3476
+      measured:
+        diameter: 25.4
+        thickness: 3.05
+        edge_thickness: 1.999
+        r1: 77.26
+        r2: .inf
+nominal:
+  wavelength_nm: 587.6
+  efl: 149.5
+  bfl: 147.5
+commercial:
+  checked: 2026-12-04
+  url: https://www.thorlabs.com/item/LA1433
+source:
+  checked: 2026-12-04
+  url: https://www.thorlabs.com/n-bk7-plano-convex-lenses-uncoated?pn=LA1433
+  note: Read from the Thorlabs family page table (radius, centre and edge thickness, focal lengths to 0.1 mm at
+    587.6 nm). The vendor STEP body agrees with the record (mechanical.step.audit). Centre thickness 3.05 is read from that body (the page rounds to 3.1).

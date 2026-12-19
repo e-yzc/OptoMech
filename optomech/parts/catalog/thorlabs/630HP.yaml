@@ -1,0 +1,25 @@
+part_number: 630HP
+vendor: Thorlabs
+description: Single mode optical fiber, 600 - 770 nm, 125 um cladding
+kind: fiber
+optical:
+  # vendor: operating wavelength band; the MFD is stated as 1/e^2 near field (fiber.py fits its model to it)
+  wavelength_range_nm: [600, 770]
+  cutoff_nm: 570
+  cutoff_tolerance_nm: 30
+  na: 0.13
+  core_diameter_um: 3.5
+  mode_field_diameter_um:
+    - {wavelength_nm: 630, value: 4.0, tolerance: 0.5}
+mechanical:
+  # a fibre has no solid in an assembly (it is a detector's mode): no step block (docs/catalog-schema.md)
+  cladding_diameter: 0.125
+  coating_diameter: 0.245
+commercial:
+  checked: 2026-12-08
+  url: https://www.thorlabs.com/item/630HP
+source:
+  checked: 2026-12-08
+  url: https://media.thorlabs.com/globalassets/items/6/63/630/630hp/ttn026659-s01.pdf
+  family_page: https://www.thorlabs.com/single-mode-fiber
+  note: "Spec sheet rev G. Band, cutoff, NA, cladding, coating and MFD read from the spec sheet and agree with the family page. Not checked field by field against a vendor drawing (a fibre has none)."

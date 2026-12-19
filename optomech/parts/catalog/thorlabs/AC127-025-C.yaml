@@ -1,0 +1,56 @@
+part_number: AC127-025-C
+vendor: Thorlabs
+description: Cemented achromatic doublet, 1/2 inch diameter, f = 25 mm, N-LAK22/N-SF6HT, AR coated 1050-1700 nm
+kind: lens
+optical:
+  wavelength_range_nm: [1050, 1700]
+  coating: "C: broadband AR 1050-1700 nm"
+  ar_reflectance: 0.005
+  radii: [12.0, -12.94, 151.71]
+  thicknesses: [4.7, 1.5]
+  materials: [N-LAK22, N-SF6HT]
+  clear_aperture: 11.43
+mechanical:
+  diameter: 12.7
+  edge_thickness: 4.6
+  step:
+    url: https://media.thorlabs.com/globalassets/items/a/ac/ac1/ac127-025-c/7440-e0w.step
+    origin: [0, 0, 0.0665]
+    x: [1, 0, 0]
+    z: [0, 0, -1]
+    audit:
+      checked: 2026-12-15
+      status: agrees
+      sha256: 0813170210fc076decdbafe8e140dab4ffc9e27b4e5f95b2be0e7d6ebbb5cf48
+      bytes: 278873
+      record: f271af92f743a4b8
+      measured:
+        diameter: 12.7
+        radii:
+        - 12.0
+        - -12.94
+        - 151.71
+        thicknesses:
+        - 4.7
+        - 1.5
+        edge_thickness: 4.596
+nominal:
+  wavelength_nm: 1330
+  efl: 25
+  bfl: 20.3
+commercial:
+  checked: 2026-12-15
+  url: https://www.thorlabs.com/item/AC127-025-C
+source:
+  checked: 2026-12-15
+  url: https://www.thorlabs.com/unmounted-achromatic-doublets-ar-coated-1050---1700-nm?pn=AC127-025-C
+  note: 'Radii (R1, R2, R3), centre thicknesses (tc1, tc2) and glasses from the vendor''s Zemax catalog entry for the
+    part ("Thorlabs Complete Zemax Catalog", file THORLABS_MAY_2026.ZMF, from
+    https://www.thorlabs.com/en/software-pages/zemax/; read with lens-import, checked with lens-audit); the family
+    page''s item table prints the radii rounded to 0.1 mm. Edge thickness (te, nominal), focal length (f) and back
+    focal length (fb, from R3 with the collimated beam entering at R1) from that table, which prints the focal lengths
+    to 0.1 mm. Design wavelengths 1016, 1330 and 1550 nm (General Specifications); nominal values at 1330 nm, the
+    middle one and the Zemax entry''s primary wavelength. The family table names the glasses N-LAK22/N-SF6; the Zemax
+    entry has N-LAK22/N-SF6HT, which the record follows, as AC254-050-A does. Coating 1050-1700 nm, Ravg < 0.5% per
+    surface at 0 deg (ar_reflectance 0.005, the bound, as the AC254 records); clear aperture > 90% of the diameter
+    (0.9 x 12.7 mm). The cemented face is a bare step between the glasses (no cement layer, docs/known-limits.md).'

@@ -1,0 +1,32 @@
+part_number: MB3045/M
+vendor: Thorlabs
+description: Aluminium breadboard, 300 mm x 450 mm x 12.7 mm, M6 taps
+kind: breadboard
+mechanical:
+  size: [450, 300]
+  thickness: 12.7
+  pitch: 25.0
+  hole_inset: 12.5
+  step:
+    url: https://media.thorlabs.com/globalassets/items/m/mb/mb3/mb3045_m/6280-e0w.step
+    origin: [-225, 12.7, 150]
+    x: [1, 0, 0]
+    z: [0, 1, 0]
+    audit:
+      checked: 2026-12-08
+      status: agrees
+      sha256: 3d182351aa59364f07c7466cb17585ca1a357dfe515a17642f8c3a1c44f960af
+      bytes: 4070526
+      record: 61673344c2937b1d
+      measured:
+        size:
+        - 450.0
+        - 300.0
+        thickness: 12.7
+commercial:
+  checked: 2026-12-04
+  url: https://www.thorlabs.com/item/MB3045_M
+source:
+  checked: 2026-11-20
+  url: https://www.thorlabs.com/solid-aluminum-optical-breadboards?pn=MB3045/M
+  note: Size from the product title; thickness, M6 holes on 25 mm centres and 12.5 mm edge inset from the family page.

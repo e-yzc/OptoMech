@@ -1,0 +1,37 @@
+{
+ "k": 9,
+ "say": "The KM100 holding the plate stops all the returning light: the transmitted beam must cross the mount at 45 degrees. I check the KM100's opening and depth to see whether any 45-degree pass through it can work.",
+ "tool": "get_part",
+ "args": {
+  "part_number": "KM100"
+ },
+ "ok": true,
+ "result": {
+  "part_number": "KM100",
+  "vendor": "Thorlabs",
+  "kind": "mount",
+  "description": "Kinematic mirror mount for 1 inch optics",
+  "specs": {
+   "optic_diameter": 25.4,
+   "axis_height": 25.4,
+   "width": 49.9,
+   "thickness": 21.1,
+   "seat_depth": 7.0,
+   "max_optic_thickness": 7,
+   "post_offset": 16.0,
+   "adjust_range_deg": 4.0,
+   "front_plate_thickness": 8.4,
+   "clear_aperture": 24.0
+  },
+  "body_audit": "agrees (2026-12-08)",
+  "orderable": true,
+  "source": {
+   "checked": "2026-11-20",
+   "url": "https://media.thorlabs.com/globalassets/items/k/km/km1/km100/6628-e0w.pdf",
+   "note": "Read from drawing 6628-E0W rev C. Adjustment range from https://www.thorlabs.com/kinematic-mirror-mounts-with-two-adjusters?pn=KM100. Front-loaded, so a 6 mm mirror's face is 1 mm behind the mount face and 15 mm ahead of the post axis (derived from seat_depth and post_offset). The optic sits 25.4 mm from one side of the 49.9 mm outline; the engine centres the body on it. Knobs (17.3 mm behind the back plate) are not modelled."
+  },
+  "vendor_body_cached": true
+ },
+ "scene_yaml": null,
+ "at": "2026-12-09T19:56:08+00:00"
+}

@@ -1,0 +1,452 @@
+"""Command line entry point. Output is JSON on stdout; errors are JSON with exit code 2."""
+
+from __future__ import annotations
+
+import argparse
+import json
+import sys
+from pathlib import Path
+
+from .analysis.report import summarize
+from .engine.trace import ghost_orders, trace
+from .parts import catalog
+from .scene import CAD_MISSING, CAD_MODULES, Scene, SceneError, check_rays, load_scene, set_rays
+
+_VENDOR_BODIES = ("check collisions against vendor STEP bodies (requires CAD and all bodies cached). "
+                  "Otherwise use catalog solids with CAD, approximate boxes and cylinders without it")
+_DEVICE = ("auto or cpu: the compiled kernels, float64, the one engine. The GPU engines are frozen: gpu, mps or cuda "
+           "trace on the cpu all the same, and the report's diagnostics say so")
+
+
+_ALLOW_LARGE = ("trace even where the rays would take more memory than a trace takes without asking (about 4 GB, "
+                "estimated from the ray counts); without it such a scene is refused and nothing is traced")
+
+
+def _load_scene(path: str, rays: int | None, allow_large: bool = False) -> Scene:
+    scene = load_scene(path)
+    if rays is not None:
+        set_rays(scene, rays)
+    check_rays(scene, allow_large)
+    return scene
+
+
+def _cmd_sequential(args) -> dict:
+    import yaml
+
+    from .scene import load_prescription
+    from .sequential.bench import to_bench
+    from .sequential.design import prescription_data, run_design
+
+    spec = load_prescription(args.scene)
+    if args.export_only and not args.bench:
+        raise SceneError("--export-only needs --bench OUTPUT.yaml")
+    paths = [Path(p) for p in (args.optimize, args.bench, args.png) if p]
+    if len({p.resolve() for p in paths}) != len(paths):
+        raise SceneError("choose distinct paths for the prescription, bench and image")
+    for path in paths:
+        if path.exists():
+            raise SceneError(f"'{path}' already exists, choose a new writable path")
+
+    spec, report = run_design(spec, optimize=bool(args.optimize), imaging=bool(args.imaging or args.png),
+                              export_only=args.export_only)
+    outputs = {}
+    if args.optimize:
+        outputs["prescription"] = (args.optimize, yaml.safe_dump(prescription_data(spec), sort_keys=False).encode())
+    if args.bench:
+        outputs["bench"] = (args.bench, yaml.safe_dump(to_bench(spec), sort_keys=False).encode())
+    if args.png:
+        from .view.sequential import image_png
+
+        outputs["png"] = (args.png, image_png(report))
+    for key, (target, contents) in outputs.items():
+        try:
+            with Path(target).open("xb") as stream:
+                stream.write(contents)
+        except OSError as exc:
+            raise SceneError(f"cannot create '{target}', choose a new writable path: {exc}") from None
+        report[key] = target
+    return report
+
+
+def _cmd_trace(args) -> dict:
+    from .view.render import png_target, render_irradiance, render_png
+
+    scene = _load_scene(args.scene, args.rays, args.allow_large)
+    png = png_target(args.png, args.scene, args.irradiance[1] if args.irradiance else None) if args.png else None
+    if args.max_bounces < 0:
+        raise SceneError(f"--max-bounces must be 0 or more (the surfaces a ray may meet after its launch), not "
+                         f"{args.max_bounces}")
+    ghosts = ghost_orders(scene) if args.ghosts is None else args.ghosts
+    # Every ray's segments only for the drawing; the report reads a few of them (trace's record_segments="report").
+    result = trace(scene, device=args.device, dtype=args.dtype, max_bounces=args.max_bounces, block=not args.no_blocking,
+                   ghost_order=ghosts, min_child_power=args.min_child_power,
+                   record_segments=True if args.png else "report")
+    report = summarize(scene, result, use_vendor=args.vendor_bodies)
+    if args.irradiance:
+        from .analysis.irradiance import sensor_irradiance
+
+        detector, path = args.irradiance
+        image = sensor_irradiance(scene, result, detector)
+        report["detectors"][detector]["irradiance"] = {
+            **image.summary(), "png": str(render_irradiance(image, path))}
+    if png:
+        report["png"] = str(render_png(scene, result, png))
+    return report
+
+
+def _cmd_fiber_scan(args) -> dict:
+    from .analysis.axisymmetric import fiber_scan
+
+    return fiber_scan(_load_scene(args.scene, args.rays, args.allow_large), args.detector, args.source, args.offsets_mm)
+
+
+def _cmd_diffraction(args) -> dict:
+    from .view.irradiance import diffraction_image
+
+    return diffraction_image(_load_scene(args.scene, None, args.allow_large), args.detector, source=args.source, width_mm=args.width_mm,
+                             focal_length_mm=args.focal_length_mm, distance_mm=args.distance_mm,
+                             samples=args.samples, padding=args.padding,
+                             diameter_mm=args.diameter_mm, slit_mm=args.slit_mm, radius_mm=args.radius_mm,
+                             png_path=args.png, mfd_um=args.mfd_um)
+
+
+def _cmd_irradiance(args) -> dict:
+    from .view.irradiance import detector_image
+
+    return detector_image(_load_scene(args.scene, args.rays, args.allow_large), args.detector, bins=args.bins, pixel_roi=args.pixel_roi,
+                          size_mm=args.size_mm, center_mm=args.center_mm, source=args.source,
+                          wavelength_nm=args.wavelength_nm, direction=args.direction, png_path=args.png,
+                          blocking=not args.no_blocking)
+
+
+def _cmd_beam(args) -> dict:
+    from .view.render import beam_hits, beam_report, png_target, render_beam
+
+    scene = _load_scene(args.scene, args.rays, args.allow_large).with_direction(args.detector, args.direction)
+    png = png_target(args.png, args.scene) if args.png else None
+    result = trace(scene, device=args.device, block=not args.no_blocking, wave=True)
+    hits = beam_hits(scene, result, args.detector, args.source)
+    out = beam_report(hits, result, args.detector, args.source)
+    if png:
+        out["png"] = str(render_beam(scene, hits, args.detector, png, report=out))
+    return out
+
+
+def _cmd_optimize(args) -> dict:
+    from .optimize.solver import optimize
+    from .scene.output import scene_output
+    from .view.render import png_target
+
+    try:
+        text = Path(args.scene).read_text(encoding="utf-8")
+    except FileNotFoundError:
+        raise SceneError(f"scene file not found: {args.scene}") from None
+    except (OSError, UnicodeDecodeError) as e:
+        raise SceneError(f"cannot read the scene file {args.scene}: {e}") from None
+    png = png_target(args.png, args.scene, args.output) if args.png else None
+    output = Path(args.output) if args.output is not None else None
+    with scene_output(output, kind="solved scene", png=png) as (staged, image):
+        result, solved = optimize(text, max_iterations=args.max_iterations, png=str(image) if image else None,
+                                  use_vendor=args.vendor_bodies, allow_large=args.allow_large)
+        if staged is not None:
+            staged.write_text(solved, encoding="utf-8")
+            result["solved_scene"] = args.output
+    if png:
+        result["png"] = str(png)
+    return result
+
+
+def _cmd_view(args) -> None:
+    from .view.server import serve
+
+    if args.session:
+        from .view.recording import RecordingError, Session
+
+        if args.scene:
+            raise SceneError("give a scene file or --session DIR")
+        try:
+            Session(args.session)  # fail early with a clear message if the folder holds no session
+        except RecordingError as e:
+            raise SceneError(str(e)) from None
+    elif not args.scene:
+        raise SceneError("give a scene file to view or --session DIR")
+    else:
+        _load_scene(args.scene, args.rays, args.allow_large)  # fail early with a clear message if the file is broken
+    serve(args.scene, port=args.port, rays=args.rays, device=args.device, session=args.session,
+          allow_large=args.allow_large)
+
+
+def _cmd_bom(args) -> dict:
+    from .mechanics import parts_list
+
+    return parts_list(load_scene(args.scene))
+
+
+def _cmd_step(args) -> dict:
+    from .mechanics.cad import export_step
+
+    return export_step(load_scene(args.scene), args.output, table_holes=not args.no_holes, use_vendor=not args.no_vendor)
+
+
+def _cmd_fetch(args) -> dict:
+    from .parts.vendor import cache_dir, fetch
+
+    parts = list(args.parts)
+    if args.scene:
+        from .mechanics import parts_list
+
+        parts += [item["part_number"] for item in parts_list(load_scene(args.scene))["items"]]
+    if not parts:
+        raise SceneError("name the parts to fetch, or pass --scene FILE to fetch the parts that scene uses")
+    local = None
+    if args.from_file:
+        if len(parts) != 1 or args.scene:
+            raise SceneError("--from takes the STEP file of one part: optomech fetch PART --from FILE")
+        local, parts = {parts[0]: args.from_file}, []
+    files = fetch(parts, force=args.force, delay_s=args.delay, local=local,
+                  progress=lambda m: print(m, file=sys.stderr, flush=True))
+    return {"cache": str(cache_dir()), "files": files}
+
+
+def _cmd_audit(args) -> dict:
+    from .parts.audit import audit
+
+    return audit(args.parts or None, record=args.record)
+
+
+def _cmd_lens_audit(args) -> dict:
+    from .parts.lensfile import lens_audit
+
+    return lens_audit(args.part, args.file, element=args.element)
+
+
+def _cmd_lens_import(args) -> dict:
+    from .parts.lensfile import import_lens
+
+    return import_lens(args.file, output=args.output, part_number=args.part_number, vendor=args.vendor,
+                       element=args.element, reverse=args.reverse, force=args.force)
+
+
+def _cmd_catalog(args) -> None:
+    from .parts.audit import serve
+
+    serve(port=args.port)
+
+
+def _cmd_mcp(args) -> None:
+    from .mcp_server import run
+
+    run()
+
+
+def _cmd_generic(args) -> dict:
+    from .parts import generic
+
+    if args.write:
+        return generic.write()
+    stale = generic.stale()
+    if stale:
+        raise catalog.CatalogError(f"{len(stale)} records in catalog/generic are not what the generator gives "
+                                   f"({', '.join(stale[:8])}{', ...' if len(stale) > 8 else ''}); "
+                                   "run: optomech generic --write")
+    return {"directory": str(generic.DIRECTORY), "seed": generic.SEED, "parts": len(generic.records()), "stale": []}
+
+
+def _cmd_parts(args) -> dict:
+    from .parts.audit import checks
+
+    names = catalog.vendors()
+    if args.vendor is not None and args.vendor.lower() not in {v.lower() for v in names}:
+        raise catalog.CatalogError(f"unknown vendor '{args.vendor}'. Vendors in the catalog: {', '.join(names)}")
+    return {
+        "parts": [
+            {
+                "part_number": p["part_number"],
+                "vendor": p["vendor"],
+                "kind": p["kind"],
+                "description": p["description"],
+                **checks(p),
+                "orderable": not p["source"].get("synthetic", False),
+            }
+            for p in catalog.list_parts(vendor=args.vendor)
+        ]
+    }
+
+
+def main(argv: list[str] | None = None) -> int:
+    parser = argparse.ArgumentParser(prog="optomech", description="Optical bench layout and ray tracing.")
+    sub = parser.add_subparsers(dest="command", required=True)
+
+    def command(name, handler, *, help):
+        options = sub.add_parser(name, help=help)
+        options.set_defaults(func=handler)
+        return options
+
+    seq = command("sequential", _cmd_sequential, help="analyze an ordered prescription or export a native bench")
+    seq.add_argument("scene")
+    seq.add_argument("--optimize", metavar="SOLVED.yaml", help="minimize RMS spot and save the solved prescription")
+    seq.add_argument("--imaging", action="store_true", help="include radial PSF and incoherent MTF in the report")
+    seq.add_argument("--png", help="write a PSF and MTF plot (includes --imaging)")
+    seq.add_argument("--bench", metavar="OUTPUT.yaml", help="write a new native bench scene")
+    seq.add_argument("--export-only", action="store_true", help="export with --bench without loading Optiland")
+
+    t = command("trace", _cmd_trace, help="trace a scene file and print a JSON report")
+    t.add_argument("scene")
+    t.add_argument("--device", default="auto", help=_DEVICE)
+    t.add_argument("--dtype", choices=["float32", "float64"], default=None,
+                   help="float64 is the one float type; float32 traces in float64 and the diagnostics say so")
+    t.add_argument("--rays", type=int, default=None, help="override the ray count of every source")
+    t.add_argument("--max-bounces", type=int, default=64)
+    t.add_argument("--allow-large", action="store_true", help=_ALLOW_LARGE)
+    t.add_argument("--png", default=None, help="also write a top/side view image to this path")
+    t.add_argument("--irradiance", nargs=2, metavar=("DETECTOR", "PNG"),
+                   help="write a geometric irradiance image at a detector with pixel_um")
+    t.add_argument("--no-blocking", action="store_true", help="let rays pass through mounts, posts and other hardware")
+    t.add_argument("--vendor-bodies", action="store_true", help=_VENDOR_BODIES)
+    t.add_argument("--ghosts", type=int, default=None,
+                   help="Fresnel reflections a ghost ray may take and be traced (0: none); default: the scene's "
+                        "fresnel.ghost_order, else 2")
+    t.add_argument("--min-child-power", type=float, default=None,
+                   help="a split's reflected light, a ghost or a second diffraction order is traced only where it "
+                        "carries more than this share of its parent ray's power; default: the scene's "
+                        "children.min_power, else 0 (only rays of no power are dropped)")
+
+    scan = command("fiber-scan", _cmd_fiber_scan, help="experimental axial overlap scan of a centred round lens")
+    scan.add_argument("scene")
+    scan.add_argument("detector")
+    scan.add_argument("--source", required=True)
+    scan.add_argument("--rays", type=int)
+    scan.add_argument("--allow-large", action="store_true", help=_ALLOW_LARGE)
+    scan.add_argument("--offsets-mm", type=float, nargs="+", default=[0.], help="axial fibre displacements")
+
+    dif = command("diffraction", _cmd_diffraction, help="propagate a forward scalar pupil to a virtual HCIPy observation plane")
+    dif.add_argument("scene")
+    dif.add_argument("detector", help="a wide monitor or detector before the aperture")
+    dif.add_argument("--source", required=True)
+    dif.add_argument("--width-mm", required=True, type=float, help="side of the square sampled pupil")
+    plane = dif.add_mutually_exclusive_group(required=True)
+    plane.add_argument("--focal-length-mm", type=float, help="virtual Fourier lens")
+    plane.add_argument("--distance-mm", type=float, help="forward Fresnel propagation through air")
+    dif.add_argument("--samples", type=int, default=128)
+    dif.add_argument("--padding", type=int, default=4)
+    dif.add_argument("--diameter-mm", type=float, help="diameter of a circular stop")
+    dif.add_argument("--slit-mm", nargs=2, type=float, metavar=("WIDTH", "HEIGHT"))
+    dif.add_argument("--radius-mm", type=float, help="radius for encircled energy in the observation plane")
+    dif.add_argument("--mfd-um", type=float, help="project onto a centred Gaussian fibre mode of this diameter in um")
+    dif.add_argument("--png", help="also draw the propagated irradiance in a new PNG")
+    dif.add_argument("--allow-large", action="store_true", help=_ALLOW_LARGE)
+
+    image = command("irradiance", _cmd_irradiance, help="bin geometric ray power per square mm on a detector or monitor")
+    image.add_argument("scene")
+    image.add_argument("detector")
+    image.add_argument("--bins", nargs=2, type=int, metavar=("NX", "NY"), help="default: 64 by 64")
+    image.add_argument("--pixel-roi", nargs=4, type=int, metavar=("LEFT", "BOTTOM", "NX", "NY"),
+                       help="use a rectangular camera's native pixels, starting at zero in the lower left")
+    image.add_argument("--size-mm", nargs=2, type=float, metavar=("WIDTH", "HEIGHT"), help="default: full aperture")
+    image.add_argument("--center-mm", nargs=2, type=float, metavar=("X", "Y"))
+    image.add_argument("--source")
+    image.add_argument("--wavelength-nm", type=float)
+    image.add_argument("--direction", choices=("both", "forward", "backward"), default="both")
+    image.add_argument("--rays", type=int, help="override the ray count of every source")
+    image.add_argument("--allow-large", action="store_true", help=_ALLOW_LARGE)
+    image.add_argument("--no-blocking", action="store_true", help="let rays pass through hardware")
+    image.add_argument("--png", help="also draw the detector map in a new PNG file")
+
+    w = command("beam", _cmd_beam, help="the traced field at one detector: beam size, waist, M^2, fibre coupling, and an image")
+    w.add_argument("scene")
+    w.add_argument("detector", help="name of the detector or monitor")
+    w.add_argument("--direction", choices=("forward", "backward", "both"), default="both",
+                   help="select one recorded crossing direction on a monitor before tracing the field")
+    w.add_argument("--source", default=None, help="only this source's light (needed when several reach the detector)")
+    w.add_argument("--png", default=None, help="also write the intensity, the beam through its waist and its profiles here")
+    w.add_argument("--device", default="auto", help=_DEVICE)
+    w.add_argument("--rays", type=int, default=None, help="override the ray count of every source")
+    w.add_argument("--allow-large", action="store_true", help=_ALLOW_LARGE)
+    w.add_argument("--no-blocking", action="store_true", help="let rays pass through mounts, posts and other hardware")
+
+    o = command("optimize", _cmd_optimize, help="solve the scene's optimize block: move what it allows until its targets are met")
+    o.add_argument("scene")
+    o.add_argument("-o", "--output", default=None, help="write the solved scene here (the input with only the varied numbers changed)")
+    o.add_argument("--png", default=None, help="also write a before/after image of the target detectors to this path")
+    o.add_argument("--max-iterations", type=int, default=40)
+    o.add_argument("--vendor-bodies", action="store_true", help=_VENDOR_BODIES)
+    o.add_argument("--allow-large", action="store_true", help=_ALLOW_LARGE)
+
+    v = command("view", _cmd_view, help="open a live 3D inspector that redraws when the scene file changes; notes go to "
+                                    "SCENE.notes.yaml beside it")
+    v.add_argument("scene", nargs="?", default=None)
+    v.add_argument("--session", default=None, metavar="DIR",
+                   help="replay an agent session recorded by optomech.view.recording, call by call")
+    v.add_argument("--port", type=int, default=8765)
+    v.add_argument("--device", default="auto", help=_DEVICE)
+    v.add_argument("--rays", type=int, default=None, help="override the ray count of every source")
+    v.add_argument("--allow-large", action="store_true", help=_ALLOW_LARGE)
+
+    b = command("bom", _cmd_bom, help="print the parts list for a scene")
+    b.add_argument("scene")
+
+    s = command("step", _cmd_step, help="write a STEP assembly and check the solid bodies for collisions")
+    s.add_argument("scene")
+    s.add_argument("-o", "--output", required=True, help="path of the .step file to write")
+    s.add_argument("--no-holes", action="store_true", help="leave the tapped holes out of the breadboard body")
+    s.add_argument("--no-vendor", action="store_true", help="use the simplified models even when vendor STEP bodies are cached")
+
+    f = command("fetch", _cmd_fetch, help="download the vendor STEP files of named parts into the local cache, slowly")
+    f.add_argument("parts", nargs="*", help="part numbers")
+    f.add_argument("--scene", default=None, help="also fetch every part this scene file uses")
+    f.add_argument("--delay", type=float, default=30.0, help="seconds to wait between downloads (default 30)")
+    f.add_argument("--force", action="store_true", help="download again even if cached")
+    f.add_argument("--from", dest="from_file", default=None, metavar="FILE",
+                   help="take this part's STEP file from a path on this machine (saved by hand from the vendor's page) "
+                        "instead of downloading it")
+
+    a = command("audit", _cmd_audit, help="compare catalog records with their vendor STEP bodies")
+    a.add_argument("parts", nargs="*", help="part numbers (default: all)")
+    a.add_argument("--record", action="store_true",
+                   help="store each named part's outcome in its record (date, verdict, measured values, file hash), "
+                        "so the record stays checked where the vendor file is not available")
+
+    la = command("lens-audit", _cmd_lens_audit, help="compare a catalog lens record with the vendor's Zemax (.zmx, .zar) or CODE V (.seq) file")
+    la.add_argument("part", help="part number of a catalog lens")
+    la.add_argument("file", help="path of the lens file on this machine")
+    la.add_argument("--element", type=int, default=None, help="which glass element of the file (1, 2, ...) when it holds several")
+
+    li = command("lens-import", _cmd_lens_import, help="turn a Zemax or CODE V lens file into a draft catalog record")
+    li.add_argument("file", help="path of the lens file on this machine")
+    li.add_argument("-o", "--output", default=None, help="write the record here (.yaml); without it the YAML is in the JSON output")
+    li.add_argument("--part-number", default=None, help="default: the first word of the file's lens name, else the file name")
+    li.add_argument("--vendor", default=None)
+    li.add_argument("--element", type=int, default=None, help="which glass element of the file (1, 2, ...) when it holds several")
+    li.add_argument("--reverse", action="store_true", help="turn the lens around: the file's last face becomes r1")
+    li.add_argument("--force", action="store_true", help="replace the output file if it exists")
+
+    c = command("catalog", _cmd_catalog, help="open the catalog audit page: vendor body, engine model and part frame per part")
+    c.add_argument("--port", type=int, default=8766)
+
+    command("mcp", _cmd_mcp, help="serve the engine to an agent as an MCP server, over stdin and stdout")
+
+    p = command("parts", _cmd_parts, help="list catalog parts")
+    p.add_argument("--vendor", default=None, help="only this vendor's parts: Thorlabs (real), Generic (generated, not sold)")
+
+    g = command("generic", _cmd_generic, help="the generated vendor (catalog/generic): name the records that differ from "
+                                       "what the generator gives, or rewrite them")
+    g.add_argument("--write", action="store_true", help="replace the records by the generator's output")
+
+    args = parser.parse_args(argv)
+    try:
+        out = args.func(args)
+    except (SceneError, catalog.CatalogError, RuntimeError) as e:
+        print(json.dumps({"error": str(e)}, indent=2))
+        return 2
+    except ModuleNotFoundError as e:
+        if e.name not in CAD_MODULES:
+            raise
+        print(json.dumps({"error": CAD_MISSING}, indent=2))
+        return 2
+    if out is not None:
+        print(json.dumps(out, indent=2))
+    return 0
+
+
+if __name__ == "__main__":
+    sys.exit(main())

@@ -1,0 +1,189 @@
+{
+ "k": 18,
+ "say": "The asphere makes a clean 4.08 um waist (M^2 0.98), but 0.12 mm before the fibre, so coupling reads 11%. Rather than nudging by hand, I let the optimizer slide L2 to keep the expanded beam collimated at the monitor and move the fibre face in x, y, z to maximise coupling. (The coating note on L3 is real: 633 nm is 17 nm below its AR band, so it is traced as bare glass, about 8% loss.)",
+ "tool": "optimize_scene",
+ "args": {
+  "scene_path": "coupler.yaml",
+  "output_path": "coupler_solved.yaml"
+ },
+ "ok": true,
+ "result": {
+  "scene": "HeNe to 630HP fibre coupler",
+  "converged": true,
+  "status": "converged",
+  "all_targets_met": true,
+  "iterations": 4,
+  "traces": 25,
+  "rays_traced": 260000,
+  "merit": {
+   "start": 14.952491,
+   "end": 0.448859,
+   "history": [
+    14.952491,
+    10.963965,
+    0.805255,
+    0.450958,
+    0.448859
+   ],
+   "meaning": "root sum of squares of the target errors, each in units of its tolerance (a coupling or a visibility wanted at 1 adds ln(measure) / ln(1 - tolerance) to the sum of squares, a dark port its power / tolerance)"
+  },
+  "variables": [
+   {
+    "of": [
+     "L2"
+    ],
+    "vary": "along_axis",
+    "unit": "mm",
+    "change": 0.098553,
+    "allowed": [
+     -5.0,
+     5.0
+    ],
+    "at_limit": false
+   },
+   {
+    "of": [
+     "fiber_in"
+    ],
+    "vary": "x",
+    "unit": "mm",
+    "change": -0.123917,
+    "allowed": [
+     -2.0,
+     2.0
+    ],
+    "at_limit": false,
+    "start": 134.3,
+    "value": 134.176083
+   },
+   {
+    "of": [
+     "fiber_in"
+    ],
+    "vary": "y",
+    "unit": "mm",
+    "change": 0.0,
+    "allowed": [
+     -0.2,
+     0.2
+    ],
+    "at_limit": false,
+    "start": 0,
+    "value": -0.0
+   },
+   {
+    "of": [
+     "fiber_in"
+    ],
+    "vary": "z",
+    "unit": "mm",
+    "change": 0.0,
+    "allowed": [
+     -0.2,
+     0.2
+    ],
+    "at_limit": false,
+    "start": 90,
+    "value": 90.0
+   }
+  ],
+  "targets": [
+   {
+    "at": "collimation",
+    "measure": "wavefront_rms_waves",
+    "target": 0.0,
+    "tolerance": 0.01,
+    "start": 0.009877751,
+    "value": 0.002298233,
+    "met": true,
+    "reference": "plane"
+   },
+   {
+    "at": "fiber_in",
+    "measure": "coupling",
+    "target": 1.0,
+    "tolerance": 0.01,
+    "start": 0.106755126,
+    "value": 0.998507078,
+    "met": true
+   }
+  ],
+  "sensitivity": {
+   "meaning": "for each variable at the solution, with the others held: 'slopes_per_unit' is the change of each measure per mm or degree (spreads at a zero target have none: they grow both ways), 'holds_targets' is how far it may move [down, up] before a target leaves its tolerance, and 'limited_by' names that target. null where a target is not met at all; a linear estimate.",
+   "variables": [
+    {
+     "of": [
+      "L2"
+     ],
+     "vary": "along_axis",
+     "unit": "mm",
+     "slopes_per_unit": {},
+     "holds_targets": [
+      -0.0997774068,
+      0.0991364357
+     ],
+     "limited_by": [
+      "wavefront_rms_waves at 'collimation'",
+      "wavefront_rms_waves at 'collimation'"
+     ]
+    },
+    {
+     "of": [
+      "fiber_in"
+     ],
+     "vary": "x",
+     "unit": "mm",
+     "slopes_per_unit": {},
+     "holds_targets": [
+      -0.0039222917,
+      0.00394814226
+     ],
+     "limited_by": [
+      "coupling at 'fiber_in'",
+      "coupling at 'fiber_in'"
+     ]
+    },
+    {
+     "of": [
+      "fiber_in"
+     ],
+     "vary": "y",
+     "unit": "mm",
+     "slopes_per_unit": {},
+     "holds_targets": [
+      -0.000192243616,
+      0.0001922317
+     ],
+     "limited_by": [
+      "coupling at 'fiber_in'",
+      "coupling at 'fiber_in'"
+     ]
+    },
+    {
+     "of": [
+      "fiber_in"
+     ],
+     "vary": "z",
+     "unit": "mm",
+     "slopes_per_unit": {},
+     "holds_targets": [
+      -0.000192241481,
+      0.000192222219
+     ],
+     "limited_by": [
+      "coupling at 'fiber_in'",
+      "coupling at 'fiber_in'"
+     ]
+    }
+   ]
+  },
+  "diagnostics": [],
+  "scene_diagnostics": [
+   "'L3' (AL1225-B, B: broadband AR 650-1050 nm) is specified for 650-1050 nm, but source 'HeNe' is at 633 nm. Use a part whose coating covers it."
+  ],
+  "saved": "coupler_solved.yaml",
+  "scene_yaml": "name: HeNe to 630HP fibre coupler\ntable:\n  part: MB3045/M\n  corner: [-225, -150]\nmount_defaults:\n  post: TR50/M\n  post_holder: PH50/M\n  base: BA1S/M\nsources:\n  - name: HeNe\n    type: gaussian\n    waist_diameter: 0.8\n    position: [-215, -110, 90]\n    yaw_deg: 0\n    wavelength_nm: 633\n    rays: 2000\nelements:\n  - name: M1\n    part: BB1-E02\n    position: [-170, -110, 90]\n    yaw_deg: 135\n    mount: {optic_mount: KM100, post: TR30/M}\n  - name: M2\n    part: BB1-E02\n    position: [-170, 0, 90]\n    yaw_deg: -45\n    mount: {optic_mount: KM100, post: TR30/M}\n  - name: L1\n    part: LA1951-A\n    position: [-100, 0, 90]\n    yaw_deg: 0\n    mount: {optic_mount: LMR1/M}\n  - name: L2\n    part: LA1433-A\n    position: [73.098553, 0, 90]\n    yaw_deg: 0\n    flip: true\n    mount: {optic_mount: LMR1/M}\n  - name: collimation\n    type: monitor\n    diameter: 25\n    position: [90, 0, 90]\n    yaw_deg: 0\n  - name: L3\n    part: AL1225-B\n    position: [110, 0, 90]\n    yaw_deg: 0\n    mount: {optic_mount: LMR05/M}\n  - name: fiber_in\n    type: detector\n    fiber: 630HP\n    diameter: 2.5\n    position: [134.176083, 0, 90]\n    yaw_deg: 0\noptimize:\n  variables:\n    - {of: L2, vary: along_axis, range: 5}\n    - {of: fiber_in, vary: x, range: 2}\n    - {of: fiber_in, vary: y, range: 0.2}\n    - {of: fiber_in, vary: z, range: 0.2}\n  targets:\n    - {at: collimation, measure: wavefront_rms_waves, reference: plane}\n    - {at: fiber_in, measure: coupling}\n"
+ },
+ "scene_yaml": "name: HeNe to 630HP fibre coupler\ntable:\n  part: MB3045/M\n  corner: [-225, -150]\nmount_defaults:\n  post: TR50/M\n  post_holder: PH50/M\n  base: BA1S/M\nsources:\n  - name: HeNe\n    type: gaussian\n    waist_diameter: 0.8\n    position: [-215, -110, 90]\n    yaw_deg: 0\n    wavelength_nm: 633\n    rays: 2000\nelements:\n  - name: M1\n    part: BB1-E02\n    position: [-170, -110, 90]\n    yaw_deg: 135\n    mount: {optic_mount: KM100, post: TR30/M}\n  - name: M2\n    part: BB1-E02\n    position: [-170, 0, 90]\n    yaw_deg: -45\n    mount: {optic_mount: KM100, post: TR30/M}\n  - name: L1\n    part: LA1951-A\n    position: [-100, 0, 90]\n    yaw_deg: 0\n    mount: {optic_mount: LMR1/M}\n  - name: L2\n    part: LA1433-A\n    position: [73.098553, 0, 90]\n    yaw_deg: 0\n    flip: true\n    mount: {optic_mount: LMR1/M}\n  - name: collimation\n    type: monitor\n    diameter: 25\n    position: [90, 0, 90]\n    yaw_deg: 0\n  - name: L3\n    part: AL1225-B\n    position: [110, 0, 90]\n    yaw_deg: 0\n    mount: {optic_mount: LMR05/M}\n  - name: fiber_in\n    type: detector\n    fiber: 630HP\n    diameter: 2.5\n    position: [134.176083, 0, 90]\n    yaw_deg: 0\noptimize:\n  variables:\n    - {of: L2, vary: along_axis, range: 5}\n    - {of: fiber_in, vary: x, range: 2}\n    - {of: fiber_in, vary: y, range: 0.2}\n    - {of: fiber_in, vary: z, range: 0.2}\n  targets:\n    - {at: collimation, measure: wavefront_rms_waves, reference: plane}\n    - {at: fiber_in, measure: coupling}\n",
+ "at": "2026-12-09T19:56:53+00:00"
+}

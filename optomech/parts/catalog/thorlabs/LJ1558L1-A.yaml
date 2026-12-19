@@ -1,0 +1,56 @@
+part_number: LJ1558L1-A
+vendor: Thorlabs
+description: N-BK7 plano-convex cylindrical lens, f = 300.12 mm, 30 x 32 mm, AR coated 350-700 nm
+kind: lens
+optical:
+  # vendor: AR coating 350-700 nm, Ravg < 0.5% per surface
+  wavelength_range_nm: [350, 700]
+  coating: "A: broadband AR 350-700 nm"
+  ar_reflectance: 0.005
+  r1: 155.1
+  r2: .inf
+  thickness: 3.72
+  material: N-BK7
+  # curved along the first side of size (the vendor's height, 30 mm), flat along the cylinder axis (32 mm long)
+  cylinder_deg: 90
+  size: [30, 32]
+mechanical:
+  edge_thickness: 3
+  step:
+    url: https://media.thorlabs.com/globalassets/items/l/lj/lj1/lj1558l1-a/5956-e0w.step
+    origin: [0, 0, 0]
+    x: [1, 0, 0]
+    z: [0, 0, -1]
+    audit:
+      checked: 2026-12-16
+      status: agrees
+      sha256: dd61054a615963fb8cfbb02d5e4b2b714c0945a15a85a238d6aab57ed0e8a208
+      bytes: 60299
+      record: 7bd0bc5a70bbc821
+      measured:
+        size:
+        - 30.0
+        - 32.0
+        thickness: 3.72
+        r1: 155.1
+        edge_thickness: 2.993
+        r2: .inf
+nominal:
+  wavelength_nm: 587.6
+  efl: 300.12
+  bfl: 297.7
+commercial:
+  checked: 2026-12-15
+  url: https://www.thorlabs.com/item/LJ1558L1-A
+source:
+  checked: 2026-12-15
+  url: https://www.thorlabs.com/plano-convex-cylindrical-lenses-n-bk7-ar-coated-350-700-nm?pn=LJ1558L1-A
+  note: 'Radius and centre thickness from the vendor''s Zemax catalog entry for the part ("Thorlabs Complete Zemax
+    Catalog", file THORLABS_MAY_2026.ZMF, from https://www.thorlabs.com/en/software-pages/zemax/; read with
+    lens-import, checked with lens-audit); the family page''s item table prints them rounded to 0.1 mm. Focal length,
+    length, height, edge thickness and back focal length from that table (focal lengths to 0.01 mm, the rest to 0.1
+    mm); glass N-BK7 (also the Zemax entry''s), design wavelength 587.6 nm and coating 350-700 nm with average
+    reflectance < 0.5% from its Common Specifications (ar_reflectance 0.005, the bound, as the LJ records). The curved
+    face is r1, as the page''s back focal length implies (measured from the plano face). Clear aperture > 90% of the
+    surface dimensions per the page; a rectangular lens has no clear_aperture in the engine, so the whole outline
+    passes light.'

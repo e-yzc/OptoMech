@@ -1,0 +1,99 @@
+# Transmitted-light widefield microscope with Koehler illumination: the core build of the Thorlabs Optical
+# Microscopy Course kit EDU-OMC1.
+#
+# Lamp filament -> collector (LA1027, f 35) -> field iris -> aperture iris -> condenser (AC254-050-A, f 50)
+# -> sample -> objective (Nikon N10X-PHE, 10x 0.25 NA, an ideal lens) -> tube lens (AC254-150-A, f 150) -> camera
+# (CS165MU/M).
+#
+# Koehler: the collector images the filament on the condenser's aperture iris, which sits in the condenser's
+# front focal plane, so every filament point lights the sample as a collimated beam; the condenser images the
+# field iris on the sample. The sample is a set of test emitters (a point that scatters light into the
+# objective) at three field heights, to read the magnification; the lamp light itself crosses the sample plane
+# and lands on the camera as the image of the field iris (15.7 mm across at the camera: the 4.97 mm sensor sees
+# only its flat middle; a 1.6 mm field iris closes it to 6.2 mm). `sample_plane` is a monitor on the sample;
+# `pupil` one on the objective's back focal plane, where the five filament points should come out sharp.
+#
+# Source: Thorlabs EDU-OMC1 user manual MTN015225-D02 (kit components, assembly chapter). The manual gives
+# focal lengths and part numbers but no spacings, no filament size and no objective tube length; those are
+# derived or assumed. The 100 mm gap between objective and tube lens is free.
+# Not in the catalog (inline stand-ins): the QTH10 lamp (point sources), the Nikon objective, ID25 and SM2D25
+# irises, the sample.
+#
+#   uv run --no-sync optomech trace examples/templates/microscope_edu_omc1.yaml --png omc1.png
+#
+# Lengths in mm; the table top is z = 0. The optical axis is +x at beam height 75.
+name: Thorlabs EDU-OMC1 transmitted-light widefield microscope with Koehler illumination
+
+table:
+  part: MB4560/M
+  corner: [-25, -225] # tapped holes on multiples of 25 mm
+
+mount_defaults:
+  post: TR30/M
+  post_holder: PH30/M
+  base: BA1S/M
+
+sources:
+  # Stands in for the QTH10/M halogen lamp. The filament is taken as a square of 6 mm (ASSUMED, not in the
+  # manual), as five point sources: centre and corners at +-3 mm. Each fills the collector (half angle 8 deg).
+  - {name: lamp_c, type: point, position: [0, 0, 75], axis: [1, 0, 0], half_angle_deg: 8, wavelength_nm: 550, rays: 3000, power: 0.2}
+  - {name: lamp_1, type: point, position: [0, 3, 78], axis: [1, 0, 0], half_angle_deg: 8, wavelength_nm: 550, rays: 3000, power: 0.2}
+  - {name: lamp_2, type: point, position: [0, -3, 78], axis: [1, 0, 0], half_angle_deg: 8, wavelength_nm: 550, rays: 3000, power: 0.2}
+  - {name: lamp_3, type: point, position: [0, 3, 72], axis: [1, 0, 0], half_angle_deg: 8, wavelength_nm: 550, rays: 3000, power: 0.2}
+  - {name: lamp_4, type: point, position: [0, -3, 72], axis: [1, 0, 0], half_angle_deg: 8, wavelength_nm: 550, rays: 3000, power: 0.2}
+
+  # Test emitters in the sample plane (x = 283.5), light going on into the objective: centre, 0.15 mm and
+  # 0.30 mm off axis along the camera's long side (its half width is 2.484 mm / 7.5 = 0.331 mm at the sample).
+  - {name: obj_centre, type: point, position: [283.5, 0, 75], axis: [1, 0, 0], half_angle_deg: 15, wavelength_nm: 550, rays: 1500, power: 0.001}
+  - {name: obj_off_45pc, type: point, position: [283.5, 0.15, 75], axis: [1, 0, 0], half_angle_deg: 15, wavelength_nm: 550, rays: 1500, power: 0.001}
+  - {name: obj_off_90pc, type: point, position: [283.5, 0.30, 75], axis: [1, 0, 0], half_angle_deg: 15, wavelength_nm: 550, rays: 1500, power: 0.001}
+
+elements:
+  - name: collector
+    part: LA1027 # f 35 mm plano-convex, item "Collector" in the kit
+    flip: true # plane face to the lamp, curved face toward the longer conjugate (the aperture iris)
+    position: [52.5, 0, 75]
+    axis: [1, 0, 0]
+    mount: {optic_mount: LMR1/M}
+
+  # ID25 field iris, 4 mm hole: its image on the sample is 2.1 mm, 2.5 times the camera's 0.83 mm diagonal field.
+  # stands in for ID25 (an iris is not a catalog part): an opaque ring with a hole
+  - {name: field_iris, type: block, aperture: {annulus: [4, 25]}, position: [62, 0, 75], axis: [1, 0, 0]}
+
+  # SM2D25 aperture iris in the condenser assembly, in the condenser's front focal plane.
+  # stands in for SM2D25 (not in the catalog)
+  - {name: aperture_iris, type: block, aperture: {annulus: [20, 25.4]}, position: [157.5, 0, 75], axis: [1, 0, 0]}
+
+  - name: condenser
+    part: AC254-050-A # f 50 mm achromat
+    position: [207.5, 0, 75]
+    axis: [1, 0, 0]
+    # no mount: LMR1/M takes 7.1 mm of glass, the doublet has 9.25 mm outside the opening (the kit holds it in an SM1V10 tube, not in the catalog)
+
+  # Monitor on the sample plane: the illuminated field and the angles the sample is lit from.
+  - {name: sample_plane, type: monitor, diameter: 6, position: [283.4, 0, 75], axis: [1, 0, 0]}
+
+  # N10X-PHE: 10x, 0.25 NA, Nikon infinity-corrected, 200 mm tube length ASSUMED -> f = 200 / 10 = 20 mm,
+  # pupil 2 f NA = 10 mm. stands in for N10X-PHE (not in the catalog)
+  - name: objective
+    type: ideal_lens
+    focal_length: 20
+    diameter: 10
+    housing_diameter: 25.4
+    position: [303.5, 0, 75]
+    axis: [1, 0, 0]
+
+  # The objective's back focal plane (the ideal lens's focal plane, 20 mm behind it): the filament should be imaged here.
+  - {name: pupil, type: monitor, diameter: 12, position: [323.5, 0, 75], axis: [1, 0, 0]}
+
+  - name: tube_lens
+    part: AC254-150-A # f 150 mm achromat ("F = 150mm Ach" in the manual)
+    position: [403.5, 0, 75]
+    axis: [1, 0, 0]
+    mount: {optic_mount: LMR1/M}
+
+  - name: camera
+    part: CS165MU/M
+    position: [553.6, 0, 75]
+    axis: [1, 0, 0]
+    mount: {adapter: AE4M6M}

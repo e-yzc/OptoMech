@@ -1,0 +1,17 @@
+name: Dispersive splitter plate at 45 degrees
+sources:
+  - {name: blue, type: collimated, position: [0, 0, 0], axis: [1, 0, 0], diameter: 1, wavelength_nm: 486.1}
+  - {name: red, type: collimated, position: [0, 0, 0], axis: [1, 0, 0], diameter: 1, wavelength_nm: 656.3}
+elements:
+  - name: plate
+    type: beamsplitter
+    position: [50, 0, 0]
+    yaw_deg: 225
+    diameter: 25
+    thickness: 5
+    substrate: fused silica
+    reflectance: 0.1
+    transmittance: 0.9
+    rear_ar_reflectance: 0.005
+  - {name: transmitted, type: detector, position: [100, 0, 0], axis: [1, 0, 0], diameter: 12}
+  - {name: reflected, type: detector, position: [50, -40, 0], axis: [0, -1, 0], diameter: 12}

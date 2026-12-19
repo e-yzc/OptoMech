@@ -1,0 +1,24 @@
+part_number: 980HP
+vendor: Thorlabs
+description: Single mode optical fiber, 980 - 1600 nm, 125 um cladding
+kind: fiber
+optical:
+  # vendor: operating wavelength band; the MFD is stated as 1/e^2 (fiber.py fits its model to it)
+  wavelength_range_nm: [980, 1600]
+  cutoff_nm: 920
+  cutoff_tolerance_nm: 30
+  na: 0.2
+  mode_field_diameter_um:
+    - {wavelength_nm: 980, value: 4.2, tolerance: 0.5}
+    - {wavelength_nm: 1550, value: 6.8, tolerance: 0.5}
+mechanical:
+  # a fibre has no solid in an assembly (it is a detector's mode): no step block (docs/catalog-schema.md)
+  cladding_diameter: 0.125
+  coating_diameter: 0.245
+commercial:
+  checked: 2026-12-15
+  url: https://www.thorlabs.com/item/980HP
+source:
+  checked: 2026-12-15
+  url: https://www.thorlabs.com/single-mode-fiber?pn=980HP
+  note: "Band, MFD, cladding, coating and cutoff from the family page Fiber Specifications table, NA from the second table of its group (cutoff as printed: '920 +/- 30 nm', NA '0.20'). The page footnote on the MFD: 'MFD is a nominal, calculated value, estimated at the operating wavelength(s) using a typical value of NA & cut-off wavelength.' Spec sheet not read. The core is not stated. Not checked field by field against a vendor drawing (a fibre has none)."

@@ -1,0 +1,313 @@
+"""Vendor part records.
+
+One YAML file per part at catalog/<vendor>/<file>.yaml. A record links the optical
+model (what the tracer needs) to the mechanical data (what layout, collision checks
+and the parts list need). Part frames: audit.FRAMES.
+"""
+
+from __future__ import annotations
+
+import math
+from collections.abc import Iterator
+from contextlib import contextmanager
+from contextvars import ContextVar
+from functools import cache
+from pathlib import Path
+
+import yaml
+
+CATALOG_DIR = Path(__file__).parent / "catalog"
+# libyaml's safe loader where PyYAML was built with it (about 8x faster on the records, the same data), else PyYAML's.
+_LOADER = getattr(yaml, "CSafeLoader", yaml.SafeLoader)
+
+OPTIC_KINDS = {"lens", "mirror", "beamsplitter", "filter", "grating", "detector", "block", "polarizer", "waveplate",
+               "faraday_rotator", "prism", "phase_plate"}
+# A prism's optics are its outline and height (scene/prism.py), not a diameter.
+PRISM_OPTICAL = {"profile", "height", "material"}
+OPTIC_KINDS.add("aom")  # an acousto-optic cell (modulator or deflector)
+# Required mechanical fields for each hardware kind (mm).
+MECHANICAL_FIELDS = {
+    "mount": {"optic_diameter", "axis_height", "width", "thickness"},
+    "post": {"length", "diameter"},
+    "post_holder": {"height", "bore_depth", "diameter"},
+    "base": {"thickness", "width", "length", "reach_min", "reach_max"},
+    "adapter": {"length"},
+    "breadboard": {"size", "thickness", "pitch", "hole_inset"},
+}
+# A clamp holder (`style: clamp`) holds a rectangular optic between two arms, its height set by the optic: no bore
+# diameter and no fixed axis height (part frame: audit.CLAMP_FRAME).
+CLAMP_FIELDS = {"base_height", "top_height", "max_optic_height", "seat_x", "seat_y", "body_x", "body_y", "rods", "width",
+                "thickness"}
+# A single-mode fibre: not an element of a scene but the mode a detector couples into (`fiber: PART` on a detector).
+# It has no solid in an assembly, so no `mechanical.step`; its mechanical fields are the glass and its coating.
+FIBER_KIND = "fiber"
+FIBER_MECHANICAL = {"cladding_diameter", "coating_diameter"}
+FIBER_OPTICAL = {"wavelength_range_nm", "mode_field_diameter_um", "na", "core_diameter_um", "cutoff_nm",
+                 "cutoff_tolerance_nm", "cutoff_range_nm", "cutoff_max_nm"}
+_REQUIRED = {"part_number", "vendor", "description", "kind", "mechanical", "source"}
+_OPTIONAL = {"nominal", "optical", "commercial"}
+# Optical fields that describe the part but that the tracer does not use: where the coating works, and its name.
+NON_TRACED = {"wavelength_range_nm", "coating"}
+_COMMERCIAL = {"price_usd", "checked", "url"}
+# A block with a hole that passes light: a pinhole's fixed hole, or an iris's range, the
+# opening a scene sets with `opening`. Both become the element's annulus (the hole within the part's diameter).
+HOLE_KEYS = ("hole_diameter", "hole_range")
+
+
+class CatalogError(ValueError):
+    pass
+
+
+def _check(record: dict, path: Path) -> None:
+    missing = _REQUIRED - set(record)
+    extra = set(record) - _REQUIRED - _OPTIONAL
+    if missing or extra:
+        raise CatalogError(f"{path.name}: missing keys {sorted(missing)}, unexpected keys {sorted(extra)}")
+    kind, mech = record["kind"], record["mechanical"]
+    commercial = record.get("commercial")
+    if commercial is not None:
+        if not isinstance(commercial, dict) or set(commercial) - _COMMERCIAL:
+            raise CatalogError(f"{path.name}: 'commercial' takes 'price_usd', 'checked' and 'url', got {commercial!r}")
+        price = commercial.get("price_usd")
+        if price is not None and (not isinstance(price, (int, float)) or isinstance(price, bool)
+                                  or not (price > 0 and math.isfinite(price))):
+            raise CatalogError(f"{path.name}: commercial.price_usd must be a positive number, got {price!r}")
+    optical = record.get("optical") or {}
+    if "wavelength_range_nm" in optical:
+        band = optical["wavelength_range_nm"]
+        if not (isinstance(band, list) and len(band) == 2 and all(isinstance(v, (int, float)) and not isinstance(v, bool)
+                                                                     for v in band) and 0 < band[0] < band[1]):
+            raise CatalogError(f"{path.name}: optical.wavelength_range_nm must be [min_nm, max_nm] with 0 < min < max, "
+                               f"got {band!r}")
+    if "coating" in optical and not isinstance(optical["coating"], str):
+        raise CatalogError(f"{path.name}: optical.coating must be text, got {optical['coating']!r}")
+    if "ar_reflectance" in optical:
+        r = optical["ar_reflectance"]
+        if record["kind"] not in ("lens", "prism") or not isinstance(r, (int, float)) or isinstance(r, bool) or not 0 <= r < 1:
+            raise CatalogError(f"{path.name}: optical.ar_reflectance is a lens coating's residual reflectance per "
+                               f"face (0 to 1), got {r!r} on a {record['kind']}")
+    if kind == "prism":
+        absent = PRISM_OPTICAL - set(optical)
+        if absent:
+            raise CatalogError(f"{path.name}: a prism needs optical fields {sorted(absent)} (its outline, height and "
+                               "glass, as a scene's prism takes them)")
+    elif kind in OPTIC_KINDS:
+        if "optical" not in record or not ("diameter" in mech or "size" in record["optical"]):
+            raise CatalogError(f"{path.name}: an optic needs 'optical' and mechanical.diameter (or optical.size for a rectangular sensor)")
+        _check_hole(optical, mech, kind, path)
+    elif kind in MECHANICAL_FIELDS:
+        absent = (CLAMP_FIELDS if kind == "mount" and mech.get("style") == "clamp" else MECHANICAL_FIELDS[kind]) - set(mech)
+        if absent:
+            raise CatalogError(f"{path.name}: a {kind} needs mechanical fields {sorted(absent)}")
+    elif kind == FIBER_KIND:
+        _check_fiber(record, path)
+    else:
+        raise CatalogError(f"{path.name}: kind '{kind}' is not one of "
+                           f"{sorted(OPTIC_KINDS | set(MECHANICAL_FIELDS) | {FIBER_KIND})}")
+
+
+def _check_hole(optical: dict, mech: dict, kind: str, path: Path) -> None:
+    """A pinhole's `hole_diameter` or an iris's `hole_range` [min, max]: on a round block only, one of the two, no
+    clear_aperture beside it, and the hole smaller than the part."""
+    given = [k for k in HOLE_KEYS if k in optical]
+    if not given:
+        return
+    if kind != "block" or len(given) > 1 or "clear_aperture" in optical or "diameter" not in mech:
+        raise CatalogError(f"{path.name}: a hole that passes light (optical.hole_diameter for a pinhole, or "
+                           "optical.hole_range [min, max] for an iris) belongs to a round block (mechanical.diameter), "
+                           f"once and without clear_aperture; got {given} on a {kind}")
+    v = optical[given[0]]
+    sizes = [v] if given == ["hole_diameter"] else v if isinstance(v, list) and len(v) == 2 and v[0] < v[1] else [None]
+    if not all(_positive_number(d) and d < mech["diameter"] for d in sizes):
+        raise CatalogError(f"{path.name}: optical.{given[0]} must be {'a positive number' if given == ['hole_diameter'] else '[min, max] with 0 < min < max'} "
+                           f"below mechanical.diameter ({mech['diameter']} mm), in mm; got {v!r}")
+
+
+def _positive_number(v) -> bool:
+    return isinstance(v, (int, float)) and not isinstance(v, bool) and math.isfinite(v) and v > 0
+
+
+def _check_fiber(record: dict, path: Path) -> None:
+    """A fibre record: its band, its stated MFD points and what the MFD model needs."""
+    opt, mech = record.get("optical") or {}, record["mechanical"]
+    absent = FIBER_MECHANICAL - set(mech)
+    if absent:
+        raise CatalogError(f"{path.name}: a fiber needs mechanical fields {sorted(absent)} (mm)")
+    if "step" in mech:
+        raise CatalogError(f"{path.name}: a fiber has no solid body in an assembly, so no mechanical.step")
+    extra = set(opt) - FIBER_OPTICAL
+    if extra:
+        raise CatalogError(f"{path.name}: a fiber's optical fields are {sorted(FIBER_OPTICAL)}; unexpected {sorted(extra)}")
+    if "wavelength_range_nm" not in opt:
+        raise CatalogError(f"{path.name}: a fiber needs optical.wavelength_range_nm, the band where it is single-mode")
+    cutoffs = [k for k in ("cutoff_nm", "cutoff_range_nm", "cutoff_max_nm") if k in opt]
+    if len(cutoffs) != 1:
+        raise CatalogError(f"{path.name}: give the cutoff once, as cutoff_nm (nominal, optional cutoff_tolerance_nm), "
+                           f"cutoff_range_nm [min, max] or cutoff_max_nm; got {cutoffs}")
+    rng = opt.get("cutoff_range_nm")
+    if rng is not None and not (isinstance(rng, list) and len(rng) == 2 and all(map(_positive_number, rng))
+                                and rng[0] < rng[1]):
+        raise CatalogError(f"{path.name}: optical.cutoff_range_nm must be [min, max], got {rng!r}")
+    for key in ("cutoff_nm", "cutoff_max_nm", "cutoff_tolerance_nm", "core_diameter_um"):
+        if key in opt and not _positive_number(opt[key]):
+            raise CatalogError(f"{path.name}: optical.{key} must be a positive number, got {opt[key]!r}")
+    na = opt.get("na")
+    if na is not None and not (_positive_number(na) and na < 1 or isinstance(na, list) and len(na) == 2
+                               and all(_positive_number(v) and v < 1 for v in na) and na[0] < na[1]):
+        raise CatalogError(f"{path.name}: optical.na must be a number or [min, max] between 0 and 1, got {na!r}")
+    points = opt.get("mode_field_diameter_um")
+    form = "{wavelength_nm, value, tolerance} or {wavelength_nm, min, max} (um)"
+    if not isinstance(points, list) or not points:
+        raise CatalogError(f"{path.name}: a fiber needs optical.mode_field_diameter_um, a list of {form}")
+    for p in points:
+        if not (isinstance(p, dict) and _positive_number(p.get("wavelength_nm"))
+                and (set(p) in ({"wavelength_nm", "value"}, {"wavelength_nm", "value", "tolerance"})
+                     and _positive_number(p["value"]) and _positive_number(p.get("tolerance", 1))
+                     or set(p) == {"wavelength_nm", "min", "max"} and _positive_number(p["min"])
+                     and _positive_number(p["max"]) and p["min"] < p["max"])):
+            raise CatalogError(f"{path.name}: each optical.mode_field_diameter_um entry is {form}, got {p!r}")
+    if len(points) == 1 and "cutoff_max_nm" in opt:
+        raise CatalogError(f"{path.name}: with one MFD point the model needs a nominal cutoff (cutoff_nm or "
+                           "cutoff_range_nm), or give a second MFD point")
+
+
+# The file each record of the current `_records()` load was read from, by upper-case part number. `_records()`
+# replaces it on every load, so `_records.cache_clear()` (an audit that rewrites a record, generic --write) drops both.
+_paths: dict[str, Path] = {}
+
+
+@cache
+def _records() -> dict[str, dict]:
+    global _paths
+    out: dict[str, dict] = {}
+    paths: dict[str, Path] = {}
+    for path in sorted(CATALOG_DIR.glob("*/*.yaml")):
+        record = yaml.load(path.read_text(encoding="utf-8"), Loader=_LOADER)
+        _check(record, path)
+        key = str(record["part_number"]).upper()
+        if key in out:  # two vendors, one name: a scene could not say which it means
+            raise CatalogError(f"{path.parent.name}/{path.name}: part number '{record['part_number']}' is already "
+                               f"used by a {out[key]['vendor']} record; rename one of them")
+        out[key] = record
+        paths[key] = path
+    _paths = paths
+    return out
+
+
+def record_path(part_number: str) -> Path:
+    """The file a part's record was read from, out of the index the catalog's cached load keeps: no file is opened.
+    A file moved or removed since that load makes the catalog load again once."""
+    key = str(load_part(part_number)["part_number"]).upper()  # an unknown part raises here, as load_part does
+    path = _paths.get(key) if key in _records() else None  # not in _records(): a synthetic_mounts fixture
+    if path is not None and not path.is_file():
+        _records.cache_clear()
+        _records()
+        path = _paths.get(key)
+    if path is None:  # a synthetic_mounts fixture, or a part whose file went away
+        raise CatalogError(f"no record file for '{part_number}'")
+    return path
+
+
+def list_parts(kind: str | None = None, vendor: str | None = None) -> list[dict]:
+    return [r for r in _records().values() if (kind is None or r["kind"] == kind)
+            and (vendor is None or r["vendor"].lower() == vendor.lower())]
+
+
+def vendors() -> list[str]:
+    return sorted({r["vendor"] for r in _records().values()})
+
+
+def is_synthetic(part_number: str) -> bool:
+    """True for a generated part (`source.synthetic`, see generic.py): no vendor sells it, so it has no vendor
+    body, drawing or item page, and its model is its body."""
+    return bool(load_part(part_number)["source"].get("synthetic", False))
+
+
+_fixtures: ContextVar[dict[str, dict]] = ContextVar("synthetic_mounts")
+
+
+@contextmanager
+def synthetic_mounts(*paths: Path) -> Iterator[None]:
+    """Resolve additional synthetic mounts by explicit name only within this context."""
+    records = dict(_fixtures.get({}))
+    for path in paths:
+        record = yaml.load(path.read_text(encoding="utf-8"), Loader=_LOADER)
+        _check(record, path)
+        key = record["part_number"].upper()
+        if record["kind"] != "mount" or record["source"].get("synthetic") is not True or key in _records():
+            raise CatalogError(f"{path.name}: expected a synthetic mount with a unique part number")
+        if key in records and records[key] != record:
+            raise CatalogError(f"{path.name}: duplicate mount '{key}'")
+        records[key] = record
+    token = _fixtures.set(records)
+    try:
+        yield
+    finally:
+        _fixtures.reset(token)
+
+
+def load_part(part_number: str, kind: str | None = None) -> dict:
+    key = str(part_number).upper()
+    record = _records().get(key) or _fixtures.get({}).get(key)
+    if record is None:
+        known = sorted(r["part_number"] for r in list_parts(kind))
+        raise CatalogError(f"unknown part '{part_number}'. Known{' ' + kind if kind else ''} parts: {', '.join(known)}")
+    if kind is not None and record["kind"] != kind:
+        raise CatalogError(f"'{part_number}' is a {record['kind']}, but a {kind} is needed here")
+    return record
+
+
+def element_params(part_number: str) -> dict:
+    """Flatten an optic's record into the parameters the scene builder expects."""
+    record = load_part(part_number)
+    if record["kind"] not in OPTIC_KINDS:
+        raise CatalogError(f"'{part_number}' is a {record['kind']}, not an optic; use it under 'mount' or 'table'")
+    params = {"type": record["kind"]}
+    if "diameter" in record["mechanical"]:
+        params["diameter"] = record["mechanical"]["diameter"]
+    # clear_aperture included: light outside it meets the bezel
+    params.update({k: v for k, v in record["optical"].items() if k not in NON_TRACED and k not in HOLE_KEYS})
+    optical = record["optical"]
+    if "hole_diameter" in optical:  # a pinhole: the hole passes light, the disc around it stops it
+        params["aperture"] = {"annulus": [optical["hole_diameter"], params.pop("diameter")]}
+    elif "hole_range" in optical:  # an iris: the scene sets the opening within the range (scene/elements.py)
+        params["opening_range"] = list(optical["hole_range"])
+    if "ar_reflectance" in params and "wavelength_range_nm" in record["optical"]:  # the coating holds over its band
+        params["ar_band_nm"] = list(record["optical"]["wavelength_range_nm"])
+    if "cube_side" in record["mechanical"]:
+        params["cube_side"] = record["mechanical"]["cube_side"]
+    return params
+
+
+def splitter_substrate(part_number: str) -> dict | None:
+    """Opt-in geometry from a splitter's nominal material and the existing mechanical dimensions.
+
+    The measured R and T are for the whole component, so the extra interfaces have no added loss.
+    """
+    record = load_part(part_number)
+    nominal = record.get("nominal", {})
+    if record["kind"] != "beamsplitter" or "substrate" not in nominal:
+        return None
+    model = {"substrate": nominal["substrate"]}
+    mech = record["mechanical"]
+    if "cube_side" not in mech:
+        model["thickness"] = mech["thickness"]
+        if "wedge_arcmin" in nominal:
+            model["wedge_deg"] = nominal["wedge_arcmin"] / 60
+    return model
+
+
+def price_usd(part_number: str) -> float | None:
+    """The vendor list price in USD, None where the record has none."""
+    return (load_part(part_number).get("commercial") or {}).get("price_usd")
+
+
+def wavelength_range_nm(part_number: str) -> tuple[float, float] | None:
+    """Where the part's coating (or uncoated glass) is specified to work, None where the record does not say."""
+    band = (load_part(part_number).get("optical") or {}).get("wavelength_range_nm")
+    return None if band is None else (float(band[0]), float(band[1]))
+
+
+def cache_token() -> object:
+    """An opaque identity for caches holding derived part measurements."""
+    return _records()

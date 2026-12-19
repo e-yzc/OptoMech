@@ -1,0 +1,63 @@
+# Michelson interferometer at 633 nm: a 50:50 cube splits a HeNe beam into two arms, each closed by a
+# mirror, and the two returns meet again on a camera at the output port.
+#
+# This is examples/michelson.yaml with a wider beam (3 mm) and M2 tilted by 0.03 deg, so the return
+# from M2 meets the one from M1 at 1.05 mrad: straight fringes about 0.6 mm apart, some five across
+# the beam. The field of the beam is traced along both paths and summed at the camera. Its `wave`
+# block gives `port_power`, the power the field puts on the camera, here about 0.43 of the input
+# (half the 0.87 of the aligned, bright interferometer: the fringes average out), and `visibility`,
+# how well the two beams overlap, about 0 for beams this far apart in angle. `beam --png` draws the
+# fringes in the camera plane and their profile across them:
+#
+#   uv run optomech trace examples/michelson_fringes.yaml
+#   uv run optomech beam examples/michelson_fringes.yaml cam --png fringes.png
+#
+# With the arms tilted, moving M1 moves the fringes across the camera and leaves the power alone, so
+# this file has no `optimize` block; examples/michelson.yaml darkens its aligned port.
+#
+# Lengths in mm; the table top is z = 0.
+name: Michelson fringes, 633 nm (demo)
+
+table:
+  part: MB4560/M
+  corner: [-112.5, -137.5] # puts the tapped holes on multiples of 25 mm
+
+mount_defaults:
+  post: TR30/M
+  post_holder: PH30/M
+  base: BA1S/M
+
+sources:
+  - name: HeNe
+    type: gaussian
+    waist_diameter: 3.0
+    position: [0, 0, 75]
+    axis: [1, 0, 0]
+    wavelength_nm: 633
+    rays: 600
+
+elements:
+  - name: BS
+    part: BS013 # 50:50 non-polarizing cube, 400-700 nm
+    position: [100, 0, 75]
+    yaw_deg: 135 # reflects the +x beam to +y
+    mount: {optic_mount: BSH1/M}
+
+  - name: M1
+    part: BB1-E02
+    position: [200, 0, 75]
+    yaw_deg: 180 # straight back along -x
+    mount: {optic_mount: KM100}
+
+  - name: M2
+    part: BB1-E02
+    position: [100, 100, 75]
+    yaw_deg: 270.03 # tilted 0.03 deg: straight fringes on the camera
+    mount: {optic_mount: KM100}
+
+  # The output port: both returns, the one from M1 reflected and the one from M2 passed by the cube.
+  - name: cam
+    part: CS165MU/M
+    position: [100, -75, 75]
+    axis: [0, -1, 0]
+    mount: {adapter: AE4M6M}

@@ -1,0 +1,14 @@
+name: Glass paths in a cube and a wedged pickoff at 780 nm
+sources:
+  - {name: laser, type: collimated, position: [0, 0, 0], axis: [1, 0, 0], diameter: 1, wavelength_nm: 780}
+elements:
+  - {name: cube, part: BS014, position: [50, 0, 0], yaw_deg: 45, trace_substrate: true}
+  - name: pickoff
+    part: BSN11
+    position: [120, 0, 0]
+    yaw_deg: 225
+    trace_substrate: true
+    wedge_azimuth_deg: 90  # thick edge up
+  - {name: reference, type: detector, position: [50, -60, 0], axis: [0, -1, 0], diameter: 12}
+  - {name: tap, type: detector, position: [120, -60, 0], axis: [0, -1, 0], diameter: 12}
+  - {name: camera, part: CS165MU/M, position: [250, 0, 0], axis: [1, 0, 0]}

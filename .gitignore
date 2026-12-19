@@ -1,0 +1,41 @@
+# Python-generated files
+__pycache__/
+*.py[oc]
+build/
+dist/
+wheels/
+*.egg-info
+
+# Virtual environments
+.venv
+
+# Tool caches (pytest, ruff, mypy), kept in one folder
+.cache/
+
+# Local locks shared by viewers of the same notes file
+.*.notes.yaml.lock
+
+# Generated assemblies and vendor bodies, wherever they are written (large, and they embed vendor CAD)
+*.step
+*.stp
+
+# Output of local runs
+runs/
+# Live logs of a run, wherever they are written
+*.live.jsonl
+
+# Videos of recorded sessions (scripts/session_video.py): large, rendered again from the sessions
+examples/sessions/videos/
+# Images an agent drew in a recorded session (beam_profile png_path): 70% of a session's size, and drawn
+# again from the step's scene with `optomech beam`
+examples/sessions/*/*.png
+
+# Secrets: never commit
+.env
+.env.*
+
+# Agent worktrees
+.claude/worktrees/
+
+# macOS folder metadata
+.DS_Store

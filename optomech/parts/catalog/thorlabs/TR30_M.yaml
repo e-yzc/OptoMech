@@ -1,0 +1,28 @@
+part_number: TR30/M
+vendor: Thorlabs
+description: Optical post, 12.7 mm diameter, 30 mm long, M4 setscrew and M6 tap
+kind: post
+mechanical:
+  length: 30.0
+  diameter: 12.7
+  step:
+    url: https://media.thorlabs.com/globalassets/items/t/tr/tr3/tr30_m/0342-e0w.step
+    origin: [0, 0, 0]
+    x: [1, 0, 0]
+    z: [0, 1, 0]
+    audit:
+      checked: 2026-12-08
+      status: agrees
+      sha256: 4809c116b6940c7de0583a91a5e270ce3613d7c926bb1cebc7535e684bc087a8
+      bytes: 281926
+      record: a0ac681473e204db
+      measured:
+        length: 29.997
+        diameter: 12.675
+commercial:
+  checked: 2026-12-04
+  url: https://www.thorlabs.com/item/TR30_M
+source:
+  checked: 2026-11-20
+  url: https://www.thorlabs.com/item/TR30_M
+  note: Length and diameter as stated in the Thorlabs product title.

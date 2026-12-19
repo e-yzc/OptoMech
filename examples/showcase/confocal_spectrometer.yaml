@@ -1,0 +1,188 @@
+# A confocal microscope for a cryostat, with a spectrometer on its detection arm: 532 nm in, 575 to 698 nm out.
+#
+#   uv run optomech trace examples/showcase/confocal_spectrometer.yaml
+#   uv run optomech irradiance examples/showcase/confocal_spectrometer.yaml spectrum --rays 20000 \
+#       --size-mm 14.131 1.38 --bins 1024 100 --png lines.png
+#   uv run optomech view examples/showcase/confocal_spectrometer.yaml
+#
+# Three parts on one 600 x 900 mm breadboard, beam height 90 mm:
+#   the head    a 532 nm laser leaves a single-mode fibre (460HP, 3.6 um mode), is collimated to 3.7 mm and steered
+#               by two mirrors through two cubes. One cube sends the returning light to a camera that images the
+#               sample, the other to the spectrometer.
+#   the relay   in a cryostat the objective sits far from the head. Two f = 150 mm achromats, a 4f relay, image the
+#               objective's pupil 600 mm back onto the head, so a beam that leaves the objective at an angle still
+#               crosses the axis there. The objective is an f = 19 mm achromat (the catalog has no objective yet).
+#   the spectrometer   a 550 nm long-pass filter stops the laser, an f = 100 mm achromat focuses the emission on a
+#               50 um pinhole, the confocal pinhole and the entrance aperture in one, and a Czerny-Turner (two
+#               concave mirrors of f = 200 mm, 10.155 deg off their axes, and a 300 lines/mm grating turned for
+#               637 nm at the centre) spreads it on a camera at 16.3 nm per mm.
+#
+# The engine has no fluorescence: the emission is five point sources 0.1 um before the sample's face, at the two
+# zero-phonon lines of the nitrogen-vacancy centre in diamond (575 and 637 nm) and three wavelengths of its sideband.
+# The lines land -3.82, 0.00, 1.36, 2.66 and 3.77 mm from the sensor's centre, within 10 um of the grating equation,
+# sin(beta) = lambda / d + sin(alpha), times the focusing mirror's tangential focal length, 200 cos(10.155 deg) mm. The laser reaches the camera that
+# images the sample; the filter keeps it from the spectrometer.
+#
+# The two cubes' other ports end on photodiodes, which read the laser power. The grating stands on a placeholder
+# holder (no Thorlabs mount holds a square grating; the one diagnostic of the trace says so), and the fibre tip
+# has no hardware: the catalog has no fibre connector mount yet.
+# Split and ghost rays under 1 % of a source's power are not followed (`children`): the laser would otherwise
+# bounce between the sample and the filter that reflects it.
+#
+# Lengths in mm; the table top is z = 0.
+name: cryostat confocal with spectrometer
+
+table:
+  part: MB6090/M
+  corner: [-87.5, -237.5] # puts the tapped holes on multiples of 25 mm
+
+mount_defaults:
+  post: TR40/M
+  post_holder: PH40/M
+  base: BA1S/M
+
+children: {min_power: 0.01}
+
+sources:
+  - {name: laser, type: gaussian, waist_diameter: 0.0036, position: [-30, 60, 90], axis: [1, 0, 0], wavelength_nm: 532, rays: 3600}
+  - {name: NV0 575, type: point, position: [763.706, 0, 90], axis: [-1, 0, 0], half_angle_deg: 8, wavelength_nm: 575, rays: 300, power: 0.2}
+  - {name: NV- 637, type: point, position: [763.706, 0, 90], axis: [-1, 0, 0], half_angle_deg: 8, wavelength_nm: 637, rays: 300, power: 0.2}
+  - {name: sideband 659, type: point, position: [763.706, 0, 90], axis: [-1, 0, 0], half_angle_deg: 8, wavelength_nm: 659, rays: 300, power: 0.2}
+  - {name: sideband 680, type: point, position: [763.706, 0, 90], axis: [-1, 0, 0], half_angle_deg: 8, wavelength_nm: 680, rays: 300, power: 0.2}
+  - {name: sideband 698, type: point, position: [763.706, 0, 90], axis: [-1, 0, 0], half_angle_deg: 8, wavelength_nm: 698, rays: 300, power: 0.2}
+
+elements:
+  - name: ferrule # the fibre's ferrule face: stops the light that comes back to the fibre
+    type: block
+    diameter: 2.5
+    position: [-30.3, 60, 90]
+    axis: [1, 0, 0]
+
+  - name: C_exc # f = 19 mm achromat: a 3.7 mm beam from the fibre's 3.6 um mode
+    part: AC127-019-A
+    position: [-11.3203, 60, 90]
+    axis: [1, 0, 0]
+    flip: true
+    mount: {optic_mount: LMR05/M}
+
+  - name: M_exc1 # two steering mirrors bring the beam onto the head's axis
+    part: BB1-E02
+    position: [40, 60, 90]
+    yaw_deg: 225
+    mount: {optic_mount: KM100}
+
+  - name: M_exc2
+    part: BB1-E02
+    position: [40, 0, 90]
+    yaw_deg: 45
+    mount: {optic_mount: KM100}
+
+  - name: BS_img # sends half of the returning light to the camera
+    part: BS013
+    position: [110, 0, 90]
+    yaw_deg: -45
+    mount: {optic_mount: BSH1/M}
+
+  - name: power_ref # photodiode on the cube's other port
+    part: DET100A2
+    position: [110, 55, 90]
+    axis: [0, 1, 0]
+    mount: {}
+
+  - name: camera_lens # f = 100 mm: the sample on the camera at 100 / 19 = 5.3 x
+    part: AC254-100-A
+    position: [110, -60, 90]
+    axis: [0, -1, 0]
+    mount: {optic_mount: LMR1/M}
+
+  - name: camera
+    part: CS165MU/M
+    position: [110, -160.4713, 90]
+    axis: [0, -1, 0]
+    mount: {adapter: AE4M6M}
+
+  - name: BS_det # sends half of the returning light to the spectrometer
+    part: BS013
+    position: [180, 0, 90]
+    yaw_deg: 45
+    mount: {optic_mount: BSH1/M}
+
+  - name: power_sample # photodiode on the cube's other port: reads the power sent to the sample
+    part: DET100A2
+    position: [180, -55, 90]
+    axis: [0, -1, 0]
+    mount: {}
+
+  - name: M_det
+    part: BB1-E02
+    position: [180, 235, 90]
+    yaw_deg: -45
+    mount: {optic_mount: KM100}
+
+  - name: longpass # 550 nm long-pass: stops the 532 nm laser (OD > 5), passes the emission
+    part: FELH0550
+    position: [225, 235, 90]
+    axis: [1, 0, 0]
+    mount: {optic_mount: KS1}
+
+  - name: condenser # f = 100 mm: focuses the emission on the pinhole
+    part: AC254-100-A
+    position: [264.3139, 235, 90]
+    axis: [1, 0, 0]
+    mount: {optic_mount: LMR1/M}
+
+  - name: pinhole # 50 um: the confocal pinhole and the spectrometer's entrance aperture in one
+    part: P50K
+    position: [365, 235, 90]
+    axis: [1, 0, 0]
+    mount: {optic_mount: LMR1/M}
+
+  - name: collimator # concave, f = 200 mm, 10.155 deg off its axis
+    part: CM254-200-E02
+    position: [561.8669, 235, 90]
+    yaw_deg: -169.84503
+    mount: {optic_mount: KM100}
+
+  - name: grating # 300 lines/mm, blazed for 500 nm; sends 637 nm in order -1 to the middle of the focusing mirror
+    part: GR25-0305
+    position: [370.5866, 164.2055, 90]
+    yaw_deg: 14.5919
+    order: -1
+    mount: {} # no Thorlabs mount holds a square grating: it stands on a placeholder holder, and a diagnostic says so
+
+  - name: focuser # 2 inch concave, f = 200 mm
+    part: CM508-200-E02
+    position: [574.3816, 155.9849, 90]
+    yaw_deg: -172.15497
+    mount: {optic_mount: KM200, post: TR30/M, post_holder: PH30/M}
+
+  - name: spectrum # 14.131 x 10.35 mm sensor, 3.45 um pixels: 16.3 nm per mm
+    part: CS126MU
+    position: [386.9123, 95.0724, 90]
+    yaw_deg: -162
+    mount: {}
+
+  - name: relay_1 # 4f relay, two f = 150 mm achromats: images the objective's pupil 600 mm back, onto the head
+    part: AC254-150-A
+    position: [270, 0, 90]
+    axis: [1, 0, 0]
+    mount: {optic_mount: LMR1/M}
+
+  - name: relay_2
+    part: AC254-150-A
+    position: [569.918, 0, 90]
+    axis: [1, 0, 0]
+    flip: true
+    mount: {optic_mount: LMR1/M}
+
+  - name: objective # f = 19 mm achromat, stands in for a low-temperature objective
+    part: AC127-019-A
+    position: [745, 0, 90]
+    axis: [1, 0, 0]
+    mount: {optic_mount: LMR05/M}
+
+  - name: sample # a mirror at the laser focus; the emitters sit 0.1 um before its face
+    part: BB1-E02
+    position: [763.7061, 0, 90]
+    axis: [-1, 0, 0]
+    mount: {optic_mount: KS1}

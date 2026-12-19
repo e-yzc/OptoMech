@@ -1,0 +1,46 @@
+part_number: BSW10
+vendor: Thorlabs
+description: 50:50 plate beamsplitter, 1 inch, UV fused silica, 400-700 nm
+kind: beamsplitter
+nominal:
+  substrate: fused silica
+  wedge_arcmin: 30
+optical:
+  # vendor: 50:50, 400-700 nm, 45 deg AOI
+  wavelength_range_nm: [400, 700]
+  coating: "50:50, 400-700 nm"
+  reflectance: 0.5
+  transmittance: 0.5
+mechanical:
+  diameter: 25.4
+  thickness: 5.0
+  step:
+    url: https://media.thorlabs.com/globalassets/items/b/bs/bsw/bsw10/8673-e0w.step
+    origin: [-2.5, 0, 0]
+    x: [0, 1, 0]
+    z: [-1, 0, 0]
+    audit:
+      checked: 2026-12-16
+      status: agrees
+      sha256: 5973439856d8a92b2baba61c14afa9d43ecce739b416aff05264f96ff745350f
+      bytes: 272541
+      record: b4b59983cf448665
+      measured:
+        diameter: 25.401
+        thickness: 4.999
+commercial:
+  checked: 2026-12-15
+  url: https://www.thorlabs.com/item/BSW10
+source:
+  checked: 2026-12-15
+  url: https://www.thorlabs.com/uv-fused-silica-broadband-plate-beamsplitters-coating-400---700-nm?pn=BSW10
+  note: 'Read from the Thorlabs family page, the 50:50 plate beamsplitter table (group 3): size, thickness 5 mm, wedge
+    30 arcmin, and Overall Performance Tabs = 50 +/- 8%, Rabs = 50 +/- 8%, Tabs + Rabs > 99%, |Ts - Tp| < 35% and |Rs -
+    Rp| < 35%, 45 deg AOI. reflectance and transmittance are the nominal Rabs and Tabs, as the cube BS013 stores its
+    nominal values (BSN11 uses the raw data file at 780 nm, which is not in the saved page data). Front surface:
+    splitter coating for 400 - 700 nm; back surface: AR coating for the same range, wedged; UV fused silica (Overview
+    tab). The saved page states no clear aperture. The STEP datum is read off the vendor
+    body: origin at the centre of the coated face (the face square to the axis, the other being wedged, as BSN11''s
+    drawing places the coating), z its outward normal, the plate behind it. The default ideal plane omits the glass
+    path. Set
+    trace_substrate to true and supply wedge_azimuth_deg to model the wedge.'

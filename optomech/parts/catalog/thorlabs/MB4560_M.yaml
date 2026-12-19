@@ -1,0 +1,32 @@
+part_number: MB4560/M
+vendor: Thorlabs
+description: Aluminium breadboard, 450 mm x 600 mm x 12.7 mm, M6 taps
+kind: breadboard
+mechanical:
+  size: [600, 450]
+  thickness: 12.7
+  pitch: 25.0
+  hole_inset: 12.5
+  step:
+    url: https://media.thorlabs.com/globalassets/items/m/mb/mb4/mb4560_m/6282-e0w.step
+    origin: [-300, 12.7, 225]
+    x: [1, 0, 0]
+    z: [0, 1, 0]
+    audit:
+      checked: 2026-12-08
+      status: agrees
+      sha256: cedd6314fc413c69f646e18b7ac964da2aa1d48f6e0a0f2c53a1bb0bd9ba9a57
+      bytes: 6990203
+      record: 154bcf67d3a3f738
+      measured:
+        size:
+        - 600.0
+        - 450.0
+        thickness: 12.7
+commercial:
+  checked: 2026-12-04
+  url: https://www.thorlabs.com/item/MB4560_M
+source:
+  checked: 2026-11-20
+  url: https://www.thorlabs.com/solid-aluminum-optical-breadboards?pn=MB4560/M
+  note: Size from the product title; thickness, M6 holes on 25 mm centres and 12.5 mm edge inset from the family page.

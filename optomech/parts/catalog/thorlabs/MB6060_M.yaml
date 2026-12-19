@@ -1,0 +1,36 @@
+part_number: MB6060/M
+vendor: Thorlabs
+description: Aluminium breadboard, 600 mm x 600 mm x 12.7 mm, M6 taps
+kind: breadboard
+mechanical:
+  size: [600, 600]
+  thickness: 12.7
+  pitch: 25.0
+  hole_inset: 12.5
+  step:
+    url: https://media.thorlabs.com/globalassets/items/m/mb/mb6/mb6060_m/6283-e0w.step
+    origin: [-300, 12.7, 300]
+    x: [1, 0, 0]
+    z: [0, 1, 0]
+    audit:
+      checked: 2026-12-16
+      status: agrees
+      sha256: 0588c659344ab39b22c1ea882c200b3c8997fb3edf9688043880514bdfc35edf
+      bytes: 9095166
+      record: 73452861443d2cb5
+      measured:
+        size:
+        - 600.0
+        - 600.0
+        thickness: 12.7
+commercial:
+  checked: 2026-12-15
+  url: https://www.thorlabs.com/item/MB6060_M
+source:
+  checked: 2026-12-15
+  url: https://www.thorlabs.com/solid-aluminum-optical-breadboards?pn=MB6060/M
+  note: Size and thickness as stated in the item description ("Aluminum Breadboard, 600 mm x 600 mm x 12.7
+    mm, M6 Taps"); M6 holes on 25 mm centres and 12.5 mm from the edge to the first hole on all sides from
+    the family page's specification table (metric boards). The STEP datum is read off the vendor body, origin at the
+    corner with the smallest x and y on the top face (the face whose holes are countersunk), z up, x along the file's X;
+    the body's M6 holes lie on the 25 mm grid 12.5 mm from the edges.

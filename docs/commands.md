@@ -1,0 +1,519 @@
+# Commands
+
+Every command of the `optomech` command line, with the MCP tool that does the same work. Each example runs as
+written from the repository root.
+
+## Lightweight installation and Python
+
+For the core package in a checkout, run `uv sync --locked --no-dev` and use
+`uv run --no-dev optomech trace examples/beam_expander.yaml`. A wheel installed without extras
+also omits CAD. A regular development sync includes CAD. Use `uv sync --locked --no-dev --extra cad`
+and `uv run --no-dev --extra cad optomech ...` for solid collision checks and STEP export.
+
+```python
+from optomech import load_scene, trace_report
+
+scene = load_scene("examples/beam_expander.yaml")
+report = trace_report(scene)
+```
+
+`trace_report` uses the same memory guard and Fresnel settings as the trace command.
+It honors `fresnel.ghost_order` and defaults to two reflections. Use `trace_report(scene, ghosts=0)`
+to disable ghosts. For raw arrays, the lower-level `trace(scene)` defaults to zero reflections even
+when the scene requests ghosts. Pass `ghost_order` explicitly to that function.
+
+## Rules for every command
+
+- Define each YAML key once within a mapping. Errors identify the duplicate and original lines.
+  A local value can override a default inherited with `<<`. For optimization put `sources` and
+  `elements` directly at the top level and write variable values explicitly so they can be edited in place.
+
+- Run a command as `uv run optomech COMMAND ...` from the repository root. `uv run optomech COMMAND --help`
+  lists its flags.
+- Units: lengths in mm, wavelengths in nm, angles in degrees. A flag that takes another unit says so in its name
+  (`--mfd-um`). A `power` is in units of the source's `power` (default 1 per source).
+- Coordinates: the table is the xy plane, z is up, and with a `table` its top is z = 0. A detector reports positions
+  in its own plane (local x, y), not in table coordinates. The scene format and its conventions are in
+  [SCENE.md](../optomech/scene/SCENE.md).
+- Output: one JSON object on stdout, and exit status 0.
+- Errors:
+  - A mistake the caller can fix (a bad scene, an unknown part, a missing file, a missing optional package) prints
+    `{"error": "..."}` on stdout and exits with status 2. The message names what to change.
+  - An unknown flag or a missing argument prints a plain-text usage message on stderr, not JSON, and exits with
+    status 2.
+  - Any other failure prints a Python traceback on stderr and exits with status 1. That is a bug in the engine.
+- `view`, `catalog` and `mcp` are servers: they run until stopped and print no JSON.
+- For `trace`, `beam` and `optimize`, give `--png` a filename ending in `.png`. With no extension the CLI
+  appends `.png` and reports the resulting path. These plots can replace an existing regular file.
+  The CLI refuses links, the input scene and paths shared by multiple outputs.
+- `optimize -o` and `step -o` can replace existing files. `trace --irradiance`, `irradiance --png`, `diffraction --png` and every file `sequential` writes refuse a path
+  that exists. `lens-import -o` refuses one unless given `--force`.
+
+## Commands and MCP tools
+
+| Command | MCP tool | Purpose |
+|---|---|---|
+| `trace` | `trace_scene` | Trace a scene and return the full report |
+| `beam` | `beam_profile` | The traced field at one detector: beam size, waist, M², fibre coupling |
+| `irradiance` | `detector_irradiance` | Geometric power per mm² on a detector or monitor |
+| `optimize` | `optimize_scene` | Solve the scene's `optimize` block |
+| `view` | `view_scene` | Live 3D page of a scene in the browser |
+| `bom` | `parts_list` | Parts list with quantities |
+| `step` | `export_step` | STEP assembly for CAD, with a solid collision check |
+| `parts` | `list_parts` | List catalog parts |
+| `fetch` | `fetch_vendor_files` | Download vendor STEP files into the local cache |
+| `audit` | `audit_parts` | Compare records with their vendor STEP bodies |
+| `lens-audit` | `audit_lens_file` | Compare a lens record with a Zemax or CODE V file |
+| `lens-import` | `import_lens_file` | Draft a lens record from a Zemax or CODE V file |
+| `sequential` | `sequential_design` | Analyse an ordered lens prescription (`design` extra), export it as a scene |
+| `diffraction` | `pupil_diffraction` | Propagate a sampled pupil field (`wave` extra) |
+| `fiber-scan` | `fiber_scan` | Axial fibre coupling scan after one lens (`wave` extra) |
+| `catalog` | none | Catalog page in the browser |
+| `generic` | none | Check the generated catalog against its generator |
+| `mcp` | none | Serve the MCP tools over stdin and stdout |
+| none | `scene_guide` | Core scene format, a selected topic, or the full guide |
+| none | `check_scene` | Check that a scene is well formed without tracing it |
+| none | `get_part` | One part's full record |
+| none | `save_scene` | Write scene YAML to a `.yaml` file, after checking it |
+
+An MCP tool takes the scene as exactly one of `scene_yaml` (the YAML text) or `scene_path` (a file on the machine
+that runs the server). It returns the same JSON as its command, except where a section below says otherwise. A
+mistake the caller can fix comes back as a tool error with the same message the command would print.
+
+## trace
+
+```
+optomech trace SCENE [--rays N] [--png FILE] [--irradiance DETECTOR FILE] [--ghosts N]
+                       [--min-child-power X] [--no-blocking] [--vendor-bodies] [--max-bounces N]
+```
+
+Traces every source of the scene and prints the report.
+
+- `--rays N`: ray count of every source, in place of each source's `rays`.
+- `--allow-large`: trace even where the rays are estimated to take more than 4 GB of memory (about 10 kB a ray,
+  55 kB where the field is traced, up to twice that in a scene of more than 32 optical surfaces). Without it such a
+  trace is refused with exit 2 and nothing is traced. `trace`,
+  `beam`, `irradiance`, `fiber-scan`, `diffraction`, `optimize` and `view` take it; the matching MCP tools take
+  `allow_large: true`.
+- `--png FILE`: also write a top view and a side view of the rays and parts.
+- `--irradiance DETECTOR FILE`: also write a PNG of the geometric irradiance on a detector that has `pixel_um`, one
+  image pixel per sensor pixel, and add an `irradiance` block to that detector.
+- `--ghosts N`: how many Fresnel reflections at lens faces a ghost ray may take, 0 to 8. 0 traces no ghosts. Default:
+  the scene's `fresnel: {ghost_order}`, else 2.
+- `--min-child-power X`: trace a split's reflection, a ghost or a second diffraction order only where it carries more
+  than the share X (0 <= X < 1) of its parent ray's power. The light dropped is lost. Default: the scene's
+  `children: {min_power}`, else 0.
+- `--no-blocking`: mounts, posts and other hardware stop no light. Use it to see what the optics alone do.
+- `--vendor-bodies`: check collisions against the vendor STEP bodies instead of the models built from the catalog
+  records. Every body must be in the cache (`fetch`).
+- `--max-bounces N`: most interactions a ray may have (default 64).
+- `--device` and `--dtype` are accepted but change nothing: every trace runs on the CPU in float64. Asking for
+  another device or float32 adds a line to `diagnostics` that says so. Leave both out.
+
+Top-level keys of the report: `scene`, `device`, `dtype`, `rays_launched`, `ghost_order`, `rays_escaped`,
+`rays_blocked`, `blocked`, `detectors`, `elements`, `chief_rays`, `mechanics`, `collisions`, `parts_list`,
+`diagnostics`, and `png` when one was written.
+
+- Review `diagnostics` for warnings, then verify optical targets and mechanical readiness separately.
+  Check `mechanics.collision_bodies.mode` before comparing results across installations.
+- `detectors.NAME`: `rays`, `power`, `centroid_mm`, `rms_radius_mm`, `max_radius_mm`, `divergence_rms_mrad`,
+  `tilt_mrad`, `wavefront_rms_waves`, `collimated`, `best_focus_shift_mm`, `ghosts`, and more. A detector with
+  `pixel_um` adds `centroid_px` and `rms_radius_px`. A `gaussian` source adds a `wave` block (field beam size,
+  waist, M²), and a fibre face adds a `fiber` block (coupling).
+- `power` counts rays geometrically. At an interferometer use `wave.port_power`. Read `fiber.model`
+  alongside the reported coupling and check the target's model when optimizing.
+- Review `mechanics.unmounted`, assemblies, custom cages, placeholder holders and the parts list before building.
+
+Every key is explained in [the report guide](../optomech/scene/guide/report.md).
+
+```bash
+uv run optomech trace examples/beam_expander.yaml --png out.png
+```
+
+MCP: `trace_scene(scene_yaml | scene_path, rays, blocking, vendor_bodies, ghosts, min_child_power)`. `blocking=False`
+is `--no-blocking`. It writes no image.
+
+## beam
+
+```
+optomech beam SCENE DETECTOR [--source NAME] [--direction forward|backward|both] [--png FILE]
+                               [--rays N] [--no-blocking]
+```
+
+The traced field at one detector or monitor. It needs light from a `gaussian` source, or from a `collimated` source
+with `diffraction: true`.
+
+- `--source NAME` selects one source. Choose a source when more than one contributes positive ray power,
+  even when only one has a traced field. A source that carries zero power does not require selection.
+- `--direction`: on a monitor that light crosses both ways, keep one direction. Default `both`.
+- `--png FILE`: also write the intensity in the detector plane with the fibre mode, the beam through its waist, and
+  its profiles.
+
+The report includes `detector`, `direction`, `power`, `wave` and `diagnostics`, plus `source` and `png` when requested
+and `fiber` on a fibre face. The PNG title and `power` show the selected beam's power. At an interferometer,
+`power` equals `wave.port_power` and `ray_power` gives the sum before interference, as in the `trace` command's
+detector `power`. If the field exceeds the beamlet or path limits, `power` is null, `ray_power` gives the ray sum
+and `wave.skipped` explains the limit. A PNG request then fails with the same explanation.
+
+`wave` gives, per principal axis of the beam, `beam_diameter_mm` (4-sigma, ISO 11146) at the detector,
+`waist_diameter_mm`, `waist_shift_mm`, `rayleigh_range_mm` and `m2`. The waist shift and longitudinal plot measure
+distance along the detector or monitor axis. Positive values point along that axis even for a backward beam.
+On a fibre face, `wave.coupling` is the share of the light at the detector that enters the fibre mode, and
+`wave.coupled_power` is the power that enters it. `fiber` gives the coupling of the scene's coupling model
+(default `paraxial`).
+
+```bash
+uv run optomech beam examples/fiber_to_fiber.yaml fiber_out --png beam.png
+```
+
+MCP: `beam_profile(detector, scene_yaml | scene_path, source, png_path, direction, rays, blocking)`, the same
+arguments (`blocking=False` is `--no-blocking`).
+
+## irradiance
+
+```
+optomech irradiance SCENE DETECTOR [--bins NX NY | --pixel-roi LEFT BOTTOM NX NY] [--size-mm W H]
+                                     [--center-mm X Y] [--source NAME] [--wavelength-nm NM]
+                                     [--direction both|forward|backward] [--rays N] [--no-blocking] [--png FILE]
+```
+
+Bins geometric ray power per mm² on a detector or monitor. No diffraction, no fringes, no ghosts.
+
+- `--bins NX NY`: columns and rows (default 64 by 64) over `--size-mm WIDTH HEIGHT` (default: the full aperture),
+  centred at `--center-mm X Y` in the detector's local frame.
+- `--pixel-roi LEFT BOTTOM NX NY`: use a rectangular camera's own pixels (it needs `pixel_um`), counted from 0 at
+  the lower left.
+- `--source`, `--wavelength-nm`: only that source's or that wavelength's light.
+
+Output keys: `model` (`geometric`), `detector`, `frame` (the detector plane's `origin_mm`, `x_axis`, `y_axis` and
+`normal` in table coordinates), `bins`, `size_mm`, `center_mm`, `pixel_size_mm`, `selected_power`, `binned_power`,
+`excluded_power` (light outside the grid), `peak_power_per_mm2`, `irradiance_per_mm2` (a list of NY rows of NX
+values, the first row at the bottom), `diagnostics`, `png`.
+
+```bash
+uv run optomech irradiance examples/plates/catalog.yaml camera --bins 160 120 --size-mm 4 3 --png spot.png
+```
+
+MCP: `detector_irradiance(detector, scene_yaml | scene_path, bins, size_mm, center_mm, source, wavelength_nm,
+direction, rays, pixel_roi, blocking, png_path)`.
+
+## optimize
+
+```
+optomech optimize SCENE [-o SOLVED.yaml] [--png FILE] [--max-iterations N] [--vendor-bodies]
+```
+
+Solves the scene's `optimize` block: moves and turns the elements it names, within their ranges, until the detector
+targets are met. Parts are never changed. The block's format is in
+[the optimize guide](../optomech/scene/guide/optimize.md).
+
+- `-o SOLVED.yaml`: write the solved scene, which is the input text with only the varied numbers changed. Without
+  `-o` the solved scene is not written or printed anywhere.
+- `--png FILE`: a before and after image of the target detectors.
+- `--max-iterations N`: default 40.
+
+Output keys: `converged`, `status`, `all_targets_met`, `iterations`, `merit`, `variables` (each one's `change`,
+`allowed` range and `at_limit`), `targets` (each one's `start`, `value`, `tolerance` and `met`), `sensitivity`,
+`diagnostics` (a target not met, a variable at its limit, variables the targets cannot tell apart),
+`scene_diagnostics` (what a trace of the solved scene reports), and `solved_scene` (the path given to `-o`).
+`sensitivity` estimates how far each variable may move before a target leaves its tolerance.
+It uses local slopes before rounding. A change in beam propagation model during the final
+slope calculation makes this estimate unreliable and sets it to null.
+
+```bash
+uv run optomech optimize examples/fiber_confocal_draft.yaml -o solved.yaml --png before_after.png
+```
+
+MCP: `optimize_scene(scene_yaml | scene_path, output_path, max_iterations, vendor_bodies)`. It always returns the
+solved scene as `scene_yaml`, and `saved` when it wrote `output_path`.
+
+The optimizer and MCP `save_scene` stage the scene beside its destination and replace the file
+only after a successful write. Existing outputs must be writable regular files with no other links.
+When saving a plot and scene together, the CLI checks both, publishes the plot first and attempts
+to restore it if the scene replacement fails or Ctrl+C interrupts the save. A forced process
+kill or power loss between replacements can still leave the new plot alongside the old scene.
+Use fresh output names to keep the previous pair intact.
+
+## view
+
+```
+optomech view SCENE [--port 8765] [--rays N] [--allow-large]
+optomech view --session DIR [--port 8765] [--rays N] [--allow-large]
+```
+
+Serves a live 3D page of the scene at `http://localhost:PORT` (default 8765) and redraws it each time the file is
+saved. It shows elements, rays, detectors, top and side views and a schematic. Notes a person pins in the page are
+written to `SCENE.notes.yaml` beside the scene (`beam_expander.notes.yaml` for `beam_expander.yaml`), never into the
+scene. Their format is in [the notes guide](../optomech/scene/guide/notes.md). `--session DIR` replays a recorded
+agent session step by step instead. The same memory check applies to live scenes and recorded steps.
+Use `--rays N` to reduce sampling or `--allow-large` to accept the estimated memory use.
+The viewer can draw a sample of the launched rays. A split launch can count in more than one
+outcome. Filtering to escaped paths retains the section shared with the other branches.
+Use the detector report for power fractions.
+The server listens on 127.0.0.1 only and runs until stopped (Ctrl+C).
+
+```bash
+uv run optomech view examples/beam_expander.yaml
+uv run optomech view --session examples/sessions/fiber_coupling --port 8766
+```
+
+MCP: `view_scene(scene_path, port)` starts the page in the server's process and returns `url`. It needs a file:
+write one with `save_scene` first.
+
+## bom
+
+```
+optomech bom SCENE
+```
+
+The parts the scene needs, mount hardware included. Output keys: `items` (each with `part_number`, `vendor`,
+`quantity`, `kind`, `description`, `used_by`, `orderable`, `price_usd`, `cost_usd`), `total_parts`,
+`not_in_catalog` (optics given without a part, laser boxes and placeholder holders), `not_orderable` (generated
+parts), `priced_subtotal_usd`, `total_cost_usd` and `unpriced`. Thorlabs parts have `price_usd: null`.
+The subtotal sums priced lines only. The total is null when either `unpriced` or `not_in_catalog` is nonempty.
+Check `assumptions` for fibre lengths. Prices for generated parts are illustrative.
+
+```bash
+uv run optomech bom examples/beam_expander.yaml
+```
+
+MCP: `parts_list(scene_yaml | scene_path)`.
+
+## step
+
+```
+optomech step SCENE -o FILE.step [--no-holes] [--no-vendor]
+```
+
+Writes a STEP assembly, one named body per part, and checks the solid bodies for collisions. It needs the `cad`
+extra (build123d). Hardware uses the vendor STEP body where it is in the cache and a simplified model otherwise.
+`--no-vendor` uses the simplified models even when bodies are cached. `--no-holes` leaves the tapped holes out of
+the breadboard. Output keys: `step` (the path), `bodies`, `collisions`, `diagnostics`, `modelled_hardware` (parts
+that fell back to a model), `note`. A bench of a dozen parts takes about half a minute. The file embeds vendor
+geometry: it is for the user's own use.
+
+```bash
+uv run optomech step examples/beam_expander.yaml -o beam_expander.step
+```
+
+The CLI and MCP tool `export_step(output_path, scene_yaml | scene_path)` both require an output
+path ending in `.step` or `.stp`. Use a separate regular file. The exporter refuses symbolic links
+and files with multiple hard links.
+
+## parts
+
+```
+optomech parts [--vendor Thorlabs|Generic]
+```
+
+Lists catalog parts: `part_number`, `vendor`, `kind`, `description`, `body_audit` and `orderable` for each.
+`--vendor` is not case sensitive. An unknown vendor is an error that lists the vendors. `Thorlabs` parts are real
+parts. `Generic` parts are a generic set of parts for free exploration that no one sells (`orderable: false`). Do
+not mix the two vendors in a setup someone will build.
+
+```bash
+uv run optomech parts --vendor Thorlabs
+```
+
+MCP `list_parts(kind, vendor, search, offset, limit)` adds `specs` and searches part numbers and descriptions
+without regard to case. The first page defaults to 20 matches, with a maximum of 100 per call.
+The response includes `total`. Pass `next_offset` as `offset` until it is null. `get_part(part_number)` returns one part's full record. The record format is
+in [catalog-schema.md](catalog-schema.md).
+
+## fetch
+
+```
+optomech fetch [PART ...] [--scene SCENE] [--delay 30] [--force]
+optomech fetch PART --from FILE
+```
+
+Vendor STEP files are not shipped with the engine. This downloads the files of the named parts, or of every part a
+scene uses, into the local cache: `~/.cache/optomech`, or the directory in the environment variable
+`OPTOMECH_CACHE`. It waits `--delay` seconds (default 30) between downloads and skips files already cached
+(`--force` downloads them again). `--from FILE` copies a STEP file saved by hand into the cache for one part.
+Progress goes to stderr. Output keys: `cache` and `files`, one row per part with `status` (`cached`, `downloaded`,
+`imported`, `failed: ...` with a `hint`, or why there is no file). A failed download is a row, not an error: the part
+keeps its model. Tracing, optimizing and the parts list never need these files. `audit` and `--vendor-bodies` need
+them; `step` and the viewer use them where cached and a model of the part otherwise.
+
+```bash
+uv run optomech fetch --scene examples/beam_expander.yaml
+```
+
+MCP: `fetch_vendor_files(part_numbers, scene_yaml | scene_path, local_file)`. `local_file` is `--from`.
+
+## audit
+
+```
+optomech audit [PART ...] [--record]
+```
+
+Measures each named part's vendor STEP body (all parts when none is named) and compares its outer dimensions with
+the record. A cached body needs the `cad` extra. `status` per part is `agrees` (at least one field measured, every
+one within tolerance), `differs: FIELDS`, `not measured` (a body and datum are here, but the audit has no rule that
+measures this kind), the verdict stored in the record when the body is not cached (`agrees (recorded DATE)`), `no
+vendor body`, `synthetic` (a generated part) or `no body (fiber)`. A field that could not be read off the body (an
+aspheric face with no point to sample) is named after the verdict: `agrees; not measured: asphere1 sag`. `checks`
+lists each field with the record's value, the body's, and whether they agree (`null`: not measured); an aspheric
+face's row adds `samples`, the number of points compared. `--record` writes the outcome into each named part's
+record (`mechanical.step.audit`); it needs the body in the cache. Output keys: `parts` and `summary` (`agree`,
+`differ`, `not_measured`, `from_record`, `synthetic`, `fiber`, `no_vendor_body`).
+
+```bash
+uv run optomech audit LA1509-A
+```
+
+MCP: `audit_parts(part_numbers)`. It cannot `--record`.
+
+## lens-audit
+
+```
+optomech lens-audit PART FILE [--element N]
+```
+
+Compares a catalog lens record with a Zemax (`.zmx`, `.zar`) or CODE V (`.seq`) file on this machine, surface by
+surface. Output keys: `part_number`, `status`, `file` (what was read, and which way the lens faced in it), `checks`
+(each number with the record's value, the file's, the difference and whether it is within `tolerance`),
+`not_mapped` (what the file holds that the engine cannot represent, such as coatings), `tolerance`, `summary`.
+`--element N` picks one glass element (1, 2, ...) of a file that holds several.
+
+```bash
+uv run optomech lens-audit AL1225-A tests/data/lensfiles/al1225_synthetic.zmx
+```
+
+MCP: `audit_lens_file(part_number, file_path, element)`.
+
+## lens-import
+
+```
+optomech lens-import FILE [--part-number PN] [--vendor V] [-o FILE.yaml] [--force] [--reverse] [--element N]
+```
+
+Drafts a catalog lens record from a Zemax or CODE V file. It refuses, naming the surface, a lens the engine cannot
+represent. `--reverse` turns the lens around (the file's last face becomes `r1`). `record` is always the record as JSON. Without `-o`,
+`record_yaml` is the same record as YAML text; with it, the YAML is written to that file and `saved` is its path.
+Output keys: `part_number`, `file`, `not_mapped`, `warnings`, `record`, and `record_yaml` or `saved`. The draft lacks the clear aperture, coating band, nominal focal lengths and STEP
+datum: add them, then place it as described in [catalog-schema.md](catalog-schema.md#adding-a-part).
+
+```bash
+uv run optomech lens-import tests/data/lensfiles/la1131_synthetic.seq --part-number LA1131-DRAFT --vendor Thorlabs -o LA1131-DRAFT.yaml
+```
+
+MCP: `import_lens_file(file_path, part_number, vendor, output_path, element, reverse, overwrite)`. `overwrite` is
+`--force`.
+
+## sequential
+
+```
+optomech sequential PRESCRIPTION [--bench SCENE.yaml] [--export-only] [--imaging] [--png FILE]
+                                   [--optimize SOLVED.yaml]
+```
+
+Reads a centred sequential prescription (`kind: sequential`: an ordered list of lenses in air, with an entrance
+pupil and wavelengths) and reports, per wavelength, `effective_focal_length_mm`, `back_focal_length_mm` and
+`rms_spot_radius_mm`.
+
+- `--bench SCENE.yaml`: also write the prescription as a bench scene for `trace`.
+- `--export-only` (with `--bench`): write the scene without the analysis.
+- `--imaging`: add a radial PSF and an incoherent MTF. `--png FILE` draws them.
+- `--optimize SOLVED.yaml`: minimize the RMS spot over the prescription's `optimize` block and write the solved
+  prescription.
+
+The analysis needs the `design` extra (Optiland and SciPy): `uv run --extra design optomech sequential ...`, or
+`pip install "optomech[design]"`. `--export-only` needs nothing extra. `--optimize` also needs PyTorch
+(`uv run --extra design --with torch ...`).
+
+```bash
+uv run --extra design optomech sequential examples/sequential/singlet.yaml --bench singlet_bench.yaml
+```
+
+MCP: `sequential_design(scene_yaml | scene_path, optimize, imaging, export_only)` returns the scene as
+`bench_yaml` (and the solved prescription as `prescription_yaml`) and writes no file. Start the server with
+`uv run --extra design optomech mcp`.
+
+## diffraction
+
+```
+optomech diffraction SCENE DETECTOR --source NAME --width-mm W (--focal-length-mm F | --distance-mm D)
+                       [--samples 128] [--padding 4] [--diameter-mm D | --slit-mm W H] [--radius-mm R]
+                       [--mfd-um M] [--png FILE]
+```
+
+Samples the traced field of one source on a monitor or detector (the pupil, a square of side `--width-mm`) and
+propagates it as a scalar field to a virtual observation plane: through an ideal lens of focal length
+`--focal-length-mm` to its focal plane, or through `--distance-mm` of air. `--diameter-mm` or `--slit-mm` adds a
+hard stop at the pupil. `--radius-mm` adds the encircled energy within that radius, and `--mfd-um` the coupling into
+a centred Gaussian fibre mode of that diameter (in um). The virtual lens and stop do not change the scene. Output
+keys: `pupil` (how the field was sampled), `input_power`, `transmitted_power`, `peak_power_per_mm2`, `peak_mm`, the
+irradiance cuts through the axis (`axis_mm` with `horizontal_per_mm2` and `vertical_per_mm2`), `encircled_energy`
+and `fiber` when asked for, and `diagnostics`. Choose an unclipped monitor before any aperture as the pupil. Needs
+the `wave` extra (HCIPy; `pip install "optomech[wave]"`):
+
+```bash
+uv run --extra wave optomech diffraction examples/plates/pupil.yaml pupil --source green --width-mm 8 --focal-length-mm 100 --slit-mm 1 4
+```
+
+MCP: `pupil_diffraction(...)`, the same arguments with `png_path` for `--png`. Start the server with `uv run --extra wave optomech mcp`.
+
+## fiber-scan
+
+```
+optomech fiber-scan SCENE DETECTOR --source NAME [--offsets-mm D ...] [--rays N]
+```
+
+Experimental. For a centred Gaussian beam, one round lens and a fibre detector in air, the coupling at each axial
+fibre offset in `--offsets-mm` (1 to 501 values; positive moves the fibre away from the lens). Output: `samples`
+(`offset_mm`, `coupling`, `coupled_power` each) and `best`, the best sampled offset. Confirm a result with `beam`
+before relying on it. Needs the `wave` extra:
+
+```bash
+uv run --extra wave optomech fiber-scan examples/plates/fiber_scan.yaml fiber --source beam_a --offsets-mm -0.02 0 0.02
+```
+
+MCP: `fiber_scan(detector, source, scene_yaml | scene_path, offsets_mm, rays)`, on a server started with the `wave`
+extra.
+
+## catalog
+
+```
+optomech catalog [--port 8766]
+```
+
+Serves the catalog page at `http://localhost:8766`: per part, the vendor body (where cached), the engine's model of
+the part and its part frame, drawn on top of each other. Use it to check a new part's frame. The list shows the
+verdict stored in each record and loads no vendor body; opening a part measures it on its cached body then. A part
+with no vendor body here (a generated part, a file not fetched) shows the engine's model alone; a fibre has no solid.
+Without an internet connection the page lists and audits parts but draws nothing (three.js comes from a CDN). Runs
+until stopped.
+
+## generic
+
+```
+optomech generic [--write]
+```
+
+Checks that every record in `optomech/parts/catalog/generic/` is what `optomech/parts/generic.py` gives. It
+prints `directory`, `seed`, `parts` and an empty `stale` list, or exits with status 2 naming the records that
+differ. `--write` rewrites them. Run it after any change to `generic.py`.
+
+## mcp
+
+```
+optomech mcp
+```
+
+Serves every MCP tool above over stdin and stdout. The repository's `.mcp.json` registers it for Claude Code. The
+server's instructions tell an agent how to work: read `scene_guide`, find parts, trace, act on `diagnostics`,
+optimize and verify the resulting bench. `scene_guide()` returns the core format. Request a topic with
+`scene_guide(topic="report")` or the whole guide with `topic="all"`. The resource
+`optomech://scene-guide` also serves the full text.
+
+## Development
+
+```bash
+uv sync --compile-bytecode                            # once
+uv run pytest -q                                      # fast tests; --slow adds the long ones, -n auto uses all cores
+uv run --group verify pytest -q tests/verification    # the engine against an independent ray tracer (Optiland)
+uv run ruff check optomech tests
+uv run mypy
+```

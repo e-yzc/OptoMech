@@ -1,0 +1,54 @@
+part_number: FBH850-10
+vendor: Thorlabs
+description: Hard-coated bandpass filter, 850 nm center, 10 nm FWHM, 25 mm diameter, mounted
+kind: filter
+optical:
+  # vendor: CWL 850 nm (T > 90%), FWHM 10 nm, blocking 200-830 nm and 870-1200 nm (ODabs > 5)
+  wavelength_range_nm: [200, 1200]
+  coating: "hard-coated bandpass, CWL 850 nm, FWHM 10 nm"
+  # vendor CWL, FWHM and blocking as a table: see source.note
+  transmittance:
+    wavelengths_nm: [200, 830, 845, 850, 855, 870, 1200]
+    values: [1.0e-05, 1.0e-05, 0.45, 0.9, 0.45, 1.0e-05, 1.0e-05]
+    aoi_deg: 0
+  # vendor: clear aperture 21.1 mm
+  clear_aperture: 21.1
+mechanical:
+  # vendor: 25.0 mm outer diameter, 3.5 mm mounted thickness
+  diameter: 25.0
+  thickness: 3.5
+  step:
+    url: https://media.thorlabs.com/globalassets/items/f/fb/fbh/fbh850-10/ttn097946-e0w.step
+    origin: [0, 0, -1.75]
+    x: [1, 0, 0]
+    z: [0, 0, 1]
+    audit:
+      checked: 2026-12-16
+      status: agrees
+      sha256: c23d17306b8d9c92994e99fd2a31be2dbc264315d6ede0302f11420134bfb55e
+      bytes: 545542
+      record: 2fb5ec937eeee556
+      measured:
+        diameter: 25.0
+        thickness: 3.5
+commercial:
+  checked: 2026-12-15
+  url: https://www.thorlabs.com/item/FBH850-10
+source:
+  checked: 2026-12-15
+  url: https://www.thorlabs.com/hard-coated-nir-bandpass-filters?pn=FBH850-10
+  note: 'Item row of the family page spec table: Center Wavelength "850 nm (T > 90%)", FWHM Bandwidth "10 nm",
+    Blocking Regions "200 - 830 nm, 870 - 1200 nm (ODabs > 5)", Mounted Thickness 3.5 mm, Clear Aperture Ø21.1 mm,
+    Outer Diameter Ø25.0 mm; the page states all specifications at AOI = 0 deg and the center wavelength as nominal
+    (typically within ±0.5%). The page gives no transmission curve values (the raw data file was not read), so the
+    transmittance is the stated points only: T > 90% at the CWL stored as 0.9 (the lower bound), half of that (0.45)
+    at CWL -/+ FWHM/2 (845 and 855 nm, the stated full width at half maximum taken against the stated peak bound),
+    and ODabs > 5 stored as 1.0e-05 (as FELH0500 floors its curve at the OD the page states) at both ends of each
+    blocking region; the engine interpolates linearly between these points, which the vendor does not state. The
+    table covers only the stated regions, so a source outside 200-1200 nm is refused. The page gives no effective
+    index (n_eff is the default 2.0). The filter absorbs what it does not pass in the trace (no ''reflects'').
+    Substrate UV fused silica (Table 1.1). The part frame is that of FELH0500 (origin on
+    the face of the 3.5 mm ring, z its normal), the same 25.0 mm ring housing; the vendor drawing does not show which
+    face is coated. The STEP datum is read off the vendor body: origin on the ring face nearer the glass (the glass,
+    23.3 mm across and 2.0 mm thick, lies 0.2 mm behind it), z into the part, as FELH0500; the body does not show which
+    face is coated.'

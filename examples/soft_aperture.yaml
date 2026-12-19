@@ -1,0 +1,36 @@
+# A Gaussian soft aperture: a 633 nm Gaussian beam of 1/e^2 radius a = 1 mm, at its waist, meets a graded ND filter
+# whose power transmission is 0.96 exp(-2 r^2 / w^2), w = 1.3 mm (GSA25-130V). It passes 0.96 w^2 / (a^2 + w^2) =
+# 0.603 of the power, and the beam leaves Gaussian, narrower: 1 / a'^2 = 1 / a^2 + 1 / w^2, a' = 0.793 mm, still at
+# its waist (the filter only shades it), so 'camera' 50 mm on should read a beam_diameter of 1.586 mm and a waist of
+# the same size 50 mm behind it. 'before' sees the beam as it comes, 2 mm across.
+#
+#   uv run optomech trace examples/soft_aperture.yaml --png soft_aperture.png
+#
+# Each beamlet of the traced field takes the transmission at its own ray, so the field after a graded filter is
+# approximate where the profile changes across a beamlet: here it reads 1.601 mm (1% wide; with fewer rays the report
+# says how many it needs) and puts the waist 109 mm behind the camera, not 50 (2% of the new beam's 3.1 m Rayleigh
+# range). The power, 0.603, is exact per ray. Generated parts (vendor Generic, no one sells them): GSA25-130V in a ring mount. Lengths in mm.
+name: Gaussian soft aperture
+
+table: {part: GT-4560, corner: [-150, -225]}
+
+sources:
+  - name: laser
+    type: gaussian
+    position: [-100, 0, 75]
+    axis: [1, 0, 0]
+    wavelength_nm: 633
+    waist_diameter: 2.0
+    waist_position: 100 # at the soft aperture
+    rays: 4000
+
+elements:
+  - {name: before, type: monitor, position: [-30, 0, 75], axis: [1, 0, 0], diameter: 10}
+
+  - name: soft_aperture
+    part: GSA25-130V
+    position: [0, 0, 75]
+    axis: [1, 0, 0]
+    mount: {optic_mount: GLM-25, post: GP-25, post_holder: GH-40, base: GB-60}
+
+  - {name: camera, type: detector, position: [50, 0, 75], axis: [1, 0, 0], diameter: 10}

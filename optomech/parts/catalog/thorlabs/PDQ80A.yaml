@@ -1,0 +1,50 @@
+part_number: PDQ80A
+vendor: Thorlabs
+description: Quadrant detector sensor head, Si, 400 - 1050 nm, 7.8 mm sensor
+kind: detector
+optical:
+  wavelength_range_nm: [400, 1050]
+mechanical:
+  # vendor: sensor diameter (a round sensor; the gap between the quadrants is not modelled)
+  diameter: 7.8
+  # vendor body: housing across the light, along it, and upright
+  width: 30.48
+  thickness: 16.54
+  height: 50.8
+  # vendor body: sensor centre above the face with the tap
+  axis_height: 39.37
+  # vendor body: the tap axis is 2.26 mm in front of the sensor plane (negative is toward the light)
+  tap_offset: -2.26
+  # vendor body: middle of the housing relative to the sensor plane
+  body_offset: -0.37
+  # vendor: SM05-threaded opening (the body's thread bore is 12.90 mm)
+  clear_aperture: 12.7
+  step:
+    url: https://media.thorlabs.com/globalassets/items/p/pd/pdq/pdq80a/13183-e0w.step
+    origin: [-23.483, 29.502, 2.323]
+    x: [0, 0, 1]
+    z: [0, 1, 0]
+    audit:
+      checked: 2026-12-16
+      status: agrees
+      sha256: 3eeb0afa0fceec2c034e8a315c65eb77f3b996b2803d21ea04eb2751b276d958
+      bytes: 3768929
+      record: 41da8e91395fdf55
+      measured:
+        axis_height: 39.37
+        width: 30.48
+        thickness: 16.535
+        height: 50.8
+        body_offset: -0.368
+commercial:
+  checked: 2026-12-15
+  url: https://www.thorlabs.com/item/PDQ80A
+source:
+  checked: 2026-12-15
+  url: https://www.thorlabs.com/position-sensing-detectors?pn=PDQ80A
+  note: "Wavelength range and sensor size (diameter 7.8 mm) from the quadrant detector table. The 42 um gap between the
+    quadrants is not modelled (the detector counts the whole disc; its report gives the beam's centroid). The housing
+    (page 50.8 mm x 30.5 mm x 16.5 mm), its tap and the sensor plane are measured off the vendor STEP body (the fields
+    marked vendor body); clear_aperture is the page's diameter 12.7 mm SM05-threaded opening. The STEP datum is read off
+    the vendor body: origin at the centre of the sensor (the face of the four quadrants), x the way the light travels, z
+    up with the housing standing on the tap in its narrow end face."

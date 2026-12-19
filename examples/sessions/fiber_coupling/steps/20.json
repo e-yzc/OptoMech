@@ -1,0 +1,46 @@
+{
+ "k": 20,
+ "say": "Looking at the focused field on the fibre face against the 630HP mode, to confirm the 99.9% coupling is a round, aberration-free spot and not a fluke of the numbers.",
+ "tool": "beam_profile",
+ "args": {
+  "scene_path": "coupler_solved.yaml",
+  "detector": "fiber_in",
+  "png_path": "fiber_in_beam.png"
+ },
+ "ok": true,
+ "result": {
+  "detector": "fiber_in",
+  "power": 0.881728,
+  "wave": {
+   "beamlets": 1733,
+   "edge_power_share": 0.0,
+   "edge_coupling_error": 0.0,
+   "beam_diameter_mm": [
+    0.0041558,
+    0.0041557
+   ],
+   "waist_diameter_mm": [
+    0.0040698,
+    0.0040696
+   ],
+   "waist_shift_mm": [
+    0.0043295,
+    0.004329
+   ],
+   "rayleigh_range_mm": [
+    0.0209455,
+    0.020944
+   ],
+   "m2": [
+    0.9812,
+    0.9812
+   ],
+   "coupling": 0.998507,
+   "coupled_power": 0.880412
+  },
+  "diagnostics": [],
+  "png": "fiber_in_beam.png"
+ },
+ "scene_yaml": "name: HeNe to 630HP fibre coupler\ntable:\n  part: MB3045/M\n  corner: [-225, -150]\nmount_defaults:\n  post: TR50/M\n  post_holder: PH50/M\n  base: BA1S/M\nsources:\n  - name: HeNe\n    type: gaussian\n    waist_diameter: 0.8\n    position: [-215, -110, 90]\n    yaw_deg: 0\n    wavelength_nm: 633\n    rays: 2000\nelements:\n  - name: M1\n    part: BB1-E02\n    position: [-170, -110, 90]\n    yaw_deg: 135\n    mount: {optic_mount: KM100, post: TR30/M}\n  - name: M2\n    part: BB1-E02\n    position: [-170, 0, 90]\n    yaw_deg: -45\n    mount: {optic_mount: KM100, post: TR30/M}\n  - name: L1\n    part: LA1951-A\n    position: [-100, 0, 90]\n    yaw_deg: 0\n    mount: {optic_mount: LMR1/M}\n  - name: L2\n    part: LA1433-A\n    position: [73.098553, 0, 90]\n    yaw_deg: 0\n    flip: true\n    mount: {optic_mount: LMR1/M}\n  - name: collimation\n    type: monitor\n    diameter: 25\n    position: [90, 0, 90]\n    yaw_deg: 0\n  - name: L3\n    part: AL1225-B\n    position: [110, 0, 90]\n    yaw_deg: 0\n    mount: {optic_mount: LMR05/M}\n  - name: fiber_in\n    type: detector\n    fiber: 630HP\n    diameter: 2.5\n    position: [134.176083, 0, 90]\n    yaw_deg: 0\noptimize:\n  variables:\n    - {of: L2, vary: along_axis, range: 5}\n    - {of: fiber_in, vary: x, range: 2}\n    - {of: fiber_in, vary: y, range: 0.2}\n    - {of: fiber_in, vary: z, range: 0.2}\n  targets:\n    - {at: collimation, measure: wavefront_rms_waves, reference: plane}\n    - {at: fiber_in, measure: coupling}\n",
+ "at": "2026-12-09T19:57:11+00:00"
+}

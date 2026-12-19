@@ -1,0 +1,46 @@
+part_number: BSX10
+vendor: Thorlabs
+description: 90:10 (R:T) plate beamsplitter, 1 inch, UV fused silica, 400-700 nm
+kind: beamsplitter
+nominal:
+  substrate: fused silica
+  wedge_arcmin: 30
+optical:
+  # vendor: 90:10 (R:T), 400-700 nm, 45 deg AOI
+  wavelength_range_nm: [400, 700]
+  coating: "90:10 (R:T), 400-700 nm"
+  reflectance: 0.9
+  transmittance: 0.1
+mechanical:
+  diameter: 25.4
+  thickness: 5.0
+  step:
+    url: https://media.thorlabs.com/globalassets/items/b/bs/bsx/bsx10/23280-e0w.step
+    origin: [0, 0, 5.0]
+    x: [1, 0, 0]
+    z: [0, 0, 1]
+    audit:
+      checked: 2026-12-16
+      status: agrees
+      sha256: a1d2a50d7d92cfea5a489e98b82d4437bbcf257ee6bd8ee01b4bb8613157fa26
+      bytes: 284672
+      record: d44ede96441365c2
+      measured:
+        diameter: 25.4
+        thickness: 4.999
+commercial:
+  checked: 2026-12-15
+  url: https://www.thorlabs.com/item/BSX10
+source:
+  checked: 2026-12-15
+  url: https://www.thorlabs.com/uv-fused-silica-broadband-plate-beamsplitters-coating-400---700-nm?pn=BSX10
+  note: 'Read from the Thorlabs family page, the 90:10 (R:T) plate beamsplitter table (group 5): size, thickness 5 mm,
+    wedge 30 arcmin, and Overall Performance Tabs = 10 +/- 8%, Rabs = 90 +/- 8%, Tabs + Rabs > 99%, |Ts - Tp| < 35% and
+    |Rs - Rp| < 35%, 45 deg AOI. reflectance and transmittance are the nominal Rabs and Tabs, as the cube BS013 stores
+    its nominal values (BSN11 uses the raw data file at 780 nm, which is not in the saved page data). Front surface:
+    splitter coating for 400 - 700 nm; back surface: AR coating for the same range, wedged; UV fused silica (Overview
+    tab). The saved page states no clear aperture. The STEP datum is read off the vendor
+    body: origin at the centre of the coated face (the face square to the axis, the other being wedged, as BSN11''s
+    drawing places the coating), z its outward normal, the plate behind it. The default ideal plane omits the glass
+    path. Set
+    trace_substrate to true and supply wedge_azimuth_deg to model the wedge.'

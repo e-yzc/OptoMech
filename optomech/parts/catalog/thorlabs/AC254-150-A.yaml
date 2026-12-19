@@ -1,0 +1,52 @@
+part_number: AC254-150-A
+vendor: Thorlabs
+description: Cemented achromatic doublet, 1 inch diameter, f = 150 mm, N-BK7/SF5, AR coated 400-700 nm
+kind: lens
+optical:
+  wavelength_range_nm: [400, 700]
+  coating: "A: broadband AR 400-700 nm"
+  ar_reflectance: 0.005
+  radii: [91.62, -66.68, -197.7]
+  thicknesses: [5.7, 2.2]
+  materials: [N-BK7, SF5]
+  clear_aperture: 22.86
+mechanical:
+  diameter: 25.4
+  edge_thickness: 6.6
+  step:
+    url: https://media.thorlabs.com/globalassets/items/a/ac/ac2/ac254-150-a/20530-e0w.step?v=0116101929
+    origin: [0, 0, 0]
+    x: [1, 0, 0]
+    z: [0, 0, -1]
+    audit:
+      checked: 2026-12-16
+      status: agrees
+      sha256: ae486f9d599cb1987f4ad30c9716040bbb985aa607971eb0ad28237aaf070506
+      bytes: 274389
+      record: 9ddca31c1fc73ad3
+      measured:
+        diameter: 25.4
+        radii:
+        - 91.62
+        - -66.68
+        - -197.7
+        thicknesses:
+        - 5.7
+        - 2.2
+        edge_thickness: 6.607
+nominal:
+  wavelength_nm: 587.6
+  efl: 150
+  bfl: 146.1
+commercial:
+  checked: 2026-12-08
+  url: https://www.thorlabs.com/item/AC254-150-A
+source:
+  checked: 2026-12-08
+  url: https://www.thorlabs.com/unmounted-achromatic-doublets-ar-coated-400---700-nm?pn=AC254-150-A
+  note: 'Radii, centre thicknesses and glasses from the vendor Zemax file https://media.thorlabs.com/globalassets/items/a/ac/ac2/ac254-150-a/20530-s03.zmx (lens-import, checked with
+    lens-audit); they agree with the family page table (R1, R2, R3, tc1, tc2). Edge thickness (nominal), focal length
+    and back focal length (from R3, the flatter side, with the collimated beam entering at R1) from that table; design
+    wavelengths 486.1, 587.6 and 656.3 nm, the file''s primary 587.6 nm. Coating 400-700 nm, Ravg < 0.5% per surface at
+    0 deg (ar_reflectance 0.005, the bound); clear aperture > 90% of the diameter (0.9 x 25.4 mm). The cemented face is a
+    bare step between the glasses (no cement layer, docs/known-limits.md).'

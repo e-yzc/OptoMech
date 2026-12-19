@@ -1,0 +1,47 @@
+part_number: LA1708-B
+vendor: Thorlabs
+description: N-BK7 plano-convex lens, 1 inch diameter, f = 200 mm, AR coated 650-1050 nm
+kind: lens
+optical:
+  # vendor: B: broadband AR 650-1050 nm
+  wavelength_range_nm: [650, 1050]
+  coating: "B: broadband AR 650-1050 nm"
+  # vendor: B coating, Ravg < 0.5% per face over 650-1050 nm (the bound, taken as the residual)
+  ar_reflectance: 0.005
+  r1: 103.01
+  r2: .inf
+  thickness: 2.78
+  material: N-BK7
+  # vendor: >90% of diameter
+  clear_aperture: 22.86
+mechanical:
+  diameter: 25.4
+  edge_thickness: 2.0
+  step:
+    url: https://media.thorlabs.com/globalassets/items/l/la/la1/la1708-b/4499-e0w.step
+    origin: [0, 0, 0]
+    x: [1, 0, 0]
+    z: [0, 0, -1]
+    audit:
+      checked: 2026-12-07
+      status: agrees
+      sha256: 34a44d044e135916a614424bfc5ce6de67592764436d7a3027bdb47fcbe3266c
+      bytes: 19691
+      record: f3a254d0af2142d3
+      measured:
+        diameter: 25.4
+        thickness: 2.78
+        edge_thickness: 1.994
+        r1: 103.01
+        r2: .inf
+nominal:
+  wavelength_nm: 587.6
+  efl: 199.3
+  bfl: 197.5
+commercial:
+  checked: 2026-12-04
+  url: https://www.thorlabs.com/item/LA1708-B
+source:
+  checked: 2026-11-23
+  url: https://media.thorlabs.com/globalassets/items/l/la/la1/la1708-b/4499-e0w.pdf
+  note: Radius and centre thickness from the vendor Zemax file 4499-S03 (drawing 4499-E01 rounds to R103.0, 2.8 mm). Focal lengths from the drawing at 587.6 nm. BBAR 650-1050 nm, Ravg < 0.5 % per face (ar_reflectance 0.005, the bound).

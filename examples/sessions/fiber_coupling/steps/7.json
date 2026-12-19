@@ -1,0 +1,52 @@
+{
+ "k": 7,
+ "say": "Listing posts to pick a height that suits a HeNe beam.",
+ "tool": "list_parts",
+ "args": {
+  "kind": "post",
+  "vendor": "Thorlabs"
+ },
+ "ok": true,
+ "result": {
+  "parts": [
+   {
+    "part_number": "TR30/M",
+    "vendor": "Thorlabs",
+    "kind": "post",
+    "description": "Optical post, 12.7 mm diameter, 30 mm long, M4 setscrew and M6 tap",
+    "body_audit": "agrees (2026-12-08)",
+    "orderable": true,
+    "specs": {
+     "length": 30.0,
+     "diameter": 12.7
+    }
+   },
+   {
+    "part_number": "TR50/M",
+    "vendor": "Thorlabs",
+    "kind": "post",
+    "description": "Optical post, 12.7 mm diameter, 50 mm long, M4 setscrew and M6 tap",
+    "body_audit": "agrees (2026-12-08)",
+    "orderable": true,
+    "specs": {
+     "length": 50.0,
+     "diameter": 12.7
+    }
+   },
+   {
+    "part_number": "TR75/M",
+    "vendor": "Thorlabs",
+    "kind": "post",
+    "description": "Optical post, 12.7 mm diameter, 75 mm long, M4 setscrew and M6 tap",
+    "body_audit": "agrees (2026-12-08)",
+    "orderable": true,
+    "specs": {
+     "length": 75.0,
+     "diameter": 12.7
+    }
+   }
+  ]
+ },
+ "scene_yaml": null,
+ "at": "2026-12-09T19:54:59+00:00"
+}

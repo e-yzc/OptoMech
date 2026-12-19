@@ -1,0 +1,67 @@
+name: shaped apertures and monitors
+# A D-shaped pickoff mirror takes half of a 10 mm beam to a camera; the other half goes past its straight edge
+# and through a lens. A mirror with a 3 mm hole then folds the outside of the converging beam to a second camera
+# and lets the middle through to a focus. Monitors look at the beam on the way without stopping it.
+sources:
+  - name: laser
+    type: collimated
+    position: [0, 0, 0]
+    axis: [1, 0, 0]
+    diameter: 10
+    wavelength_nm: 633
+    rays: 3000
+
+elements:
+  - name: beam_in
+    type: monitor
+    position: [30, 0, 0]
+    axis: [1, 0, 0]
+    diameter: 25
+
+  - name: pickoff
+    type: mirror
+    position: [80, 0, 0]
+    yaw_deg: 135
+    # Corners in the mirror's local x, y. Local x lies in the table plane, here pointing to -x and -y, so the D
+    # covers the half of the beam at y < 0; its straight edge runs through the beam centre.
+    aperture: {polygon: [[0, -12.7], [12.7, -12.7], [12.7, 12.7], [0, 12.7]]}
+
+  - name: pickoff_cam
+    type: detector
+    position: [80, 60, 0]
+    axis: [0, 1, 0]
+    size: [15, 12]
+
+  - name: L
+    type: lens
+    position: [150, 0, 0]
+    axis: [1, 0, 0]
+    r1: 51.5
+    r2: .inf
+    thickness: 3.6
+    diameter: 25.4
+    material: N-BK7
+
+  - name: after_lens
+    type: monitor
+    position: [180, 0, 0]
+    axis: [1, 0, 0]
+    aperture: {ellipse: [20, 14]}
+
+  - name: holed_mirror
+    type: mirror
+    position: [200, 0, 0]
+    yaw_deg: 225
+    aperture: {annulus: [3, 25.4]}
+
+  - name: ring_cam
+    type: detector
+    position: [200, -40, 0]
+    axis: [0, -1, 0]
+    aperture: {ellipse: [12, 12]}
+
+  - name: focus
+    type: detector
+    position: [250, 0, 0]
+    axis: [1, 0, 0]
+    diameter: 5

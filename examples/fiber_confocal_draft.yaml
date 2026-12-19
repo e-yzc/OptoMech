@@ -1,0 +1,95 @@
+# The fibre-coupled confocal of fiber_confocal.yaml as a first draft, for the optimizer to finish.
+#
+# The lenses stand where the catalog focal length says (25 mm from each fibre tip to the middle of
+# its asphere) and the cube is 0.2 deg off square. Neither is right: the collimator's focal length is
+# not measured from its middle, and the tilted cube walks the spot off the detection fibre.
+#
+#   uv run optomech optimize examples/fiber_confocal_draft.yaml -o solved.yaml --png before_after.png
+#
+# moves three things until three measurements are met:
+#   - the collimator along its axis, until the beam leaving the unused port of the cube is a plane wave;
+#   - the cube's angle, until the spot is centred on the detection fibre;
+#   - the detection fibre along the beam, until the returning wave converges on it.
+#
+# Lengths in mm; the table top is z = 0.
+name: fibre-coupled confocal, first draft
+
+table:
+  part: MB4560/M
+  corner: [-112.5, -137.5] # tapped holes on multiples of 25 mm
+
+mount_defaults:
+  post: TR30/M
+  post_holder: PH30/M
+  base: BA1S/M
+
+sources:
+  # The excitation fibre tip: 780HP, its Gaussian mode (MFD 5.0 um) with the waist on the fibre face.
+  - name: fiber_in
+    type: gaussian
+    waist_diameter: 0.005
+    position: [0, 0, 75]
+    axis: [1, 0, 0]
+    wavelength_nm: 780
+    rays: 2000
+
+elements:
+  - name: C_in
+    part: AL1225-B # f = 25 mm asphere, plano side toward the fibre
+    position: [25, 0, 75]
+    axis: [1, 0, 0]
+    flip: true
+    mount: {optic_mount: LMR05/M}
+
+  - name: BS
+    part: BS014
+    position: [100, 0, 75]
+    yaw_deg: 45.2 # passes +x; light coming back along -x is reflected to +y
+    mount: {optic_mount: BSH1/M}
+
+  # What the cube reflects on the way in leaves through its unused port. A camera or a shear plate
+  # there shows whether the excitation beam is collimated.
+  - name: monitor
+    type: detector
+    diameter: 12
+    position: [100, -60, 75]
+    axis: [0, -1, 0]
+
+  - name: objective
+    type: ideal_lens
+    focal_length: 3.0
+    diameter: 4.9 # entrance pupil
+    housing_diameter: 20 # the barrel stops what overfills the pupil
+    position: [175, 0, 75]
+    axis: [1, 0, 0]
+
+  - name: sample
+    type: mirror
+    diameter: 5
+    position: [178, 0, 75]
+    axis: [-1, 0, 0]
+
+  - name: C_out
+    part: AL1225-B
+    position: [100, 85, 75]
+    axis: [0, 1, 0]
+    mount: {optic_mount: LMR05/M}
+
+  # The plane of the detection fibre. The core is 5 um across; the detector is 1 mm so that a spot
+  # that misses the core is still measured.
+  - name: fiber_out
+    type: detector
+    diameter: 1.0
+    mode_field_diameter: 0.005
+    position: [100, 110, 75]
+    axis: [0, 1, 0]
+
+optimize:
+  variables:
+    - {of: C_in, vary: along_axis, range: 3}
+    - {of: BS, vary: yaw_deg, range: 1}
+    - {of: fiber_out, vary: y, range: 3}
+  targets:
+    - {at: monitor, measure: wavefront_rms_waves, reference: plane}
+    - {at: fiber_out, measure: wavefront_rms_waves, reference: focus}
+    - {at: fiber_out, measure: centroid_mm, target: [0, 0]}

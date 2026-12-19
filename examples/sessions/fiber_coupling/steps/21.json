@@ -1,0 +1,206 @@
+{
+ "k": 21,
+ "say": "Pulling the order list for the finished coupler.",
+ "tool": "parts_list",
+ "args": {
+  "scene_path": "coupler_solved.yaml"
+ },
+ "ok": true,
+ "result": {
+  "items": [
+   {
+    "part_number": "MB3045/M",
+    "vendor": "Thorlabs",
+    "quantity": 1,
+    "kind": "breadboard",
+    "description": "Aluminium breadboard, 300 mm x 450 mm x 12.7 mm, M6 taps",
+    "used_by": [
+     "table"
+    ],
+    "orderable": true,
+    "price_usd": null,
+    "cost_usd": null
+   },
+   {
+    "part_number": "AL1225-B",
+    "vendor": "Thorlabs",
+    "quantity": 1,
+    "kind": "lens",
+    "description": "N-BK7 precision asphere, 12.5 mm diameter, f = 25 mm, NA 0.23, AR coated 650-1050 nm",
+    "used_by": [
+     "L3"
+    ],
+    "orderable": true,
+    "price_usd": null,
+    "cost_usd": null
+   },
+   {
+    "part_number": "LA1433-A",
+    "vendor": "Thorlabs",
+    "quantity": 1,
+    "kind": "lens",
+    "description": "N-BK7 plano-convex lens, 1 inch diameter, f = 149.5 mm, AR coated 350-700 nm",
+    "used_by": [
+     "L2"
+    ],
+    "orderable": true,
+    "price_usd": null,
+    "cost_usd": null
+   },
+   {
+    "part_number": "LA1951-A",
+    "vendor": "Thorlabs",
+    "quantity": 1,
+    "kind": "lens",
+    "description": "N-BK7 plano-convex lens, 1 inch diameter, f = 25.3 mm, AR coated 350-700 nm",
+    "used_by": [
+     "L1"
+    ],
+    "orderable": true,
+    "price_usd": null,
+    "cost_usd": null
+   },
+   {
+    "part_number": "BB1-E02",
+    "vendor": "Thorlabs",
+    "quantity": 2,
+    "kind": "mirror",
+    "description": "Broadband dielectric mirror, 1 inch diameter, 400-750 nm",
+    "used_by": [
+     "M1",
+     "M2"
+    ],
+    "orderable": true,
+    "price_usd": null,
+    "cost_usd": null
+   },
+   {
+    "part_number": "KM100",
+    "vendor": "Thorlabs",
+    "quantity": 2,
+    "kind": "mount",
+    "description": "Kinematic mirror mount for 1 inch optics",
+    "used_by": [
+     "M1",
+     "M2"
+    ],
+    "orderable": true,
+    "price_usd": null,
+    "cost_usd": null
+   },
+   {
+    "part_number": "LMR05/M",
+    "vendor": "Thorlabs",
+    "quantity": 1,
+    "kind": "mount",
+    "description": "Lens mount with retaining ring for 1/2 inch optics, M4 tap",
+    "used_by": [
+     "L3"
+    ],
+    "orderable": true,
+    "price_usd": null,
+    "cost_usd": null
+   },
+   {
+    "part_number": "LMR1/M",
+    "vendor": "Thorlabs",
+    "quantity": 2,
+    "kind": "mount",
+    "description": "Lens mount with retaining ring for 1 inch optics, M4 tap",
+    "used_by": [
+     "L1",
+     "L2"
+    ],
+    "orderable": true,
+    "price_usd": null,
+    "cost_usd": null
+   },
+   {
+    "part_number": "TR30/M",
+    "vendor": "Thorlabs",
+    "quantity": 2,
+    "kind": "post",
+    "description": "Optical post, 12.7 mm diameter, 30 mm long, M4 setscrew and M6 tap",
+    "used_by": [
+     "M1",
+     "M2"
+    ],
+    "orderable": true,
+    "price_usd": null,
+    "cost_usd": null
+   },
+   {
+    "part_number": "TR50/M",
+    "vendor": "Thorlabs",
+    "quantity": 3,
+    "kind": "post",
+    "description": "Optical post, 12.7 mm diameter, 50 mm long, M4 setscrew and M6 tap",
+    "used_by": [
+     "L1",
+     "L2",
+     "L3"
+    ],
+    "orderable": true,
+    "price_usd": null,
+    "cost_usd": null
+   },
+   {
+    "part_number": "PH50/M",
+    "vendor": "Thorlabs",
+    "quantity": 5,
+    "kind": "post_holder",
+    "description": "Post holder for 12.7 mm posts, spring-loaded thumbscrew, L = 50 mm",
+    "used_by": [
+     "M1",
+     "M2",
+     "L1",
+     "L2",
+     "L3"
+    ],
+    "orderable": true,
+    "price_usd": null,
+    "cost_usd": null
+   },
+   {
+    "part_number": "BA1S/M",
+    "vendor": "Thorlabs",
+    "quantity": 5,
+    "kind": "base",
+    "description": "Mounting base, 25 mm x 58 mm x 10 mm",
+    "used_by": [
+     "M1",
+     "M2",
+     "L1",
+     "L2",
+     "L3"
+    ],
+    "orderable": true,
+    "price_usd": null,
+    "cost_usd": null
+   }
+  ],
+  "total_parts": 26,
+  "not_in_catalog": [
+   "fiber_in"
+  ],
+  "not_orderable": [],
+  "priced_subtotal_usd": 0,
+  "total_cost_usd": null,
+  "unpriced": [
+   "MB3045/M",
+   "AL1225-B",
+   "LA1433-A",
+   "LA1951-A",
+   "BB1-E02",
+   "KM100",
+   "LMR05/M",
+   "LMR1/M",
+   "TR30/M",
+   "TR50/M",
+   "PH50/M",
+   "BA1S/M"
+  ]
+ },
+ "scene_yaml": "name: HeNe to 630HP fibre coupler\ntable:\n  part: MB3045/M\n  corner: [-225, -150]\nmount_defaults:\n  post: TR50/M\n  post_holder: PH50/M\n  base: BA1S/M\nsources:\n  - name: HeNe\n    type: gaussian\n    waist_diameter: 0.8\n    position: [-215, -110, 90]\n    yaw_deg: 0\n    wavelength_nm: 633\n    rays: 2000\nelements:\n  - name: M1\n    part: BB1-E02\n    position: [-170, -110, 90]\n    yaw_deg: 135\n    mount: {optic_mount: KM100, post: TR30/M}\n  - name: M2\n    part: BB1-E02\n    position: [-170, 0, 90]\n    yaw_deg: -45\n    mount: {optic_mount: KM100, post: TR30/M}\n  - name: L1\n    part: LA1951-A\n    position: [-100, 0, 90]\n    yaw_deg: 0\n    mount: {optic_mount: LMR1/M}\n  - name: L2\n    part: LA1433-A\n    position: [73.098553, 0, 90]\n    yaw_deg: 0\n    flip: true\n    mount: {optic_mount: LMR1/M}\n  - name: collimation\n    type: monitor\n    diameter: 25\n    position: [90, 0, 90]\n    yaw_deg: 0\n  - name: L3\n    part: AL1225-B\n    position: [110, 0, 90]\n    yaw_deg: 0\n    mount: {optic_mount: LMR05/M}\n  - name: fiber_in\n    type: detector\n    fiber: 630HP\n    diameter: 2.5\n    position: [134.176083, 0, 90]\n    yaw_deg: 0\noptimize:\n  variables:\n    - {of: L2, vary: along_axis, range: 5}\n    - {of: fiber_in, vary: x, range: 2}\n    - {of: fiber_in, vary: y, range: 0.2}\n    - {of: fiber_in, vary: z, range: 0.2}\n  targets:\n    - {at: collimation, measure: wavefront_rms_waves, reference: plane}\n    - {at: fiber_in, measure: coupling}\n",
+ "at": "2026-12-09T19:57:11+00:00"
+}

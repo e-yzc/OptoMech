@@ -1,0 +1,51 @@
+part_number: CS126MU
+vendor: Thorlabs
+description: Kiralux 12.3 MP monochrome CMOS camera, 14.131 x 10.35 mm sensor, 3.45 um pixels
+kind: detector
+optical:
+  # vendor: imaging area 14.131 mm x 10.35 mm (H x V), 4096 x 3000 pixels of 3.45 um
+  size: [14.131, 10.35]
+  pixel_um: 3.45
+mechanical:
+  # vendor body: housing block across the sensor's long side, along the optical axis, and upright (the C-mount adapter, the rear cover and the fan are separate solids of the file and not counted)
+  width: 60.33
+  thickness: 59.54
+  height: 47.62
+  # vendor body: sensor centre above the face with the tap
+  axis_height: 23.81
+  # vendor body: the tap axis is 4.65 mm in front of the sensor plane (negative is toward the light)
+  tap_offset: -4.65
+  # vendor body: middle of the housing relative to the sensor plane
+  body_offset: 19.58
+  # vendor body: opening of the retaining ring in front of the sensor
+  clear_aperture: 22.91
+  step:
+    url: https://media.thorlabs.com/globalassets/items/c/cs/cs1/cs126mu/itn004791-e0w.step
+    origin: [0, 0, -25.133]
+    x: [0, 0, 1]
+    z: [0, 1, 0]
+    audit:
+      checked: 2026-12-16
+      status: agrees
+      sha256: f8bec2687e3e074e8b151895235ac1f22e91cc043cb85eb57b6a463dfb1ac5f4
+      bytes: 23823105
+      record: 012f6f6a51d38c09
+      measured:
+        axis_height: 23.813
+        width: 60.325
+        thickness: 59.538
+        height: 47.625
+        body_offset: 19.583
+commercial:
+  checked: 2026-12-15
+  url: https://www.thorlabs.com/item/CS126MU
+source:
+  checked: 2026-12-15
+  url: https://www.thorlabs.com/kiralux-r-cmos-compact-scientific-cameras?pn=CS126MU
+  note: "Imaging area (14.131 mm x 10.35 mm, H x V), pixel size (3.45 um) and pixel count (4096 x 3000) from the family
+    page Specs table. The housing, its tap and the sensor plane are measured off the vendor STEP body (the fields marked
+    vendor body); the page gives the compact housing as 70.4 mm x 60.3 mm x 47.6 mm, the 70.4 mm with the C-mount
+    adapter. The removable AR-coated window and the quantum efficiency are not modelled. The STEP datum is read off the
+    vendor body: origin at the centre of the sensor (the top face of the die, behind the package window), x the way the
+    light travels, z up with the camera standing on one of its two 1/4-20 taps (the one in the -y face of the file, as
+    CS165MU/M), the sensor's long side level."

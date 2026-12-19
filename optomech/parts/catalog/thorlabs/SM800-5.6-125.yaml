@@ -1,0 +1,23 @@
+part_number: SM800-5.6-125
+vendor: Thorlabs
+description: Single mode optical fiber, 830 nm, 125 um cladding
+kind: fiber
+optical:
+  # vendor: operating wavelength band; the MFD is stated as 1/e^2 near field (fiber.py fits its model to it)
+  wavelength_range_nm: [830, 980]
+  cutoff_range_nm: [660, 800]
+  na: [0.10, 0.14]
+  mode_field_diameter_um:
+    - {wavelength_nm: 830, min: 4.7, max: 6.9}
+mechanical:
+  # a fibre has no solid in an assembly (it is a detector's mode): no step block (docs/catalog-schema.md)
+  cladding_diameter: 0.125
+  coating_diameter: 0.245
+commercial:
+  checked: 2026-12-08
+  url: https://www.thorlabs.com/item/SM800-5.6-125
+source:
+  checked: 2026-12-08
+  url: https://media.thorlabs.com/globalassets/items/s/sm/sm8/sm800-5.6-125/ttn027879-s01.pdf
+  family_page: https://www.thorlabs.com/single-mode-fiber
+  note: "Spec sheet rev G. The MFD is a range, 'a nominal, calculated value, estimated at the operating wavelength(s) using typical value of numerical aperture and cut-off wavelength'; the core is not stated. Band, cutoff, NA, cladding, coating and MFD read from the spec sheet and agree with the family page. Not checked field by field against a vendor drawing (a fibre has none)."

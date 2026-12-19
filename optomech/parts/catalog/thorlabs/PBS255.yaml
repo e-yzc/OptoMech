@@ -1,0 +1,43 @@
+part_number: PBS255
+vendor: Thorlabs
+description: Polarizing beamsplitter cube, 1 inch, 700-1300 nm, Tp:Ts > 1000:1
+kind: beamsplitter
+nominal:
+  substrate: N-SF1
+optical:
+  # vendor: TP:TS > 1000:1, TP > 90%, RS,avg > 95%, 700-1300 nm
+  wavelength_range_nm: [700, 1300]
+  coating: "polarizing, 700-1300 nm: passes p, reflects s"
+  polarizing: true
+  extinction_ratio: 1000
+mechanical:
+  diameter: 25.4
+  cube_side: 25.4
+  step:
+    url: https://media.thorlabs.com/globalassets/items/p/pb/pbs/pbs255/ttn190585-e0w.step
+    origin: [-1.933, 6.023, -3.072]
+    x: [-0.70710678, 0, -0.70710678]
+    z: [0.70710678, 0, -0.70710678]
+    audit:
+      checked: 2026-12-16
+      status: agrees
+      sha256: ba382409c099a05e168fad7eec51da705cfed699b1b01747ee08fae32c8529bf
+      bytes: 783244
+      record: 3f4b9d99896542a9
+      measured:
+        cube_side: 25.4
+commercial:
+  checked: 2026-12-15
+  url: https://www.thorlabs.com/item/PBS255
+source:
+  checked: 2026-12-15
+  url: https://www.thorlabs.com/broadband-polarizing-beamsplitter-cubes?pn=PBS255
+  note: 'Read from the Thorlabs family page, Specs tab and the item table for the 1 inch cubes. Vendor quotes extinction
+    ratio TP:TS > 1000:1, transmission efficiency TP > 90% and reflection efficiency RS,avg > 95% over 700 - 1300 nm;
+    N-SF1; clear aperture > 20.32 mm x 20.32 mm. extinction_ratio is the vendor''s lower bound, as the generated
+    polarizing cubes store theirs. The vendor states no Rs / Rp, so reflected_extinction_ratio is left out (the
+    engine''s default, .inf: no p light reflected); the lossless model then passes all the p light, where the vendor
+    guarantees TP > 90%. The STEP datum is read off the vendor body: origin at the cube
+    centre, z the normal of the splitting plane (the diagonal that splits two opposite side faces), y up the normal of
+    those faces; the body does not tell the signs of z and x apart, which follow BS013. The default ideal
+    plane omits the cube glass. Set trace_substrate to true to trace it.'

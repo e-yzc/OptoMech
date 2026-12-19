@@ -1,0 +1,46 @@
+# An anamorphic prism pair (two generated GAP10-33 prisms, N-SF11) widening a round 780 nm Gaussian beam 3.3 times
+# in the table plane and not at all in height: the beam leaves parallel to where it came in, shifted sideways.
+# Used the other way round, the same pair makes a diode laser's elliptical beam round.
+# Each prism takes the beam on its long face at 61.4 deg (its record's `nominal.incidence_deg` at 780 nm) and sends
+# it out square to its exit face, turned 31.6 deg; the second is turned round about its axis (roll_deg 180) and so
+# turns it back. A prism's position is the middle of its outline's bounding box (here the middle of its long face),
+# at mid height. Lengths in mm; the table top is z = 0.
+name: anamorphic prism pair
+
+table:
+  part: GT-4560
+  corner: [-112.5, -137.5]
+
+mount_defaults:
+  post: GP-40
+  post_holder: GH-40
+  base: GB-60
+
+sources:
+  - name: diode
+    type: gaussian
+    position: [0, 0, 75]
+    axis: [1, 0, 0]
+    waist_diameter: 1.2
+    wavelength_nm: 780
+    rays: 400
+
+elements:
+  - name: P1
+    part: GAP10-33
+    position: [120, 0, 75]
+    yaw_deg: -31.617 # the beam arrives 31.617 deg off the prism's axis, toward +b
+    mount: {optic_mount: GPT-25}
+
+  - name: P2
+    part: GAP10-33
+    position: [160.762, -25.094, 75] # 45 mm along P1's axis beyond its exit face
+    yaw_deg: 0
+    roll_deg: 180 # turned round: it turns the beam back by the same angle
+    mount: {optic_mount: GPT-25}
+
+  - name: cam
+    type: detector
+    position: [300, -25.094, 75]
+    axis: [1, 0, 0]
+    size: [12, 12]

@@ -1,0 +1,576 @@
+"""MCP server: the engine as tools an agent can call.
+
+Most tools are a thin wrapper around a command of the command line and return the same JSON; `check_scene`,
+`get_part` and `save_scene` exist only here. A scene comes either as YAML text (`scene_yaml`) or as a file on this machine
+(`scene_path`). Mistakes in a scene come back as errors that say what to change.
+"""
+
+from __future__ import annotations
+
+import functools
+import threading
+from pathlib import Path
+from typing import Any
+
+import yaml
+from mcp.server.mcpserver import MCPServer
+from mcp.server.mcpserver.exceptions import ToolError
+
+from . import mechanics
+from .analysis.report import summarize
+from .engine.trace import ghost_orders, trace
+from .parts import catalog, vendor
+from .scene import (
+    CAD_MISSING,
+    CAD_MODULES,
+    GHOST_ORDER_MAX,
+    Scene,
+    SceneError,
+    check_rays,
+    load_scene,
+    scene_from_dict,
+    set_rays,
+)
+from .scene.output import scene_output
+from .scene.yaml_input import load_yaml
+
+_GUIDE = Path(__file__).parent / "scene" / "SCENE.md"
+# The guide's topics, after SCENE.md and in this order (SCENE.md, "The rest of the guide").
+_GUIDE_TOPICS = ("prisms", "gratings", "acousto_optics", "polarization", "report", "sequential", "diffraction", "imaging",
+                 "optimize", "notes")
+
+
+def _guide_text() -> str:
+    """The whole scene guide: SCENE.md, then each topic file of scene/guide/."""
+    parts = [_GUIDE] + [_GUIDE.parent / "guide" / f"{name}.md" for name in _GUIDE_TOPICS]
+    return "\n".join(p.read_text(encoding="utf-8") for p in parts)
+
+INSTRUCTIONS = """\
+OptoMech designs optical bench setups from real vendor parts (Thorlabs) and checks them by ray tracing.
+
+How to work:
+1. Read `scene_guide` for the scene format. Request a topic for details.
+2. Find parts with `list_parts`. Follow next_offset until null, then use `get_part` for full details.
+   Use real catalog parts for builds. Generic parts are generated and cannot be ordered.
+3. Trace the YAML with `trace_scene`. Review diagnostics, including numerical limits. Verify optical targets
+   at the detectors, using wave.port_power for interference and the requested fibre coupling model.
+   Use `optimize_scene` for alignment and trace the solved scene again.
+4. Check mechanical readiness separately. Review collisions and mechanics.collision_bodies.mode,
+   mechanics.unmounted, assemblies and cages. Choose real holders for placeholders and account for sources.
+   An empty diagnostics list alone cannot establish buildability. Report unresolved items explicitly.
+5. Inspect `parts_list` for not_in_catalog, not_orderable, unpriced and assumptions before proposing a build.
+   A priced_subtotal_usd can exclude required parts. A null total_cost_usd means the cost is unknown.
+   `export_step` creates a CAD assembly and `view_scene` opens the live viewer.
+
+Positions are where the optics are, not where the posts are: the engine places the mount stack and tells you if it does not fit.
+Lens faces lose their Fresnel reflection (coated parts their coating's residual). `trace_scene` traces
+that reflected light as ghost rays (two reflections deep by default) and reports it apart, per detector under
+`ghosts`; the optimizer and every other number ignore it.
+Polarization is traced where the scene asks for it: give a source a `polarization` (`{linear_deg: 0}`,
+`{circular: right}`, `{jones: [...]}`, or `unpolarized`), or use a `polarizer`, `waveplate`, `faraday_rotator` or a
+beamsplitter with `polarizing: true`, or a mirror, beamsplitter or filter coated for s and p apart (`reflectance:
+{s: ..., p: ...}`, `sp_phase_deg`) (see `scene_guide`, Polarization). Then each ray carries its Jones field: lens
+faces pass s and p by their own Fresnel coefficients, total internal reflection gives its true phase, polarizers,
+waveplates, Faraday rotators (not reciprocal: a double pass turns twice) and polarizing cubes act on it, and an
+unpolarized source is traced as two incoherent copies. Each detector then has a `polarization` block (Stokes over
+S0, degree of polarization, angle, ellipticity), which the optimizer can target (`stokes_s1`, `stokes_s2`,
+`stokes_s3`, `dop`, `pol_angle_deg`) while it varies a `transmission_axis_deg`, `fast_axis_deg` or `rotation_deg`.
+A scene without any of these is traced as unpolarized light (each face passes the mean of s and p): say so when a
+result depends on polarization, or turn it on.
+Ray spot sizes are geometric: a spot far below the diffraction limit means "diffraction limited", not that size.
+For a laser or a single-mode fibre, use a `gaussian` source: its field is traced, so each detector's `wave` block gives
+the estimated beam size, waist and M^2, a fibre face (`fiber: PART`, a catalog fibre, or `mode_field_diameter`) gives the coupling, and `beam_profile` draws it.
+"""
+
+server = MCPServer("optomech", instructions=INSTRUCTIONS)
+_viewers: dict[int, tuple[str, bool]] = {}
+
+
+def _tool(fn):
+    """Register a tool. A mistake the caller can fix (a bad scene, an unknown part) is passed on with its
+    message; the SDK hides the text of any other exception as a crash."""
+    @functools.wraps(fn)
+    def run(*args, **kwargs):
+        try:
+            return fn(*args, **kwargs)
+        except (SceneError, catalog.CatalogError, RuntimeError) as e:
+            raise ToolError(str(e)) from None
+        except ModuleNotFoundError as e:
+            if e.name not in CAD_MODULES:
+                raise
+            raise ToolError(CAD_MISSING) from None
+
+    return server.tool()(run)
+
+
+def _user_path(value: str) -> Path:
+    """Resolve home-directory notation consistently for tool inputs and outputs."""
+    return Path(value).expanduser()
+
+
+def _require_scene_input(scene_yaml: str | None, scene_path: str | None) -> None:
+    if (scene_yaml is None) == (scene_path is None):
+        raise SceneError("give exactly one of 'scene_yaml' (the scene as YAML text) or 'scene_path' (a scene file)")
+
+
+def _scene(scene_yaml: str | None, scene_path: str | None) -> Scene:
+    _require_scene_input(scene_yaml, scene_path)
+    if scene_path is not None:
+        return load_scene(_user_path(scene_path))
+    assert scene_yaml is not None
+    try:
+        return scene_from_dict(load_yaml(scene_yaml))
+    except yaml.YAMLError as e:
+        raise SceneError(f"scene_yaml is not valid YAML: {e}") from None
+
+
+def _traceable(scene_yaml: str | None, scene_path: str | None, rays: int | None, allow_large: bool) -> Scene:
+    """The scene, with `rays` given to every source, refused where its rays would take too much memory to trace
+    (check_rays) unless allow_large."""
+    scene = _scene(scene_yaml, scene_path)
+    if rays is not None:
+        set_rays(scene, rays)
+    check_rays(scene, allow_large)
+    return scene
+
+
+def _specs(record: dict) -> dict[str, Any]:
+    """The numbers of a record, flattened, without where its CAD file lives."""
+    out = {**record.get("nominal", {}), **record.get("optical", {}), **record["mechanical"]}
+    out.pop("step", None)
+    return {k: ("inf" if isinstance(v, float) and v == float("inf") else v) for k, v in out.items()}
+
+
+@server.resource("optomech://scene-guide", name="scene-guide", mime_type="text/markdown",
+                 description="The scene file format and its conventions.")
+def scene_guide_resource() -> str:
+    return _guide_text()
+
+
+@_tool
+def scene_guide(topic: str = "scene") -> str:
+    """Read the core scene format first (scene). For details request prisms, gratings, acousto_optics,
+    polarization, report, sequential, diffraction, imaging, optimize or notes. Use all for the entire guide."""
+    if topic == "scene":
+        return _GUIDE.read_text(encoding="utf-8")
+    if topic == "all":
+        return _guide_text()
+    if topic not in _GUIDE_TOPICS:
+        raise SceneError(f"unknown guide topic {topic!r}. Choose scene, {', '.join(_GUIDE_TOPICS)} or all.")
+    return (_GUIDE.parent / "guide" / f"{topic}.md").read_text(encoding="utf-8")
+
+
+@_tool
+def list_parts(kind: str | None = None, vendor: str | None = None, search: str = "",
+               offset: int = 0, limit: int = 20) -> dict[str, Any]:
+    """List catalog parts with their key numbers. Search matches part numbers or descriptions, ignoring case.
+    Returns total matches and up to limit records (1 to 100). Pass next_offset as offset until it is null.
+
+    kind narrows the list: lens, mirror, beamsplitter, filter, grating, prism, polarizer, waveplate, faraday_rotator,
+    aom, phase_plate, block, fiber, detector, mount, adapter, post, post_holder, base, breadboard.
+    vendor narrows it too: Thorlabs (real parts, which can be ordered) or Generic (generated parts for free
+    exploration: priced, traceable and mountable like any other, but not sold by anyone; 'orderable' is false for them).
+    Use real parts for a setup someone will build. Lengths are in mm. For a lens, efl and bfl are the focal lengths
+    at wavelength_nm.
+    """
+    kinds = sorted({p["kind"] for p in catalog.list_parts()})
+    if kind is not None and kind not in kinds:
+        raise catalog.CatalogError(f"unknown kind '{kind}'. Kinds in the catalog: {', '.join(kinds)}")
+    if vendor is not None and vendor.lower() not in {v.lower() for v in catalog.vendors()}:
+        raise catalog.CatalogError(f"unknown vendor '{vendor}'. Vendors in the catalog: {', '.join(catalog.vendors())}")
+    from .parts.audit import checks
+
+    if offset < 0 or not 1 <= limit <= 100:
+        raise SceneError("list_parts needs offset >= 0 and limit between 1 and 100")
+    query = search.strip().casefold()
+    matches = [p for p in catalog.list_parts(kind, vendor)
+               if query in p["part_number"].casefold() or query in p["description"].casefold()]
+    end = offset + limit
+    return {"total": len(matches), "next_offset": end if end < len(matches) else None,
+            "parts": [{"part_number": p["part_number"], "vendor": p["vendor"], "kind": p["kind"], "description": p["description"],
+                       **checks(p),
+                       "orderable": not p["source"].get("synthetic", False), "specs": _specs(p)}
+                      for p in matches[offset:end]]}
+
+
+@_tool
+def get_part(part_number: str) -> dict[str, Any]:
+    """One part's full record: every dimension, where it was checked, and whether its vendor CAD body is on this machine."""
+    from .parts.audit import checks
+
+    record = catalog.load_part(part_number)
+    return {"part_number": record["part_number"], "vendor": record["vendor"], "kind": record["kind"],
+            "description": record["description"], "specs": _specs(record),
+            **checks(record),
+            "orderable": not record["source"].get("synthetic", False),
+            "source": {k: str(v) for k, v in record["source"].items()},
+            "vendor_body_cached": vendor.has_body(record)}
+
+
+@_tool
+def check_scene(scene_yaml: str | None = None, scene_path: str | None = None) -> dict[str, Any]:
+    """Check that a scene is well formed without tracing it. Returns what it contains, or an error that says what to change.
+    Give the scene as YAML text or as a file path, not both."""
+    scene = _scene(scene_yaml, scene_path)
+    return {"ok": True, "name": scene.name, "sources": [s.name for s in scene.sources],
+            "elements": [{"name": e.name, "type": e.type, "part": e.part, "mounted": e.mount is not None} for e in scene.elements],
+            "table": scene.table["part"] if scene.table else None}
+
+
+@_tool
+def sequential_design(scene_yaml: str | None = None, scene_path: str | None = None, optimize: bool = False,
+                      imaging: bool = False, export_only: bool = False) -> dict[str, Any]:
+    """Analyze a centered sequential lens prescription. Return the native bench as bench_yaml.
+    Set imaging for radial PSF and MTF, optimize for a bounded spot optimization and solved
+    prescription_yaml, or export_only for conversion without Optiland. All outputs are inline.
+    """
+    from .scene import load_prescription, prescription_from_dict
+    from .sequential.bench import to_bench
+    from .sequential.design import prescription_data, run_design
+
+    _require_scene_input(scene_yaml, scene_path)
+    if scene_path is not None:
+        spec = load_prescription(_user_path(scene_path))
+    else:
+        assert scene_yaml is not None
+        try:
+            spec = prescription_from_dict(load_yaml(scene_yaml))
+        except yaml.YAMLError as exc:
+            raise SceneError(f"scene_yaml is not valid YAML: {exc}") from None
+    spec, report = run_design(spec, optimize=optimize, imaging=imaging, export_only=export_only)
+    report["bench_yaml"] = yaml.safe_dump(to_bench(spec), sort_keys=False)
+    if optimize:
+        report["prescription_yaml"] = yaml.safe_dump(prescription_data(spec), sort_keys=False)
+    return report
+
+
+@_tool
+def trace_scene(scene_yaml: str | None = None, scene_path: str | None = None, rays: int | None = None,
+                blocking: bool = True, vendor_bodies: bool = False, ghosts: int | None = None,
+                min_child_power: float | None = None, allow_large: bool = False) -> dict[str, Any]:
+    """Trace a scene and return the report.
+
+    Review `diagnostics` and verify detector targets. Check mechanics.unmounted, cages, collision mode and
+    parts_list separately before calling a bench buildable. Detector power is geometric. For interference read
+    wave.port_power and for coupling check the model used.
+    `detectors` gives power, centroid, RMS radius, divergence, tilt, wavefront error and focus per detector. `blocked` says which hardware
+    stopped how much light, `collisions` which bodies overlap, `mechanics.assemblies` how each mount stack is built.
+
+    rays overrides the ray count of every source (more rays, smoother statistics). blocking=False lets light pass
+    through mounts and posts, to see what the optics alone would do. Check mechanics.collision_bodies.mode.
+    With CAD the default checks catalog solids, otherwise it uses approximate boxes and cylinders.
+    vendor_bodies=True needs CAD and all vendor hardware bodies cached (fetch_vendor_files).
+    ghosts: how many Fresnel reflections at lens faces a ghost ray may take and still be traced (default: the scene's
+    `fresnel: {ghost_order}`, else 2; 0 traces none). Each detector then has `ghosts`: the ghost light's power and its
+    brightest paths, named by the surfaces that reflected it, with their irradiance against the signal's. Ghost
+    light is kept apart: every other number in the report is the same at any value.
+    min_child_power: a split's reflected light, a ghost or a second diffraction order is traced as a new ray only
+    where it carries more than this share of its parent ray's power (default: the scene's `children: {min_power}`,
+    else 0: only rays of no power are dropped). The light dropped is lost; raise it (0.001, say) to trace fewer rays.
+    allow_large=True traces even where the rays would take more memory than a trace takes without asking (about 4 GB,
+    estimated from the ray counts); without it such a scene is refused, with the estimate, and nothing is traced.
+    Give the scene as YAML text or as a file path, not both.
+    """
+    scene = _traceable(scene_yaml, scene_path, rays, allow_large)
+    if ghosts is not None and not 0 <= ghosts <= GHOST_ORDER_MAX:
+        raise SceneError(f"ghosts must be 0 to {GHOST_ORDER_MAX}, not {ghosts}")
+    order = ghost_orders(scene) if ghosts is None else ghosts
+    if min_child_power is not None and not 0 <= min_child_power < 1:
+        raise SceneError(f"min_child_power must be from 0 to below 1 (a share of the parent ray's power), not "
+                         f"{min_child_power}")
+    return summarize(scene, trace(scene, block=blocking, ghost_order=order, min_child_power=min_child_power,
+                                  record_segments="report"), use_vendor=vendor_bodies)
+
+
+@_tool
+def fiber_scan(detector: str, source: str, scene_yaml: str | None = None, scene_path: str | None = None,
+               offsets_mm: list[float] | None = None, rays: int | None = None,
+               allow_large: bool = False) -> dict[str, Any]:
+    """Experimental HCIPy overlap for a centred Gaussian, one round lens and a fibre detector in air.
+
+    Positive offsets_mm move the virtual fibre away from the lens. The best row is the best sampled offset.
+    Requires one unclipped path. Confirm the result against a resolved field before using a design.
+    allow_large=True traces even where the rays would take more memory than a trace takes without asking (about 4 GB,
+    estimated from the ray counts); without it such a scene is refused, with the estimate, and nothing is traced.
+    """
+    from .analysis.axisymmetric import fiber_scan as scan
+
+    scene = _traceable(scene_yaml, scene_path, rays, allow_large)
+    return scan(scene, detector, source, [0.] if offsets_mm is None else offsets_mm)
+
+
+@_tool
+def pupil_diffraction(detector: str, source: str, width_mm: float, focal_length_mm: float | None = None,
+                      scene_yaml: str | None = None, scene_path: str | None = None,
+                      samples: int = 128, padding: int = 4, diameter_mm: float | None = None,
+                      slit_mm: tuple[float, float] | None = None, radius_mm: float | None = None,
+                      png_path: str | None = None, distance_mm: float | None = None,
+                      mfd_um: float | None = None, allow_large: bool = False) -> dict[str, Any]:
+    """Propagate a scalar field with HCIPy. Give distance_mm for free space or focal_length_mm for a Fourier lens.
+
+    Choose an unclipped monitor before the aperture. width_mm sets the square grid side.
+    Use diameter_mm or slit_mm [width, height] for a hard stop and radius_mm for encircled energy.
+    Set mfd_um to project onto a centred Gaussian fibre mode of this diameter in micrometres.
+    Returns irradiance cuts through the optical axis. The virtual lens does not change the bench.
+    allow_large=True traces even where the rays would take more memory than a trace takes without asking (about 4 GB,
+    estimated from the ray counts); without it such a scene is refused, with the estimate, and nothing is traced.
+    """
+    from .view.irradiance import diffraction_image
+
+    return diffraction_image(_traceable(scene_yaml, scene_path, None, allow_large), detector, source=source, width_mm=width_mm,
+                             focal_length_mm=focal_length_mm, distance_mm=distance_mm, samples=samples, padding=padding,
+                             diameter_mm=diameter_mm, slit_mm=slit_mm, radius_mm=radius_mm, png_path=png_path,
+                             mfd_um=mfd_um)
+
+
+@_tool
+def detector_irradiance(detector: str, scene_yaml: str | None = None, scene_path: str | None = None,
+                        bins: tuple[int, int] | None = None, size_mm: tuple[float, float] | None = None,
+                        center_mm: tuple[float, float] | None = None, source: str | None = None,
+                        wavelength_nm: float | None = None, direction: str = "both", rays: int | None = None,
+                        pixel_roi: tuple[int, int, int, int] | None = None,
+                        blocking: bool = True, png_path: str | None = None, allow_large: bool = False) -> dict[str, Any]:
+    """Bin geometric ray power per square mm on a detector or monitor. No diffraction, fringes or ghosts.
+
+    bins is [columns, rows], size_mm is [width, height] (default full aperture), center_mm is local [x, y].
+    Alternatively give pixel_roi [left, bottom, columns, rows] from zero on a rectangular camera with pixel_um.
+    Rows start at the bottom. Use direction forward, backward or both within the monitor's recorded crossings.
+    Start with a small grid. The full array is returned even when writing a new PNG file.
+    allow_large=True traces even where the rays would take more memory than a trace takes without asking (about 4 GB,
+    estimated from the ray counts); without it such a scene is refused, with the estimate, and nothing is traced.
+    """
+    from .view.irradiance import detector_image
+
+    scene = _traceable(scene_yaml, scene_path, rays, allow_large)
+    return detector_image(scene, detector, bins=bins, pixel_roi=pixel_roi, size_mm=size_mm, center_mm=center_mm, source=source,
+                          wavelength_nm=wavelength_nm, direction=direction, blocking=blocking, png_path=png_path)
+
+
+@_tool
+def beam_profile(detector: str, scene_yaml: str | None = None, scene_path: str | None = None, source: str | None = None,
+                 png_path: str | None = None, direction: str = "both", rays: int | None = None,
+                 allow_large: bool = False, blocking: bool = True) -> dict[str, Any]:
+    """The traced field at one detector or monitor, for a `gaussian` source (or a collimated one with diffraction: true).
+
+    `wave` gives, per principal axis of the beam (the detector plane's x and y, or `axes_deg` from its x where the
+    beam is turned from them), the 4-sigma beam diameter there, the waist diameter, where the waist is along the
+    detector axis (`waist_shift_mm`, positive along that axis even for a backward beam), the Rayleigh range
+    and M^2 (ISO 11146). On a fibre face (`fiber` or `mode_field_diameter`) it gives the coupling into its mode.
+    Give `source` when several sources contribute positive ray power, including sources without a traced field.
+    Where paths interfere, `power` is the selected port power and `ray_power` is the sum before interference.
+    If the field exceeds the beamlet or path limits, `power` is null, `ray_power` gives the ray sum and
+    `wave.skipped` explains why. A PNG request then fails.
+    On a two-way monitor use direction forward or backward to isolate a beam before tracing its field.
+    png_path also writes an image: the intensity on the detector with the fibre mode, the beam through its waist,
+    and its profiles. rays overrides the ray count of every source; blocking=False lets light pass
+    through mounts, posts and other hardware. Give the scene as YAML text or as a file path,
+    not both.
+    allow_large=True traces even where the rays would take more memory than a trace takes without asking (about 4 GB,
+    estimated from the ray counts); without it such a scene is refused, with the estimate, and nothing is traced.
+    """
+    from .view.render import beam_hits, beam_report, png_target, render_beam
+
+    scene = _traceable(scene_yaml, scene_path, rays, allow_large).with_direction(detector, direction)
+    target = None
+    if png_path is not None:
+        if Path(png_path).suffix != ".png":
+            raise SceneError(f"'png_path' must end in .png, got {png_path!r}")
+        target = png_target(_user_path(png_path), _user_path(scene_path) if scene_path else None)
+    result = trace(scene, block=blocking, wave=True)
+    hits = beam_hits(scene, result, detector, source)
+    out = beam_report(hits, result, detector, source)
+    if target is not None:
+        try:
+            target.parent.mkdir(parents=True, exist_ok=True)
+        except OSError as exc:
+            raise SceneError(f"cannot create the PNG directory for '{target}': {exc}") from None
+        out["png"] = str(render_beam(scene, hits, detector, target, report=out).resolve())
+    return out
+
+
+@_tool
+def optimize_scene(scene_yaml: str | None = None, scene_path: str | None = None, output_path: str | None = None,
+                   max_iterations: int = 40, vendor_bodies: bool = False, allow_large: bool = False) -> dict[str, Any]:
+    """Solve a scene's `optimize` block: move the variables it names, within their ranges, until its targets are met.
+
+    Only positions and angles change; the parts stay as they are. `variables` gives how far each one moved and
+    whether it stopped at a limit, `targets` each measure before and after and whether it is met. Act on
+    `diagnostics`: a target not met, a variable at its limit, light lost on the way, or variables the targets cannot
+    tell apart. `scene_diagnostics` is what a trace of the solved scene reports (collisions, posts, clipping).
+    `scene_yaml` in the result is the solved scene: the input with only the varied numbers changed. output_path also
+    writes it to a .yaml file. Give the scene as YAML text or as a file path, not both.
+    allow_large=True traces even where the rays would take more memory than a trace takes without asking (about 4 GB,
+    estimated from the ray counts); without it such a scene is refused, with the estimate, and nothing is traced.
+    """
+    from .optimize.solver import optimize
+
+    _require_scene_input(scene_yaml, scene_path)
+    if output_path is not None and Path(output_path).suffix not in (".yaml", ".yml"):
+        raise SceneError(f"'output_path' must end in .yaml or .yml, got {output_path!r}")
+    if scene_path is not None:
+        try:
+            scene_yaml = _user_path(scene_path).read_text(encoding="utf-8")
+        except FileNotFoundError:
+            raise SceneError(f"scene file not found: {scene_path}") from None
+        except (OSError, UnicodeDecodeError) as e:
+            raise SceneError(f"cannot read the scene file {scene_path}: {e}") from None
+    assert scene_yaml is not None
+    target = _user_path(output_path) if output_path is not None else None
+    with scene_output(target, kind="solved scene", create_parents=True) as (staged, _):
+        result, solved = optimize(scene_yaml, max_iterations=max_iterations, use_vendor=vendor_bodies,
+                                  allow_large=allow_large)
+        if staged is not None:
+            staged.write_text(solved, encoding="utf-8")
+    if target is not None:
+        result["saved"] = str(target.resolve())
+    return {**result, "scene_yaml": solved}
+
+
+@_tool
+def parts_list(scene_yaml: str | None = None, scene_path: str | None = None) -> dict[str, Any]:
+    """The parts a scene needs, with quantities and which elements use each. Optics given without a catalog part
+    and generic laser boxes are listed under not_in_catalog. Check unpriced and not_orderable too.
+    total_cost_usd is null for missing prices or custom items. priced_subtotal_usd sums only priced items."""
+    return mechanics.parts_list(_scene(scene_yaml, scene_path))
+
+
+@_tool
+def save_scene(scene_yaml: str, path: str) -> dict[str, Any]:
+    """Write a scene to a .yaml file on this machine, replacing a writable regular file with no other links.
+    The scene is checked first and nothing is written if it is not well formed. Use this before `view_scene`
+    or `export_step` with a path."""
+    target = _user_path(path)
+    if target.suffix not in (".yaml", ".yml"):
+        raise SceneError(f"'path' must end in .yaml or .yml, got {path!r}")
+    scene = _scene(scene_yaml, None)
+    with scene_output(target, create_parents=True) as (staged, _):
+        assert staged is not None
+        staged.write_text(scene_yaml if scene_yaml.endswith("\n") else scene_yaml + "\n", encoding="utf-8")
+    return {"saved": str(target.resolve()), "name": scene.name}
+
+
+@_tool
+def export_step(output_path: str, scene_yaml: str | None = None, scene_path: str | None = None) -> dict[str, Any]:
+    """Write the setup as a STEP assembly (one named body per part) for a CAD program, and return its bodies and collisions.
+    Hardware uses the vendor CAD body where it has been fetched, a simplified model otherwise. The file embeds vendor
+    geometry, so it is for the user's own use."""
+    from .mechanics.cad import export_step as write_step
+
+    return write_step(_scene(scene_yaml, scene_path), _user_path(output_path))
+
+
+@_tool
+def view_scene(scene_path: str, port: int = 8765, allow_large: bool = False) -> dict[str, Any]:
+    """Open a live 3D page of a scene file for the person you are working with. The page redraws whenever the file
+    is saved, so keep editing the same file. Returns the address to give them, with the port the page is served on
+    (port=0: any free port, or the page already showing this file with the same allow_large setting).
+    allow_large=True traces even where the rays would take more memory than a trace takes without asking (about 4 GB,
+    estimated from the ray counts); without it such a scene is refused, with the estimate, and nothing is traced.
+    """
+    from .view.server import serve
+
+    if isinstance(port, bool) or not isinstance(port, int) or not 0 <= port <= 65535:
+        raise SceneError(f"'port' must be a whole number from 1 to 65535 (or 0 for any free port), got {port!r}")
+    path = str(_user_path(scene_path).resolve())
+    check_rays(load_scene(path), allow_large)  # fail now, with a clear message, if the file is missing or broken
+    config = (path, allow_large)
+    if port == 0:
+        port = next((p for p, shown in _viewers.items() if shown == config), 0)
+    if port in _viewers:
+        if _viewers[port] != config:
+            shown, large = _viewers[port]
+            raise SceneError(f"port {port} already shows {shown} with allow_large={large}; "
+                             f"pass another port or 0 for {path} with allow_large={allow_large}")
+        return {"url": f"http://localhost:{port}", "watching": path, "already_open": True}
+    started, bound, failed = threading.Event(), list[int](), list[Exception]()
+
+    def run():
+        try:
+            serve(path, port=port, on_port=bound.append, on_ready=started.set, allow_large=allow_large)
+        except Exception as e:  # noqa: BLE001 - reported to the caller below, whatever stopped the server
+            failed.append(e)
+        finally:
+            started.set()  # set again (harmless) when serve_forever ends; first set where it never listened
+
+    threading.Thread(target=run, daemon=True, name=f"OptoMech viewer {port}").start()
+    where = f"port {port}" if port else "a free port"
+    if not started.wait(30):
+        raise SceneError(f"the viewer of {path} did not start listening on {where} within 30 s; "
+                         "call view_scene again, or pass another port")
+    if failed or not bound:
+        why = f"{type(failed[0]).__name__}: {failed[0]}" if failed else "it stopped before listening"
+        raise SceneError(f"could not open the viewer on {where} ({why}); pass another port, or 0 for any free one")
+    _viewers[bound[0]] = config
+    return {"url": f"http://localhost:{bound[0]}", "watching": path, "already_open": False}
+
+
+@_tool
+def fetch_vendor_files(part_numbers: list[str] | None = None, scene_yaml: str | None = None, scene_path: str | None = None,
+                       local_file: str | None = None) -> dict[str, Any]:
+    """Download the vendor CAD files for named parts, or for the parts a scene uses, into the local cache.
+
+    Deliberately slow: one file every 30 s, so allow about half a minute per missing file. Files already cached are
+    not requested again. Only needed for exact bodies in the viewer, the STEP export and the collision check;
+    everything works without them on simplified models. A download that fails is reported in that part's row
+    (status, hint) and stops nothing. local_file is the path of a STEP file already on this machine, for the one
+    part named in part_numbers: it is copied into the cache and nothing is downloaded.
+    """
+    if local_file is not None:
+        if len(part_numbers or []) != 1 or scene_yaml is not None or scene_path is not None:
+            raise SceneError("local_file is the STEP file of one part: name exactly that part in 'part_numbers'")
+        assert part_numbers is not None
+        return {"cache": str(vendor.cache_dir()), "files": vendor.fetch([], local={part_numbers[0]: str(_user_path(local_file))})}
+    parts = list(part_numbers or [])
+    if scene_yaml is not None or scene_path is not None:
+        parts += [item["part_number"] for item in mechanics.parts_list(_scene(scene_yaml, scene_path))["items"]]
+    if not parts:
+        raise SceneError("name the parts to fetch in 'part_numbers', or give a scene to fetch what it uses")
+    return {"cache": str(vendor.cache_dir()), "files": vendor.fetch(parts)}
+
+
+@_tool
+def audit_parts(part_numbers: list[str] | None = None) -> dict[str, Any]:
+    """Compare catalog records with their vendor CAD bodies, dimension by dimension. Without part_numbers, every part.
+    A part whose body has not been fetched reports the verdict stored in its record ('agrees (recorded DATE)') while
+    the record is unchanged since, and 'no vendor body' otherwise."""
+    from .parts.audit import audit
+
+    return audit(part_numbers)
+
+
+@_tool
+def audit_lens_file(part_number: str, file_path: str, element: int | None = None) -> dict[str, Any]:
+    """Compare a catalog lens record with the vendor's lens file on this machine: Zemax (.zmx, .zar) or CODE V (.seq).
+
+    `checks` gives each number (radii, conics, asphere coefficients, thickness, glass, diameter) with the record's
+    value, the file's, the difference and whether it is within `tolerance`; `surfaceN.sag` says whether each face has
+    the same shape however its terms are split. The lens may face either way in the file: `file.orientation` says
+    which way agreed. `not_mapped` lists by surface what the engine cannot represent (odd aspheres, toroids
+    with terms of their own, gratings, tilts, coatings); a plain cylinder or toroid is read as one. A cemented group is held against a record of `radii`, `thicknesses`, `materials`. element picks one glass element when the file holds several.
+    """
+    from .parts.lensfile import lens_audit
+
+    return lens_audit(part_number, file_path, element=element)
+
+
+@_tool
+def import_lens_file(file_path: str, part_number: str | None = None, vendor: str | None = None,
+                     output_path: str | None = None, element: int | None = None, reverse: bool = False,
+                     overwrite: bool = False) -> dict[str, Any]:
+    """Turn a Zemax (.zmx, .zar) or CODE V (.seq) lens file on this machine into a draft catalog record
+    for a lens not in the catalog yet.
+
+    Returns the record, its YAML (`record_yaml`, or written to output_path), `warnings` (a glass the engine does not
+    know yet, a model glass) and `not_mapped` (coatings). Refuses, naming the surface, when the lens uses something
+    the engine cannot represent. reverse turns the lens around (the file's last face becomes r1). The draft is not a
+    catalog part until it is placed under catalog/<vendor>/ and checked against the vendor drawing.
+    """
+    from .parts.lensfile import import_lens
+
+    return import_lens(file_path, output=output_path, part_number=part_number, vendor=vendor, element=element,
+                       reverse=reverse, force=overwrite)
+
+
+def run() -> None:
+    """Serve over stdin and stdout until the client disconnects."""
+    server.run("stdio")

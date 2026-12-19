@@ -1,0 +1,48 @@
+part_number: LC1715-B
+vendor: Thorlabs
+description: N-BK7 plano-concave lens, 1 inch diameter, f = -49.8 mm, AR coated 650-1050 nm
+kind: lens
+optical:
+  wavelength_range_nm: [650, 1050]
+  coating: "B: broadband AR 650-1050 nm"
+  ar_reflectance: 0.005
+  r1: -25.7
+  r2: .inf
+  thickness: 3.5
+  material: N-BK7
+  clear_aperture: 22.86
+mechanical:
+  diameter: 25.4
+  edge_thickness: 6.9
+  step:
+    url: https://media.thorlabs.com/globalassets/items/l/lc/lc1/lc1715-b/4792-e0w.step
+    # the file's origin is the middle of its extent; the concave vertex lies inside it
+    origin: [0, 0, -1.6764]
+    x: [1, 0, 0]
+    z: [0, 0, -1]
+    audit:
+      checked: 2026-12-08
+      status: agrees
+      sha256: 52e6ca7195f29bcc2801145b6c1a50413376af6815bba5ed3c2e7ca82e79a72c
+      bytes: 19718
+      record: 39fa73d551c79164
+      measured:
+        diameter: 25.4
+        thickness: 3.5
+        edge_thickness: 6.853
+        r1: -25.73
+        r2: .inf
+nominal:
+  wavelength_nm: 587.6
+  efl: -49.8
+  bfl: -52.1
+commercial:
+  checked: 2026-12-07
+  url: https://www.thorlabs.com/item/LC1715-B
+source:
+  checked: 2026-12-07
+  url: https://www.thorlabs.com/n-bk7-plano-concave-lenses-ar-coating-650---1050-nm?pn=LC1715-B
+  note: 'The LC1715 substrate with the -B coating: the family page table gives the same radius, centre and edge thickness
+    and focal length as for LC1715, so the prescription, clear aperture and nominal values are copied from that record.
+    Coating 650-1050 nm, Ravg < 0.5% per surface at 0 deg (ar_reflectance 0.005, the bound). The -A and -B family pages quote a back focal length of -52.3 mm (the uncoated and -C
+    tables agree with this record); the engine computes its own from the prescription. The vendor STEP body agrees with the record (mechanical.step.audit).'

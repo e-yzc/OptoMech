@@ -1,0 +1,50 @@
+{
+ "k": 6,
+ "say": "Checking the MB3045/M breadboard and the posts, post holders and bases available.",
+ "tool": "list_parts",
+ "args": {
+  "kind": "breadboard",
+  "vendor": "Thorlabs"
+ },
+ "ok": true,
+ "result": {
+  "parts": [
+   {
+    "part_number": "MB3045/M",
+    "vendor": "Thorlabs",
+    "kind": "breadboard",
+    "description": "Aluminium breadboard, 300 mm x 450 mm x 12.7 mm, M6 taps",
+    "body_audit": "agrees (2026-12-08)",
+    "orderable": true,
+    "specs": {
+     "size": [
+      450,
+      300
+     ],
+     "thickness": 12.7,
+     "pitch": 25.0,
+     "hole_inset": 12.5
+    }
+   },
+   {
+    "part_number": "MB4560/M",
+    "vendor": "Thorlabs",
+    "kind": "breadboard",
+    "description": "Aluminium breadboard, 450 mm x 600 mm x 12.7 mm, M6 taps",
+    "body_audit": "agrees (2026-12-08)",
+    "orderable": true,
+    "specs": {
+     "size": [
+      600,
+      450
+     ],
+     "thickness": 12.7,
+     "pitch": 25.0,
+     "hole_inset": 12.5
+    }
+   }
+  ]
+ },
+ "scene_yaml": null,
+ "at": "2026-12-09T19:54:54+00:00"
+}

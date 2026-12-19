@@ -1,0 +1,31 @@
+part_number: TR20/M
+vendor: Thorlabs
+description: Optical post, 12.7 mm diameter, 20 mm long, M4 setscrew and M6 tap
+kind: post
+mechanical:
+  length: 20.0
+  diameter: 12.7
+  step:
+    url: https://media.thorlabs.com/globalassets/items/t/tr/tr2/tr20_m/6980-e0w.step
+    origin: [0, 0, 0]
+    x: [1, 0, 0]
+    z: [0, 1, 0]
+    audit:
+      checked: 2026-12-16
+      status: agrees
+      sha256: 253f080fca832cdb0d16a83ad63b58387fa884c15b9d41b6f5eca4ba56e9f92a
+      bytes: 291509
+      record: 4c92931fc67d3687
+      measured:
+        length: 19.99
+        diameter: 12.675
+commercial:
+  checked: 2026-12-15
+  url: https://www.thorlabs.com/item/TR20_M
+source:
+  checked: 2026-12-15
+  url: https://www.thorlabs.com/optical-posts-half-inch-and-12-mm?pn=TR20/M
+  note: Length and diameter as stated in the item description on the family page ("Ø12.7 mm Optical Post,
+    SS, M4 Setscrew, M6 Tap, L = 20 mm"); the page prints no dimension table and no tolerances. The STEP datum is read
+    off the vendor body, origin at the centre of the bottom end (the end with the M6 tap; the M4 setscrew stands out of
+    the top), z up the post's axis; the turn about the axis is not fixed by a round post (x along the file's X).

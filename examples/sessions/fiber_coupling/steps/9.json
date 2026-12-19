@@ -1,0 +1,32 @@
+{
+ "k": 9,
+ "say": "Bases, so the post holders can sit between table holes.",
+ "tool": "list_parts",
+ "args": {
+  "kind": "base",
+  "vendor": "Thorlabs"
+ },
+ "ok": true,
+ "result": {
+  "parts": [
+   {
+    "part_number": "BA1S/M",
+    "vendor": "Thorlabs",
+    "kind": "base",
+    "description": "Mounting base, 25 mm x 58 mm x 10 mm",
+    "body_audit": "agrees (2026-12-08)",
+    "orderable": true,
+    "specs": {
+     "thickness": 10.0,
+     "width": 25.0,
+     "length": 58.4,
+     "hole_from_end": 12.7,
+     "reach_min": 17.8,
+     "reach_max": 40.7
+    }
+   }
+  ]
+ },
+ "scene_yaml": null,
+ "at": "2026-12-09T19:55:00+00:00"
+}

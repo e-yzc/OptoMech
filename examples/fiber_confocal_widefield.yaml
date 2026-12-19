@@ -1,0 +1,150 @@
+# Fibre-coupled confocal microscope at 780 nm with a widefield camera through the same objective.
+#
+# Confocal path (as in fiber_confocal.yaml): 780HP fibre -> AL1225-B -> BS014 -> objective -> sample,
+# back through the cube into a second AL1225-B and the detection fibre, whose core is the pinhole.
+#
+# Widefield: a BSN11 plate (10 R : 90 T) between the cube and the objective sends 10 % of the light
+# coming back from the sample down a fold mirror to a camera lens focused at infinity on a CS165MU/M.
+# The camera lens is a generic C-mount lens, f = 50 mm at f/2.8 (17.9 mm entrance pupil), modelled as an
+# ideal lens: 16.7x, 0.21 um per 3.45 um pixel, a 298 x 224 um field. The confocal path keeps
+# 0.883^2 = 78 % of its light.
+#
+# The lens is 160 mm of path from the objective, so light from the edge of the field arrives tilted and
+# walks off its entrance pupil: at f/2.8 a point at 90 % of the corner keeps 50 % of its light (the long
+# edge 94 %), at f/2.0 or wider 99 %. A shorter lens needs to sit much closer: at this distance a 35 mm
+# f/1.4 keeps 44 % at the corner, a 25 mm almost nothing.
+#
+# Illumination (Koehler): a 780 nm LED (1 x 1 mm die, as Thorlabs M780L3) enters through a BS014 in the
+# imaging arm. An LA1131 collector images the die into the objective's back focal plane, so every point
+# of the die lights the sample as a collimated beam and the field is evenly lit. The die is five point
+# sources (centre and corners); each fills only the cone the collector takes.
+#
+# obj_* are test emitters in the sample plane (a point that scatters or fluoresces) at the centre and at
+# 50 % and 90 % of the camera's field, to check magnification, vignetting toward the edges and corners,
+# and what the confocal pinhole rejects.
+#
+# Fibres, LED, objective and sample are not catalog parts. Lengths in mm; the table top is z = 0.
+name: fibre-coupled confocal with widefield camera, 780 nm
+
+table:
+  part: MB4560/M
+  corner: [-112.5, -237.5] # tapped holes on multiples of 25 mm
+
+mount_defaults:
+  post: TR30/M
+  post_holder: PH30/M
+  base: BA1S/M
+
+sources:
+  # The excitation fibre tip: 780HP, its Gaussian mode (MFD 5.0 um) with the waist on the fibre face.
+  - name: fiber_in
+    type: gaussian
+    waist_diameter: 0.005
+    position: [0, 0, 75]
+    axis: [1, 0, 0]
+    wavelength_nm: 780
+    rays: 2000
+
+  # LED die, 1 x 1 mm, emitting along +y toward the collector. 66 mm from the collector puts the die's
+  # best (RMS) image in the objective's back focal plane, 172 mm of path away; the plano-convex collector's
+  # spherical aberration pulls that focus well short of the paraxial one (71 mm).
+  - {name: led_centre, type: point, position: [190, -166.0, 75], axis: [0, 1, 0], half_angle_deg: 9, wavelength_nm: 780, rays: 600, power: 0.2}
+  - {name: led_corner1, type: point, position: [190.5, -166.0, 75.5], axis: [0, 1, 0], half_angle_deg: 9, wavelength_nm: 780, rays: 600, power: 0.2}
+  - {name: led_corner2, type: point, position: [189.5, -166.0, 75.5], axis: [0, 1, 0], half_angle_deg: 9, wavelength_nm: 780, rays: 600, power: 0.2}
+  - {name: led_corner3, type: point, position: [190.5, -166.0, 74.5], axis: [0, 1, 0], half_angle_deg: 9, wavelength_nm: 780, rays: 600, power: 0.2}
+  - {name: led_corner4, type: point, position: [189.5, -166.0, 74.5], axis: [0, 1, 0], half_angle_deg: 9, wavelength_nm: 780, rays: 600, power: 0.2}
+
+  # Test emitters in the focal plane, light going back into the objective. Sample y maps to the sensor's
+  # long side (half width 2.484 mm = 149 um at the sample), sample z to its short side (1.863 mm = 112 um).
+  - {name: obj_centre, type: point, position: [178, 0, 75], axis: [-1, 0, 0], half_angle_deg: 38, wavelength_nm: 780, rays: 3000}
+  - {name: obj_corner_50pc, type: point, position: [178, 0.0745, 75.0559], axis: [-1, 0, 0], half_angle_deg: 38, wavelength_nm: 780, rays: 3000}
+  - {name: obj_edge_long_90pc, type: point, position: [178, 0.1341, 75], axis: [-1, 0, 0], half_angle_deg: 38, wavelength_nm: 780, rays: 3000}
+  - {name: obj_edge_short_90pc, type: point, position: [178, 0, 75.1006], axis: [-1, 0, 0], half_angle_deg: 38, wavelength_nm: 780, rays: 3000}
+  - {name: obj_corner_90pc, type: point, position: [178, 0.1341, 75.1006], axis: [-1, 0, 0], half_angle_deg: 38, wavelength_nm: 780, rays: 3000}
+
+elements:
+  # ---- confocal path
+  - name: C_in
+    part: AL1225-B
+    position: [24.354, 0, 75] # fibre 22.354 mm from the plano face
+    axis: [1, 0, 0]
+    flip: true
+    mount: {optic_mount: LMR05/M}
+
+  - name: BS
+    part: BS014
+    position: [100, 0, 75]
+    yaw_deg: 45 # passes +x; light coming back along -x is reflected to +y
+    mount: {optic_mount: BSH1/M}
+
+  - name: pickoff
+    part: BSN11
+    position: [145, 0, 75]
+    yaw_deg: -45 # coated face toward the objective; reflects the returning light to -y
+    # A thin fixed ring: the transmitted beam crosses the mount at 45 deg. The kinematic fold mirror
+    # after it steers the camera arm.
+    mount: {optic_mount: LMR1/M}
+
+  - name: objective
+    type: ideal_lens
+    focal_length: 3.0
+    diameter: 4.9 # entrance pupil
+    housing_diameter: 20 # the barrel stops what overfills the pupil
+    position: [175, 0, 75]
+    axis: [1, 0, 0]
+
+  - name: sample
+    type: mirror
+    diameter: 5
+    position: [178, 0, 75]
+    axis: [-1, 0, 0]
+
+  - name: C_out
+    part: AL1225-B
+    position: [100, 85, 75]
+    axis: [0, 1, 0]
+    mount: {optic_mount: LMR05/M}
+
+  - name: fiber_out
+    type: detector
+    diameter: 2.5 # the ferrule; the 780HP mode is the pinhole
+    mode_field_diameter: 0.005
+    position: [100, 109.354, 75]
+    axis: [0, 1, 0]
+
+  # ---- widefield arm
+  - name: fold
+    part: BB1-E03
+    position: [145, -60, 75]
+    yaw_deg: 45 # -y to +x
+    mount: {optic_mount: KM100}
+
+  - name: BS_led
+    part: BS014
+    position: [190, -60, 75]
+    yaw_deg: 45 # passes the image along +x; turns the LED light from +y to -x
+    mount: {optic_mount: BSH1/M}
+
+  # A C-mount camera lens focused at infinity, threaded onto the camera. Generic: an ideal lens with the
+  # f = 50 mm, f/2.8 entrance pupil, as close to the LED cube as its body allows.
+  - name: camera_lens
+    type: ideal_lens
+    focal_length: 50.0
+    diameter: 17.9 # entrance pupil, 50 mm / 2.8
+    housing_diameter: 40
+    position: [215, -60, 75]
+    axis: [1, 0, 0]
+
+  - name: camera
+    part: CS165MU/M
+    position: [265, -60, 75] # in the lens's focal plane
+    axis: [1, 0, 0]
+    mount: {adapter: AE4M6M}
+
+  # ---- illumination
+  - name: collector
+    part: LA1131 # images the LED die into the objective's back focal plane
+    position: [190, -100, 75]
+    axis: [0, 1, 0]
+    flip: true # curved side toward the longer conjugate
+    mount: {optic_mount: LMR1/M}

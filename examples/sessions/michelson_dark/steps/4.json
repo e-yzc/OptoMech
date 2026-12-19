@@ -1,0 +1,39 @@
+{
+ "k": 4,
+ "say": "I'm checking the CS165MU/M camera record: sensor size, how its body sits behind the sensor plane, and how it mounts.",
+ "tool": "get_part",
+ "args": {
+  "part_number": "CS165MU/M"
+ },
+ "ok": true,
+ "result": {
+  "part_number": "CS165MU/M",
+  "vendor": "Thorlabs",
+  "kind": "detector",
+  "description": "Zelux 1.6 MP monochrome CMOS camera, M6 taps",
+  "specs": {
+   "size": [
+    4.968,
+    3.726
+   ],
+   "pixel_um": 3.45,
+   "width": 43.68,
+   "thickness": 14.99,
+   "height": 47.24,
+   "axis_height": 23.62,
+   "tap_offset": -3.04,
+   "body_offset": -1.54,
+   "clear_aperture": 22.9
+  },
+  "body_audit": "agrees (2026-12-08)",
+  "orderable": true,
+  "source": {
+   "checked": "2026-11-20",
+   "url": "https://www.thorlabs.com/1.6-mp-cmos-compact-scientific-cameras?pn=CS165MU/M&tabName=Specs",
+   "note": "Sensor size and pixel pitch from the family Specs tab. Housing, tap and sensor plane from the vendor STEP body (ITN004443-E0W); the page quotes the housing as 0.59 x 1.72 x 1.86 in. The sensor plane is taken as the top face of the die in the STEP file. A second M6 tap on the adjacent side (for mounting the camera on its side) is not used."
+  },
+  "vendor_body_cached": true
+ },
+ "scene_yaml": null,
+ "at": "2026-12-09T20:08:57+00:00"
+}

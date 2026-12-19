@@ -1,0 +1,54 @@
+part_number: KM05T/M
+vendor: Thorlabs
+description: SM05-threaded kinematic mount for thin 1/2 inch optics, M4 taps
+kind: mount
+mechanical:
+  # vendor: "Two Retaining Rings to Secure Ø1/2" Optics Up to 0.15" (4 mm) Thick"
+  optic_diameter: 12.7
+  # vendor body: axis height
+  axis_height: 14.73
+  # vendor body: the two plates' outline across the optical axis (knobs and screws left out)
+  width: 29.46
+  # vendor body: the two plates along the optical axis, front face to back face (knobs left out)
+  thickness: 16.56
+  # vendor body: front face to the rear retaining ring as the body draws it (the two rings leave 3.81 mm for the optic)
+  seat_depth: 5.46
+  # vendor: "Two Retaining Rings to Secure Ø1/2" Optics Up to 0.15" (4 mm) Thick"
+  max_optic_thickness: 4.0
+  # vendor body: front face to the axis of the Ø4.00 mm post hole in the bottom face
+  post_offset: 12.62
+  # vendor: "Up to 0.15" (4 mm) Thick Angular Range: ±4°"
+  adjust_range_deg: 4.0
+  # vendor body: the plate that carries the optic, from its back face (part-frame x = 1.17, across the gap from the
+  # plate on the post, which ends at x = -0.41) to the front face
+  front_plate_thickness: 7.11
+  # vendor body: the narrowest opening about the optical axis, through a retaining ring
+  clear_aperture: 10.92
+  step:
+    url: https://media.thorlabs.com/globalassets/items/k/km/km0/km05t_m/18347-e0w.step
+    origin: [-71.036, -39.766, 8.28]
+    x: [0, 0, 1]
+    z: [0, 1, 0]
+    audit:
+      checked: 2026-12-15
+      status: agrees
+      sha256: f7bbaff21392611009239e65bf1ea02c4ba85f22c3c4caa10bda91e99212111b
+      bytes: 6505019
+      record: 2c68bdd62b0a7a62
+      measured:
+        axis_height: 14.732
+        width: 29.464
+        thickness: 16.561
+commercial:
+  checked: 2026-12-15
+  url: https://www.thorlabs.com/item/KM05T_M
+source:
+  checked: 2026-12-15
+  url: https://www.thorlabs.com/kinematic-mirror-mounts-with-two-adjusters?pn=KM05T/M
+  note: Optic size, angular range, thickest optic from the item group's text on the family page; every other
+    dimension measured on the vendor STEP body (18347-e0w.step) in the part frame (origin on the optic's
+    axis at mid thickness, x out of the front, z up; the body's lower face with a post hole on the optic's
+    plane is down). Optic held by a SM-threaded cell with two retaining rings; seat_depth puts the optic
+    against the rear ring where the vendor body draws it (the rings can be turned to other depths). Width
+    and thickness are the two plates' outline (adjuster knobs and screws left out, as the engine models
+    it); the engine centres the body on the optic.

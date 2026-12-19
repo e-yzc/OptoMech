@@ -1,0 +1,37 @@
+# A fold mirror tipped up 3 deg in its kinematic mount. The front plate of the KM100 turns with the mirror and
+# the back plate stays upright on the post, so a beam wider than the mount opening is cut by the tilted bore.
+# Open it with: uv run optomech view examples/tilted_mount.yaml --port 8771
+name: Beam cut by the tilted front plate of a kinematic mount
+
+table:
+  part: MB4560/M
+  corner: [-112.5, -137.5]
+
+mount_defaults:
+  post: TR30/M
+  post_holder: PH30/M
+  base: BA1S/M
+
+sources:
+  - name: lamp
+    type: collimated
+    position: [0, 0, 75]
+    axis: [1, 0, 0]
+    diameter: 30 # wider than the 24 mm opening of the KM100
+    wavelength_nm: 532
+    rays: 600
+    body: {size: [100, 40, 40]}
+
+elements:
+  - name: fold
+    part: BB1-E02
+    position: [150, 0, 75]
+    yaw_deg: 135
+    pitch_deg: 3 # within the KM100's +/-4 deg
+    mount: {optic_mount: KM100}
+
+  - name: screen
+    type: detector
+    position: [150, 150, 90.7] # the folded beam rises 6 deg: 150 mm x tan(6 deg) = 15.8 mm
+    axis: [0, 1, 0]
+    diameter: 60

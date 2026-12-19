@@ -1,0 +1,49 @@
+part_number: FELH0500
+vendor: Thorlabs
+description: Hard-coated longpass filter, 500 nm cut-on, 25 mm diameter, mounted
+kind: filter
+optical:
+  # vendor: transmission band 508-2150 nm (T > 90%), blocking 200-492 nm (OD > 5)
+  wavelength_range_nm: [200, 2150]
+  coating: "hard-coated longpass, cut-on 500 nm"
+  # vendor raw data, down-sampled: see source.note
+  transmittance:
+    wavelengths_nm: [200, 491, 494, 495, 496, 497, 498, 499, 500, 507, 556, 562, 568, 637, 713, 1338, 1383, 1417,
+      2150]
+    values: [8.0e-07, 7.56e-06, 0.000579, 0.00727, 0.0799, 0.313, 0.647, 0.871, 0.929, 0.981, 0.968, 0.94,
+      0.974, 0.977, 0.954, 0.958, 0.922, 0.952, 0.963]
+  # vendor: clear aperture 21.1 mm
+  clear_aperture: 21.1
+mechanical:
+  # vendor: 25.0 mm mounted diameter, 3.5 mm mounted thickness
+  diameter: 25.0
+  thickness: 3.5
+  step:
+    url: https://media.thorlabs.com/globalassets/items/f/fe/fel/felh0500/23335-e0w.step?v=0116113215
+    origin: [0, 0, 0]
+    x: [1, 0, 0]
+    z: [0, 0, 1]
+    audit:
+      checked: 2026-12-08
+      status: agrees
+      sha256: 80eb9cd84b5ecc4892482a27e19de2ef68915e4f21a6f1b4962b452a3e5d4194
+      bytes: 1238828
+      record: 1ac047e0a990f150
+      measured:
+        diameter: 25.0
+        thickness: 3.5
+commercial:
+  checked: 2026-12-08
+  url: https://www.thorlabs.com/item/FELH0500
+source:
+  checked: 2026-12-08
+  url: https://www.thorlabs.com/hard-coated-edgepass-filters?pn=FELH0500
+  note: 'Transmittance from the vendor raw data file
+    https://media.thorlabs.com/contentassets/7643c34cd9ca41efbbf66981109170a9/felh0500_transmission_e2.xlsx?v=1202105456,
+    sheet ''% Transmission'' (1951 points, 200-2150 nm kept of the file''s 200-5000 nm, the band the page
+    specifies), down-sampled to the 19 measured points that keep the curve within 0.02 of the raw data and its
+    log10, floored at 1e-5 (OD 5, the blocking the page states), within one decade (Ramer-Douglas-Peucker; no
+    smoothing), in power fraction. The file states no angle of incidence; the vendor drawing of FELH0500 (rev C) gives 0 deg AOI, the engine''s default for a filter. The vendor gives no effective index (n_eff is the default 2.0). The filter absorbs what it does not pass in the
+    trace (no ''reflects''). Bands, clear aperture, mounted diameter and thickness (2 mm UV fused silica substrate
+    in its ring) from the family page. The vendor body is the ring (3.5 mm) with the glass 0.2 to 2.2 mm
+    behind one face; it does not show which face is coated, so the part frame puts the origin on that ring face.'

@@ -1,0 +1,36 @@
+part_number: MB3030/M
+vendor: Thorlabs
+description: Aluminium breadboard, 300 mm x 300 mm x 12.7 mm, M6 taps
+kind: breadboard
+mechanical:
+  size: [300, 300]
+  thickness: 12.7
+  pitch: 25.0
+  hole_inset: 12.5
+  step:
+    url: https://media.thorlabs.com/globalassets/items/m/mb/mb3/mb3030_m/0738-e0w.step
+    origin: [-150, 12.7, 150]
+    x: [1, 0, 0]
+    z: [0, 1, 0]
+    audit:
+      checked: 2026-12-16
+      status: agrees
+      sha256: 5cfc926180fb606b0a3b9f51475d86f40034068405e61b68ca25b57c2f65c6d9
+      bytes: 3208386
+      record: ddb3b59d684fdba4
+      measured:
+        size:
+        - 300.0
+        - 300.0
+        thickness: 12.7
+commercial:
+  checked: 2026-12-15
+  url: https://www.thorlabs.com/item/MB3030_M
+source:
+  checked: 2026-12-15
+  url: https://www.thorlabs.com/solid-aluminum-optical-breadboards?pn=MB3030/M
+  note: Size and thickness as stated in the item description ("Aluminum Breadboard, 300 mm x 300 mm x 12.7
+    mm, M6 Taps"); M6 holes on 25 mm centres and 12.5 mm from the edge to the first hole on all sides from
+    the family page's specification table (metric boards). The STEP datum is read off the vendor body, origin at the
+    corner with the smallest x and y on the top face (the face whose holes are countersunk), z up, x along the file's X;
+    the body's M6 holes lie on the 25 mm grid 12.5 mm from the edges.

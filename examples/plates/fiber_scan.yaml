@@ -1,0 +1,7 @@
+name: Centred fast singlet and dual-wavelength fibre
+sources:
+  - {name: beam_a, type: gaussian, waist_diameter: 3.8, position: [0, 0, 75], axis: [1, 0, 0], wavelength_nm: 812, rays: 250}
+  - {name: beam_b, type: gaussian, waist_diameter: 3.8, position: [0, 0, 75], axis: [1, 0, 0], wavelength_nm: 895, rays: 250}
+elements:
+  - {name: L1, part: GPX12-018, position: [282.3115, 0, 75], axis: [1, 0, 0]}
+  - {name: fiber, type: detector, position: [299.9, 0, 75], axis: [1, 0, 0], diameter: 2.5, fiber: GSMN-696}

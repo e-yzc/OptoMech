@@ -1,0 +1,41 @@
+part_number: PF10-03-M01
+vendor: Thorlabs
+description: Protected gold mirror, 1 inch diameter
+kind: mirror
+optical:
+  # vendor: M01: protected gold, Ravg > 96% 800 nm - 20 um
+  wavelength_range_nm: [800, 20000]
+  coating: "M01: protected gold, Ravg > 96% 800 nm - 20 um"
+  # vendor: average > 96%
+  reflectance: 0.96
+  # vendor: >90% of diameter
+  clear_aperture: 22.86
+mechanical:
+  diameter: 25.4
+  thickness: 6.0
+  step:
+    url: https://media.thorlabs.com/globalassets/items/p/pf/pf1/pf10-03-m01-10/6332-e0w.step
+    origin: [-11.585, -1.202, 9.93]
+    x: [1, 0, 0]
+    z: [0, 0, 1]
+    audit:
+      checked: 2026-12-16
+      status: agrees
+      sha256: 8a4d60534e87bfc6c6d97569f03fecc5c43d9301ce09fd3dfd12ec383edd9c86
+      bytes: 1378975
+      record: 66f6adb19b647afe
+      measured:
+        diameter: 25.4
+        thickness: 6.0
+commercial:
+  checked: 2026-12-15
+  url: https://www.thorlabs.com/item/PF10-03-M01
+source:
+  checked: 2026-12-15
+  url: https://www.thorlabs.com/protected-gold-mirrors?pn=PF10-03-M01
+  note: 'Read from the Thorlabs family page item table (Reflectance (Average): ">96% for 800 nm - 20 μm"), stored as
+    reflectance 0.96, the quoted lower bound of the first band, over the whole coating band as PF10-03-P01 does; clear
+    aperture ">90% of Diameter", stored as 0.9 x 25.4 mm as PF10-03-P01 does; diameter and thickness from the same
+    table. The STEP datum is read off the vendor body: origin at the centre of the
+    reflecting face (the face without the engraving, which is cut into the back), z its outward normal; the body does
+    not fix the turn about the axis (x is taken along the file''s X).'

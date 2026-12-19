@@ -1,0 +1,246 @@
+# Cryostat confocal: a fibre-coupled confocal head with an imaging arm, 1.2 m above a high-NA objective,
+# for 700-900 nm.
+#
+# In the lab the head is a cage system on top of the cryostat, looking down. Here it lies on a breadboard and
+# the beam runs along +x toward the cryostat; the objective and sample sit 1.2 m away, off the table.
+#
+# Along the beam from the excitation fibre:
+#   fiber_in -> C_exc -> M_exc1 -> M_exc2 -> BS_img (imaging arm) -> BS_det (detection arm) -> 1200 mm
+#   -> objective -> sample;  BS_det -> M_det1 -> M_det2 -> C_det -> apd
+# Each fibre sits on its collimator's axis, fixed; the beam is steered by the two mirrors of its arm (KM100s).
+# Light coming back from the sample meets BS_det first, so the detection arm takes the first 50 % reflection
+# (the lowest cube, closest to the cryostat). BS_img sends half of what is left to the camera, and the rest goes
+# back to the excitation fibre.
+#
+# Lenses: stand-ins for Thorlabs moulded aspheres in threaded housings, which the catalog cannot hold yet (no
+# housed-lens kind). Each is a plano-convex asphere written out, its curved face a hyperboloid (conic -n^2) that
+# images a point at its focus without aberration at 800 nm, in D-ZK3 (a moulding glass, n = 1.582 at 800 nm, Abbe
+# number about 59). The real lenses' prescriptions are in their Zemax files; these match focal length and clear
+# aperture only. A lens's bezel (`clear_aperture`) stands in for its housing.
+#   C_exc, C_det: as C280TMD-B, f = 18.4 mm, 5.5 mm clear aperture.
+#   objective:    as C230TMD-B, f = 4.51 mm, 4.95 mm clear aperture, NA 0.57 at its edge (the real lens 0.55);
+#                 curved face toward the beam, its face designed for a perfect 800 nm focus on axis (spectroscopy
+#                 first: the off-axis image is not corrected).
+#
+# Beam: 4 lambda f / (pi MFD) = 3.78, 3.94 and 4.01 mm at 700, 800 and 900 nm from 780HP (MFD 4.34, 4.76 and 5.26
+# um), a little under the objective's 4.95 mm. Only at 800 nm does it leave C_exc collimated: the singlet's focal
+# length moves with the index, 0.086 mm shorter at 700 nm and 0.066 mm longer at 900, and the 1.2 m to the
+# objective makes that a converging (700 nm) or diverging (900 nm) beam there. The objective's own focus moves
+# 21 um nearer at 700 nm and 16 um further at 900 (a depth of focus of about 2.5 um at NA 0.57).
+#
+# Detection: the collection fibre is replaced by `apd`, a detector with a 50 um active area at C_det's focus,
+# on its axis, in a 5 mm package face that stops the rest, as the pinhole: 50 um x 4.51 / 18.4 = 12 um at the
+# sample, against a 1.7 um Airy disc (800 nm, NA 0.57).
+#
+# Imaging: light from the sample passes BS_led into a camera lens focused at infinity, an AC254-050-B achromat in
+# an LMR1/M, on a CS165MU/M: 50 / 4.51 = 11.1x, 0.31 um per 3.45 um pixel.
+# Illumination: an LED coupled into a multimode fibre (assumed 400 um core, NA 0.22), its tip on an xy mount
+# in the focal plane of C_led, an AC254-050-B achromat. BS_led turns the collimated light up the imaging arm
+# toward the sample. Every point of the core leaves C_led as a collimated beam at its own angle, so the
+# objective images the core onto the sample at 4.51 / 50: a lit field about 36 um across. led_* are the
+# centre and two edges of the core.
+#
+# Relay: light from a point x away from the axis in the sample plane leaves the objective at x / 4.51 mm rad.
+# Over the 1.2 m to the cubes that would walk it 266 x sideways (13.3 mm for a point 50 um off axis, beyond the
+# cubes). A 4f relay in the cryostat, two plano-convex fused-silica lenses of f = 200 mm (as LA4102-B; a
+# cryostat takes no cemented doublet), images the objective's back focal plane 1:1 to a plane 387 mm before BS_det,
+# where every field point's light crosses the axis again; it walks only 387 / 4.51 = 86 x from there (4.3 mm at
+# 50 um). Each lens's curved face is toward its collimated side. The relay is an exact 4f at 800 nm from the
+# objective's back focal plane (x = 1358.19, f before its curved vertex): fused silica's index moves its focal length from 200.8 mm
+# at 700 nm to 202.3 at 900, so the 4f is afocal only at 800 nm.
+#
+# The excitation fibre is taken as 780HP (cut-off 730 nm). Its mode at 700 nm is from the same step-index model
+# below the cut-off, where the real fibre guides a second mode.
+#
+# Assumed, to be checked against the real setup: the LED fibre's core and NA, the LED wavelength (800 nm),
+# the cube spacing (50 mm), the arm lengths and mirror spacing, protected silver mirrors (PF10-03-P01: the
+# catalog's dielectric mirrors stop at 750 nm or start there), a reflective sample.
+#
+# Lengths in mm; the table top is z = 0, beam height 75.
+name: example confocal head with imaging arm, 700-900 nm
+
+table:
+  part: MB4560/M
+  corner: [-112.5, -237.5]
+
+mount_defaults:
+  post: TR30/M
+  post_holder: PH30/M
+  base: BA1S/M
+
+sources:
+  # Excitation fibre tip: the Gaussian mode with its waist on the fibre face, at three wavelengths.
+  - {name: fiber_in_700, type: gaussian, waist_diameter: 0.004337, position: [-60, 50, 75], axis: [1, 0, 0], wavelength_nm: 700, rays: 2000}
+  - {name: fiber_in_800, type: gaussian, waist_diameter: 0.004762, position: [-60, 50, 75], axis: [1, 0, 0], wavelength_nm: 800, rays: 2000}
+  - {name: fiber_in_900, type: gaussian, waist_diameter: 0.005260, position: [-60, 50, 75], axis: [1, 0, 0], wavelength_nm: 900, rays: 2000}
+
+  # LED fibre tip (400 um core, NA 0.22): centre and two edges of the core, light along -x into C_led.
+  - {name: led_centre, type: point, position: [216.0, -45, 75], axis: [-1, 0, 0], half_angle_deg: 12.7, wavelength_nm: 800, rays: 1500, power: 0.2}
+  - {name: led_edge_y, type: point, position: [216.0, -44.8, 75], axis: [-1, 0, 0], half_angle_deg: 12.7, wavelength_nm: 800, rays: 1500, power: 0.2}
+  - {name: led_edge_z, type: point, position: [216.0, -45, 75.2], axis: [-1, 0, 0], half_angle_deg: 12.7, wavelength_nm: 800, rays: 1500, power: 0.2}
+
+elements:
+  # ---- excitation: as C280TMD-B, hyperbolic face toward the fibre, 18.4 mm from it
+  - name: C_exc
+    type: lens
+    r1: 10.7082
+    conic1: -2.5026
+    r2: .inf
+    thickness: 3.0
+    material: D-ZK3
+    diameter: 12.5
+    clear_aperture: 5.5
+    ar_reflectance: 0.005
+    ar_band_nm: [600, 1050]
+    position: [-40.1, 50, 75] # vertices 18.4 and 21.4 mm from the fibre
+    axis: [1, 0, 0]
+    mount: {optic_mount: LMR05/M}
+
+  # two steering mirrors: +x to -y, then -y to +x onto the cubes' line
+  - name: M_exc1
+    part: PF10-03-P01
+    position: [25, 50, 75]
+    yaw_deg: 225
+    mount: {optic_mount: KM100}
+
+  - name: M_exc2
+    part: PF10-03-P01
+    position: [25, 0, 75]
+    yaw_deg: 45
+    mount: {optic_mount: KM100}
+
+  # ---- imaging arm: light coming back along -x is reflected to -y
+  - name: BS_img
+    part: BS014
+    position: [100, 0, 75]
+    yaw_deg: -45
+    mount: {optic_mount: BSH1/M}
+
+  # LED in: passes the image along -y, turns the LED light from -x to +y
+  - name: BS_led
+    part: BS014
+    position: [100, -45, 75]
+    yaw_deg: 45
+    mount: {optic_mount: BSH1/M}
+    base_deg: 0 # clear of camera_lens's base
+
+  - name: C_led
+    part: AC254-050-B
+    position: [166.533, -45, 75] # LED fibre in its focal plane (solved for led_centre's collimation)
+    axis: [-1, 0, 0]
+    flip: true # crown face toward the collimated side
+    mount: {optic_mount: LMR1/M}
+
+  - name: camera_lens
+    part: AC254-050-B
+    position: [100, -80.446, 75] # focused at 800 nm on a point at the sample's centre (optimizer; BFL 45 mm at 855)
+    axis: [0, -1, 0] # crown face toward the collimated side
+    mount: {optic_mount: LMR1/M}
+    base_deg: 180 # clear of BS_led's base
+
+  - name: camera
+    part: CS165MU/M
+    position: [100, -130, 75] # in the lens's focal plane
+    axis: [0, -1, 0]
+    mount: {adapter: AE4M6M}
+
+  # ---- detection arm: the lowest cube, closest to the cryostat; light coming back is reflected to +y
+  - name: BS_det
+    part: BS014
+    position: [150, 0, 75] # its face toward the cryostat at x = 162.7
+    yaw_deg: 45
+    mount: {optic_mount: BSH1/M}
+
+  # two steering mirrors: +y to +x, then +x to +y
+  - name: M_det1
+    part: PF10-03-P01
+    position: [150, 50, 75]
+    yaw_deg: -45
+    mount: {optic_mount: KM100}
+
+  - name: M_det2
+    part: PF10-03-P01
+    position: [210, 50, 75]
+    yaw_deg: 135
+    mount: {optic_mount: KM100}
+
+  - name: C_det # as C_exc, hyperbolic face toward the APD
+    type: lens
+    r1: .inf
+    r2: -10.7082
+    conic2: -2.5026
+    thickness: 3.0
+    material: D-ZK3
+    diameter: 12.5
+    clear_aperture: 5.5
+    ar_reflectance: 0.005
+    ar_band_nm: [600, 1050]
+    position: [210, 135, 75] # vertices at 133.5 and 136.5
+    axis: [0, 1, 0]
+    mount: {optic_mount: LMR05/M}
+
+  - name: apd
+    type: detector
+    diameter: 5 # its package's face (assumed), which stops what misses the active area
+    clear_aperture: 0.05 # the APD's active area, the confocal pinhole
+    position: [210, 154.9, 75] # 18.4 mm beyond C_det's curved vertex
+    axis: [0, 1, 0]
+
+  # ---- in the cryostat: the relay, then the objective 1200 mm from BS_det's face
+  # f = 200 mm at 633 nm (R = 200 (n - 1)), fused silica, 3.6 mm thick; flat faces toward the focus between them
+  - name: relay_far # nearer the head: curved face toward it
+    type: lens
+    r1: 91.402
+    r2: .inf
+    thickness: 3.6
+    material: fused silica
+    diameter: 25.4
+    ar_reflectance: 0.005
+    ar_band_nm: [650, 1050]
+    position: [752.857, 0, 75] # curved vertex at 751.057, 201.63 mm (f at 800 nm) after the pupil image
+    axis: [1, 0, 0]
+
+  - name: relay_near # nearer the objective: curved face toward it
+    type: lens
+    r1: .inf
+    r2: -91.402
+    thickness: 3.6
+    material: fused silica
+    diameter: 25.4
+    ar_reflectance: 0.005
+    ar_band_nm: [650, 1050]
+    position: [1154.761, 0, 75] # curved vertex at 1156.561, f before the objective's back focal plane; flat faces 2 x BFL apart
+    axis: [1, 0, 0]
+
+  # as C230TMD-B: curved face toward the beam (the relay), flat face toward the sample. The curved face is the
+  # exact surface that brings a collimated 800 nm beam to one point through the 3 mm of glass and 2.614 mm of air
+  # after it (the ray-by-ray equal-path construction, fitted by a conic and even terms to within 1 nm); f = 4.51
+  # mm (R = f (n - 1)), its marginal ray at the 4.95 mm clear aperture leaves at NA 0.57. Edge 0.65 mm thick.
+  - name: objective
+    type: lens
+    r1: 2.62466
+    conic1: -1.01
+    asphere1: [3.403548e-03, 9.201212e-05, 1.267442e-06, 1.652255e-07, -1.585184e-08]
+    r2: .inf
+    thickness: 3.0
+    material: D-ZK3
+    diameter: 6.33
+    clear_aperture: 4.95
+    ar_reflectance: 0.005
+    ar_band_nm: [600, 1050]
+    position: [1364.2, 0, 75] # vertices at 1362.7 (1200 mm from BS_det) and 1365.7; focus 2.614 mm after the flat
+    axis: [1, 0, 0]
+
+  # the sample plane: the excitation's focus (its field gives the spot) and the patch the LED lights. A monitor lets light pass both ways; it sits 0.1 um before the mirror's face.
+  - name: sample_plane
+    type: monitor
+    direction: forward  # measure the incident focus separately from the mirror return
+    diameter: 0.4
+    position: [1368.3136, 0, 75]
+    axis: [1, 0, 0]
+
+  - name: sample
+    type: mirror
+    diameter: 5
+    position: [1368.3137, 0, 75] # the 800 nm focus
+    axis: [-1, 0, 0]

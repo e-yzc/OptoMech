@@ -1,0 +1,36 @@
+part_number: BB1-E02
+vendor: Thorlabs
+description: Broadband dielectric mirror, 1 inch diameter, 400-750 nm
+kind: mirror
+optical:
+  # vendor: E02: broadband dielectric 400-750 nm
+  wavelength_range_nm: [400, 750]
+  coating: "E02: broadband dielectric 400-750 nm"
+  # vendor: Ravg > 99%
+  reflectance: 0.99
+  # vendor: >85% of diameter
+  clear_aperture: 21.59
+mechanical:
+  diameter: 25.4
+  thickness: 6.0
+  step:
+    url: https://media.thorlabs.com/globalassets/items/b/bb/bb1/bb1-e02/3541-e0w.step
+    origin: [-60.865, 20.799, 20.987]
+    x: [1, 0, 0]
+    z: [0, 0, 1]
+    audit:
+      checked: 2026-12-08
+      status: agrees
+      sha256: 258ecda21c9f1a74c1f9fd795b79cad9c8683131c3c0b1bec6fed3f2fe196e1e
+      bytes: 1161901
+      record: 6112d34ec9c07d91
+      measured:
+        diameter: 25.4
+        thickness: 6.0
+commercial:
+  checked: 2026-12-04
+  url: https://www.thorlabs.com/item/BB1-E02
+source:
+  checked: 2026-11-20
+  url: https://www.thorlabs.com/fused-silica-broadband-dielectric-mirrors?pn=BB1-E02&tabName=Specs
+  note: Read from the Thorlabs family Specs tab. Reflectance is the quoted lower bound (Ravg > 99%, 400-750 nm, 0-45 deg).

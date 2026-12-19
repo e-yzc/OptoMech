@@ -1,0 +1,52 @@
+part_number: WPH05M-405
+vendor: Thorlabs
+description: Zero-order half-wave plate, 405 nm, 1/2 inch quartz optic in a 1 inch housing
+kind: waveplate
+optical:
+  # vendor: AR coated, reflectance < 0.25% per surface at 405 nm
+  coating: "AR coated at 405 nm, R < 0.25% per surface"
+  # vendor: zero-order half-wave plate, 405 nm; compound crystalline quartz
+  retardance: half
+  order: 0
+  design_wavelength_nm: 405.0
+  # vendor: Ø10.0 mm clear aperture
+  clear_aperture: 10.0
+mechanical:
+  # vendor: mounted in a Ø1" housing; housing length not stated (drawing only)
+  diameter: 25.4
+  # vendor body: housing length along its axis (0.230 in)
+  thickness: 5.842
+  step:
+    url: https://media.thorlabs.com/globalassets/items/w/wp/wph/wph05m-405/18340-e0w.step
+    origin: [0, 0, 2.921]
+    x: [1, 0, 0]
+    z: [0, 0, -1]
+    audit:
+      checked: 2026-12-17
+      status: agrees
+      sha256: 159e67de5498affffa78fbaf2b150226202dc491809d8b07b47a227a55c22df0
+      bytes: 2627140
+      record: 1ef494636f66414f
+      measured:
+        diameter: 25.375
+        thickness: 5.842
+commercial:
+  checked: 2026-12-15
+  url: https://www.thorlabs.com/item/WPH05M-405
+source:
+  checked: 2026-12-15
+  url: https://www.thorlabs.com/mounted-zero-order-half-wave-plates?pn=WPH05M-405
+  note: 'From the family page (mounted-zero-order-half-wave-plates): the item description (zero-order half-wave plate,
+    Ø1/2" optic in a Ø1" mount, 405 nm: the design wavelength), the group text ("These wave plates feature a Ø10.0 mm
+    (Ø0.39") clear aperture. Each wave plate is mounted in a Ø1" housing": clear aperture 10.0 mm, housing diameter
+    25.4 mm) and the common specifications (crystalline quartz, compound zero-order design of two multi-order plates,
+    retardance accuracy < λ/300 typical, reflectance < 0.25% per surface at the design wavelength). The page states no
+    coating band, so the record has no wavelength_range_nm; the engine scales the retardance as the design wavelength
+    over the wavelength (the dispersion of the quartz birefringence is not modelled). The housing length is given only
+    in the dimension drawing (an image, not in the saved page data): mechanical.thickness is the housing''s length
+    along its axis measured on the vendor STEP body, 5.842 mm (0.230"). The body''s housing is 25.375 mm across,
+    against the page''s Ø1" (25.4 mm, kept). The STEP datum is read off the vendor body:
+    origin at the centre of the housing''s front end face, taken as the engraved end, which is also the end nearer the
+    quartz (1.362 to 2.952 mm in), as the ring-mounted filters take the ring face nearer the glass; z along the housing
+    axis into the part. The body does not fix the turn about the axis: x is the file''s X (the engraving and the flats
+    on the quartz are not read).'

@@ -1,0 +1,53 @@
+part_number: AC254-075-B
+vendor: Thorlabs
+description: Cemented achromatic doublet, 1 inch diameter, f = 75 mm, N-BAF10/N-SF6HT, AR coated 650-1050 nm
+kind: lens
+optical:
+  wavelength_range_nm: [650, 1050]
+  coating: "B: broadband AR 650-1050 nm"
+  ar_reflectance: 0.005
+  radii: [36.9, -42.17, 417.8]
+  thicknesses: [5, 1.6]
+  materials: [N-BAF10, N-SF6HT]
+  clear_aperture: 22.86
+mechanical:
+  diameter: 25.4
+  # vendor STEP body (side and bevels); the family table says 4.5
+  edge_thickness: 4.59
+  step:
+    url: https://media.thorlabs.com/globalassets/items/a/ac/ac2/ac254-075-b/7408-e0w.step
+    # the file's origin is the middle of its extent; the concave last vertex lies inside it
+    origin: [0, 0, 0.0965]
+    x: [1, 0, 0]
+    z: [0, 0, -1]
+    audit:
+      checked: 2026-12-08
+      status: agrees
+      sha256: 33f4adc2d5569f1d6ee3945779098b3efe508ceab1510f1dfb478e5e623cf9b8
+      bytes: 298266
+      record: 5754ac6f392cfbe2
+      measured:
+        diameter: 25.4
+        radii:
+        - 36.9
+        - -42.17
+        - 417.8
+        thicknesses:
+        - 5.0
+        - 1.6
+        edge_thickness: 4.586
+nominal:
+  wavelength_nm: 855
+  efl: 75.0
+  bfl: 69.9
+commercial:
+  checked: 2026-12-08
+  url: https://www.thorlabs.com/item/AC254-075-B
+source:
+  checked: 2026-12-08
+  url: https://www.thorlabs.com/unmounted-achromatic-doublets-ar-coated-650---1050-nm?pn=AC254-075-B
+  note: 'Radii, centre thicknesses and glasses from the vendor Zemax file https://media.thorlabs.com/globalassets/items/a/ac/ac2/ac254-075-b/7408-s03.zmx (lens-import); they agree
+    with the family page table (R1, R2, R3, tc1, tc2). Edge thickness from the vendor body (side and bevels; the table says 4.5), focal length and back focal length (from R3,
+    with the collimated beam entering at R1) from that table; the file''s primary wavelength is 855 nm. Coating
+    650-1050 nm, Ravg < 0.5% per surface at 0 deg (ar_reflectance 0.005, the bound); clear aperture > 90% of the
+    diameter (0.9 x 25.4 mm). The cemented face is a bare step between the glasses (no cement layer, docs/known-limits.md).'

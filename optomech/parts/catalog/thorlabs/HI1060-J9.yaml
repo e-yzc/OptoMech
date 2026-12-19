@@ -1,0 +1,24 @@
+part_number: HI1060-J9
+vendor: Thorlabs
+description: Single mode optical fiber, 980 - 1650 nm, 125 um cladding, 900 um jacket
+kind: fiber
+optical:
+  # vendor: operating wavelength band; the MFD is stated as 1/e^2 (fiber.py fits its model to it)
+  wavelength_range_nm: [980, 1650]
+  cutoff_nm: 920
+  cutoff_tolerance_nm: 50
+  na: 0.14
+  mode_field_diameter_um:
+    - {wavelength_nm: 980, value: 5.9, tolerance: 0.3}
+    - {wavelength_nm: 1060, value: 6.2, tolerance: 0.3}
+mechanical:
+  # a fibre has no solid in an assembly (it is a detector's mode): no step block (docs/catalog-schema.md)
+  cladding_diameter: 0.125
+  coating_diameter: 0.245
+commercial:
+  checked: 2026-12-15
+  url: https://www.thorlabs.com/item/HI1060-J9
+source:
+  checked: 2026-12-15
+  url: https://www.thorlabs.com/single-mode-fiber?pn=HI1060-J9
+  note: "Band, MFD, cladding, coating and cutoff from the family page Fiber Specifications table, NA from the second table of its group (cutoff as printed: '920 +/- 50 nm', NA '0.14'). The page footnote on the MFD: 'MFD is a nominal, calculated value, estimated at the operating wavelength(s) using a typical value of NA & cut-off wavelength.' Spec sheet not read. The 900 um jacket of the -J9 item is not a field (coating_diameter is the coating). The core is not stated. Not checked field by field against a vendor drawing (a fibre has none)."

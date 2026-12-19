@@ -1,0 +1,47 @@
+part_number: KM100
+vendor: Thorlabs
+description: Kinematic mirror mount for 1 inch optics
+kind: mount
+mechanical:
+  optic_diameter: 25.4
+  # drawing: bottom face to the centre of the optic
+  axis_height: 25.4
+  # drawing: 49.9 mm x 49.9 mm outline including the adjuster lobes
+  width: 49.9
+  # drawing: both plates, nominal; 38.4 mm with the adjuster knobs
+  thickness: 21.1
+  # drawing: bore for the optic, measured from the front face
+  seat_depth: 7.0
+  # user decision (2026-12-08): any 1 inch optic up to 7 mm thick (the seat depth)
+  max_optic_thickness: 7
+  # drawing: front face to the post mounting hole
+  post_offset: 16.0
+  # vendor: angular range +/-4 deg on each adjuster (8 mrad per revolution)
+  adjust_range_deg: 4.0
+  # vendor STEP: the front plate, from its back face (part-frame x = 2.15, across the gap from the back plate) to the
+  # front face; the main slab is 7.1 mm, the pads around the optic reach the front face
+  front_plate_thickness: 8.4
+  # drawing: clear aperture of the optic bore
+  clear_aperture: 24.0
+  step:
+    url: https://media.thorlabs.com/globalassets/items/k/km/km1/km100/6628-e0w.step
+    origin: [0.084, 8.013, -1.089]
+    x: [0, -1, 0]
+    z: [0, 0, -1]
+    audit:
+      checked: 2026-12-08
+      status: agrees
+      sha256: 1e93ada28a3ca69455bb189c920cb181dcbdcb3ea3e31e66f33c1e281c6e8b82
+      bytes: 3368499
+      record: 434641ca6d509502
+      measured:
+        axis_height: 25.4
+        width: 49.911
+        thickness: 21.069
+commercial:
+  checked: 2026-12-04
+  url: https://www.thorlabs.com/item/KM100
+source:
+  checked: 2026-11-20
+  url: https://media.thorlabs.com/globalassets/items/k/km/km1/km100/6628-e0w.pdf
+  note: Read from drawing 6628-E0W rev C. Adjustment range from https://www.thorlabs.com/kinematic-mirror-mounts-with-two-adjusters?pn=KM100. Front-loaded, so a 6 mm mirror's face is 1 mm behind the mount face and 15 mm ahead of the post axis (derived from seat_depth and post_offset). The optic sits 25.4 mm from one side of the 49.9 mm outline; the engine centres the body on it. Knobs (17.3 mm behind the back plate) are not modelled.

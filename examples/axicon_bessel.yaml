@@ -1,0 +1,36 @@
+# A Bessel beam from an axicon: a collimated 633 nm beam, 4 mm across, meets a fused silica axicon of 1.7 deg cone.
+# Every ray leaves turned towards the axis by beta = asin(n sin alpha) - alpha = 0.782 deg, so the rays cross the axis
+# from the axicon out to z_max = w / tan(beta) = 146 mm (w = 2 mm, the beam's radius): the Bessel zone, where the
+# light that meets on the axis makes the narrow Bessel core. 'mid_zone' looks at the beam inside it (the rays fill a
+# disc of radius |r - z tan(beta)|, all of them reaching the axis); 'ring' at 250 mm, beyond it, sees the ring the
+# cone of light opens into, from 250 tan(beta) - w = 1.41 mm to 250 tan(beta) = 3.41 mm in radius (the rays have
+# crossed the axis: those from near it are now outermost).
+#
+#   uv run optomech trace examples/axicon_bessel.yaml --png axicon.png
+#
+# Generated parts (vendor Generic, no one sells them): the axicon GAX25-017V (AR coated 400-700 nm) in a ring
+# mount. The engine treats an axicon as a thin phase in the plane of its flat face, so the ray through its apex
+# goes straight on. Lengths in mm.
+name: Axicon Bessel beam
+
+table: {part: GT-4560, corner: [-150, -225]}
+
+sources:
+  - name: laser
+    type: collimated
+    position: [-100, 0, 75]
+    axis: [1, 0, 0]
+    wavelength_nm: 633
+    diameter: 4
+    rays: 2000
+
+elements:
+  - name: axicon
+    part: GAX25-017V
+    position: [0, 0, 75]
+    axis: [1, 0, 0] # flat face towards the laser
+    mount: {optic_mount: GLM-25, post: GP-25, post_holder: GH-40, base: GB-60}
+
+  - {name: mid_zone, type: monitor, position: [75, 0, 75], axis: [1, 0, 0], diameter: 10}
+
+  - {name: ring, type: detector, position: [250, 0, 75], axis: [1, 0, 0], diameter: 15}

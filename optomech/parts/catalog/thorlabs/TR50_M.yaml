@@ -1,0 +1,28 @@
+part_number: TR50/M
+vendor: Thorlabs
+description: Optical post, 12.7 mm diameter, 50 mm long, M4 setscrew and M6 tap
+kind: post
+mechanical:
+  length: 50.0
+  diameter: 12.7
+  step:
+    url: https://media.thorlabs.com/globalassets/items/t/tr/tr5/tr50_m/0331-e0w.step
+    origin: [0, 0, 0]
+    x: [1, 0, 0]
+    z: [0, 1, 0]
+    audit:
+      checked: 2026-12-08
+      status: agrees
+      sha256: 0ea0ebb1bbf56580a014c8d4ed2490a371549397d61aa1bfee6eca921be505b3
+      bytes: 282070
+      record: e5d0a5dcf63e09c4
+      measured:
+        length: 50.013
+        diameter: 12.675
+commercial:
+  checked: 2026-12-04
+  url: https://www.thorlabs.com/item/TR50_M
+source:
+  checked: 2026-11-20
+  url: https://www.thorlabs.com/item/TR50_M
+  note: Length and diameter as stated in the Thorlabs product title.

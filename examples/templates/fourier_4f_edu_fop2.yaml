@@ -1,0 +1,123 @@
+# Fourier-optics microscope after the Thorlabs EDU-FOP2 kit: a Koehler-lit horizontal 4f microscope.
+# Light from the collimated LED passes a field iris, a field lens, an aperture iris and a condenser onto a
+# micro-structured target (here a 15 um cross lattice). An objective (f = 30 mm) and a tube lens (f = 150 mm)
+# image it on a camera at 5x; the objective's rear focal plane is the Fourier plane, shown on a screen by a
+# beamsplitter and a projection lens. Source: Thorlabs EDU-FOP2 manual (MTN021310-D02), chapters 5, 6 and 7.
+# The LED is modelled as a collimated 550 nm beam, the target
+# as two crossed thin gratings (the engine has no amplitude masks).
+#
+#   uv run optomech trace examples/templates/fourier_4f_edu_fop2.yaml --png out.png
+#
+# Lengths in mm; beam height 100 mm (the kit's 10 cm). No table: the kit's 150 x 1200 mm breadboard
+# (MB15120/M) is not in the catalog, so no element has a mount.
+name: EDU-FOP2 Fourier optics microscope
+
+fresnel:
+  ghost_order: 0 # nine orders through six doublet and singlet faces multiply the ghosts past the ghost budget
+
+sources:
+  - name: LED
+    type: collimated
+    position: [0, 0, 100]
+    axis: [1, 0, 0]
+    wavelength_nm: 550
+    diameter: 8
+    rays: 400
+
+elements:
+  - name: field_iris # stands in for ID25/M; an open hole of 6 mm lights one 2 mm target field
+    type: block
+    position: [230, 0, 100]
+    axis: [1, 0, 0]
+    aperture: {annulus: [6, 25]}
+
+  - name: field_lens
+    part: AC254-150-A
+    position: [380, 0, 100]
+    axis: [1, 0, 0]
+
+  - name: aperture_iris # stands in for ID12/M; closed to 2 mm for the Fourier plane
+    type: block
+    position: [530, 0, 100]
+    axis: [1, 0, 0]
+    aperture: {annulus: [2, 12]}
+
+  - name: condenser
+    part: AC254-050-A
+    position: [579.14, 0, 100]
+    axis: [1, 0, 0]
+    flip: true
+
+  - name: target_x # the 15 um cross lattice (field F2 of EDU-TGB1, not in the catalog) as two crossed gratings,
+    #                 7 mm apart; order powers from a duty of 0.4 (b = 6 um open): 0.16, 0.0917, 0.0917
+    type: grating
+    position: [627.33, 0, 100]
+    axis: [1, 0, 0]
+    diameter: 25.4
+    period_um: 15
+    reflects: false
+    groove_deg: 0
+    orders: [{order: 0, efficiency: 0.16}, {order: 1, efficiency: 0.0917}, {order: -1, efficiency: 0.0917}]
+
+  - name: target_y
+    type: grating
+    position: [634.33, 0, 100]
+    axis: [1, 0, 0]
+    diameter: 25.4
+    period_um: 15
+    reflects: false
+    groove_deg: 90
+    orders: [{order: 0, efficiency: 0.16}, {order: 1, efficiency: 0.0917}, {order: -1, efficiency: 0.0917}]
+
+  - name: objective # AC254-030-A, flat face to the target; its focal planes are 29.2 mm in front and 36 mm behind
+    part: AC254-030-A
+    position: [660, 0, 100]
+    axis: [1, 0, 0]
+    flip: true
+
+  - name: fourier_plane
+    type: monitor
+    position: [696, 0, 100]
+    axis: [1, 0, 0]
+    diameter: 12
+
+  - name: beamsplitter # stands in for BS028, 90:10 reflection:transmission
+    type: beamsplitter
+    position: [740, 0, 100]
+    yaw_deg: 135 # reflects the +x beam to +y, towards the projection lens
+    diameter: 25.4
+    cube_side: 25.4
+    reflectance: 0.9
+    transmittance: 0.1
+
+  - name: tube_lens
+    part: AC254-150-A
+    position: [850, 0, 100]
+    axis: [1, 0, 0]
+
+  - name: image_plane # looks at the whole image field, wider than the sensor
+    type: monitor
+    position: [999.5, 0, 100]
+    axis: [1, 0, 0]
+    diameter: 16
+
+  - name: camera # CS165MU/M stands for the kit's CS165CU (same sensor)
+    part: CS165MU/M
+    position: [1000, 0, 100]
+    axis: [1, 0, 0]
+
+  - name: projection_lens # stands in for LB1901 (not in the catalog), f = 75 mm N-BK7 bi-convex
+    type: lens
+    position: [740, 50, 100]
+    axis: [0, 1, 0]
+    r1: 77.09
+    r2: -77.09
+    thickness: 4.0
+    diameter: 25.4
+    material: N-BK7
+
+  - name: screen # stands in for EDU-VS1 (not in the catalog)
+    type: detector
+    position: [740, 431, 100]
+    axis: [0, 1, 0]
+    diameter: 100

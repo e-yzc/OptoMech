@@ -1,0 +1,99 @@
+# Minimal fibre-coupled confocal microscope at 780 nm, in reflection.
+#
+# A 780HP single-mode fibre (MFD 5.0 um, so a 1/e^2 divergence of 0.099 rad = 5.69 deg) is
+# collimated by an AL1225-B asphere (f = 25 mm) to a ~5.0 mm beam that fills the 4.9 mm pupil
+# of the objective. The beam passes a 50:50 non-polarizing cube, the objective focuses it on
+# the sample, and the light coming back is collimated again, reflected by the cube and focused
+# by a second AL1225-B into the detection fibre, whose core is the confocal pinhole.
+#
+# The fibres and the sample are not catalog parts. The objective is an ideal thin lens
+# (f = 3 mm, 4.9 mm pupil). Lengths in mm; the table top is z = 0.
+name: fibre-coupled confocal with camera arm, 780 nm
+
+table:
+  part: MB4560/M
+  corner: [-112.5, -137.5] # tapped holes on multiples of 25 mm
+
+mount_defaults:
+  post: TR30/M
+  post_holder: PH30/M
+  base: BA1S/M
+
+sources:
+  # The excitation fibre tip: the fibre's Gaussian mode, with its waist on the fibre face.
+  - name: fiber_in
+    type: gaussian
+    waist_diameter: 0.005 # the mode field diameter
+    position: [0, 0, 75]
+    axis: [1, 0, 0]
+    wavelength_nm: 780
+    rays: 2000
+
+elements:
+  # Collimator: plano side toward the fibre, asphere toward the collimated beam (as the vendor
+  # designs it). The fibre sits at the back focal length, 22.354 mm from the plano face.
+  - name: C_in
+    part: AL1225-B
+    position: [24.354, 0, 75]
+    axis: [1, 0, 0]
+    flip: true
+    mount: {optic_mount: LMR05/M}
+
+  - name: BS
+    part: BS014
+    position: [100, 0, 75]
+    yaw_deg: 45 # passes +x; light coming back along -x is reflected to +y
+    mount: {optic_mount: BSH1/M}
+
+  - name: objective
+    type: ideal_lens
+    focal_length: 3.0
+    diameter: 4.9 # entrance pupil
+    housing_diameter: 20 # the barrel stops what overfills the pupil
+    position: [175, 0, 75]
+    axis: [1, 0, 0]
+
+  # A reflective sample (a mirror or a coverslip interface) in the focal plane.
+  - name: sample
+    type: mirror
+    diameter: 5
+    position: [178, 0, 75]
+    axis: [-1, 0, 0]
+
+  # Detection: the same asphere, asphere side toward the collimated return beam.
+  - name: C_out
+    part: AL1225-B
+    position: [100, 85, 75]
+    axis: [0, 1, 0]
+    mount: {optic_mount: LMR05/M}
+
+  # The detection fibre (780HP, MFD 5.0 um): its mode is the pinhole. `diameter` is the ferrule that
+  # catches the rays; the report's `wave.coupling` is how much of the returning light enters the mode.
+  - name: fiber_out
+    type: detector
+    diameter: 2.5
+    mode_field_diameter: 0.005
+    position: [100, 109.354, 75]
+    axis: [0, 1, 0]
+
+  # Camera arm: a 10:90 (R:T) plate in the detection arm picks off ~11% of the light coming back
+  # from the sample; an f = 100 mm achromat (tube lens) images the sample plane onto the camera
+  # (magnification 100 / 3 = 33x with the f = 3 mm objective).
+  - name: pickoff
+    part: BSN11
+    position: [100, 45, 75]
+    yaw_deg: -45 # light going +y passes on to C_out; ~11% is reflected to +x
+    mount: {optic_mount: LMR1/M} # thin enough (10.2 mm, 22.9 mm bore) for the transmitted beam to cross at 45 deg
+    base_deg: 0 # base out along +x, clear of the bases of BS and C_out (it sits on the table, under the camera beam)
+
+  - name: tube_lens
+    part: AC254-100-B
+    position: [175, 45, 75]
+    axis: [1, 0, 0] # R1 toward the collimated beam, as the vendor designs it
+    mount: {optic_mount: LMR1/M}
+
+  - name: camera
+    part: CS165MU/M
+    position: [274.85, 45, 75] # bfl 97.1 mm behind the last vertex
+    axis: [1, 0, 0]
+    mount: {adapter: AE4M6M}

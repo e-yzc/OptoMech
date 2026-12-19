@@ -1,0 +1,588 @@
+{
+ "k": 9,
+ "say": "Verifying the solved bench: M1 moved 158 nm toward the cube (a quarter wave, so the round trip changes by half a wave). I'm re-tracing it to confirm the camera port is dark and nothing else changed in the mechanics.",
+ "tool": "trace_scene",
+ "args": {
+  "scene_path": "michelson_dark.yaml"
+ },
+ "ok": true,
+ "result": {
+  "scene": "Michelson interferometer, 633 nm HeNe, dark output port",
+  "device": "cpu",
+  "dtype": "float64",
+  "rays_launched": 1000,
+  "ghost_order": 2,
+  "rays_escaped": 0,
+  "rays_blocked": 2000,
+  "blocked": [
+   {
+    "element": "HeNe",
+    "role": "laser",
+    "part": null,
+    "rays": 2000,
+    "power": 0.437382,
+    "chief_ray_of": [
+     "HeNe",
+     "HeNe"
+    ]
+   }
+  ],
+  "detectors": {
+   "cam": {
+    "rays": 2000,
+    "power": 0.437382,
+    "centroid_mm": [
+     -0.000126,
+     3e-05
+    ],
+    "rms_radius_mm": 0.222731,
+    "max_radius_mm": 0.787406,
+    "divergence_rms_mrad": 0.0,
+    "tilt_mrad": [
+     0.0,
+     0.0
+    ],
+    "wavefront_rms_waves": 0.249605,
+    "wavefront_reference": "plane",
+    "mean_opl_mm": 549.999842,
+    "collimated": true,
+    "best_focus_shift_mm": null,
+    "rms_radius_at_best_focus_mm": null,
+    "wave": {
+     "beamlets": 2000,
+     "beam_diameter_mm": [
+      0.9444869,
+      0.9444605
+     ],
+     "waist_diameter_mm": [
+      0.629872,
+      0.6299661
+     ],
+     "waist_shift_mm": [
+      -549.9991166,
+      -550.0010047
+     ],
+     "rayleigh_range_mm": [
+      492.235265,
+      492.3942305
+     ],
+     "m2": [
+      1.0,
+      1.0
+     ],
+     "paths": 2,
+     "port_power": 5e-06,
+     "visibility": 1.0
+    },
+    "polarization": {
+     "stokes_s1": 1.0,
+     "stokes_s2": 0.0,
+     "stokes_s3": 0.0,
+     "dop": 1.0,
+     "pol_angle_deg": 0.0,
+     "ellipticity": 0.0,
+     "field": {
+      "stokes_s1": 1.0,
+      "stokes_s2": 0.0,
+      "stokes_s3": 0.0,
+      "dop": 1.0,
+      "pol_angle_deg": 0.0,
+      "ellipticity": 0.0
+     }
+    },
+    "ghosts": {
+     "order_traced": 2,
+     "rays": 0,
+     "power": 0.0,
+     "paths": []
+    },
+    "pixel_um": 3.45,
+    "centroid_px": [
+     -0.04,
+     0.01
+    ],
+    "rms_radius_px": 64.56
+   }
+  },
+  "elements": {
+   "BS": {
+    "type": "beamsplitter",
+    "part": "BS013",
+    "rays_hit": 3000,
+    "rays_clipped": 0
+   },
+   "M1": {
+    "type": "mirror",
+    "part": "BB1-E02",
+    "rays_hit": 1000,
+    "rays_clipped": 0
+   },
+   "M2": {
+    "type": "mirror",
+    "part": "BB1-E02",
+    "rays_hit": 1000,
+    "rays_clipped": 0
+   },
+   "cam": {
+    "type": "detector",
+    "part": "CS165MU/M",
+    "rays_hit": 2000,
+    "rays_clipped": 0
+   }
+  },
+  "chief_rays": {
+   "HeNe": [
+    {
+     "bounce": 0,
+     "from_mm": [
+      -150.0,
+      0.0,
+      75.0
+     ],
+     "to_mm": [
+      100.0,
+      0.0,
+      75.0
+     ],
+     "hits": "BS",
+     "stopped_by": null,
+     "length_mm": 250.0
+    },
+    {
+     "bounce": 1,
+     "from_mm": [
+      100.0,
+      0.0,
+      75.0
+     ],
+     "to_mm": [
+      199.9998,
+      0.0,
+      75.0
+     ],
+     "hits": "M1",
+     "stopped_by": null,
+     "length_mm": 99.9998
+    },
+    {
+     "bounce": 1,
+     "from_mm": [
+      100.0,
+      0.0,
+      75.0
+     ],
+     "to_mm": [
+      100.0,
+      100.0,
+      75.0
+     ],
+     "hits": "M2",
+     "stopped_by": null,
+     "length_mm": 100.0
+    },
+    {
+     "bounce": 2,
+     "from_mm": [
+      199.9998,
+      0.0,
+      75.0
+     ],
+     "to_mm": [
+      100.0,
+      0.0,
+      75.0
+     ],
+     "hits": "BS",
+     "stopped_by": null,
+     "length_mm": 99.9998
+    },
+    {
+     "bounce": 2,
+     "from_mm": [
+      100.0,
+      100.0,
+      75.0
+     ],
+     "to_mm": [
+      100.0,
+      0.0,
+      75.0
+     ],
+     "hits": "BS",
+     "stopped_by": null,
+     "length_mm": 100.0
+    },
+    {
+     "bounce": 3,
+     "from_mm": [
+      100.0,
+      0.0,
+      75.0
+     ],
+     "to_mm": [
+      -150.0,
+      0.0,
+      75.0
+     ],
+     "hits": null,
+     "stopped_by": "the laser box of 'HeNe'",
+     "length_mm": 250.0
+    },
+    {
+     "bounce": 3,
+     "from_mm": [
+      100.0,
+      0.0,
+      75.0
+     ],
+     "to_mm": [
+      -150.0,
+      0.0,
+      75.0
+     ],
+     "hits": null,
+     "stopped_by": "the laser box of 'HeNe'",
+     "length_mm": 250.0
+    },
+    {
+     "bounce": 3,
+     "from_mm": [
+      100.0,
+      0.0,
+      75.0
+     ],
+     "to_mm": [
+      100.0,
+      -100.0,
+      75.0
+     ],
+     "hits": "cam",
+     "stopped_by": null,
+     "length_mm": 100.0
+    },
+    {
+     "bounce": 3,
+     "from_mm": [
+      100.0,
+      0.0,
+      75.0
+     ],
+     "to_mm": [
+      100.0,
+      -100.0,
+      75.0
+     ],
+     "hits": "cam",
+     "stopped_by": null,
+     "length_mm": 100.0
+    }
+   ]
+  },
+  "mechanics": {
+   "table": {
+    "part": "MB4560/M",
+    "corner": [
+     -300.0,
+     -225.0
+    ],
+    "size": [
+     600,
+     450
+    ],
+    "thickness": 12.7,
+    "pitch": 25.0,
+    "first_hole": [
+     -287.5,
+     -212.5
+    ],
+    "holes": [
+     24,
+     18
+    ],
+    "top_z": 0.0
+   },
+   "assemblies": {
+    "BS": {
+     "post": "TR30/M",
+     "post_holder": "PH30/M",
+     "base": "BA1S/M",
+     "optic_mount": "BSH1/M",
+     "beam_height_mm": 75.0,
+     "reachable": true,
+     "post_inserted_mm": 14.05,
+     "height_range_mm": [
+      65.15,
+      79.05
+     ],
+     "bolt_hole_mm": [
+      62.5,
+      -12.5
+     ],
+     "post_position_mm": [
+      100.0,
+      0.0
+     ],
+     "tilt_deg": 0.0,
+     "adjust_range_deg": 0.0,
+     "base_deg": 198.4
+    },
+    "M1": {
+     "post": "TR30/M",
+     "post_holder": "PH30/M",
+     "base": "BA1S/M",
+     "optic_mount": "KM100",
+     "beam_height_mm": 75.0,
+     "reachable": true,
+     "post_inserted_mm": 20.4,
+     "height_range_mm": [
+      71.5,
+      85.4
+     ],
+     "bolt_hole_mm": [
+      212.5,
+      -37.5
+     ],
+     "post_position_mm": [
+      215.0,
+      -0.0
+     ],
+     "tilt_deg": 0.0,
+     "adjust_range_deg": 4.0,
+     "base_deg": 266.2
+    },
+    "M2": {
+     "post": "TR30/M",
+     "post_holder": "PH30/M",
+     "base": "BA1S/M",
+     "optic_mount": "KM100",
+     "beam_height_mm": 75.0,
+     "reachable": true,
+     "post_inserted_mm": 20.4,
+     "height_range_mm": [
+      71.5,
+      85.4
+     ],
+     "bolt_hole_mm": [
+      62.5,
+      112.5
+     ],
+     "post_position_mm": [
+      100.0,
+      115.0
+     ],
+     "tilt_deg": 0.0,
+     "adjust_range_deg": 4.0,
+     "base_deg": 183.8
+    },
+    "cam": {
+     "post": "TR30/M",
+     "post_holder": "PH30/M",
+     "base": "BA1S/M",
+     "adapter": "AE4M6M",
+     "beam_height_mm": 75.0,
+     "reachable": true,
+     "post_inserted_mm": 18.62,
+     "height_range_mm": [
+      69.72,
+      83.62
+     ],
+     "bolt_hole_mm": [
+      62.5,
+      -87.5
+     ],
+     "post_position_mm": [
+      100.0,
+      -96.96
+     ],
+     "tilt_deg": 0.0,
+     "adjust_range_deg": 0.0,
+     "base_deg": 165.8
+    }
+   },
+   "unmounted": [],
+   "collision_bodies": {
+    "vendor": 0,
+    "modelled": 17,
+    "modelled_parts": [
+     "AE4M6M",
+     "BA1S/M",
+     "BSH1/M",
+     "CS165MU/M",
+     "KM100",
+     "PH30/M",
+     "TR30/M"
+    ]
+   }
+  },
+  "collisions": [],
+  "parts_list": {
+   "items": [
+    {
+     "part_number": "MB4560/M",
+     "vendor": "Thorlabs",
+     "quantity": 1,
+     "kind": "breadboard",
+     "description": "Aluminium breadboard, 450 mm x 600 mm x 12.7 mm, M6 taps",
+     "used_by": [
+      "table"
+     ],
+     "orderable": true,
+     "price_usd": null,
+     "cost_usd": null
+    },
+    {
+     "part_number": "BB1-E02",
+     "vendor": "Thorlabs",
+     "quantity": 2,
+     "kind": "mirror",
+     "description": "Broadband dielectric mirror, 1 inch diameter, 400-750 nm",
+     "used_by": [
+      "M1",
+      "M2"
+     ],
+     "orderable": true,
+     "price_usd": null,
+     "cost_usd": null
+    },
+    {
+     "part_number": "BS013",
+     "vendor": "Thorlabs",
+     "quantity": 1,
+     "kind": "beamsplitter",
+     "description": "50:50 non-polarizing beamsplitter cube, 1 inch, 400-700 nm",
+     "used_by": [
+      "BS"
+     ],
+     "orderable": true,
+     "price_usd": null,
+     "cost_usd": null
+    },
+    {
+     "part_number": "CS165MU/M",
+     "vendor": "Thorlabs",
+     "quantity": 1,
+     "kind": "detector",
+     "description": "Zelux 1.6 MP monochrome CMOS camera, M6 taps",
+     "used_by": [
+      "cam"
+     ],
+     "orderable": true,
+     "price_usd": null,
+     "cost_usd": null
+    },
+    {
+     "part_number": "BSH1/M",
+     "vendor": "Thorlabs",
+     "quantity": 1,
+     "kind": "mount",
+     "description": "Platform mount for 1 inch beamsplitter cubes and right-angle prisms, M4 tap",
+     "used_by": [
+      "BS"
+     ],
+     "orderable": true,
+     "price_usd": null,
+     "cost_usd": null
+    },
+    {
+     "part_number": "KM100",
+     "vendor": "Thorlabs",
+     "quantity": 2,
+     "kind": "mount",
+     "description": "Kinematic mirror mount for 1 inch optics",
+     "used_by": [
+      "M1",
+      "M2"
+     ],
+     "orderable": true,
+     "price_usd": null,
+     "cost_usd": null
+    },
+    {
+     "part_number": "AE4M6M",
+     "vendor": "Thorlabs",
+     "quantity": 1,
+     "kind": "adapter",
+     "description": "Thread adapter, internal M4 x 0.7 to external M6 x 1.0, 10 mm long",
+     "used_by": [
+      "cam"
+     ],
+     "orderable": true,
+     "price_usd": null,
+     "cost_usd": null
+    },
+    {
+     "part_number": "TR30/M",
+     "vendor": "Thorlabs",
+     "quantity": 4,
+     "kind": "post",
+     "description": "Optical post, 12.7 mm diameter, 30 mm long, M4 setscrew and M6 tap",
+     "used_by": [
+      "BS",
+      "M1",
+      "M2",
+      "cam"
+     ],
+     "orderable": true,
+     "price_usd": null,
+     "cost_usd": null
+    },
+    {
+     "part_number": "PH30/M",
+     "vendor": "Thorlabs",
+     "quantity": 4,
+     "kind": "post_holder",
+     "description": "Post holder for 12.7 mm posts, spring-loaded thumbscrew, L = 30 mm",
+     "used_by": [
+      "BS",
+      "M1",
+      "M2",
+      "cam"
+     ],
+     "orderable": true,
+     "price_usd": null,
+     "cost_usd": null
+    },
+    {
+     "part_number": "BA1S/M",
+     "vendor": "Thorlabs",
+     "quantity": 4,
+     "kind": "base",
+     "description": "Mounting base, 25 mm x 58 mm x 10 mm",
+     "used_by": [
+      "BS",
+      "M1",
+      "M2",
+      "cam"
+     ],
+     "orderable": true,
+     "price_usd": null,
+     "cost_usd": null
+    }
+   ],
+   "total_parts": 21,
+   "not_in_catalog": [
+    "HeNe (generic laser box)"
+   ],
+   "not_orderable": [],
+   "priced_subtotal_usd": 0,
+   "total_cost_usd": null,
+   "unpriced": [
+    "MB4560/M",
+    "BB1-E02",
+    "BS013",
+    "CS165MU/M",
+    "BSH1/M",
+    "KM100",
+    "AE4M6M",
+    "TR30/M",
+    "PH30/M",
+    "BA1S/M"
+   ]
+  },
+  "diagnostics": [
+   "2000 rays (43.7% of the launched power) are stopped by the laser box of 'HeNe'. This includes the chief ray of 'HeNe', 'HeNe'."
+  ]
+ },
+ "scene_yaml": "name: Michelson interferometer, 633 nm HeNe, dark output port\ntable:\n  part: MB4560/M\n  corner: [-300, -225]\nmount_defaults:\n  post: TR30/M\n  post_holder: PH30/M\n  base: BA1S/M\nsources:\n  - name: HeNe\n    type: gaussian\n    position: [-150, 0, 75]\n    axis: [1, 0, 0]\n    wavelength_nm: 633\n    waist_diameter: 0.63\n    rays: 1000\n    polarization: {linear_deg: 0}\n    body: {size: [130, 40, 40]}\nelements:\n  - name: BS\n    part: BS013\n    position: [100, 0, 75]\n    yaw_deg: 135\n    mount: {optic_mount: BSH1/M}\n  - name: M1\n    part: BB1-E02\n    position: [199.999842, 0, 75]\n    yaw_deg: 180\n    mount: {optic_mount: KM100}\n  - name: M2\n    part: BB1-E02\n    position: [100, 100, 75]\n    yaw_deg: 270\n    mount: {optic_mount: KM100}\n  - name: cam\n    part: CS165MU/M\n    position: [100, -100, 75]\n    yaw_deg: 270\n    mount: {adapter: AE4M6M}\noptimize:\n  variables:\n    - {of: M1, vary: along_axis, range: 0.0004}\n  targets:\n    - {at: cam, measure: port_power, target: 0}\n",
+ "at": "2026-12-09T20:09:07+00:00"
+}
