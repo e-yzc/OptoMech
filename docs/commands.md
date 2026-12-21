@@ -237,16 +237,154 @@ Use fresh output names to keep the previous pair intact.
 ## view
 
 ```
+optomech gui [--workspace DIR] [--port 8765] [--no-browser]
 optomech view SCENE [--port 8765] [--rays N] [--allow-large]
 optomech view --session DIR [--port 8765] [--rays N] [--allow-large]
 ```
 
-Serves a live 3D page of the scene at `http://localhost:PORT` (default 8765) and redraws it each time the file is
+With no scene or session, `gui` and `view` open one workspace in your default browser.
+A second launch with the same workspace, port and trace settings reopens the running server.
+Use `--no-browser` to start the server without opening a window. The workspace lists the top-level
+YAML files in `~/OptoMech` or the folder specified by `--workspace`. Choose a folder of bench scenes.
+Edits to these files are saved in place. **Import YAML** makes a new copy in the workspace,
+without the original notes. The server accepts JSON requests up to 1 MB.
+
+**Blank bench** starts with the source needed to trace a scene. **Focusing lens** includes unmounted
+example optics. **+ Component** filters Thorlabs optics by category, size, coating, wavelength
+and search text. The wavelength filter uses records with a specified range. Expand **3D model**
+to orbit the engine solid (requires CAD). For a grating, choose an integer diffraction order
+(default +1) and groove angle. Check critical specifications with the vendor.
+
+**+ Source** creates a collimated, Gaussian or point source. Enter the wavelength, power,
+ray count and beam diameter, waist diameter or cone half-angle.
+
+**Mounting optics**
+
+Choose **Scene → Auto-mount bench** for all unmounted optics, or select an optic and
+choose **Mount & posts** in Properties. Ctrl-click or ⌘-click several optics for
+**Mount selection**. Monitors and optics supported by cages don't need separate posts.
+The floating panel shows the suggested breadboard, each stack's reach and remaining
+vertical travel. Drag its title bar to move it. Blue translucent bodies preview the hardware.
+The optical trace includes newly proposed hardware once you apply the proposal.
+
+Use **Stack** to try alternatives. **Customize and lock parts** fixes individual roles,
+including omission of an optional part. **Apply** saves the proposed stacks together
+with any pending numeric edits in one undoable change. Check the per-component warnings.
+Components without a solution keep their previous state. Expand the stack in Scene
+or choose **Edit hardware** in Properties to replace or remove a stack.
+
+When you move a mounted optic, the quick preview uses its existing parts. Once movement
+stops, the workbench checks automatic stacks again and updates unlocked parts as needed.
+If no replacement fits, it keeps the stack and shows a warning. Existing manual stacks
+stay fixed until you apply an automatic proposal. Preview checks use simplified bodies.
+Review clipping, solid collisions, clearances, thread engagement, and vendor specifications
+before building. Generic hardware is simulated.
+
+For a read-only report use `uv run optomech mounts scene.yaml` or append element names
+to review individual stacks. The MCP tool `suggest_mounts` accepts optional `names`,
+`vendor` and `locks`, for example `{"L1":{"optic_mount":"LMR1/M"}}` for `locks`.
+
+Switch tabs or use **Home** to open another design. Closing a tab keeps its saved file.
+Only saved edits survive a page reload. History is separate for each design during the server session.
+
+With a scene argument, the command serves a live 3D page of the scene at `http://localhost:PORT` (default 8765) and redraws it each time the file is
 saved. It shows elements, rays, detectors, top and side views and a schematic. Notes a person pins in the page are
 written to `SCENE.notes.yaml` beside the scene (`beam_expander.notes.yaml` for `beam_expander.yaml`), never into the
 scene. Their format is in [the notes guide](../optomech/scene/guide/notes.md). `--session DIR` replays a recorded
 agent session step by step instead. The same memory check applies to live scenes and recorded steps.
 Use `--rays N` to reduce sampling or `--allow-large` to accept the estimated memory use.
+The **Scene** tab contains the searchable component tree. Expand the sections below it for
+hardware checks, diagnostics, detector results, clipping and the parts list. Drag a tab
+onto the bench to float it or to the left, right or bottom edge to dock it. Drag the
+divider to resize a dock. The **⋯** menu offers the same destinations and **Reset layout**.
+Layout and label offsets are local to this design in your browser. Drag a component
+label to reposition it in the current view. Double-click to restore automatic placement.
+
+Select a source or element in **Scene** or on the canvas. **Properties** edits existing numeric
+fields. In Select mode, drag a source or optic directly. Side view moves in XZ and all other
+views move in XY. Alt bypasses 1 mm snapping. The schematic uses its current compressed scale.
+**Layers** controls ray and hardware visibility.
+
+Drag **↻** beside a selected component to rotate it. Side view changes pitch and other
+views change yaw. Hold Alt for 0.01° steps. **Arrange** sets the snap interval or an
+exact angle. Ctrl-click (⌘-click on Mac) to select multiple components and drag them
+together. **Align centres** matches the chosen coordinate to the first selection.
+**Distribute evenly** spaces three or more centres between the two extremes on that
+axis. Rotating several components turns each about its own centre by the same angle.
+
+Rays update in every view as you drag, rotate or edit a value. **Preview** uses a
+smaller ray sample and omits ghosts. When you pause, the sample grows, then **Live draft**
+uses the configured ray count and ghost settings. As with saved designs, the schematic
+shows the chief and first-order marginal paths, and 3D draws up to 400 sampled launches.
+Select a ray in a physical view after the preview settles to inspect its draft path.
+
+The bottom detector strip follows the same trace as the rays. Each percentage compares
+received power with total launched power. **Preview** shows geometric power. Once the
+trace settles, coherent interferometer outputs show port power when available. The spot,
+centroid and RMS radius describe geometric hits. A monitor can count multiple crossings.
+
+**Analysis** and the floating **Beam profile** preview all pending numeric edits together
+at the configured ray count. The detailed Scene report describes the saved bench.
+**Save & trace** saves just the selected entry.
+**Save** commits all pending numeric edits together. Adding, duplicating and attaching hardware
+save immediately. **Undo** and **Redo** step through drafts and up to 50 saved edits per design
+in the running server. External file changes clear drafts and history. Use a text editor for YAML
+aliases, explicit ray lists and changing catalog numbers. Replay scenes are read-only.
+
+### Throughput and loss in the workbench
+
+Choose **+ Component → Analysis → Monitor** to add a passive measurement plane.
+Open **Analysis** in the right sidebar to compare all monitors and detectors.
+For the transmission of one optic, place a forward monitor on each side and select the
+upstream one as **Reference**. The downstream percentage is the power ratio times 100.
+Loss is −10 log₁₀ of that ratio in dB. A dark reference makes both values undefined.
+Use **Launched power** for the fraction of the selected input that reaches each plane.
+
+**Geometric rays** sums weighted crossings in scene power units, excluding ghosts and
+interference. Repeated crossings can exceed 100%. Filter two-way monitors by direction
+to separate the return beam. **Coherent field** uses one wave-enabled source and includes
+interference at each port. Open **Beam profile** on a result to inspect the same selection.
+**Export CSV** writes the current readings with throughput as a fraction.
+
+### Beam profiles and interference in the workbench
+
+Select a ray and choose **+ Monitor** to put a passive plane at the picked point, normal to
+the ray. Selecting a camera starts 1 mm before its sensor. Enter a position in mm, yaw and
+pitch of the plane normal in degrees, aperture and crossing direction. Keep the plane separate
+from optical surfaces. **Add & trace** saves the monitor and opens **Beam profile**.
+Select the monitor or a detector to reopen the profile. Drag the profile's title bar to
+move the window or resize it from the lower right. Leave **Analysis** visible and drag
+an optic to watch both views update. The profile shows throughput relative to launched
+power, while the sidebar uses your chosen reference. During a drag, the field preview uses
+a 65 × 65 grid and defers beam fitting. Releasing the pointer restores the 181 × 181 grid
+and full analysis. Neither step writes the file. Move across the image to sample
+horizontal and vertical slices in local coordinates. Double-click to recenter.
+
+**Ray irradiance** bins geometric power and omits interference. For **Field intensity**,
+use a Gaussian source or select a collimated source and enable diffraction with at least
+200 rays. Select one source and one propagation direction for the field. Independent
+sources do not interfere. The image and cuts are scaled to the image peak. Check the
+port power for absolute changes, especially near destructive interference. The visibility
+readout measures path overlap integrated across the beam, so tilted beams can show
+fringes even at low visibility. Increase the ray count to check convergence.
+
+Try importing [Michelson fringes](../examples/michelson_fringes.yaml), selecting `cam`,
+and adding a forward monitor at the suggested position. The fringes are about 0.6 mm apart.
+
+### Workbench shortcuts
+
+Press **?** for commands. Use Ctrl or Command with these keys. Browser shortcuts may take
+precedence, so the command menu also runs each action.
+
+| Keys | Action |
+| --- | --- |
+| C, V, D | Copy, paste or duplicate the selected saved entry. Copies move 10 mm along Y or along Z in Side view. |
+| S | Save all drafts and trace |
+| Z, Shift+Z or Y | Undo, redo |
+| O, Shift+O or L | Open the workspace library, import a YAML copy |
+| N | New bench |
+| F, I, J | Search components, add a component, add a source |
+
 The viewer can draw a sample of the launched rays. A split launch can count in more than one
 outcome. Filtering to escaped paths retains the section shared with the other branches.
 Use the detector report for power fractions.
@@ -483,8 +621,7 @@ Serves the catalog page at `http://localhost:8766`: per part, the vendor body (w
 the part and its part frame, drawn on top of each other. Use it to check a new part's frame. The list shows the
 verdict stored in each record and loads no vendor body; opening a part measures it on its cached body then. A part
 with no vendor body here (a generated part, a file not fetched) shows the engine's model alone; a fibre has no solid.
-Without an internet connection the page lists and audits parts but draws nothing (three.js comes from a CDN). Runs
-until stopped.
+The page works offline. Drawing solid models requires the `cad` extra. The server runs until stopped.
 
 ## generic
 
@@ -507,6 +644,19 @@ server's instructions tell an agent how to work: read `scene_guide`, find parts,
 optimize and verify the resulting bench. `scene_guide()` returns the core format. Request a topic with
 `scene_guide(topic="report")` or the whole guide with `topic="all"`. The resource
 `optomech://scene-guide` also serves the full text.
+
+If your MCP client starts outside the checkout, give it the path to OptoMech in the launch arguments.
+Replace the path below with your own. Pass the scene as YAML text or use an absolute path to the file.
+
+| Installation | Command | Arguments |
+| --- | --- | --- |
+| Git checkout | `uv` | `["run", "--directory", "/absolute/path/to/OptoMech", "optomech", "mcp"]` |
+| Installed wheel | Full path to the environment's `optomech` executable | `["mcp"]` |
+| PyPI, once the version in [server.json](../server.json) is published | `uvx` | `["optomech@<version>", "mcp"]` with the published version number |
+
+The base package checks collisions with simplified shapes. For solid geometry and STEP export,
+install the `cad` extra. To trace with vendor geometry, [cache the STEP files](#fetch) for your
+scene and pass `vendor_bodies=True`.
 
 ## Development
 

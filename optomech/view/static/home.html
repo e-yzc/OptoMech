@@ -1,0 +1,257 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>OptoMech · Designs</title>
+<link rel="icon" href="data:,">
+<style>
+* {box-sizing:border-box}
+:root {color-scheme:dark;--line:#2b3543;--muted:#9aa9bc;--blue:#92ceff;--panel:#151b24;font:14px -apple-system,BlinkMacSystemFont,"Segoe UI",sans-serif;color:#edf2f9;background:#0d1117}
+body {margin:0;height:100dvh;display:flex;flex-direction:column}
+button,input {font:inherit;color:inherit;border-radius:6px;border:1px solid var(--line);padding:9px 14px;background:var(--panel)}
+button {cursor:pointer}
+button:hover {background:#202c3b;border-color:#506781}
+:focus-visible {outline:2px solid var(--blue);outline-offset:-2px}
+nav,#tabs,.tab,.bar,.actions,#brand {display:flex;align-items:center}
+nav {background:#151b24;border-bottom:1px solid var(--line);padding:0 14px;gap:8px;min-height:46px}
+#brand {font-size:16px;font-weight:650;gap:9px;letter-spacing:-.4px;margin-right:14px}
+nav button {border:0;background:transparent;border-radius:0;color:#acbbce;height:45px;white-space:nowrap;font-size:13px}
+#tabs {overflow:auto;scrollbar-width:thin}
+.tab {border-right:1px solid var(--line)}
+.tab button:first-child {max-width:210px;text-overflow:ellipsis;overflow:hidden}
+.tab button:last-child {font-size:17px;padding:0 10px}
+.active {background:#202c39;box-shadow:inset 0 -2px var(--blue)}
+.active button,button.active {color:white}
+#plus {font-size:21px;padding:0 10px}
+#surface {position:relative;flex:1;min-height:0}
+iframe,#home {position:absolute;inset:0;width:100%;height:100%;border:0}
+iframe[inert] {visibility:hidden}
+#home {overflow:auto}
+main {width:min(990px,92%);margin:clamp(24px,6vh,80px) auto 60px}
+h1 {font-size:29px;letter-spacing:-.8px;margin:0 0 22px}
+h2 {font-size:18px;letter-spacing:-.35px;margin:0}
+#choices {display:grid;grid-template-columns:repeat(3,1fr);gap:16px}
+#choices button {padding:0;overflow:hidden;text-align:left;border-radius:10px}
+#choices svg {display:block;width:100%;height:108px;background-color:#101825;background-image:radial-gradient(#324154 .8px,transparent .8px);background-size:15px 15px;border-bottom:1px solid var(--line)}
+#choices button:hover svg {background-color:#142132}
+#choices strong {display:block;padding:16px 18px 5px;font-size:16px}
+#choices small {display:block;padding:0 18px 18px}
+small,#folder,#message,.date {font-size:13px;color:var(--muted)}
+.bar {justify-content:space-between;gap:12px;margin:42px 0 16px}
+#folder {margin-top:6px;overflow-wrap:anywhere}
+input {background:#0e141d;min-width:0}
+#filter {width:36%;max-width:256px}
+#list {border-top:1px solid var(--line)}
+.design {display:flex;align-items:center;gap:14px;width:100%;text-align:left;padding:15px 10px;border:0;border-bottom:1px solid var(--line);border-radius:0;background:transparent}
+.design .name {flex:1;overflow-wrap:anywhere}
+.design .icon {color:var(--blue);font-size:18px}
+.tag {color:var(--blue);font-size:12px}
+#message {text-align:center;padding:32px 10px;border:1px dashed #334050;border-top:0;line-height:1.65}
+#message:empty {display:none}
+dialog {background:var(--panel);color:inherit;border:1px solid #384455;border-radius:12px;padding:25px;width:min(420px,94vw)}
+dialog::backdrop {background:#03060ab0}
+label {display:block;margin:20px 0 6px;color:#c1cfdf;font-size:13px}
+dialog input {width:100%}
+.actions {justify-content:flex-end;gap:10px;margin-top:24px}
+#submit {background:var(--blue);font-weight:600;color:#091421}
+#error {color:#ff998d;overflow-wrap:anywhere}
+#description {color:var(--muted);line-height:1.5}
+@media(max-width:670px) {
+ #brand span,.date {display:none}
+ #brand {margin:0}
+ #choices {grid-template-columns:1fr;gap:10px}
+ #choices svg {width:31%;float:left;height:90px;border:0;margin-right:12px}
+ #choices small {padding-bottom:10px}
+ .bar {margin-top:28px}
+}
+</style>
+</head>
+<body>
+<nav aria-label="Open designs">
+<div id="brand"><svg width="28" height="24" viewBox="0 0 28 24" fill="none" stroke="#ff875c" stroke-width="1.6">
+<path d="M1 6h11l15 6-15 6H1M1 12h26"/><path stroke="#8ccaff" d="M12 1Q4 12 12 23Q20 12 12 1Z"/>
+</svg><span>OptoMech</span></div>
+<button id="library" class="active">Home</button>
+<div id="tabs"></div>
+<button id="plus" aria-label="New design" title="New design">+</button>
+</nav>
+<div id="surface">
+<div id="home">
+<main>
+<h1>Start a design</h1>
+<div id="choices">
+<button id="blank">
+<svg viewBox="0 0 300 110" fill="none" stroke-width="1.6">
+<path stroke="#ff895a" d="M65 48H249M65 55H249M65 62H249"/>
+<rect x="34" y="41" width="44" height="28" rx="4" fill="#382a27" stroke="#ff895a"/>
+<path stroke="#ff895a" d="M83 44V66M243 51l7 4-7 4"/>
+<circle cx="161" cy="55" r="19" stroke="#91cfff" fill="#122336"/><path stroke="#91cfff" d="M152 55h18m-9-9v18"/>
+</svg>
+<strong>Blank bench</strong><small>One laser, no optics</small></button>
+<button id="focus">
+<svg viewBox="0 0 300 110" fill="none" stroke-width="1.6">
+<path stroke="#ff895a" d="M42 34H134L244 55M42 55H244M42 76H134L244 55"/>
+<path stroke="#a4d7ff" fill="#47779c88" d="M134 12Q105 55 134 98Q163 55 134 12Z"/>
+<path stroke="#5ecea5" stroke-width="5" d="M245 31V79"/>
+</svg>
+<strong>Focusing lens</strong><small>Laser, catalog lens and camera</small></button>
+<button id="import">
+<svg viewBox="0 0 300 110" fill="none" stroke-width="1.6" stroke="#9fcfff" stroke-linejoin="round">
+<path fill="#1b2a3c" d="M122 19h38l18 18v54h-56Z"/><path d="M160 19v18h18M135 49h29m-29 10h21m-21 10h29"/>
+<path stroke="#5ecea5" d="M76 55h35l-9-9m9 9-9 9"/>
+</svg>
+<strong>Import YAML</strong><small>Open a copy of an existing scene</small></button>
+</div>
+<div class="bar"><div><h2>Designs</h2><div id="folder"></div></div>
+<input id="filter" type="search" aria-label="Search designs" placeholder="Search designs"></div>
+<div id="list"></div><div id="message" role="status">Loading designs…</div>
+</main>
+</div>
+</div>
+<dialog id="dialog">
+<form id="create">
+<h2 id="heading"></h2>
+<p id="description"></p>
+<div id="upload"><label for="file">Scene file</label><input type="file" id="file" accept=".yaml,.yml"></div>
+<label for="name">Design name</label><input id="name" required maxlength="100" placeholder="Untitled bench" autocomplete="off">
+<div id="laser"><label for="wavelength">Laser wavelength (nm)</label>
+<input type="number" id="wavelength" value="633" min="0.001" step="any" required></div>
+<div id="error" role="alert"></div>
+<div class="actions"><button id="cancel" type="button">Cancel</button><button id="submit">Create design</button></div>
+</form>
+</dialog>
+<script type="module">
+const $ = id => document.getElementById(id);
+const opened = new Map();
+let designs = [], template, generation = 0;
+function element(tag, cls, text) {
+  const node = document.createElement(tag);
+  node.className = cls;
+  node.textContent = text;
+  return node;
+}
+function show(file) {
+  $('library').classList.toggle('active', !file);
+  $('home').hidden = !!file;
+  document.title = (file || 'Designs') + ' · OptoMech';
+  for (const [key, {frame, tab}] of opened) {
+    frame.inert = key !== file;
+    tab.classList.toggle('active', key === file);
+    if (key === file) frame.focus();
+    if (key === file) tab.scrollIntoView({block:'nearest',inline:'nearest'});
+  }
+  if (!file) refresh();
+}
+function openDesign(file) {
+  if (!opened.has(file)) {
+    const tab = element('div','tab','');
+    const name = element('button','',file);
+    const close = element('button','','×');
+    close.setAttribute('aria-label','Close ' + file);
+    const frame = document.createElement('iframe');
+    frame.title = file;
+    frame.src = '/design/' + encodeURIComponent(file) + '/';
+    name.onclick = () => show(file);
+    close.onclick = () => {
+      const state = frame.contentWindow?.__viewer;
+      if (state?.saving()) return;
+      if (state?.dirty() && !confirm('Discard unsaved changes in ' + file + '?')) return;
+      const active = !frame.inert;
+      tab.remove(); frame.remove(); opened.delete(file);
+      if (active) show(Array.from(opened.keys()).at(-1));
+      else render();
+    };
+    tab.append(name,close);
+    $('tabs').append(tab);
+    $('surface').append(frame);
+    opened.set(file,{frame,tab});
+  }
+  show(file);
+}
+$('library').onclick = () => show();
+function render() {
+  const query = $('filter').value.toLowerCase().trim();
+  $('list').replaceChildren();
+  for (const {file,modified} of designs) {
+    if (!file.toLowerCase().includes(query)) continue;
+    const row = element('button','design','');
+    row.append(element('span','icon','◇'),element('span','name',file));
+    if (opened.has(file)) row.append(element('span','tag','Open'));
+    row.append(element('span','date',new Date(modified*1000).toLocaleString()),element('span','icon','›'));
+    row.onclick = () => openDesign(file);
+    $('list').append(row);
+  }
+  $('message').textContent = $('list').childElementCount ? '' : query ? 'No matching designs.' :
+    'Your workspace is empty. Create a bench above or import a YAML file.';
+}
+async function refresh() {
+  const id = ++generation;
+  try {
+    const result = await (await fetch('/api/designs')).json();
+    if (id !== generation) return;
+    if (result.error) throw Error(result.error);
+    $('folder').textContent = result.folder;
+    designs = result.designs;
+    render();
+  } catch (error) { $('message').textContent = 'Could not load workspace. ' + error.message; }
+}
+$('filter').oninput = render;
+for (const id of ['blank','focus','import']) $(id).onclick = () => {
+  template = id;
+  const importing = id === 'import';
+  $('create').reset();
+  $('error').textContent = '';
+  $('heading').textContent = $(id).querySelector('strong').textContent;
+  $('description').textContent = importing ? 'A copy will be saved in your workspace. The original stays unchanged.' :
+    'Start with a 2 mm collimated beam along +X, 75 mm above the table plane.';
+  $('upload').hidden = !importing;
+  $('file').required = importing;
+  $('laser').hidden = $('wavelength').disabled = importing;
+  $('submit').textContent = importing ? 'Import copy' : 'Create design';
+  $('dialog').showModal();
+  $(importing ? 'file' : 'name').focus();
+};
+$('file').onchange = () => { $('name').value = $('file').files[0]?.name.replace(/\.ya?ml$/i,'') || ''; };
+$('plus').onclick = () => $('blank').click();
+$('cancel').onclick = () => $('dialog').close();
+$('create').onsubmit = async event => {
+  event.preventDefault();
+  $('submit').disabled = $('cancel').disabled = true;
+  try {
+    const request = {name:$('name').value,template};
+    if (template === 'import') request.yaml = await $('file').files[0].text();
+    else request.wavelength = $('wavelength').valueAsNumber;
+    const response = await fetch('/api/designs',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(request)});
+    const result = await response.json();
+    if (result.error) throw Error(result.error);
+    $('dialog').close();
+    $('filter').value = '';
+    openDesign(result.file);
+  } catch (error) { $('error').textContent = error.message; }
+  finally { $('submit').disabled = $('cancel').disabled = false; }
+};
+$('dialog').oncancel = e => { if ($('submit').disabled) e.preventDefault(); };
+window.workspaceAction = key => {
+  if (key === 'n') $('blank').click();
+  else if (key === 'l') $('import').click();
+  else if (key === 'o') { show(); $('filter').focus(); $('filter').select(); }
+};
+window.addEventListener('keydown', event => {
+  if ($('dialog').open || !(event.metaKey || event.ctrlKey)) return;
+  const key = event.key.toLowerCase();
+  if (['o','l','n'].includes(key)) {
+    event.preventDefault();
+    window.workspaceAction(key === 'o' && event.shiftKey ? 'l' : key);
+  } else if (!$('home').hidden && key === 'f') {
+    event.preventDefault(); $('filter').focus();
+  } else if ($('home').hidden && ['c','v','d','s','z','y','i','j','f'].includes(key)) {
+    event.preventDefault();
+    document.querySelector('iframe:not([inert])')?.contentWindow.__viewer?.editAction(key === 'z' && event.shiftKey ? 'y' : key);
+  }
+});
+window.addEventListener('focus', () => { if (!$('home').hidden) refresh(); });
+refresh();
+</script>
+</body>
+</html>

@@ -1,4 +1,7 @@
-"""3D scene inspector. Serves one page that redraws whenever the scene file changes.
+"""Serve one workspace, a single scene, or a recording.
+
+The workspace lists and creates designs at /api/designs. Each /design/<filename>/ page uses
+the same endpoints relative to its own URL, so each request identifies its document.
 
 The HTTP handlers read the current scene or step from documents.py. The page draws the payload built in
 payload.py and pins notes to points, elements, and rays. Notes live in a sidecar beside the scene or recording.
@@ -12,6 +15,10 @@ path), /api/ghosts?id=N[&step=k&version=v] (all of one ray's ghost segments; the
 /api/notes[?step=k&version=v], /api/mesh?part=PN; POST /api/notes[?step=k&version=v] with
 {"op": "create" | "update" | "delete", "note": {...}}. Updates and deletes must echo the note's id and revision.
 
+POST /api/edit?version=v saves an edit to an open scene file or undoes or redoes one saved edit.
+POST /api/preview?version=v measures draft entries without changing the file or the saved trace.
+POST /api/mounts?version=v proposes hardware for the draft and previews the installed shapes.
+
 v is the version the page draws (for a new note: the one it was pinned on). A request that names one is answered from
 exactly that trace, or refused with status 409 and {"stale": true} where the scene file or the session has been traced
 again since: the page then loads the scene again. Nothing is answered from a newer file than the bench shown.
@@ -22,15 +29,18 @@ from __future__ import annotations
 import json
 import sys
 import threading
+import webbrowser
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
 from typing import cast
-from urllib.parse import parse_qs, urlparse
+from urllib.parse import parse_qs, unquote, urlparse
 
 from ..parts import catalog
 from ..scene import SceneError
 from . import notes
+from .assets import THREE_MODULES
 from .documents import StaleVersion, _SceneDoc, _SessionDoc
+from .editing import HARDWARE, catalog_items
 
 # The payload (what the page draws and inspects) is built in payload.py; its names are re-exported here.
 from .payload import (  # noqa: F401
@@ -50,16 +60,37 @@ from .payload import (  # noqa: F401
     _span,
     _surface_rows,
     build_payload,
+    detector_readouts,
     ghost_path,
+    mount_geometry,
     names_in,
     ray_path,
+    ray_payload,
     ray_point,
     ray_status,
     record_summary,
 )
 from .recording import RecordingError
+from .workspace import Workspace
 
 _PAGE = Path(__file__).parent / "static" / "index.html"
+
+
+def _measurement(traced, kind: str, params: dict, moving: bool = False) -> dict:
+    from .profiles import profile
+    from .throughput import throughput
+
+    source = params.get("source") or None
+    direction = params.get("direction") or "both"
+    if kind == "throughput":
+        return throughput(traced.scene, traced.res, source, params.get("reference") or None,
+                          direction, params.get("model") or "rays", moving=moving)
+    name = params.get("detector") or ""
+    out = profile(traced.scene, traced.res, name, source, direction, params.get("model") or "field",
+                  samples=65 if moving else 181)
+    out["position"] = next(list(e.position) for e in traced.scene.elements if e.name == name)
+    out["launched_power"] = sum(s.power for s in traced.scene.sources if not source or s.name == source)
+    return out
 
 
 def _notes_label(doc) -> str:
@@ -131,18 +162,19 @@ def _local_origins(port: int) -> set[str]:
 
 
 def serve(scene_path: str | None, port: int = 8765, rays: int | None = None, device: str = "auto", on_ready=None,
-          session: str | None = None, allow_large: bool = False, on_port=None) -> None:
+          session: str | None = None, allow_large: bool = False, on_port=None, workspace: Path | None = None,
+          open_browser: bool = False) -> None:
     """Display a scene file or, with `session` (a folder written by optomech.view.recording), a recorded session.
     allow_large: trace a scene or replay step even where its rays would take more memory than check_rays allows.
     on_port: called with the port the server listens on (port 0 asks the system for a free one), then on_ready()."""
-    if (session is None) == (scene_path is None):
-        raise SceneError("Supply exactly one scene or session")
-    doc: _SessionDoc | _SceneDoc
+    if sum(x is not None for x in (workspace, scene_path, session)) != 1:
+        raise SceneError("Supply exactly one workspace, scene or session")
+    library = Workspace(workspace, rays, device, allow_large) if workspace is not None else None
+    single: _SessionDoc | _SceneDoc | None = None
     if session is not None:
-        doc = _SessionDoc(Path(session), rays, device, allow_large)
-    else:
-        assert scene_path is not None
-        doc = _SceneDoc(Path(scene_path), rays, device, allow_large)
+        single = _SessionDoc(Path(session), rays, device, allow_large)
+    elif scene_path is not None:
+        single = _SceneDoc(Path(scene_path), rays, device, allow_large)
     meshes: dict[str, bytes] = {}
     mesh_lock = threading.Lock()
 
@@ -166,6 +198,7 @@ def serve(scene_path: str | None, port: int = 8765, rays: int | None = None, dev
             self.send_header("Content-Type", content_type)
             self.send_header("Content-Length", str(len(body)))
             self.send_header("Cache-Control", "no-store")
+            self.send_header("X-Frame-Options", "SAMEORIGIN")
             self.end_headers()
             self.wfile.write(body)
 
@@ -184,8 +217,17 @@ def serve(scene_path: str | None, port: int = 8765, rays: int | None = None, dev
                 if origin is not None and origin.removeprefix("http://") not in hosts:
                     return f"Origin {origin!r} is not this viewer"
                 if (self.headers.get("Content-Type") or "").split(";")[0].strip().lower() != "application/json":
-                    return "a notes request must be sent as Content-Type: application/json"
+                    return "a viewer request must be sent as Content-Type: application/json"
             return None
+
+        def _route(self, path: str) -> tuple[_SceneDoc | _SessionDoc, str]:
+            if single is not None:
+                return single, path
+            assert library is not None
+            prefix, separator, rest = path.removeprefix("/design/").partition("/")
+            if not path.startswith("/design/") or not separator:
+                raise SceneError("Open a design from the workspace.")
+            return library.document(unquote(prefix)), "/" + rest
 
         def do_GET(self):
             if (why := self._refused()) is not None:
@@ -197,30 +239,68 @@ def serve(scene_path: str | None, port: int = 8765, rays: int | None = None, dev
             step = int(arg("step")) if (arg("step") or "").lstrip("-").isdigit() else None
             version = arg("version") or None  # the version the page draws: what it asks about is answered from it
             try:
-                if url.path == "/":
+                if library is not None:
+                    if url.path == "/":
+                        self._send(_PAGE.with_name("home.html").read_bytes(), "text/html; charset=utf-8")
+                        return
+                    if url.path == "/api/workspace":
+                        self._json({"optomech": str(library.root), "device": device, "rays": rays, "allow_large": allow_large})
+                        return
+                    if url.path == "/api/designs":
+                        self._json(library.listing())
+                        return
+                doc, route = self._route(url.path)
+                if route == "/":
                     self._send(_PAGE.read_bytes(), "text/html; charset=utf-8")
-                elif url.path == "/api/scene":
+                elif route in THREE_MODULES:
+                    self._send(THREE_MODULES[route].read_bytes(), "text/javascript; charset=utf-8")
+                elif route == "/api/scene":
                     data = doc.current(step, have=arg("have"))
                     if arg("have") == data["version"]:
                         data = {"version": data["version"], "unchanged": True}
                     self._json(data)
-                elif url.path == "/api/mesh":
+                elif route == "/api/optics":
+                    self._json(catalog_items())
+                elif route == "/api/mount-parts":
+                    kinds = set(HARDWARE.values()) | {"breadboard"}
+                    self._json([{key: p[key] for key in ("part_number", "kind", "vendor", "description")}
+                                for p in catalog.list_parts() if p["kind"] in kinds])
+                elif route == "/api/model":
+                    from ..mechanics import cad
+
+                    record = catalog.load_part(arg("part") or "")
+                    with mesh_lock:
+                        try:
+                            solid = cad.model_body(record, table_holes=False)
+                            model = cad.mesh(solid, 0.04)
+                        except (ImportError, RuntimeError, ValueError, catalog.CatalogError) as exc:
+                            raise SceneError(f"Model unavailable: {exc}") from None
+                    self._json(model)
+                elif route in ("/picker.js", "/interaction.js", "/profile.js", "/analysis.js", "/floating.js",
+                               "/live.js", "/docks.js", "/labels.js", "/arrange.js", "/mounts.js"):
+                    self._send(_PAGE.with_name(route[1:]).read_bytes(), "text/javascript; charset=utf-8")
+                elif route == "/mounts.css":
+                    self._send(_PAGE.with_name("mounts.css").read_bytes(), "text/css; charset=utf-8")
+                elif route == "/api/mesh":
                     self._send(part_mesh(arg("part") or ""), "application/json")
-                elif url.path == "/api/ray":
+                elif route == "/api/ray":
                     t = doc.traced_at(step, version)
                     self._json(ray_path(t.scene, t.res, int(arg("id"))))
-                elif url.path == "/api/ghosts":
+                elif route == "/api/ghosts":
                     self._json(ghost_path(doc.traced_at(step, version).res, int(arg("id"))))
-                elif url.path == "/api/beam":
+                elif route in ("/api/throughput", "/api/profile"):
+                    traced = doc.traced_at(step, version)
+                    self._json(_clean(_measurement(traced, route.split("/")[-1], {k: arg(k) for k in q})))
+                elif route == "/api/beam":
                     self._send(doc.traced_at(step, version).beam_png(arg("detector") or ""), "image/png")
-                elif url.path == "/api/notes":
+                elif route == "/api/notes":
                     self._json({"file": str(doc.notes_path), "notes": _notes_for(doc, step, version)})
                 else:
                     self.send_error(404)
             except StaleVersion as e:  # the page draws an older version: it loads the scene again
                 self._json({"error": str(e), "stale": True}, 409)
             except (SceneError, RecordingError, notes.NoteError, catalog.CatalogError, ValueError,
-                    TypeError) as e:
+                    TypeError, OSError) as e:
                 self._json({"error": str(e)}, 400)
 
         def do_POST(self):
@@ -231,15 +311,74 @@ def serve(scene_path: str | None, port: int = 8765, rays: int | None = None, dev
             q = parse_qs(url.query)
             s = q.get("step", [None])[0]
             step = int(s) if s and s.isdigit() else None
-            if url.path != "/api/notes":
-                self.send_error(404)
-                return
             try:
                 n = int(self.headers.get("Content-Length") or 0)
-                if n > 1_000_000:
-                    raise notes.NoteError("a notes request must be under 1 MB")
+                if not 0 < n <= 1_000_000:
+                    raise notes.NoteError("a viewer request must be under 1 MB")
                 request = json.loads(self.rfile.read(n) or b"{}")
                 version = q.get("version", [None])[0] or None
+                if not isinstance(request, dict):
+                    raise SceneError("Expected an object.")
+                if library is not None and url.path == "/api/designs":
+                    self._json(library.create(request), 201)
+                    return
+                doc, route = self._route(url.path)
+                if route == "/api/mounts" and isinstance(doc, _SceneDoc):
+                    from ..mechanics.selection import installed_scene, suggest_mounts
+
+                    scene = doc.mount_scene({"op": "save", "entries": request.get("entries", [])}, version)
+                    plan = suggest_mounts(scene, request.get("names"), locks=request.get("locks"),
+                                          vendor=request.get("vendor"), table=request.get("table"))
+                    geometry = mount_geometry(installed_scene(scene, plan))
+                    self._json(_clean({**plan, **geometry}))
+                    return
+                if route == "/api/preview" and isinstance(doc, _SceneDoc):
+                    edits = {"op": "save", "entries": request.get("entries")}
+                    if "ray_quality" in request:
+                        # The drawing has its own queue so a slow field measurement cannot stall a drag.
+                        quality = request["ray_quality"]
+                        budgets = {"quick": 24, "medium": 120, "full": None}
+                        if quality not in budgets:
+                            raise SceneError("Unknown ray preview quality.")
+                        budget = budgets[quality]
+                        preview = doc.preview(edits, version, draw_rays=True, ray_budget=budget)
+                        if "ray_id" in request:
+                            if budget is not None:
+                                raise SceneError("Pick a ray after the full trace settles.")
+                            ray = int(request["ray_id"])
+                            path = ray_path(preview.scene, preview.res, ray)
+                            if path.get("ghost_segments"):
+                                path["ghosts"] = ghost_path(preview.res, ray)["segments"]
+                            self._json(_clean(path))
+                        else:
+                            drawing = ray_payload(preview.scene, preview.res)
+                            drawing["readouts"] = detector_readouts(preview.scene, preview.res)
+                            drawing["rays_launched"] = preview.res.rays_launched
+                            if any(el.mount for el in preview.scene.elements):
+                                drawing["hardware"] = {**mount_geometry(preview.scene),
+                                                       "updates": preview.mount_updates}
+                            self._json(_clean(drawing))
+                        return
+                    traced = doc.preview(edits, version)
+                    readings = {}
+                    for kind in ("profile", "throughput"):
+                        if kind not in request:
+                            continue
+                        params = request[kind]
+                        if not isinstance(params, dict) or not all(isinstance(v, str) for v in params.values()):
+                            raise SceneError("Expected measurement settings.")
+                        try:
+                            readings[kind] = _measurement(traced, kind, params, request.get("moving") is True)
+                        except SceneError as exc:
+                            readings[kind] = {"error": str(exc)}
+                    self._json(_clean(readings))
+                    return
+                if route == "/api/edit" and isinstance(doc, _SceneDoc):
+                    self._json({"version": doc.edit(request, version)})
+                    return
+                if route != "/api/notes":
+                    self.send_error(404)
+                    return
                 note = _edit_notes(doc, request, step, version)
                 try:
                     self._json({"note": note, "notes": _notes_for(doc, step, version)})
@@ -249,14 +388,17 @@ def serve(scene_path: str | None, port: int = 8765, rays: int | None = None, dev
                 self._json({"error": str(e), "stale": True}, 409)
             except notes.StaleNote as e:
                 self._json({"error": str(e)}, 409)
-            except (SceneError, notes.NoteError, ValueError, TypeError, KeyError) as e:
+            except (SceneError, notes.NoteError, ValueError, TypeError, KeyError, OSError, RuntimeError,
+                    catalog.CatalogError, OverflowError) as e:
                 self._json({"error": str(e)}, 400)
 
     server = ThreadingHTTPServer(("127.0.0.1", port), Handler)  # bound and listening from here on
     port = cast("tuple[str, int]", server.server_address)[1]  # port 0: the one the system chose
-    what = scene_path if scene_path else f"session {session}"
-    print(f"OptoMech viewer: http://localhost:{port}  (watching {what}; notes in {doc.notes_path}; Ctrl+C to stop)",
-          file=sys.stderr, flush=True)  # never stdout: under the MCP server that is the JSON-RPC channel
+    what = library.root if library else scene_path or f"session {session}"
+    address = f"http://localhost:{port}"
+    print(f"OptoMech viewer: {address}  (watching {what}; Ctrl+C to stop)", file=sys.stderr, flush=True)
+    if open_browser:
+        threading.Thread(target=webbrowser.open, args=(address,), daemon=True).start()
     if on_port:
         on_port(port)
     if on_ready:

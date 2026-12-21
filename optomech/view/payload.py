@@ -17,7 +17,7 @@ from typing import Any
 
 import numpy as np
 
-from .. import mechanics
+from .. import mechanics, wave
 from ..analysis import report as analysis
 from ..analysis.report import summarize
 from ..engine import kernels as K
@@ -570,11 +570,8 @@ def _branches(res: TraceResult, rows: np.ndarray, scene: Scene | None = None) ->
     return keys
 
 
-def build_payload(scene: Scene, res: TraceResult, max_rays: int = 400, max_spot: int = 3000,
-                  raw: dict | None = None, max_ghosts: int = 2000) -> dict:
-    """What the page draws and inspects. `raw` is the scene as written (its YAML mapping): each element and source
-    then carries its own entry, as the inspector shows it. Of the drawn rays' ghost segments at most `max_ghosts` are
-    sent (`_ghost_sample`); `ghosts_drawn` says how many were left out, and /api/ghosts gives one ray's in full."""
+def ray_payload(scene: Scene, res: TraceResult, max_rays: int = 400, max_ghosts: int = 2000) -> dict:
+    """Ray layers for both diagrams and physical views, without building the bench or report."""
     ids = np.unique(res.seg_ray)
     if ids.size > max_rays:
         ids = ids[:: math.ceil(ids.size / max_rays)]
@@ -611,6 +608,81 @@ def build_payload(scene: Scene, res: TraceResult, max_rays: int = 400, max_spot:
                          for o in orders},
         }
 
+    schematic_fates: list[list[str]] = []
+    diagram = schematic_rays(scene, res, stops, schematic_fates)
+    return {
+        "segments": [[round(v, 4) for v in row] for row in segments.tolist()],
+        "seg_info": seg_info,  # per segment: ray id, surface index (-1 escaped, -2 stopped by hardware), bounce
+        "seg_branch": _branches(res, m, scene),  # per segment: directed line after a split, else null
+        "seg_fates": _segment_fates(res, m),
+        "schematic_fates": schematic_fates,
+        "schematic_rays": diagram,  # start (3), end (3), nm, source index, 0 chief | 1 marginal
+        "schematic_stops": stops,  # source -> the element whose aperture limits its beam (schematic_rays)
+        "rays": rays,  # per drawn launch id: source index, summary status, met a phase surface
+        "surface_elements": [s.element for s in scene.traced_surfaces],
+        "ghost_segments": ghosts,  # start (3), end (3), ghost order
+        "ghost_info": ghost_info,  # per ghost segment: ray id, surface index
+        "ghosts_drawn": ghosts_drawn,  # None without ghosts; else segments sent, of how many, left out, by order
+    }
+
+
+def _spots(res: TraceResult, max_spot: int) -> dict:
+    spots = {}
+    for name, hits in res.detector_hits.items():
+        step = max(1, math.ceil(hits["x"].size / max_spot))
+        spots[name] = {
+            "x": [round(v, 5) for v in hits["x"][::step].tolist()],
+            "y": [round(v, 5) for v in hits["y"][::step].tolist()],
+            "wavelength_nm": hits["wavelength_nm"][::step].tolist(),
+        }
+
+    return spots
+
+
+def detector_readouts(scene: Scene, res: TraceResult) -> dict:
+    """Measure all hits from the drawing trace. Sample only the thumbnails and skip wavefront fits."""
+    detectors: dict[str, dict] = {}
+    for el in scene.elements:
+        if el.type not in ("monitor", "detector"):
+            continue
+        hits = res.detector_hits.get(el.name)
+        row: dict = {"diameter": el.diameter, "power": 0.0}
+        detectors[el.name] = row
+        if hits is None or not analysis.lit(hits):
+            continue
+        row.update(power=analysis._power(hits["power"].sum()),
+                   centroid_mm=[analysis._r(x) for x in analysis.measure(hits, "centroid_mm")],
+                   rms_radius_mm=analysis._r(analysis.measure(hits, "rms_radius_mm")[0]))
+        # As in wave_report, coherent port power requires a resolved, single-direction field.
+        if "beam_source" in hits and not analysis._both_directions(hits):
+            groups = wave.groups(hits)
+            if not analysis.field_limit(groups) and any(b.power > 1e-300 and wave.path_count(b) > 1 for b in groups):
+                row["wave"] = {"port_power": analysis._power(wave.port_power(hits, groups)[0])}
+    return {"detectors": detectors, "spots": _spots(res, 512), "launched_power": sum(s.power for s in scene.sources)}
+
+
+def _shape_payload(s: mechanics.Shape, *, vendor: bool) -> dict:
+    # A split plate takes a slice of a vendor body. Simplified previews only need the bore.
+    return {**asdict(s), "vendor": vendor and _has_body(s.part),
+            **({"bore_z": sum((s.anchor[i] - s.center[i]) * v for i, v in enumerate(mechanics.frame(s)[2]))}
+               if s.bore_radius else {})}
+
+
+def mount_geometry(scene: Scene) -> dict:
+    """A complete preview since placing one base can change another's hole or orientation."""
+    from ..mechanics.primitives import primitive_collisions
+
+    built = mechanics.build(scene)
+    return {"shapes": [_shape_payload(s, vendor=False) for s in built["shapes"]],
+            "board": built["table"], "assemblies": built["assemblies"], "diagnostics": built["diagnostics"],
+            "collisions": primitive_collisions(scene, built)["collisions"]}
+
+
+def build_payload(scene: Scene, res: TraceResult, max_rays: int = 400, max_spot: int = 3000,
+                  raw: dict | None = None, max_ghosts: int = 2000) -> dict:
+    """What the page draws and inspects. `raw` is the scene as written (its YAML mapping): each element and source
+    then carries its own entry, as the inspector shows it. Of the drawn rays' ghost segments at most `max_ghosts` are
+    sent (`_ghost_sample`); `ghosts_drawn` says how many were left out, and /api/ghosts gives one ray's in full."""
     mech = mechanics.build(scene)
     report = summarize(scene, res, built=mech)
     raw = raw if isinstance(raw, dict) else {}
@@ -637,7 +709,9 @@ def build_payload(scene: Scene, res: TraceResult, max_rays: int = 400, max_spot:
             "clear_aperture": el.clear_aperture,
             # A shaped opening: its outline in local x, y, the hole of an annulus, and the body depth behind the face
             # (negative: on the side against the axis).
-            "outline": [list(p) for p in el.surfaces[0].aperture.outline()]
+            "outline": [[x * el.footprint[0] / 2, y * el.footprint[1] / 2]
+                        for x, y in ((1, 1), (-1, 1), (-1, -1), (1, -1))] if el.footprint else
+            [list(p) for p in el.surfaces[0].aperture.outline()]
             if el.surfaces[0].aperture and el.type not in ("lens", "prism") else None,
             # Non-revolved lenses, prisms and wedges use triangles in local x, y, z.
             "mesh": _lens_mesh(el) if el.type == "lens" else _prism_mesh(el) if el.type == "prism" else _wedge_mesh(el),
@@ -663,17 +737,6 @@ def build_payload(scene: Scene, res: TraceResult, max_rays: int = 400, max_spot:
             "diagnostics": [d for d in report["diagnostics"] if names_in(d, el.name)],
         })
 
-    schematic_fates: list[list[str]] = []
-    diagram = schematic_rays(scene, res, stops, schematic_fates)
-    spots = {}
-    for name, hits in res.detector_hits.items():
-        step = max(1, math.ceil(hits["x"].size / max_spot))
-        spots[name] = {
-            "x": [round(v, 5) for v in hits["x"][::step].tolist()],
-            "y": [round(v, 5) for v in hits["y"][::step].tolist()],
-            "wavelength_nm": hits["wavelength_nm"][::step].tolist(),
-        }
-
     return {
         "report": report,
         "elements": elements,
@@ -683,25 +746,12 @@ def build_payload(scene: Scene, res: TraceResult, max_rays: int = 400, max_spot:
                      "entry": _clean(source_entries.get(s.name)),
                      "diagnostics": [d for d in report["diagnostics"] if names_in(d, s.name)]}
                     for s in scene.sources],
-        "segments": [[round(v, 4) for v in row] for row in segments.tolist()],
-        "seg_info": seg_info,  # per segment: ray id, surface index (-1 escaped, -2 stopped by hardware), bounce
-        "seg_branch": _branches(res, m, scene),  # per segment: directed line after a split, else null
-        "seg_fates": _segment_fates(res, m),
-        "schematic_fates": schematic_fates,
-        "schematic_rays": diagram,  # start (3), end (3), nm, source index, 0 chief | 1 marginal
-        "schematic_stops": stops,  # source -> the element whose aperture limits its beam (schematic_rays)
-        "rays": rays,  # per drawn launch id: source index, summary status, met a phase surface
-        "surface_elements": [s.element for s in scene.traced_surfaces],
-        "ghost_segments": ghosts,  # start (3), end (3), ghost order
-        "ghost_info": ghost_info,  # per ghost segment: ray id, surface index
-        "ghosts_drawn": ghosts_drawn,  # None without ghosts; else segments sent, of how many, left out, by order
-        "spots": spots,
+        **ray_payload(scene, res, max_rays, max_ghosts),
+        "spots": _spots(res, max_spot),
         "table": {**mech["table"], "vendor": _has_body(mech["table"]["part"])} if mech["table"] else None,
         # `vendor` says a vendor body can be drawn in place of the simplified shape, at `anchor` turned by `yaw` (and
         # raised by `pitch`); a `piece` is the part of it on one side of part-frame x = `split`
-        "shapes": [{**asdict(s), "vendor": _has_body(s.part),
-                    **({"bore_z": sum((s.anchor[i] - s.center[i]) * v for i, v in enumerate(mechanics.frame(s)[2]))}
-                       if s.bore_radius else {})} for s in mech["shapes"]],
+        "shapes": [_shape_payload(s, vendor=True) for s in mech["shapes"]],
     }
 
 

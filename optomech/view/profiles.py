@@ -1,0 +1,84 @@
+"""Local transverse beam profiles for saved and draft detector or monitor traces."""
+
+from __future__ import annotations
+
+import numpy as np
+
+from .. import wave
+from ..analysis.irradiance import irradiance
+from ..analysis.report import _power, field_limit
+from ..engine.trace import TraceResult, trace
+from ..scene import Scene, SceneError
+from .render import beam_hits, beam_report
+
+
+def moving_report(hits: dict) -> dict:
+    """Keep the exact port calculation during drag. Defer waist fits and diagnostics to release."""
+    groups = wave.groups(hits)
+    direction = "forward" if (hits["dir"][hits["power"] > 0, 2] > 0).any() else "backward"
+    reason = field_limit(groups)
+    if reason:
+        return {"power": None, "wave": {"skipped": reason}, "direction": direction}
+    ray_power = _power(hits["power"].sum())
+    paths = max(wave.path_count(b) for b in groups)
+    if paths < 2:
+        return {"power": ray_power, "wave": {}, "direction": direction}
+    power = _power(wave.port_power(hits, groups)[0])
+    return {"power": power, "ray_power": ray_power, "direction": direction,
+            "wave": {"port_power": power, "paths": paths, "visibility": round(float(wave.visibility(hits, groups)[0]), 4)}}
+
+
+def profile(scene: Scene, result: TraceResult, detector: str, source: str | None,
+            direction: str, model: str, *, samples: int = 181) -> dict:
+    """Return a peak-normalized grid with local coordinates and independent power measurements."""
+    _, effective = scene.detector_direction(detector, direction)
+    if model == "rays":
+        # Fit the histogram to the recorded hits, including at small foci. Keep an
+        # explicit aperture window for empty and degenerate (single-point) spots.
+        window = {}
+        hits = result.detector_hits.get(detector)
+        if hits is not None:
+            mask = hits["power"] > 0
+            if effective != "both":
+                mask &= hits["dir"][:, 2] > 0 if effective == "forward" else hits["dir"][:, 2] < 0
+            if source in result.chief_ray_ids:
+                first = result.chief_ray_ids[source]
+                count = next(s.rays for s in scene.sources if s.name == source)
+                mask &= (hits["ray"] >= first) & (hits["ray"] < first + count)
+            if mask.any():
+                xy = np.column_stack((hits["x"][mask], hits["y"][mask]))
+                width = float(np.ptp(xy, axis=0).max()) * 1.1
+                if width > 0:
+                    window = {"center_mm": ((xy.max(axis=0) + xy.min(axis=0)) / 2).tolist(), "size_mm": [width, width]}
+        grid = irradiance(scene, result, detector, source=source, direction=direction, bins=(49, 49), **window)
+        peak = grid["peak_power_per_mm2"]
+        image = np.asarray(grid["irradiance_per_mm2"])
+        return {"model": model, "direction": effective, "power": grid["selected_power"],
+                "peak_per_mm2": peak, "size_mm": grid["size_mm"], "center_mm": grid["center_mm"],
+                "image": (image / (peak or 1)).tolist()}
+    if model != "field":
+        raise SceneError("Choose field or rays.")
+    # As in the beam CLI, select the direction before assigning beamlets.
+    selected = scene.with_direction(detector, direction)
+    if selected is not scene:
+        result = trace(selected, wave=True)
+    hits = beam_hits(selected, result, detector, source)
+    moving = samples < 181
+    report = moving_report(hits) if moving else beam_report(hits, result, detector, source)
+    out = {"model": model, **report}
+    info = report["wave"]
+    if "skipped" in info:
+        return {**out, "message": info["skipped"]}
+    if info.get("port_power", 1) <= report.get("ray_power", 0) * 1e-12:
+        return {**out, "message": "Dark port. The field is too weak to normalize a profile reliably."}
+    beam = wave.groups(hits)[0]
+    try:
+        mo = wave.moments(beam, final=32 if moving else 128, grad=False)
+        half = float(3.2 * np.sqrt(mo.x2).max())
+        cx, cy = map(float, mo.centre)
+        image = wave.intensity(beam, cx, cy, half, half, samples)
+    except wave.FieldError as exc:
+        return {**out, "message": str(exc)}
+    if not np.isfinite(image).all() or not half > 0:
+        return {**out, "message": "The field could not be resolved at this plane."}
+    return {**out, "center_mm": [cx, cy], "size_mm": [2 * half, 2 * half], "image": image.round(7).tolist()}

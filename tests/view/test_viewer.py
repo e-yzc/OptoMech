@@ -239,7 +239,14 @@ def test_server_endpoints(expander_server):
         urlopen(base + "/api/beam?detector=cam_reflected", timeout=60)
     assert e.value.code == 400 and "no traced field" in json.loads(e.value.read())["error"]
     page = urlopen(base + "/", timeout=10).read().decode()
-    assert "three@0.160.0" in page and "/api/notes" in page
+    assert "/api/notes" in page
+    imports = json.loads(page.split('<script type="importmap">')[1].split("</script>")[0])["imports"]
+    assert "three" in imports
+    for path in imports.values():
+        assert path.startswith("./three/")
+        with urlopen(base + path[1:], timeout=10) as response:
+            assert response.headers.get_content_type() == "text/javascript"
+            assert response.read()
 
 
 def test_the_server_takes_notes_from_its_own_page_only(expander_server):
@@ -488,3 +495,28 @@ def test_the_page_reports_a_malformed_edit_instead_of_the_old_scene(tmp_path, mo
     time.sleep(0.02)
     scene_file.write_text(text)
     assert "IndexError" in doc.current()["error"]
+
+
+def test_save_requires_local_origin_and_current_version(expander_server):
+    path, port = expander_server
+    base = f"http://127.0.0.1:{port}"
+    with _direct.open(base + "/api/scene", timeout=60) as response:
+        version = json.load(response)["version"]
+    before = path.read_bytes()
+    change = {"op": "edit", "group": "elements", "name": "M1", "changes": {"yaw_deg": 135.1}}
+
+    def save(origin):
+        request = urllib.request.Request(f"{base}/api/edit?version={version}", data=json.dumps(change).encode(),
+                                         headers={"Content-Type": "application/json", "Origin": origin})
+        with _direct.open(request, timeout=60) as response:
+            return json.load(response)
+
+    with pytest.raises(urllib.error.HTTPError) as denied:
+        save("https://example.org")
+    assert denied.value.code == 403
+    assert path.read_bytes() == before
+    assert save(base)["version"] != version
+    assert path.read_bytes() == before.replace(b"yaw_deg: 135 ", b"yaw_deg: 135.1 ")
+    with pytest.raises(urllib.error.HTTPError) as stale:
+        save(base)
+    assert stale.value.code == 409

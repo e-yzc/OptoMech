@@ -4,21 +4,25 @@ from __future__ import annotations
 
 import copy
 import hashlib
+import os
+import stat
 import sys
 import tempfile
 import threading
 import traceback
+from collections import deque
 from pathlib import Path
-from typing import Protocol
+from typing import NamedTuple, Protocol
 
 import numpy as np
 import yaml
 
 from ..engine.trace import TraceResult, ghost_orders, trace
 from ..parts import catalog
-from ..scene import Scene, SceneError, check_rays, scene_from_dict, set_rays
+from ..scene import WAVE_MIN_RAYS, Scene, SceneError, check_rays, scene_from_dict, set_rays
 from ..scene.yaml_input import load_yaml
 from . import notes
+from .editing import change_structure, patch_scene
 from .payload import _clean, _source_of, build_payload, ray_point
 from .recording import Session
 
@@ -108,11 +112,16 @@ class Traced:
                            match_ray=lambda launch, i: self.launches.match(launch, i))
 
 
-def trace_document(data: dict, rays: int | None, device: str, allow_large: bool = False) -> Traced:
-    scene = scene_from_dict(copy.deepcopy(data))
+def _build_scene(data: dict, rays: int | None, allow_large: bool) -> Scene:
+    scene = scene_from_dict(data)
     if rays is not None:
         set_rays(scene, rays)
     check_rays(scene, allow_large)
+    return scene
+
+
+def trace_document(data: dict, rays: int | None, device: str, allow_large: bool = False) -> Traced:
+    scene = _build_scene(copy.deepcopy(data), rays, allow_large)
     return Traced(scene, trace(scene, device=device, ghost_order=ghost_orders(scene)), data)
 
 
@@ -125,6 +134,82 @@ def _trace_yaml(text: str, label: str, mapping_error: str, rays: int | None, dev
     if not isinstance(data, dict):
         raise SceneError(mapping_error)
     return trace_document(data, rays, device, allow_large)
+
+
+class Preview(NamedTuple):
+    scene: Scene
+    res: TraceResult
+    mount_updates: dict | None = None
+
+
+def _draft_entries(request: dict, *, allow_empty: bool = False) -> list[dict]:
+    changes = request.get("entries")
+    if changes is None and allow_empty:
+        return []
+    if not isinstance(changes, list) or (not allow_empty and not changes) or not all(isinstance(e, dict) for e in changes):
+        raise SceneError("No pending edits.")
+    return changes
+
+
+def _apply_drafts(text: str, changes: list[dict]) -> str:
+    for change in changes:
+        text = patch_scene(text, change)
+    return text
+
+
+def _mount_draft(text: str, request: dict, *, allow_empty: bool = False) -> tuple[str, set[str]]:
+    op = request.get("op")
+    changes = _draft_entries(request, allow_empty=allow_empty or op == "mounts")
+    text = _apply_drafts(text, changes)
+    moved = {change["name"] for change in changes if change["group"] == "elements"}
+    if op == "mounts":
+        text = change_structure(text, request)
+        moved.difference_update(item["name"] for item in request["items"])
+    return text, moved
+
+
+def _selector_scene(data: dict, automatic: dict[str, dict]) -> Scene:
+    """The selector can replace an unlocked carrier that no longer fits the draft optic."""
+    try:
+        return scene_from_dict(data)
+    except SceneError:
+        if not automatic:
+            raise
+    stripped = {"mount", "mount_locks", "base_deg"}
+    scene = scene_from_dict({**data, "elements": [{k: v for k, v in spec.items() if k not in stripped}
+                                                 if spec["name"] in automatic else spec for spec in data["elements"]]})
+    for el in scene.elements:
+        if el.name in automatic:
+            spec = automatic[el.name]
+            el.mount = spec["mount"]
+            el.mount_locks = tuple(spec["mount_locks"])
+            el.base_deg = spec.get("base_deg")
+    return scene
+
+
+def _resolve_auto_mounts(text: str, moved: set[str]) -> tuple[str, dict | None]:
+    if not moved:
+        return text, None
+    data = load_yaml(text)
+    automatic = {spec["name"]: spec for spec in data["elements"]
+                 if spec["name"] in moved and "mount_locks" in spec}
+    if not automatic:
+        return text, None
+    from ..mechanics.selection import suggest_mounts
+
+    scene = _selector_scene(data, automatic)
+    locks = {name: {role: spec["mount"].get(role) for role in spec["mount_locks"]}
+             for name, spec in automatic.items()}
+    # An explicit base direction also pins the presence of a mounting base.
+    for name, spec in automatic.items():
+        if "base_deg" in spec:
+            locks[name]["base"] = spec["mount"]["base"]
+    plan = suggest_mounts(scene, sorted(automatic), locks=locks)
+    changed = [{"name": item["name"], "mount": item["mount"], "locks": automatic[item["name"]]["mount_locks"]}
+               for item in plan["items"] if item["mount"] and item["mount"] != automatic[item["name"]]["mount"]]
+    if changed:
+        text = change_structure(text, {"op": "mounts", "items": changed})
+    return text, plan
 
 
 class _SceneDoc:
@@ -141,6 +226,15 @@ class _SceneDoc:
         self.traced: Traced | None = None
         self.traced_version: str | None = None  # the version `traced` was traced from
         self.notes_path = notes.sidecar_path(scene_path)
+        self.original = ""
+        self.undo: deque[str] = deque(maxlen=50)
+        self.redo: deque[str] = deque(maxlen=50)
+
+    def release_trace(self) -> None:
+        """Keep the saved edit history but drop an inactive design's trace and display data."""
+        with self.lock:
+            self.traced = self.traced_version = None
+            self.body = {}
 
     def current(self, step: int | None = None, have: str | None = None) -> dict:
         with self.lock:
@@ -148,11 +242,15 @@ class _SceneDoc:
                 version = str(self.path.stat().st_mtime_ns)
             except FileNotFoundError:
                 return {"version": "missing", "error": f"scene file not found: {self.path}"}
-            if version != self.version:
-                self.version = version
+            if version != self.version or not self.body:
+                if version != self.version:
+                    self.version = version
+                    self.undo.clear()
+                    self.redo.clear()
                 try:
+                    self.original = self.path.read_bytes().decode("utf-8")
                     traced = _trace_yaml(
-                        self.path.read_text(encoding="utf-8"), str(self.path),
+                        self.original, str(self.path),
                         "scene file must be a mapping with 'sources' and 'elements'", self.rays, self.device,
                         self.allow_large,
                     )
@@ -169,7 +267,106 @@ class _SceneDoc:
                     self.body = {"error": f"the engine failed on this version of the scene ({type(e).__name__}: {e}); "
                                           "this is a fault in OptoMech, not a mistake in the scene: please report "
                                           "it with the scene file"}
-            return {"version": version, "mode": "scene", "file": self.path.name, **self.body}
+            return {"version": version, "mode": "scene", "file": self.path.name, **self.body,
+                    "editor": {"undo": bool(self.undo), "redo": bool(self.redo), "rays": self.rays}}
+
+    def _check_disk(self, path: Path, version: str | None) -> None:
+        if (not version or version != self.traced_version or version != self.version
+                or str(path.stat().st_mtime_ns) != version or path.read_bytes() != self.original.encode()):
+            raise StaleVersion("Scene changed on disk. Review the new version before editing.")
+
+    def preview(self, request: dict, version: str | None, *, ray_budget: int | None = None,
+                draw_rays: bool = False) -> Preview:
+        """Trace unsaved edits. Only a drawing preview may trade field accuracy for speed."""
+        if request.get("op") not in ("save", "mounts"):
+            raise SceneError("Only pending property edits can be previewed.")
+        with self.lock:
+            self._check_disk(self.path, version)
+            original = self.original
+        candidate, moved = _mount_draft(original, request)
+        mount_updates = None
+        if ray_budget is None:
+            candidate, mount_updates = _resolve_auto_mounts(candidate, moved)
+        scene = _build_scene(load_yaml(candidate), self.rays, self.allow_large)
+        if ray_budget is not None:
+            if not draw_rays or type(ray_budget) is not int or ray_budget < 1:
+                raise SceneError("A drawing preview needs a positive integer ray budget.")
+            # Resample across each whole beam, preserving its chief ray. Explicit launch
+            # rows carry their own weights and directions and must stay together.
+            for src in scene.sources:
+                if src.given is None:
+                    limit = max(ray_budget, WAVE_MIN_RAYS) if src.wave else ray_budget
+                    src.rays = min(src.rays, limit)
+        # Settled drawings match save, including ghosts. Analysis alone needs only direct hits.
+        result = trace(scene, device=self.device, record_segments=draw_rays,
+                       wave=False if ray_budget is not None else None,
+                       ghost_order=ghost_orders(scene) if draw_rays and ray_budget is None else 0)
+        with self.lock:
+            self._check_disk(self.path, version)
+        return Preview(scene, result, mount_updates)
+
+    def mount_scene(self, request: dict, version: str | None) -> Scene:
+        """Read a saved or numerically edited bench for mount selection without tracing it."""
+        if request.get("op") not in ("save", "mounts"):
+            raise SceneError("Choose pending property edits or a mount proposal.")
+        with self.lock:
+            self._check_disk(self.path, version)
+            original = self.original
+        candidate, moved = _mount_draft(original, request, allow_empty=True)
+        data = load_yaml(candidate)
+        automatic = {spec["name"]: spec for spec in data["elements"] or []
+                     if spec["name"] in moved and "mount_locks" in spec}
+        scene = _selector_scene(data, automatic)
+        with self.lock:
+            self._check_disk(self.path, version)
+        return scene
+
+    def edit(self, request: dict, version: str | None) -> str:
+        """Trace first, then publish a single undoable change against the displayed file."""
+        with self.lock:
+            path = self.path.resolve(strict=True)
+
+            self._check_disk(path, version)
+            op = request.get("op")
+            if op == "edit":
+                candidate = patch_scene(self.original, request)
+                if request["group"] == "elements":
+                    candidate, _ = _resolve_auto_mounts(candidate, {request["name"]})
+            elif op in ("add", "mount", "paste", "direction", "diffraction"):
+                candidate = change_structure(self.original, request)
+                if op == "paste" and request.get("group", "elements") == "elements":
+                    candidate, _ = _resolve_auto_mounts(candidate, {request["name"].strip()})
+            elif op in ("save", "mounts"):
+                candidate, moved = _mount_draft(self.original, request)
+                candidate, _ = _resolve_auto_mounts(candidate, moved)
+            elif op == "undo" and self.undo:
+                candidate = self.undo[-1]
+            elif op == "redo" and self.redo:
+                candidate = self.redo[-1]
+            else:
+                raise SceneError("No such edit available.")
+            traced = _trace_yaml(candidate, str(path), "Expected a scene mapping.", self.rays, self.device,
+                                 self.allow_large)
+            with tempfile.NamedTemporaryFile(dir=path.parent, delete_on_close=False) as tmp:
+                tmp.write(candidate.encode())
+                tmp.close()
+                saved_mtime = os.stat(tmp.name).st_mtime_ns
+                os.chmod(tmp.name, stat.S_IMODE(path.stat().st_mode))
+                self._check_disk(path, version)
+                os.replace(tmp.name, path)
+            if op == "undo":
+                self.undo.pop()
+                self.redo.append(self.original)
+            else:
+                if op == "redo":
+                    self.redo.pop()
+                else:
+                    self.redo.clear()
+                self.undo.append(self.original)
+            self.original = candidate
+            self.traced, self.body = traced, traced.payload
+            self.version = self.traced_version = str(saved_mtime)
+            return self.version
 
     def check(self, step: int | None, version: str | None) -> None:
         """Raise StaleVersion unless `version` (the one a page draws; None: not pinned) is the version traced here.

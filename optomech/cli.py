@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import argparse
+import errno
 import json
 import sys
 from pathlib import Path
@@ -156,9 +157,34 @@ def _cmd_optimize(args) -> dict:
     return result
 
 
+def _reopen_workspace(args, folder: Path) -> bool:
+    """A second launch can use the running workspace with the same trace options."""
+    import urllib.request
+    import webbrowser
+
+    if not args.port or args.no_browser:
+        return False
+    address = f"http://localhost:{args.port}"
+    client = urllib.request.build_opener(urllib.request.ProxyHandler({}))
+    try:
+        with client.open(address + "/api/workspace", timeout=1) as response:
+            config = json.loads(response.read(8192))
+    except (OSError, ValueError):
+        return False
+    if config != {"optomech": str(folder.expanduser().resolve()), "device": args.device,
+                  "rays": args.rays, "allow_large": args.allow_large}:
+        return False
+    print(f"OptoMech workspace: {address}", file=sys.stderr)
+    webbrowser.open(address)
+    return True
+
+
 def _cmd_view(args) -> None:
     from .view.server import serve
 
+    if args.workspace and (args.scene or args.session):
+        raise SceneError("Choose a workspace folder, a scene file or a recording.")
+    folder = None
     if args.session:
         from .view.recording import RecordingError, Session
 
@@ -169,11 +195,24 @@ def _cmd_view(args) -> None:
         except RecordingError as e:
             raise SceneError(str(e)) from None
     elif not args.scene:
-        raise SceneError("give a scene file to view or --session DIR")
+        folder = args.workspace or Path.home() / "OptoMech"
+        if _reopen_workspace(args, folder):
+            return
     else:
         _load_scene(args.scene, args.rays, args.allow_large)  # fail early with a clear message if the file is broken
-    serve(args.scene, port=args.port, rays=args.rays, device=args.device, session=args.session,
-          allow_large=args.allow_large)
+    try:
+        serve(args.scene, port=args.port, rays=args.rays, device=args.device, session=args.session,
+              allow_large=args.allow_large, workspace=folder, open_browser=folder is not None and not args.no_browser)
+    except OSError as exc:
+        if exc.errno == errno.EADDRINUSE:
+            raise SceneError(f"Port {args.port} is in use. Use --port 0 to select a free port.") from None
+        raise SceneError(f"Cannot open the viewer: {exc}") from None
+
+
+def _cmd_mounts(args) -> dict:
+    from .mechanics.selection import suggest_mounts
+
+    return suggest_mounts(load_scene(args.scene), args.names or None, vendor=args.vendor)
 
 
 def _cmd_bom(args) -> dict:
@@ -372,8 +411,10 @@ def main(argv: list[str] | None = None) -> int:
     o.add_argument("--vendor-bodies", action="store_true", help=_VENDOR_BODIES)
     o.add_argument("--allow-large", action="store_true", help=_ALLOW_LARGE)
 
-    v = command("view", _cmd_view, help="open a live 3D inspector that redraws when the scene file changes; notes go to "
-                                    "SCENE.notes.yaml beside it")
+    v = sub.add_parser("view", aliases=["gui"], help="open the design workspace, a scene or a recorded session")
+    v.set_defaults(func=_cmd_view)
+    v.add_argument("--workspace", type=Path, metavar="DIR", help="design library (default ~/OptoMech)")
+    v.add_argument("--no-browser", action="store_true", help="serve the workspace without opening a browser")
     v.add_argument("scene", nargs="?", default=None)
     v.add_argument("--session", default=None, metavar="DIR",
                    help="replay an agent session recorded by optomech.view.recording, call by call")
@@ -384,6 +425,11 @@ def main(argv: list[str] | None = None) -> int:
 
     b = command("bom", _cmd_bom, help="print the parts list for a scene")
     b.add_argument("scene")
+
+    m = command("mounts", _cmd_mounts, help="suggest hardware for named optics or all unmounted optics")
+    m.add_argument("scene")
+    m.add_argument("names", nargs="*", metavar="ELEMENT")
+    m.add_argument("--vendor", help="hardware vendor for scenes without catalog parts")
 
     s = command("step", _cmd_step, help="write a STEP assembly and check the solid bodies for collisions")
     s.add_argument("scene")

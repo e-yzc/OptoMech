@@ -142,13 +142,14 @@ See the [200% coupling counterexample](known-issues.md#fibre-coupling-with-remap
 
 ## Performance
 
-- One engine: float64 on the CPU, on all cores. The kernels compile on first use (a few seconds) and are cached on
-  disk after that. There is no GPU engine.
+- The engine uses float64 on all CPU cores. The first trace can take a minute while the kernels compile.
+  Subsequent runs use the compiled kernels cached on disk. There is no GPU engine.
 - A trace stops splitting rays (beamsplitters, ghosts, grating orders) at 5,000,000 rays and its report says so.
 - A trace whose rays are estimated to take more than 4 GB of memory (about 400,000 rays, or 73,000 of a source
   whose field is traced; half that in a scene of 64 optical surfaces or more) is refused unless the call confirms it
   with `--allow-large` or `allow_large: true`. The estimate is per ray, grown with the surfaces a ray may meet past
   32; it does not count splits, so a scene that splits each ray many more times than the examples can take more.
   `--min-child-power` (or `children: {min_power}`) traces fewer split rays.
-- The viewer (`optomech view`) and the catalog page (`optomech catalog`) load three.js from the jsDelivr CDN:
-  the 3D views need an internet connection. Tracing, reports and PNG output do not.
+- The viewer and catalog page include Three.js and work offline. The viewer needs WebGL to start, even for
+  the schematic and editor. Without WebGL you can still run `optomech trace`, browse the catalog and read
+  each part's audit.

@@ -1,0 +1,218 @@
+from pathlib import Path
+
+import pytest
+
+from optomech.scene import SceneError
+from optomech.view.documents import StaleVersion, _SceneDoc
+from optomech.view.editing import change_structure, patch_scene
+
+SCENE = """# μm
+sources:
+  - {name: S, type: collimated, position: [0, 0, 0], axis: [1, 0, 0], diameter: 1, wavelength_nm: 633, rays: 10}
+elements:
+  - name: D
+    type: detector
+    diameter: 5
+    position: [50, 0.00, 0] # sensor
+    axis: [1, 0, 0]
+""".replace("\n", "\r\n")
+MOVE = {"op": "edit", "group": "elements", "name": "D", "changes": {"position": [70, 0, 0]}}
+
+
+def test_save_history_and_external_change(tmp_path: Path):
+    path = tmp_path / "scene.yaml"
+    path.write_bytes(SCENE.encode())
+    doc = _SceneDoc(path, None, "cpu")
+    v = doc.current()["version"]
+    new = doc.edit(MOVE, v)
+    assert path.read_bytes() == SCENE.replace("50,", "70,").encode()
+    assert doc.current()["elements"][0]["position"][0] == 70
+    with pytest.raises(StaleVersion):
+        doc.edit(MOVE, v)
+    undone = doc.edit({"op": "undo"}, new)
+    assert path.read_bytes() == SCENE.encode()
+    redone = doc.edit({"op": "redo"}, undone)
+    assert doc.current()["elements"][0]["position"][0] == 70
+    path.write_text("# external\n" + SCENE)
+    with pytest.raises(StaleVersion):
+        doc.edit({"op": "undo"}, redone)
+    assert path.read_text().startswith("# external")
+    assert not doc.current()["editor"]["undo"]
+
+
+@pytest.mark.parametrize("changes", [{"axis": [0, 0, 0]}, {"position": [1, 2]}, {"name": "other"},
+                                     {"position": ["1", 2, 3]}, {"diameter": float("inf")}])
+def test_failed_edits_leave_scene_intact(tmp_path, changes):
+    path = tmp_path / "scene.yaml"
+    path.write_bytes(SCENE.encode())
+    doc = _SceneDoc(path, None, "cpu")
+    with pytest.raises(SceneError):
+        doc.edit({**MOVE, "changes": changes}, doc.current()["version"])
+    assert path.read_bytes() == SCENE.encode()
+    assert not doc.current()["editor"]["undo"]
+
+
+def test_shared_values_are_not_edited():
+    with pytest.raises(SceneError, match="aliases"):
+        patch_scene("a: &a [0, 0, 0]\nelements: [{name: D, position: *a}]", MOVE)
+
+
+def test_grating_fields_and_catalog():
+    from optomech.scene import scene_from_dict
+    from optomech.scene.yaml_input import load_yaml
+    from optomech.view.editing import catalog_items, change_structure
+
+    gratings = [item for item in catalog_items() if item["kind"] == "grating"]
+    assert gratings
+    for part in gratings:
+        assert part["size"] and part["coating"] and part["lines_per_mm"]
+        request = {"op": "add", "name": "G", "position": [20, 0, 0], "part": part["part_number"]}
+        for settings in ({}, {"order": -1, "groove_deg": 45}, {"order": 0}):
+            data = load_yaml(change_structure(SCENE, {**request, **settings}))
+            assert data["elements"][0]["order"] == settings.get("order", 1)
+            scene_from_dict(data)
+
+
+@pytest.mark.parametrize("kind,field", [("collimated", "diameter"), ("point", "half_angle_deg"),
+                                        ("gaussian", "waist_diameter")])
+def test_add_source_and_paste(tmp_path, kind, field):
+    path = tmp_path / "bench.yaml"
+    path.write_bytes(SCENE.encode())
+    doc = _SceneDoc(path, None, "cpu")
+    request = {"op": "add", "group": "sources", "name": "second", "type": kind, "position": [0, 1, 0],
+               "wavelength_nm": 532, "rays": 300, "power": 0.5, field: 1}
+    version = doc.edit(request, doc.current()["version"])
+    source = doc.current()["sources"][0]["entry"]
+    assert source["name"] == "second" and source[field] == 1
+    doc.edit({"op": "paste", "group": "sources", "name": "copy", "entry": source, "position": [0, 2, 0]}, version)
+    assert doc.current()["sources"][0]["entry"] == {**source, "name": "copy", "position": [0, 2, 0]}
+
+
+def test_mount_inserts_table_and_replaces_hardware(tmp_path):
+    from optomech.view.workspace import Workspace
+
+    library = Workspace(tmp_path)
+    doc = library.document(library.create({"name": "Focus", "template": "focus"})["file"])
+    original = doc.path.read_bytes()
+    request = {"op": "mount", "name": "L1", "board": "MB4560/M",
+               "mount": {"optic_mount": "LMR1/M", "post": "TR30/M", "post_holder": "PH30/M", "base": "BA1S/M"}}
+    version = doc.edit(request, doc.current()["version"])
+    assert doc.current()["table"]["part"] == "MB4560/M"
+    assert doc.current()["elements"][0]["stack"]["post"] == "TR30/M"
+    request["mount"]["post"] = "TR50/M"
+    version = doc.edit(request, version)
+    assert doc.current()["elements"][0]["entry"]["mount"]["post"] == "TR50/M"
+    assert doc.path.read_text().count("table:") == 1
+    doc.edit({"op": "undo"}, doc.edit({"op": "undo"}, version))
+    assert doc.path.read_bytes() == original
+
+
+BOARD = {"part": "MB4560/M", "corner": [-112.5, -137.5]}
+SUPPORT = {"post": "TR30/M", "post_holder": "PH30/M", "base": "BA1S/M"}
+LENS_MOUNT = {"name": "L1", "mount": {"optic_mount": "LMR1/M", **SUPPORT}, "locks": ["optic_mount"]}
+CAMERA_MOUNT = {"name": "Camera", "mount": {"adapter": "AE4M6M", **SUPPORT}, "locks": ["adapter"]}
+
+
+def test_automatic_mount_transaction_and_live_resolution(tmp_path):
+    from optomech.view.workspace import Workspace
+
+    library = Workspace(tmp_path)
+    doc = library.document(library.create({"name": "Focus", "template": "focus"})["file"])
+    initial = doc.path.read_bytes()
+    version = doc.current()["version"]
+    mount = {"op": "mounts", "items": [LENS_MOUNT, CAMERA_MOUNT], "table": BOARD}
+    generic = {"name": "L1", "mount": {"optic_mount": "GLM-25", "post": "GP-25", "post_holder": "GH-40"}}
+    with pytest.raises(SceneError, match="one vendor"):
+        doc.edit({**mount, "items": [generic]}, version)
+    with pytest.raises(SceneError, match="named element"):
+        doc.edit({**mount, "items": [LENS_MOUNT, {**CAMERA_MOUNT, "name": "absent"}]}, version)
+    assert doc.path.read_bytes() == initial
+    assert doc.preview(mount, version).scene.elements[0].mount_locks == ("optic_mount",)
+    version = doc.edit(mount, version)
+    mounted = doc.path.read_bytes()
+    move = {"op": "save", "entries": [{"group": "elements", "name": "L1", "changes": {"position": [50, 0, 100]}}]}
+    draft = doc.preview(move, version)
+    lens = draft.scene.elements[0]
+    assert draft.mount_updates is not None
+    assert draft.mount_updates["items"][0]["name"] == lens.name
+    assert lens.mount != LENS_MOUNT["mount"]
+    assert lens.mount["optic_mount"] == "LMR1/M"
+    assert doc.path.read_bytes() == mounted
+    version = doc.edit(move, version)
+    assert doc.traced_at().scene.elements[0].mount == lens.mount
+    assert doc.traced_at().scene.elements[1].mount == CAMERA_MOUNT["mount"]
+    version = doc.edit({"op": "undo"}, version)
+    assert doc.path.read_bytes() == mounted
+    version = doc.edit({"op": "mounts", "items": [{"name": "L1", "mount": None}]}, version)
+    assert doc.traced_at().scene.elements[0].mount is None
+    assert doc.traced_at().scene.elements[0].mount_locks is None
+    version = doc.edit({"op": "undo"}, version)
+    assert doc.path.read_bytes() == mounted
+    doc.edit({"op": "undo"}, version)
+    assert doc.path.read_bytes() == initial
+
+
+@pytest.mark.parametrize("entry", [
+    "  - {mount: {optic_mount: LMR1/M, post: TR30/M, post_holder: PH30/M, base: BA1S/M}, "
+    "mount_locks: [], base_deg: 90, name: L1, part: LA1509-A, axis: [1, 0, 0], position: [50, 0, 75]}",
+    """  - mount:
+      optic_mount: LMR1/M
+      post: TR30/M
+      post_holder: PH30/M
+      base: BA1S/M
+    # Keep this comment.
+    mount_locks:
+      - base
+    base_deg: 90
+    name: L1
+    part: LA1509-A
+    axis: [1, 0, 0]
+    position: [50, 0, 75]""",
+])
+def test_remove_mount_removes_its_orientation_and_locks(entry):
+    from optomech.scene.yaml_input import load_yaml
+
+    original = f"elements:\n{entry}\n  # Remaining elements.\n  - {{name: Other}}\n"
+    edited = change_structure(original, {"op": "mounts", "items": [{"name": "L1", "mount": None}]})
+    past = load_yaml(original)["elements"]
+    current = load_yaml(edited)["elements"]
+    assert current[0] == {k: v for k, v in past[0].items() if k not in {"mount", "mount_locks", "base_deg"}}
+    assert current[1] == past[1]
+    assert "# Remaining elements." in edited
+    if "# Keep this comment." in original:
+        assert "# Keep this comment." in edited
+
+
+def test_locked_optional_omission_does_not_inherit_mount_defaults(tmp_path):
+    from optomech.view.workspace import Workspace
+
+    library = Workspace(tmp_path)
+    doc = library.document(library.create({"name": "Focus", "template": "focus"})["file"])
+    doc.path.write_bytes(b"mount_defaults: {base: BA1S/M}\n" + doc.path.read_bytes())
+    mount = {role: part for role, part in LENS_MOUNT["mount"].items() if role != "base"}
+    version = doc.edit({"op": "mounts", "table": BOARD,
+                        "items": [{"name": "L1", "mount": mount, "locks": ["base"]}]},
+                       doc.current()["version"])
+    lens = doc.mount_scene({"op": "save"}, version).elements[0]
+    assert "base" not in lens.mount
+    assert lens.mount_locks == ("base",)
+    version = doc.edit({"op": "mount", "name": "L1", "mount": mount}, version)
+    lens = doc.mount_scene({"op": "save"}, version).elements[0]
+    assert lens.mount["base"] == "BA1S/M"
+    assert lens.mount_locks is None
+
+
+def test_save_all_is_one_validated_edit(tmp_path):
+    path = tmp_path / "bench.yaml"
+    path.write_bytes(SCENE.encode())
+    doc = _SceneDoc(path, None, "cpu")
+    version = doc.current()["version"]
+    source = {"group": "sources", "name": "S", "changes": {"diameter": 2}}
+    with pytest.raises(SceneError):
+        doc.edit({"op": "save", "entries": [MOVE, {**source, "changes": {"axis": [0, 0, 0]}}]}, version)
+    assert path.read_bytes() == SCENE.encode()
+    version = doc.edit({"op": "save", "entries": [MOVE, source]}, version)
+    assert doc.current()["elements"][0]["position"][0] == 70
+    assert doc.current()["sources"][0]["diameter"] == 2
+    doc.edit({"op": "undo"}, version)
+    assert path.read_bytes() == SCENE.encode()
