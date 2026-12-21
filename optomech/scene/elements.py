@@ -35,7 +35,7 @@ from .values import (
     toroid_sag,
 )
 
-_PLACEMENT = {"name", "type", "part", "position", "axis", "yaw_deg", "pitch_deg", "mount", "base_deg"}
+_PLACEMENT = {"name", "type", "part", "position", "axis", "yaw_deg", "pitch_deg", "mount", "base_deg", "mount_locks"}
 _ASPHERE = {"conic1", "conic2", "asphere1", "asphere2"}
 _PLATE_KEYS = {"substrate", "rear_ar_reflectance", "wedge_deg", "wedge_azimuth_deg"}
 _IDENTITY = ((1., 0., 0.), (0., 1., 0.), (0., 0., 1.))
@@ -45,7 +45,8 @@ _PARAMS = {
               "ar_reflectance", "ar_band_nm", "radii", "thicknesses", "materials"} | _ASPHERE,
              set()),
     "ideal_lens": ({"focal_length", "diameter", "housing_diameter"}, {"focal_length", "diameter"}),
-    "mirror": ({"diameter", "clear_aperture", "aperture", "reflectance", "radius", "conic", "asphere", "thickness", "sp_phase_deg"}, set()),
+    "mirror": ({"diameter", "clear_aperture", "aperture", "footprint", "reflectance", "radius", "conic", "asphere",
+                "thickness", "sp_phase_deg"}, set()),
     "beamsplitter": ({"diameter", "clear_aperture", "aperture", "reflectance", "transmittance", "cube_side",
                       "phase_deg", "thickness", "tmm", "face_ar_reflectance", "trace_substrate"} | _PLATE_KEYS | _PBS_KEYS | {"sp_phase_deg"},
                      set()),
@@ -334,6 +335,12 @@ def _build_element(spec: dict) -> Element:
 
     name, pos, axis = spec["name"], _vec(spec, "position", who), _axis(spec, who)
     frame = frame_from_axis(axis)
+    footprint = None
+    if "footprint" in spec:
+        dimensions = _aperture({"size": spec["footprint"]}, f"{who} footprint").size
+        footprint = (2 * dimensions[0], 2 * dimensions[1])
+        if not {"aperture", "diameter"} & spec.keys():
+            spec["aperture"] = {"rectangle": footprint}
     if kind == "lens":
         if ("diameter" in spec) == ("size" in spec):
             raise SceneError(f"{who}: give exactly one of 'diameter' (a round lens) or 'size: [width, height]' (a "
@@ -351,7 +358,10 @@ def _build_element(spec: dict) -> Element:
         ap = _aperture(spec, who)
         radius = ap.radius
         ap = None if ap.shape == "circle" else ap
-    el = Element(name=name, type=kind, position=pos, axis=axis, part=part)
+    el = Element(name=name, type=kind, position=pos, axis=axis, part=part, footprint=footprint)
+    if footprint is not None and (ap is None or ap.shape != "rectangle"
+                                  or any(2 * clear > outer for clear, outer in zip(ap.size, footprint))):
+        raise SceneError(f"{who}: 'footprint' needs a rectangular aperture within its full width and height")
     if "base_deg" in spec:
         v = spec["base_deg"]
         if not _is_number(v):
@@ -523,6 +533,8 @@ def _build_element(spec: dict) -> Element:
                      False)
     c = _curvature(spec.get("radius"))
     conic, coeffs = _mirror_shape(spec, c, radius, who) if kind == "mirror" else (0.0, ())
+    if footprint is not None and (c or coeffs):
+        raise SceneError(f"{who}: a mirror with a rectangular footprint must be planar")
     if not conic and abs(c) * radius >= 1:
         raise SceneError(f"{who}: diameter is larger than the mirror's sphere of curvature")
     if kind == "beamsplitter" and "cube_side" in spec:
@@ -536,7 +548,8 @@ def _build_element(spec: dict) -> Element:
     opening, bezel = (el.clear_aperture / 2, radius) if el.clear_aperture else (radius, 0.0)
     el.surfaces = [Surface(name, name, surface_kind, pos, frame, opening, c, conic, reflectance=refl,
                            transmittance=trans, aperture=ap, asphere=coeffs, stop_radius=bezel, split_phase_deg=phase,
-                           reflectance_p=refl_p, transmittance_p=trans_p, sp_phase_deg=sp_phase)]
+                           reflectance_p=refl_p, transmittance_p=trans_p, sp_phase_deg=sp_phase,
+                           stop_size=(footprint[0] / 2, footprint[1] / 2) if footprint else None)]
     if kind == "monitor":
         direction = spec.get("direction", "both")
         if direction not in ("forward", "backward", "both"):

@@ -22,6 +22,7 @@ from .. import mechanics
 from .. import wave as wavemod
 from ..parts import materials
 from ..scene import GHOST_ORDER_MAX, Scene, SceneError
+from ..scene.aiming import UnreachableAim, resolve_aim
 from ..wave.masked import PupilHits, focal_pupil
 
 if TYPE_CHECKING:
@@ -130,6 +131,10 @@ class TraceResult:
     # Actual launch count including neighbours, polarization copies, paraxial chiefs and automatic retraces.
     # rays_launched above counts the distinct ray IDs of the scene, shared by copies and neighbours.
     rays_traced: int = 0
+    # Optional exact ancestry, including links from a ghost to its primary parent. IDs are local to this trace
+    # invocation and shared with ghost_segments['id']. A parent of -1 denotes a launch.
+    segment_recording: bool | str = True
+    segment_links: dict[str, np.ndarray] = field(default_factory=dict, repr=False)
 
 
 def _launch(scene: Scene, launches: dict, role: int = 0, eps: tuple[float, float] = (0.0, 0.0)):
@@ -165,9 +170,18 @@ def _launch(scene: Scene, launches: dict, role: int = 0, eps: tuple[float, float
             start = np.array(L.opl0, dtype=np.float64)
             weight = np.array(L.weight, dtype=np.float64)
         elif src.given is not None:  # a 'rays' source: its own rays (the first n of them), in its frame
-            rows = np.array(src.given[:n], dtype=np.float64)
-            pos.append(origin + rows[:, :3] @ frame)
-            direc.append(rows[:, 3:6] @ frame)
+            rows = np.asarray(src.given[:n], dtype=np.float64)
+            starts = origin + rows[:, :3] @ frame
+            pos.append(starts)
+            if src.aim is None:
+                direc.append(rows[:, 3:6] @ frame)
+            else:
+                aim = resolve_aim(scene, src, starts)
+                if not aim.valid.all():
+                    bad = np.flatnonzero(~aim.valid)
+                    raise UnreachableAim(f"source '{src.name}': pupil aim has unreachable geometry for {len(bad)} "
+                                         f"ray(s), starting at launch row {bad[0] + 1}")
+                direc.append(aim.directions)
             weight = rows[:, 6] / rows[:, 6].sum()
         elif src.type == "collimated":
             local = np.stack([u * src.diameter / 2, v * src.diameter / 2, np.zeros_like(u)], -1)
@@ -204,6 +218,7 @@ def trace(
     *,
     record_power: bool | Literal["summary"] = False,
     power_planes: tuple[PlaneProbe, ...] = (),
+    record_paths: bool = False,
 ) -> TraceResult:
     """Trace every source through the scene. With `block`, mounts, posts, bases, camera bodies,
     laser boxes and the breadboard stop the rays that meet them (see mechanics.blockers).
@@ -247,12 +262,13 @@ def trace(
     `record_power` records individual terminal, lost and pruned flux events without requiring ray segments.
     `record_power="summary"` bins the same flux by source, order and destination within the trace.
     `power_planes` accumulates finite probe crossings, without consuming flux at the probe or storing paths.
+    `record_paths=True` requires full segments and stores each segment's exact parent for named path queries.
 
     In a scene that names no polarization, wave sources reaching a detector along two or more paths are retraced
     as two incoherent polarization copies each (trace_many). Other sources remain scalar."""
     return trace_many([scene], device, dtype, max_bounces, max_rays, escape_length, block, wave, engine,
                       record_segments, ghost_order, min_child_power, ghost_budget, record_power=record_power,
-                      power_planes=power_planes)[0]
+                      power_planes=power_planes, record_paths=record_paths)[0]
 
 
 # Bounding-sphere culling in the kernels; off only to measure what it saves.
@@ -559,7 +575,7 @@ def trace_many(scenes: list[Scene], device: str = "auto", dtype: str | None = No
                record_segments: bool | str = True, ghost_order: int = 0,
                min_child_power: float | None = None, ghost_budget: int | None = None, *,
                record_power: bool | Literal["summary"] = False,
-               power_planes: tuple[PlaneProbe, ...] = ()) -> list[TraceResult]:
+               power_planes: tuple[PlaneProbe, ...] = (), record_paths: bool = False) -> list[TraceResult]:
     """trace() of several scenes, each as if traced alone. They go through the compiled kernels together, with the
     four neighbour traces of every wave source, so many small traces cost about one large one.
     record_segments, ghost_order, min_child_power, ghost_budget: as in trace() (None: each scene's own, the default
@@ -576,6 +592,8 @@ def trace_many(scenes: list[Scene], device: str = "auto", dtype: str | None = No
         raise ValueError(f"record_segments must be True, False, 'chief' or 'report', not {record_segments!r}")
     if record_power not in (True, False, "summary"):
         raise ValueError(f"record_power must be True, False or 'summary', not {record_power!r}")
+    if record_paths and record_segments is not True:
+        raise ValueError("record_paths=True requires record_segments=True")
     note = _fallback_note(device, dtype, engine)
     if not scenes:
         return []
@@ -584,10 +602,24 @@ def trace_many(scenes: list[Scene], device: str = "auto", dtype: str | None = No
     # given to the hits at every fibre face.
     paraxial = [g for g, sc in enumerate(scenes) if sc.paraxial_coupling]
     G = len(scenes)
-    results = _trace_batch(list(scenes) + [wavemod.paraxial.chief_scene(scenes[g]) for g in paraxial], max_bounces,
-                           max_rays, escape_length, block, wave, record_segments, ghost_order, min_child_power,
-                           ghost_budget, follows={G + i: g for i, g in enumerate(paraxial)}, record_power=record_power,
-                           power_planes=power_planes)
+    completed_launches = 0
+
+    def run_batch(batch: list[Scene], follows: dict[int, int], *, selective: bool = False) -> list[TraceResult]:
+        nonlocal completed_launches
+        launch_counts = [0] * len(batch)
+        try:
+            traced = _trace_batch(batch, max_bounces, max_rays, escape_length, block, wave, record_segments,
+                                  ghost_order, min_child_power, ghost_budget, follows=follows,
+                                  record_power=record_power, power_planes=power_planes, selective=selective,
+                                  record_paths=record_paths, launch_counts=launch_counts)
+        except SceneError as error:
+            error.rays_traced += completed_launches + sum(launch_counts)
+            raise
+        completed_launches += sum(launch_counts)
+        return traced
+
+    results = run_batch(list(scenes) + [wavemod.paraxial.chief_scene(scenes[g]) for g in paraxial],
+                        {G + i: g for i, g in enumerate(paraxial)})
     chief = dict(zip(paraxial, results[G:]))
     results = results[:G]
     # Interferometers in a scene that names no polarization: traced again as unpolarized light (see above).
@@ -598,10 +630,7 @@ def trace_many(scenes: list[Scene], device: str = "auto", dtype: str | None = No
         # the chief rays as the scene is traced again (polarized), so that their path keys are the scene's
         chiefs_again = [i for i, g in enumerate(again) if g in chief]
         chiefs = [wavemod.paraxial.chief_scene(redo[i], selective=True) for i in chiefs_again]
-        redone = _trace_batch(redo + chiefs, max_bounces,
-                              max_rays, escape_length, block, wave, record_segments, ghost_order, min_child_power,
-                              ghost_budget, follows={len(redo) + j: i for j, i in enumerate(chiefs_again)},
-                              record_power=record_power, power_planes=power_planes, selective=True)
+        redone = run_batch(redo + chiefs, {len(redo) + j: i for j, i in enumerate(chiefs_again)}, selective=True)
         for j, i in enumerate(chiefs_again):
             g = again[i]
             redone[i].rays_traced += chief[g].rays_traced
@@ -631,7 +660,8 @@ def _trace_batch(scenes: list[Scene], max_bounces: int, max_rays: int, escape_le
                  wave: bool | None, record_segments: bool | str = True, ghost_order: int = 0,
                  min_child_power: float | None = None, ghost_budget: int | None = None,
                  follows: dict[int, int] | None = None, record_power: bool | Literal["summary"] = False,
-                 power_planes: tuple[PlaneProbe, ...] = (), *, selective: bool = False) -> list[TraceResult]:
+                 power_planes: tuple[PlaneProbe, ...] = (), *, selective: bool = False,
+                 record_paths: bool = False, launch_counts: list[int]) -> list[TraceResult]:
     """Scenes traced with the bounces in the compiled kernels (kernels.py), in float64. Each result is that scene's
     trace alone, with its rays, segments and detector hits in the same order: rays in launch order, then the light
     split from them, by surface.
@@ -641,7 +671,8 @@ def _trace_batch(scenes: list[Scene], max_bounces: int, max_rays: int, escape_le
 
     follows: {scene index: index of the scene whose geometry it shares} for scenes that differ from it only in their
     sources (wave.paraxial.chief_scene): their surfaces, blockers and packing are that scene's, not built again, and
-    they are traced plain, without ghosts or segments."""
+    they are traced plain, without ghosts or segments. Each entry accumulates its launches in launch_counts for
+    its scene as they are made, including if a later error prevents returning a result."""
     import numba
 
     from . import kernels as K
@@ -802,7 +833,6 @@ def _trace_batch(scenes: list[Scene], max_bounces: int, max_rays: int, escape_le
     # coordinates) and copy index; a scene that is not has E = 0 on its rays, which the kernels then trace as without.
     polarized = any(pol_scene)
     parts, chiefs, launch_state = [], [], {}
-    launch_counts = [0] * G
     for e, (g, role) in enumerate(entries):
         out = _launch(scenes[g], launches[g], role, wavemod.DIFFERENTIAL if role else (0.0, 0.0))
         parts.append(list(out[:6]))
@@ -1001,7 +1031,26 @@ def _trace_batch(scenes: list[Scene], max_bounces: int, max_rays: int, escape_le
         on = (surf >= 0) & profiled[ent_geo[e], np.clip(surf, 0, max(S, 1) - 1)]
         return (order == 0) & (np.isin(e * (1 << 32) + rid, chief_keys) | (surf == -2) | on)
 
-    def record(m, every, start, end, surf, bounce, st, body=None):
+    parent = np.full(len(pos), -1, dtype=np.int64) if record_paths else None
+    next_parent: np.ndarray | None = None
+    link_columns: list[tuple] = []
+    next_id = 0
+
+    def link(rows, rejected):
+        """Assign IDs in the same order as the segment columns and retain the preceding event of each ray."""
+        nonlocal next_id
+        assert parent is not None and next_parent is not None
+        n = len(parent) if rows is None else len(rows)
+        ids = np.arange(next_id, next_id + n, dtype=np.int64)
+        next_id += n
+        if rows is None:
+            next_parent[:] = ids
+            link_columns.append((ids, parent, path, rejected))
+        else:
+            next_parent[rows] = ids
+            link_columns.append((ids, parent[rows], path[rows], rejected[rows]))
+
+    def record(m, every, start, end, surf, bounce, st, body=None, rejected=None):
         """Segments of the rays in mask m (`every`: all of them); start, end and an array surf or body are cut to m;
         st, the status at the segment's end, is a code or an array over all rays. With them, what the ray carried
         along the segment: its optical path at the start, the medium's index, its power, the first surface it passed
@@ -1035,6 +1084,8 @@ def _trace_batch(scenes: list[Scene], max_bounces: int, max_rays: int, escape_le
         code = (st if rows is None else st[rows]) if isinstance(st, np.ndarray) else np.full(sub[0].shape[0], st,
                                                                                             dtype=np.int8)
         segs.append(parts + (code, *sub) + (((efield if rows is None else efield[rows]),) if polarized else ()))
+        if record_paths:
+            link(rows, np.zeros(len(pos), dtype=bool) if rejected is None else rejected)
 
     def chief_stops(stopped):
         """The chief rays among the rows of mask `stopped` (rays of the light itself a body stopped), by entry, body,
@@ -1108,6 +1159,8 @@ def _trace_batch(scenes: list[Scene], max_bounces: int, max_rays: int, escape_le
                 path_bias = path_bias[alive]
             if pol_track:
                 visited = visited[alive]
+            if parent is not None:
+                parent = parent[alive]
             alive = None
         n = pos.shape[0]
         if n == 0:
@@ -1117,6 +1170,8 @@ def _trace_batch(scenes: list[Scene], max_bounces: int, max_rays: int, escape_le
             if power_events is not None:
                 power_events.unresolved(ent, ray_id, wl, gorder, last, power, pos, direc)
             break
+        if record_paths:
+            next_parent = np.full(n, -1, dtype=np.int64)
         geo = ent_geo[ent]
         best_t, best_k, (n_clip, w_clip, first_clip, n_clip_events) = nearest(pos, direc, geo,
                                                                              clip=(ent, gorder, power))
@@ -1251,7 +1306,7 @@ def _trace_batch(scenes: list[Scene], max_bounces: int, max_rays: int, escape_le
         if fast:  # the segments of the bounce in one compiled pass: stopped, escaped, then met (record's order)
             if record_segments is True and every_recorded and bool(best_k.min() >= 0) and bool(best_k.max() < S):
                 # every ray met a surface and every one is kept: the arrays as they are, no copy (a dense trace)
-                record(None, True, pos, new_pos, best_k, bounce, status)
+                record(None, True, pos, new_pos, best_k, bounce, status, rejected=wrong)
             elif record_segments:
                 cols = K.segments(ent, ray_id, wl, gorder, pos, direc, best_t, best_k, new_pos, status, opl, n_med,
                                   power, first_clip, clipping, S, efield.view(np.float64) if polarized else no_field,
@@ -1262,6 +1317,13 @@ def _trace_batch(scenes: list[Scene], max_bounces: int, max_rays: int, escape_le
                     cols = tuple(c[want] for c in cols[:14]) + ((cols[14][want] if polarized else cols[14]),)
                 if cols[0].size:
                     segs.append(cols[:14] + ((cols[14].view(np.complex128),) if polarized else ()))
+                    if record_paths:
+                        keep_segment = recorded[ent]
+                        # Same stable region order as kernels.segments.
+                        rows = np.concatenate(tuple(np.flatnonzero(keep_segment & condition)
+                                                    for condition in (best_k >= S, best_k < 0,
+                                                                      (best_k >= 0) & (best_k < S))))
+                        link(rows, wrong)
             if ghost_rows.size:
                 ghost_chunk(ghost_rows)
             if seen_rows.size:
@@ -1270,9 +1332,9 @@ def _trace_batch(scenes: list[Scene], max_bounces: int, max_rays: int, escape_le
             if not record_segments:
                 pass
             elif all_hit:
-                record(hit, True, pos, new_pos, best_k, bounce, status)
+                record(hit, True, pos, new_pos, best_k, bounce, status, rejected=wrong)
             else:
-                record(hit, False, pos[hit], new_pos[hit], best_k[hit], bounce, status)
+                record(hit, False, pos[hit], new_pos[hit], best_k[hit], bounce, status, rejected=wrong)
             if prim is not None:
                 seen = (status == K.DETECTED) | (status == K.MONITORED)
                 gs = seen & ~prim
@@ -1363,6 +1425,8 @@ def _trace_batch(scenes: list[Scene], max_bounces: int, max_rays: int, escape_le
                 later = drows[(lost[drows] & 1) != 0]
                 next_bias[later] = path_bias[later] * two_steps % modulus
         if settled:  # nothing left the beam and nothing split: the new state as it is
+            if record_paths:
+                parent = next_parent
             if path_bias is not None:
                 path_bias = next_bias
             pos, direc, power, opl, n_med, path = new_pos, new_dir, new_power, new_opl, new_n, new_path
@@ -1385,6 +1449,8 @@ def _trace_batch(scenes: list[Scene], max_bounces: int, max_rays: int, escape_le
                 order = np.lexsort((c_slot, par, best_k[par]))
                 par, c_path, c_status = par[order], c_path[order], c_status[order]
                 c_dir, c_power, c_opl = c_dir[order], c_power[order], c_opl[order]
+            if next_parent is not None:
+                parent = np.concatenate([next_parent[keep], next_parent[par]])
             if path_bias is not None:
                 # Every secondary ray carries the surface digit and its distinct branch digit.
                 path_bias = np.concatenate([next_bias[keep], path_bias[par] * two_steps % modulus])
@@ -1470,6 +1536,7 @@ def _trace_batch(scenes: list[Scene], max_bounces: int, max_rays: int, escape_le
 
     seg_by: list[list[np.ndarray] | None] = [None] * E
     ghost_seg_by: list[list[np.ndarray] | None] = [None] * E
+    link_names = ("id", "parent", "path", "wrong_medium")
     if segs:
         # A column at a time, each bounce's pieces let go once joined (and the ghosts' split off a column at a time):
         # the segments are held about once, not two or three times over.
@@ -1480,6 +1547,9 @@ def _trace_batch(scenes: list[Scene], max_bounces: int, max_rays: int, escape_le
             col, by_col[ci] = by_col[ci], None
             seg_cols.append(col[0] if len(col) == 1 else np.concatenate(col))
             del col
+        if record_paths:
+            seg_cols.extend(columns(link_columns))
+            link_columns.clear()
         ghostly = seg_cols[8] > 0
         if ghostly.any():  # ghost rays' segments are kept apart, in the same order
             gcols = []
@@ -1494,6 +1564,10 @@ def _trace_batch(scenes: list[Scene], max_bounces: int, max_rays: int, escape_le
                     ghost_segment = [c[sel] for c in gcols[1:9]]
                     if record_power:
                         ghost_segment.append(gcols[12][sel])
+                    if record_paths:
+                        ghost_segment.extend(c[sel] for c in (gcols[9], gcols[11], gcols[13], *gcols[-4:]))
+                        if not record_power:
+                            ghost_segment.append(gcols[12][sel])
                     ghost_seg_by[e] = ghost_segment
         order, ordered = grouped(seg_cols[0])
         bounds = np.searchsorted(ordered, np.arange(E + 1))
@@ -1633,7 +1707,7 @@ def _trace_batch(scenes: list[Scene], max_bounces: int, max_rays: int, escape_le
             escaped_power=escaped_by[e][0], escaped_light=escaped_by[e][1],
             total_internal_reflections=int(tirs[e]), stopped_at_bounce_limit=int(at_limit[e]), notes=notes[e],
             ghost_order=orders[g], ghost_hits=ghost_hits_by[e], reflections=turns_by[e], evanescent=lost_by[e],
-            unpolarized_interference=meets[g], rays_traced=launch_counts[g],
+            unpolarized_interference=meets[g], rays_traced=launch_counts[g], segment_recording=record_segments,
         )
         if events is not None:
             res.power_events = events[e]
@@ -1651,12 +1725,19 @@ def _trace_batch(scenes: list[Scene], max_bounces: int, max_rays: int, escape_le
             names: tuple[str, ...] = ("start", "end", "ray", "surface", "wavelength_nm", "bounce", "blocker", "order")
             if record_power:
                 names += ("power",)
+            if record_paths:
+                names += ("status", "index", "clipped", *link_names)
+                if not record_power:
+                    names += ("power",)
             res.ghost_segments = dict(zip(names, (np.ascontiguousarray(x) for x in ghost_seg), strict=True))
         res.blockers = [{"element": b.owner, "role": b.role, "part": b.part, **({"piece": b.piece} if b.piece else {}),
                          "what": mechanics.describe(b),
                          "rays": int(body_rays[e, j]), "power": float(body_power[e, j]),
                          "chief_ray_of": chief_of[e].get(j, [])} for j, b in enumerate(bodies[g])]
         seg = seg_by[e]
+        if record_paths:
+            res.segment_links = dict(zip(link_names, (np.ascontiguousarray(c) for c in seg[-4:]) if seg is not None
+                                         else (np.empty(0, dtype=np.int64) for _ in link_names), strict=True))
         if seg is None:
             res.seg_start, res.seg_end = np.zeros((0, 3)), np.zeros((0, 3))
             res.seg_ray, res.seg_surface = np.zeros(0, dtype=np.int64), np.zeros(0, dtype=np.int64)

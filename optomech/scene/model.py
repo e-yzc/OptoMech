@@ -5,11 +5,18 @@ from __future__ import annotations
 
 import math
 from dataclasses import dataclass, field, replace
-from typing import Any
+from typing import TYPE_CHECKING, Any
+
+import numpy as np
 
 from .coatings import PlateCoating
 from .spectra import ModeField, Spectrum
 from .values import SceneError, Vec, sag, toroid_sag
+
+if TYPE_CHECKING:
+    from ..mechanics.shapes import Shape
+    from ..rays.bundle import RayBundle
+    from .aiming import PupilAim
 
 # Element types that act on polarization, and the surface kind of each (with a polarizing beamsplitter's, `pbs`): a
 # scene with one traces polarization (Scene.polarized).
@@ -164,6 +171,7 @@ class Surface:
     film: PlateCoating | None = None
     # A readout selection within a two-way monitor, applied after deciding automatic polarization.
     monitor_selection: str | None = None
+    stop_size: tuple[float, float] | None = None  # rectangular rim's outer half lengths in mm
 
     @property
     def sp_coated(self) -> bool:
@@ -204,7 +212,11 @@ class Source:
     medium: str | float | None = None
     # A `rays` source's own rays, in its frame (x, y across its axis, z along it): each ray's offset from `position`
     # (mm), its direction (unit) and its share of the source's power (summing to 1); the first is the chief ray.
-    given: tuple[tuple[float, ...], ...] | None = None
+    given: tuple[tuple[float, ...], ...] | np.ndarray | None = None
+    bundle: RayBundle | None = field(default=None, repr=False, compare=False)
+    bundle_name: str | None = None
+    bundle_rows: np.ndarray | None = field(default=None, repr=False, compare=False)
+    aim: PupilAim | None = None
 
     @property
     def coherence_length_mm(self) -> float | None:
@@ -249,12 +261,15 @@ class Element:
     # A prism or cube: each surface's origin and frame rows in the element frame, which place_face
     # puts in the world.
     face_local: tuple | None = field(default=None, repr=False, compare=False)
+    footprint: tuple[float, float] | None = None  # rectangular mirror's full width and height in its face frame
+    mount_locks: tuple[str, ...] | None = None  # None for manual hardware, otherwise the locked roles
 
     @property
     def outer_radius(self) -> float:
         """The radius of the glass: out to the bezel where there is a clear aperture."""
         s = self.surfaces[0]
-        return s.stop_radius if self.clear_aperture else s.aperture_radius
+        return math.hypot(*self.footprint) / 2 if self.footprint else (
+            s.stop_radius if self.clear_aperture else s.aperture_radius)
 
     @property
     def diameter(self) -> float:
@@ -291,6 +306,8 @@ class Optimize:
     variables: list[Variable]
     targets: list[Target]
     avoid_collisions: bool = False
+    objective: dict | None = None
+    constraints: tuple[dict, ...] = ()
 
 
 @dataclass
@@ -300,7 +317,7 @@ class Scene:
     elements: list[Element]
     table: dict | None = None  # {'part': breadboard, 'corner': [x, y]}; table top is z = 0
     optimize: Optimize | None = None
-    # Keep-out obstacles: upright boxes {name, center, size, yaw_deg} that stop rays and that nothing may enter.
+    # Keep-outs and opaque fixtures: boxes {name, center, size, yaw_deg or axes} or built convex solids.
     obstacles: list[dict] = field(default_factory=list)
     # `fresnel: {ghost_order: N}`: the Fresnel reflections a ray may take and be traced as a ghost ray, where the
     # commands trace the scene (trace, view, the MCP trace); None: not set (they trace 2).
@@ -317,11 +334,12 @@ class Scene:
     coupling_model: str = "paraxial"
     cages: dict[str, list[str]] = field(default_factory=dict)
     cage_centers: dict[str, tuple[float, float]] = field(default_factory=dict)
-    # Hardware already placed for an optical tolerance trace. Never supplied by scene files.
+    # An explicit replacement of all tracing blockers. An empty list disables every blocker.
     trace_blockers: list | None = field(default=None, repr=False, compare=False)
     # A copy made by scene.derive.Nominal.copy: the Nominal it was made from (its traced surfaces and the packing it
     # shares); None for a scene built from its data.
     nominal: Any = field(default=None, repr=False, compare=False)
+    extra_blockers: list[Shape] = field(default_factory=list, repr=False, compare=False)
 
     def detector_direction(self, detector: str, direction: str) -> tuple[Element, str]:
         """Validate a measurement against the crossings this detector or monitor records."""

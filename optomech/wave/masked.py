@@ -60,7 +60,7 @@ def focal_pupil(scene: Scene, detector: str) -> Pupil | None:
     if len(scene.sources) != 1 or len(optics) not in (2, 3):
         return None
     (src,) = scene.sources
-    if src.type != "gaussian" or scene.obstacles or scene.polarized:
+    if src.type != "gaussian" or scene.obstacles or scene.extra_blockers or scene.polarized:
         return None
     elements = {e.type: e for e in optics}
     expected = {"ideal_lens", "detector"} if len(optics) == 2 else {"block", "ideal_lens", "detector"}

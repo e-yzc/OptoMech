@@ -732,7 +732,12 @@ def light_reaches(scene: Scene) -> dict[str, set[str]]:
         else:
             for start in range(0, src.rays, REACH_BATCH):
                 rows = src.given[start:start + REACH_BATCH]
-                collect([replace(src, given=rows, rays=len(rows), polarization_given=polarized)])
+                end = start + len(rows)
+                aim = (replace(src.aim, coordinates=np.asarray(src.aim.coordinates)[start:end])
+                       if src.aim is not None else None)
+                bundle_rows = src.bundle_rows[start:end] if src.bundle_rows is not None else None
+                collect([replace(src, given=rows, rays=len(rows), polarization_given=polarized,
+                                 aim=aim, bundle_rows=bundle_rows)])
     if sampled:
         collect(sampled)
     return out

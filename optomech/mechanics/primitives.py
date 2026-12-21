@@ -88,6 +88,10 @@ def optic_envelope(el) -> Shape | None:
 
     if el.type == "monitor":
         return None
+    if el.footprint is not None:
+        from . import _mirror_backing
+
+        return upright(_mirror_backing(el))
     u = el.axis
     flat = math.hypot(u[0], u[1])
     yaw = math.atan2(u[1], u[0]) if flat > 1e-9 else 0.0

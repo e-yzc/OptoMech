@@ -143,6 +143,9 @@ def optic_solid(el: Element):
         local = bd.Rot(0, 45, 0) * bd.Box(side, side, side)  # local y is up; the splitting plane is z = 0
     elif el.type == "detector" and el.surfaces[0].aperture:  # a shaped sensor: a thin plate behind the sensitive face
         local = _shaped(el.surfaces[0].aperture, 0.0, _THIN["detector"])
+    elif el.footprint is not None:  # a plane mirror whose physical face is wider than its coating
+        depth = mechanics.optic_thickness(el, _MIRROR_THICKNESS)
+        local = bd.Pos(0, 0, -depth / 2) * bd.Box(*el.footprint, depth)
     elif el.type == "mirror" or el.type == "beamsplitter" or mechanics.reflecting_plate(el):
         # a plate beamsplitter or a reflecting grating has its substrate behind the coated face, like a mirror
         depth = mechanics.optic_thickness(el, _MIRROR_THICKNESS if el.type == "mirror" else _THIN[el.type])
@@ -154,7 +157,8 @@ def optic_solid(el: Element):
         depth = mechanics.body_depth(el, mech)
         local = _revolved(a, 0.0, el.surfaces[0].curvature, depth, 0.0)
     ap = el.surfaces[0].aperture
-    if ap is not None and el.type in ("mirror", "beamsplitter", "block", *mechanics.PLATES) and el.cube_side is None:
+    if (ap is not None and el.type in ("mirror", "beamsplitter", "block", *mechanics.PLATES)
+            and el.cube_side is None and el.footprint is None):
         reach = _optic_reach(el)
         local = local & _shaped(ap, -reach, reach)  # the round body cut to the opening
     frame = el.surfaces[0].frame
@@ -384,6 +388,15 @@ def _items(scene: Scene, table_holes: bool = True, use_vendor: bool = True, buil
     def box(s):
         import build123d as bd
 
+        if isinstance(s, mechanics.ConvexShape):
+            try:
+                faces = [bd.Face(bd.Wire.make_polygon([s.vertices[i] for i in face])) for face in s.faces]
+                solid = bd.Solid(bd.Shell(faces))
+            except (ValueError, RuntimeError, TypeError) as exc:
+                raise SceneError(f"convex blocker '{s.owner}': could not build a CAD solid") from exc
+            if not solid.is_valid or solid.volume <= 0:
+                raise SceneError(f"convex blocker '{s.owner}': CAD kernel produced an invalid solid")
+            return solid
         if s.role == "cage_rod":
             return bd.Pos(*s.center) * bd.Cylinder(s.size[0] / 2, s.size[2])
         if s.role == "cage_clamp":
@@ -403,7 +416,7 @@ def _items(scene: Scene, table_holes: bool = True, use_vendor: bool = True, buil
             else:  # open on the -x side, up to local x = bore_end
                 x0 = -s.size[0] / 2 - 1
                 local -= bd.Pos((x0 + s.bore_end) / 2, 0, bz) * bd.Rot(0, 90, 0) * bd.Cylinder(s.bore_radius, s.bore_end - x0)
-        if s.pitch:  # a laser box turned with its source: local x and z in the world
+        if s.pitch or isinstance(s, mechanics.PlacedShape):
             ex, _, ez = mechanics.frame(s)
             return bd.Plane(origin=s.center, x_dir=ex, z_dir=ez).location * local
         return bd.Pos(*s.center) * bd.Rot(0, 0, math.degrees(s.yaw)) * local

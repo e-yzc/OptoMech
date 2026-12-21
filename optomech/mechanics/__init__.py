@@ -22,8 +22,10 @@ The package is split by responsibility; this module is its entry point and re-ex
 from __future__ import annotations
 
 import math
+from dataclasses import replace
 from typing import Any
 
+from ..geometry import Frame
 from ..parts import catalog
 from .placement import _angle_deg as _angle_deg
 from .placement import _base_shape as _base_shape
@@ -54,7 +56,9 @@ from .primitives import table_slab as table_slab
 from .shapes import _ROLE_WORDS as _ROLE_WORDS
 from .shapes import _TOL as _TOL
 from .shapes import TOUCH_MM as TOUCH_MM
+from .shapes import ConvexShape as ConvexShape
 from .shapes import PartRef as PartRef
+from .shapes import PlacedShape as PlacedShape
 from .shapes import Shape as Shape
 from .shapes import _collide as _collide
 from .shapes import _corners as _corners
@@ -63,11 +67,14 @@ from .shapes import _interval_overlap as _interval_overlap
 from .shapes import _local_xy as _local_xy
 from .shapes import _segment_hits as _segment_hits
 from .shapes import _xy_penetration as _xy_penetration
+from .shapes import box_from_frame as box_from_frame
+from .shapes import convex_blocker as convex_blocker
 from .shapes import describe as describe
 from .shapes import frame as frame
 from .shapes import instance as instance
 from .shapes import number_instances as number_instances
 from .shapes import penetration as penetration
+from .shapes import rear_box as rear_box
 from .shapes import table_geometry as table_geometry
 from .shapes import upright as upright
 from .stacks import _REQUIRED_MOUNT_KEYS as _REQUIRED_MOUNT_KEYS
@@ -98,10 +105,17 @@ def blockers(scene) -> list[Shape]:
         return scene.trace_blockers
     built = build(scene)
     out = [s for s in built["shapes"] if s.role != "adapter"]
+    out.extend(_mirror_backing(el) for el in scene.elements if el.footprint is not None)
     slab = table_slab(built)
     if slab is not None:
         out.append(slab)
     return out
+
+
+def _mirror_backing(el) -> PlacedShape:
+    face = el.surfaces[0]
+    return rear_box(el.name, Frame.from_surface(face), el.footprint, optic_thickness(el, _MIRROR_THICKNESS), role="optic",
+                    front_surface=face.name)
 
 
 # Placements of the bases (`_place_bases`) by their inputs, most recently used last: the optimizer and the tolerance
@@ -114,7 +128,7 @@ _placements_catalog: tuple = ()
 def _placement_key(scene, table: dict, fixed: list[Shape]):
     """Everything a placement depends on besides the catalog: each mounted element's name, part, mount stack,
     position, axis and `base_deg`, the table, and the fixed shapes. None where something is not hashable."""
-    els = tuple((el.name, el.part, tuple(sorted(el.mount.items())), tuple(el.position), tuple(el.axis), el.base_deg)
+    els = tuple((el.name, el.part, tuple(sorted(el.mount.items())), _post_axis(el), tuple(el.axis), el.base_deg)
                 for el in scene.elements if el.mount is not None)
     key = (els, tuple(sorted((k, tuple(v) if isinstance(v, list) else v) for k, v in table.items())),
            tuple(tuple(s.__dict__.values()) for s in fixed))
@@ -154,10 +168,15 @@ def build(scene, *, frozen_bases: dict | None = None, assembly_hardware: bool = 
     out: dict[str, Any] = {"table": table, "assemblies": {}, "shapes": [], "rings": {}, "diagnostics": [],
            "unmounted": [el.name for el in scene.elements if el.mount is None and el.type != "monitor"],
            "hole_contentions": [], "stacks": {}}
-    # Keep-out obstacles are upright boxes that are there with or without a table: they stop rays and collide.
-    out["shapes"] += [Shape(o["name"], "obstacle", None, o["center"], o["size"], math.radians(o["yaw_deg"]),
-                            anchor=(o["center"][0], o["center"][1], o["center"][2] - o["size"][2] / 2))
-                      for o in getattr(scene, "obstacles", None) or []]
+    for o in getattr(scene, "obstacles", None) or []:
+        if "convex" in o:
+            out["shapes"].append(replace(o["convex"]))
+        elif "axes" in o:
+            out["shapes"].append(box_from_frame(o["name"], Frame(o["center"], o["axes"]), o["size"]))
+        else:
+            out["shapes"].append(Shape(o["name"], "obstacle", None, o["center"], o["size"], math.radians(o["yaw_deg"]),
+                                      anchor=(o["center"][0], o["center"][1], o["center"][2] - o["size"][2] / 2)))
+    out["shapes"].extend(replace(s) for s in scene.extra_blockers)
     # A source's laser box is there with or without a table (its stand only with one).
     lasers: dict[str, list] = {"shapes": [], "diagnostics": []}
     _laser_boxes(scene, table, lasers)

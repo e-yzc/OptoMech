@@ -5,9 +5,16 @@ the base placement, the ray blockers and the primitive collision check share."""
 from __future__ import annotations
 
 import math
+from collections import Counter
+from collections.abc import Iterable
 from dataclasses import dataclass
-from typing import Protocol
+from numbers import Integral
+from typing import Protocol, cast
 
+import numpy as np
+from numpy.typing import ArrayLike
+
+from ..geometry import Frame, Vec
 from ..parts import catalog
 
 _ROLE_WORDS = {"cage_rod": "cage rod", "cage_clamp": "cage clamp", "cage_base": "cage base", "cage_pad": "cage seating pad",
@@ -74,6 +81,118 @@ class PlacedShape(Shape):
     """A blocker carried by a rigid fixture, including rotations about all three axes."""
 
     axes: tuple = ()
+    front_surface: str | None = None
+
+
+@dataclass
+class ConvexShape(Shape):
+    """A convex fixture whose inherited box gives its world-axis bounds."""
+
+    vertices: tuple[Vec, ...] = ()
+    faces: tuple[tuple[int, ...], ...] = ()
+    planes: tuple[tuple[float, float, float, float], ...] = ()
+
+
+def convex_blocker(name: str, vertices: ArrayLike, faces: Iterable[Iterable[int]]) -> ConvexShape:
+    """Build an opaque convex solid from world XYZ vertices in mm and zero-based face loops."""
+    from ..scene.values import NUMBER_MAX
+
+    if not isinstance(name, str) or not name.strip():
+        raise ValueError("convex blocker needs a nonempty name")
+    who = f"convex blocker '{name}'"
+    raw = np.asarray(vertices)
+    if raw.ndim != 2 or raw.shape[1] != 3 or len(raw) < 4 or raw.dtype.kind not in "iuf":
+        raise ValueError(f"{who}: vertices must give at least four finite XYZ points in mm")
+    points = np.asarray(raw, dtype=float)
+    if not np.isfinite(points).all() or np.max(np.abs(points)) > NUMBER_MAX:
+        raise ValueError(f"{who}: vertex coordinates must be finite and at most {NUMBER_MAX:g} mm in magnitude")
+    if len(np.unique(points, axis=0)) != len(points):
+        raise ValueError(f"{who}: vertex coordinates must be distinct")
+    try:
+        loops = [tuple(face) for face in faces]
+    except TypeError as exc:
+        raise ValueError(f"{who}: faces must be loops of vertex indices") from exc
+    if len(loops) < 4:
+        raise ValueError(f"{who}: faces must enclose a three-dimensional solid")
+
+    low, high = points.min(axis=0), points.max(axis=0)
+    size = high - low
+    center = low + size / 2
+    local = points - center
+    interior = local.mean(axis=0)
+    tol = max(1e-9, 4 * np.spacing(np.max(np.abs(points))))
+    loops_out = []
+    planes = []
+    edges: Counter[tuple[int, int]] = Counter()
+    used: set[int] = set()
+    for i, loop in enumerate(loops):
+        if (
+            len(loop) < 3
+            or not all(isinstance(j, Integral) and not isinstance(j, bool) and 0 <= j < len(points) for j in loop)
+            or len(set(loop)) != len(loop)
+        ):
+            raise ValueError(f"{who}: face {i} needs at least three distinct zero-based vertex indices")
+        polygon = local[list(loop)]
+        shifted = polygon - polygon[0]
+        normal = np.cross(shifted, np.roll(shifted, -1, axis=0)).sum(axis=0)
+        length = np.linalg.norm(normal)
+        if length <= tol * np.linalg.norm(np.ptp(polygon, axis=0)):
+            raise ValueError(f"{who}: face {i} has no area")
+        normal /= length
+        offset = float(polygon[0] @ normal)
+        if np.max(np.abs(polygon @ normal - offset)) > tol:
+            raise ValueError(f"{who}: face {i} is not planar")
+        depth = offset - interior @ normal
+        if abs(depth) <= tol:
+            raise ValueError(f"{who}: faces must enclose a nondegenerate solid")
+        if depth < 0:
+            loop = loop[::-1]
+            polygon = polygon[::-1]
+            normal = -normal
+            offset = -offset
+        if np.any(local @ normal > offset + tol):
+            raise ValueError(f"{who}: face {i} does not bound a convex solid")
+        for j, (start, end) in enumerate(zip(polygon, np.roll(polygon, -1, axis=0))):
+            edge = end - start
+            others = np.delete(polygon, [j, (j + 1) % len(polygon)], axis=0)
+            if np.any(np.cross(edge, others - start) @ normal <= tol * np.linalg.norm(edge)):
+                raise ValueError(f"{who}: face {i} must be a convex polygon in boundary order")
+        edges.update(zip(loop, loop[1:] + loop[:1]))
+        used.update(loop)
+        loops_out.append(loop)
+        planes.append((*normal.tolist(), offset))
+    if len(used) != len(points) or any(n != 1 or edges[b, a] != 1 for (a, b), n in edges.items()):
+        raise ValueError(f"{who}: faces must form a closed boundary using every vertex")
+
+    origin = cast(Vec, tuple(center.tolist()))
+    return ConvexShape(name, "fixture", None, origin, cast(Vec, tuple(size.tolist())), 0.0, anchor=origin,
+                       vertices=tuple(map(tuple, points.tolist())), faces=tuple(loops_out), planes=tuple(planes))
+
+
+def box_from_frame(owner: str, placement: Frame, size: Vec, *, role: str = "obstacle") -> PlacedShape:
+    """A box centred at the frame origin, with full dimensions along its local x, y and z in mm."""
+    if len(size) != 3 or not all(math.isfinite(v) and v > 0 for v in size):
+        raise ValueError("box size must contain three positive finite full lengths in mm")
+    return PlacedShape(owner, role, None, placement.origin, cast(Vec, tuple(size)), 0.0,
+                       anchor=placement.origin, axes=placement.axes)
+
+
+def rear_box(owner: str, face: Frame, footprint: tuple[float, float], thickness: float, *,
+             side: int = -1, role: str = "obstacle", front_surface: str | None = None) -> PlacedShape:
+    """A box with one face at local z = 0, extending along local -z (side=-1) or +z (side=1).
+
+    Footprint gives full X and Y lengths in mm. A -z backing can name its coincident optical surface to give
+    that face precedence over the box at the shared front boundary.
+    """
+    if side not in (-1, 1) or (front_surface is not None and side != -1):
+        raise ValueError("rear box side must be -1 or 1; a named front surface requires side=-1")
+    if len(footprint) != 2:
+        raise ValueError("rear box footprint must be a width and height in mm")
+    center = cast(Vec, tuple(face.point_to_world((0, 0, side * thickness / 2)).tolist()))
+    box = box_from_frame(owner, Frame(center, face.axes), (*footprint, thickness), role=role)
+    box.anchor = face.origin
+    box.front_surface = front_surface
+    return box
 
 
 def frame(s: Shape) -> tuple[tuple[float, float, float], ...]:
@@ -86,6 +205,11 @@ def frame(s: Shape) -> tuple[tuple[float, float, float], ...]:
 
 def upright(s: Shape) -> Shape:
     """The shape itself when it is upright, else the upright box (same yaw and centre) around it."""
+    if isinstance(s, ConvexShape):
+        return Shape(s.owner, s.role, s.part, s.center, s.size, 0.0, anchor=s.anchor, piece=s.piece, number=s.number)
+    if isinstance(s, PlacedShape):
+        size = cast(Vec, tuple(sum(abs(a[i]) * d for a, d in zip(s.axes, s.size)) for i in range(3)))
+        return Shape(s.owner, s.role, s.part, s.center, size, 0.0, anchor=s.anchor, piece=s.piece, number=s.number)
     if s.pitch == 0.0:
         return s
     cp, sp = abs(math.cos(s.pitch)), abs(math.sin(s.pitch))
@@ -163,6 +287,14 @@ def _collide(a: Shape, b: Shape) -> bool:
 
 
 def _segment_hits(s: Shape, p0, p1) -> bool:
+    if isinstance(s, ConvexShape):
+        from ..engine.kernels import _convex_span
+
+        px, py, pz = np.asarray(p0) - s.center
+        dx, dy, dz = np.asarray(p1) - p0
+        lo, hi = _convex_span.py_func(px, py, pz, dx, dy, dz, np.asarray(s.planes).ravel(), 0, len(s.planes))
+        return max(lo, 0.0) < min(hi, 1.0)
+
     axes = frame(s)
 
     def local(p):

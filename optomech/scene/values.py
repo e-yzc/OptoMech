@@ -12,6 +12,8 @@ Vec = tuple[float, float, float]
 class SceneError(ValueError):
     """A problem in the scene file, phrased so it can be fixed from the message."""
 
+    rays_traced: int = 0  # a failed trace can have launched rays before detecting the problem
+
 
 # The CAD kernel is an optional extra (optomech[cad]): what is missing without it, and how to get it.
 CAD_MODULES = frozenset({"build123d", "OCP"})
@@ -32,7 +34,10 @@ def _cross(a, b) -> Vec:
 def frame_from_axis(axis) -> tuple[Vec, Vec, Vec]:
     """Local axes for an element. Local x stays in the table plane, local y points up."""
     z = _norm(axis)
-    x = (1.0, 0.0, 0.0) if abs(z[2]) > 1 - 1e-12 else _norm(_cross((0.0, 0.0, 1.0), z))
+    if abs(z[2]) > 1 - 1e-12:
+        x = _norm((1.0 - z[0] * z[0], -z[0] * z[1], -z[0] * z[2]))
+    else:
+        x = _norm(_cross((0.0, 0.0, 1.0), z))
     return (x, _cross(z, x), z)
 
 

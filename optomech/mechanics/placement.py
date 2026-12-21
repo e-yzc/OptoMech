@@ -7,8 +7,9 @@ from __future__ import annotations
 import math
 
 from ..parts import catalog
+from .primitives import prism_footprint
 from .shapes import _TOL, TOUCH_MM, Shape, _corners, _holes, describe, penetration, upright
-from .stacks import _mount_offsets, placeholder, placeholder_holder
+from .stacks import _clamp_shapes, _mount_offsets, clamp_extent, placeholder, placeholder_holder
 
 
 def _post_axis(el) -> tuple[float, float]:
@@ -17,6 +18,12 @@ def _post_axis(el) -> tuple[float, float]:
     flat = math.hypot(el.axis[0], el.axis[1])
     hx, hy = (el.axis[0] / flat, el.axis[1] / flat) if flat > 1e-9 else (1.0, 0.0)
     mount = placeholder_holder(el) if placeholder(el) else catalog.load_part(mount_pn)["mechanical"]
+    if mount.get("style") == "clamp":
+        across, up = clamp_extent(el, mount_pn, mount, f"element '{el.name}' mount")
+        bottom = el.position[2] - up / 2 - mount["base_height"]
+        return _clamp_shapes(el, mount_pn, mount, across, up, bottom)[1]
+    if el.type == "prism" and mount.get("style") == "platform":
+        return prism_footprint(el)[0]
     _, post_off = _mount_offsets(el, mount)
     return el.position[0] + hx * post_off, el.position[1] + hy * post_off
 

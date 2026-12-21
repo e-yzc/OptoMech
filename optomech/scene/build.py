@@ -10,7 +10,9 @@ from pathlib import Path
 import numpy as np
 import yaml
 
+from ..geometry import Frame
 from ..parts import catalog, materials
+from .aiming import PupilAim, aim_path
 from .elements import _build_element
 from .model import C_MM_MHZ, Element, Scene, Source
 from .polarization import _source_polarization
@@ -30,7 +32,7 @@ MAX_RELATIVE_LINEWIDTH = 0.05
 
 # Per type: the keys that size the beam (required first), and the default ray count.
 _SOURCE_TYPES = {"collimated": (("diameter",), ("diffraction",), 200), "point": (("half_angle_deg",), (), 200),
-                 "gaussian": (("waist_diameter",), ("waist_position",), 1000), "rays": (("launch",), (), 0)}
+                 "gaussian": (("waist_diameter",), ("waist_position",), 1000), "rays": (("launch",), ("aim",), 0)}
 # A scene's own material (_scene_materials): its index is sampled at this many wavelengths evenly over its range_nm,
 # both ends included, and must be finite and at least MATERIAL_INDEX_MIN at each. The tracer takes every medium for a
 # transparent dielectric (no absorption, no plasma): at least the vacuum's 1. The built-in materials all hold this
@@ -89,12 +91,19 @@ def _build_source(spec: dict) -> Source:
         raise SceneError(f"{who}: 'type' must be one of {sorted(_SOURCE_TYPES)}, got {kind!r}")
     required, optional, default_rays = _SOURCE_TYPES[kind]
     _check_keys(spec, _SOURCE_KEYS | set(required) | set(optional), {"position", "wavelength_nm", *required}, who)
-    given = None
+    given, aim = None, None
     if kind == "rays":
         if "rays" in spec:
             raise SceneError(f"{who}: a 'rays' source launches the rays it lists in 'launch', so it takes no 'rays' "
                              "count; drop 'rays'")
-        given = _given_rays(spec.get("launch"), who)
+        xy: list[tuple[float, float]] | None = [] if "aim" in spec else None
+        given = _given_rays(spec.get("launch"), who, xy)
+        if xy is not None:
+            block = spec["aim"]
+            if not isinstance(block, dict):
+                raise SceneError(f"{who}: 'aim' needs a mapping with 'target' and optional 'via'")
+            _check_keys(block, {"target", "via"}, {"target"}, f"{who}: 'aim'")
+            aim = PupilAim(block["target"], xy, block.get("via", ()))
         rays = len(given)
     else:
         rays = spec.get("rays", default_rays)
@@ -143,11 +152,14 @@ def _build_source(spec: dict) -> Source:
         line_shape=line_shape,
         medium=_medium(spec, who, kind == "gaussian" or diffraction),
         given=given,
-        **sizes,
+        aim=aim,
+        diameter=sizes.get("diameter", 0.0),
+        half_angle_deg=sizes.get("half_angle_deg", 0.0),
+        waist_diameter=sizes.get("waist_diameter", 0.0),
     )
 
 
-def _given_rays(launch, who: str) -> tuple[tuple[float, ...], ...]:
+def _given_rays(launch, who: str, xy: list[tuple[float, float]] | None = None) -> tuple[tuple[float, ...], ...]:
     """A `rays` source's `launch`: a list of {offset: [x, y, z] (mm, default the source's position), direction:
     [x, y, z], power: share (default 1)}, in the source's frame (z its axis). Each as (offset, unit direction, power
     share), the shares summing to 1."""
@@ -162,9 +174,17 @@ def _given_rays(launch, who: str) -> tuple[tuple[float, ...], ...]:
         where = f"{who}: ray {i + 1} of 'launch'"
         if not isinstance(r, dict):
             raise SceneError(f"{where}: {form}; got {r!r}")
-        _check_keys(r, {"offset", "direction", "power"}, {"direction"}, where)
+        key = "direction" if xy is None else "target_xy"
+        _check_keys(r, {"offset", key, "power"}, {key}, where)
         off = _vec(r, "offset", where) if "offset" in r else (0.0, 0.0, 0.0)
-        d = _vec(r, "direction", where)
+        if xy is None:
+            d = _vec(r, "direction", where)
+        else:
+            point = r["target_xy"]
+            if not (isinstance(point, (list, tuple)) and len(point) == 2 and all(_is_number(v) for v in point)):
+                raise SceneError(f"{where}: 'target_xy' must be two finite local coordinates in mm")
+            xy.append((float(point[0]), float(point[1])))
+            d = (0.0, 0.0, 1.0)  # replaced at launch using the current scene
         norm = math.sqrt(sum(c * c for c in d))
         if not norm > 0:
             raise SceneError(f"{where}: 'direction' must not be zero")
@@ -260,14 +280,41 @@ def check_rays(scene: Scene, allow_large: bool = False) -> None:
 def _build_obstacle(spec, i: int) -> dict:
     who = f"obstacle {i + 1}"
     if not isinstance(spec, dict):
-        raise SceneError(f"{who}: must be a mapping {{name, center: [x, y, z], size: [x, y, z], yaw_deg}}, got {spec!r}")
+        raise SceneError(f"{who}: must be a box or convex solid mapping, got {spec!r}")
     who = f"obstacle '{spec.get('name', i + 1)}'"
-    _check_keys(spec, {"name", "center", "size", "yaw_deg"}, {"name", "center", "size"}, who)
+    if "vertices" in spec or "faces" in spec:
+        from ..mechanics import convex_blocker
+
+        keys = {"name", "vertices", "faces"}
+        _check_keys(spec, keys, keys, who)
+        vertices = spec["vertices"]
+        if not isinstance(vertices, (list, tuple)):
+            raise SceneError(f"{who}: 'vertices' must be a list of world XYZ points")
+        points = [_vec({"vertex": v}, "vertex", who) for v in vertices]
+        try:
+            shape = convex_blocker(spec["name"], points, spec["faces"])
+        except ValueError as exc:
+            raise SceneError(str(exc)) from exc
+        return {"name": shape.owner, "convex": shape}
+    _check_keys(spec, {"name", "center", "size", "yaw_deg", "axes"}, {"name", "center", "size"}, who)
     size = spec["size"]
     if not (isinstance(size, (list, tuple)) and len(size) == 3 and all(_is_number(v) and v > 0 for v in size)):
         raise SceneError(f"{who}: 'size' must be three positive numbers [x, y, z] in mm, got {size!r}")
-    return {"name": str(spec["name"]), "center": _vec(spec, "center", who), "size": tuple(float(v) for v in size),
-            "yaw_deg": _number(spec, "yaw_deg", who, 0.0)}
+    center = _vec(spec, "center", who)
+    out = {"name": str(spec["name"]), "center": center, "size": tuple(float(v) for v in size),
+           "yaw_deg": _number(spec, "yaw_deg", who, 0.0)}
+    if "axes" in spec:
+        if "yaw_deg" in spec:
+            raise SceneError(f"{who}: give either 'yaw_deg' or 'axes', not both")
+        axes = spec["axes"]
+        if not isinstance(axes, (tuple, list)) or len(axes) != 3:
+            raise SceneError(f"{who}: 'axes' must give the three local axes as rows")
+        x, y, z = (_vec({"axis": row}, "axis", who) for row in axes)
+        try:
+            out["axes"] = Frame(center, (x, y, z)).axes
+        except (ValueError, TypeError) as exc:
+            raise SceneError(f"{who}: {exc}") from exc
+    return out
 
 
 def _check_dispersion_ranges(sources: list[Source], elements: list[Element]) -> None:
@@ -445,6 +492,8 @@ def _coupling_model(spec) -> str:
 
 
 def scene_from_dict(data: dict) -> Scene:
+    from ..mechanics.stacks import MOUNT_KEYS
+
     if not isinstance(data, dict):
         raise SceneError("scene file must be a mapping with 'sources' and 'elements'")
     _check_keys(data, {"name", "sources", "elements", "table", "mount_defaults", "optimize", "obstacles", "fresnel", "cages",
@@ -457,14 +506,30 @@ def scene_from_dict(data: dict) -> Scene:
         own = _scene_materials(data["materials"])
         data = {**data, "sources": _renamed(data["sources"], own), "elements": _renamed(data["elements"], own)}
     if not isinstance(data.get("obstacles") or [], list):
-        raise SceneError("scene: 'obstacles' must be a list of {name, center: [x, y, z], size: [x, y, z], yaw_deg}")
+        raise SceneError("scene: 'obstacles' must be a list of box or convex solid mappings")
     obstacles = [_build_obstacle(o, i) for i, o in enumerate(data.get("obstacles") or [])]
-    sources = [_build_source(s) for s in data["sources"] or []]
+    sources: list[Source] = []
+    for spec in data["sources"] or []:
+        if isinstance(spec, dict) and "bundle" in spec:
+            from ..rays.bundle import expand_sources
+
+            sources.extend(expand_sources(spec))
+        else:
+            sources.append(_build_source(spec))
     elements = [_build_element(e) for e in data["elements"] or []]
     defaults = _part_numbers(data.get("mount_defaults") or {}, "mount_defaults")
     for spec, el in zip(data["elements"] or [], elements):
+        if "mount_locks" in spec:
+            locks = spec["mount_locks"]
+            if "mount" not in spec:
+                raise SceneError(f"element '{el.name}': 'mount_locks' requires a resolved 'mount'.")
+            if (not isinstance(locks, list) or any(not isinstance(role, str) or role not in MOUNT_KEYS for role in locks)
+                    or len(locks) != len(set(locks))):
+                raise SceneError(f"element '{el.name}': 'mount_locks' must list distinct hardware roles.")
+            el.mount_locks = tuple(locks)
         if "mount" in spec:
-            el.mount = {**defaults, **_part_numbers(spec["mount"], f"element '{el.name}': 'mount'")}
+            parts = _part_numbers(spec["mount"], f"element '{el.name}': 'mount'")
+            el.mount = {**defaults, **parts} if el.mount_locks is None else parts
     if not sources:
         raise SceneError("scene has no sources")
     names = [s.name for s in sources] + [e.name for e in elements] + [o["name"] for o in obstacles]
@@ -491,6 +556,9 @@ def scene_from_dict(data: dict) -> Scene:
                   obstacles=obstacles, ghost_order=_ghost_order(data.get("fresnel")),
                   min_child_power=_min_child_power(data.get("children")),
                   coupling_model=_coupling_model(data.get("coupling")))
+    for source in sources:
+        if source.aim is not None:
+            aim_path(scene, source)
     if data.get("optimize") is not None:
         scene.optimize = _build_optimize(data["optimize"], data, sources, elements)
     from .. import mechanics

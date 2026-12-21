@@ -35,7 +35,7 @@ import operator
 
 import numpy as np
 
-from ..mechanics import frame
+from ..mechanics import ConvexShape, frame
 from ..parts.materials import refractive_index
 
 
@@ -52,6 +52,8 @@ def split_phase(deg: float) -> tuple[float, float]:
 def _near_extent(s) -> float:
     """Distance from the axis within which a ray can hit the surface or count as passing near it (clipped)."""
     ap = s.aperture
+    if s.stop_size is not None:
+        return 2 * math.hypot(*s.stop_size)
     if ap is None:
         return 2 * max(s.aperture_radius, s.stop_radius) / s.aperture_cos
     if ap.shape == "polygon":
@@ -126,9 +128,9 @@ def pack_geometry(surfaces, bodies):
             sf[:, R0:R0 + 9] = np.array([s.frame for s in surfaces], dtype=float).transpose(0, 2, 1).reshape(S, 9)
         posed = sf.view(_Posed)
         posed.nominal = nominal
-        return posed, si.copy(), sa.copy(), sp.copy(), _pack_bodies(bodies), ss.copy()
+        return posed, si.copy(), sa.copy(), sp.copy(), _pack_bodies(bodies, surfaces), ss.copy()
     sf, si, sa, sp, ss = _pack_surfaces(surfaces)
-    return sf, si, sa, sp, _pack_bodies(bodies), ss
+    return sf, si, sa, sp, _pack_bodies(bodies, surfaces), ss
 
 
 class _Posed(np.ndarray):
@@ -187,6 +189,8 @@ def _pack_surfaces(surfaces):
         if s.curvature_y is not None:  # a toroid (kernels._toroid_terms): its profile swept on a circle
             si[k, I_TOR], sf[k, CY] = 1, s.curvature_y
         sf[k, APRAD], sf[k, STOPRAD] = s.aperture_radius, s.stop_radius
+        if s.stop_size is not None:
+            sf[k, STOP_X], sf[k, STOP_Y] = s.stop_size
         sf[k, AP_COS] = s.aperture_cos
         if s.edge_span is not None:
             sf[k, EDGE_X], sf[k, EDGE_Y] = s.edge_slope
@@ -259,9 +263,10 @@ def _pack_surfaces(surfaces):
     return sf, si, sa, sp, ss
 
 
-def _pack_bodies(bodies) -> np.ndarray:
+def _pack_bodies(bodies, surfaces) -> np.ndarray:
     """pack_geometry's body floats."""
-    bf = np.zeros((len(bodies), NB))
+    max_planes = max((len(b.planes) for b in bodies if isinstance(b, ConvexShape)), default=0)
+    bf = np.zeros((len(bodies), NB + (1 + 4 * max_planes if max_planes else 0)))
     for j, b in enumerate(bodies):
         bf[j, B_C:B_C + 3] = b.center
         axes = frame(b)
@@ -272,6 +277,18 @@ def _pack_bodies(bodies) -> np.ndarray:
         bf[j, B_BOREZ] = sum((b.anchor[i] - b.center[i]) * axes[2][i] for i in range(3))
         bf[j, B_BOREEND] = np.nan if b.bore_end is None else b.bore_end
         bf[j, B_BR2] = _bound_r2(math.sqrt(sum((h / 2) ** 2 for h in b.size)))
+        if isinstance(b, ConvexShape):
+            count = len(b.planes)
+            bf[j, NB] = count
+            bf[j, NB + 1:NB + 1 + 4 * count] = np.ravel(b.planes)
+        front = getattr(b, "front_surface", None)
+        if front is not None:
+            matches = [k for k, s in enumerate(surfaces) if s.name == front]
+            if len(matches) != 1:
+                from ..scene import SceneError
+
+                raise SceneError(f"blocker '{b.owner}': front surface '{front}' must exist and be unique")
+            bf[j, B_FRONT] = matches[0] + 1
     return bf
 
 
@@ -545,6 +562,7 @@ from .kernels import (  # noqa: E402
     B_BOREZ,
     B_BR2,
     B_C,
+    B_FRONT,
     B_H,
     B_ROUND,
     BARE,
@@ -611,6 +629,8 @@ from .kernels import (  # noqa: E402
     SP_S,
     SPEC,
     SPEC_P,
+    STOP_X,
+    STOP_Y,
     STOPRAD,
     TRANS,
     WY,

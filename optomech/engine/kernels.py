@@ -80,7 +80,8 @@ CY = 58
 # The tilted back of a plate intersects its cylindrical barrel in an ellipse. AP_COS projects
 # local x onto the round aperture. EDGE_X,Y are the axial rim slopes in the front frame.
 AP_COS, EDGE_X, EDGE_Y = 59, 60, 61
-NF = 62
+STOP_X, STOP_Y = 62, 63  # physical half lengths of a rectangular mirror, independently of its coating aperture
+NF = 64
 # Surface int columns. A phase surface's polynomial phase is in the asphere array (it has no asphere terms of its
 # own): I_NPHASE is its degree + 1 (0: none), its coefficients in the order of _phase. I_NORD: its traced orders.
 # I_NSPEC + j: the samples of that spectrum (pack_spectra; 0: the fraction is the index table's, the same at every
@@ -100,9 +101,10 @@ I_TOR = 14
 NI = 15
 # Body float columns: centre (3), the local axes in world coordinates (9, component j of axis i at B_AX + 3 i + j),
 # half sizes (3), round, bore radius, bore offset along local z from the centre, bore end (nan: open), bounding radius
-# squared.
-B_C, B_AX, B_H, B_ROUND, B_BORE, B_BOREZ, B_BOREEND, B_BR2 = 0, 3, 12, 15, 16, 17, 18, 19
-NB = 20
+# squared, coincident front optical surface index + 1 (0: none). If a scene has convex blockers, rows also have a
+# plane count at NB (0 for ordinary bodies), then that many (unit world normal, offset from body centre) rows of four.
+B_C, B_AX, B_H, B_ROUND, B_BORE, B_BOREZ, B_BOREEND, B_BR2, B_FRONT = 0, 3, 12, 15, 16, 17, 18, 19, 20
+NB = 21
 # The spatial index of a scene (packing.pack_index; _nearest_indexed): a bounding volume hierarchy whose nodes are
 # boxes along the world axes, in depth-first order. Node floats: the box's low corner (X_LO, 3) and high corner (X_HI,
 # 3). Node ints: X_FIRST and X_COUNT, the node's run in the object list (X_COUNT 0: an inner node, whose first child is
@@ -673,7 +675,11 @@ def _surface(k, px, py, pz, dx, dy, dz, eps, sf, si, sa, sp):
         finite = math.isfinite(t) and disc >= F(0) and t > eps
         ts = t if finite else F(0)
         hx, hy, hz = lx + ts * ux, ly + ts * uy, lz + ts * uz
-        if si[k, I_SHAPE] < 0:
+        if sf[k, STOP_X] != F(0):
+            wx, wy = sf[k, STOP_X], sf[k, STOP_Y]
+            inside = abs(hx) <= wx and abs(hy) <= wy
+            near = abs(hx) <= F(2) * wx and abs(hy) <= F(2) * wy
+        elif si[k, I_SHAPE] < 0:
             projected = hx * sf[k, AP_COS]
             rr = projected * projected + hy * hy
             inside, near = rr <= a2, rr <= F(4) * a2
@@ -781,9 +787,32 @@ def _body_local(j, vx, vy, vz, bf):
 
 
 @nb.njit(cache=True)
+def _convex_span(px, py, pz, dx, dy, dz, row, first, count):
+    """The interval inside every half space n · (p + t d) <= offset, with p relative to the body centre."""
+    enter, leave = -_INF, _INF
+    for i in range(first, first + 4 * count, 4):
+        nx, ny, nz, offset = row[i], row[i + 1], row[i + 2], row[i + 3]
+        slope = nx * dx + ny * dy + nz * dz
+        slack = offset - (nx * px + ny * py + nz * pz)
+        if slope > F(0):
+            leave = _min(leave, slack / slope)
+        elif slope < F(0):
+            enter = _max(enter, slack / slope)
+        elif slack < F(0):
+            return _INF, -_INF
+        if leave < enter:
+            return _INF, -_INF
+    return enter, leave
+
+
+@nb.njit(cache=True)
 def _block(j, px, py, pz, dx, dy, dz, eps, bf):
     """Distance at which a hardware body stops the ray, inf where it does not."""
     rx, ry, rz = px - bf[j, B_C], py - bf[j, B_C + 1], pz - bf[j, B_C + 2]
+    if bf.shape[1] > NB and bf[j, NB] > F(0):
+        enter, leave = _convex_span(rx, ry, rz, dx, dy, dz, bf[j], NB + 1, int(bf[j, NB]))
+        start = _max(enter, F(0))
+        return _max(start, eps) if leave > start and leave > eps else _INF
     x, y, z = _body_local(j, rx, ry, rz, bf)
     ux, uy, uz = _body_local(j, dx, dy, dz, bf)
     lo_z, hi_z = _span(z, uz, bf[j, B_H + 2])
@@ -836,6 +865,15 @@ def _try(k, bt, bk, px, py, pz, dx, dy, dz, eps, cull, sf, si, sa, sp, bf, clip,
         if cull and not _touches(bf[j, B_C], bf[j, B_C + 1], bf[j, B_C + 2], bf[j, B_BR2], px, py, pz, dx, dy, dz, bt + eps):
             return bt, bk
         th = _block(j, px, py, pz, dx, dy, dz, eps, bf)
+        front = int(bf[j, B_FRONT]) - 1
+        if front >= 0 and th < _INF:
+            _, _, dz_local = _local(front, dx, dy, dz, sf)
+            if dz_local < F(0):
+                tf, _ = _surface(front, px, py, pz, dx, dy, dz, eps, sf, si, sa, sp)
+                # The shared face reflects or stops the ray. Roundoff in the box-centre transform
+                # can give the box side of the same boundary a slightly smaller intersection distance.
+                if abs(tf - th) <= eps:
+                    th = _INF
     if hits is not None and hits.size:
         hits[k] = th
     if th < bt or (th == bt and th < _INF and k < bk):
@@ -1628,7 +1666,12 @@ def _interact_ray(k, t, px, py, pz, dx, dy, dz, n_med, power, opl, wi, path, gho
     o = opl + n_med * t
     p = (path * multiplier + k + 1) % modulus
     kind = si[k, I_KIND]
-    if sf[k, STOPRAD] != F(0):
+    if sf[k, STOP_X] != F(0):
+        lx, ly, _ = _local_point(k, hx, hy, hz, sf)
+        if abs(lx) > sf[k, AP0] or abs(ly) > sf[k, AP1]:
+            return (RING, hx, hy, hz, dx, dy, dz, n_med, power, o, p,
+                    z, z, z, z, 0, z, z, z, z, z, False, False, 0) + ein + z6
+    elif sf[k, STOPRAD] != F(0):
         lx, ly, _ = _local_point(k, hx, hy, hz, sf)
         lx *= sf[k, AP_COS]
         if math.sqrt(lx * lx + ly * ly) > sf[k, APRAD]:
@@ -1843,7 +1886,8 @@ def _interact_ray(k, t, px, py, pz, dx, dy, dz, n_med, power, opl, wi, path, gho
 PHYSICS = ("_max", "_min", "_local", "_local_point", "_world", "_touches", "_inside", "_asphere_terms", "_toroid_terms",
            "_asphere_f", "_sag_reach",
            "_asphere_span", "_profile_range", "_asphere_slope", "_asphere_bisect", "_asphere_fine", "_asphere_bracket",
-           "_asphere_on", "_aperture_chord", "_asphere_first", "_asphere_after", "_toroid_root", "_asphere_root", "_surface", "_disc_span", "_span", "_edge", "_body_local", "_block",
+           "_asphere_on", "_aperture_chord", "_asphere_first", "_asphere_after", "_toroid_root", "_asphere_root", "_surface",
+           "_disc_span", "_span", "_edge", "_body_local", "_convex_span", "_block",
            "_try", "_nearest_ray", "_slab", "_nearest_indexed", "_normal_world", "_sign", "_reflectance", "_spectral", "_phase",
            "_e_dot", "_e_out", "_s_axis", "_fresnel", "_tir", "_pol_refract", "_pol_tir", "_pol_reflect", "_pol_turn",
            "_eff_col", "_order_path", "_blaze", "_blaze_scale", "_bragg", "_sp", "_efficiency", "_diffract", "_pol_order",
