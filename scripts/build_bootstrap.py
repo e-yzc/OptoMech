@@ -169,7 +169,8 @@ def preview(port):
             base = f"http://127.0.0.1:{server.server_port}"
             package = build(site, base, preview_key())
             index = site / "download/index.html"
-            page = index.read_text(encoding="utf-8").replace(BASE, base)
+            index.parent.mkdir(exist_ok=True)
+            page = (ROOT / "docs/site/download.html").read_text(encoding="utf-8").replace(BASE, base)
             lines = [line for line in page.splitlines() if base not in line or package.name in line]
             index.write_text("\n".join(lines).replace("Download OptoMech", "Download OptoMech · Local preview"),
                              encoding="utf-8")

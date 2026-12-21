@@ -146,8 +146,6 @@ stroke="currentColor" stroke-width="1.5"><path d="M8 1v9m-4-4 4 4 4-4M2 10v4h12v
 
 
 def build(directory):
-    (directory / "download").mkdir(exist_ok=True)
-    copyfile(CONTENT / "download.html", directory / "download/index.html")
     copyfile(CONTENT / "style.css", directory / "style.css")
     copyfile(CONTENT / "optic.svg", directory / "optic.svg")
     # Only the portable skill and its example belong in the download.
