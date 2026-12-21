@@ -180,6 +180,7 @@ def _reopen_workspace(args, folder: Path) -> bool:
 
 
 def _cmd_view(args) -> None:
+    from .view.reload import source_checkout
     from .view.server import serve
 
     if args.workspace and (args.scene or args.session):
@@ -202,7 +203,8 @@ def _cmd_view(args) -> None:
         _load_scene(args.scene, args.rays, args.allow_large)  # fail early with a clear message if the file is broken
     try:
         serve(args.scene, port=args.port, rays=args.rays, device=args.device, session=args.session,
-              allow_large=args.allow_large, workspace=folder, open_browser=folder is not None and not args.no_browser)
+              allow_large=args.allow_large, workspace=folder, open_browser=folder is not None and not args.no_browser,
+              watch=args.standalone and source_checkout())
     except OSError as exc:
         if exc.errno == errno.EADDRINUSE:
             raise SceneError(f"Port {args.port} is in use. Use --port 0 to select a free port.") from None
@@ -479,6 +481,7 @@ def main(argv: list[str] | None = None) -> int:
     g.add_argument("--write", action="store_true", help="replace the records by the generator's output")
 
     args = parser.parse_args(argv)
+    args.standalone = argv is None
     try:
         out = args.func(args)
     except (SceneError, catalog.CatalogError, RuntimeError) as e:

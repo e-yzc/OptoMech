@@ -1,0 +1,76 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Download OptoMech</title>
+<link rel="icon" href="../optic.svg">
+<link rel="stylesheet" href="../style.css">
+<style>
+  main {max-width:43rem;margin:auto;padding:clamp(1.25rem,6vh,5rem) 1.25rem}
+  .brand {float:none;margin:0 0 2rem}
+  #choices {display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,16rem),1fr));gap:.8rem}
+  #choices a {padding:.85rem 1rem;border:1px solid var(--rule);border-radius:.45rem;text-decoration:none;
+    font-weight:600;display:flex;align-items:center;justify-content:space-between;gap:.5rem}
+  #choices a::after {content:'↓';font-size:1.4rem}
+  #choices a:hover {border-color:var(--blue);background:var(--wash)}
+  #choices a.selected {background:var(--blue);color:white}
+  #status {margin:1.25rem 0}
+  footer {border-top:1px solid var(--rule);padding-top:1rem;margin-top:2rem;color:var(--muted);font-size:.9rem}
+</style>
+</head>
+<body>
+<main>
+<a class="brand" href="../"><img src="../optic.svg" width="37" height="37" alt="">OptoMech</a>
+<article>
+<h1>Download OptoMech</h1>
+<p id="status" role="status">Choose the launcher for your computer.</p>
+<div id="choices">
+<a id="macos-arm64" href="https://github.com/e-yzc/OptoMech/releases/download/viewer/OptoMech-macos-arm64.zip">macOS · Apple silicon</a>
+<a id="macos-amd64" href="https://github.com/e-yzc/OptoMech/releases/download/viewer/OptoMech-macos-amd64.zip">macOS · Intel</a>
+<a id="windows-amd64" href="https://github.com/e-yzc/OptoMech/releases/download/viewer/OptoMech-windows-amd64.exe">Windows · x64</a>
+<a id="linux-amd64" href="https://github.com/e-yzc/OptoMech/releases/download/viewer/OptoMech-linux-amd64.tar.gz">Linux · x86-64</a>
+</div>
+<h2>First launch</h2>
+<p>Extract the archive on macOS or Linux, then open <strong>OptoMech</strong>. On Windows, open the downloaded <strong>.exe</strong> file.</p>
+<p>Stay online while the launcher downloads the ray tracer and CAD tools. Your workspace opens in your browser. Keep the launcher to start OptoMech offline next time.</p>
+<p>Updates download in the background. When <strong>Update ready</strong> appears, save your designs, quit OptoMech and reopen the same launcher.</p>
+<footer>Unsure which Mac you have? In the Apple menu, open <strong>About This Mac</strong>. An Apple M-series chip uses the Apple silicon download.<br>
+<a href="../">Read the tutorials</a> · <a href="https://github.com/e-yzc/OptoMech">Build from source</a></footer>
+</article>
+</main>
+<script>
+async function platform(browser) {
+  const {userAgentData: hints, userAgent: ua, maxTouchPoints} = browser;
+  if (hints?.mobile || /Android|Mobile|CrOS|iPhone|iPad/i.test(ua)) return;
+  const os = hints?.platform || browser.platform;
+  const mac = /^Mac/i.test(os);
+  if (mac && maxTouchPoints > 1) return; // iPad in desktop mode
+  const system = mac ? 'macos' : /^Win/.test(os) ? 'windows' : /^Linux/.test(os) ? 'linux' : null;
+  if (!system) return;
+  let cpu;
+  try { cpu = await hints?.getHighEntropyValues(['architecture','bitness']); }
+  catch { /* Browser privacy settings may withhold the CPU type. */ }
+  if (cpu?.architecture) {
+    if (cpu.bitness !== '64') return;
+    if (cpu.architecture === 'x86') return system + '-amd64';
+    if (mac && cpu.architecture === 'arm') return 'macos-arm64';
+    return;
+  }
+  // A Mac user agent may report Intel on Apple silicon. Leave the choice to the user.
+  if (mac) return;
+  if (/\b(x86_64|amd64|Win64|WOW64)\b/i.test(ua) && !/arm|aarch64/i.test(ua)) return system + '-amd64';
+}
+let chosen = false;
+document.getElementById('choices').addEventListener('click', () => { chosen = true; });
+platform(navigator).then(id => {
+  const link = document.getElementById(id);
+  if (!link || chosen) return;
+  link.classList.add('selected');
+  document.getElementById('status').textContent =
+    'Starting your download for ' + link.textContent + '. If it doesn’t start, use the highlighted link.';
+  link.click();
+});
+</script>
+</body>
+</html>

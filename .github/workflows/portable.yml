@@ -1,0 +1,72 @@
+name: Native viewer launchers
+on:
+  workflow_dispatch:
+    inputs:
+      publish:
+        description: Publish tested assets to the public viewer release
+        type: boolean
+        default: false
+
+permissions:
+  contents: read
+
+concurrency:
+  group: native-viewer-${{ inputs.publish && 'release' || github.run_id }}
+  cancel-in-progress: false
+
+jobs:
+  package:
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [macos-15, macos-15-intel, windows-latest, ubuntu-22.04]
+    runs-on: ${{ matrix.os }}
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-go@v6
+        with:
+          go-version: '1.26.x'
+          cache: false
+      - uses: astral-sh/setup-uv@v10.4.2
+        with:
+          version: "0.11.1"
+      - run: go test ./...
+        working-directory: launcher
+      - run: uv run --locked --with pyinstaller==6.22.3 scripts/build_portable.py
+      - run: uv run --locked scripts/build_bootstrap.py --test
+      - if: "!inputs.publish || github.ref != 'refs/heads/main'"
+        run: uv run --locked scripts/build_bootstrap.py
+      - if: inputs.publish && github.ref == 'refs/heads/main'
+        env:
+          OPTOMECH_UPDATE_KEY: ${{ secrets.OPTOMECH_UPDATE_KEY }}
+        run: uv run --locked scripts/build_bootstrap.py --release
+      - uses: actions/upload-artifact@v6
+        with:
+          name: OptoMech-${{ runner.os }}-${{ runner.arch }}
+          path: dist/release/
+          if-no-files-found: error
+          compression-level: 0
+
+  publish:
+    if: inputs.publish && github.ref == 'refs/heads/main'
+    needs: package
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/download-artifact@v8
+        with:
+          pattern: OptoMech-*
+          merge-multiple: true
+          path: release
+      - name: Upload runtimes before replacing their launchers
+        working-directory: release
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+        run: |
+          set -eu
+          gh release view viewer || gh release create viewer --target "$GITHUB_SHA" --title "OptoMech native viewer" --notes "Open the launcher for your platform. The first launch downloads the native engine and CAD runtime." --latest=false
+          gh release upload viewer runtime-*.bin --clobber
+          gh release upload viewer OptoMech-* --clobber
+          gh release upload viewer update-*.json --clobber

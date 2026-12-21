@@ -27,6 +27,8 @@ again since: the page then loads the scene again. Nothing is answered from a new
 from __future__ import annotations
 
 import json
+import os
+import socket
 import sys
 import threading
 import webbrowser
@@ -38,7 +40,7 @@ from urllib.parse import parse_qs, unquote, urlparse
 from ..parts import catalog
 from ..scene import SceneError
 from . import notes
-from .assets import THREE_MODULES
+from .assets import THREE_MODULES, interface_files, revision
 from .documents import StaleVersion, _SceneDoc, _SessionDoc
 from .editing import HARDWARE, catalog_items
 
@@ -161,20 +163,9 @@ def _local_origins(port: int) -> set[str]:
     return {f"{h}:{port}" for h in ("localhost", "127.0.0.1", "[::1]")}
 
 
-def serve(scene_path: str | None, port: int = 8765, rays: int | None = None, device: str = "auto", on_ready=None,
-          session: str | None = None, allow_large: bool = False, on_port=None, workspace: Path | None = None,
-          open_browser: bool = False) -> None:
-    """Display a scene file or, with `session` (a folder written by optomech.view.recording), a recorded session.
-    allow_large: trace a scene or replay step even where its rays would take more memory than check_rays allows.
-    on_port: called with the port the server listens on (port 0 asks the system for a free one), then on_ready()."""
-    if sum(x is not None for x in (workspace, scene_path, session)) != 1:
-        raise SceneError("Supply exactly one workspace, scene or session")
-    library = Workspace(workspace, rays, device, allow_large) if workspace is not None else None
-    single: _SessionDoc | _SceneDoc | None = None
-    if session is not None:
-        single = _SessionDoc(Path(session), rays, device, allow_large)
-    elif scene_path is not None:
-        single = _SceneDoc(Path(scene_path), rays, device, allow_large)
+def _handler(library: Workspace | None, single: _SceneDoc | _SessionDoc | None,
+             device: str, rays: int | None, allow_large: bool):
+    """Share workspace routing between the local server and the browser worker."""
     meshes: dict[str, bytes] = {}
     mesh_lock = threading.Lock()
 
@@ -190,6 +181,8 @@ def serve(scene_path: str | None, port: int = 8765, rays: int | None = None, dev
             return meshes[part_number]
 
     class Handler(BaseHTTPRequestHandler):
+        timeout = 10  # bound idle browser connections while draining requests
+
         def log_message(self, *args):
             pass
 
@@ -198,6 +191,8 @@ def serve(scene_path: str | None, port: int = 8765, rays: int | None = None, dev
             self.send_header("Content-Type", content_type)
             self.send_header("Content-Length", str(len(body)))
             self.send_header("Cache-Control", "no-store")
+            if urlparse(self.path).path.endswith("/api/scene"):
+                self.send_header("X-OptoMech-UI", revision())
             self.send_header("X-Frame-Options", "SAMEORIGIN")
             self.end_headers()
             self.wfile.write(body)
@@ -241,13 +236,20 @@ def serve(scene_path: str | None, port: int = 8765, rays: int | None = None, dev
             try:
                 if library is not None:
                     if url.path == "/":
-                        self._send(_PAGE.with_name("home.html").read_bytes(), "text/html; charset=utf-8")
+                        home = _PAGE.with_name("home.html").read_bytes()
+                        if getattr(sys, "frozen", False):
+                            home = home.replace(b'id="quit" hidden', b'id="quit"')
+                        self._send(home, "text/html; charset=utf-8")
                         return
                     if url.path == "/api/workspace":
                         self._json({"optomech": str(library.root), "device": device, "rays": rays, "allow_large": allow_large})
                         return
                     if url.path == "/api/designs":
                         self._json(library.listing())
+                        return
+                    if url.path == "/api/update" and getattr(sys, "frozen", False):
+                        notice = os.getenv("OPTOMECH_UPDATE_NOTICE")
+                        self._json({"ready": bool(notice and Path(notice).is_file())})
                         return
                 doc, route = self._route(url.path)
                 if route == "/":
@@ -276,11 +278,9 @@ def serve(scene_path: str | None, port: int = 8765, rays: int | None = None, dev
                         except (ImportError, RuntimeError, ValueError, catalog.CatalogError) as exc:
                             raise SceneError(f"Model unavailable: {exc}") from None
                     self._json(model)
-                elif route in ("/picker.js", "/interaction.js", "/profile.js", "/analysis.js", "/floating.js",
-                               "/live.js", "/docks.js", "/labels.js", "/arrange.js", "/mounts.js"):
-                    self._send(_PAGE.with_name(route[1:]).read_bytes(), "text/javascript; charset=utf-8")
-                elif route == "/mounts.css":
-                    self._send(_PAGE.with_name("mounts.css").read_bytes(), "text/css; charset=utf-8")
+                elif route.endswith((".js", ".css")) and (asset := interface_files().get(route)):
+                    mime = "text/css" if asset.suffix == ".css" else "text/javascript"
+                    self._send(asset.read_bytes(), mime + "; charset=utf-8")
                 elif route == "/api/mesh":
                     self._send(part_mesh(arg("part") or ""), "application/json")
                 elif route == "/api/ray":
@@ -319,6 +319,10 @@ def serve(scene_path: str | None, port: int = 8765, rays: int | None = None, dev
                 version = q.get("version", [None])[0] or None
                 if not isinstance(request, dict):
                     raise SceneError("Expected an object.")
+                if library is not None and url.path == "/api/quit" and getattr(sys, "frozen", False):
+                    self._json({"stopped": True})
+                    self.server.shutdown()
+                    return
                 if library is not None and url.path == "/api/designs":
                     self._json(library.create(request), 201)
                     return
@@ -392,7 +396,59 @@ def serve(scene_path: str | None, port: int = 8765, rays: int | None = None, dev
                     catalog.CatalogError, OverflowError) as e:
                 self._json({"error": str(e)}, 400)
 
-    server = ThreadingHTTPServer(("127.0.0.1", port), Handler)  # bound and listening from here on
+    return Handler
+
+
+def serve(scene_path: str | None, port: int = 8765, rays: int | None = None, device: str = "auto", on_ready=None,
+          session: str | None = None, allow_large: bool = False, on_port=None, workspace: Path | None = None,
+          open_browser: bool = False, watch: bool = False, history: dict | None = None,
+          listener: int | None = None) -> None:
+    """Display a scene file or, with `session` (a folder written by optomech.view.recording), a recorded session.
+    allow_large: trace a scene or replay step even where its rays would take more memory than check_rays allows.
+    on_port: called with the port the server listens on (port 0 asks the system for a free one), then on_ready()."""
+    if sum(x is not None for x in (workspace, scene_path, session)) != 1:
+        raise SceneError("Supply exactly one workspace, scene or session")
+    library = Workspace(workspace, rays, device, allow_large) if workspace is not None else None
+    single: _SessionDoc | _SceneDoc | None = None
+    if session is not None:
+        single = _SessionDoc(Path(session), rays, device, allow_large)
+    elif scene_path is not None:
+        single = _SceneDoc(Path(scene_path), rays, device, allow_large)
+    if history:
+        from .reload import restore
+
+        for path, saved in history.items():
+            try:
+                doc = library.document(Path(path).name) if library else single
+                if isinstance(doc, _SceneDoc) and str(doc.path) == path:
+                    restore(doc, saved)
+            except (OSError, SceneError):
+                continue  # A renamed or deleted file cannot inherit edits.
+    Handler = _handler(library, single, device, rays, allow_large)
+
+    class CodeChanged(Exception):
+        pass
+
+    if watch:
+        from .reload import Watcher
+
+        watcher = Watcher()
+
+        class ViewerServer(ThreadingHTTPServer):
+            # Wait for saves before transferring history.
+            daemon_threads = False
+
+            def service_actions(self) -> None:
+                if watcher.ready():
+                    raise CodeChanged
+
+        server: ThreadingHTTPServer = ViewerServer(("127.0.0.1", port), Handler, bind_and_activate=listener is None)
+    else:
+        server = ThreadingHTTPServer(("127.0.0.1", port), Handler)
+    if listener is not None:
+        server.socket.close()
+        server.socket = socket.socket(fileno=listener)
+        server.socket.set_inheritable(False)
     port = cast("tuple[str, int]", server.server_address)[1]  # port 0: the one the system chose
     what = library.root if library else scene_path or f"session {session}"
     address = f"http://localhost:{port}"
@@ -405,5 +461,18 @@ def serve(scene_path: str | None, port: int = 8765, rays: int | None = None, dev
         on_ready()
     try:
         server.serve_forever()
+        server.server_close()
+    except CodeChanged:
+        from .reload import replace_process
+
+        # Let new connections queue on the same socket while active requests
+        # finish and the replacement interpreter imports the updated code.
+        with server.socket.dup() as pending:
+            server.server_close()
+            documents = list(library.docs.values()) if library else [single] if isinstance(single, _SceneDoc) else []
+            pending.set_inheritable(True)
+            replace_process(dict(scene_path=scene_path, port=port, rays=rays, device=device, session=session,
+                                 allow_large=allow_large, workspace=str(library.root) if library else None,
+                                 listener=pending.fileno()), documents)
     except KeyboardInterrupt:
-        pass
+        server.server_close()

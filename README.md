@@ -32,6 +32,39 @@ All the code was written by various AI agents including Claude, ChatGPT and Gemi
 
 ## Installation
 
+### Native viewer with CAD
+
+Open the **Download OptoMech** page. It selects a launcher for your platform
+or asks you to choose if the browser hides the processor type. Extract the archive
+on macOS or Linux and open **OptoMech**. On Windows open **OptoMech.exe**.
+
+Keep the launcher. On first use it downloads and verifies the native ray tracer,
+Python runtime and CAD tools. Subsequent launches use the installed copy offline
+and check for updates in the background. When **Update ready** appears, save your
+edits, quit OptoMech and reopen the same launcher to use the new build.
+Your designs live in `~/OptoMech`. Use **Quit OptoMech** in the browser to stop
+the workspace server. The first trace may take a minute.
+
+The [release instructions](docs/native-launcher.md) include a local preview.
+The public download page and signed releases are pending.
+
+### One HTML file for all platforms
+
+Double-click **OptoMech.html** in a modern browser. The same file runs offline on
+macOS, Windows and Linux. It bundles the editor, catalog and ray tracer with a
+WebAssembly runtime. No installation or local server is needed.
+
+**Save** keeps designs in browser storage when available. Use **Export YAML** to
+keep a durable copy before moving the HTML file, switching browsers or clearing
+site data. Use **Import YAML** to reopen that copy. The browser runs the tracing
+kernels without native acceleration. Large scenes are slower, hardware uses
+approximate shapes, and solid CAD checks and PNG beam rendering require the native viewer.
+
+Developers can build the file with `uv run scripts/web/build.py`. The first build
+fetches and verifies the runtime. Share only `dist/OptoMech.html`.
+
+### Install from source
+
 The [OptoMech tutorials](https://e-yzc.github.io/OptoMech/) include downloadable scenes for
 beam clipping, mirror tilt, fibre coupling and Michelson alignment.
 
@@ -48,7 +81,8 @@ uses simplified shapes for collision checks.
 
 ### Open the design workspace
 
-On macOS, double-click `OptoMech.command` in Finder. From a terminal on any platform, run
+For development, open `Launch_OptoMech.py` with Python or double-click `OptoMech.command`
+on macOS. From a terminal in the repository, run
 
 ```bash
 uv run optomech gui

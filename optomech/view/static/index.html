@@ -542,7 +542,7 @@ import * as THREE from 'three';
 import { designKeys, installDrag } from './interaction.js';
 import { docks } from './docks.js';
 import { analysisPanel } from './analysis.js';
-import { liveMeasurements, liveRays } from './live.js';
+import { interfaceWatcher, liveMeasurements, liveRays } from './live.js';
 import { arrangement, previewPose } from './arrange.js';
 import { profiles, planeAt } from './profile.js';
 import { movableLabels } from './labels.js';
@@ -1057,8 +1057,22 @@ function drawRays(data, box) {
 }
 
 let proposal = null, returnToDiagram = false;
+// Draw the optics and rays first. Resolve the front surface of the entire proposed
+// assembly before blending blue, including where the post enters the holder.
+const proposedDepth = new THREE.MeshBasicMaterial({transparent:true, colorWrite:false, depthWrite:true});
 const proposedMaterial = new THREE.MeshStandardMaterial({color:0x72cbff, transparent:true,
-  opacity:0.54, depthWrite:false, side:THREE.DoubleSide});
+  opacity:0.62, depthWrite:false, depthFunc:THREE.EqualDepth});
+function previewSurfaces(root) {
+  const surfaces = [];
+  root.traverse(obj => { if (obj.isMesh) surfaces.push(obj); });
+  for (const surface of surfaces) {
+    const depth = new THREE.Mesh(surface.geometry, proposedDepth);
+    depth.raycast = () => {};
+    depth.renderOrder = 5;
+    surface.renderOrder = 6;
+    surface.add(depth);
+  }
+}
 function previewMounts(plan) {
   if (!plan && !proposal && !returnToDiagram) return;
   const hadProposal = !!proposal;
@@ -1127,6 +1141,7 @@ function drawHardware(data, shapes, box, body, layout) {
       mesh.position.set(...s.center);
     }
     tag(mesh, pick);
+    if (mat === proposedMaterial) previewSurfaces(mesh);
     mesh.userData.installed = !!layout;
     box?.expandByObject(mesh);
     drawnHardware.add(mesh);
@@ -1492,7 +1507,7 @@ async function saveEdit(request, base) {
 }
 for (const op of ['undo', 'redo']) $(op).onclick = () => history(op);
 addEventListener('beforeunload', e => {
-  if (drafts.size || saving || $('partDialog').open) { e.preventDefault(); e.returnValue = true; }
+  if (!reloading && (drafts.size || saving || $('partDialog').open)) { e.preventDefault(); e.returnValue = true; }
 });
 const openPicker = picker({$, h, getJSON, mounts:item => mountUI.open(item ? [item.name] : null), plane:() => planeAt(draftRays || lastData, selected), data:() => lastData, save:saveEdit, status:statusText});
 function selectedOptic() { return lastData?.elements.find(el => el.name === selected?.name); }
@@ -1862,7 +1877,7 @@ function detectorBlock(name, d, el) {
       img.onerror = async () => { btn.textContent = 'No image: ' + ((await getJSON(beamURL(name)).catch(e => ({ error: e.message }))).error || 'failed'); };
       img.src = beamURL(name);
     } });
-    out.push(h('div', { style: 'margin-top:8px' }, btn), img);
+    if (!window.browserWorkspace) out.push(h('div', { style: 'margin-top:8px' }, btn), img);
   }
   const c = h('canvas', { style: 'width:224px;height:224px;margin-top:8px;background:#0a0c10;border-radius:6px' });
   out.unshift(c);
@@ -2644,6 +2659,54 @@ function clearBench(data) {
   for (const k of ['arriving', 'stopped', 'clipped', 'escaped', 'unfinished', 'diffracted', 'ghost']) $('n-' + k).textContent = '';
   renderInspect();
 }
+// Only carry edits back to the same file version. Keep this handoff in the
+// current browser tab; nothing is written to the design or its notes.
+const reloadKey = 'optomech.reload:' + location.pathname;
+let reloading = false, pointerDown = false;
+addEventListener('pointerdown', () => pointerDown = true, true);
+for (const event of ['pointerup','pointercancel','blur']) addEventListener(event, () => pointerDown = false, true);
+function canReload() {
+  return !!lastData && !saving && !reloading && !drag && !pointerDown && !draft && !pending.length &&
+    !mountUI.isOpen() && !document.querySelector('dialog:modal,textarea:focus,input:focus,select:focus') &&
+    ![...document.querySelectorAll('textarea')].some(t => t.value && t.isConnected && !t.hidden);
+}
+function prepareReload() {
+  if (!canReload()) return false;
+  const state = {version:shownVersion,view,current:snapshotDrafts(),pendingHistory,
+    tabs:[...document.querySelectorAll('[data-tab].on')].map(el => el.dataset.tab),
+    position:camera.position.toArray(),target:controls.target.toArray(),zoom:camera.zoom,
+    profile:profile.query(),measures};
+  try {
+    sessionStorage.setItem(reloadKey,JSON.stringify(state,(k,v) => v instanceof Map ? [...v] : v));
+    reloading = true;
+    return true;
+  } catch { return false; }
+}
+function resumeInterface() {
+  let state;
+  try { state = JSON.parse(sessionStorage.getItem(reloadKey)); } catch { return; }
+  if (!state) return;
+  sessionStorage.removeItem(reloadKey);
+  if (state.version !== shownVersion) return;
+  for (const op of ['undo','redo']) {
+    for (const entry of state.pendingHistory[op]) pendingHistory[op].push({...entry,drafts:new Map(entry.drafts)});
+  }
+  setView(state.view);
+  camera.position.fromArray(state.position);
+  camera.zoom = state.zoom;
+  camera.updateProjectionMatrix();
+  controls.target.fromArray(state.target);
+  controls.update();
+  restorePending(state.current);
+  for (const tab of state.tabs) if ($('tab-'+tab)) switchTab(tab);
+  for (const m of state.measures) measures.push({...m,pts:m.pts.map(p => new THREE.Vector3(p.x,p.y,p.z))});
+  drawMeasures();
+  const detector = lastData.elements.find(el => el.name === state.profile?.detector);
+  if (detector) profile.open(detector,state.profile);
+}
+const checkInterface = interfaceWatcher(() => {
+  if (prepareReload()) location.reload();
+});
 async function poll(force = false) {
   if ((saving || polling) && !force) return;
   polling = true;
@@ -2656,7 +2719,9 @@ async function poll(force = false) {
   try {
     const q = new URLSearchParams({ have: version ?? '' });
     if (want !== null) q.set('step', want);
-    const data = await (await fetch('./api/scene?' + q)).json();
+    const response = await fetch('./api/scene?' + q);
+    const data = await response.json();
+    if (current() && response.ok) checkInterface(response.headers.get('X-OptoMech-UI'));
     if (!current() || want !== (epStep !== null && !epFollow ? epStep : null) || data.unchanged) return;
     mountUI.close();
     resetRayPreview();
@@ -2700,6 +2765,7 @@ async function poll(force = false) {
     tree(data);
     stepPanel(data);
     if (selected) renderInspect();
+    resumeInterface();
     dot.classList.add('flash'); setTimeout(() => dot.classList.remove('flash'), 500);
   } catch (e) {
     if (current()) { banner.textContent = 'Lost contact with the OptoMech server.'; banner.style.display = 'block'; }
@@ -2708,7 +2774,8 @@ async function poll(force = false) {
 switchTab('scene');
 setView('schematic');  // initialize after the picking and measurement tools
 resize(); poll(); setInterval(() => { if (!window.frameElement?.inert) poll(); }, 1000);
-window.__viewer = { editAction, dirty: () => drafts.size > 0 || $('partDialog').open, saving: () => saving, select, setView, setMode, goStep, state: () => ({ selected, view, mode, measures: measures.map(m => ({ kind: m.kind, text: m.text })), notes }) };
+window.__viewer = { editAction, canReload, prepareReload, cancelReload:() => { reloading = false; sessionStorage.removeItem(reloadKey); },
+  dirty: () => drafts.size > 0 || $('partDialog').open, saving: () => saving, select, setView, setMode, goStep, state: () => ({ selected, view, mode, measures: measures.map(m => ({ kind: m.kind, text: m.text })), notes }) };
 
 renderer.setAnimationLoop(() => { if (window.frameElement?.inert) return; controls.update(); updateScale(); sizeSourceMarkers(); renderer.render(scene, camera); labelRenderer.render(scene, camera); componentLabels.layout(camera); arrange.render(); });
 window.optomechViewerStarted = true;  // the renderer and controls initialized (see the script above)

@@ -59,6 +59,11 @@ class StaleNote(NoteError):
 @contextmanager
 def _exclusive(path: Path):
     """Serialize edits across viewers. Lock a stable sibling because each save replaces the sidecar's inode."""
+    if sys.platform == "emscripten":
+        # Each browser worker owns a private in-memory filesystem without flock or hard links.
+        with _lock:
+            yield
+        return
     lock = path.with_name(f".{path.name}.lock")
     try:
         with _lock, lock.open("a+b") as f:
@@ -221,7 +226,7 @@ def _replace(p: Path, scene: str, notes: list[dict], old: dict) -> None:
         with tempfile.TemporaryDirectory(dir=p.parent) as folder:
             tmp = Path(folder) / "notes.yaml"
             tmp.write_text(header + body, encoding="utf-8")
-            if old["scene"] is None:
+            if old["scene"] is None and sys.platform != "emscripten":
                 os.link(tmp, p)  # exclusive creation, even if another file just appeared
             else:
                 if read(p, scene) != old:

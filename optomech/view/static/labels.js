@@ -8,6 +8,36 @@ const overlaps = (a,b) => a.left < b.right+4 && b.left < a.right+4 && a.top < b.
 export function movableLabels(stage, boxOf) {
   const items = [], projection = new THREE.Matrix4(), previous = new THREE.Matrix4();
   let dirty = true, width, height;
+  const svg = tag => document.createElementNS('http://www.w3.org/2000/svg',tag);
+  const leaders = svg('svg');
+  leaders.setAttribute('aria-hidden','true');
+  leaders.style.cssText = 'position:absolute;inset:0;width:100%;height:100%;pointer-events:none';
+  stage.querySelector('#labels').prepend(leaders);
+
+  function connect(item,x,y,rect) {
+    // Terminate at the nearest label edge, even when it is clamped to the viewport.
+    const endX = Math.max(rect.left,Math.min(x,rect.right));
+    const endY = Math.max(rect.top,Math.min(y,rect.bottom));
+    if (!item.offset || Math.hypot(x-endX,y-endY) < 2) {
+      item.leader?.remove();
+      return;
+    }
+    if (!item.leader) {
+      const line = svg('line'), dot = svg('circle');
+      line.setAttribute('stroke','currentColor');
+      dot.setAttribute('fill','currentColor');
+      dot.setAttribute('r','2.5');
+      item.leader = svg('g');
+      item.leader.dataset.component = item.name;
+      item.leader.style.cssText = 'color:#a8d6fd;filter:drop-shadow(0 1px 1px #000)';
+      item.leader.append(line,dot);
+    }
+    if (!item.leader.parentNode) leaders.append(item.leader);
+    item.leader.setAttribute('transform',`translate(${x} ${y})`);
+    const line = item.leader.firstChild;
+    line.setAttribute('x2',endX-x);
+    line.setAttribute('y2',endY-y);
+  }
 
   function attach(caption, name, file, view) {
     const key = 'optomech:label:' + JSON.stringify([location.pathname,file,view,name]);
@@ -71,9 +101,10 @@ export function movableLabels(stage, boxOf) {
         top:(1-box.max.y)*height/2, bottom:(1-box.min.y)*height/2};
       if (!box.isEmpty()) occupied.push(bounds);
       const x = (1+pos.x)*width/2, y = (1-pos.y)*height/2;
-      const hidden = x < 0 || x > width || y < 0 || y > height || Math.abs(pos.z) > 1;
+      const hidden = !Number.isFinite(x+y+pos.z) || x < 0 || x > width || y < 0 || y > height || Math.abs(pos.z) > 1;
       i.node.style.visibility = hidden ? 'hidden' : '';
-      if (!hidden) visible.push({i,bounds,x,y,w:i.node.offsetWidth,h:i.node.offsetHeight});
+      if (hidden) i.leader?.remove();
+      else visible.push({i,bounds,x,y,w:i.node.offsetWidth,h:i.node.offsetHeight});
     }
     // Reserve manually placed labels first. Automatically stack above or below
     // the actual projected geometry, including mounts and the scaled schematic.
@@ -95,10 +126,11 @@ export function movableLabels(stage, boxOf) {
         chosen = candidates.find(r => !occupied.some(other => overlaps(r,other))) || candidates[0];
       }
       occupied.push(chosen);
+      connect(i,x,y,chosen);
       i.dx = chosen.left+w/2-x;
       i.dy = chosen.top+h/2-y;
       i.node.style.translate = i.dx+'px '+i.dy+'px';
     }
   }
-  return {attach,layout,clear() { items.length = 0; },invalidate() { dirty = true; }};
+  return {attach,layout,clear() { items.length = 0; leaders.replaceChildren(); },invalidate() { dirty = true; }};
 }

@@ -1,5 +1,7 @@
 # Simulating an optical bench with OptoMech
 
+**[Download OptoMech](download/)** for macOS, Windows or Linux. The launcher sets up the native ray tracer and CAD tools on first use. You can then work offline.
+
 Suppose you put a beamsplitter after a beam expander so you can monitor the beam on two cameras. You turn the last mirror a little to centre the spot on one camera. Which way does the spot move on the other?
 
 ![A two-lens beam expander followed by a fold mirror, beamsplitter and two cameras](beam_expander.png)

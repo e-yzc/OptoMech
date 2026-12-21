@@ -298,7 +298,22 @@ hardware checks, diagnostics, detector results, clipping and the parts list. Dra
 onto the bench to float it or to the left, right or bottom edge to dock it. Drag the
 divider to resize a dock. The **⋯** menu offers the same destinations and **Reset layout**.
 Layout and label offsets are local to this design in your browser. Drag a component
-label to reposition it in the current view. Double-click to restore automatic placement.
+label to reposition it in the current view. A line connects a moved label to the
+component's projected origin. Double-click to remove the line and restore automatic placement.
+
+**Updating the viewer during development**
+
+The workbench detects HTML, JavaScript and CSS changes automatically. Finish dragging,
+leave the active input, or close the mounting panel or modal dialog to let the page
+refresh. Open designs retain their camera, selection, numeric drafts and undo history
+when the underlying file version is unchanged.
+
+On macOS and Linux, the standalone CLI in a source checkout also watches Python
+modules in `optomech/view`. It checks imports before reloading, waits for active
+requests to finish and transfers saved undo and redo history to the replacement
+process on the same port. An ordinary shutdown ends that session. Other Python
+modules, installed packages and servers embedded in another process require a
+manual restart for Python changes.
 
 Select a source or element in **Scene** or on the canvas. **Properties** edits existing numeric
 fields. In Select mode, drag a source or optic directly. Side view moves in XZ and all other

@@ -1,3 +1,35 @@
+// Require two consecutive observations so an editor's temporary writes don't
+// reload half of an update. Retry a deferred refresh on the next poll.
+export function interfaceWatcher(reload) {
+  let initial, candidate, checking = false, nextCheck = 0, assets;
+  function observe(token) {
+    if (!token) return;
+    initial ??= token;
+    if (token !== initial && token === candidate) reload();
+    candidate = token;
+  }
+  return async header => {
+    if (header !== null) return observe(header);
+    // A workspace started before revision headers still has the user's undo
+    // stack. Detect edits to its loaded assets without replacing that process.
+    if (checking || performance.now() < nextCheck) return;
+    checking = true;
+    nextCheck = performance.now()+3000;
+    try {
+      const base = new URL('./',location.href).href;
+      assets ??= [...new Set([base,...performance.getEntriesByType('resource').map(e => e.name)
+        .filter(url => url.startsWith(base) && /^[\w.-]+\.(js|css)$/.test(url.slice(base.length)))])];
+      const files = await Promise.all(assets.map(async url => {
+        const r = await fetch(url,{cache:'no-store'});
+        if (!r.ok) throw Error();
+        return r.text();
+      }));
+      observe(files.join('\0'));
+    } catch { /* Retry after the server or file is available again. */ }
+    finally { checking = false; }
+  };
+}
+
 // One trace at a time. While it runs, retain only the newest requested position.
 // Publish intermediate frames during a drag, but never cross a release, file or filter change.
 export function liveMeasurements({getJSON, stepQ, entries, moving, panels}) {

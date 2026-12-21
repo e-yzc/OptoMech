@@ -75,6 +75,8 @@ dialog input {width:100%}
 <button id="library" class="active">Home</button>
 <div id="tabs"></div>
 <button id="plus" aria-label="New design" title="New design">+</button>
+<small id="update" hidden role="status" style="margin-left:auto;color:#99e6ba;white-space:nowrap">Update ready · Quit and reopen to apply</small>
+<button id="quit" hidden style="margin-left:auto" title="Stop the local workspace server">Quit OptoMech</button>
 </nav>
 <div id="surface">
 <div id="home">
@@ -135,6 +137,7 @@ function show(file) {
   $('library').classList.toggle('active', !file);
   $('home').hidden = !!file;
   document.title = (file || 'Designs') + ' · OptoMech';
+  window.bench?.select(file);
   for (const [key, {frame, tab}] of opened) {
     frame.inert = key !== file;
     tab.classList.toggle('active', key === file);
@@ -151,7 +154,11 @@ function openDesign(file) {
     close.setAttribute('aria-label','Close ' + file);
     const frame = document.createElement('iframe');
     frame.title = file;
-    frame.src = '/design/' + encodeURIComponent(file) + '/';
+    const base = '/design/' + encodeURIComponent(file) + '/';
+    if (window.bench) {
+      frame.dataset.base = base;
+      frame.srcdoc = window.bench.editor;
+    } else frame.src = base;
     name.onclick = () => show(file);
     close.onclick = () => {
       const state = frame.contentWindow?.__viewer;
@@ -170,6 +177,20 @@ function openDesign(file) {
   show(file);
 }
 $('library').onclick = () => show();
+$('quit').onclick = async () => {
+  const editors = [...opened.values()].map(({frame}) => frame.contentWindow?.__viewer);
+  if (editors.some(editor => editor?.saving() || editor?.dirty())) {
+    return alert('Save or close your edited designs before quitting.');
+  }
+  if (!confirm('Stop OptoMech for all browser windows? Save any changes in other windows first.')) return;
+  try {
+    const response = await fetch('/api/quit',{method:'POST',headers:{'Content-Type':'application/json'},body:'{}'});
+    if (!response.ok) throw new Error();
+    document.body.replaceChildren(element('main','','OptoMech has stopped. You can close this tab.'));
+  } catch {
+    alert('Could not confirm that OptoMech stopped.');
+  }
+};
 function render() {
   const query = $('filter').value.toLowerCase().trim();
   $('list').replaceChildren();
@@ -250,8 +271,59 @@ window.addEventListener('keydown', event => {
     document.querySelector('iframe:not([inert])')?.contentWindow.__viewer?.editAction(key === 'z' && event.shiftKey ? 'y' : key);
   }
 });
-window.addEventListener('focus', () => { if (!$('home').hidden) refresh(); });
-refresh();
+window.addEventListener('focus', () => { if ($('home')?.hidden === false) refresh(); });
+// The workspace owns the tab list. Each frame owns its drafts and view.
+const reloadKey = 'optomech.workspace.reload';
+let originalHTML, previousHTML, checking = false;
+async function checkHome() {
+  if (checking || document.hidden || $('dialog').open) return;
+  checking = true;
+  try {
+    const r = await fetch('./',{cache:'no-store'});
+    if (!r.ok) return;
+    const html = await r.text();
+    originalHTML ??= html;
+    const changed = html !== originalHTML && html === previousHTML;
+    previousHTML = html;
+    if (!changed || $('dialog').open || document.activeElement === $('filter')) return;
+    const tabs = [...opened.values()].map(({frame}) => frame.contentWindow?.__viewer);
+    if (!tabs.every(tab => tab?.canReload?.())) return;
+    const active = [...opened].find(([,item]) => !item.frame.inert)?.[0];
+    sessionStorage.setItem(reloadKey, JSON.stringify({files:[...opened.keys()],active,filter:$('filter').value}));
+    if (!tabs.every(tab => tab.prepareReload())) {
+      tabs.forEach(tab => tab.cancelReload());
+      sessionStorage.removeItem(reloadKey);
+      return;
+    }
+    location.reload();
+  } catch { /* A temporary server outage should leave the workspace open. */ }
+  finally { checking = false; }
+}
+if ($('quit').hidden && !window.bench) {
+  checkHome();
+  setInterval(checkHome,2000);
+} else if (!$('quit').hidden) {
+  async function checkUpdate() {
+    if (!$('update')) return;
+    try {
+      if (!document.hidden && (await (await fetch('/api/update',{cache:'no-store'})).json()).ready) {
+        $('update').hidden = false;
+        return;
+      }
+    } catch { /* The workspace may be shutting down. */ }
+    setTimeout(checkUpdate,15000);
+  }
+  checkUpdate();
+}
+refresh().then(() => {
+  let state;
+  try { state = JSON.parse(sessionStorage.getItem(reloadKey)); } catch { return; }
+  if (!state) return;
+  sessionStorage.removeItem(reloadKey);
+  $('filter').value = state.filter;
+  for (const file of state.files) if (designs.some(d => d.file === file)) openDesign(file);
+  show(opened.has(state.active) ? state.active : null);
+});
 </script>
 </body>
 </html>
