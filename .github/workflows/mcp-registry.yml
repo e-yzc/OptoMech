@@ -1,0 +1,35 @@
+name: Publish MCP listing
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  publish:
+    if: github.ref_type == 'tag' && startsWith(github.ref_name, 'v')
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      id-token: write
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+      - name: Match the tagged manifest to the public PyPI release
+        run: |
+          set -eu
+          version=$(jq -er '.version' server.json)
+          test "$GITHUB_REF_NAME" = "v$version"
+          jq -e '.name == "io.github.e-yzc/optomech" and .packages[0].identifier == "optomech" and .packages[0].version == .version' server.json
+          curl -fsSL "https://pypi.org/pypi/optomech/$version/json" |
+            jq -e --arg version "$version" '.info.version == $version and (.info.description | contains("<!-- mcp-name: io.github.e-yzc/optomech -->"))'
+      - name: Validate and publish with GitHub OIDC
+        run: |
+          set -eu
+          curl -fsSL https://github.com/modelcontextprotocol/registry/releases/download/v1.8.41/mcp-publisher_linux_amd64.tar.gz -o "$RUNNER_TEMP/publisher.tar.gz"
+          echo "19c312e8ca959461cdcd66dd64439a0cbfba0ba0ad546faf9ab2b69d66955821  $RUNNER_TEMP/publisher.tar.gz" | sha256sum --check
+          tar -xzf "$RUNNER_TEMP/publisher.tar.gz" -C "$RUNNER_TEMP" mcp-publisher
+          "$RUNNER_TEMP/mcp-publisher" validate
+          "$RUNNER_TEMP/mcp-publisher" login github-oidc
+          "$RUNNER_TEMP/mcp-publisher" publish
