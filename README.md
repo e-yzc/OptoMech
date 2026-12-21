@@ -32,6 +32,9 @@ All the code was written by various AI agents including Claude, ChatGPT and Gemi
 
 ## Installation
 
+The [OptoMech tutorials](https://e-yzc.github.io/OptoMech/) include downloadable scenes for
+beam clipping, mirror tilt, fibre coupling and Michelson alignment.
+
 Download or clone this repository and install [uv](https://docs.astral.sh/uv/).
 From the repository root, run the following command to set up Python and the project dependencies.
 
@@ -43,40 +46,76 @@ OptoMech uses Python 3.12 or newer. The standard installation includes CAD for c
 and exporting STEP files. The [lighter installation](docs/commands.md#lightweight-installation-and-python)
 uses simplified shapes for collision checks.
 
-## Try the beam expander
+### Open the design workspace
 
-Save a copy of [beam_expander.yaml](examples/beam_expander.yaml) as `bench.yaml` in the repository root.
-Open it in your editor and start the viewer.
+On macOS, double-click `OptoMech.command` in Finder. From a terminal on any platform, run
 
 ```bash
-uv run optomech view bench.yaml
+uv run optomech gui
 ```
 
-Open [localhost:8765](http://localhost:8765) and switch to **Schematic**. Follow the beam through the
+The workspace opens in your browser. Start a **Blank bench** with a laser, try **Focusing lens**,
+or **Import YAML** to work on a copy. Use **+ Component** to place a catalog optic and **+ Source** to add a beam.
+Select an optic and choose **Mount & posts** to add its hardware. Drag or rotate a part to see
+the beam follow it in the schematic and 3D. The trace refines when you pause. Open **Analysis → Beam profile**
+on a monitor or detector to watch throughput and the beam change as you drag parts.
+Press Ctrl/Cmd+S to save and trace. Press **?** for more commands. Click **Home**
+to open another design alongside the first. Each tab keeps its own view, selection and draft edits.
+
+Designs live in `~/OptoMech` as ordinary YAML files. To edit existing files directly, use
+`uv run optomech gui --workspace PATH` with the folder containing them. Leave the launcher running
+while you work. Ctrl+C stops the workspace.
+
+### Working with an AI agent
+
+If your agent can run commands in this directory, try asking it a question about the
+[clipped beam example](examples/clipped_beam.yaml).
+
+> Only about 42% of the light reaches the screen in `examples/clipped_beam.yaml`.
+> The mirror is well above the beam. Why does it show up in the loss report?
+
+You can check the answer with `uv run optomech trace examples/clipped_beam.yaml`.
+Look up the part number under `blocked` for `high_mirror`. It belongs to the post.
+
+For work outside this repository, you can copy the [OptoMech skill](skills/optomech)
+into your agent's skills folder, including the example in `assets/`.
+You can also [connect the agent to the MCP server](docs/commands.md#mcp).
+
+## Try the beam expander
+
+From **Home**, import [beam_expander.yaml](examples/beam_expander.yaml) and name the copy `bench`.
+Alternatively, copy the file to `bench.yaml` and run `uv run optomech view bench.yaml` for the
+single-file viewer at [localhost:8765](http://localhost:8765).
+
+Start in **Schematic** view. Follow the beam through the
 two lenses that double its diameter. Mirror `M1` turns the beam towards a beamsplitter, which sends
 light to two cameras.
 
-In the **Scene** tab, look under **Detectors**. Both spots should be centred.
-Now change `yaw_deg: 135` to `yaw_deg: 135.1` under `M1` in `bench.yaml` and save. The viewer updates
-automatically. Notice how the two spots move in opposite directions.
+In the **Scene** tab, expand **Detector results**. Both spots should be centred.
+Select `M1` on the canvas or under **Mirrors** in the same tab. In **Properties**, change **Yaw** from 135° to
+135.1° and click **Save & trace**. This updates `bench.yaml`. Watch the spot centroids move in opposite
+directions in the detector strip. Switch to **3D** to inspect the same mirror on the bench.
+**Undo** restores the previous file. You can also edit the YAML externally and the viewer will reload it.
 
 ### Measure the shift
 
-Press Ctrl+C to stop the viewer. The following command prints a report and saves top and side views
-of the bench to `bench.png`.
+From the repository root, use your saved design's path. These examples assume the default workspace.
+If you used the single-file viewer, substitute `bench.yaml` for the workspace path.
+The command prints a report and saves top and side views to `bench.png`.
 
 ```bash
-uv run optomech trace bench.yaml --png bench.png
+uv run optomech trace "$HOME/OptoMech/bench.yaml" --png bench.png
 ```
 
 Under `detectors`, `centroid_mm` gives each spot's position relative to the centre of its camera.
 To calculate the horizontal shift, run `uv run python` and paste the following code.
 
 ```python
+from pathlib import Path
 from optomech import load_scene, trace_report
 
 before = trace_report(load_scene("examples/beam_expander.yaml"))["detectors"]
-after = trace_report(load_scene("bench.yaml"))["detectors"]
+after = trace_report(load_scene(Path.home() / "OptoMech" / "bench.yaml"))["detectors"]
 
 for camera in before:
     dx = after[camera]["centroid_mm"][0] - before[camera]["centroid_mm"][0]
@@ -162,7 +201,7 @@ Generic prices are illustrative.
 - [Scene format](optomech/scene/SCENE.md) and [parts catalog](docs/catalog-schema.md)
 - [Command reference](docs/commands.md) and [detector readings](optomech/scene/guide/report.md)
 - [Model limits](docs/known-limits.md) and [known issues](docs/known-issues.md)
-- [Physics tests](tests/physics) and [comparisons with Optiland](tests/verification)
+- [Numerical validation](docs/validation.md), [physics tests](tests/physics) and [comparisons with Optiland](tests/verification)
 - [Working with an agent](AGENTS.md) and [MCP setup](docs/commands.md#mcp)
 
 Please report bugs and feature requests in the repository's issue tracker.

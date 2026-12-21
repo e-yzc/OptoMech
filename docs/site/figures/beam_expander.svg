@@ -1,0 +1,42 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 880 342" role="img" aria-labelledby="title desc">
+  <title id="title">Two-camera beam expander</title>
+  <desc id="desc">Top view. A HeNe beam expands through two positive lenses. M1 deflects it upwards. The cube transmits it to the upper camera and reflects it to the right.</desc>
+  <rect width="880" height="342" fill="white"/>
+  <path d="M132 234H209L279 240 409 228H578V70H602V126H788V150H602V228L578 252H409L279 240 209 246H132Z"
+        fill="#ffe4df" stroke="#bc4029" stroke-width="1.5"/>
+  <g fill="#edf1f4" stroke="#233d50" stroke-width="1.7" stroke-linejoin="round">
+    <path d="M35 216H117V264H35ZM117 228H132V252H117Z"/>
+    <path d="M45 226V254M51 226V254M57 226V254M63 226V254" stroke-width="1"/>
+    <g id="camera">
+      <path d="M552 22H628V60H552ZM566 60H614V70H566Z"/>
+      <path d="M572 70H608" stroke="#115da8" stroke-width="4"/>
+      <path d="M559 27V55M621 27V55" stroke-width="1"/>
+    </g>
+    <use href="#camera" transform="translate(858 -452) rotate(90)"/>
+    <path d="M552 202L628 278 620 286 544 210Z" transform="translate(1180 0) scale(-1 1)"/>
+    <path d="M554 276L626 204" stroke="#115da8" stroke-width="3"/>
+    <path d="M558 106H622V170H558ZM558 170L622 106" fill="#deedf8" stroke="#115da8"/>
+    <path d="M210 197Q187 240 210 283H218V197ZM409 197Q432 240 409 283H401V197Z" stroke="#115da8" fill="#cde7f8"/>
+  </g>
+  <g stroke="#bc4029" stroke-width="1.5" fill="#bc4029">
+    <path d="M132 240H590V70M590 138H788" fill="none" stroke-width="1" stroke-dasharray="9 4 2 4"/>
+    <path d="M157 236L166 240 157 244ZM480 236L489 240 480 244ZM586 194L590 185 594 194ZM586 93L590 84 594 93ZM697 134L706 138 697 142Z" fill="#bc4029"/>
+  </g>
+  <path d="M210 182V128H175M409 182V128H374M555 138H519L488 76H462M600 250L638 288H660M644 41H665" stroke="#617789" fill="none" stroke-width="1.2"/>
+  <g font-family="Arial, sans-serif" fill="#192b39" font-weight="bold" font-size="17">
+    <text x="35" y="201">HeNe</text>
+    <text x="114" y="99">L1 · 50 mm</text>
+    <text x="314" y="99">L2 · 100 mm</text>
+    <text x="455" y="53" text-anchor="end">Beamsplitter</text>
+    <text x="675" y="46">Transmitted</text>
+    <text x="805" y="90" text-anchor="middle">Reflected</text>
+    <text x="670" y="294">M1 · Fold mirror</text>
+    <g fill="#115da8" font-size="15" font-family="Menlo, Consolas, monospace" font-weight="normal">
+      <text x="89" y="133">LA1131-A</text>
+      <text x="289" y="133">LA1509-A</text>
+      <text x="455" y="81" text-anchor="end">BS013</text>
+      <text x="35" y="291" fill="#af3622">633 nm</text>
+      <text x="472" y="278" fill="#af3622">Ø 3 mm</text>
+    </g>
+  </g>
+</svg>

@@ -1,0 +1,67 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 880 324" role="img" aria-labelledby="title desc">
+  <title id="title">Beam clipping at the retaining ring and mirror post</title>
+  <desc id="desc">Side elevation. A 532 nm beam passes through L1, converges and expands again. The mirror is 55 mm above the axis. Its support interrupts the beam. Rays passing beside the post reach the screen.</desc>
+  <defs>
+    <pattern id="hatch" width="7" height="7" patternUnits="userSpaceOnUse"><path d="M0 7L7 0" stroke="#acbac5"/></pattern>
+    <marker id="arrow" viewBox="0 0 10 8" refX="10" refY="4" markerWidth="10" markerHeight="8" orient="auto-start-reverse"><path d="M0 0L10 4 0 8Z" fill="#506778"/></marker>
+  </defs>
+  <rect width="880" height="324" fill="#fff"/>
+  <!-- The surviving rays pass beside the post in this projection. -->
+  <path d="M116 142H253V188H116Z M253 145L408 165 796 111V219L408 165 253 185Z"
+        fill="#d1f4dd" stroke="#05804e" stroke-width="1.5"/>
+  <!-- Optical table and post assemblies -->
+  <path fill="url(#hatch)" d="M32 268H846V280H32Z"/>
+  <g stroke="#233d50" stroke-width="1.6" fill="#edf1f4" stroke-linejoin="round">
+    <path d="M32 268H846"/>
+    <g id="holder">
+      <rect x="213" y="256" width="90" height="11" rx="2"/>
+      <path d="M235 256V220H281V256ZM232 220V211H284V220Z"/>
+      <path d="M235 231H223V225H235M240 220V256M275 220V256" stroke-width="1"/>
+    </g>
+    <use href="#holder" x="350"/>
+    <path d="M249 211V199H267V211M599 211V122H617V211" fill="#cbd7df"/>
+    <path d="M603 211V122M612 211V122" stroke="#fff" stroke-width="2"/>
+    <path d="M585 55H619L629 66V122H585ZM629 66H638V84H629M629 96H638V114H629"/>
+    <path d="M585 61H599V116H585Z" fill="#b8dff5"/>
+    <path d="M585 61V116" stroke="#115da8" stroke-width="3"/>
+    <path d="M606 62V116M611 62V116M616 62V116" stroke-width="1"/>
+    <path d="M796 96H807V234H796Z" fill="url(#hatch)"/>
+    <path d="M796 96V234" stroke-width="3"/>
+    <path d="M38 137H103V193H38ZM103 142H116V188H103Z"/>
+    <path d="M48 149V181M54 149V181M60 149V181M66 149V181" stroke-width="1"/>
+    <path d="M248 140Q236 165 248 190H264V140Z" stroke="#115da8" fill="#cce7f7"/>
+    <path d="M239 131H273V145H239ZM239 185H273V199H239Z" fill="#354f61"/>
+  </g>
+  <!-- The chief ray stops at the near edge of the post. -->
+  <path d="M116 165H599" stroke="#05804e" stroke-width="1.5" stroke-dasharray="9 4 2 4"/>
+  <path d="M175 160L186 165 175 170Z" fill="#05804e"/>
+  <g fill="#bd481d">
+    <circle cx="239" cy="143" r="4"/><circle cx="239" cy="187" r="4"/>
+    <rect x="596" y="138" width="5" height="54"/>
+  </g>
+  <!-- Leaders and height dimensions -->
+  <g fill="none" stroke="#506778" stroke-width="1.1">
+    <path d="M76 117V136M258 86V129M501 97H550L594 149M648 88H716M699 165H716M648 268H716M801 78V94"/>
+    <path d="M707 88V165" marker-start="url(#arrow)" marker-end="url(#arrow)"/>
+    <path d="M707 165V268" marker-start="url(#arrow)" marker-end="url(#arrow)"/>
+  </g>
+  <g font-family="Arial, sans-serif" text-anchor="middle" fill="#192b39" font-size="17" font-weight="bold">
+    <text x="76" y="107">Source</text>
+    <text x="258" y="54">L1 · Lens mount</text>
+    <text x="455" y="71">Post</text>
+    <text x="608" y="40">Raised mirror</text>
+    <text x="801" y="67">Screen</text>
+    <g font-family="Menlo, Consolas, monospace" font-weight="normal" font-size="15">
+      <text x="258" y="76" fill="#115da8">LMR1/M</text>
+      <text x="455" y="102" fill="#115da8">TR75/M</text>
+      <text x="76" y="218" fill="#097348">532 nm</text>
+      <text x="749" y="112">55 mm</text>
+      <text x="749" y="239">75 mm</text>
+    </g>
+  </g>
+  <g font-family="Arial, sans-serif" font-size="15" fill="#3a5264">
+    <path d="M40 304H66" stroke="#05804e" stroke-width="3"/><text x="76" y="309">Beam</text>
+    <path d="M165 304H191" stroke="#bd481d" stroke-width="4"/><text x="201" y="309">Obstruction</text>
+    <text x="844" y="309" text-anchor="end">Side view</text>
+  </g>
+</svg>

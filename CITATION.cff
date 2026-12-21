@@ -1,0 +1,15 @@
+cff-version: 1.2.0
+message: "If you use OptoMech in your research, please cite the software and record the version or commit used."
+title: OptoMech
+type: software
+authors:
+  - family-names: Yazici
+    given-names: F. Emre
+    affiliation: "Quantum Photonics Group, ETH Zurich"
+repository-code: "https://github.com/e-yzc/OptoMech"
+license: MIT
+keywords:
+  - optomechanics
+  - optical bench simulation
+  - ray tracing
+  - photonics

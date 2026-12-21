@@ -1,0 +1,185 @@
+# /// script
+# requires-python = ">=3.12"
+# dependencies = ["markdown==3.9"]
+# ///
+"""Build and check the public site with uv run --locked scripts/build_docs.py."""
+
+import json
+import os
+import subprocess
+from html import escape
+from pathlib import Path
+from shutil import copyfile
+from tempfile import TemporaryDirectory
+from urllib.parse import urlsplit
+from xml.etree import ElementTree as ET
+from zipfile import ZIP_DEFLATED, ZipFile
+
+import markdown
+
+ROOT = Path(__file__).resolve().parents[1]
+CONTENT = ROOT / "docs/site"
+BASE = "https://e-yzc.github.io/OptoMech/"
+REPO = "https://github.com/e-yzc/OptoMech"
+SCENES = ("clipped_beam", "beam_expander", "fiber_to_fiber", "michelson")
+LABELS = {
+    "index": "Getting started",
+    "agents": "Working with agents",
+    "clipped_beam": "Beam clipping",
+    "beam_expander": "Mirror tilt",
+    "fiber_to_fiber": "Fibre coupling",
+    "michelson": "Michelson interferometer",
+    "validation": "Numerical validation",
+}
+FIGURES = {
+    "clipped_beam": "Beam path past the lens mount and mirror post",
+    "beam_expander": "Beam expander and the two camera paths",
+    "fiber_to_fiber": "Fibre ends and the pair of aspheric lenses",
+    "michelson": "Michelson interferometer with equal arms",
+}
+
+
+def contents(current):
+    def link(name):
+        active = ' aria-current="page"' if name == current else ""
+        number = f"<span>{SCENES.index(name) + 1:02d}</span>" if name in SCENES else ""
+        return f'<a href="{name}.html"{active}>{number}{LABELS[name]}</a>'
+
+    return f"""<nav aria-label="Documentation">
+<h2>Guide</h2>{link("index")}{link("agents")}
+<h2>Experiments</h2>{"".join(link(name) for name in SCENES)}
+<h2>Reference</h2>{link("validation")}
+<a href="{REPO}/blob/main/optomech/scene/SCENE.md">Scene format ↗</a>
+<a href="{REPO}/blob/main/docs/commands.md">CLI reference ↗</a>
+<a href="{REPO}/blob/main/docs/known-limits.md">Model limits ↗</a>
+<a href="{REPO}/blob/main/docs/known-issues.md">Known issues ↗</a>
+<a href="{REPO}">GitHub ↗</a></nav>"""
+
+
+def diagram(name):
+    figure = ET.Element("figure")
+    image = name + ".svg"
+    caption = FIGURES[name]
+    full_size = ET.SubElement(figure, "a", href=image, title="Open full-size diagram")
+    ET.SubElement(full_size, "img", src=image, alt=caption)
+    legend = ET.SubElement(figure, "figcaption")
+    ET.SubElement(legend, "span").text = "Schematic, not to scale"
+    ET.SubElement(legend, "a", href=name + ".png").text = "Traced top and side views ↗"
+    return figure
+
+
+def trace(name, directory):
+    scene = name + ".yaml"
+    copyfile(ROOT / "examples" / scene, directory / scene)
+    result = subprocess.check_output(
+        ["uv", "run", "--project", str(ROOT), "--locked", "optomech", "trace", scene, "--png", name + ".png"],
+        cwd=directory,
+        env={key: val for key, val in os.environ.items() if key != "VIRTUAL_ENV"},
+    )
+    report = json.loads(result)
+    if not report["detectors"]:
+        raise ValueError(f"{scene} has no detector readings")
+
+
+def render(source, directory):
+    body = markdown.markdown(source.read_text(), extensions=["fenced_code", "tables", "toc"])
+    article = ET.fromstring(f"<article>{body}</article>")
+    title = article.findtext("h1")
+    if not title:
+        raise ValueError(f"Missing heading in {source}")
+    description = " ".join("".join(article.find("p").itertext()).split())
+    if source.name == "validation.md":
+        for link in article.iter("a"):
+            href = urlsplit(link.get("href", ""))
+            if href.scheme or not href.path:
+                continue
+            target = (source.parent / href.path).resolve()
+            if not target.exists():
+                raise FileNotFoundError(target)
+            kind = "tree" if target.is_dir() else "blob"
+            link.set(
+                "href",
+                f"{REPO}/{kind}/main/{target.relative_to(ROOT)}" + (f"#{href.fragment}" if href.fragment else ""),
+            )
+    name = source.stem
+    section = LABELS[name]
+    download = ""
+    if name in SCENES:
+        section = f"Experiment {SCENES.index(name) + 1:02d}"
+        download = f"""<a href="{name}.yaml" download="{name}.yaml" title="{name}.yaml">
+<svg width="16" height="16" viewBox="0 0 16 16" aria-hidden="true" fill="none"
+stroke="currentColor" stroke-width="1.5"><path d="M8 1v9m-4-4 4 4 4-4M2 10v4h12v-4"/></svg>Download YAML</a>"""
+        article.insert(2, diagram(name))
+    elif name == "index":
+        image = article.find("p[img]")
+        if image is not None:
+            article.remove(image)
+            article.insert(2, diagram("beam_expander"))
+    for table in article.findall("table"):
+        container = ET.Element("div", {"class": "table-scroll"})
+        article.insert(list(article).index(table), container)
+        article.remove(table)
+        container.append(table)
+    path = "" if source.stem == "index" else source.stem + ".html"
+    html = f"""<html lang="en"><head>
+<meta charset="utf-8"/>
+<meta name="viewport" content="width=device-width,initial-scale=1"/>
+<title>{escape(title)} · OptoMech</title>
+<meta name="description" content="{escape(description)}"/>
+<link rel="canonical" href="{BASE}{path}"/>
+<link rel="icon" href="optic.svg" type="image/svg+xml"/>
+<link rel="stylesheet" href="style.css"/>
+</head><body>
+<a class="skip" href="#content">Skip to content</a>
+<div class="frame layout">
+<aside><div class="sidebar">
+<a class="brand" href="index.html"><img src="optic.svg" width="37" height="37" alt=""/>OptoMech</a>
+{contents(name)}<details><summary>Contents</summary>{contents(name)}</details>
+</div></aside>
+<main id="content">
+<div class="section"><span>{section}</span>{download}</div>
+{ET.tostring(article, encoding="unicode")}
+</main></div>
+</body></html>"""
+    (directory / (path or "index.html")).write_text("<!doctype html>\n" + html)
+    return path, ET.fromstring(html)
+
+
+def build(directory):
+    copyfile(CONTENT / "style.css", directory / "style.css")
+    copyfile(CONTENT / "optic.svg", directory / "optic.svg")
+    # Only the portable skill and its example belong in the download.
+    with ZipFile(directory / "optomech-skill.zip", "w", compression=ZIP_DEFLATED) as archive:
+        for path in ("SKILL.md", "agents/openai.yaml", "assets/clipped_beam.yaml"):
+            archive.write(ROOT / "skills/optomech" / path, f"optomech/{path}")
+        archive.write(ROOT / "LICENSE", "optomech/LICENSE")
+    for name in SCENES:
+        copyfile(CONTENT / "figures" / f"{name}.svg", directory / f"{name}.svg")
+        trace(name, directory)
+    sources = [CONTENT / f"{name}.md" for name in ("index", "agents", *SCENES)]
+    pages = dict(render(source, directory) for source in [*sources, ROOT / "docs/validation.md"])
+    sitemap = ET.Element("urlset", xmlns="http://www.sitemaps.org/schemas/sitemap/0.9")
+    for page, tree in pages.items():
+        ET.SubElement(ET.SubElement(sitemap, "url"), "loc").text = BASE + page
+        for item in tree.iter():
+            href = item.get("href") or item.get("src")
+            if not href or urlsplit(href).scheme:
+                continue
+            path, _, anchor = href.partition("#")
+            target = directory / (path or page)
+            if not target.exists() or (
+                anchor and pages["" if path == "index.html" else path or page].find(f".//*[@id='{anchor}']") is None
+            ):
+                raise ValueError(f"Broken link in {page}: {href}")
+    ET.ElementTree(sitemap).write(directory / "sitemap.xml", encoding="UTF-8", xml_declaration=True)
+
+
+if __name__ == "__main__":
+    output = ROOT / "build/site"
+    output.mkdir(parents=True, exist_ok=True)
+    with TemporaryDirectory() as temp:
+        stage = Path(temp)
+        build(stage)
+        for asset in stage.iterdir():
+            copyfile(asset, output / asset.name)
+    print(f"Site verified at {output}")

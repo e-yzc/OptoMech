@@ -1,0 +1,30 @@
+# Simulating an optical bench with OptoMech
+
+Suppose you put a beamsplitter after a beam expander so you can monitor the beam on two cameras. You turn the last mirror a little to centre the spot on one camera. Which way does the spot move on the other?
+
+![A two-lens beam expander followed by a fold mirror, beamsplitter and two cameras](beam_expander.png)
+
+You can work this one out on paper. It's also a useful first experiment in OptoMech because you can follow each reflection in the drawing, then read off the displacement in each camera's own coordinates.
+
+## Run a scene
+
+OptoMech is an open-source Python simulator for free-space optics. A scene is a YAML file describing the light sources, the optics and the hardware holding them up. The example above comes with the repository. With Git and [uv](https://docs.astral.sh/uv/) installed, run
+
+```sh
+git clone https://github.com/e-yzc/OptoMech.git
+cd OptoMech
+uv sync --locked
+uv run optomech view examples/beam_expander.yaml
+```
+
+Open [the viewer](http://localhost:8765) and switch to **Schematic**. Follow the beam from the two lenses to the fold mirror labelled M1. Switch to **3D** to see how the optics sit on the breadboard.
+
+Stop the viewer with Ctrl+C when you're done. The [mirror tilt experiment](beam_expander.html) uses a copy of the file so you can compare the two alignments.
+
+## Other experiments
+
+- [Clipping by a mount and a post](clipped_beam.html). The mirror clears the beam by several centimetres. Its post intercepts more than a quarter of the light.
+- [Coupling two single-mode fibres](fiber_to_fiber.html). Almost all the light reaches the second fibre, but less than half enters the guided mode.
+- [Aligning a Michelson interferometer](michelson.html). Find the dark fringe and see why counting the rays at the camera gives the same answer before and after alignment.
+
+To model your own setup, start with the closest example and edit the [scene file](https://github.com/e-yzc/OptoMech/blob/main/optomech/scene/SCENE.md). You can also run the same calculation from [Python](https://github.com/e-yzc/OptoMech/blob/main/docs/commands.md#lightweight-installation-and-python) or [ask an agent to run it](agents.html). The [validation examples](validation.html) show which predictions you can check independently.

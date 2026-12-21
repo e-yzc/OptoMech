@@ -1,0 +1,46 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 880 366" role="img" aria-labelledby="title desc">
+  <title id="title">Michelson interferometer with two 100 mm arms</title>
+  <desc id="desc">The cube splits the beam towards mirrors M1 and M2. Both reflections return to the cube. The camera is below the cube. Arrows show the direction of propagation.</desc>
+  <defs>
+    <marker id="arrow" viewBox="0 0 10 8" refX="10" refY="4" markerWidth="10" markerHeight="8" orient="auto-start-reverse"><path d="M0 0L10 4 0 8Z" fill="#506778"/></marker>
+  </defs>
+  <rect width="880" height="366" fill="#fff"/>
+  <path d="M189 178H390V42H410V178H696V198H410V302H390V198H189Z"
+        fill="#ffe4df" stroke="#ba4029" stroke-width="1.5"/>
+  <g fill="#edf1f4" stroke="#233d50" stroke-width="1.7" stroke-linejoin="round">
+    <path d="M60 163H174V213H60ZM174 175H189V201H174Z"/>
+    <path d="M72 173V203M78 173V203M84 173V203M90 173V203" stroke-width="1"/>
+    <path d="M360 313H440V350H360ZM374 302H426V313H374Z"/>
+    <path d="M382 302H418" stroke="#115da8" stroke-width="4"/>
+    <path d="M364 152H436V224H364Z" fill="#dfedf9" stroke="#115da8"/>
+    <g id="mirror">
+      <path d="M696 143H719V233H696Z"/>
+      <path d="M696 145V231" stroke="#115da8" stroke-width="4"/>
+      <path d="M704 143V233M710 143V233" stroke-width="1"/>
+    </g>
+    <use href="#mirror" transform="translate(212 738) rotate(-90)"/>
+  </g>
+  <path d="M364 224L436 152" stroke="#115da8" stroke-width="2"/>
+  <g stroke="#ba4029" stroke-width="1.5" fill="none">
+    <path d="M189 188H696M400 42V302" stroke-dasharray="10 4 2 4"/>
+    <path d="M269 178L258 173V183ZM257 198L268 193V203ZM562 178L551 173V183ZM550 198L561 193V203ZM390 89L385 100H395ZM410 100L405 89H415ZM400 273L395 262H405Z" fill="#ba4029"/>
+  </g>
+  <g fill="none" stroke="#506778" stroke-width="1.1">
+    <path d="M436 42H498M696 234V267M365 220L320 265H260" />
+    <path d="M488 42V186M411 257H696M735 188H806" marker-start="url(#arrow)" marker-end="url(#arrow)"/>
+  </g>
+  <g font-family="Arial, sans-serif" font-weight="bold" font-size="17" fill="#192b39">
+    <text x="60" y="141">HeNe laser</text>
+    <text x="338" y="37" text-anchor="end">M2 · Fixed</text>
+    <text x="704" y="124" text-anchor="middle">M1 · Movable</text>
+    <text x="458" y="337">Camera</text>
+    <text x="242" y="270" text-anchor="end">Beamsplitter</text>
+    <g font-family="Menlo, Consolas, monospace" font-weight="normal" font-size="15">
+      <text x="60" y="242" fill="#af3622">633 nm</text>
+      <text x="242" y="293" text-anchor="end" fill="#115da8">BS013</text>
+      <text x="502" y="119">100 mm</text>
+      <text x="551" y="248" text-anchor="middle">100 mm</text>
+      <text x="771" y="177" text-anchor="middle">Δx</text>
+    </g>
+  </g>
+</svg>
