@@ -61,8 +61,9 @@
 </style>
 <script type="importmap">
 { "imports": {
-  "three": "https://cdn.jsdelivr.net/npm/three@0.160.0/build/three.module.js",
-  "three/addons/": "https://cdn.jsdelivr.net/npm/three@0.160.0/examples/jsm/"
+  "three": "./three/three.module.min.js",
+  "three/addons/controls/OrbitControls.js": "./three/OrbitControls.js",
+  "three/addons/renderers/CSS2DRenderer.js": "./three/CSS2DRenderer.js"
 } }
 </script>
 </head>
@@ -98,8 +99,6 @@ const show = v => Array.isArray(v) ? '[' + v.map(show).join(', ') + ']' : (typeo
 const stage = $('stage');
 function note(text) { $('note').textContent = text || ''; $('note').style.display = text ? 'block' : 'none'; }
 
-// three.js comes from a CDN. Without it (offline) the list and each part's audit still load; the stage says why it
-// draws nothing.
 let view = null;
 try {
   const [THREE, controls, labels] = await Promise.all([import('three'), import('three/addons/controls/OrbitControls.js'),
@@ -107,8 +106,8 @@ try {
   view = makeView(THREE, controls.OrbitControls, labels.CSS2DRenderer, labels.CSS2DObject);
 } catch (e) {
   $('toggles').style.display = 'none'; $('hint').style.display = 'none';
-  note('The 3D view needs an internet connection: it loads three.js from cdn.jsdelivr.net, which could not be reached. '
-       + 'The audit of each part (on the right) does not need it.');
+  note('The 3D view failed to start. The parts list and audit are still available.');
+  console.error(e);
 }
 
 function makeView(THREE, OrbitControls, CSS2DRenderer, CSS2DObject) {

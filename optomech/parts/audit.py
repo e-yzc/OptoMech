@@ -21,6 +21,7 @@ from urllib.parse import parse_qs, urlparse
 
 import yaml
 
+from ..view.assets import THREE_MODULES
 from . import catalog, vendor
 
 _PAGE = Path(__file__).parents[1] / "view" / "static" / "catalog.html"
@@ -366,6 +367,8 @@ def serve(port: int = 8766) -> None:
             url = urlparse(self.path)
             if url.path == "/":
                 self._send(_PAGE.read_bytes(), "text/html; charset=utf-8")
+            elif url.path in THREE_MODULES:
+                self._send(THREE_MODULES[url.path].read_bytes(), "text/javascript; charset=utf-8")
             elif url.path == "/api/parts":  # the stored verdicts: no vendor body is loaded for the list
                 self._send(cached("*", listing), "application/json")
             elif url.path == "/api/part":  # one part measured on its vendor body now, with the meshes to draw
