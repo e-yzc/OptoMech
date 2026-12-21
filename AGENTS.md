@@ -7,7 +7,7 @@ with nothing set up, from a shell. Both give the same results.
 ## Designing a setup
 
 1. Read the scene format once: `optomech/scene/SCENE.md`. Topics with more detail are in `optomech/scene/guide/`
-   (optimize, polarization, gratings, prisms, acousto-optics, the report, sequential prescriptions, pupil diffraction,
+   (optimize, design, aiming, polarization, gratings, prisms, acousto-optics, the report, sequential prescriptions, pupil diffraction,
    detector imaging, notes).
 2. Find parts: `uv run optomech parts --vendor Thorlabs` lists them as JSON, and each record is a file in
    `optomech/parts/catalog/<vendor>/`. Use catalog parts. Never invent a part number.
@@ -21,14 +21,39 @@ with nothing set up, from a shell. Both give the same results.
    Choose real holders for placeholders. In the parts list, resolve `not_in_catalog`, `not_orderable`, `unpriced`
    and `assumptions`. A null `total_cost_usd` means unknown cost. Quote `priced_subtotal_usd` only as a subtotal.
    An empty diagnostics list does not establish buildability. Report outstanding work explicitly.
-6. Do not tune distances and angles by hand. Give the scene an `optimize` block (what may move, what a detector
-   should measure) and run `uv run optomech optimize scene.yaml -o solved.yaml`.
+6. Do not tune distances and angles by hand. Give the scene an `optimize` block and run
+   `uv run optomech optimize scene.yaml -o solved.yaml`. For a custom merit function use the Python optimizer
+   below. Trace the selected placement again and check every required limit.
 7. For the person you work with: `optomech view scene.yaml` opens a live 3D page, `optomech bom scene.yaml`
    gives the parts list, `optomech step scene.yaml -o out.step` a CAD assembly (needs the `cad` extra).
 
 With MCP (`uv run optomech mcp`, registered in `.mcp.json`) the same steps are the tools `scene_guide`,
 `list_parts`, `get_part`, `trace_scene`, `optimize_scene`, `view_scene`, `parts_list` and `export_step`.
 Request a guide topic as needed. Search parts by number or description and follow `next_offset` until null.
+
+## Choosing a focus or comparing placements
+
+Start with [the two-field example](optomech/scene/guide/design.md) or `scene_guide(topic="design")`.
+Both examples use the same six rays. Run them from the repository root.
+
+- **Native optimization** — `uv run optomech optimize examples/worst_field.yaml -o solved.yaml`.
+  Use `targets` for least-squares alignment. For worst-field blur use `objective` with `aggregation: max`
+  and one-sided `constraints`. Check `valid`, `feasible` and `converged` separately. See `scene_guide(topic="optimize")`.
+- **Custom optimization** — `uv run python examples/custom_focus.py`. Use [prepare_scene](docs/repeated-design.md)
+  and [optimize_design](docs/design-optimization.md) for Python callbacks. Pass bounds and constraints explicitly.
+  For an external search, call `evaluate` or `evaluate_many` and reuse the native trace. MCP does not execute callbacks.
+- **Several configurations** — run `uv run python examples/folded_imaging.py` or request `scene_guide(topic="folded")`.
+  Put each flex position or tolerance in a named `PreparedDesignGroup` case. Use `DesignCase` to map shared
+  variables to absolute placements. Check `cases` and each constraint's `limiting_case`. Use `GroupMeasure`
+  for quantities spanning cases. Hidden traces in a callback fall outside the optimizer's ray budget.
+- **Moving mirrors** — use `aim` and `target_xy` for fixed pupil samples, or `direction` for fixed emission.
+  In Python, `aimed_grid` takes field origins and pupil XY. Read `hits.direction_world` for incident vectors.
+  Append [convex supports](docs/convex-blockers.md) to `scene.extra_blockers` to keep automatic hardware.
+  Use `convex_blocker` in Python or `obstacles` with `vertices` and `faces` for the same solid in tracing and STEP.
+  See `scene_guide(topic="aiming")` for `audit_aim`, face frames, clear apertures, mirror footprints and blockers.
+- **Missing rays** — use [RayBundle.from_grid and named queries](docs/ray-bundles.md) to keep field, pupil
+  and chief IDs. A camera hit can bypass a monitor. Check `trial.check_path` and `trial.hits` before scoring.
+  Keep full history for loss diagnostics. Reject incomplete required paths in custom objectives.
 
 ## Conventions that are easy to get wrong
 

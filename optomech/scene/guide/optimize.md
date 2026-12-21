@@ -1,5 +1,10 @@
 ## Optimize
 
+For a runnable comparison of worst-field focus and a custom Python objective, see
+[the two-field example](design.md) or request `scene_guide(topic="design")`.
+Use `targets` for the least-squares solve below. Use [a scalar objective](#worst-field-focus-and-one-sided-limits)
+when the largest spot or an engineering limit determines the answer.
+
 Do not tune distances and angles by hand. Say what may move and what a detector should measure, and let
 `optimize` (the `optimize_scene` tool) solve for it. The parts stay as they are: only positions and angles change.
 
@@ -127,3 +132,37 @@ and returns `ray_limit`.
 With a budget, wavelength warnings cover only light that actually reaches each optic
 in the final verification. An obstructed path can therefore produce fewer warnings
 than the separate check through hardware in an unrestricted report.
+
+### Worst-field focus and one-sided limits
+
+For a single scalar objective, replace the `targets` list with `objective` and optional `constraints`.
+Run `uv run optomech optimize examples/worst_field.yaml -o /tmp/focus.yaml` or use the same scene with
+`optimize_scene`. Two fans focus at 8 and 12 mm. The blur radii balance at z = 10.6667 mm.
+
+```yaml
+optimize:
+  variables:
+    - {of: camera, vary: z, min: 7, max: 13}
+  objective: {at: camera, measure: rms_radius_mm, group_by: source, aggregation: max, weighting: uniform}
+  constraints:
+    - {at: camera, measure: rms_radius_mm, group_by: source, weighting: uniform, max: 0.23}
+```
+
+If the scene also contains a monitor named `stop`, add `- {at: stop, measure: coverage, min: 1}`
+to `constraints`. Rays can miss the monitor and still reach the camera.
+
+Each measurement selects a detector or monitor with `at`. Use `source: beam` or `sources: [left, right]`
+to limit the measurement to specified launches. By default every source participates. Each group has its
+own centroid. `group_by: field` (default) uses the source and field ID, with one field per ordinary source.
+`group_by: source` combines fields within each source. `weighting: power` (default) weights rays by their
+incident power. `uniform` counts each arriving sample equally. Minimize the largest (`aggregation: max`,
+default) or mean (`mean`) group RMS. By default every launch in each group must arrive. Lower
+`min_coverage` only if partial spots are meaningful. Set `require_chief: true` to require a unique arriving
+chief in each spot. Empty spots are invalid.
+
+Every constraint checks all selected groups against one `min` or `max`. For `measure: coverage` the bound
+is a fraction. For `rms_radius_mm` it is a length. Read `feasible`, each constraint's `margin` and
+`limiting_field` separately from search `converged`. Positive margins are inside the limit. The search uses
+bounded direct trials and verifies the selected placement at the precision written to the solved scene.
+It can stop at a local minimum. Least-squares prealignment, gain thresholds, sensitivity and optimization
+plots apply only to `targets`. Python callbacks are available through `optimize_design` in Python only.

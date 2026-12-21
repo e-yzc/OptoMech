@@ -24,10 +24,14 @@ def test_mcp_server_offers_the_engine_as_tools():
 
     instructions, tools, guide = asyncio.run(go())
     assert {t.name for t in tools} == {"scene_guide", "list_parts", "get_part", "check_scene", "trace_scene", "beam_profile", "parts_list",
-                                       "save_scene", "export_step", "view_scene", "fetch_vendor_files", "audit_parts",
+                                       "suggest_mounts", "save_scene", "export_step", "view_scene", "fetch_vendor_files", "audit_parts",
                                        "optimize_scene", "sequential_design", "detector_irradiance", "pupil_diffraction", "fiber_scan", "audit_lens_file", "import_lens_file"}
     assert all(t.description and len(t.description) > 40 for t in tools)  # an agent chooses tools by these
     assert "scene_guide" in instructions and guide.contents[0].text.startswith("# Scene format")
+    assert 'scene_guide(topic="design")' in instructions
+    for tool in tools:
+        if tool.name in {"scene_guide", "trace_scene", "optimize_scene"}:
+            assert "design" in tool.description
     # Every topic file is registered, listed in SCENE.md and served.
     from optomech.mcp_server import _GUIDE, _GUIDE_TOPICS
     assert sorted(_GUIDE_TOPICS) == sorted(p.stem for p in (_GUIDE.parent / "guide").glob("*.md"))
@@ -74,6 +78,20 @@ def test_mcp_errors_say_what_to_change():
     # a collision is a diagnostic in a result, not an error: the report's own check is
     # test_cad.py::test_report_and_export_share_the_collision_check, and results pass through MCP whole
     # (test_mcp_trace_matches_the_engine)
+
+
+def test_mount_suggestions_match_cli(tmp_path, capsys):
+    from optomech.cli import main
+    from optomech.view.workspace import Workspace
+
+    path = tmp_path / Workspace(tmp_path).create({"name": "Focus", "template": "focus"})["file"]
+    before = path.read_bytes()
+    assert main(["mounts", str(path), "Camera"]) == 0
+    cli = json.loads(capsys.readouterr().out)
+    suggested = call("suggest_mounts", {"scene_path": str(path), "names": ["Camera"]})
+    assert suggested.structured_content == cli
+    assert cli["items"][0]["mount"]["adapter"] == "AE4M6M"
+    assert path.read_bytes() == before
 
 
 def test_mcp_catalog_and_parts_list():
@@ -198,6 +216,30 @@ elements:
     assert missing.is_error and "has no 'optimize' block" in missing.content[0].text
 
 
+def test_mcp_design_guide_examples(capsys):
+    """An installed MCP client can obtain the examples without a checkout."""
+    import re
+    import runpy
+
+    import pytest
+
+    base = EXAMPLE.parent
+    guide = call("scene_guide", {"topic": "design"}).content[0].text
+    scene, = re.findall(r"```yaml\n(.*?)```", guide, re.S)
+    custom, _ = re.findall(r"```python\n(.*?)```", guide, re.S)
+    assert scene == (base / "worst_field.yaml").read_text()
+    assert custom == (base / "custom_focus.py").read_text()
+    solved = call("optimize_scene", {"scene_yaml": scene}).structured_content
+    assert solved["converged"] and solved["feasible"] and solved["valid"]
+    assert solved["objective"] == pytest.approx(0.21773, abs=5e-6)
+    report = call("trace_scene", {"scene_yaml": solved["scene_yaml"]}).structured_content
+    assert report["rays_launched"] == 6
+    assert report["detectors"]["camera"]["rms_radius_mm"] == pytest.approx(2.011817, abs=1e-6)
+    runpy.run_path(str(base / "custom_focus.py"), run_name="__main__")
+    output = capsys.readouterr().out
+    assert "11.2000 mm" in output and "10.8169 mm" in output
+
+
 def test_sequential_design_export_and_errors():
     from pathlib import Path
 
@@ -284,3 +326,27 @@ def test_catalog_search_and_guide_topics():
     full = call("scene_guide", {"topic": "all"}).content[0].text
     assert full.startswith(main) and detail in full and detail not in main
     assert call("scene_guide", {"topic": "../report"}).is_error
+
+
+def test_mcp_folded_guide_example(capsys):
+    import re
+    import runpy
+
+    script = EXAMPLE.parent / "folded_imaging.py"
+    guide = call("scene_guide", {"topic": "folded"}).content[0].text
+    example, = re.findall(r"```python\n(.*?)```", guide, re.S)
+    assert example == script.read_text()
+    runpy.run_path(str(script), run_name="__main__")
+    output = capsys.readouterr().out
+    assert output.count("15 image hits") == 2
+    assert "134.3484 mm" in output and "0.00556 mm" in output
+
+
+def test_mcp_convex_support_guide():
+    import re
+
+    guide = call("scene_guide", {"topic": "aiming"}).content[0].text
+    example, = re.findall(r"```yaml\n(.*?)```", guide, re.S)
+    trace_result = call("trace_scene", {"scene_yaml": example})
+    assert not trace_result.is_error, trace_result.content
+    assert trace_result.structured_content["detectors"]["camera"]["power"] == 0.5

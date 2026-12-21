@@ -3,7 +3,17 @@
 A scene is one YAML file: a table, light sources, and optical elements built from catalog parts.
 The engine traces it and reports what the light does and whether the hardware fits.
 
-Files named `examples/...` here and in the guide are in the source repository; an installed package does not carry them.
+For two fields with different best foci, start with [the native and custom optimization examples](guide/design.md)
+or request `scene_guide(topic="design")`. It includes the complete YAML and Python, a missing-ray check and
+the expected results. Files named `examples/...` live in the source repository.
+For one placement across several source positions or tolerances, see [folded imaging](guide/folded.md)
+or request `scene_guide(topic="folded")`. The Python example scores all configurations together.
+
+Use [optimize](guide/optimize.md) for alignment targets, worst-field objectives and feasibility limits.
+Use [aiming](guide/aiming.md) to keep a pupil grid fixed while moving mirrors or to place a backing
+behind an optical face. These bench calculations use the standard installation.
+
+## Sequential prescriptions
 
 For an ordered prescription, use `optomech sequential` with `kind: sequential`. Give `name`,
 `wavelengths_nm`, `entrance_pupil_mm` and a list of air-spaced `lenses`, each with `name`, `r1`, `r2`,
@@ -17,7 +27,8 @@ minimizes mean square spot radius only on request (`--optimize NEW.yaml`). Vary 
 contain the starting value and exclude zero. The native bench checks the result.
 `--imaging` adds radial PSF and incoherent MTF per wavelength for a fully transmitted
 converging circular pupil at NA up to 0.30. `--png FILE` also plots the profiles.
-Analysis needs the `design` extra (`pip install "optomech[design]"`, in a checkout `uv sync --extra design`); optimization also needs PyTorch (`pip install torch`).
+Sequential analysis needs the `design` extra (`pip install "optomech[design]"`, in a checkout `uv sync --extra design`).
+Sequential optimization also needs PyTorch (`pip install torch`).
 
 ## Conventions
 
@@ -47,10 +58,11 @@ mount_defaults:                   # optional; merged into every element's `mount
   base: BA1S/M
 sources: [...]
 elements: [...]
+optimize: {...}                   # optional, variables with targets or an objective and optional constraints
 cages:                            # optional, with a table
   lift: [lift_lower, lift_upper]  # mirrors sharing a vertical four-rod frame
   readout: {center: [75, 0], members: [lens, sensor]}
-obstacles:                        # optional; keep-out boxes, e.g. another experiment's equipment
+obstacles:                        # optional keep-out boxes or convex solids
   - {name: wall, center: [150, 40, 60], size: [20, 80, 120], yaw_deg: 0}
 fresnel:                          # optional
   ghost_order: 2                  # reflections a ghost ray may take and be traced (0 to 8; trace and view: 2)
@@ -61,6 +73,9 @@ coupling:                         # optional
   model: paraxial                 # how a coupling into a single-mode fibre is computed: paraxial (default) or field
 materials: {...}                  # optional; glasses of the scene's own (see Materials)
 ```
+
+For a convex support give `name`, world `vertices` and indexed `faces` under `obstacles`.
+See [the tetrahedron example](guide/aiming.md#trace-a-convex-support-and-export-it-to-step).
 
 Each `cages` entry names one custom fixture. List round 25.4 mm plane mirrors or lenses and inline
 rectangular detectors with the same x,y and no individual `mount`. An explicit `center` allows
@@ -95,9 +110,10 @@ on `trace` (and `min_child_power` in the `trace_scene` tool) overrides it. The l
 is lost: it is in no detector's power. At the default, only children of no power at all are dropped (the reflection of
 a dichroic at a wavelength it does not reflect), and every number is as if they were traced.
 
-An obstacle is an upright box (`center` and `size` in mm, turned by `yaw_deg` about z). It stops the rays that
-meet it, and every body of the setup that reaches into it is a collision. Its name must differ from every source
-and element name.
+An obstacle is a box with `center` and full `size` in mm. Use `yaw_deg` to turn it about world z, or `axes` to
+give its three right-handed orthonormal local axes as rows in world coordinates. `size` follows local x, y, z.
+Rays that meet the box stop there, and every body that reaches into it is a collision. Its name must differ
+from every source and element name.
 
 ## Sources
 
@@ -158,6 +174,29 @@ the light, not a sample of it), takes no `rays` count, and `--rays` leaves it as
     - {direction: [0, 0, 1]}
     - {offset: [0.01, 0, 0], direction: [0.2, 0, 1], power: 0.5}
 ```
+
+A `rays` source can aim each launch at an explicit point on a named plane. Give `aim.target`, `aim.via` in
+travel order and a `target_xy` pair in the target surface's local coordinates for each launch. Omit `via` for
+a direct path. The source's `offset` still uses its own frame.
+
+```yaml
+- name: object
+  type: rays
+  position: [0, 0, 75]
+  axis: [1, 0, 0]
+  wavelength_nm: 530
+  aim: {target: stop_monitor, via: [fold]}
+  launch:
+    - {target_xy: [0, 0]}
+    - {target_xy: [0.6, -0.2], offset: [0, 0.2, 0]}
+```
+
+Automatic aiming supports any number of planar mirrors. Each trace recomputes the directions from the current
+source and surface poses, including optimization and tolerance trials. Fixed `direction` launches remain fixed
+in their source frame. The trace still checks the actual encounters and apertures. Put a `monitor` at an explicit
+entrance-pupil plane to audit an entrance pupil, or at the physical stop plane if it represents the stop itself.
+For a separate finite stop surface, target that surface or put a monitor just upstream and validate both
+encounters. Coincident distinct surfaces can make a monitor crossing ambiguous. See [Python aiming and frames](guide/aiming.md).
 
 A source without a traced field may sit inside glass: `medium: N-BK7` (a material, one of the scene's own, or a
 number) starts its rays with that index, so a point at a lens's apex or inside a polymer traces from there. A
@@ -222,6 +261,12 @@ paraboloid, which focuses light along its axis at f = radius / 2 with no spheric
 mirror; the off-axis kind, whose vertex lies off the part, is not modelled); `-1 < conic < 0` a prolate ellipsoid,
 imaging one focus onto the other (vertex to focus R / (1 + e), e = sqrt(-conic)); below -1 a hyperboloid (a
 Cassegrain secondary). The mirror's opening must lie within where the sag is defined, (1 + conic) c^2 r^2 < 1.
+
+An inline plane mirror can give `footprint: [width, height]` for the full rectangular substrate, `aperture:
+{rectangle: [width, height]}` for the clear area, and `thickness` for the solid backing along local −z. The
+aperture defaults to the footprint. Width and height are full dimensions in local x and y. The clear area
+reflects through its boundary. The remaining footprint absorbs through its outer edge. Rays beyond the
+footprint pass the plane unless they meet another solid. The backing stops rays arriving through the rear or a side.
 
 A cylindrical lens (a light sheet, a one-axis expander, anamorphic shaping) is a lens with `cylinder_deg`: each
 curved face is curved along one direction only and flat along the other (the cylinder axis). `cylinder_deg` is that
@@ -463,6 +508,13 @@ mount:
   adapter: AE4M6M                 # optional thread adapter
 ```
 
+The workbench writes the resolved hardware under `mount` when applying a suggested
+stack. A sibling `mount_locks: []` allows the workbench to reconsider any of its
+parts when the optic moves. List a role such as `optic_mount` to keep that part fixed.
+Locking an omitted optional role such as `base` keeps it omitted. Stacks with
+`mount_locks` are complete and bypass `mount_defaults`. Omit `mount_locks` for a
+manual stack that keeps its hardware when moved.
+
 - A mirror in a kinematic mount may be pitched up to the mount's adjustment range. Other mounts are fixed. The
   front plate of a KM100 turns with the optic and its back plate stays upright, so a tilted bore clips the beam where
   its tilted edge is; the report names the plate (`blocked[].piece`).
@@ -495,8 +547,8 @@ mount:
 
 ## The rest of the guide
 
-This file is the core: conventions, the top level, sources, elements, materials and mounts. The rest is one file
-a topic in `guide/`, and the `scene_guide` tool returns this file and then all of them, in this order:
+`scene_guide()` returns this core file. Request a topic by its filename without the extension, for example
+`scene_guide(topic="design")`. Use `topic="all"` for the core followed by these topics in order.
 
 - `guide/prisms.md`: Prisms
 - `guide/gratings.md`: Gratings and phase plates
@@ -507,5 +559,8 @@ a topic in `guide/`, and the `scene_guide` tool returns this file and then all o
 - `guide/diffraction.md`: Pupil diffraction
 - `guide/imaging.md`: Detector imaging
 - `guide/optimize.md`: Optimize
+- `guide/aiming.md`: Pupil aiming and rigid frames
+- `guide/design.md`: Native and custom optimization, ray bundles, ordered paths and repeated evaluations
+- `guide/folded.md`: Shared placements, flex cases, pupil grids and physical sensor verification
 - `guide/notes.md`: Notes
 

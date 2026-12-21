@@ -37,7 +37,7 @@ from .scene.yaml_input import load_yaml
 _GUIDE = Path(__file__).parent / "scene" / "SCENE.md"
 # The guide's topics, after SCENE.md and in this order (SCENE.md, "The rest of the guide").
 _GUIDE_TOPICS = ("prisms", "gratings", "acousto_optics", "polarization", "report", "sequential", "diffraction", "imaging",
-                 "optimize", "notes")
+                 "optimize", "aiming", "design", "folded", "notes")
 
 
 def _guide_text() -> str:
@@ -61,6 +61,16 @@ How to work:
 5. Inspect `parts_list` for not_in_catalog, not_orderable, unpriced and assumptions before proposing a build.
    A priced_subtotal_usd can exclude required parts. A null total_cost_usd means the cost is unknown.
    `export_step` creates a CAD assembly and `view_scene` opens the live viewer.
+
+For multi-field focus, request scene_guide(topic="design") for runnable native YAML and custom Python
+examples. Use optimize_scene with targets for alignment or an objective and constraints for worst-field
+blur. Check valid, feasible and converged separately. See scene_guide(topic="optimize") for the measures.
+For a moving mirror and fixed pupil samples, request scene_guide(topic="aiming"). A ray can miss a
+monitor and still reach the camera. Require coverage at each necessary plane. For exact ordered paths,
+field and pupil IDs, repeated evaluations and custom objectives use the Python API in the design topic.
+For shared variables across flex or tolerance cases, request scene_guide(topic="folded") for a runnable
+Python PreparedDesignGroup example with pupil sampling, signed margins and physical sensor checks.
+MCP accepts declarative scenes and does not execute Python callbacks.
 
 Positions are where the optics are, not where the posts are: the engine places the mount stack and tells you if it does not fit.
 Lens faces lose their Fresnel reflection (coated parts their coating's residual). `trace_scene` traces
@@ -149,8 +159,12 @@ def scene_guide_resource() -> str:
 
 @_tool
 def scene_guide(topic: str = "scene") -> str:
-    """Read the core scene format first (scene). For details request prisms, gratings, acousto_optics,
-    polarization, report, sequential, diffraction, imaging, optimize or notes. Use all for the entire guide."""
+    """Read the core scene format (scene). Request design for runnable native and custom optimization
+    examples, RayBundle, named hits, path checks and batch evaluation. Request folded for multi-configuration
+    optimization with a moving source and shared placements. Request optimize for targets,
+    objectives and constraints, or aiming for pupil aiming, oriented boxes and convex STEP supports. Other topics are
+    prisms, gratings, acousto_optics, polarization, report, sequential, diffraction, imaging and notes.
+    Use all for the entire guide."""
     if topic == "scene":
         return _GUIDE.read_text(encoding="utf-8")
     if topic == "all":
@@ -256,7 +270,9 @@ def trace_scene(scene_yaml: str | None = None, scene_path: str | None = None, ra
     `detectors` gives power, centroid, RMS radius, divergence, tilt, wavefront error and focus per detector. `blocked` says which hardware
     stopped how much light, `collisions` which bodies overlap, `mechanics.assemblies` how each mount stack is built.
 
-    rays overrides the ray count of every source (more rays, smoother statistics). blocking=False lets light pass
+    A detector hit can miss a required monitor. See scene_guide(topic="design") for checking ordered
+    paths and diagnosing individual lost rays in Python. Use scene_guide(topic="aiming") for pupil sampling.
+    rays changes the sample count for sampled sources. Explicit launch rows stay fixed. blocking=False lets light pass
     through mounts and posts, to see what the optics alone would do. Check mechanics.collision_bodies.mode.
     With CAD the default checks catalog solids, otherwise it uses approximate boxes and cylinders.
     vendor_bodies=True needs CAD and all vendor hardware bodies cached (fetch_vendor_files).
@@ -391,7 +407,13 @@ def beam_profile(detector: str, scene_yaml: str | None = None, scene_path: str |
 @_tool
 def optimize_scene(scene_yaml: str | None = None, scene_path: str | None = None, output_path: str | None = None,
                    max_iterations: int = 40, vendor_bodies: bool = False, allow_large: bool = False) -> dict[str, Any]:
-    """Solve a scene's `optimize` block: move the variables it names, within their ranges, until its targets are met.
+    """Solve a scene's `optimize` block within the declared variable ranges.
+
+    Use `objective` for worst-field or mean spot radius with optional one-sided `constraints`. Read
+    `objective`, `objective_limiting_field` and `feasible` separately from numerical `converged`.
+    For least-squares alignment give `targets` instead. See scene_guide(topic="optimize").
+    Request scene_guide(topic="design") for a complete scene and a comparison with a Python callback.
+    Callbacks run in the Python client only.
 
     Only positions and angles change; the parts stay as they are. `variables` gives how far each one moved and
     whether it stopped at a limit, `targets` each measure before and after and whether it is met. Act on
@@ -424,6 +446,18 @@ def optimize_scene(scene_yaml: str | None = None, scene_path: str | None = None,
     if target is not None:
         result["saved"] = str(target.resolve())
     return {**result, "scene_yaml": solved}
+
+
+@_tool
+def suggest_mounts(scene_yaml: str | None = None, scene_path: str | None = None,
+                   names: list[str] | None = None, vendor: str | None = None,
+                   locks: dict[str, dict[str, str | None]] | None = None) -> dict[str, Any]:
+    """Propose mounts, post stacks and a board without writing the scene. Omit names for all unmounted optics.
+    Pin a part with locks keyed by element name then mount role. A null part excludes that role.
+    Review warnings and verify clearance with solid models before building."""
+    from .mechanics.selection import suggest_mounts as suggest
+
+    return suggest(_scene(scene_yaml, scene_path), names, vendor=vendor, locks=locks)
 
 
 @_tool
