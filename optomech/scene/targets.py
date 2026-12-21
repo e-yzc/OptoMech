@@ -44,6 +44,8 @@ def _build_variable(spec, placed: dict[str, dict], i: int) -> Variable:
     if unknown or not names:
         raise SceneError(f"{who}: 'of' names {unknown or names!r}, which is not a source or element. Known: {sorted(placed)}")
     who, vary = f"{who} ({', '.join(names)})", spec["vary"]
+    if any("bundle" in placed[n] for n in names):
+        raise SceneError(f"{who}: bundle origins and directions are in world coordinates; prepare a new bundle to move them")
     if not isinstance(vary, str) or vary not in (*_COORDS, "along_axis", *_ANGLES, *POLARIZATION_VARIES):
         raise SceneError(f"{who}: 'vary' must be one of x, y, z, along_axis, yaw_deg, pitch_deg (or, of a polarizer, "
                          f"waveplate or Faraday rotator, {', '.join(POLARIZATION_VARIES)}), got {vary!r}")
@@ -148,11 +150,14 @@ def _build_target(spec, sources: list[Source], elements: list[Element], i: int) 
 def _build_optimize(spec, data: dict, sources: list[Source], elements: list[Element]) -> Optimize:
     if not isinstance(spec, dict):
         raise SceneError("optimize: must be a mapping with 'variables' and 'targets'")
-    _check_keys(spec, {"variables", "targets", "avoid_collisions"}, {"variables", "targets"}, "optimize")
+    scalar = "objective" in spec
+    keys = {"objective", "constraints"} if scalar else {"targets"}
+    _check_keys(spec, {"variables", "avoid_collisions"} | keys,
+                {"variables", "objective" if scalar else "targets"}, "optimize")
     avoid = spec.get("avoid_collisions", False)
     if not isinstance(avoid, bool):
         raise SceneError(f"optimize: 'avoid_collisions' must be true or false, got {avoid!r}")
-    for key in ("variables", "targets"):
+    for key in (("variables",) if scalar else ("variables", "targets")):
         if not (isinstance(spec[key], list) and spec[key]):
             raise SceneError(f"optimize: '{key}' must be a list with at least one entry")
     placed = {s["name"]: s for s in [*data["sources"], *data["elements"]]}
@@ -163,5 +168,16 @@ def _build_optimize(spec, data: dict, sources: list[Source], elements: list[Elem
             if (name, v.vary) in seen:
                 raise SceneError(f"optimize: '{v.vary}' of '{name}' is varied by more than one variable")
             seen.add((name, v.vary))
+    if scalar:
+        from ..optimize.design import validate_measure
+
+        limits = spec.get("constraints", [])
+        if not isinstance(limits, list):
+            raise SceneError("optimize: 'constraints' must be a list of one-sided limits")
+        detectors = [e.name for e in elements if e.type in ("monitor", "detector")]
+        names = [s.name for s in sources]
+        objective = validate_measure(spec["objective"], elements=detectors, sources=names)
+        constraints = tuple(validate_measure(c, constraint=True, elements=detectors, sources=names) for c in limits)
+        return Optimize(variables, [], avoid, objective, constraints)
     targets = [_build_target(t, sources, elements, i) for i, t in enumerate(spec["targets"])]
     return Optimize(variables, targets, avoid_collisions=avoid)

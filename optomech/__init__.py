@@ -1,9 +1,28 @@
 from .analysis.report import summarize
 from .cli import main
-from .engine.trace import TraceResult, ghost_orders, trace
+from .design import (
+    CaseEvaluation,
+    DesignCase,
+    Evaluation,
+    GroupEvaluation,
+    PreparedDesign,
+    PreparedDesignGroup,
+    prepare_scene,
+)
+from .engine.trace import TraceResult, ghost_orders, trace, trace_many
+from .geometry import Frame
+from .mechanics import box_from_frame, convex_blocker, rear_box
+from .optimize.design import GroupMeasure, optimize_design, score_design
+from .rays import HitResult, PathResult, RayBundle, aimed_grid, check_path, hits
 from .scene import Scene, SceneError, check_rays, load_scene, scene_from_dict
+from .scene.aiming import PupilAim, audit_aim, resolve_aim
 
-__all__ = ["Scene", "SceneError", "TraceResult", "load_scene", "main", "scene_from_dict", "summarize", "trace", "trace_report"]
+__all__ = [
+    "CaseEvaluation", "DesignCase", "GroupEvaluation", "GroupMeasure", "PreparedDesignGroup",
+    "Evaluation", "Frame", "HitResult", "PathResult", "PreparedDesign", "PupilAim", "RayBundle", "Scene", "SceneError", "TraceResult",
+    "aimed_grid", "audit_aim", "box_from_frame", "check_path", "convex_blocker", "hits", "load_scene", "main", "optimize_design", "prepare_scene", "rear_box", "resolve_aim",
+    "scene_from_dict", "score_design", "summarize", "trace", "trace_many", "trace_report",
+]
 
 
 def trace_report(scene: Scene, *, ghosts: int | None = None, allow_large: bool = False) -> dict:

@@ -1,0 +1,29 @@
+# Two converging fans. Each has its own centroid and best focus.
+name: Worst-field focus
+sources:
+  - name: near
+    type: rays
+    position: [-2, 0, 0]
+    axis: [0, 0, 1]
+    wavelength_nm: 530
+    launch:
+      - {direction: [0, 0, 1]}
+      - {offset: [-0.8, 0, 0], direction: [0.1, 0, 1]}
+      - {offset: [0.8, 0, 0], direction: [-0.1, 0, 1]}
+  - name: far
+    type: rays
+    position: [2, 0, 0]
+    axis: [0, 0, 1]
+    wavelength_nm: 530
+    launch:
+      - {direction: [0, 0, 1]}
+      - {offset: [-2.4, 0, 0], direction: [0.2, 0, 1]}
+      - {offset: [2.4, 0, 0], direction: [-0.2, 0, 1]}
+elements:
+  - {name: camera, type: detector, position: [0, 0, 10], axis: [0, 0, 1], size: [10, 10]}
+optimize:
+  variables:
+    - {of: camera, vary: z, min: 7, max: 13}
+  objective: {at: camera, measure: rms_radius_mm, group_by: source, aggregation: max, weighting: uniform}
+  constraints:
+    - {at: camera, measure: rms_radius_mm, group_by: source, weighting: uniform, max: 0.23}

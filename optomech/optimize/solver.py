@@ -14,6 +14,7 @@ from __future__ import annotations
 
 import copy
 import math
+from decimal import Decimal
 
 import numpy as np
 import yaml
@@ -34,6 +35,7 @@ from ..scene import (
     scene_from_dict,
 )
 from ..scene import Scene as Scene
+from ..scene.aiming import UnreachableAim
 from ..scene.yaml_input import load_yaml
 
 # What a target's residuals are lives in residuals.py; what is said about the solution and how it is written
@@ -86,6 +88,7 @@ class _Problem:
             raise SceneError("the scene has no 'optimize' block. Add one with 'variables' (what may move) and "
                              "'targets' (what a detector should measure); the scene guide shows the form")
         self.variables: list[Variable] = self.scene.optimize.variables
+        self.objective = self.scene.optimize.objective
         self.targets: list[Target] = self.scene.optimize.targets
         # The field takes four more traces per trial; trace it only when a target is measured from it (a paraxial
         # coupling is not: needs_field).
@@ -110,6 +113,18 @@ class _Problem:
         # (element, detector, clearance in mm) for each limit so narrowed).
         self.lo = [v.lo for v in self.variables]
         self.hi = [v.hi for v in self.variables]
+        # Project absolute limits onto the writable grid once. Use the original decimal
+        # bounds, since recovering them from a shift can move an exact endpoint by one ulp.
+        self.output_limits = {}
+        scale = 10 ** _DIGITS
+        for v, spec in zip(self.variables, self.data["optimize"]["variables"], strict=True):
+            if "range" in spec:
+                continue
+            lo = math.ceil(Decimal(str(spec["min"])) * scale) / scale
+            hi = math.floor(Decimal(str(spec["max"])) * scale) / scale
+            if lo > hi:
+                raise SceneError(f"optimize: no value of {v.of[0]}.{v.vary} within bounds at six decimal places")
+            self.output_limits[v.of[0], v.vary] = lo, hi
         self.stops: dict[tuple[int, str], tuple[str, str, float]] = {}
         self._keep_in_front()
         self.avoid_collisions = self.scene.optimize.avoid_collisions
@@ -136,7 +151,12 @@ class _Problem:
         """Narrow each position variable so that, moved alone, it cannot carry an element through the plane of a
         target detector that it stands in front of (within the detector's diameter): the detector would then
         measure the light before that element, and the two would occupy one place."""
-        for d in _target_detectors(self.scene, self.targets):
+        detectors = _target_detectors(self.scene, self.targets)
+        if self.objective is not None:
+            assert self.scene.optimize is not None
+            names = {spec["at"] for spec in (self.objective, *self.scene.optimize.constraints)}
+            detectors = [e for e in self.scene.elements if e.name in names]
+        for d in detectors:
             n = np.array(d.axis, dtype=np.float64)
             for e in self.scene.elements:
                 pair = _facing(e, d)
@@ -170,7 +190,11 @@ class _Problem:
                 for c, start, a in zip(_COORDS, raw["position"], along):
                     if a:
                         out[name, c] = out.get((name, c), start) + shift * a
-        return out if digits is None else {k: round(v, digits) for k, v in out.items()}
+        if digits is not None:
+            out = {k: round(v, digits) for k, v in out.items()}
+            for key, (lo, hi) in self.output_limits.items():
+                out[key] = min(hi, max(lo, out[key]))
+        return out
 
     def affords(self, traces: int, reserve: int = 0, *, chiefs: int = 0) -> bool:
         """Whether `traces` more traces of the scene can be launched and leave room for `reserve` after them."""
@@ -212,9 +236,18 @@ class _Problem:
                     src.rays = 1
                     if src.wave:
                         src.type, src.diffraction = "collimated", False
+        try:
+            traced = trace_many(built, device="cpu", dtype="float64", wave=self.wave and not chief_only,
+                                block=not chief_only, record_segments=chief_only)
+        except UnreachableAim:
+            # Launch planning fails before propagation. Keep valid derivative probes in the same batch.
+            if len(scenes) > 1:
+                return [self._trace_scenes([sc], chief_only)[0] for sc in scenes]
+            if not self.traces:
+                raise
+            self.traces += 1
+            return [None]
         self.traces += len(scenes)
-        traced = trace_many(built, device="cpu", dtype="float64", wave=self.wave and not chief_only,
-                            block=not chief_only, record_segments=chief_only)
         self.rays += sum(result.rays_traced for result in traced)
         results = iter(traced)
         return [None if sc is None else (sc, next(results)) for sc in scenes]
@@ -557,6 +590,8 @@ def _result(problem: _Problem, solution, values: dict, end, max_iterations: int,
             raw = problem.placed[v.of[0]]
             entry["start"] = raw["position"][_COORDS.index(v.vary)] if v.vary in _COORDS else raw[v.vary]
             entry["value"] = values[v.of[0], v.vary]
+            if (v.of[0], v.vary) in problem.output_limits:
+                entry["change"] = round(entry["value"] - entry["start"], _DIGITS) + 0.0
         variables.append(entry)
         if stop:
             element, detector, clearance = stop
@@ -646,6 +681,13 @@ def optimize(text: str, max_iterations: int = 40, use_vendor: bool = False, png:
     problem = _Problem(text)
     check_rays(problem.scene, allow_large)
     _replace_numbers(text, problem.values([0.0] * len(problem.variables)))  # can the result be written? before solving
+    if problem.objective is not None:
+        from .placement import solve_placement
+
+        if png or gain_stop is not None:
+            raise SceneError("optimization PNG and gain_stop require least-squares targets")
+        result, _, values = solve_placement(problem, max_iterations, use_vendor=use_vendor)
+        return result, _replace_numbers(text, values)
     solution = _solve(problem, max_iterations, gain_stop=gain_stop)
     x, start, history = solution[:3]
     values = problem.values(x.tolist(), _DIGITS)
@@ -695,6 +737,14 @@ def optimize_dict(data: dict, max_iterations: int = 40, prealign: bool = False,
         raise SceneError(f"collision_mode must be 'primitives' or 'cad', not {collision_mode!r}")
     problem = _Problem(data)
     problem.max_rays = max_rays
+    if problem.objective is not None:
+        from .placement import solve_placement
+
+        if prealign or gain_stop is not None:
+            raise SceneError("prealign and gain_stop require least-squares targets")
+        result, solved_data, _ = solve_placement(problem, max_iterations, summarize=summarize,
+                                                  collision_mode=collision_mode)
+        return result, solved_data
     if not problem.affords(len(problem.variables) + 2 + bool(prealign)):
         raise SceneError(f"optimize: the search may launch {max_rays} rays, and it needs at least "
                          f"{least_rays(data, prealign)} (a trace of the start, one per variable for the slopes, and "
@@ -761,6 +811,10 @@ def least_rays(data: dict, prealign: bool = False) -> int:
     one per variable for the slopes, and one of the result. Prealignment adds a check for dark targets.
     A dark start that requires chief-ray steering may need additional budget."""
     problem = _Problem(data)
+    if problem.objective is not None:
+        if prealign:
+            raise SceneError("prealign requires least-squares targets")
+        return 2 * rays_traced(problem.scene, False, reserve_retrace=True)
     return (len(problem.variables) + 2 + bool(prealign)) * rays_traced(problem.scene, problem.wave, reserve_retrace=True)
 
 

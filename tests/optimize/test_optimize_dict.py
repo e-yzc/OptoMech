@@ -361,3 +361,29 @@ def test_jacobian_chunks_traces_without_changing_the_solve(monkeypatch):
     actual = optimize_dict(scene, max_iterations=2, summarize=False)
     assert max(sizes) == 1
     assert actual == expected
+
+
+@pytest.mark.parametrize(("start", "lower", "upper", "expected"), [
+    (10, 7, 10.6500008, 10.65),
+    (11, 10.6799992, 13, 10.68),
+    (10.650001, 7, 10.6500008, 10.65),  # old solution rounded past its limit
+    (10.6500001, 10.6499998, 10.6500002, 10.65),  # only one writable position
+])
+def test_scalar_placement_rounds_inside_bounds_and_can_be_reused(start, lower, upper, expected):
+    data = yaml.safe_load((EXAMPLES / "worst_field.yaml").read_text())
+    data["elements"][0]["position"][2] = start
+    data["optimize"]["variables"][0].update(min=lower, max=upper)
+    for _ in range(2):
+        previous = data["elements"][0]["position"][2]
+        result, data = optimize_dict(data, summarize=False)
+        assert result["valid"] and result["feasible"] and result["converged"]
+        assert data["elements"][0]["position"][2] == expected
+        assert result["variables"][0]["shift"] == pytest.approx(expected - previous)
+
+
+def test_no_writable_position_inside_bounds():
+    data = yaml.safe_load((EXAMPLES / "worst_field.yaml").read_text())
+    data["elements"][0]["position"][2] = 10.6500005
+    data["optimize"]["variables"][0].update(min=10.6500002, max=10.6500008)
+    with pytest.raises(SceneError, match="six decimal places"):
+        optimize_dict(data, summarize=False)
