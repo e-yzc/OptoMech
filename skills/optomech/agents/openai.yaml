@@ -1,0 +1,4 @@
+interface:
+  display_name: "OptoMech"
+  short_description: "Trace and optimize free-space optical benches"
+  default_prompt: "Use $optomech to check which mounts and posts clip my beam."

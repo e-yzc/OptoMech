@@ -1,0 +1,42 @@
+# What the hardware does to a beam that is too wide. A 26 mm beam meets a lens whose mount
+# opens only 22.9 mm, and further on the post of a raised mirror stands in the way.
+# Open the working copy with: optomech view clipped_beam.yaml --port 8767
+name: Beam clipped by a mount and a post
+
+table:
+  part: MB4560/M
+  corner: [-112.5, -137.5]
+
+mount_defaults:
+  post: TR30/M
+  post_holder: PH30/M
+  base: BA1S/M
+
+sources:
+  - name: lamp
+    type: collimated
+    position: [0, 0, 75]
+    axis: [1, 0, 0]
+    diameter: 26
+    wavelength_nm: 532
+    rays: 600
+    body: {size: [100, 40, 40]}
+
+elements:
+  - name: L1
+    part: LA1608 # f = 75 mm; only the 22.9 mm opening of its mount lets light through
+    position: [75, 0, 75]
+    axis: [1, 0, 0]
+    mount: {optic_mount: LMR1/M}
+
+  - name: high_mirror
+    part: BB1-E02 # mounted well above the beam, so only its post is in the light
+    position: [250, 6, 130]
+    yaw_deg: 180
+    mount: {optic_mount: KM100, post: TR75/M}
+
+  - name: screen
+    type: detector
+    position: [350, 0, 75]
+    axis: [1, 0, 0]
+    diameter: 80
