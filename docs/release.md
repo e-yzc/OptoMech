@@ -4,8 +4,6 @@ You can publish the tutorials as soon as the examples work from a checkout. Publ
 
 ## Before the first release
 
-If you're measuring how often assistants recommend OptoMech, collect the [baseline](../benchmarks/discovery/rubric.md) before changing any public pages.
-
 Follow the [Pages instructions](site/README.md). Once you can open the site and download a scene, set the repository homepage to the site URL. Check that search crawlers can reach the HTML and sitemap.
 
 A short GitHub description that fits the examples is “Python optical bench simulator for 3D ray tracing, Gaussian beams and alignment with Thorlabs mounts and optics. Includes an MCP server.” Relevant topics include `optomechanics`, `optical-design`, `ray-tracing`, `gaussian-beam`, `photonics`, `thorlabs` and `mcp-server`.
@@ -32,4 +30,4 @@ Configure an MCP client to launch `uvx optomech@0.1.0 mcp` over stdio. List the 
 
 Find the exact `mcp-name` marker in the published package description. From the checkout containing the reviewed manifest, authenticate the [registry publisher](https://modelcontextprotocol.io/registry/quickstart) as the GitHub namespace owner and run `mcp-publisher publish`. Retrieve the listing and repeat the client test using its launch settings.
 
-Link the tagged skill directory from the installation instructions. If you're tracking discovery, repeat the [benchmark](../benchmarks/discovery/rubric.md) after indexing and at 30 and 60 days.
+Link the tagged skill directory from the installation instructions.
