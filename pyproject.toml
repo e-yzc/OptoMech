@@ -1,8 +1,14 @@
 [project]
 name = "optomech"
 version = "0.1.0"
-description = "Optical bench engine: scenes of real vendor parts, traced in 3D, for agents"
-readme = "README.md"
+description = "3D optical bench simulator with ray tracing, Gaussian beams, Thorlabs hardware and an MCP server"
+keywords = ["optomechanics", "optics", "ray tracing", "photonics", "Thorlabs", "MCP"]
+classifiers = [
+    "Intended Audience :: Science/Research",
+    "Programming Language :: Python :: 3",
+    "Topic :: Scientific/Engineering :: Physics",
+]
+readme = "docs/pypi.md"
 authors = [
     { name = "F. Emre Yazici", email = "eyazici@phys.ethz.ch" }
 ]
@@ -17,10 +23,16 @@ dependencies = [
     "pyyaml>=6.0.3",
 ]
 
+[project.urls]
+Repository = "https://github.com/e-yzc/OptoMech"
+Documentation = "https://github.com/e-yzc/OptoMech/blob/main/docs/commands.md"
+Issues = "https://github.com/e-yzc/OptoMech/issues"
+
 [project.optional-dependencies]
 # The CAD kernel (OpenCascade): STEP export, vendor bodies, the solid collision check, the viewer's meshes.
 # The tracer and optimizer run without it.
-cad = ["build123d>=0.13.0"]
+# Meshes and vendor surfaces use the OCP bindings supplied by the 0.13 series.
+cad = ["build123d>=0.13.0,<0.14"]
 # Scalar diffraction and fibre scans (the diffraction and fiber-scan commands).
 wave = ["hcipy>=0.7.1"]
 # Sequential design: analysis and imaging of an ordered prescription (the sequential command).
@@ -46,7 +58,7 @@ wheel-exclude = ["optomech/engine/frozen"]
 
 [dependency-groups]
 dev = [
-    "build123d>=0.13.0",
+    "build123d>=0.13.0,<0.14",
     "mypy>=2.4.1",
     "pytest>=9.2.0",
     "pytest-xdist>=3.8.0",

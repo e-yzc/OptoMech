@@ -1724,6 +1724,29 @@ wheels = [
 ]
 
 [[package]]
+name = "optiland"
+version = "0.6.3"
+source = { registry = "https://pypi.org/simple" }
+dependencies = [
+    { name = "matplotlib" },
+    { name = "numba" },
+    { name = "numpy", version = "2.4.6", source = { registry = "https://pypi.org/simple" }, marker = "sys_platform != 'emscripten' and sys_platform != 'win32'" },
+    { name = "numpy", version = "2.5.5", source = { registry = "https://pypi.org/simple" }, marker = "sys_platform == 'emscripten' or sys_platform == 'win32'" },
+    { name = "pandas" },
+    { name = "pyyaml" },
+    { name = "requests" },
+    { name = "scipy" },
+    { name = "seaborn" },
+    { name = "tabulate" },
+    { name = "typing-extensions" },
+    { name = "vtk" },
+]
+sdist = { url = "https://files.pythonhosted.org/packages/48/dd/8d96a723e6ebd623517ed9d8c342f03bef5c14cffb363e756a6662c19eb1/optiland-0.6.3.tar.gz", hash = "sha256:72f4282ae3c147953630a1dc3fefc27c6d66d8d53d490f188509ecc029a0d0b6", size = 52849499, upload-time = "2026-10-11T13:47:51.71Z" }
+wheels = [
+    { url = "https://files.pythonhosted.org/packages/65/93/ef7421029e82ddd5f2849a0bebfe98d1c270d84067050d05d90e5e5ba73e/optiland-0.6.3-py3-none-any.whl", hash = "sha256:65f5e284b1d61196160242c5753737760205c45a1f9e176d5ff51009f83c5483", size = 15243068, upload-time = "2026-10-11T13:47:48.675Z" },
+]
+
+[[package]]
 name = "optomech"
 version = "0.1.0"
 source = { editable = "." }
@@ -1764,7 +1787,7 @@ verify = [
 
 [package.metadata]
 requires-dist = [
-    { name = "build123d", marker = "extra == 'cad'", specifier = ">=0.13.0" },
+    { name = "build123d", marker = "extra == 'cad'", specifier = ">=0.13.0,<0.14" },
     { name = "hcipy", marker = "extra == 'wave'", specifier = ">=0.7.1" },
     { name = "matplotlib", specifier = ">=3.11.2" },
     { name = "mcp", specifier = ">=2.3.0" },
@@ -1778,7 +1801,7 @@ provides-extras = ["cad", "wave", "design"]
 
 [package.metadata.requires-dev]
 dev = [
-    { name = "build123d", specifier = ">=0.13.0" },
+    { name = "build123d", specifier = ">=0.13.0,<0.14" },
     { name = "mypy", specifier = ">=2.4.1" },
     { name = "pytest", specifier = ">=9.2.0" },
     { name = "pytest-xdist", specifier = ">=3.8.0" },
@@ -1788,29 +1811,6 @@ dev = [
 verify = [
     { name = "optiland", specifier = ">=0.6.3" },
     { name = "scipy", specifier = ">=1.18.1" },
-]
-
-[[package]]
-name = "optiland"
-version = "0.6.3"
-source = { registry = "https://pypi.org/simple" }
-dependencies = [
-    { name = "matplotlib" },
-    { name = "numba" },
-    { name = "numpy", version = "2.4.6", source = { registry = "https://pypi.org/simple" }, marker = "sys_platform != 'emscripten' and sys_platform != 'win32'" },
-    { name = "numpy", version = "2.5.5", source = { registry = "https://pypi.org/simple" }, marker = "sys_platform == 'emscripten' or sys_platform == 'win32'" },
-    { name = "pandas" },
-    { name = "pyyaml" },
-    { name = "requests" },
-    { name = "scipy" },
-    { name = "seaborn" },
-    { name = "tabulate" },
-    { name = "typing-extensions" },
-    { name = "vtk" },
-]
-sdist = { url = "https://files.pythonhosted.org/packages/48/dd/8d96a723e6ebd623517ed9d8c342f03bef5c14cffb363e756a6662c19eb1/optiland-0.6.3.tar.gz", hash = "sha256:72f4282ae3c147953630a1dc3fefc27c6d66d8d53d490f188509ecc029a0d0b6", size = 52849499, upload-time = "2026-10-11T13:47:51.71Z" }
-wheels = [
-    { url = "https://files.pythonhosted.org/packages/65/93/ef7421029e82ddd5f2849a0bebfe98d1c270d84067050d05d90e5e5ba73e/optiland-0.6.3-py3-none-any.whl", hash = "sha256:65f5e284b1d61196160242c5753737760205c45a1f9e176d5ff51009f83c5483", size = 15243068, upload-time = "2026-10-11T13:47:48.675Z" },
 ]
 
 [[package]]

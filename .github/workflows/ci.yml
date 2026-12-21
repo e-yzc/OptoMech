@@ -3,6 +3,7 @@
 name: CI
 
 on:
+  workflow_call:
   push:
     branches: [main]
   pull_request:
@@ -37,6 +38,9 @@ jobs:
       - run: uv sync --locked --python 3.12 --compile-bytecode
       # The fast tier (tests marked slow are skipped; run them locally with --slow).
       - run: uv run --no-sync pytest -q
+      - name: Verify tutorials and skill download for the release tag
+        if: github.ref_type == 'tag'
+        run: uv run --locked scripts/build_docs.py
       # The engine against independent references (optiland).
       - run: uv sync --locked --python 3.12 --group verify
       - run: uv run --no-sync pytest -q tests/verification
@@ -71,18 +75,40 @@ jobs:
   # The wheel as a stranger installs it: outside the checkout, it must carry the catalog, the scene guide and the
   # viewer's pages, and trace a scene.
   wheel:
-    name: Installed wheel without CAD
+    name: Installed distributions and MCP
     runs-on: ubuntu-latest
+    timeout-minutes: 20
     steps:
       - uses: actions/checkout@v7
       - uses: astral-sh/setup-uv@v10.4.2
         with:
           version: "0.11.1"
           enable-cache: true
-      - run: uv build --wheel
+      # Build the wheel from the source archive, then test both outside the checkout.
+      - run: uv build
       - run: uv venv --python 3.12 /tmp/wheel-env
       - run: uv pip install --python /tmp/wheel-env dist/*.whl
       - run: |
           cd /tmp
           /tmp/wheel-env/bin/python -c "from importlib.util import find_spec; assert find_spec('build123d') is None"
           /tmp/wheel-env/bin/python "$GITHUB_WORKSPACE/tests/wheel_smoke.py"
+      - run: |
+          uv venv --python 3.12 /tmp/source-env
+          uv pip install --python /tmp/source-env "$(echo dist/*.tar.gz)[cad]"
+          cd /tmp
+          /tmp/source-env/bin/python -c "import build123d"
+          /tmp/source-env/bin/python "$GITHUB_WORKSPACE/tests/wheel_smoke.py"
+      - name: Check release tag against tested artifacts
+        if: github.ref_type == 'tag'
+        run: |
+          version=$(/tmp/wheel-env/bin/python -c 'from importlib.metadata import version; print(version("optomech"))')
+          test "$GITHUB_REF_NAME" = "v$version"
+          test -f "dist/optomech-$version.tar.gz"
+          test -f "dist/optomech-$version-py3-none-any.whl"
+      - uses: actions/upload-artifact@v7
+        if: github.ref_type == 'tag'
+        with:
+          name: distributions
+          path: |
+            dist/*.whl
+            dist/*.tar.gz

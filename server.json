@@ -1,0 +1,19 @@
+{
+  "$schema": "https://static.modelcontextprotocol.io/schemas/2025-12-11/server.schema.json",
+  "name": "io.github.e-yzc/optomech",
+  "description": "Simulate 3D optical benches, trace laser beams and check Thorlabs component clearances.",
+  "repository": {
+    "url": "https://github.com/e-yzc/OptoMech",
+    "source": "github"
+  },
+  "version": "0.1.0",
+  "packages": [
+    {
+      "registryType": "pypi",
+      "identifier": "optomech",
+      "version": "0.1.0",
+      "transport": {"type": "stdio"},
+      "packageArguments": [{"type": "positional", "value": "mcp"}]
+    }
+  ]
+}

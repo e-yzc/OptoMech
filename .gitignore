@@ -21,6 +21,9 @@ wheels/
 
 # Output of local runs
 runs/
+# Local quotation inputs and working files
+/RFQ018/
+/tests/verification/test_rfq018_harness.py
 # Live logs of a run, wherever they are written
 *.live.jsonl
 
