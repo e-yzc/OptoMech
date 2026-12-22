@@ -19,6 +19,7 @@ def check(executable, home=None, *, expect_update=False):
         env = os.environ.copy()
         if home is not None:
             env.update(HOME=str(home), USERPROFILE=str(home))
+            env["OPTOMECH_SMOKE_TEST"] = "1"
         for name in ("VIRTUAL_ENV", "PYTHONPATH", "PYTHONHOME"):
             env.pop(name, None)
         env["PATH"] = os.path.join(os.environ["SystemRoot"], "System32") if os.name == "nt" else "/usr/bin:/bin"
@@ -37,7 +38,8 @@ def check(executable, home=None, *, expect_update=False):
         cmd = [str(executable.resolve()), "--workspace", directory, "--port", str(port), "--no-browser"]
         process = subprocess.Popen(cmd, cwd=directory, env=env)
         try:
-            for _ in range(240):
+            deadline = time.monotonic() + 180
+            while time.monotonic() < deadline:
                 if process.poll() is not None:
                     raise RuntimeError(f"Launcher exited with code {process.returncode}")
                 try:
@@ -64,9 +66,18 @@ def check(executable, home=None, *, expect_update=False):
             assert json.loads(request("/api/quit", {}))["stopped"]
             assert process.wait(timeout=30) == 0
             print("Workspace, ray trace, detector, CAD preview and shutdown passed.")
+        except Exception:
+            if home is not None:
+                log = home / ".optomech/viewer.log"
+                if log.exists():
+                    print(log.read_text(encoding="utf-8", errors="replace")[-5000:], flush=True)
+            raise
         finally:
             if process.poll() is None:
-                process.kill()
+                if os.name == "nt":
+                    subprocess.run(["taskkill", "/F", "/T", "/PID", str(process.pid)], check=False)
+                if process.poll() is None:
+                    process.kill()
                 process.wait()
 
 

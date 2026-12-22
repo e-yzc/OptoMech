@@ -3,6 +3,7 @@
 import multiprocessing
 import os
 import sys
+import traceback
 from pathlib import Path
 
 
@@ -20,4 +21,11 @@ def start():
 
 if __name__ == "__main__":
     multiprocessing.freeze_support()
-    start()
+    try:
+        start()
+    except Exception:
+        # A windowless PyInstaller error dialog can leave unattended launches blocked.
+        if sys.stderr is None or os.environ.get("OPTOMECH_SMOKE_TEST") != "1":
+            raise
+        traceback.print_exc()
+        sys.exit(1)
