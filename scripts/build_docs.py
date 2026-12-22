@@ -20,6 +20,8 @@ import markdown
 ROOT = Path(__file__).resolve().parents[1]
 CONTENT = ROOT / "docs/site"
 BASE = "https://e-yzc.github.io/OptoMech/"
+# Public proof of ownership for IndexNow submissions scoped to this Pages project.
+INDEXNOW_KEY = "13b9c7755cf679372338e81327bc7423"
 REPO = "https://github.com/e-yzc/OptoMech"
 SCENES = ("clipped_beam", "beam_expander", "fiber_to_fiber", "michelson")
 LABELS = {
@@ -127,6 +129,7 @@ stroke="currentColor" stroke-width="1.5"><path d="M8 1v9m-4-4 4 4 4-4M2 10v4h12v
 <title>{escape(title)} · OptoMech</title>
 <meta name="description" content="{escape(description)}"/>
 <link rel="canonical" href="{BASE}{path}"/>
+<link rel="sitemap" type="application/xml" href="{BASE}sitemap.xml"/>
 <link rel="icon" href="optic.svg" type="image/svg+xml"/>
 <link rel="stylesheet" href="style.css"/>
 </head><body>
@@ -146,6 +149,7 @@ stroke="currentColor" stroke-width="1.5"><path d="M8 1v9m-4-4 4 4 4-4M2 10v4h12v
 
 
 def build(directory):
+    (directory / f"{INDEXNOW_KEY}.txt").write_text(INDEXNOW_KEY, encoding="utf-8")
     copyfile(CONTENT / "style.css", directory / "style.css")
     copyfile(CONTENT / "optic.svg", directory / "optic.svg")
     # Only the portable skill and its example belong in the download.
