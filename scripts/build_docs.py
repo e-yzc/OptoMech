@@ -105,6 +105,7 @@ def render(source, directory):
             )
     name = source.stem
     section = LABELS[name]
+    verification = ""
     download = ""
     if name in SCENES:
         section = f"Experiment {SCENES.index(name) + 1:02d}"
@@ -113,6 +114,7 @@ def render(source, directory):
 stroke="currentColor" stroke-width="1.5"><path d="M8 1v9m-4-4 4 4 4-4M2 10v4h12v-4"/></svg>Download YAML</a>"""
         article.insert(2, diagram(name))
     elif name == "index":
+        verification = '<meta name="google-site-verification" content="6rvDYBJuP4zRvFrD0nfpLnHlzhnnv-oigxqsnyZKy0A"/>'
         image = article.find("p[img]")
         if image is not None:
             article.remove(image)
@@ -125,6 +127,7 @@ stroke="currentColor" stroke-width="1.5"><path d="M8 1v9m-4-4 4 4 4-4M2 10v4h12v
     path = "" if source.stem == "index" else source.stem + ".html"
     html = f"""<html lang="en"><head>
 <meta charset="utf-8"/>
+{verification}
 <meta name="viewport" content="width=device-width,initial-scale=1"/>
 <title>{escape(title)} · OptoMech</title>
 <meta name="description" content="{escape(description)}"/>
