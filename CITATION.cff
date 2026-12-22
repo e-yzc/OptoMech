@@ -2,6 +2,7 @@ cff-version: 1.2.0
 message: "If you use OptoMech in your research, please cite the software and record the version or commit used."
 title: OptoMech
 type: software
+doi: "10.5281/zenodo.25524376"
 authors:
   - family-names: Yazici
     given-names: F. Emre
