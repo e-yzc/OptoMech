@@ -32,6 +32,17 @@ jobs:
           version: "0.11.1"
       - run: go test ./...
         working-directory: launcher
+      # llvmlite has no Intel Mac wheel. Supply LLVM for the locked source build.
+      - uses: conda-incubator/setup-miniconda@fc2d68f6413eb2d87b895e92f8584b5b94a10167 # v3
+        if: matrix.os == 'macos-15-intel'
+        with:
+          activate-environment: ''
+      - name: Install Intel Mac build dependencies
+        if: matrix.os == 'macos-15-intel'
+        run: |
+          conda create -y -p "$RUNNER_TEMP/llvm" --override-channels -c conda-forge llvmdev=22.1.8
+          echo "CMAKE_PREFIX_PATH=$RUNNER_TEMP/llvm" >> "$GITHUB_ENV"
+          echo "OPENSSL_DIR=$(brew --prefix openssl@3)" >> "$GITHUB_ENV"
       - run: uv run --locked --with pyinstaller==6.22.3 scripts/build_portable.py
       - run: uv run --locked scripts/build_bootstrap.py --test
       - if: "!inputs.publish || github.ref != 'refs/heads/main'"

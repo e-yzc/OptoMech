@@ -21,7 +21,7 @@ def check(executable, home=None, *, expect_update=False):
             env.update(HOME=str(home), USERPROFILE=str(home))
         for name in ("VIRTUAL_ENV", "PYTHONPATH", "PYTHONHOME"):
             env.pop(name, None)
-        env["PATH"] = os.path.join(env["SystemRoot"], "System32") if os.name == "nt" else "/usr/bin:/bin"
+        env["PATH"] = os.path.join(os.environ["SystemRoot"], "System32") if os.name == "nt" else "/usr/bin:/bin"
         client = urllib.request.build_opener(urllib.request.ProxyHandler({}))
 
         def request(path, data=None):
