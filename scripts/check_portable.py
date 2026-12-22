@@ -20,6 +20,12 @@ def check(executable, home=None, *, expect_update=False):
         if home is not None:
             env.update(HOME=str(home), USERPROFILE=str(home))
             env["OPTOMECH_SMOKE_TEST"] = "1"
+            if os.name == "nt":
+                # SHGetFolderPath checks that the redirected profile's cache directory exists.
+                for variable, folder in (("LOCALAPPDATA", "Local"), ("APPDATA", "Roaming")):
+                    path = home / "AppData" / folder
+                    path.mkdir(parents=True, exist_ok=True)
+                    env[variable] = str(path)
         for name in ("VIRTUAL_ENV", "PYTHONPATH", "PYTHONHOME"):
             env.pop(name, None)
         env["PATH"] = os.path.join(os.environ["SystemRoot"], "System32") if os.name == "nt" else "/usr/bin:/bin"
