@@ -13,6 +13,7 @@ Confirm that you can publish under the name `optomech` on PyPI. Set up [Trusted 
 ## Preparing a version
 
 1. Update `pyproject.toml`, the lockfile, both version fields in [server.json](../server.json) and the tag in the [PyPI example link](pypi.md). Keep the `mcp-name` comment in the description. The [registry](https://modelcontextprotocol.io/registry/package-types) uses it to match the package to the server.
+   Before tagging, set the `uvx` pins (including the CAD extra) in the [tutorials and agent guide](site/), [skill](../skills/optomech/SKILL.md) and [command reference](commands.md#mcp) to the target version.
 2. Rerun the [reference comparisons](validation.md). Check the tutorials, agent instructions and [model limits](known-limits.md) against any changes in the results.
 3. Run `uv build` in a clean checkout. Inspect the wheel and source archive. They should contain the catalog, scene guide and viewer assets. Check for stray vendor CAD files, proprietary prescriptions and local files.
 4. Tag the reviewed commit as `vX.Y.Z`. Once the [release workflow](../.github/workflows/release.yml) is on the default branch, run it against that tag. For 0.1.0 the command is `gh workflow run release.yml --ref v0.1.0`.
@@ -30,4 +31,4 @@ Configure an MCP client to launch `uvx optomech@0.1.0 mcp` over stdio. List the 
 
 Find the exact `mcp-name` marker in the published package description. From the checkout containing the reviewed manifest, authenticate the [registry publisher](https://modelcontextprotocol.io/registry/quickstart) as the GitHub namespace owner and run `mcp-publisher publish`. Retrieve the listing and repeat the client test using its launch settings.
 
-Link the tagged skill directory from the installation instructions.
+Once the package is available on PyPI, verify that the live guide and downloaded skill use the same version as the tag. Try the clipping example from the skill in an empty directory with both the CLI and MCP. Link the tagged skill directory from the installation instructions.

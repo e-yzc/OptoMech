@@ -126,6 +126,7 @@ figcaption a:hover { text-decoration: underline; }
 code { font: .875em/1.55 var(--mono); }
 :not(pre) > code { color: #20496b; background: #edf2f6; padding: .1em .24em; }
 pre { padding: 1rem 1.1rem; background: var(--wash); border-left: 3px solid #7995ae; overflow-x: auto; }
+pre > code:is(.language-sh, .language-bash, .language-json) { white-space: pre-wrap; overflow-wrap: anywhere; }
 .table-scroll { overflow-x: auto; margin: 1.25rem 0; }
 table {
   border-collapse: collapse;
@@ -164,6 +165,11 @@ td[style] { font-family: var(--mono); font-size: .9rem; white-space: nowrap; }
   th, td { padding: .55rem; }
 }
 @media print {
+  :root { font-size: 10pt; }
+  article, article h1 + p { line-height: 1.4; }
+  article h2 { margin: 1.3rem 0 .6rem; break-after: avoid; }
+  article p, article ul { margin-block: .7em; orphans: 3; widows: 3; }
+  th, td { padding: .4rem .7rem; }
   aside, .skip, a[download], figcaption a { display: none; }
   .frame { display: block; padding: 0; }
   main { padding: 0; }

@@ -1,6 +1,6 @@
 # What the hardware does to a beam that is too wide. A 26 mm beam meets a lens whose mount
 # opens only 22.9 mm, and further on the post of a raised mirror stands in the way.
-# Open the working copy with: optomech view clipped_beam.yaml --port 8767
+# From the directory containing this file: uvx --python 3.12 optomech view clipped_beam.yaml --port 8767
 name: Beam clipped by a mount and a post
 
 table:

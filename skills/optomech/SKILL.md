@@ -5,15 +5,32 @@ description: Design, trace and optimize free-space optical benches with OptoMech
 
 # OptoMech
 
-Use the available MCP server or CLI. In a [checkout](https://github.com/e-yzc/OptoMech), run
-`uv sync --locked` at the root and prefix CLI commands with `uv run`. Give the server absolute
-paths for files outside its working directory, or pass the YAML directly.
+Use an existing OptoMech MCP server or CLI when available. Otherwise, with [uv](https://docs.astral.sh/uv/)
+installed, copy [assets/clipped_beam.yaml](assets/clipped_beam.yaml) into your working directory and run
+
+```sh
+uvx --python 3.12 --from optomech==0.1.0 optomech trace clipped_beam.yaml
+```
+
+For every CLI command below, replace the leading `optomech` with
+`uvx --python 3.12 --from optomech==0.1.0 optomech` if you use this method.
+For example, run `uvx --python 3.12 --from optomech==0.1.0 optomech parts --vendor Thorlabs`.
+
+Allow two minutes for the first trace. For a single run of this small example in Bash or zsh,
+prefix the command with `NUMBA_DISABLE_JIT=1` to skip compilation. Leave compilation enabled for
+the MCP server, repeated traces and optimization.
+
+For local MCP over stdio use command `uvx` with arguments
+`["--python", "3.12", "--from", "optomech==0.1.0", "optomech", "mcp"]`.
+The base package checks collisions with simplified shapes. For solid models and STEP export,
+use `"optomech[cad]==0.1.0"` after `--from`. In a [checkout](https://github.com/e-yzc/OptoMech),
+run `uv sync --locked` at the root and prefix CLI commands with `uv run`.
 
 ## Diagnose an existing bench
 
-Trace the original scene before moving anything. For example, copy the [clipping scene](assets/clipped_beam.yaml)
-into your working directory and run `optomech trace clipped_beam.yaml`. The MCP equivalent is
-`trace_scene(scene_yaml=...)` with the contents of the file.
+Trace the original scene before moving anything. Use `optomech trace clipped_beam.yaml` with the
+installed CLI. For `trace_scene`, pass either the file contents as `scene_yaml` or an absolute path
+as `scene_path`. The 600-ray example gives `detectors.screen.power` of about 0.422.
 
 For a power loss, follow the beam from source to detector. In this example the mirror misses
 the beam, but its post intercepts the chief ray. Look up the part and role in `blocked` for

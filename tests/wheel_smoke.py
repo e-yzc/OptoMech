@@ -3,6 +3,8 @@ scene traces. Not collected by pytest."""
 
 import asyncio
 import json
+import os
+import re
 import subprocess
 import sys
 from importlib.metadata import metadata
@@ -60,6 +62,10 @@ manifest = json.loads((checkout / "server.json").read_text())
 package, = manifest["packages"]
 installed = metadata("optomech")
 assert installed["Version"] == manifest["version"] == package["version"]
+# The tagged skill and tutorials should launch the version being tested.
+for doc in [checkout / "skills/optomech/SKILL.md", checkout / "docs/commands.md", *(checkout / "docs/site").glob("*.md")]:
+    for pin in re.findall(r"optomech(?:\[cad\])?==([\w.+-]+)", doc.read_text(encoding="utf-8")):
+        assert pin == installed["Version"], f"{doc} pins OptoMech {pin}"
 assert f"<!-- mcp-name: {manifest['name']} -->" in installed.get_payload()
 assert f"/v{manifest['version']}/examples/beam_expander.yaml" in installed.get_payload()
 assert package["registryType"] == "pypi" and package["transport"]["type"] == "stdio"
@@ -75,11 +81,15 @@ async def check_stdio(directory):
         assert guide.contents[0].text.startswith("# Scene format")
         for name in ("beam_expander", "clipped_beam"):
             path = Path(directory) / f"{name}.yaml"
-            path.write_bytes((checkout / "examples" / path.name).read_bytes())
+            example = checkout / "examples" / path.name
+            source = example
             if name == "clipped_beam":
-                skill_scene = checkout / "skills/optomech/assets" / path.name
-                assert yaml.safe_load(skill_scene.read_text()) == yaml.safe_load(path.read_text())
-            cli = json.loads(subprocess.check_output([executable, "trace", str(path)], timeout=120))
+                source = checkout / "skills/optomech/assets" / path.name
+                assert yaml.safe_load(source.read_text()) == yaml.safe_load(example.read_text())
+            path.write_bytes(source.read_bytes())
+            command = [executable, "trace", path.name]
+            env = dict(os.environ, NUMBA_DISABLE_JIT="0")
+            cli = json.loads(subprocess.check_output(command, cwd=directory, env=env, timeout=120))
             result = await client.call_tool("trace_scene", {"scene_yaml": path.read_text()})
             assert not result.is_error, result.content
             assert result.structured_content["detectors"] == cli["detectors"]
@@ -87,6 +97,15 @@ async def check_stdio(directory):
                 assert set(cli["detectors"]) == {"cam_transmitted", "cam_reflected"}
             else:
                 assert 0.42 < cli["detectors"]["screen"]["power"] < 0.43
+                assert {(b["element"], b["part"]) for b in cli["blocked"]} == {
+                    ("L1", "LMR1/M"), ("high_mirror", "TR75/M")
+                }
+                assert result.structured_content["blocked"] == cli["blocked"]
+                # The skill offers a one-off trace that skips compilation for this small scene.
+                env["NUMBA_DISABLE_JIT"] = "1"
+                quick = json.loads(subprocess.check_output(command, cwd=directory, env=env, timeout=120))
+                assert quick["detectors"] == cli["detectors"]
+                assert quick["blocked"] == cli["blocked"]
 
 
 with TemporaryDirectory() as directory:

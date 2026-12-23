@@ -660,17 +660,20 @@ optimize and verify the resulting bench. `scene_guide()` returns the core format
 `scene_guide(topic="report")` or the whole guide with `topic="all"`. The resource
 `optomech://scene-guide` also serves the full text.
 
-If your MCP client starts outside the checkout, give it the path to OptoMech in the launch arguments.
-Replace the path below with your own. Pass the scene as YAML text or use an absolute path to the file.
+Choose one local stdio command. The [agent guide](https://e-yzc.github.io/OptoMech/agents.html)
+includes a scene you can trace without a checkout. For `trace_scene`, pass the YAML text as
+`scene_yaml` or the absolute file path as `scene_path`. Allow two minutes for the first trace
+while the engine compiles.
 
 | Installation | Command | Arguments |
 | --- | --- | --- |
-| Git checkout | `uv` | `["run", "--directory", "/absolute/path/to/OptoMech", "optomech", "mcp"]` |
+| PyPI | `uvx` | `["--python", "3.12", "--from", "optomech==0.1.0", "optomech", "mcp"]` |
 | Installed wheel | Full path to the environment's `optomech` executable | `["mcp"]` |
-| PyPI, once the version in [server.json](../server.json) is published | `uvx` | `["optomech@<version>", "mcp"]` with the published version number |
+| Git checkout | `uv` | `["run", "--directory", "/absolute/path/to/OptoMech", "optomech", "mcp"]` |
 
 The base package checks collisions with simplified shapes. For solid geometry and STEP export,
-install the `cad` extra. To trace with vendor geometry, [cache the STEP files](#fetch) for your
+install the `cad` extra. With `uvx`, use `"optomech[cad]==0.1.0"` after `--from`.
+To trace with vendor geometry, [cache the STEP files](#fetch) for your
 scene and pass `vendor_bodies=True`.
 
 ## Development
