@@ -23,7 +23,16 @@ BASE = "https://e-yzc.github.io/OptoMech/"
 # Public proof of ownership for IndexNow submissions scoped to this Pages project.
 INDEXNOW_KEY = "13b9c7755cf679372338e81327bc7423"
 REPO = "https://github.com/e-yzc/OptoMech"
-SCENES = ("clipped_beam", "beam_expander", "fiber_to_fiber", "michelson")
+# Two experiments use the same bench. Trace each source once and keep its filename.
+SCENES = {
+    "clipped_beam": Path("clipped_beam.yaml"),
+    "beam_expander": Path("beam_expander.yaml"),
+    "fiber_to_fiber": Path("fiber_to_fiber.yaml"),
+    "michelson": Path("michelson.yaml"),
+    "cad_bom": Path("beam_expander.yaml"),
+    "confocal_spectrometer": Path("showcase/confocal_spectrometer.yaml"),
+}
+EXPERIMENTS = tuple(SCENES)
 LABELS = {
     "index": "Getting started",
     "agents": "Working with agents",
@@ -31,20 +40,62 @@ LABELS = {
     "beam_expander": "Mirror tilt",
     "fiber_to_fiber": "Fibre coupling",
     "michelson": "Michelson interferometer",
+    "cad_bom": "Parts list and STEP",
+    "confocal_spectrometer": "Confocal spectrometer",
     "validation": "Numerical validation",
+}
+DESCRIPTIONS = {
+    "index": (
+        "OptoMech is an open-source Python simulator for free-space optics. "
+        "Trace a laser beam through a beam expander and a beamsplitter to two cameras."
+    ),
+    "agents": (
+        "Connect an AI agent to the OptoMech MCP server or use the command line. "
+        "Ask it to trace the beam and explain why only 42% of the light reaches the screen."
+    ),
+    "clipped_beam": (
+        "A 26 mm beam clears the mirror but hits its post. "
+        "Calculate how much light the Thorlabs LMR1/M lens mount and TR75/M post block."
+    ),
+    "beam_expander": (
+        "In this beam expander layout, a 0.1° mirror tilt shifts each spot by 0.698 mm. "
+        "Why do the two cameras report opposite signs?"
+    ),
+    "fiber_to_fiber": (
+        "Optimize the position of a single-mode fibre at 780 nm with both aspheres fixed. "
+        "Compare the paraxial coupling estimate with the traced field."
+    ),
+    "michelson": (
+        "The camera port goes dark when one mirror moves 158 nm in this 633 nm Michelson interferometer. "
+        "Compare wave.port_power with the sum of the ray powers."
+    ),
+    "cad_bom": (
+        "Export an optical bench as a STEP assembly and compare it with the bill of materials. "
+        "Why do 31 catalog units produce 35 CAD bodies?"
+    ),
+    "confocal_spectrometer": (
+        "Trace five emission lines through a confocal pinhole and a diffraction grating. "
+        "Check the simulated sensor positions against the grating equation."
+    ),
+    "validation": (
+        "Check beam clipping, Gaussian focus and Michelson fringes against hand calculations. "
+        "Compare ray tracing in OptoMech and Optiland for 13 lens systems."
+    ),
 }
 FIGURES = {
     "clipped_beam": "Beam path past the lens mount and mirror post",
     "beam_expander": "Beam expander and the two camera paths",
     "fiber_to_fiber": "Fibre ends and the pair of aspheric lenses",
     "michelson": "Michelson interferometer with equal arms",
+    "cad_bom": "Camera and support components on the beam expander bench",
+    "confocal_spectrometer": "Five spectral lines on the detector, with 637 nm near the centre",
 }
 
 
 def contents(current):
     def link(name):
         active = ' aria-current="page"' if name == current else ""
-        number = f"<span>{SCENES.index(name) + 1:02d}</span>" if name in SCENES else ""
+        number = f"<span>{EXPERIMENTS.index(name) + 1:02d}</span>" if name in SCENES else ""
         return f'<a href="{name}.html"{active}>{number}{LABELS[name]}</a>'
 
     return f"""<nav aria-label="Documentation">
@@ -65,16 +116,18 @@ def diagram(name):
     full_size = ET.SubElement(figure, "a", href=image, title="Open full-size diagram")
     ET.SubElement(full_size, "img", src=image, alt=caption)
     legend = ET.SubElement(figure, "figcaption")
-    ET.SubElement(legend, "span").text = "Schematic, not to scale"
-    ET.SubElement(legend, "a", href=name + ".png").text = "Traced top and side views ↗"
+    ET.SubElement(legend, "span").text = (
+        "Line centroids on the sensor" if name == "confocal_spectrometer" else "Schematic, not to scale"
+    )
+    ET.SubElement(legend, "a", href=SCENES[name].stem + ".png").text = "Traced top and side views ↗"
     return figure
 
 
-def trace(name, directory):
-    scene = name + ".yaml"
-    copyfile(ROOT / "examples" / scene, directory / scene)
+def trace(source, directory):
+    scene = source.name
+    copyfile(ROOT / "examples" / source, directory / scene)
     result = subprocess.check_output(
-        ["uv", "run", "--project", str(ROOT), "--locked", "optomech", "trace", scene, "--png", name + ".png"],
+        ["uv", "run", "--project", str(ROOT), "--locked", "optomech", "trace", scene, "--png", source.stem + ".png"],
         cwd=directory,
         env={key: val for key, val in os.environ.items() if key != "VIRTUAL_ENV"},
     )
@@ -89,7 +142,8 @@ def render(source, directory):
     title = article.findtext("h1")
     if not title:
         raise ValueError(f"Missing heading in {source}")
-    description = " ".join("".join(article.find("p").itertext()).split())
+    if "OptoMech" not in title:
+        title += " · OptoMech"
     if source.name == "validation.md":
         for link in article.iter("a"):
             href = urlsplit(link.get("href", ""))
@@ -108,8 +162,9 @@ def render(source, directory):
     verification = ""
     download = ""
     if name in SCENES:
-        section = f"Experiment {SCENES.index(name) + 1:02d}"
-        download = f"""<a href="{name}.yaml" download="{name}.yaml" title="{name}.yaml">
+        section = f"Experiment {EXPERIMENTS.index(name) + 1:02d}"
+        filename = SCENES[name].name
+        download = f"""<a href="{filename}" download="{filename}" title="{filename}">
 <svg width="16" height="16" viewBox="0 0 16 16" aria-hidden="true" fill="none"
 stroke="currentColor" stroke-width="1.5"><path d="M8 1v9m-4-4 4 4 4-4M2 10v4h12v-4"/></svg>Download YAML</a>"""
         article.insert(2, diagram(name))
@@ -129,8 +184,8 @@ stroke="currentColor" stroke-width="1.5"><path d="M8 1v9m-4-4 4 4 4-4M2 10v4h12v
 <meta charset="utf-8"/>
 {verification}
 <meta name="viewport" content="width=device-width,initial-scale=1"/>
-<title>{escape(title)} · OptoMech</title>
-<meta name="description" content="{escape(description)}"/>
+<title>{escape(title)}</title>
+<meta name="description" content="{escape(DESCRIPTIONS[name])}"/>
 <link rel="canonical" href="{BASE}{path}"/>
 <link rel="sitemap" type="application/xml" href="{BASE}sitemap.xml"/>
 <link rel="icon" href="optic.svg" type="image/svg+xml"/>
@@ -162,7 +217,8 @@ def build(directory):
         archive.write(ROOT / "LICENSE", "optomech/LICENSE")
     for name in SCENES:
         copyfile(CONTENT / "figures" / f"{name}.svg", directory / f"{name}.svg")
-        trace(name, directory)
+    for scene in dict.fromkeys(SCENES.values()):
+        trace(scene, directory)
     sources = [CONTENT / f"{name}.md" for name in ("index", "agents", *SCENES)]
     pages = dict(render(source, directory) for source in [*sources, ROOT / "docs/validation.md"])
     sitemap = ET.Element("urlset", xmlns="http://www.sitemaps.org/schemas/sitemap/0.9")

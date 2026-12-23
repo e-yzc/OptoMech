@@ -1,0 +1,59 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 880 470" role="img" aria-labelledby="title desc">
+  <title id="title">Reflected camera and post assembly in side view</title>
+  <desc id="desc">The light travels along positive x to the sensor, 75 mm above the breadboard. The detector and housing belong to one camera. The thread adapter sits inside the camera tap and 18.62 mm of the post lies inside the holder.</desc>
+  <defs>
+    <marker id="tip" markerWidth="9" markerHeight="6" refX="9" refY="3" orient="auto-start-reverse">
+      <path d="M0 0L9 3 0 6Z" fill="#617789"/>
+    </marker>
+    <pattern id="hatch" width="7" height="7" patternUnits="userSpaceOnUse">
+      <path d="M0 7L7 0" stroke="#99acba" stroke-width="1"/>
+    </pattern>
+  </defs>
+  <rect width="880" height="470" fill="white"/>
+  <path d="M107 116H302V128H107" fill="#ffe4df" stroke="#bc4029" stroke-width="1.5"/>
+  <!-- Section through the post. The camera tap is 3.04 mm upstream of the sensor. -->
+  <g stroke="#233d50" stroke-width="1.7" fill="#edf1f4" stroke-linejoin="round">
+    <path d="M266 28H326V216H302V176H278V216H266V134H302V110H266Z"/>
+    <path d="M302 114H308V130H302Z" fill="#cde7f8" stroke="#115da8" stroke-width="2"/>
+    <path d="M278 176H302V216H278Z" fill="url(#hatch)"/>
+    <path d="M265 216H315V336H265Z" fill="#d9e2e9"/>
+    <path d="M240 262H265V358H315V262H340V382H240Z"/>
+    <path d="M240 262H265V358H315V262H340V382H240Z" fill="url(#hatch)"/>
+    <path d="M238 382H362V422H238Z"/>
+    <path d="M90 434V422H504V434" fill="none"/>
+    <path d="M90 423H504V434H90Z" stroke="none" fill="url(#hatch)"/>
+  </g>
+  <path d="M290 162V374" stroke="#617789" stroke-width="1" stroke-dasharray="12 4 2 4"/>
+  <path d="M107 122H302" stroke="#bc4029" stroke-dasharray="9 4 2 4" fill="none"/>
+  <path d="M195 118L206 122 195 126Z" fill="#bc4029"/>
+  <g stroke="#617789" stroke-width="1.2" fill="none">
+    <path d="M95 122H43M80 422H43M230 262H175M257 336H175"/>
+    <g marker-start="url(#tip)" marker-end="url(#tip)">
+      <path d="M55 122V422M187 262V336"/>
+    </g>
+    <path d="M326 60H434M308 122H434M302 196H540M315 239H540M340 304H540M362 403H540"/>
+    <path d="M535 45H546V137H535M546 91H565" stroke="#115da8" stroke-width="1.6"/>
+  </g>
+  <g font-family="Arial, sans-serif" font-size="18" fill="#192b39">
+    <text x="114" y="101" fill="#af3622">633 nm</text>
+    <text transform="translate(42 272) rotate(-90)" text-anchor="middle">75 mm</text>
+    <text x="170" y="305" text-anchor="end">18.62 mm</text>
+    <text x="444" y="66">Housing</text>
+    <text x="444" y="128">Detector</text>
+    <g font-weight="bold">
+      <text x="578" y="97">Camera</text>
+      <text x="553" y="202">Thread adapter</text>
+      <text x="553" y="245">Post</text>
+      <text x="553" y="310">Post holder</text>
+      <text x="553" y="409">Base</text>
+    </g>
+    <g font-family="Menlo, Consolas, monospace" fill="#115da8" font-size="17">
+      <text x="714" y="97">CS165MU/M</text>
+      <text x="714" y="202">AE4M6M</text>
+      <text x="714" y="245">TR30/M</text>
+      <text x="714" y="310">PH30/M</text>
+      <text x="714" y="409">BA1S/M</text>
+    </g>
+    <text x="290" y="458" text-anchor="middle" font-size="16" fill="#486070">Side view · x right, z up</text>
+  </g>
+</svg>

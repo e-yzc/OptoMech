@@ -1,0 +1,42 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 880 280" role="img" aria-labelledby="title desc">
+  <title id="title">Five emission centroids on the CS126MU sensor</title>
+  <desc id="desc">Horizontal position relative to the centre of the sensor. The 575 nm and 698 nm lines span 7.59 mm. The 637 nm line is near zero. The marks indicate positions only.</desc>
+  <defs>
+    <marker id="arrow" viewBox="0 0 10 8" refX="10" refY="4" markerWidth="10" markerHeight="8" orient="auto-start-reverse">
+      <path d="M0 0L10 4 0 8Z" fill="#506778"/>
+    </marker>
+    <path id="minor" d="M0 176v7m16-7v7m16-7v7m16-7v7" stroke="#506778" stroke-width="1.3"/>
+  </defs>
+  <rect width="880" height="280" fill="white"/>
+  <!-- Central 10 mm, 80 drawing units per mm. Marker heights carry no power information. -->
+  <g fill="none" stroke="#506778" stroke-width="1.25">
+    <path d="M134.44 53V22M741.82 53V22"/>
+    <path d="M134.44 33H383M494 33H741.82" marker-start="url(#arrow)" marker-end="url(#arrow)"/>
+  </g>
+  <path d="M40 102H840V176H40Z" fill="#f4f7fa" stroke="#b9c8d2"/>
+  <path d="M40 139H840" stroke="#9aafbf" stroke-dasharray="10 5 2 5"/>
+  <g fill="none" stroke-width="4">
+    <path d="M134.44 102V176" stroke="#a57904"/>
+    <path d="M439.95 102V176" stroke="#c23c28"/>
+    <path d="M548.66 102V176" stroke="#b32720"/>
+    <path d="M652.60 102V176" stroke="#9b1c23"/>
+    <path d="M741.82 102V176" stroke="#7d1926"/>
+  </g>
+  <path d="M40 176H840M40 176v14M120 176v14M200 176v14M280 176v14M360 176v14M440 176v14M520 176v14M600 176v14M680 176v14M760 176v14M840 176v14" stroke="#233d50" stroke-width="1.7"/>
+  <use href="#minor" x="56"/><use href="#minor" x="136"/><use href="#minor" x="216"/>
+  <use href="#minor" x="296"/><use href="#minor" x="376"/><use href="#minor" x="456"/>
+  <use href="#minor" x="536"/><use href="#minor" x="616"/><use href="#minor" x="696"/>
+  <use href="#minor" x="776"/>
+  <g font-family="Arial, sans-serif" text-anchor="middle" fill="#192b39" font-size="21">
+    <text x="438" y="40" font-weight="bold">7.59 mm</text>
+    <g font-weight="bold" font-size="20">
+      <text x="134.44" y="83">575 nm</text>
+      <text x="439.95" y="83">637 nm</text>
+      <text x="548.66" y="83">659 nm</text>
+      <text x="652.60" y="83">680 nm</text>
+      <text x="741.82" y="83">698 nm</text>
+    </g>
+    <text y="216"><tspan x="40">−5</tspan><tspan x="120">−4</tspan><tspan x="200">−3</tspan><tspan x="280">−2</tspan><tspan x="360">−1</tspan><tspan x="440">0</tspan><tspan x="520">1</tspan><tspan x="600">2</tspan><tspan x="680">3</tspan><tspan x="760">4</tspan><tspan x="840">5</tspan></text>
+    <text x="440" y="255">Horizontal position on sensor (mm)</text>
+  </g>
+</svg>

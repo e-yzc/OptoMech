@@ -26,5 +26,7 @@ Stop the viewer with Ctrl+C when you're done. The [mirror tilt experiment](beam_
 - [Clipping by a mount and a post](clipped_beam.html). The mirror clears the beam by several centimetres. Its post intercepts more than a quarter of the light.
 - [Coupling two single-mode fibres](fiber_to_fiber.html). Almost all the light reaches the second fibre, but less than half enters the guided mode.
 - [Aligning a Michelson interferometer](michelson.html). Find the dark fringe and see why counting the rays at the camera gives the same answer before and after alignment.
+- [A parts list and STEP assembly](cad_bom.html). The two-camera bench above has 31 catalog items. Why does the CAD assembly contain 35 bodies?
+- [A confocal spectrometer](confocal_spectrometer.html). Predict where five emission lines land on the sensor and check the spacing against the grating equation.
 
 To model your own setup, start with the closest example and edit the [scene file](https://github.com/e-yzc/OptoMech/blob/main/optomech/scene/SCENE.md). You can also run the same calculation from [Python](https://github.com/e-yzc/OptoMech/blob/main/docs/commands.md#lightweight-installation-and-python) or [ask an agent to run it](agents.html). The [validation examples](validation.html) show which predictions you can check independently.

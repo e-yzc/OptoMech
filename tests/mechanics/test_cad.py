@@ -1,11 +1,13 @@
 """CAD solids: closed-form volumes, STEP export, solid collisions and the box shortlist that leads to them."""
 
 import math
+from collections import Counter
+from pathlib import Path
 
 import pytest
 from physics_bench import CHIEF_ONLY, CYL_R, CYL_T, STACK, TABLE, boxed, cylinder_lens, det, lens, mirror, mounted_scene
 
-from optomech import scene_from_dict, summarize, trace
+from optomech import load_scene, scene_from_dict, summarize, trace
 
 
 def test_tilted_mount_plates_are_cut_from_the_body():
@@ -52,6 +54,29 @@ def test_step_export_names_every_body(tmp_path):
     assert volumes["A post TR30/M"] == pytest.approx(math.pi * 6.35**2 * 30, abs=0.1)
     assert volumes["MB4560/M"] == pytest.approx(450 * 600 * 12.7, abs=0.1)
     assert len(bd.import_step(tmp_path / "bench.step").solids()) == len(names)
+
+
+def test_beam_expander_step_matches_parts_list(tmp_path):
+    """Account for the four extra bodies in the parts list tutorial."""
+    import build123d as bd
+
+    from optomech.mechanics import parts_list
+    from optomech.mechanics.cad import export_step
+
+    scene = load_scene(str(Path(__file__).parents[2] / "examples/beam_expander.yaml"))
+    bom = parts_list(scene)
+    assert bom["total_parts"] == 31
+    path = tmp_path / "beam_expander.step"
+    report = export_step(scene, path, table_holes=False, use_vendor=False)
+    names = [body["name"] for body in report["bodies"]]
+    assert len(names) == len(bd.import_step(path).solids()) == 35
+    # Each camera has a sensor and housing. The source and its stand are placeholders.
+    for camera in ("cam_transmitted", "cam_reflected"):
+        names.remove(f"{camera} camera body CS165MU/M")
+    names.remove("HeNe laser box")
+    names.remove("HeNe laser stand")
+    quantities = {item["part_number"]: item["quantity"] for item in bom["items"]}
+    assert Counter(name.split()[-1] for name in names) == quantities
 
 
 def test_solid_collisions_report_overlap_volume():

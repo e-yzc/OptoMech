@@ -29,3 +29,5 @@ Under `detectors`, the first number in `centroid_mm` is the horizontal position 
 The transmitted beam travels straight through the cube. The other beam undergoes one more reflection, reversing the horizontal displacement in the second camera's coordinates.
 
 The tiny initial offset is worth checking before you adjust anything else. Repeat both traces with `--rays 3000`. As the sampling gets finer, the initial centroids approach zero while the change stays close to 0.698 mm.
+
+You can use the same scene to [compare the parts list with the STEP assembly](cad_bom.html).
