@@ -1,0 +1,56 @@
+// Keep the 3D sample out of the projection. Each margin has its own path fate.
+export function schematicPaths(data, chief, edges, sources, pathVisible) {
+  const blocks = [], stoppedEdges = new Set();
+  const rows = data.schematic_rays.filter((row,i) => {
+    if (sources.get(data.sources[row[7]]?.name) === false || !pathVisible(data.schematic_fates[i])) return false;
+    if (!(row[8] === 1 ? edges : row[8] === 0 && chief)) return false;
+    const block = data.schematic_blocks?.[i];
+    if (block && row[8] === 1) stoppedEdges.add(row);
+    if (block) blocks.push({...block,edge:row[8] === 1,point:row.slice(3,6)});
+    return true;
+  });
+  return {rows,blocks,stoppedEdges};
+}
+
+// The payload groups each chief segment with its two projected margins.
+// Schematic distances are compressed. Compute the visible waist *after*
+// projection so the tint meets the drawn edges on both sides of a focus.
+export function diagramTriangles(rows, place, colorOf, stoppedEdges = new Set()) {
+  const beams = {positions:[],colors:[]}, arrows = {positions:[],colors:[]};
+  const triangle = (layer,a,b,c,color) => {
+    layer.positions.push(...a,...b,...c);
+    layer.colors.push(...color,...color,...color);
+  };
+  for (let i=0; i<rows.length; i++) {
+    const row = rows[i], color = colorOf(row);
+    const a = place(row.slice(0,3)), b = place(row.slice(3,6));
+    const dx = b[0]-a[0], dy = b[1]-a[1];
+    if (row[8] === 0) {
+      const length = Math.hypot(dx,dy);
+      if (length < 20) continue;
+      const x = dx/length, y = dy/length;
+      const at = (along,across) => [a[0]+dx*.28+x*along-y*across, a[1]+dy*.28+y*along+x*across, a[2]];
+      triangle(arrows,at(1.5,0),at(-1,.85),at(-1,-.85),color);
+      continue;
+    }
+    const other = rows[i+1];
+    if (row[8] !== 1 || other?.[8] !== 1 || row[7] !== other[7]) continue;
+    i++;
+    // A diagonal fill between a stopped edge and a continuing edge would
+    // suggest a taper that the trace never produced.
+    if (stoppedEdges.has(row) !== stoppedEdges.has(other)) continue;
+    const c = place(other.slice(0,3)), d = place(other.slice(3,6));
+    const ex = d[0]-c[0], ey = d[1]-c[1], det = dx*ey-dy*ex;
+    const t = ((c[0]-a[0])*ey-(c[1]-a[1])*ex)/det;
+    const u = ((c[0]-a[0])*dy-(c[1]-a[1])*dx)/det;
+    if (t>0 && t<1 && u>0 && u<1) {
+      const waist = a.map((v,k) => v+t*(b[k]-v));
+      triangle(beams,a,c,waist,color);
+      triangle(beams,b,d,waist,color);
+    } else {
+      triangle(beams,a,b,c,color);
+      triangle(beams,b,d,c,color);
+    }
+  }
+  return {beams,arrows};
+}

@@ -46,5 +46,37 @@ assert.deepEqual(edit('B').yaw_deg,['120']);
 ops.startGroup();
 ops.moveGroup('A',[2,3,4]);
 assert.deepEqual(edit('C').position,['13','5','4']);
+const scene = {sources:[{name:'S',entry:{axis:[1,0,0]},position:[0,0,0],axis:[1,0,0]}],
+  elements:[{name:'L1',entry:{yaw_deg:0},position:[75,0,75],axis:[1,0,0]}]};
+const changes = new Map([
+  [JSON.stringify(['elements','L1']),{position:['85','0','75'],yaw_deg:['90']}],
+  [JSON.stringify(['sources','S']),{axis:['0','0','2']}]
+]);
+const placed = placementScene(scene,changes);
+assert.deepEqual(placed.elements[0].position,[85,0,75]);
+assert.deepEqual(placed.elements[0].axis,[0,1,0]);
+assert.deepEqual(placed.sources[0].axis,[0,0,1]);
+assert.deepEqual(scene.elements[0].position,[75,0,75]);
+assert.deepEqual(scene.sources[0].axis,[1,0,0]);
+"""
+    subprocess.run(["node", "--input-type=module", "-"], input=script, text=True, check=True)
+
+
+@pytest.mark.skipif(not shutil.which("node"), reason="Node.js needed for the viewer's client-side tools")
+def test_draft_recovery_merges_axes_and_detects_conflicts():
+    module = Path(__file__).parents[2] / "optomech/view/static/recovery.js"
+    script = module.read_text() + """
+import assert from 'node:assert/strict';
+const scene = (x,y) => ({elements:[{name:'L1',entry:{position:[x,y,75],yaw_deg:10}}]});
+const key = JSON.stringify(['elements','L1']);
+const drafts = new Map([[key,{position:['50','0','75'],pitch_deg:['1']}]]);
+const rows = captureFields(scene(55,0), drafts);
+assert.equal(rows.length,2);
+const updated = compareFields(scene(55,2),rows);
+assert.ok(updated.every(row => row.available && !row.conflict));
+assert.deepEqual(mergeFields(updated).get(key), {position:['50','2','75'],pitch_deg:['1']});
+assert.equal(compareFields(scene(54,0),rows)[0].conflict,true);
+assert.equal(compareFields(scene(50,0),rows).length,1);
+assert.equal(mergeFields(compareFields({elements:[]},rows)).size,0);
 """
     subprocess.run(["node", "--input-type=module", "-"], input=script, text=True, check=True)

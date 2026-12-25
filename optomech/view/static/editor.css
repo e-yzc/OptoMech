@@ -1,0 +1,117 @@
+.seg { display: inline-flex; border: 1px solid var(--line); border-radius: 6px; overflow: hidden; background: rgba(21,26,33,.92); }
+.seg button { background: transparent; color: var(--text); border: 0; padding: 6px 11px; font: inherit; font-size: 12px; cursor: pointer; }
+.seg button + button { border-left: 1px solid var(--line); }
+.seg button.on { background: #24405a; color: #fff; }
+.seg button:hover { background: #222a35; }
+.seg button:disabled { cursor:default; opacity:.45; background:transparent; }
+button.btn { background: #222a35; color: var(--text); border: 1px solid var(--line); border-radius: 5px; padding: 4px 9px; font: inherit; font-size: 12px; cursor: pointer; }
+button.btn:hover { background: #2a3442; } button.btn.primary { background: #24405a; border-color: #2f5a80; }
+button.btn.danger { color: var(--bad); }
+header, header strong { display:flex; align-items:center; gap:10px; }
+header { background:#10151c; padding:9px 14px; min-height:46px; border-bottom:1px solid var(--line); }
+header strong { font-size:15px; letter-spacing:-.4px; }
+header svg { color:#ff875c; }
+#filename { color:#bbc7d7; border-left:1px solid #36404d; padding-left:14px; margin-left:6px; overflow:hidden; white-space:nowrap; text-overflow:ellipsis; }
+
+input:focus-visible { outline:1px solid var(--sel); }
+button:focus-visible { outline:2px solid var(--sel); outline-offset:-2px; }
+#toolbar, .toolGroup, #traceBar { display:flex; align-items:center; }
+#toolbar {
+  flex:none; gap:10px; padding:5px 10px; background:#1c2531; border-bottom:1px solid #303b49;
+  white-space:nowrap; overflow-x:auto; scrollbar-width:thin;
+}
+#toolbar > *, #toolbar svg { flex:none; }
+#toolbar .seg:not([popover]), #toolbar .toolGroup {
+  align-items:center; gap:2px; border:0; border-radius:0; background:none;
+}
+#toolbar .documentTools { margin-left:auto; }
+#toolbar button {
+  display:inline-flex; justify-content:center; align-items:center; gap:6px; height:30px;
+  font:500 12px/1 system-ui,sans-serif; color:#cbd6e3; background:transparent;
+  border:0; border-radius:4px; padding:0 8px; cursor:pointer;
+}
+#toolbar button:hover:not(:disabled) { color:white; background:#303e4f; }
+#toolbar button.on, #toolbar #addTools:hover { color:#b9e0ff; background:#29445f; }
+#toolbar button:disabled { opacity:.44; cursor:default; }
+#toolbar #addTools { color:#96d4ff; }
+#toolbar #saveAll:not(:disabled) { background:#85cbff; color:#102034; }
+#toolbar #saveAll:not(:disabled):hover { background:#b3dfff; }
+#toolbar :is(#undo,#redo,#keys) { width:30px; padding:0; }
+#toolbar :is(#undo,#redo,#keys) span { display:none; }
+#toolbar .dropdown::after {
+  content:""; width:5px; height:5px; border-right:1.5px solid; border-bottom:1.5px solid;
+  margin:-3px 1px 0 2px; transform:rotate(45deg); opacity:.8;
+}
+#toolbar #modes, #toolbar > :is(#viewTools,#views:not([popover])), #toolbar #keys {
+  position:relative; margin-left:8px; overflow:visible;
+}
+#toolbar #modes::before, #toolbar > :is(#viewTools,#views:not([popover]))::before, #toolbar #keys::before {
+  content:""; position:absolute; left:-6px; top:5px; height:20px; width:1px; background:#394655;
+}
+#toolbar #views:not([popover])::before, #toolbar #viewTools::before { left:-10px; }
+#toolTip {
+  position:fixed; z-index:100; pointer-events:none; background:#263343; border:1px solid #48596e;
+  color:var(--text); font-size:12px; border-radius:4px; padding:5px 8px;
+}
+#commands { padding:12px; margin:clamp(8px,8vh,68px) auto auto; max-height:85vh; }
+#commandList { overflow:auto; max-height:min(44vh,355px); }
+#commands [data-command].chosen { background:#29445f; border-radius:3px; }
+#commands .meta { font-size:12px; line-height:1.5; }
+#commandSearch { margin-top:0; padding:10px; }
+.toolMenu, #views[popover] {
+  position:fixed; margin:0; inset:auto; width:180px; background:#1b232e; color:var(--text);
+  padding:4px; border-radius:8px; border:1px solid #3c4c60; box-shadow:0 8px 24px #0007;
+}
+#views[popover]:not(:popover-open) { display:none; }
+#views[popover]:popover-open { display:block; }
+.toolMenu button, #toolbar #views[popover] button {
+  display:flex; justify-content:space-between; width:100%; align-items:center; border:0;
+  color:inherit; font:inherit; background:none; padding:8px 10px; border-radius:4px; cursor:pointer;
+}
+.toolMenu button:hover, #toolbar #views[popover] button:hover, #toolbar #views[popover] button.on,
+.toolMenu button.on { background:#2b465f; }
+.toolMenu kbd { color:#aec3d9; font:inherit; font-size:12px; }
+#measureOptions { position:absolute; z-index:2; top:12px; left:50%; transform:translateX(-50%); }
+
+#traceBar {
+  flex:none; gap:10px; min-height:36px; padding:0 10px; background:#151d27; color:#aab8ca;
+  border-top:1px solid #303b49; font-size:12px; font-variant-numeric:tabular-nums;
+}
+#docState, #rayCount, #reviewCounts { white-space:nowrap; flex:none; }
+#docState { display:flex; align-items:center; gap:6px; color:#b2bfcc; }
+#docState::before { content:""; width:6px; height:6px; border-radius:50%; background:var(--ok); }
+#docState.dirty::before { background:var(--warn); }
+#docState.dirty, #reviewCounts.warning { color:var(--warn); }
+#status { max-width:20vw; overflow:hidden; white-space:nowrap; text-overflow:ellipsis; }
+#status:empty { display:none; }
+#status.error { color:var(--bad); white-space:normal; max-height:66px; overflow:auto; }
+#rayCount { margin-left:auto; background:none; color:inherit; padding:6px; border:none; border-radius:4px; font:inherit; }
+#rayCount:enabled { cursor:pointer; }
+#rayCount:enabled:hover { color:white; background:#263446; }
+#rayCount:enabled::after { content:""; display:inline-block; width:5px; height:5px; margin-left:8px;
+  border-top:1px solid; border-left:1px solid; transform:rotate(45deg); }
+#reviewCounts { background:none; color:inherit; padding:4px 0 4px 10px; border:0; border-left:1px solid #374356; font:inherit; cursor:pointer; }
+#reviewCounts:hover { color:white; }
+@media(max-width:1000px) {
+  #toolbar { gap:6px; padding-inline:6px; }
+  #toolbar button { padding-inline:6px; gap:4px; }
+  #toolbar :is([data-mode="select"], [data-mode="note"],#arrange) span { display:none; }
+  #toolbar #views:not([popover])::before, #toolbar #viewTools::before { left:-7px; }
+}
+@media(max-width:760px) {
+  #traceBar { gap:6px; font-size:11px; padding-inline:6px; }
+}
+@media(max-width:630px) {
+  #toolbar :is(#saveAll,#measureTools,#viewTools) span { display:none; }
+  #toolbar button { padding-inline:5px; }
+  #toolbar { gap:2px; padding-inline:2px; }
+  #toolbar #modes, #toolbar #viewTools, #toolbar #keys { margin-left:4px; }
+  #toolbar #viewTools::before { left:-4px; }
+  #docState { font-size:0; gap:0; }
+  #traceBar { font-size:10px; }
+}
+#recoverFields { width:min(540px,95vw); }
+#recoverFields table { width:100%; margin:12px 0; font-size:12px; }
+#recoverFields td { overflow-wrap:anywhere; }
+#recoverFields input { width:auto; }
+#recoverFields .row { justify-content:flex-end; flex-wrap:wrap; }

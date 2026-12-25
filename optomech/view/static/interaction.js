@@ -130,7 +130,7 @@ export function designKeys({state, status, save, saveAll, history, help, search,
     status('Copied ' + clip.entry.name);
   }
   window.addEventListener('keydown',event => {
-    if (document.querySelector('dialog:modal') || event.target.closest?.('#mountPanel')) return;
+    if (document.querySelector('dialog:modal,#partDialog[open]') || event.target.closest?.('#mountPanel')) return;
     const key = event.key.toLowerCase();
     const editing = event.target.closest?.('input,textarea,select,[contenteditable]');
     if (key === '?' && !editing) { event.preventDefault(); action('?'); return; }

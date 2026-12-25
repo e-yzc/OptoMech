@@ -135,10 +135,15 @@ export function docks({$, h, changed}) {
     try { layout(JSON.parse(localStorage.getItem(storage)) || {}); } catch { layout(); }
   }
   restore();
-  narrow.addEventListener('change',() => { restore(); changed(); });
+  narrow.addEventListener('change',() => {
+    const active = buttons.filter(b => b.classList.contains('on'));
+    restore();
+    for (const b of active) activate(b);
+    changed();
+  });
   window.addEventListener('resize',size);
   for (const b of buttons) {
-    b.title = 'Drag to float or dock · Right-click for layout options';
+    b.title = 'Drag to float or dock Right-click for layout options';
     b.oncontextmenu = e => { e.preventDefault(); showMenu(b,b); };
     b.onclick = () => { activate(b); changed(); };
     b.onpointerdown = e => {
@@ -163,7 +168,7 @@ export function docks({$, h, changed}) {
         else if (side === 'bottom') box = {left:0,top:r.bottom-r.height*.36,width:r.width,height:r.height*.36};
         else if (side !== 'float') box = {left:side==='left'?0:r.width-350,top:r.top,width:350,height:r.height};
         for (const k of ['left','top','width','height']) ghost.style[k] = box[k]+'px';
-        ghost.textContent = (side === 'float' ? 'Float' : 'Dock '+side)+' · '+b.firstChild.textContent;
+        ghost.textContent = (side === 'float' ? 'Float' : 'Dock '+side)+' '+b.firstChild.textContent;
         ghost.hidden = false;
       };
       b.onlostpointercapture = () => { ghost.hidden = true; b.onpointermove = null; };

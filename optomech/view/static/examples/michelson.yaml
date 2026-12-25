@@ -1,0 +1,65 @@
+# Michelson interferometer at 633 nm: a 50:50 cube splits a HeNe beam into two arms, each closed by a
+# mirror, and the two returns meet again on a camera at the output port.
+#
+# The field of the beam is traced along both paths and summed at the camera, so its `wave` block gives
+# the fringe: `port_power` is the power the field puts on the camera (4 R T of the input at a bright
+# fringe, 0 at a dark one) and `visibility` how well the two beams overlap (1 for two equal, aligned
+# beams). The splitter reflects with a phase of i and the mirrors with -1, so what the output port lacks
+# returns towards the laser. With equal arms (100 mm) the output is bright; the `optimize` block moves
+# M1 by a quarter wave to make it dark:
+#
+#   uv run optomech trace examples/michelson.yaml
+#   uv run optomech optimize examples/michelson.yaml -o dark.yaml
+#
+# Lengths in mm; the table top is z = 0.
+name: Michelson interferometer, 633 nm
+
+table:
+  part: MB4560/M
+  corner: [-112.5, -137.5] # puts the tapped holes on multiples of 25 mm
+
+mount_defaults:
+  post: TR30/M
+  post_holder: PH30/M
+  base: BA1S/M
+
+sources:
+  - name: HeNe
+    type: gaussian
+    waist_diameter: 0.8
+    position: [0, 0, 75]
+    axis: [1, 0, 0]
+    wavelength_nm: 633
+    rays: 200
+
+elements:
+  - name: BS
+    part: BS013 # 50:50 non-polarizing cube, 400-700 nm
+    position: [100, 0, 75]
+    yaw_deg: 135 # reflects the +x beam to +y
+    mount: {optic_mount: BSH1/M}
+
+  - name: M1
+    part: BB1-E02
+    position: [200, 0, 75]
+    yaw_deg: 180 # straight back along -x
+    mount: {optic_mount: KM100}
+
+  - name: M2
+    part: BB1-E02
+    position: [100, 100, 75]
+    yaw_deg: 270 # straight back along -y
+    mount: {optic_mount: KM100}
+
+  # The output port: both returns, the one from M1 reflected and the one from M2 passed by the cube.
+  - name: cam
+    part: CS165MU/M
+    position: [100, -75, 75]
+    axis: [0, -1, 0]
+    mount: {adapter: AE4M6M}
+
+optimize:
+  variables:
+    - {of: M1, vary: x, range: 0.0003}
+  targets:
+    - {at: cam, measure: port_power, target: 0, tolerance: 0.001}

@@ -46,9 +46,11 @@ def patch_scene(text: str, request: dict) -> str:
     edits = []
     for key, value in changes.items():
         node = matches[0].get(key)
-        if (node is None and key in {"yaw_deg", "pitch_deg"} and "axis" not in matches[0]
-                and {"yaw_deg", "pitch_deg"}.intersection(matches[0])
-                and type(value) in (float, int) and math.isfinite(value)):
+        implicit_angle = (key in {"yaw_deg", "pitch_deg"} and "axis" not in matches[0]
+                          and {"yaw_deg", "pitch_deg"}.intersection(matches[0]))
+        implicit_budget = (group == "sources" and key == "rays"
+                           and getattr(matches[0].get("type"), "value", None) in {"collimated", "point", "gaussian"})
+        if node is None and (implicit_angle or implicit_budget) and type(value) in (float, int) and math.isfinite(value):
             target = next(n for n in entries.value if getattr(_mapping(n).get("name"), "value", None) == name)
             text = _put(text, target, key, yaml.safe_dump(value).splitlines()[0])
             return patch_scene(text, request)
@@ -261,6 +263,11 @@ def _new_entry(request: dict) -> dict:
                 **{k: request[k] for k in ("wavelength_nm", "power", "rays", "pitch_deg") if k in request}}
     part = _part(request.get("part"), OPTIC_KINDS)
     entry["part"] = part["part_number"]
+    if "pitch_deg" in request:
+        pitch = request["pitch_deg"]
+        if type(pitch) not in (int, float) or not math.isfinite(pitch):
+            raise SceneError("Enter a finite pitch.")
+        entry["pitch_deg"] = pitch
     if part["kind"] == "grating":
         entry.update(order=request.get("order", 1), groove_deg=request.get("groove_deg", 0))
     elif part["kind"] == "waveplate":

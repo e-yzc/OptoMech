@@ -20,8 +20,42 @@ def check(engine):
         page.locator("#name").fill("Focus")
         page.locator("#submit").click()
         viewer = page.frame_locator("iframe")
+        viewer.locator('[data-tab="analysis"]').click()
         viewer.locator("#readouts button").first.wait_for()
         assert "99%" in viewer.locator("#readouts").inner_text()
+        assert not viewer.locator("#traceBar #readouts").count()
+        viewer.locator("#metricOptions summary").click()
+        viewer.locator('#metricChoices input[value="centroid"]').uncheck()
+        assert "Centroid" not in viewer.locator("#readingDetails").inner_text()
+        budget = viewer.locator("#rayCount")
+        original = budget.inner_text()
+        budget.click()
+        viewer.locator("#budgetFields input").first.fill("840")
+        viewer.locator("#rayBudget button[type=submit]").click()
+        assert budget.inner_text() == "840 rays"
+        viewer.locator("#undo").click()
+        assert budget.inner_text() == original
+        viewer.locator('[data-tab="scene"]').click()
+        viewer.locator(".tree-i").filter(has_text="L1").first.click()
+        viewer.locator('#editor input[data-prop="position"]').first.fill("60")
+        viewer.locator("#addTools").click()
+        viewer.locator("#add").click()
+        viewer.locator("#partX").wait_for()
+        assert viewer.locator("#partX").input_value() == "85", viewer.locator("#partX").input_value()
+        viewer.locator("#partCancel").click()
+        viewer.locator("#undo").click()
+        for width in (1440, 1024, 898, 650):
+            page.set_viewport_size({"width": width, "height": 800})
+            for selector in ("#toolbar", "#traceBar", ".dockTabs:visible"):
+                bar = viewer.locator(selector).first
+                assert bar.evaluate("e => e.scrollWidth <= e.clientWidth && e.clientHeight < 44")
+        page.set_viewport_size({"width": 1280, "height": 800})
+        viewer.get_by_role("button", name="Commands and shortcuts").click()
+        search = viewer.get_by_role("searchbox", name="Find a command")
+        search.fill("side")
+        search.press("Enter")
+        assert not viewer.locator("#commands").is_visible()
+        assert viewer.locator("#views .on").inner_text() == "Side"
         result = page.evaluate("""async () => {
             const call = async (path, body) => {
                 const r = await fetch('/design/Focus.yaml/api/' + path,
@@ -41,10 +75,12 @@ def check(engine):
         assert result == 0
         page.reload()
         page.get_by_text("Focus.yaml", exact=True).click()
+        viewer.locator('[data-tab="analysis"]').click()
         viewer.locator("#readouts button").first.wait_for()
         assert "99%" not in viewer.locator("#readouts").inner_text()
+        assert not viewer.locator('#metricChoices input[value="centroid"]').is_checked()
         with page.expect_download() as saved:
-            page.get_by_text("Export YAML", exact=True).click()
+            page.get_by_role("button", name="Export YAML", exact=True).click()
         assert saved.value.suggested_filename == "Focus.yaml"
         assert "Camera" in saved.value.path().read_text()
         assert not errors, errors

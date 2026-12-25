@@ -6,7 +6,7 @@ import sys
 import tempfile
 from pathlib import Path
 from types import SimpleNamespace
-from urllib.parse import parse_qs, urlparse
+from urllib.parse import urlparse
 
 
 def _serial(function):
@@ -52,9 +52,6 @@ class Request(_handler_type):
             if self.response["status"] < 300 and parsed.path.endswith(("/edit", "/notes", "/designs")):
                 self.response["files"] = {p.name: p.read_text(encoding="utf-8") for p in _workspace.root.iterdir()
                                           if p.suffix.lower() in (".yaml", ".yml")}
-        elif parsed.path == "/api/export":
-            name = parse_qs(parsed.query).get("file", [""])[0]
-            self._send(_workspace._path(name).read_bytes(), "text/yaml")
         elif parsed.path.endswith(("/api/beam", "/api/model", "/api/mesh")):
             self._json({"error": "This feature requires the native viewer."}, 400)
         else:

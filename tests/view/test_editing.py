@@ -19,6 +19,14 @@ elements:
 MOVE = {"op": "edit", "group": "elements", "name": "D", "changes": {"position": [70, 0, 0]}}
 
 
+def test_set_implicit_ray_budget():
+    text = SCENE.replace(", rays: 10", "")
+    result = patch_scene(text, {"group": "sources", "name": "S", "changes": {"rays": 600, "diameter": 2}})
+    assert "rays: 600" in result and "diameter: 2" in result
+    with pytest.raises(SceneError):
+        patch_scene(text.replace("collimated", "rays"), {"group": "sources", "name": "S", "changes": {"rays": 600}})
+
+
 def test_save_history_and_external_change(tmp_path: Path):
     path = tmp_path / "scene.yaml"
     path.write_bytes(SCENE.encode())
@@ -55,6 +63,18 @@ def test_failed_edits_leave_scene_intact(tmp_path, changes):
 def test_shared_values_are_not_edited():
     with pytest.raises(SceneError, match="aliases"):
         patch_scene("a: &a [0, 0, 0]\nelements: [{name: D, position: *a}]", MOVE)
+
+
+def test_add_tilted_optic(tmp_path):
+    path = tmp_path / "bench.yaml"
+    path.write_bytes(SCENE.encode())
+    doc = _SceneDoc(path, None, "cpu")
+    request = {"op": "add", "name": "L", "part": "LA1509-A", "position": [25, 0, 0],
+               "yaw_deg": 90, "pitch_deg": 30}
+    doc.edit(request, doc.current()["version"])
+    assert doc.current()["elements"][0]["axis"] == pytest.approx([0, 3**0.5 / 2, 0.5])
+    with pytest.raises(SceneError, match="pitch"):
+        change_structure(SCENE, {**request, "pitch_deg": float("nan")})
 
 
 def test_grating_fields_and_catalog():

@@ -66,7 +66,7 @@ export function profiles({$,h,num,refresh,data}) {
       cursor = [x/(n-1),y/(n-1)];
       $('crossX').style.left = 100*(x+.5)/n+'%';
       $('crossY').style.bottom = 100*(y+.5)/n+'%';
-      $('profilePoint').textContent = 'X ' + num(coord(x,0),4)+' mm   ·   Y '+num(coord(y,1),4)+' mm   ·   '+(100*values[y][x]).toFixed(1)+'% of peak';
+      $('profilePoint').textContent = 'X ' + num(coord(x,0),4)+' mm Y '+num(coord(y,1),4)+' mm '+(100*values[y][x]).toFixed(1)+'% of peak';
       graph($('profileX'),values[y],'#ff935f',coord(0,0),coord(n-1,0));
       graph($('profileY'),values.map(row => row[x]),'#70ceff',coord(0,1),coord(n-1,1));
     };
@@ -82,7 +82,7 @@ export function profiles({$,h,num,refresh,data}) {
     const field = mode.value === 'field';
     const sources = data().sources.filter(s => !field || s.wave);
     const selected = source.value;
-    source.replaceChildren(...(field ? [] : [opt('','All sources')]),...sources.map(s => opt(s.name,s.name+' · '+s.wavelength_nm+' nm')));
+    source.replaceChildren(...(field ? [] : [opt('','All sources')]),...sources.map(s => opt(s.name,s.name+' '+s.wavelength_nm+' nm')));
     if (sources.some(s => s.name === selected)) source.value = selected;
     refresh();
   }
@@ -91,7 +91,7 @@ export function profiles({$,h,num,refresh,data}) {
     if (!dialog.open) return;
     const field = mode.value === 'field';
     metrics.replaceChildren();
-    plane.textContent = (draft ? 'Live draft' : 'Saved') + (result.position ? ' · ['+result.position.map(v => num(v)).join(', ')+'] mm' : '') + (waiting ? ' · Updating…' : '');
+    plane.textContent = (draft ? 'Live draft' : 'Saved') + (result.position ? ' ['+result.position.map(v => num(v)).join(', ')+'] mm' : '') + (waiting ? ' Updating…' : '');
     if (result.error) {
       $('profilePlots').hidden = true;
       info.textContent = result.error;
@@ -101,7 +101,7 @@ export function profiles({$,h,num,refresh,data}) {
     const metric = (title,value) => metrics.append(h('div',{},h('small',{text:title}),h('strong',{text:value})));
     if (field && wave.port_power != null) metric('Port power',num(wave.port_power,6));
     metric(field && result.ray_power == null ? 'Power' : 'Ray power',num(result.ray_power ?? result.power,6));
-    if (result.power != null && result.launched_power > 0) metric('Throughput · launch',num(100*result.power/result.launched_power,5)+'%');
+    if (result.power != null && result.launched_power > 0) metric('Throughput launch',num(100*result.power/result.launched_power,5)+'%');
     if (field && result.image?.length === 65) metric('Preview','65 × 65');
     if (wave.paths != null) metric('Paths',wave.paths);
     if (wave.visibility != null) metric('Visibility',num(wave.visibility,4));
@@ -126,7 +126,7 @@ export function profiles({$,h,num,refresh,data}) {
 
     const d = data().report.detectors[el.name];
     const recorded = el.type === 'monitor' ? el.entry?.direction || 'both' : 'forward';
-    $('profileTitle').textContent = el.name + ' · Beam profile';
+    $('profileTitle').textContent = el.name + ' Beam profile';
     if (!reload) {
       cursor = null;
       $('profilePlots').hidden = true;

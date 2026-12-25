@@ -2,14 +2,60 @@
 
 from __future__ import annotations
 
+import math
 import threading
+from contextlib import nullcontext
+from functools import lru_cache
 from pathlib import Path
 
 import yaml
 
 from ..scene import SceneError, check_rays, scene_from_dict, set_rays
 from ..scene.yaml_input import load_yaml
+from . import notes
+from .assets import STATIC
 from .documents import _SceneDoc
+
+EXAMPLES = {
+    "clipped_beam": ("Beam clipping", "Find the mount and post blocking the beam."),
+    "beam_expander": ("Beam expander", "Follow a folded beam to two cameras."),
+    "fiber_to_fiber": ("Fibre coupling", "Inspect coupling between two single-mode fibres."),
+    "michelson": ("Michelson interferometer", "Explore interference at the camera."),
+    "confocal_spectrometer": ("Confocal microscope", "Follow five wavelengths through the spectrometer."),
+}
+
+
+@lru_cache(maxsize=512)
+def _preview(path: Path, version: int) -> list:
+    """XY layout only. Don't trace or resolve parts while browsing a directory."""
+    points = []
+    try:
+        if path.stat().st_size > 128_000:
+            return []
+        data = load_yaml(path.read_text(encoding="utf-8"))
+        if not isinstance(data, dict):
+            return []
+        for key in ("sources", "elements"):
+            items = data.get(key)
+            if not isinstance(items, list):
+                continue
+            for item in items[:64]:
+                if not isinstance(item, dict) or not isinstance(item.get("position"), list):
+                    continue
+                x, y = map(float, item["position"][:2])
+                axis = item.get("axis")
+                angle = (math.atan2(float(axis[1]), float(axis[0])) if isinstance(axis, list)
+                         else math.radians(float(item.get("yaw_deg", 0))))
+                if all(map(math.isfinite, (x, y, angle))):
+                    points.append((x, y, angle, key == "sources"))
+    except (OSError, ValueError, TypeError, IndexError, OverflowError, yaml.YAMLError):
+        return []
+    return points
+
+
+def _version(path: Path) -> str:
+    sidecar = notes.sidecar_path(path)
+    return f"{path.stat().st_mtime_ns}:{sidecar.lstat().st_mtime_ns if sidecar.exists() else '-'}"
 
 
 class Workspace:
@@ -22,6 +68,8 @@ class Workspace:
         self.recent: dict[Path, None] = {}
 
     def _path(self, filename: str) -> Path:
+        if not isinstance(filename, str):
+            raise SceneError("Choose a YAML scene in this workspace.")
         path = self.root / filename
         if (not filename or filename.startswith(".") or "/" in filename or "\\" in filename
                 or not filename.lower().endswith((".yaml", ".yml")) or path.stem.lower().endswith(".notes")
@@ -35,10 +83,15 @@ class Workspace:
             try:
                 path = self._path(file.name)
                 if path.is_file():
-                    files.append({"file": file.name, "modified": path.stat().st_mtime})
-            except (SceneError, FileNotFoundError):
+                    stat = path.stat()
+                    files.append({"file": file.name, "modified": stat.st_mtime, "version": _version(path),
+                                  "points": _preview(path, stat.st_mtime_ns)})
+            except (SceneError, OSError):
                 continue
-        return {"folder": str(self.root), "designs": sorted(files, key=lambda f: f["modified"], reverse=True)}
+        return {"folder": str(self.root), "designs": sorted(files, key=lambda f: f["modified"], reverse=True),
+                "examples": [{"id": key, "title": title, "hint": hint,
+                              "points": _preview(STATIC / "examples" / f"{key}.yaml", 0)}
+                             for key, (title, hint) in EXAMPLES.items()]}
 
     def document(self, filename: str) -> _SceneDoc:
         path = self._path(filename)
@@ -59,13 +112,73 @@ class Workspace:
             doc.current()
         return doc
 
-    def create(self, request: dict) -> dict:
-        name = request.get("name")
+    def _destination(self, name: str) -> Path:
         if not isinstance(name, str) or not name.strip() or len(name) > 100:
             raise SceneError("Enter a design name of up to 100 characters.")
-        name = name.strip()
-        path = self._path(name + ".yaml")
-        if "yaml" in request:
+        path = self._path(name.strip() + ".yaml")
+        if any(f.stem.casefold() in (path.stem.casefold(), path.stem.casefold() + ".notes")
+               and f.suffix.lower() in (".yaml", ".yml") for f in self.root.iterdir()):
+            raise SceneError("That name is already in use. Choose another name.")
+        return path
+
+    def manage(self, request: dict) -> dict:
+        """Keep file operations separate from trace history. Preserve comments and sidecars."""
+        action = request.get("action")
+        if action not in ("rename", "duplicate", "delete"):
+            raise SceneError("Unknown design action.")
+        path = self._path(request.get("file", ""))
+        sidecar = notes.sidecar_path(path)
+        with self.lock:
+            doc = self.docs.get(path)
+            with doc.lock if doc else nullcontext(), notes._exclusive(sidecar):
+                if not path.is_file() or request.get("version") != _version(path):
+                    raise SceneError("This design changed. Refresh Home before trying again.")
+                if sidecar.is_symlink() or (sidecar.exists() and not sidecar.is_file()):
+                    raise SceneError("Cannot manage this design because its notes are not a regular file.")
+                annotations = notes.read(sidecar, path.name)
+                if action == "delete":
+                    path.unlink()
+                    sidecar.unlink(missing_ok=True)
+                    result = {"deleted": path.name}
+                else:
+                    target = self._destination(request.get("name", ""))
+                    dest_notes = notes.sidecar_path(target)
+                    created = []
+                    try:
+                        with target.open("xb") as stream:
+                            created.append(target)
+                            if action == "duplicate":
+                                stream.write(path.read_bytes())
+                        if annotations["scene"] is not None:
+                            # The notes API verifies the owner by filename on every read.
+                            annotations["scene"] = target.name
+                            with dest_notes.open("x", encoding="utf-8") as out:
+                                created.append(dest_notes)
+                                yaml.safe_dump(annotations, out, sort_keys=False, allow_unicode=True)
+                        if action == "rename":
+                            path.replace(target)
+                            if annotations["scene"] is not None:
+                                sidecar.unlink()
+                    except (OSError, yaml.YAMLError):
+                        if target in created and action == "rename" and not path.exists():
+                            target.replace(path)
+                        for dst in created:
+                            dst.unlink(missing_ok=True)
+                        raise
+                    result = {"file": target.name}
+                if action != "duplicate":
+                    self.docs.pop(path, None)
+                    self.recent.pop(path, None)
+                return result
+
+    def create(self, request: dict) -> dict:
+        name = self._destination(request.get("name", "")).stem
+        if request.get("template") == "example":
+            key = request.get("example")
+            if key not in EXAMPLES:
+                raise SceneError("Choose a workspace example.")
+            text = (STATIC / "examples" / f"{key}.yaml").read_text(encoding="utf-8")
+        elif "yaml" in request:
             text = request["yaml"]
             if not isinstance(text, str):
                 raise SceneError("Choose a YAML scene file.")
@@ -89,9 +202,7 @@ class Workspace:
             set_rays(scene, self.rays)
         check_rays(scene, self.allow_large)
         with self.lock:
-            if any(f.stem.casefold() == name.casefold() and f.suffix.lower() in (".yaml", ".yml")
-                   for f in self.root.iterdir()):
-                raise SceneError("That name is already in use. Choose another name.")
+            path = self._destination(name)
             with path.open("x", encoding="utf-8") as stream:
                 stream.write(text)
         return {"file": path.name}

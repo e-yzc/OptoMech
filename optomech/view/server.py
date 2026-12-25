@@ -247,6 +247,9 @@ def _handler(library: Workspace | None, single: _SceneDoc | _SessionDoc | None,
                     if url.path == "/api/designs":
                         self._json(library.listing())
                         return
+                    if url.path == "/api/export":
+                        self._send(library._path(arg("file") or "").read_bytes(), "application/octet-stream")
+                        return
                     if url.path == "/api/update" and getattr(sys, "frozen", False):
                         notice = os.getenv("OPTOMECH_UPDATE_NOTICE")
                         self._json({"ready": bool(notice and Path(notice).is_file())})
@@ -324,7 +327,10 @@ def _handler(library: Workspace | None, single: _SceneDoc | _SessionDoc | None,
                     self.server.shutdown()
                     return
                 if library is not None and url.path == "/api/designs":
-                    self._json(library.create(request), 201)
+                    if "action" in request:
+                        self._json(library.manage(request))
+                    else:
+                        self._json(library.create(request), 201)
                     return
                 doc, route = self._route(url.path)
                 if route == "/api/mounts" and isinstance(doc, _SceneDoc):

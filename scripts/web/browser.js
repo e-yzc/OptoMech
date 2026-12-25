@@ -30,17 +30,22 @@ window.bench = (() => {
   about.textContent = 'Licenses';
   bar.append(status,save,about);
   function showState() {
-    status.textContent = persistent ? 'Browser workspace' : 'Temporary · export before closing';
+    status.textContent = persistent ? 'Browser workspace' : 'Temporary export before closing';
     status.style.color = persistent ? '#92ceff' : '#ffbc66';
   }
   function select(file) {
     save.hidden = !file;
     save.onclick = () => {
       const viewer = document.querySelector('iframe:not([inert])')?.contentWindow.__viewer;
-      if (viewer?.dirty() || viewer?.saving()) return alert('Save your edits before exporting.');
+      if (viewer?.sceneDirty() || viewer?.saving()) return alert('Save your edits before exporting.');
       if (typeof files[file] === 'string') download(file, files[file]);
     };
   }
+  addEventListener('beforeunload', event => {
+    if (persistent || !Object.keys(files).length) return;
+    event.preventDefault();
+    event.returnValue = true;
+  });
   const pending = new Map();
   let next = 0;
   const url = 'data:text/javascript;charset=utf-8,' + encodeURIComponent(worker);
@@ -79,7 +84,7 @@ window.bench = (() => {
     if (url === '/api/designs' && method === 'GET' && result.status === 200) {
       const list = JSON.parse(result.body);
       list.folder = (persistent ? 'Stored in this browser' : 'Temporary session') +
-        ' · Export YAML to keep a separate copy. Native CAD is unavailable.';
+        ' Export YAML to keep a separate copy. Native CAD is unavailable.';
       result.body = JSON.stringify(list);
     }
     return new Response(result.body,{status:result.status, headers:{'Content-Type':'application/json','X-OptoMech-UI':'offline'}});

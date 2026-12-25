@@ -123,7 +123,7 @@ def test_update_wavelength_with_open_picker_preserves_visibility_and_user_colour
     const old = picker();
     rayToggles(bench(532));
     assert.ok(old.removed);
-    assert.equal(label().kids[2], 'HeNe · 532 nm');
+    assert.equal(label().kids[2], 'HeNe 532 nm');
     assert.equal(label().kids[0].checked, false);
     assert.ok(label().kids[1].style.includes(css(wavelengthRGB(532))));
     assert.ok(chip().title.includes('532 nm'));
@@ -235,4 +235,141 @@ def test_camera_and_tilted_plate_fallback_openings():
         assert.equal(near, s.size[0] / 2);
       }
     }
+    """)
+
+
+def test_diagnostic_targets_link_the_post_rather_than_the_missed_mirror():
+    raw = yaml.safe_load((EXAMPLES / "clipped_beam.yaml").read_text())
+    scene = scene_from_dict(raw)
+    data = viewer.build_payload(scene, trace(scene), raw=raw)
+    targets = data["diagnostic_targets"]
+    post = next(i for i, row in targets.items() if row.get("role") == "post")
+    assert "TR75/M" in data["report"]["diagnostics"][post]
+    assert targets[post]["element"] == "high_mirror"
+    assert targets[post]["chief"]
+    assert "28.7%" in targets[post]["summary"]
+    sample = {"report": data["report"], "diagnostic_targets": targets}
+    _run(_function("reviewCounts") + _function("hardwareReview") + "\nconst data = " + json.dumps(sample) + """
+    const counts = reviewCounts(data);
+    assert.equal(counts.optical, 4);
+    assert.equal(counts.hardware, data.report.diagnostics.length-4+2);
+    data.report.diagnostics.push("collision");
+    data.diagnostic_targets[data.report.diagnostics.length-1] = {hardware:true};
+    assert.deepEqual(reviewCounts(data), {optical:4, hardware:counts.hardware+1});
+    """)
+
+
+def test_detector_changes_use_saved_radii_and_same_power_basis():
+    source = viewer._PAGE.with_name("analysis.js").read_text(encoding="utf-8")
+    _run(_function("num") + "\n" + source.replace("export function", "function") + """
+    const saved = {power:.8, rms_radius_mm:.004, centroid_mm:[0,1]};
+    const draft = {power:.9, rms_radius_mm:.031, centroid_mm:[.1,1]};
+    const changes = detectorMetrics(draft,1,saved,1,num);
+    assert.equal(changes.rms,'RMS 31 µm (+27 µm)');
+    assert.equal(changes.throughput,'90% (+10 pp)');
+    assert.equal(changes.signal,'Geometric power 0.9 (+0.1)');
+    assert.equal(changes.centroid,'Centroid (100 µm (+100 µm), 1 mm)');
+    const dark = detectorMetrics({...draft,wave:{port_power:0}},1,saved,1,num);
+    assert.equal(dark.signal,'Port power 0');
+    assert.equal(dark.throughput,'0%');
+    assert.equal(dark.dark,'Dark port');
+    assert.equal(dark.rms,'');
+    assert.equal(detectorMetrics({power:0},1,null,1,num).dark,'No signal');
+    """)
+
+
+def test_schematic_keeps_the_clipped_chief_and_both_edges_without_a_ray_fan():
+    raw = yaml.safe_load((EXAMPLES / "clipped_beam.yaml").read_text())
+    scene = scene_from_dict(raw)
+    data = viewer.build_payload(scene, trace(scene), raw=raw)
+    (index, blocker), = data["schematic_blocks"].items()
+    assert blocker == {"element": "high_mirror", "role": "post", "part": "TR75/M"}
+    row = data["schematic_rays"][index]
+    assert row[8] == 0 and row[5] == 75 and data["schematic_fates"][index] == ["stopped"]
+    assert any(seg[:6] == row[:6] and surf == -2 for seg, (_, surf, _) in
+               zip(data["segments"], data["seg_info"], strict=True))
+    sample = {k: data[k] for k in ("schematic_rays", "schematic_fates", "schematic_blocks", "sources")}
+    module = (viewer._PAGE.parent / "schematic.js").read_text(encoding="utf-8")
+    _run(module.replace("export function", "function") + "\nconst data = " + json.dumps(sample) + """
+    const draw = (chief,edges) => schematicPaths(data,chief,edges,new Map(),()=>true);
+    const {rows,blocks} = draw(true,true);
+    assert.deepEqual(rows,data.schematic_rays);
+    assert.equal(blocks.length,1);
+    const [x] = blocks[0].point;
+    assert.deepEqual(rows.filter(r => r[3] === x).map(r => r[8]),[0]);
+    const arrivals = rows.filter(r => r[3] === 350);
+    assert.deepEqual(arrivals.map(r => r[8]),[1,1]);
+    assert.ok(arrivals[0][4] * arrivals[1][4] < 0);
+    const arriving = schematicPaths(data,true,true,new Map(),f => f.includes('arriving'));
+    assert.deepEqual(arriving.rows,draw(false,true).rows);
+    assert.deepEqual(arriving.blocks,[]);
+    assert.deepEqual(draw(true,false).rows,rows.filter(r => r[8] === 0));
+    assert.deepEqual(draw(false,true).rows,rows.filter(r => r[8] === 1));
+    assert.deepEqual(draw(false,true).blocks,[]);
+    """)
+
+
+def test_schematic_one_edge_can_stop_while_the_other_arrives():
+    from optomech.view.payload import schematic_rays
+
+    scene = scene_from_dict({
+        "sources": [dict(name="beam", type="collimated", position=[0, 0, 0], axis=[1, 0, 0],
+                         diameter=10, wavelength_nm=532, rays=100)],
+        "elements": [dict(name="screen", type="detector", position=[100, 0, 0], axis=[1, 0, 0], diameter=20)],
+        "obstacles": [dict(name="flag", center=[50, 3, 0], size=[2, 8, 20])],
+    })
+    fates: list[list[str]] = []
+    rows = schematic_rays(scene, trace(scene), fates=fates)
+    assert [r[8] for r in rows] == [0, 1, 1]
+    assert [r[3] for r in rows] == [49, 49, 100]
+    assert fates == [["stopped"], ["stopped"], ["arriving"]]
+
+
+@pytest.mark.parametrize("sign", [1, -1])
+def test_schematic_obstacle_stops_only_one_margin_before_the_first_optic(sign):
+    from optomech.view.payload import schematic_rays
+
+    scene = scene_from_dict({
+        "sources": [dict(name="beam", type="collimated", position=[0, 0, 0], axis=[1, 0, 0],
+                         diameter=10, wavelength_nm=532, rays=600)],
+        "elements": [dict(name="probe", type="monitor", position=[75, 0, 0], axis=[1, 0, 0], diameter=20),
+                     dict(name="screen", type="detector", position=[100, 0, 0], axis=[1, 0, 0], diameter=20)],
+        "obstacles": [dict(name="flag", center=[50, sign * 4, 0], size=[2, 4, 20])],
+    })
+    fates: list[list[str]] = []
+    blocks: dict[int, dict] = {}
+    rows = schematic_rays(scene, trace(scene), fates=fates, blocks=blocks)
+    assert len(rows) == len(fates) == 5
+    (index, blocker), = blocks.items()
+    assert blocker["element"] == "flag"
+    assert rows[index][8] == 1 and rows[index][3] == 49 and rows[index][4] * sign > 0
+    assert fates[index] == ["stopped"]
+    assert all(fate == ["arriving"] for i, fate in enumerate(fates) if i != index)
+    assert [row[8] for row in rows if row[3] == 100] == [0, 1]
+
+
+def test_schematic_beam_tint_crosses_at_the_projected_waist():
+    module = (viewer._PAGE.parent / "schematic.js").read_text(encoding="utf-8")
+    _run(module.replace("export function", "function") + """
+    const rows = [[0,0,0,80,0,0,530,0,0], [0,5,0,80,-5,0,530,0,1], [0,-5,0,80,5,0,530,0,1]];
+    const draw = () => diagramTriangles(rows,([x,y,z]) => [x/2,y,z], () => [0,1,0]);
+    const {beams,arrows} = draw();
+    assert.deepEqual(beams.positions.slice(6,9),[20,0,0]);
+    assert.deepEqual(beams.positions.slice(15),[20,0,0]);
+    assert.equal(arrows.positions.length,9);
+    assert.ok(arrows.positions[0]>arrows.positions[3]);
+    rows[1][4]=5;
+    rows[2][4]=-5;
+    const parallel = draw().beams.positions;
+    assert.equal(parallel.length,18);
+    assert.ok(parallel.every(Number.isFinite));
+    rows[1][3] = 40;
+    const data = {schematic_rays:rows,schematic_fates:[[],[],[]],sources:[{name:'beam'}],
+      schematic_blocks:{1:{element:'flag'}}};
+    const clipped = schematicPaths(data,true,true,new Map(),()=>true);
+    assert.equal(clipped.blocks[0].edge,true);
+    assert.equal(clipped.blocks[0].point[0],40);
+    const shaded = diagramTriangles(clipped.rows,p=>p,()=>[0,1,0],clipped.stoppedEdges);
+    assert.equal(shaded.beams.positions.length,0);
+    assert.equal(shaded.arrows.positions.length,9);
     """)

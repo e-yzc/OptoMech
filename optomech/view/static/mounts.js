@@ -287,10 +287,10 @@ export function mounting({h,getJSON,stepQ,data,entries,preview,apply,parts}) {
       if (locked && current[key] && !available.some(p => p.part_number === value)) {
         available = [...available,{part_number:value,description:'Saved lock'}];
       }
-      const auto = 'Automatic' + (item.mount?.[key] ? ' · '+item.mount[key] : '');
+      const auto = 'Automatic' + (item.mount?.[key] ? ' '+item.mount[key] : '');
       const options = [option('',auto)];
       if (optional) options.push(option(omitted,'Omit and lock'));
-      options.push(...available.map(p => option(p.part_number,p.part_number+' · '+p.description)));
+      options.push(...available.map(p => option(p.part_number,p.part_number+' '+p.description)));
       targets.append(dropdown(label,options,value,v => updateLock(item.name,key,v),item.name+key));
     }
     const actions = h('div',{class:'row'});
@@ -337,7 +337,7 @@ export function mounting({h,getJSON,stepQ,data,entries,preview,apply,parts}) {
     if (!selected && !options.length) return null;
     return dropdown('Stack',[
       option('','Recommended'),
-      ...options.map((candidate,index) => option(String(index),Object.values(candidate.mount).join(' · ')))
+      ...options.map((candidate,index) => option(String(index),Object.values(candidate.mount).join(' ')))
     ],selected ? String(options.findIndex(c => c.mount === selected)) : '',
     value => chooseStack(item.name,value === '' ? null : options[+value]?.mount),item.name+'alternative');
   }

@@ -89,7 +89,9 @@ uv run optomech gui
 ```
 
 The workspace opens in your browser. Start a **Blank bench** with a laser, try **Focusing lens**,
-or **Import YAML** to work on a copy. Use **+ Component** to place a catalog optic and **+ Source** to add a beam.
+or open an editable copy from **Browse examples**. Drop a YAML file on Home or choose **Import YAML**
+to work on a copy. Each design’s **⋯** menu lets you rename, duplicate, export or delete it.
+Use **+ Add → Component** to place a catalog optic and **+ Add → Source** to add a beam.
 Select an optic and choose **Mount & posts** to add its hardware. Drag or rotate a part to see
 the beam follow it in the schematic and 3D. The trace refines when you pause. Open **Analysis → Beam profile**
 on a monitor or detector to watch throughput and the beam change as you drag parts.
@@ -127,8 +129,8 @@ light to two cameras.
 
 In the **Scene** tab, expand **Detector results**. Both spots should be centred.
 Select `M1` on the canvas or under **Mirrors** in the same tab. In **Properties**, change **Yaw** from 135° to
-135.1° and click **Save & trace**. This updates `bench.yaml`. Watch the spot centroids move in opposite
-directions in the detector strip. Switch to **3D** to inspect the same mirror on the bench.
+135.1° and click **Save**. This updates `bench.yaml`. Watch the spot centroids move in opposite
+directions under **Detector measurements** in **Analysis**. Switch to **3D** to inspect the same mirror on the bench.
 **Undo** restores the previous file. You can also edit the YAML externally and the viewer will reload it.
 
 ### Measure the shift

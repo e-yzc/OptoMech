@@ -37,8 +37,10 @@ def editor():
         return text.replace("from './", "from 'optomech/")
 
     page = modules((STATIC / "index.html").read_text(encoding="utf8"))
-    page = page.replace('<link rel="stylesheet" href="./mounts.css">',
-                        "<style>#preview{display:none}" + (STATIC / "mounts.css").read_text(encoding="utf8") + "</style>")
+    for stylesheet in ("mounts.css", "editor.css", "inspector.css"):
+        css = (STATIC / stylesheet).read_text(encoding="utf8")
+        page = page.replace(f'<link rel="stylesheet" href="./{stylesheet}">', f"<style>{css}</style>")
+    page = page.replace("</head>", "<style>#preview{display:none}</style></head>")
     match = re.search('<script type="importmap">(.*?)</script>', page, re.S)
     paths = {key: STATIC / name for key, name in json.loads(match[1])["imports"].items()}
     paths.update({"optomech/" + path.name: path for path in STATIC.glob("*.js")})

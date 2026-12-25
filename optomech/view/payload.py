@@ -366,8 +366,102 @@ def _marginal_start(src) -> tuple[float, float]:
     return src.diameter / 2, 0.0
 
 
+def _block_label(res: TraceResult, segment: int) -> dict:
+    j = int(res.seg_blocker[segment])
+    blocker = res.blockers[j] if 0 <= j < len(res.blockers) else {}
+    return {key: blocker.get(key) for key in ("element", "role", "part")}
+
+
+def _blocked_margins(res: TraceResult, chief: int, path: np.ndarray, rows: list[list[float]],
+                     first: int, fates: list[list[str]] | None, blocks: dict[int, dict] | None) -> None:
+    """Use traced launches nearest the schematic margins when hardware stops the chief or an edge.
+
+    Match the optical path up to the obstruction, so rays cut off by an earlier mount
+    cannot stand in for the transmitted beam. Never select by detector success: either
+    margin may itself be stopped. Keep the first-order diagram for ambiguous branches.
+    """
+    if len(rows) - first != 3 * len(path) or not np.array_equal(res.seg_bounce[path], np.arange(len(path))):
+        return
+    end = min((r for r in res.chief_ray_ids.values() if r > chief), default=np.iinfo(np.int64).max)
+    within = (res.seg_ray >= chief) & (res.seg_ray < end)
+    if not np.any(within & (res.seg_status == K.BLOCKED)):
+        return
+    chief_blocked = res.seg_status[path[-1]] == K.BLOCKED
+    launch = np.flatnonzero(within & (res.seg_bounce == 0))
+    # Compare transverse launch position for parallel beams, direction for point sources.
+    axis = res.seg_end[path[0]] - res.seg_start[path[0]]
+    across = np.array([-axis[1], axis[0], 0.])
+    if not np.any(across):
+        across[0] = 1
+    across /= np.linalg.norm(across)
+    starts = res.seg_start[launch]
+    ends = res.seg_end[launch]
+    origin = res.seg_start[path[0]]
+    side = (starts - origin) @ across
+    point_launch = np.ptp(side) < 1e-9
+    if point_launch:
+        side = (ends - starts) @ across
+    # A blocked chief defines the last common segment. With a clear chief the
+    # edge may stop anywhere, even before the first optic.
+    if chief_blocked:
+        reached = res.seg_ray[within & (res.seg_bounce == len(path) - 1)]
+        side[~np.isin(res.seg_ray[launch], reached)] = 0
+    margins: dict[int, np.ndarray] = {}
+    for offset, sign in ((1, 1), (2, -1)):
+        candidates = np.flatnonzero(sign * side > 1e-9)
+        if not len(candidates):
+            continue
+        target = rows[first + offset]
+        distance = np.linalg.norm(starts[candidates] - target[:3], axis=1)
+        if point_launch:
+            direction = ends[candidates] - starts[candidates]
+            direction /= np.maximum(np.linalg.norm(direction, axis=1, keepdims=True), 1e-12)
+            aim = np.subtract(target[3:6], origin)
+            distance = np.linalg.norm(direction - aim / max(np.linalg.norm(aim), 1e-12), axis=1)
+        ray = res.seg_ray[launch[candidates[distance.argmin()]]]
+        ids = np.flatnonzero(res.seg_ray == ray)
+        ids = ids[np.argsort(res.seg_bounce[ids])]
+        if not chief_blocked and (len(ids) > len(path) or res.seg_status[ids[-1]] != K.BLOCKED):
+            continue  # keep the first-order geometry for unaffected margins
+        prefix = min(len(path), len(ids)) - 1
+        if (not np.array_equal(res.seg_bounce[ids], np.arange(len(ids)))
+                or not np.array_equal(res.seg_surface[ids[:prefix]], res.seg_surface[path[:prefix]])):
+            continue
+        margins[offset] = ids
+    if not margins or (chief_blocked and len(margins) < 2):
+        return
+    # Rebuild only this source's triplets. A shorter margin leaves no phantom
+    # segments after the stop, and later sources keep correct marker indices.
+    original = rows[first:]
+    del rows[first:]
+    if fates is not None:
+        original_fates = fates[first:]
+        del fates[first:]
+    outcomes = {offset: _segment_fates(res, ids) for offset, ids in margins.items()}
+    shared_stop = chief_blocked and all(res.seg_blocker[ids[-1]] == res.seg_blocker[path[-1]]
+                                        for ids in margins.values())
+    for bounce in range(max(len(path), *(len(ids) for ids in margins.values()))):
+        for offset in range(3):
+            if offset not in margins:
+                if bounce < len(path):
+                    i = 3 * bounce + offset
+                    rows.append(original[i])
+                    if fates is not None:
+                        fates.append(original_fates[i])
+                continue
+            ids = margins[offset]
+            if bounce < len(ids):
+                k = ids[bounce]
+                if blocks is not None and not shared_stop and res.seg_status[k] == K.BLOCKED:
+                    blocks[len(rows)] = _block_label(res, k)
+                rows.append([*res.seg_start[k].tolist(), *res.seg_end[k].tolist(), *original[0][6:8], 1])
+                if fates is not None:
+                    fates.append(outcomes[offset][bounce])
+
+
 def schematic_rays(scene: Scene, res: TraceResult, stops: dict[str, str] | None = None,
-                   fates: list[list[str]] | None = None) -> list[list[float]]:
+                   fates: list[list[str]] | None = None,
+                   blocks: dict[int, dict] | None = None) -> list[list[float]]:
     """What the schematic draws for each source: its chief ray's traced path (every branch it splits into) and two
     marginal rays carried along it in first-order optics, as a ray diagram draws a beam. Per row: start (3), end (3),
     wavelength (nm), source index, 0 for the chief or 1 for a marginal ray.
@@ -377,7 +471,8 @@ def schematic_rays(scene: Scene, res: TraceResult, stops: dict[str, str] | None 
     indices n1 and n2 makes n2 u' = n1 u - h (n2 - n1) c; an ideal lens u' = u - h / f; a mirror or a cube's
     reflection turns the ray physically about the surface normal, so a fold flips its side as a mirror does. Its
     start (`_marginal_start`) is scaled down so that it passes every aperture on the way, and a detector ends it;
-    the element whose aperture does the limiting, the beam's stop, goes in `stops` by source name. A curved mirror
+    the element whose aperture does the limiting, the beam's stop, goes in `stops` by source name.
+    If hardware stops the chief or an edge, use matching traced margins when available (see _blocked_margins). A curved mirror
     adds u' = u - 2 h c (its paraxial power, also off axis) and a grating's order carries the beam unchanged; phase
     plates and apertures off the chief are taken as flat or absent: the rays are for looking at, not for measuring."""
     surfaces = scene.traced_surfaces
@@ -396,12 +491,12 @@ def schematic_rays(scene: Scene, res: TraceResult, stops: dict[str, str] | None 
         m = np.nonzero(res.seg_ray == chief)[0]
         key = np.concatenate([res.seg_bounce[m, None], res.seg_start[m], res.seg_end[m]], 1)
         m = m[np.sort(np.unique(np.round(key, 9), axis=0, return_index=True)[1])]  # an s and p pair drawn once
-        segs = [(int(res.seg_bounce[k]), res.seg_start[k], res.seg_end[k], int(res.seg_surface[k]), outcome)
+        segs = [(int(res.seg_bounce[k]), res.seg_start[k], res.seg_end[k], int(res.seg_surface[k]), outcome, k)
                 for k, outcome in zip(m, _segment_fates(res, m), strict=True)]
         wl = src.wavelength_nm
 
         def children(seg):
-            b, _, end, _, _ = seg
+            b, _, end, _, _, _ = seg
             return [t for t in segs if t[0] == b + 1 and np.linalg.norm(t[1] - end) < 1e-6]
 
         def walk(h0, u0, emit):
@@ -414,7 +509,7 @@ def schematic_rays(scene: Scene, res: TraceResult, stops: dict[str, str] | None 
             while stack and seen < 10000:
                 seen += 1
                 seg, h, u, starts = stack.pop()
-                _, start, end, surf, _ = seg
+                _, start, end, surf, _, _ = seg
                 step = end - start
                 L = float(np.linalg.norm(step))
                 d = step / L if L > 0 else np.array([1.0, 0.0, 0.0])
@@ -480,7 +575,10 @@ def schematic_rays(scene: Scene, res: TraceResult, stops: dict[str, str] | None 
                 stops[src.name] = stop
 
         def emit(seg, starts, h, u, d, a):
-            _, start, end, surf, outcome = seg
+            _, start, end, surf, outcome, k = seg
+            if blocks is not None and res.seg_status[k] == K.BLOCKED:
+                # Index the actual chief endpoint even if the physical view subsamples this launch away.
+                blocks[len(rows)] = _block_label(res, k)
             if fates is not None:
                 fates.extend([outcome] * 3)  # chief ray and its two schematic margins
             L = float(np.linalg.norm(end - start))
@@ -499,7 +597,10 @@ def schematic_rays(scene: Scene, res: TraceResult, stops: dict[str, str] | None 
                 ends.append(p1)
             return ends
 
+        first = len(rows)
         walk(h0, u0, emit)
+        if m.size and res.blockers:
+            _blocked_margins(res, chief, m, rows, first, fates, blocks)
     return [[round(v, 4) for v in r[:6]] + [r[6], int(r[7]), int(r[8])] for r in rows]
 
 
@@ -609,13 +710,15 @@ def ray_payload(scene: Scene, res: TraceResult, max_rays: int = 400, max_ghosts:
         }
 
     schematic_fates: list[list[str]] = []
-    diagram = schematic_rays(scene, res, stops, schematic_fates)
+    blocks: dict[int, dict] = {}
+    diagram = schematic_rays(scene, res, stops, schematic_fates, blocks)
     return {
         "segments": [[round(v, 4) for v in row] for row in segments.tolist()],
         "seg_info": seg_info,  # per segment: ray id, surface index (-1 escaped, -2 stopped by hardware), bounce
         "seg_branch": _branches(res, m, scene),  # per segment: directed line after a split, else null
         "seg_fates": _segment_fates(res, m),
         "schematic_fates": schematic_fates,
+        "schematic_blocks": blocks,
         "schematic_rays": diagram,  # start (3), end (3), nm, source index, 0 chief | 1 marginal
         "schematic_stops": stops,  # source -> the element whose aperture limits its beam (schematic_rays)
         "rays": rays,  # per drawn launch id: source index, summary status, met a phase surface
@@ -684,7 +787,8 @@ def build_payload(scene: Scene, res: TraceResult, max_rays: int = 400, max_spot:
     then carries its own entry, as the inspector shows it. Of the drawn rays' ghost segments at most `max_ghosts` are
     sent (`_ghost_sample`); `ghosts_drawn` says how many were left out, and /api/ghosts gives one ray's in full."""
     mech = mechanics.build(scene)
-    report = summarize(scene, res, built=mech)
+    targets: dict[int, dict] = {}
+    report = summarize(scene, res, built=mech, diagnostic_targets=targets)
     raw = raw if isinstance(raw, dict) else {}
     entries = {e.get("name"): e for e in raw.get("elements") or [] if isinstance(e, dict)}
     source_entries = {e.get("name"): e for e in raw.get("sources") or [] if isinstance(e, dict)}
@@ -739,6 +843,7 @@ def build_payload(scene: Scene, res: TraceResult, max_rays: int = 400, max_spot:
 
     return {
         "report": report,
+        "diagnostic_targets": targets,
         "elements": elements,
         "sources": [{"name": s.name, "position": list(s.position), "wavelength_nm": s.wavelength_nm, "type": s.type,
                      "axis": list(s.frame[2]), "frame": [list(r) for r in s.frame], "rays": s.rays, "power": s.power,

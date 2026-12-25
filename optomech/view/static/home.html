@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>OptoMech · Designs</title>
+<title>OptoMech Designs</title>
 <link rel="icon" href="data:,">
 <style>
 * {box-sizing:border-box}
@@ -14,22 +14,29 @@ button {cursor:pointer}
 button:hover {background:#202c3b;border-color:#506781}
 :focus-visible {outline:2px solid var(--blue);outline-offset:-2px}
 nav,#tabs,.tab,.bar,.actions,#brand {display:flex;align-items:center}
-nav {background:#151b24;border-bottom:1px solid var(--line);padding:0 14px;gap:8px;min-height:46px}
-#brand {font-size:16px;font-weight:650;gap:9px;letter-spacing:-.4px;margin-right:14px}
-nav button {border:0;background:transparent;border-radius:0;color:#acbbce;height:45px;white-space:nowrap;font-size:13px}
-#tabs {overflow:auto;scrollbar-width:thin}
-.tab {border-right:1px solid var(--line)}
+nav {border-bottom:1px solid var(--line);padding:0 10px;gap:0;min-height:36px;background:#10151c}
+#brand {font-size:14px;font-weight:600;gap:7px;letter-spacing:-.25px;margin-right:18px}
+nav button {border:0;background:transparent;border-radius:0;color:#acbbce;height:35px;padding:0 12px;white-space:nowrap;font-size:12px}
+#tabs {overflow-x:auto;overflow-y:hidden;scrollbar-width:none}
+.tab {border-right:1px solid var(--line);flex:none}
 .tab button:first-child {max-width:210px;text-overflow:ellipsis;overflow:hidden}
-.tab button:last-child {font-size:17px;padding:0 10px}
-.active {background:#202c39;box-shadow:inset 0 -2px var(--blue)}
+.tab button:last-child {font-size:17px;padding:0 9px}
+.active {background:#1c2531;box-shadow:inset 0 2px var(--blue)}
 .active button,button.active {color:white}
-#plus {font-size:21px;padding:0 10px}
+#plus {font-size:21px;padding:0 9px}
 #surface {position:relative;flex:1;min-height:0}
 iframe,#home {position:absolute;inset:0;width:100%;height:100%;border:0}
 iframe[inert] {visibility:hidden}
 #home {overflow:auto}
 main {width:min(990px,92%);margin:clamp(24px,6vh,80px) auto 60px}
-h1 {font-size:29px;letter-spacing:-.8px;margin:0 0 22px}
+h1 {font-size:29px;letter-spacing:-.8px;margin:0}
+.intro {display:flex;align-items:center;justify-content:space-between;gap:12px;margin-bottom:22px}
+#browse {color:var(--blue);font-size:13px}
+#gallery {width:min(530px,94vw)}
+#examples button {display:flex;align-items:center;text-align:left;width:100%;gap:14px;padding:12px;border-color:transparent;border-top-color:var(--line)}
+#examples small {display:block;margin-top:4px;line-height:1.4}
+#gallery p {color:var(--muted)}
+#home.dropping::after {content:"Drop a YAML file to import a copy";position:fixed;inset:56px 12px 12px;display:grid;place-items:center;pointer-events:none;background:#101825ee;border:2px dashed var(--blue);font-size:20px;color:var(--blue)}
 h2 {font-size:18px;letter-spacing:-.35px;margin:0}
 #choices {display:grid;grid-template-columns:repeat(3,1fr);gap:16px}
 #choices button {padding:0;overflow:hidden;text-align:left;border-radius:10px}
@@ -43,9 +50,16 @@ small,#folder,#message,.date {font-size:13px;color:var(--muted)}
 input {background:#0e141d;min-width:0}
 #filter {width:36%;max-width:256px}
 #list {border-top:1px solid var(--line)}
-.design {display:flex;align-items:center;gap:14px;width:100%;text-align:left;padding:15px 10px;border:0;border-bottom:1px solid var(--line);border-radius:0;background:transparent}
+.entry {display:flex;align-items:center;border-bottom:1px solid var(--line);gap:6px}
+.design {display:flex;align-items:center;gap:14px;flex:1;min-width:0;text-align:left;padding:10px 8px;border:0;background:transparent}
 .design .name {flex:1;overflow-wrap:anywhere}
-.design .icon {color:var(--blue);font-size:18px}
+.preview {width:78px;height:40px;flex:none;background:#101825;border:1px solid var(--line);border-radius:5px}
+.more {padding:6px 10px;color:#becbdd;font-size:18px;background:transparent;border-color:transparent}
+#manage {position:fixed;inset:auto;margin:0;padding:4px;background:var(--panel);border:1px solid #384455;border-radius:8px;box-shadow:0 5px 22px #0006}
+#manage button {display:block;color:#edf2f9;border:0;text-align:left;width:158px}
+#manage [data-operation=delete] {color:#ff998d}
+.dirty::before {content:"";display:inline-block;width:7px;height:7px;margin-right:7px;background:#ffb368;border-radius:50%}
+.tag.dirty {color:#ffb368}
 .tag {color:var(--blue);font-size:12px}
 #message {text-align:center;padding:32px 10px;border:1px dashed #334050;border-top:0;line-height:1.65}
 #message:empty {display:none}
@@ -55,6 +69,9 @@ label {display:block;margin:20px 0 6px;color:#c1cfdf;font-size:13px}
 dialog input {width:100%}
 .actions {justify-content:flex-end;gap:10px;margin-top:24px}
 #submit {background:var(--blue);font-weight:600;color:#091421}
+#submit.delete {background:#ff998d}
+#description {overflow-wrap:anywhere}
+button:disabled {opacity:.6;cursor:wait}
 #error {color:#ff998d;overflow-wrap:anywhere}
 #description {color:var(--muted);line-height:1.5}
 @media(max-width:670px) {
@@ -64,24 +81,27 @@ dialog input {width:100%}
  #choices svg {width:31%;float:left;height:90px;border:0;margin-right:12px}
  #choices small {padding-bottom:10px}
  .bar {margin-top:28px}
+ h1 {font-size:23px}
+ .design {gap:8px}
+ .preview {width:54px;height:32px}
 }
 </style>
 </head>
 <body>
 <nav aria-label="Open designs">
-<div id="brand"><svg width="28" height="24" viewBox="0 0 28 24" fill="none" stroke="#ff875c" stroke-width="1.6">
+<div id="brand"><svg width="24" height="20" viewBox="0 0 28 24" fill="none" stroke="#ff875c" stroke-width="1.6">
 <path d="M1 6h11l15 6-15 6H1M1 12h26"/><path stroke="#8ccaff" d="M12 1Q4 12 12 23Q20 12 12 1Z"/>
 </svg><span>OptoMech</span></div>
-<button id="library" class="active">Home</button>
+<button id="library" class="active"><svg aria-hidden="true" width="15" height="15" viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-linejoin="round" stroke-width="1.6" style="vertical-align:-3px;margin-right:6px"><path d="M2 9l8-7 8 7v9h-6v-6H8v6H2z"/></svg>Home</button>
 <div id="tabs"></div>
 <button id="plus" aria-label="New design" title="New design">+</button>
-<small id="update" hidden role="status" style="margin-left:auto;color:#99e6ba;white-space:nowrap">Update ready · Quit and reopen to apply</small>
+<small id="update" hidden role="status" style="margin-left:auto;color:#99e6ba;white-space:nowrap">Update ready Quit and reopen to apply</small>
 <button id="quit" hidden style="margin-left:auto" title="Stop the local workspace server">Quit OptoMech</button>
 </nav>
 <div id="surface">
 <div id="home">
 <main>
-<h1>Start a design</h1>
+<div class="intro"><h1>Start a design</h1><button id="browse">Browse examples</button></div>
 <div id="choices">
 <button id="blank">
 <svg viewBox="0 0 300 110" fill="none" stroke-width="1.6">
@@ -103,7 +123,7 @@ dialog input {width:100%}
 <path fill="#1b2a3c" d="M122 19h38l18 18v54h-56Z"/><path d="M160 19v18h18M135 49h29m-29 10h21m-21 10h29"/>
 <path stroke="#5ecea5" d="M76 55h35l-9-9m9 9-9 9"/>
 </svg>
-<strong>Import YAML</strong><small>Open a copy of an existing scene</small></button>
+<strong>Import YAML</strong><small>Choose or drop a file to open a copy</small></button>
 </div>
 <div class="bar"><div><h2>Designs</h2><div id="folder"></div></div>
 <input id="filter" type="search" aria-label="Search designs" placeholder="Search designs"></div>
@@ -111,12 +131,23 @@ dialog input {width:100%}
 </main>
 </div>
 </div>
+<div id="manage" popover>
+<button data-operation="rename">Rename</button>
+<button data-operation="duplicate">Duplicate</button>
+<button data-operation="export">Export YAML</button>
+<button data-operation="delete">Delete</button>
+</div>
+<dialog id="gallery" aria-labelledby="galleryTitle">
+<div class="intro"><h2 id="galleryTitle">Browse examples</h2><button id="closeGallery" aria-label="Close examples">×</button></div>
+<p>Choose an experiment to open an editable copy.</p>
+<div id="examples"></div>
+</dialog>
 <dialog id="dialog">
 <form id="create">
 <h2 id="heading"></h2>
 <p id="description"></p>
 <div id="upload"><label for="file">Scene file</label><input type="file" id="file" accept=".yaml,.yml"></div>
-<label for="name">Design name</label><input id="name" required maxlength="100" placeholder="Untitled bench" autocomplete="off">
+<div id="naming"><label for="name">Design name</label><input id="name" required maxlength="100" placeholder="Untitled bench" autocomplete="off"></div>
 <div id="laser"><label for="wavelength">Laser wavelength (nm)</label>
 <input type="number" id="wavelength" value="633" min="0.001" step="any" required></div>
 <div id="error" role="alert"></div>
@@ -126,7 +157,7 @@ dialog input {width:100%}
 <script type="module">
 const $ = id => document.getElementById(id);
 const opened = new Map();
-let designs = [], template, generation = 0;
+let designs = [], template, generation = 0, target;
 function element(tag, cls, text) {
   const node = document.createElement(tag);
   node.className = cls;
@@ -136,7 +167,7 @@ function element(tag, cls, text) {
 function show(file) {
   $('library').classList.toggle('active', !file);
   $('home').hidden = !!file;
-  document.title = (file || 'Designs') + ' · OptoMech';
+  document.title = (file || 'Designs') + ' OptoMech';
   window.bench?.select(file);
   for (const [key, {frame, tab}] of opened) {
     frame.inert = key !== file;
@@ -146,6 +177,27 @@ function show(file) {
   }
   if (!file) refresh();
 }
+const designBase = file => '/design/' + encodeURIComponent(file) + '/';
+// Keep the original editor keys, including the about:srcdoc path in the standalone app.
+const recoveryKey = file => 'optomech.fields.1:' + (window.bench ? 'srcdoc' : '') + designBase(file);
+function storedDraft(file) {
+  try { return sessionStorage.getItem(recoveryKey(file)); } catch { return null; }
+}
+function updateRecovery(request, result) {
+  // Only a successful rename carries edits. A new file must never inherit an old draft.
+  const draft = request.action === 'rename' && storedDraft(request.file);
+  try {
+    if (request.action === 'rename' || request.action === 'delete') {
+      sessionStorage.removeItem(recoveryKey(request.file));
+    }
+    if (result.file) {
+      if (draft) sessionStorage.setItem(recoveryKey(result.file),draft);
+      else sessionStorage.removeItem(recoveryKey(result.file));
+    }
+  } catch {
+    if (draft) alert('The design was renamed, but the browser could not store its unsaved edits.');
+  }
+}
 function openDesign(file) {
   if (!opened.has(file)) {
     const tab = element('div','tab','');
@@ -154,7 +206,8 @@ function openDesign(file) {
     close.setAttribute('aria-label','Close ' + file);
     const frame = document.createElement('iframe');
     frame.title = file;
-    const base = '/design/' + encodeURIComponent(file) + '/';
+    const base = designBase(file);
+    frame.dataset.recoveryKey = recoveryKey(file);
     if (window.bench) {
       frame.dataset.base = base;
       frame.srcdoc = window.bench.editor;
@@ -163,7 +216,10 @@ function openDesign(file) {
     close.onclick = () => {
       const state = frame.contentWindow?.__viewer;
       if (state?.saving()) return;
-      if (state?.dirty() && !confirm('Discard unsaved changes in ' + file + '?')) return;
+      if (state?.dirty()) {
+        if (!confirm('Discard unsaved changes in ' + file + '?')) return;
+        state.discardRecovery?.();
+      }
       const active = !frame.inert;
       tab.remove(); frame.remove(); opened.delete(file);
       if (active) show(Array.from(opened.keys()).at(-1));
@@ -191,21 +247,117 @@ $('quit').onclick = async () => {
     alert('Could not confirm that OptoMech stopped.');
   }
 };
+function preview(points) {
+  const canvas = element('canvas','preview','');
+  canvas.width = 156; canvas.height = 80;
+  canvas.setAttribute('aria-hidden','true');
+  canvas.title = 'Top view of saved component positions';
+  const ctx = canvas.getContext('2d');
+  if (!ctx) return canvas;
+  ctx.scale(2,2);
+  if (!points.length) {
+    ctx.fillStyle = '#92ceff';
+    ctx.fillText('YAML',25,23);
+    return canvas;
+  }
+  const xs = points.map(p=>p[0]), ys = points.map(p=>p[1]);
+  const left = Math.min(...xs), top = Math.max(...ys);
+  const w = Math.max(...xs)-left, h = top-Math.min(...ys);
+  const scale = Math.min(60/w,24/h,100);
+  for (const [x,y,angle,source] of points) {
+    ctx.save();
+    ctx.translate(39+(x-left-w/2)*scale,20+(top-y-h/2)*scale);
+    ctx.rotate(-angle);
+    if (source) {
+      ctx.fillStyle = '#ff895a';
+      ctx.fillRect(-4,-3,6,6); ctx.fillRect(2,-.7,6,1.4);
+    } else {
+      ctx.fillStyle = '#92ceff';
+      ctx.beginPath(); ctx.ellipse(0,0,1.6,5,0,0,2*Math.PI); ctx.fill();
+    }
+    ctx.restore();
+  }
+  return canvas;
+}
+function relativeTime(modified) {
+  const age = Math.max(0,Date.now()/1000-modified);
+  if (age < 60) return 'Just now';
+  const [unit,seconds] = [['year',31536000],['month',2592000],['day',86400],['hour',3600],['minute',60]]
+    .find(([,seconds])=>age >= seconds);
+  return new Intl.RelativeTimeFormat('en').format(-Math.floor(age/seconds),unit);
+}
+const editor = file => opened.get(file)?.frame.contentWindow?.__viewer;
+function updateTabs() {
+  for (const [file,item] of opened) {
+    const dirty = !!editor(file)?.dirty();
+    if (item.dirty === dirty) continue;
+    item.dirty = dirty;
+    const name = item.tab.firstChild;
+    name.classList.toggle('dirty',dirty);
+    name.title = file + (dirty ? ' Unsaved changes' : '');
+    name.setAttribute('aria-label',name.title);
+    if (item.tag) {
+      item.tag.classList.toggle('dirty',dirty);
+      item.tag.textContent = dirty ? 'Unsaved' : 'Open';
+    }
+  }
+}
+setInterval(updateTabs,350);
 function render() {
   const query = $('filter').value.toLowerCase().trim();
+  $('manage').hidePopover();
   $('list').replaceChildren();
-  for (const {file,modified} of designs) {
+  for (const design of designs) {
+    const {file,modified,points} = design;
     if (!file.toLowerCase().includes(query)) continue;
     const row = element('button','design','');
-    row.append(element('span','icon','◇'),element('span','name',file));
-    if (opened.has(file)) row.append(element('span','tag','Open'));
-    row.append(element('span','date',new Date(modified*1000).toLocaleString()),element('span','icon','›'));
+    row.append(preview(points),element('span','name',file));
+    const item = opened.get(file);
+    if (item) {
+      item.tag = element('span','tag','Open');
+      item.dirty = undefined;
+      row.append(item.tag);
+    } else if (storedDraft(file)) row.append(element('span','tag dirty','Unsaved'));
+    const date = element('time','date',relativeTime(modified));
+    date.title = new Date(modified*1000).toLocaleString();
+    date.dateTime = new Date(modified*1000).toISOString();
+    row.append(date);
     row.onclick = () => openDesign(file);
-    $('list').append(row);
+    const more = element('button','more','⋯');
+    more.setAttribute('aria-label','Actions for '+file);
+    more.popoverTargetElement = $('manage');
+    more.onclick = () => {
+      target = design;
+      const menu = $('manage'), rect = more.getBoundingClientRect();
+      menu.style.left = Math.max(6,rect.right-168)+'px';
+      menu.style.top = (rect.bottom+172 > innerHeight ? Math.max(6,rect.top-164) : rect.bottom+4)+'px';
+    };
+    const entry = element('div','entry','');
+    entry.append(row,more);
+    $('list').append(entry);
   }
+  updateTabs();
   $('message').textContent = $('list').childElementCount ? '' : query ? 'No matching designs.' :
     'Your workspace is empty. Create a bench above or import a YAML file.';
 }
+setInterval(() => {
+  for (const date of document.querySelectorAll('.date')) date.textContent = relativeTime(Date.parse(date.dateTime)/1000);
+},60000);
+function examples(items) {
+  $('examples').replaceChildren();
+  for (const sample of items) {
+    const button = element('button','',''), text = element('span','','');
+    text.append(element('strong','',sample.title),element('small','',sample.hint));
+    button.append(preview(sample.points),text);
+    button.onclick = () => {
+      $('gallery').close();
+      begin('example',sample);
+    };
+    $('examples').append(button);
+  }
+}
+$('browse').onclick = () => $('gallery').showModal();
+$('closeGallery').onclick = () => $('gallery').close();
 async function refresh() {
   const id = ++generation;
   try {
@@ -214,24 +366,83 @@ async function refresh() {
     if (result.error) throw Error(result.error);
     $('folder').textContent = result.folder;
     designs = result.designs;
+    examples(result.examples);
     render();
   } catch (error) { $('message').textContent = 'Could not load workspace. ' + error.message; }
 }
 $('filter').oninput = render;
-for (const id of ['blank','focus','import']) $(id).onclick = () => {
+for (const id of ['blank','focus','import']) $(id).onclick = () => begin(id);
+function begin(id, design) {
   template = id;
+  target = design;
   const importing = id === 'import';
+  const laser = id === 'blank' || id === 'focus';
+  const deleting = id === 'delete';
   $('create').reset();
   $('error').textContent = '';
-  $('heading').textContent = $(id).querySelector('strong').textContent;
-  $('description').textContent = importing ? 'A copy will be saved in your workspace. The original stays unchanged.' :
-    'Start with a 2 mm collimated beam along +X, 75 mm above the table plane.';
+  const file = design?.file, stem = file?.replace(/\.ya?ml$/i,'');
+  const operation = {
+    rename:['Rename design','Rename the YAML file and its notes. The scene contents stay unchanged.','Rename',stem],
+    duplicate:['Duplicate design','Copy '+file+' and its saved notes.','Create copy',stem+' copy'],
+    delete:['Delete design?','Permanently delete '+file+' and its saved notes. This cannot be undone.','Delete'],
+    example:[design?.title,design?.hint,'Create copy',design?.id],
+    import:['Import YAML','A copy will be saved in your workspace. The original stays unchanged.','Import copy']
+  }[id] || [$(id).querySelector('strong').textContent,
+    'Start with a 2 mm collimated beam along +X, 75 mm above the table plane.','Create design'];
+  $('heading').textContent = operation[0];
+  $('description').textContent = operation[1];
+  if (deleting && storedDraft(file)) $('description').textContent += ' This also discards unsaved edits.';
+  $('submit').textContent = operation[2];
+  $('submit').classList.toggle('delete',deleting);
+  $('naming').hidden = $('name').disabled = deleting;
+  $('name').value = operation[3] || '';
   $('upload').hidden = !importing;
   $('file').required = importing;
-  $('laser').hidden = $('wavelength').disabled = importing;
-  $('submit').textContent = importing ? 'Import copy' : 'Create design';
+  $('laser').hidden = $('wavelength').disabled = !laser;
   $('dialog').showModal();
-  $(importing ? 'file' : 'name').focus();
+  if (deleting) $('cancel').focus();
+  else if (importing) $('file').focus();
+  else { $('name').focus(); $('name').select(); }
+}
+for (const button of $('manage').querySelectorAll('button')) button.onclick = async () => {
+  $('manage').hidePopover();
+  const action = button.dataset.operation;
+  const {file} = target, state = editor(file);
+  if (state?.saving()) return alert('Wait for '+file+' to finish saving.');
+  if (action === 'export') {
+    if (state?.sceneDirty()) return alert('Save your edits before exporting.');
+    try {
+      const response = await fetch('/api/export?file='+encodeURIComponent(file));
+      if (!response.ok) throw Error((await response.json()).error);
+      const link = element('a','','');
+      link.download = file;
+      link.href = URL.createObjectURL(await response.blob());
+      link.click();
+      setTimeout(()=>URL.revokeObjectURL(link.href),10000);
+    } catch (error) { alert('Could not export '+file+'. '+error.message); }
+    return;
+  }
+  if (state?.dirty()) return alert('Save or discard your edits to '+file+' first.');
+  begin(action,target);
+};
+$('home').ondragover = event => {
+  if (!event.dataTransfer.types.includes('Files')) return;
+  event.preventDefault();
+  event.dataTransfer.dropEffect = 'copy';
+  $('home').classList.add('dropping');
+};
+$('home').ondragleave = event => {
+  if (!$('home').contains(event.relatedTarget)) $('home').classList.remove('dropping');
+};
+$('home').ondrop = event => {
+  event.preventDefault();
+  $('home').classList.remove('dropping');
+  const files = event.dataTransfer.files;
+  if (files.length !== 1 || !/\.ya?ml$/i.test(files[0].name)) return alert('Drop one YAML scene file.');
+  begin('import');
+  $('file').files = files;
+  $('file').onchange();
+  $('name').focus();
 };
 $('file').onchange = () => { $('name').value = $('file').files[0]?.name.replace(/\.ya?ml$/i,'') || ''; };
 $('plus').onclick = () => $('blank').click();
@@ -241,14 +452,27 @@ $('create').onsubmit = async event => {
   $('submit').disabled = $('cancel').disabled = true;
   try {
     const request = {name:$('name').value,template};
-    if (template === 'import') request.yaml = await $('file').files[0].text();
+    if (target?.file) {
+      const state = editor(target.file);
+      if (state?.dirty() || state?.saving()) throw Error('Save or discard your edits first.');
+      Object.assign(request,{action:template,file:target.file,version:target.version});
+    } else if (template === 'example') request.example = target.id;
+    else if (template === 'import') request.yaml = await $('file').files[0].text();
     else request.wavelength = $('wavelength').valueAsNumber;
     const response = await fetch('/api/designs',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(request)});
     const result = await response.json();
     if (result.error) throw Error(result.error);
+    updateRecovery(request,result);
     $('dialog').close();
     $('filter').value = '';
-    openDesign(result.file);
+    if (template === 'rename' || template === 'delete') {
+      const item = opened.get(target.file);
+      if (item) {
+        item.tab.remove(); item.frame.remove(); opened.delete(target.file);
+      }
+      if (item && template === 'rename') openDesign(result.file);
+      else refresh();
+    } else openDesign(result.file);
   } catch (error) { $('error').textContent = error.message; }
   finally { $('submit').disabled = $('cancel').disabled = false; }
 };
@@ -259,7 +483,7 @@ window.workspaceAction = key => {
   else if (key === 'o') { show(); $('filter').focus(); $('filter').select(); }
 };
 window.addEventListener('keydown', event => {
-  if ($('dialog').open || !(event.metaKey || event.ctrlKey)) return;
+  if (document.querySelector('dialog[open]') || !(event.metaKey || event.ctrlKey)) return;
   const key = event.key.toLowerCase();
   if (['o','l','n'].includes(key)) {
     event.preventDefault();
@@ -276,7 +500,7 @@ window.addEventListener('focus', () => { if ($('home')?.hidden === false) refres
 const reloadKey = 'optomech.workspace.reload';
 let originalHTML, previousHTML, checking = false;
 async function checkHome() {
-  if (checking || document.hidden || $('dialog').open) return;
+  if (checking || document.hidden || document.querySelector('dialog[open]')) return;
   checking = true;
   try {
     const r = await fetch('./',{cache:'no-store'});
@@ -285,7 +509,7 @@ async function checkHome() {
     originalHTML ??= html;
     const changed = html !== originalHTML && html === previousHTML;
     previousHTML = html;
-    if (!changed || $('dialog').open || document.activeElement === $('filter')) return;
+    if (!changed || document.querySelector('dialog[open]') || document.activeElement === $('filter')) return;
     const tabs = [...opened.values()].map(({frame}) => frame.contentWindow?.__viewer);
     if (!tabs.every(tab => tab?.canReload?.())) return;
     const active = [...opened].find(([,item]) => !item.frame.inert)?.[0];

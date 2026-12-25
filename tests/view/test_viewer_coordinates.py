@@ -36,6 +36,42 @@ def test_cylindrical_lens_mesh_extends_beyond_the_clear_aperture():
 
 
 @pytest.mark.skipif(not shutil.which("node"), reason="Node.js needed for the viewer's client-side tools")
+def test_catalog_placement_inverts_spacing_and_snaps_to_real_chief_path():
+    directory = viewer._PAGE.parent
+    picker = (directory / "picker.js").read_text(encoding="utf-8")
+    drag = (directory / "interaction.js").read_text(encoding="utf-8")
+    script = drag[drag.index("export function unprojectDiagram"):drag.index("export function installDrag")]
+    script += picker[picker.index("function benchPose"):picker.index("export function picker")]
+    script += """
+import assert from 'node:assert/strict';
+import {readFileSync} from 'node:fs';
+const THREE = await import('data:text/javascript;base64,'+readFileSync('three/three.module.min.js','base64'));
+const camera = new THREE.OrthographicCamera(0,100,50,-50,.1,1000);
+camera.position.z = 200;
+camera.updateMatrixWorld();
+const place = ([x,y,z]) => [x<=10 ? x : 10+(x-10)/2,y,z];
+const diagram = new THREE.LineSegments(new THREE.BufferGeometry().setFromPoints([
+  new THREE.Vector3(0,0,10), new THREE.Vector3(60,0,65)
+]));
+diagram.userData.rows = [[0,0,10,110,0,65,633,0,0]];
+const api = {bench:()=>({view:'schematic',camera,place,diagram}),
+  canvas:{getBoundingClientRect:()=>({left:0,top:0,width:100,height:100})}};
+const event = {clientX:30,clientY:51};
+const pose = benchPose(api,event,[10,2,75]);
+assert.ok(Math.abs(pose.position[0]-50)<1e-6);
+assert.ok(Math.abs(pose.position[2]-35)<1e-6);
+assert.ok(Math.abs(pose.axis[2]-1/Math.sqrt(5))<1e-6);
+const free = benchPose(api,{...event,altKey:true},[10,2,75]);
+assert.ok(Math.abs(free.position[0]-50)<1e-6);
+assert.ok(Math.abs(free.position[1]+1)<1e-6);
+assert.equal(free.position[2],75);
+diagram.userData.rows[0][8] = 1;
+assert.deepEqual(benchPose(api,event,[10,2,75]),free);
+"""
+    subprocess.run(["node", "--input-type=module", "-"], input=script, cwd=directory, text=True, check=True)
+
+
+@pytest.mark.skipif(not shutil.which("node"), reason="Node.js needed for the viewer's client-side tools")
 def test_schematic_measurements_and_note_pins_use_world_coordinates():
     """Run the page's tool handlers without WebGL, stubbing the 3D vector and form controls they use."""
     html = viewer._PAGE.read_text(encoding="utf-8")

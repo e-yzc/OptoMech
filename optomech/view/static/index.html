@@ -10,14 +10,13 @@
   :root {
     --bg: #0d1014; --panel: #151a21; --panel2: #1a2029; --line: #262d38; --text: #e6e9ee; --muted: #8b95a5;
     --accent: #ff5a3c; --ok: #4cc38a; --warn: #f2b84b; --bad: #ff6b6b; --sel: #4fb3ff; --note: #ffd166;
-    font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Inter, sans-serif;
+    color-scheme:dark; font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Inter, sans-serif;
   }
   * { box-sizing: border-box; }
   html, body { margin: 0; height: 100%; background: var(--bg); color: var(--text); font-size: 13px; }
   #app { display:grid; grid-template-columns:var(--left,0px) minmax(0,1fr) var(--right,360px);
     grid-template-rows:minmax(0,1fr) auto auto var(--bottom,0px); flex:1; min-height:0; }
   #stage { grid-area:1 / 2; }
-  #readouts { grid-row:2; }
   #epbar { grid-row:3; }
   .dock { position:relative; background:var(--panel); min-width:0; min-height:0; display:flex; flex-direction:column; }
   .leftDock { grid-area:1/1/5/2; border-right:1px solid var(--line); }
@@ -25,13 +24,13 @@
   .bottomDock { grid-area:4/2; border-top:1px solid var(--line); }
   .floatDock { position:fixed; overflow:hidden; resize:both; min-width:min(292px,94vw); min-height:150px;
     max-width:calc(100vw - 8px); max-height:calc(100vh - 8px); border:1px solid #435063; border-radius:9px; box-shadow:0 10px 28px #0009; }
-  .dockTabs { display:flex; align-items:center; gap:1px; flex-wrap:wrap; padding:5px 5px 0;
+  .dockTabs { display:flex; align-items:center; flex-wrap:nowrap; padding:0 4px; flex:none;
     background:#171e27; border-bottom:1px solid var(--line); touch-action:none; }
-  .dockTabs button { color:#aab6c6; padding:9px 6px; font:inherit; font-size:12px; font-weight:500;
+  .dockTabs button { color:#aab6c6; min-width:0; padding:10px 5px 8px; overflow:hidden; white-space:nowrap; text-overflow:ellipsis; font:inherit; font-size:12px; font-weight:500;
     border:0; border-bottom:2px solid transparent; background:none; cursor:grab; touch-action:none; }
-  .dockTabs button.on { color:white; border-color:var(--accent); }
+  .dockTabs button.on { color:white; border-color:var(--sel); }
   .dockTabs button:hover,.dockMenu button:hover { background:#263446; color:white; }
-  .dockTabs .dockMore { margin-left:auto; font-size:17px; padding:3px 6px; cursor:pointer; }
+  .dockTabs .dockMore { flex:none; margin-left:auto; font-size:17px; padding:3px 6px; cursor:pointer; }
   .dockTabs .badge { background:var(--note); color:#1b1600; border-radius:8px; padding:0 5px; font-size:10px; margin-left:4px; }
   .floatDock .dockTabs { background:#202b39; }
   .floatDock [data-tab] { flex:1; text-align:left; padding-left:12px; }
@@ -52,16 +51,13 @@
   .tab details[open] { padding-bottom:12px; }
   .tab summary small { float:right; color:var(--muted); font-size:12px; }
   .tab summary small.warn { color:var(--warn); }
-  #objects { margin:6px 0 18px; }
-  #mountActions { margin:10px 0; flex-wrap:wrap; }
-  .tree-stack { margin:0 0 6px 20px; font-size:11px; }
-  .tree-stack .meta { margin:4px 0; overflow-wrap:anywhere; }
-  #sceneReports { margin-top:24px; }
   #tab-scene h1 { overflow-wrap:anywhere; }
   #stage { position: relative; min-width: 0; overflow: hidden; }
   #rayPreview { position:absolute; top:12px; left:12px; z-index:1; padding:5px 9px; pointer-events:none;
     font-size:12px; font-variant-numeric:tabular-nums; border-radius:5px; background:#142537ed; color:#b8dcfc;
     max-width:calc(100% - 24px); overflow-wrap:anywhere; }
+  #rayPreview button { pointer-events:auto; color:inherit; background:none; font:inherit; border:none; padding:0; cursor:pointer; }
+  #rayPreview button:hover { text-decoration:underline; }
   #rayPreview[data-quality=error] { color:#ffb1ab; background:#411b1bea; }
   #mountStatus { position:absolute; top:48px; left:12px; z-index:1; max-width:min(420px,85%);
     background:#142537ed; color:#aadeff; padding:6px 9px; border-radius:5px; font-size:12px; pointer-events:none; }
@@ -71,6 +67,14 @@
   .label { color: var(--text); font-size: 11px; padding: 1px 5px; border-radius: 3px;
            background: rgba(13,16,20,.72); border: 1px solid var(--line); white-space: nowrap; }
   .label.src { color: var(--accent); }
+  .label.blockMark { display:grid; place-items:center; padding:0; width:15px; height:15px; border-radius:50%;
+    border:1px solid #f3b64b; color:#ffc672; background:#281c10; font:600 14px/12px system-ui; }
+  #beamBlock { position:absolute; top:10px; right:12px; z-index:1; max-width:min(290px,54%); padding:5px 9px;
+    background:#181c22ed; border:0; border-left:2px solid var(--warn); color:#ffcb7e; text-align:left;
+    font-size:12px; font-weight:500; line-height:1.45; font-family:inherit; cursor:pointer; overflow-wrap:anywhere; }
+  #beamBlock small { display:block; font-size:11px; color:#bdc9d6; }
+  #beamBlock:hover { background:#283241; }
+  #stage:has(#measureOptions:not([hidden])) #beamBlock, #app:has(#partDialog[open]) #beamBlock { display:none; }
   .label.meas { color: #9fe8ff; border-color: #2f6f87; font-variant-numeric: tabular-nums; }
   .pin { pointer-events: auto; cursor: pointer; background: var(--note); color: #1b1600; font-weight: 700; font-size: 11px;
          border-radius: 10px 10px 10px 2px; padding: 1px 6px; box-shadow: 0 1px 4px rgba(0,0,0,.6); max-width: 220px;
@@ -79,13 +83,6 @@
   .pin.orphan { background: var(--bad); }
   .pin.sel { outline: 2px solid var(--sel); }
   #hint { position: absolute; left: 12px; bottom: 10px; color: var(--muted); font-size: 11px; pointer-events: none; }
-  #toolbar { padding: 7px 12px; background: var(--panel); border-bottom: 1px solid var(--line); display: flex; gap: 6px; flex-wrap: wrap; align-items: center; }
-  .seg { display: inline-flex; border: 1px solid var(--line); border-radius: 6px; overflow: hidden; background: rgba(21,26,33,.92); }
-  .seg button { background: transparent; color: var(--text); border: 0; padding: 5px 9px; font: inherit; font-size: 12px; cursor: pointer; }
-  .seg button + button { border-left: 1px solid var(--line); }
-  .seg button.on { background: #24405a; color: #fff; }
-  .seg button:hover { background: #222a35; }
-  .seg button:disabled { cursor: default; background: #24405a; }
   #toggles { padding: 6px; font-size: 12px; line-height: 1.65; }
   #toggles label { display: flex; gap: 6px; align-items: center; cursor: pointer; }
   #toggles .grp { color: var(--muted); font-size: 10px; text-transform: uppercase; letter-spacing: .06em; margin: 6px 0 2px; }
@@ -133,6 +130,12 @@
   .card.spot .meta { margin-top: 5px; }
   #diagnostics { overflow-wrap: anywhere; }
   #diagnostics .meta { margin-bottom: 6px; }
+  #diagnostics .diag { line-height:1.4; padding:9px 10px; }
+  #diagnostics .diag details { border:0; padding:0; }
+  #diagnostics .diag summary { padding:3px 0; }
+  #diagnostics .diag strong { display:block; font-weight:600; }
+  body:has(#docState.dirty) #diagnostics::before { content:'Checks reflect the saved trace. Save to update them.'; display:block; color:var(--warn); font-size:12px; }
+  .reviewActions { display:flex; gap:6px; flex-wrap:wrap; margin-top:6px; }
   table { width: 100%; border-collapse: collapse; }
   td, th { padding: 3px 4px; text-align: left; border-bottom: 1px solid var(--line); vertical-align: top; }
   th { color: var(--muted); font-weight: 500; font-size: 11px; }
@@ -142,15 +145,6 @@
   tr.click { cursor: pointer; } tr.click:hover { background: #1d242e; } tr.click.sel { background: #24405a; }
   .clip { color: var(--warn); } .miss { color: var(--bad); }
   pre { background: #0f1318; border: 1px solid var(--line); border-radius: 6px; padding: 8px; font-size: 11px; overflow: auto; max-height: 360px; margin: 0; white-space: pre-wrap; word-break: break-word; }
-  .tree-h { color: var(--muted); font-size: 10px; text-transform: uppercase; letter-spacing: .08em; margin: 12px 4px 4px; }
-  .tree-i { padding: 3px 6px; border-radius: 4px; cursor: pointer; display: flex; gap: 6px; align-items: baseline; }
-  .tree-i:hover, .tree-i.hover { background: #1f2630; }
-  .tree-i.sel { background: #24405a; }
-  .tree-i small { color: var(--muted); margin-left: auto; font-size: 10px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; max-width: 90px; }
-  .tree-i .sw { width: 8px; height: 8px; border-radius: 2px; flex: none; position: relative; top: 1px; }
-  button.btn { background: #222a35; color: var(--text); border: 1px solid var(--line); border-radius: 5px; padding: 4px 9px; font: inherit; font-size: 12px; cursor: pointer; }
-  button.btn:hover { background: #2a3442; } button.btn.primary { background: #24405a; border-color: #2f5a80; }
-  button.btn.danger { color: var(--bad); }
   textarea { width: 100%; min-height: 70px; background: #0f1318; color: var(--text); border: 1px solid var(--line); border-radius: 6px; padding: 6px; font: inherit; }
   .note { border: 1px solid var(--line); border-left: 3px solid var(--note); border-radius: 6px; padding: 8px; margin-bottom: 8px; }
   .note.resolved { border-left-color: #6c7380; opacity: .75; }
@@ -173,55 +167,36 @@
   a { color: var(--sel); }
   body { display:flex; flex-direction:column; accent-color:var(--sel); }
   [hidden] { display:none !important; }
-  header, header strong { display:flex; align-items:center; gap:10px; }
-  header { background:#10151c; padding:9px 14px; min-height:46px; border-bottom:1px solid var(--line); }
-  header strong { font-size:15px; letter-spacing:-.4px; }
-  header svg { color:#ff875c; }
-  #filename { color:#bbc7d7; border-left:1px solid #36404d; padding-left:14px; margin-left:6px; overflow:hidden; white-space:nowrap; text-overflow:ellipsis; }
-  #status { margin-left:auto; font-size:12px; color:var(--ok); }
-  #status.error { color:var(--bad); max-height:64px; overflow:auto; }
-  #history { flex:none; }
-  .seg button { padding:6px 11px; }
-  .seg button:disabled { opacity:.45; background:transparent; }
-  #search, .field input { background:#0e141c; color:var(--text); border:1px solid #344153; border-radius:5px; padding:7px; width:100%; min-width:0; font:inherit; }
-  #search { margin:10px 0 3px; font-size:12px; }
-  input:focus-visible { outline:1px solid var(--sel); }
-  .tree-i { padding:7px 6px; overflow-wrap:anywhere; width:100%; color:inherit; background:none; font:inherit; text-align:left; border:0; }
-  .tree-i small { font-size:11px; }
-  .tree-i.dirty::after { content:'●'; color:var(--warn); }
   summary { cursor:pointer; color:var(--muted); }
-  .tree-h { margin-top:17px; color:#a6b5c7; }
-  #readouts { grid-column:2; display:flex; overflow:auto; background:var(--panel); border-top:1px solid var(--line); }
-  #readouts button { display:flex; align-items:center; flex:1 0 max-content; background:none; border:0; border-right:1px solid var(--line); color:inherit; font:inherit; white-space:nowrap; text-align:left; padding:11px 16px; cursor:pointer; }
-  #readouts button:hover { background:#202c39; }
-  #readouts small { display:block; color:#acbbcf; margin-top:4px; font-variant-numeric:tabular-nums; }
-  #readouts b { color:var(--ok); font-weight:500; }
-  #readouts[data-quality=quick] span::before, #readouts[data-quality=medium] span::before { content:'Preview · '; color:var(--warn); }
-  #readouts[data-quality=full] span::before { content:'Live · '; color:var(--ok); }
-  #readouts[data-quality=pending] span::before { content:'Tracing… · '; color:var(--warn); }
+  #readouts { border-top:1px solid var(--line); margin-top:16px; padding-top:12px; font-variant-numeric:tabular-nums; }
+  #readouts[data-quality=pending] #readingDetails { opacity:.55; }
+  #metricOptions { margin:6px 0; padding:0; border:none; font-size:12px; }
+  #metricOptions summary { color:var(--sel); }
+  #metricChoices { display:grid; grid-template-columns:repeat(auto-fit,minmax(125px,1fr)); gap:6px; margin-top:8px; }
+  #metricChoices label { display:flex; align-items:center; gap:6px; cursor:pointer; }
+  #metricChoices input { margin:0; }
+  #readingDetails button { display:flex; gap:12px; width:100%; padding:10px 0; align-items:center;
+    border:none; background:none; color:inherit; text-align:left; font:inherit; cursor:pointer; }
+  #readingDetails button:hover { background:var(--panel2); }
+  #readingDetails canvas { width:64px; height:64px; }
+  #readingDetails span { overflow-wrap:anywhere; }
+  #readingDetails b { color:var(--sel); }
+  #readingDetails small { display:block; margin-top:4px; font-size:12px; line-height:1.3; }
+  #fieldHint { margin:8px 0; line-height:1.45; }
+  #rayBudget { width:min(340px,95vw); }
+  #rayBudget form { display:grid; gap:12px; }
+  #rayBudget .row { justify-content:flex-end; }
   .card.spot { grid-template-columns: minmax(72px,30%) 1fr; }
   .card.spot canvas { max-width:100%; height:auto; }
-  .field { display:flex; gap:6px; align-items:center; margin:8px 0; }
-  .field label { min-width:0; flex:1; color:#a7b5c7; font-size:12px; }
-  .field input { margin-top:4px; font:13px ui-monospace,monospace; }
-  .field input.changed { border-color:var(--warn); }
-  #editor { margin:14px 0; padding:1px 0 14px; border-block:1px solid var(--line); }
-  #editor button { padding:7px 12px; }
-  #editor button:disabled { opacity:.5; cursor:default; }
-  #editor .primary { background:#89caff; color:#091421; font-weight:600; }
-  #editor .row { margin:14px 0 6px; }
   #banner { z-index:3; }
   @media (max-width:900px) {
     #hint, header strong { display:none; }
     .seg button { padding:5px 7px; }
   }
-  #add { margin-left:auto; background:#24405a; border-color:#366891; }
   dialog { color:var(--text); background:var(--panel); border:1px solid #384455; border-radius:10px; padding:20px; width:min(470px,95vw); }
   dialog::backdrop { background:#03060ab0; }
   dialog input, dialog select { box-sizing:border-box; width:100%; min-width:0; margin:6px 0 10px; background:var(--bg); color:inherit; border:1px solid #344153; padding:7px; border-radius:5px; font:inherit; }
   dialog label { display:block; flex:1; min-width:0; font-size:12px; color:#bac9db; }
-  #toolbar #status { margin-left:6px; }
-  #toolbar #status.error { flex-basis:100%; }
   #partError { color:var(--bad); max-height:80px; overflow:auto; }
   #partInfo { margin-bottom:14px; }
   #partDialog { width:min(820px,96vw); max-height:96vh; padding:16px 20px; }
@@ -240,15 +215,42 @@
   #modelStatus { padding:8px; }
   #partSubmit { background:#83caff; color:#0d1722; font-weight:600; padding:7px 12px; }
   #partError { margin:8px 0; }
+  #partError:empty { display:none; }
   @media(max-width:660px) { #pickerBody { grid-template-columns:1fr; } }
   #partForm > .row:last-child { position:sticky; bottom:-16px; padding:9px 0; background:var(--panel); }
-  #partChoice { font-size:12px; }
+  #partDialog[open] { position:fixed; inset:0; margin:auto; overflow:auto; z-index:12; color-scheme:dark; scrollbar-width:thin; }
+  #partChoice { scrollbar-width:thin; }
+  #toolbar .toolGroup[inert] { opacity:.5; }
+  #app:has(#partDialog[open]) #modehint { display:none; }
+  #app:has(#partDialog[open].docked) { grid-template-columns:0 minmax(0,1fr) clamp(354px,30vw,460px); grid-template-rows:minmax(0,1fr) auto auto 0; }
+  #app:has(#partDialog[open].docked) .dock { display:none; }
+  #partDialog[open].docked { position:relative; grid-area:1/3/5/4; margin:0; border-radius:0; width:100%; height:100%; max-height:none; min-height:0; padding:12px 14px; border:0; border-left:1px solid var(--line); }
+  #partDialog.docked #pickerBody { grid-template-columns:1fr; gap:4px; }
+  #partDialog.docked :is(input,select) { padding:5px; margin:4px 0 7px; }
+  #partDialog.docked #preview { margin-bottom:8px; }
+  #partDialog.docked #partForm > .row:last-child { bottom:-12px; }
+  #partDialog #partHeading { margin:0; }
+  #partForm > .row:last-child { border-top:1px solid var(--line); }
+  #partTabs { display:flex; margin:10px 0; }
+  #partTabs button { flex:1; }
+  #partChoice { position:relative; font-size:12px; overflow:auto; max-height:154px; margin:5px 0 8px; background:var(--bg); border:1px solid #344153; border-radius:5px; }
+  #partChoice [role=option] { cursor:pointer; display:grid; grid-template-columns:1.2fr 1fr 1.2fr; padding:6px 8px; gap:5px; align-items:center; }
+  #partChoice [role=option] > span { overflow:hidden; white-space:nowrap; text-overflow:ellipsis; }
+  #partChoice [role=option] > span:last-child { text-align:right; font-variant-numeric:tabular-nums; }
+  #partChoice [role=option]:hover { background:#213043; }
+  #partChoice [aria-selected=true] { background:#233f57; color:#bfdefc; box-shadow:inset 3px 0 #70c4ff; }
+  #partChoice [aria-selected=true]:focus { outline:1px solid #70c4ff; outline-offset:-1px; }
+  #partFilters summary { margin:0 0 6px; color:#b6dfff; cursor:pointer; }
+  #placementHint { line-height:1.45; color:#b6dfff; margin:4px 0 8px; }
+  #partProgress { margin-right:auto; font-size:12px; color:#b6dfff; }
+  #app:has(#partDialog[open]) #stage canvas { cursor:crosshair !important; }
+  @media(max-width:720px) {
+    #app:has(#partDialog[open].docked) { grid-template-columns:0 minmax(0,1fr) 0; grid-template-rows:minmax(0,1fr) auto auto 53%; }
+    #partDialog[open].docked { grid-area:4/2; border-top:1px solid var(--line); }
+  }
   #commands [data-command] { display:flex; justify-content:space-between; width:100%; padding:7px 10px; color:inherit; background:transparent; border:none; font:inherit; cursor:pointer; }
   #commands [data-command]:hover { background:#223042; }
   #commands kbd { color:var(--sel); }
-  #history #saveAll:not(:disabled) { background:#86c9ff; color:#111821; }
-  #toolbar .seg button { padding-inline:8px; }
-  #toolbar #status { max-width:180px; }
   #profileDialog { position:fixed; inset:80px auto auto 10px; z-index:6; margin:0; padding:0;
     width:clamp(420px,36vw,580px); max-width:calc(100vw - 12px); min-width:min(340px,95vw);
     max-height:calc(100vh - 12px); min-height:min(160px,70vh); resize:both; overflow:hidden;
@@ -286,10 +288,6 @@
   #monitorFields .row { flex-wrap:nowrap; }
   #monitorDirection, #fieldToggle { width:auto; margin:8px 0; }
   #sourceFields input[type=checkbox] { width:auto; margin-right:6px; }
-  #toolbar .seg button { padding-inline:6px; }
-  #toolbar #status { max-width:145px; }
-  #toolbar #status.error { max-width:100%; }
-  #addMonitor { border-color:#337558; color:#96e1b3; }
   #profileInfo { margin:8px 0 0; font-size:12px; }
   @media(max-width:900px) { #profileDialog { max-height:45vh; } }
   #arrangeMenu { position:fixed; inset:auto; margin:0; width:min(310px,98vw); max-height:90vh; overflow:auto;
@@ -304,6 +302,8 @@
     padding:0 4px; cursor:grab; touch-action:none; }
   #turnHandle:active { cursor:grabbing; }
 </style>
+<link rel="stylesheet" href="./editor.css">
+<link rel="stylesheet" href="./inspector.css">
 <script type="importmap">
 { "imports": {
   "three": "./three/three.module.min.js",
@@ -318,15 +318,38 @@
     <path d="M1 6h11l15 6-15 6H1M1 12h26"/><path stroke="#8ccaff" d="M12 1Q4 12 12 23Q20 12 12 1Z"/>
   </svg>OptoMech</strong>
   <span id="filename"></span>
-  <span id="status" role="status"></span>
-  <span id="history" class="seg" hidden><button id="saveAll" title="Save all drafts and trace (Ctrl/Cmd S)">Save</button><button id="undo" aria-label="Undo" title="Undo (Ctrl/Cmd Z)">↶</button><button id="redo" aria-label="Redo" title="Redo (Ctrl/Cmd Shift Z)">↷</button></span>
 </header>
-    <div id="toolbar">
-      <button class="btn" id="arrange" hidden title="Rotate, align and distribute · Ctrl/Cmd-click to select several">Arrange</button>
-      <span class="seg" id="views"><button data-view="persp" title="perspective (1)">3D</button><button data-view="top" title="orthographic, from above (2)">Top</button><button data-view="side" title="orthographic, from -y (3)">Side</button><button data-view="iso" title="orthographic, from a corner: drag to turn (5)">Iso</button><button data-view="schematic" title="schematic: the optics and each source's chief and edge rays, projected on the table plane (4)">Schematic</button><button data-view="fit" title="fit the scene (F)">Fit</button></span>
-      <span class="seg" id="modes"><button data-mode="select" class="on" title="click to inspect (Esc)">Select</button><button data-mode="distance" title="distance between two picked points (D)">Distance</button><button data-mode="angle" title="angle at the second of three points (A)">Angle</button><button data-mode="height" title="height above the table top, z (H)">Height</button><button data-mode="note" title="pin a note: click an element, a ray or the table (N)">Note</button></span>
-      <span class="seg"><button id="snapBtn" title="measure from element centres instead of the picked surface point (S)">Snap: centre</button><button id="clearMeas" title="remove measurements">Clear</button></span><button id="add" class="btn" hidden>+ Component</button><button class="btn" id="addSource" hidden>+ Source</button><button class="btn" id="addMonitor" hidden title="Add a passive measurement plane">+ Monitor</button><button class="btn" id="keys" title="Commands and shortcuts (?)">?</button>
-    </div>
+<div id="toolbar" role="group" aria-label="Bench tools">
+  <div class="toolGroup">
+    <button class="btn dropdown" id="addTools" popovertarget="addMenu" hidden>Add</button>
+    <span class="seg" id="modes">
+      <button data-mode="select" class="on" title="Inspect (Esc)">Select</button>
+      <button class="dropdown" id="measureTools" popovertarget="measureMenu">Measure</button>
+      <button data-mode="note" title="Pin a note (N)">Note</button>
+    </span>
+    <button class="btn dropdown" id="arrange" hidden title="Rotate, align or distribute">Arrange</button>
+  </div>
+  <button class="btn dropdown" id="viewTools" popovertarget="views">View</button>
+  <span class="seg" id="views"><button data-view="persp" title="perspective (1)">3D</button><button data-view="top" title="orthographic, from above (2)">Top</button><button data-view="side" title="orthographic, from -y (3)">Side</button><button data-view="iso" title="orthographic, from a corner: drag to turn (5)">Iso</button><button data-view="schematic" title="Schematic projected rays (4)">Schematic</button><button data-view="fit" title="fit the scene (F)">Fit</button></span>
+  <div class="toolGroup documentTools">
+    <span id="history" class="seg" hidden>
+      <button id="undo" aria-label="Undo" title="Undo (Ctrl/Cmd Z)">↶</button>
+      <button id="redo" aria-label="Redo" title="Redo (Ctrl/Cmd Shift Z)">↷</button>
+      <button id="saveAll" title="Save all drafts and trace (Ctrl/Cmd S)">Save</button>
+    </span>
+    <button class="btn" id="keys" title="Commands and shortcuts (?)" aria-label="Commands and shortcuts">?</button>
+  </div>
+</div>
+<div class="toolMenu" id="addMenu" popover>
+  <button id="add" hidden>Component <kbd>Ctrl/⌘ I</kbd></button>
+  <button id="addSource" hidden>Source <kbd>Ctrl/⌘ J</kbd></button>
+  <button id="addMonitor" hidden title="Add a passive measurement plane">Monitor</button>
+</div>
+<div class="toolMenu" id="measureMenu" popover>
+  <button data-mode="distance">Distance <kbd>D</kbd></button>
+  <button data-mode="angle">Angle <kbd>A</kbd></button>
+  <button data-mode="height">Height <kbd>H</kbd></button>
+</div>
 <div id="arrangeMenu" popover>
   <strong id="arrangeNote"></strong>
   <p class="meta">Ctrl/Cmd-click to select several parts. Align to the first or space centres evenly between extremes.</p>
@@ -342,9 +365,17 @@
   <fieldset class="row" id="align"><span>Align centres</span></fieldset>
   <fieldset class="row" id="distribute"><span>Distribute evenly</span></fieldset>
 </div>
-<dialog id="commands">
-  <h1>Commands & shortcuts</h1>
-  <p class="meta">Use Ctrl on Windows and Linux, ⌘ on Mac.</p>
+<dialog id="recoverFields" aria-labelledby="recoveryTitle">
+  <h1 id="recoveryTitle"></h1>
+  <p>Choose edits to preview on the latest design. Fields that also changed on disk are unchecked. Nothing is written until you save.</p>
+  <table><thead><tr><th>Keep</th><th>Field</th><th>On disk</th><th>Your edit</th></tr></thead><tbody id="recoveryRows"></tbody></table>
+  <div class="row"><button id="discardFields" class="btn">Discard edits</button>
+    <button id="keepFields" class="btn primary">Preview selected</button></div>
+</dialog>
+<dialog id="commands" aria-label="Commands and shortcuts">
+  <input type="search" id="commandSearch" aria-label="Find a command" placeholder="Find a command…" autocomplete="off" autofocus>
+  <div id="commandList">
+  <p class="meta" id="noCommands" hidden>No matching commands</p>
   <div id="workspaceKeys">
     <button data-command="n">New bench <kbd>⌘ N</kbd></button>
     <button data-command="o">Open designs <kbd>⌘ O</kbd></button>
@@ -359,8 +390,9 @@
   <button data-command="i">Add component <kbd>⌘ I</kbd></button>
   <button data-command="j">Add source <kbd>⌘ J</kbd></button>
   <button data-command="f">Find component <kbd>⌘ F</kbd></button>
+  </div>
   <p class="meta">Drag a tab onto the bench to float it, or to the left, right or bottom edge to dock. Use ⋯ for layout options. Drag a label to move it and double-click to reset.</p>
-  <p class="meta">F fits the bench · 1–5 switch views · Esc returns to Select</p>
+  <p class="meta">Use Ctrl on Windows and Linux, ⌘ on Mac. Press ? or Ctrl/⌘ Shift P for commands.</p>
   <form method="dialog"><button class="btn">Close</button></form>
 </dialog>
 <dialog id="profileDialog" aria-labelledby="profileTitle">
@@ -383,7 +415,7 @@
       <div id="profilePoint"></div>
     </div>
     <div>
-      <div class="meta">Local coordinates · 0–100% of image peak</div>
+      <div class="meta">Local coordinates 0–100% of image peak</div>
       <h3 style="color:#ff935f">X profile</h3><canvas width="640" height="220" id="profileX"></canvas>
       <h3 style="color:#70ceff">Y profile</h3><canvas width="640" height="220" id="profileY"></canvas>
       <div class="meta">Move across the map to inspect a slice. Double-click to recenter.</div>
@@ -392,20 +424,24 @@
   <p id="profileInfo" role="status"></p>
   </div>
 </dialog>
-<dialog id="partDialog">
+<div id="app">
+<dialog id="partDialog" aria-labelledby="partHeading" class="docked">
   <form id="partForm">
     <div class="row"><h1 id="partHeading"></h1>
-      <span class="seg" style="margin-left:auto"><button id="opticTab" type="button">Optics</button><button id="sourceTab" type="button">Sources</button><button id="monitorTab" type="button">Analysis</button><button id="hardwareTab" type="button">Hardware</button></span>
+      <button type="button" class="btn" id="partDock" style="margin-left:auto">Expand</button>
+    </div>
+    <div id="partTabs" class="seg"><button id="opticTab" type="button">Optics</button><button id="sourceTab" type="button">Sources</button><button id="monitorTab" type="button">Analysis</button><button id="hardwareTab" type="button">Hardware</button>
     </div>
     <div id="pickerBody">
       <div>
         <fieldset id="opticFields">
+          <details id="partFilters"><summary>Filters</summary>
           <div class="row"><label>Category<select id="category"></select></label><label>Size<select id="size"></select></label></div>
-          <div class="row"><label>Coating<select id="coat"></select></label><label>Band includes (nm)<input type="number" id="partBand" step="any" placeholder="Any wavelength"></label></div>
+          <div class="row"><label>Coating<select id="coat"></select></label><label>Band includes (nm)<input type="number" id="partBand" step="any" placeholder="Any wavelength"></label></div></details>
           <input type="search" id="partQuery" aria-label="Search catalog" placeholder="Search optics or analysis components">
-          <button id="analysisMatch" type="button" class="btn" hidden>Analysis › Monitor · Beam profile and throughput</button>
+          <button id="analysisMatch" type="button" class="btn" hidden>Analysis › Monitor Beam profile and throughput</button>
           <div class="row"><span id="partCount" class="meta"></span><button id="clearFilters" type="button" class="btn">Clear filters</button></div>
-          <select required id="partChoice" size="6" aria-label="Catalog part"></select>
+          <div role="listbox" id="partChoice" aria-label="Catalog part"></div>
           <div id="partInfo"></div><div class="meta" id="specs"></div>
           <div class="row" id="specific"></div>
         </fieldset>
@@ -414,13 +450,11 @@
           <div class="row"><label>Wavelength (nm)<input id="sourceNm" type="number" step="any" required></label><label>Rays<input id="sourceRays" type="number" min="1" required></label></div>
           <div id="sourceSize"></div>
           <label id="flatField"><input type="checkbox" id="diffraction">Trace diffraction and interference (200+ rays)</label>
-          <div class="row"><label>Power<input id="sourcePower" type="number" value="1" step="any" required></label><label>Pitch (°)<input id="sourcePitch" type="number" value="0" step="any" required></label></div>
+          <div class="row"><label>Power<input id="sourcePower" type="number" value="1" step="any" required></label></div>
         </fieldset>
         <fieldset id="monitorFields">
           <p>Measure beam profile, interference and throughput without blocking the beam. Leave a gap from optical surfaces.</p>
-          <p id="planeHint"></p>
           <label>Record crossings<select id="crossings"><option value="forward">Forward along normal</option><option value="backward">Backward against normal</option><option value="both">Both directions</option></select></label>
-          <label>Plane normal pitch (°)<input id="planePitch" type="number" step="any" required value="0"></label>
           <label>Aperture<select id="shape"><option value="round">Circular</option><option value="rect">Rectangular</option></select></label>
           <div class="row"><label><span id="widthLabel">Diameter (mm)</span><input id="planeWidth" type="number" min="0.000001" step="any" value="10" required></label>
           <label id="heightLabel" hidden>Height (mm)<input id="planeHeight" type="number" min="0.000001" step="any" value="10" required disabled></label></div>
@@ -429,30 +463,34 @@
       <div>
         <details id="preview"><summary>3D model</summary><canvas id="model"></canvas><div id="modelStatus" class="meta"></div></details>
         <fieldset id="placement">
+          <div id="placementHint" class="meta"></div>
           <label>Component name<input id="partName" required maxlength="80"></label>
-          <div class="row"><label>X (mm)<input type="number" id="partX" step="any" required></label><label>Y (mm)<input type="number" id="partY" step="any" required></label></div>
-          <div class="row"><label>Z (mm)<input type="number" id="partZ" step="any" required></label><label>Yaw (°)<input type="number" id="partYaw" step="any" required value="0"></label></div>
+          <div class="row"><label>Position from<select id="partReference"></select></label>
+            <label>Axial offset (mm)<input type="number" id="partOffset" step="any" value="25" required disabled></label></div>
+          <div class="row"><label>X (mm)<input type="number" id="partX" step="any" required></label><label>Y (mm)<input type="number" id="partY" step="any" required></label><label>Z (mm)<input type="number" id="partZ" step="any" required></label></div>
+          <div class="row"><label>Pitch (°)<input id="partPitch" type="number" value="0" step="any" required></label><label>Yaw (°)<input type="number" id="partYaw" step="any" required value="0"></label></div>
         </fieldset>
       </div>
     </div>
-    <div id="partError" role="alert"></div>
-    <div class="row" style="justify-content:flex-end"><button class="btn" type="button" id="partCancel">Cancel</button>
+    <div class="row" style="justify-content:flex-end;flex-wrap:wrap"><div id="partError" role="alert" style="width:100%"></div><span role="status" id="partProgress"></span><button class="btn" type="button" id="partCancel">Cancel</button>
       <button class="btn primary" id="partSubmit">Add & trace</button></div>
   </form>
 </dialog>
-<div id="app">
   <div id="stage">
     <button id="turnHandle" hidden aria-label="Rotate selection">↻</button>
     <div id="labels"></div>
+    <div class="seg" id="measureOptions" hidden>
+      <button id="snapBtn">Snap: centre</button><button id="clearMeas" title="Remove measurements">Clear</button>
+    </div>
     <div id="modehint"></div>
     <div id="banner"></div>
     <div id="rayPreview" hidden></div>
+    <button id="beamBlock" hidden></button>
     <div id="mountStatus" hidden></div>
     <div id="busy">Tracing…</div>
-    <div id="hint">drag to orbit · right-drag to pan · scroll to zoom · click to inspect · redraws when the scene file is saved</div>
+    <div id="hint">drag to orbit right-drag to pan scroll to zoom click to inspect redraws when the scene file is saved</div>
     <div id="scalebar"><div id="scaleline"></div><span id="scaletext"></span></div>
   </div>
-  <div id="readouts"></div>
   <aside id="rightDock">
     <div id="tabs">
       <button data-tab="scene">Scene</button><button data-tab="inspect">Properties</button><button data-tab="analysis">Analysis</button><button data-tab="layers">Layers</button><button data-tab="notes">Notes<span class="badge" id="noteCount" style="display:none"></span></button><button data-tab="session" id="epTab" style="display:none">Session</button>
@@ -467,8 +505,18 @@
         <label>Reference<select id="powerRef"></select></label>
         <label id="powerCrossings">Two-way monitors<select id="powerDirection"><option value="both">Both directions</option><option value="forward">Forward</option><option value="backward">Backward</option></select></label>
       </div>
+      <div id="fieldHint" class="meta" hidden></div>
       <div id="powerTotals"></div>
       <div id="powerResults" aria-live="polite">Waiting for a trace…</div>
+      <section id="readouts" hidden>
+        <div class="row"><h1>Detector measurements</h1><span class="meta" id="readingState"></span></div>
+        <details id="metricOptions">
+          <summary>Choose measurements</summary>
+          <div id="metricChoices"></div>
+        </details>
+        <div id="readingDetails"></div>
+        <div class="meta">All sources. Changes from the saved trace appear in parentheses. Throughput changes use percentage points (pp).</div>
+      </section>
       <div class="row"><button class="btn" id="powerAdd" hidden>+ Monitor</button></div>
       <details style="margin-top:12px"><summary>How power is measured</summary><div class="meta" id="powerInfo"></div></details>
     </div>
@@ -476,14 +524,16 @@
       <h1 id="title">Loading…</h1>
       <div class="meta"><span class="dot" id="dot"></span><span id="meta"></span></div>
     <div id="objects">
-      <div class="row" id="mountActions" hidden>
-        <button class="btn" id="mountBench" title="Suggest stacks for all unmounted optics">Auto-mount bench</button>
-        <button class="btn" id="mountSelected" hidden>Mount selected</button>
+      <div class="scene-tools">
+        <label id="sceneQuery"><input type="search" id="search" placeholder="Filter components" aria-label="Filter components"></label>
+        <div class="row" id="mountActions" hidden>
+          <button class="btn" id="mountBench" aria-label="Auto-mount bench">Auto-mount</button>
+          <button class="btn" id="mountSelected" hidden>Mount selected</button>
+        </div>
       </div>
-      <input type="search" id="search" placeholder="Filter by name or part" aria-label="Filter components">
       <div id="tree"><div class="meta" role="status">The first trace can take a minute while OptoMech compiles the ray tracer.</div></div></div>
       <div id="sceneReports">
-        <details><summary>Diagnostics &amp; hardware <small id="reviewCount"></small></summary><div id="diagnostics"></div></details>
+        <details><summary>Diagnostics <small id="reviewCount"></small></summary><div id="diagnostics"></div></details>
         <details><summary>Detector results <small id="detCount"></small></summary><div id="detectors"></div></details>
         <details><summary>Ray hits &amp; clipping</summary><div id="elements"></div></details>
         <details><summary>Parts list <small id="partTotal"></small></summary><div id="parts"></div></details>
@@ -507,7 +557,7 @@
       <label><input type="checkbox" id="ghostRays" checked>Ghost rays<span class="n" id="n-ghost"></span></label>
       <div class="grp">Schematic</div>
       <label title="each source's chief ray, along every branch it takes"><input type="checkbox" id="chiefOn" checked>Chief rays</label>
-      <label title="two marginal rays per source in first-order optics, at the rim of its cone or beam (a Gaussian's 1/e^2 angle), limited by the smallest aperture on the way"><input type="checkbox" id="edgeOn" checked>Edge rays</label>
+      <label title="Beam margins on either side of the chief ray."><input type="checkbox" id="edgeOn" checked>Edge rays</label>
       <label title="off: every optic the same height, with amber marks at the real aperture of the element that limits a beam (its stop)"><input type="checkbox" id="realSizes" checked>Real sizes</label>
     </div>
     </div>
@@ -523,6 +573,20 @@
   </div>
 </div>
 
+<footer id="traceBar">
+  <span id="docState"></span><span id="status" role="status"></span>
+  <button id="rayCount" aria-haspopup="dialog" title="Edit ray budget" hidden></button>
+  <button id="reviewCounts" hidden></button>
+</footer>
+<dialog id="rayBudget" aria-labelledby="budgetTitle">
+  <form>
+    <h1 id="budgetTitle">Ray budget</h1>
+    <div id="budgetFields"></div>
+    <div class="meta" id="budgetHint"></div>
+    <div class="row"><button class="btn" type="button" id="budgetCancel">Cancel</button>
+      <button class="btn primary" type="submit">Apply</button></div>
+  </form>
+</dialog>
 <script>
 addEventListener('DOMContentLoaded', () => {
   if (window.optomechViewerStarted) return;
@@ -539,11 +603,16 @@ addEventListener('DOMContentLoaded', () => {
 </script>
 <script type="module">
 import * as THREE from 'three';
+import { icon, toolbar, commandPalette } from './tools.js';
+import { sceneTree } from './scene-tree.js';
+import { numericField } from './fields.js';
+import { fieldRecovery, captureFields } from './recovery.js';
 import { designKeys, installDrag } from './interaction.js';
+import { diagramTriangles, schematicPaths } from './schematic.js';
 import { docks } from './docks.js';
-import { analysisPanel } from './analysis.js';
+import { analysisPanel, detectorPanel, lengthLabel } from './analysis.js';
 import { interfaceWatcher, liveMeasurements, liveRays } from './live.js';
-import { arrangement, previewPose } from './arrange.js';
+import { arrangement, previewPose, placementScene } from './arrange.js';
 import { profiles, planeAt } from './profile.js';
 import { movableLabels } from './labels.js';
 import { mounting } from './mounts.js';
@@ -586,11 +655,21 @@ const measureGroup = new THREE.Group(); scene.add(measureGroup);
 const noteGroup = new THREE.Group(); scene.add(noteGroup);
 let grid = null;
 
+// Recompute the viewing area on dock/window resize, keeping the user's zoom and pan.
+let fittedSize = null;
+function orthoHeight(size,w,h) {
+  const vertical = view === 'side' ? size.z : size.y;
+  const margin = view === 'schematic' && !$('beamBlock').hidden ? Math.min(76,h*.2) : 0;
+  return Math.max(vertical * h/(h-margin), size.x*h/w) * .63 + 10;
+}
 function resize() {
   const w = stage.clientWidth, h = stage.clientHeight;
+  if (!w || !h) return;
   renderer.setSize(w, h); labelRenderer.setSize(w, h);
   persp.aspect = w / h; persp.updateProjectionMatrix();
-  const hh = (ortho.top - ortho.bottom) / 2;
+  const hh = fittedSize && camera === ortho && view !== 'iso'
+    ? orthoHeight(fittedSize,w,h) : (ortho.top - ortho.bottom) / 2;
+  ortho.top = hh; ortho.bottom = -hh;
   ortho.left = -hh * w / h; ortho.right = hh * w / h; ortho.updateProjectionMatrix();
 }
 new ResizeObserver(resize).observe(stage);
@@ -607,10 +686,8 @@ function wavelengthRGB(nm) {
 }
 const css = rgb => `rgb(${rgb.map(v => Math.round(v * 255)).join(',')})`;
 const $ = id => document.getElementById(id);
-if (window.frameElement) {
-  document.querySelector('header').hidden = true;
-  $('toolbar').append($('status'), $('history'));
-}
+toolbar($);
+if (window.frameElement) document.querySelector('header').hidden = true;
 function h(tag, attrs = {}, ...kids) {
   const e = document.createElement(tag);
   for (const [k, v] of Object.entries(attrs || {})) {
@@ -782,9 +859,12 @@ function disposeGroup(group) {
 }
 
 function clearRays() {
+  $('beamBlock').hidden = true;
+  $('beamBlock').onclick = null;
   const index = pickables.indexOf(rayLines);
   if (index >= 0) pickables.splice(index,1);
   for (const line of rayGroup.children) {
+    if (line.isCSS2DObject) { line.element.remove(); continue; }
     line.geometry.dispose();
     line.material.dispose();
   }
@@ -1033,16 +1113,24 @@ function drawRays(data, box) {
   }, view === 'schematic' ? 0.9 : 0.3);
   rayLines.userData.pick = { kind: 'ray' };
   rayGroup.add(rayLines); pickables.push(rayLines);
-  // The schematic draws, in place of traced rays, each source's chief path and its two first-order marginal rays
-  // (payload.schematic_rays): a ray diagram, for looking at; the traced rays are in the other views.
   if (view === 'schematic') {
-    const rows = (data.schematic_rays || []).filter((r, i) => {
-      if (!pathVisible(data.schematic_fates[i])) return false;
-      const src = data.sources[r[7]];
-      if (src && srcOn.get(src.name) === false) return false;
-      return r[8] === 0 ? $('chiefOn').checked : $('edgeOn').checked;
-    });
-    rayGroup.add(coloredRays(rows, row => data.sources[row[7]], 0.9, box));
+    const {rows,blocks,stoppedEdges} = schematicPaths(data,$('chiefOn').checked,$('edgeOn').checked,srcOn,pathVisible);
+    if (blocks.length) showBlockages(blocks);
+    const {beams,arrows} = diagramTriangles(rows,place,row => sourceRGB(data.sources[row[7]]),stoppedEdges);
+    for (const layer of [beams,arrows]) {
+      if (!layer.positions.length) continue;
+      const geo = new THREE.BufferGeometry();
+      geo.setAttribute('position',new THREE.Float32BufferAttribute(layer.positions,3));
+      geo.setAttribute('color',new THREE.Float32BufferAttribute(layer.colors,3));
+      const material = new THREE.MeshBasicMaterial({vertexColors:true, transparent:true, side:THREE.DoubleSide,
+        depthWrite:false, opacity:layer === beams ? .075 : .95});
+      const mesh = new THREE.Mesh(geo,material);
+      mesh.renderOrder = layer === beams ? -1 : 2;
+      rayGroup.add(mesh);
+    }
+    const diagram = coloredRays(rows, row => data.sources[row[7]], 0.9, box);
+    diagram.userData.rows = rows;
+    rayGroup.add(diagram);
   }
   // Ghost rays (Fresnel reflections at lens faces), fainter with each reflection.
   const ghosts = $('ghostRays').checked && view !== 'schematic' ? (data.ghost_segments || []).filter((s, i) => !data.ghost_info || rayVisibleSource(data, data.ghost_info[i][0])) : [];
@@ -1054,6 +1142,30 @@ function drawRays(data, box) {
     rayGroup.add(lineSegments(gp, { color: 0xc04fd0, transparent: true, opacity: Math.min(0.3, 0.02 / order / Math.max(share, 1e-3)), depthWrite: false }));
   }
 
+}
+
+function showBlockages(blocks) {
+  for (const {point} of blocks) {
+    const marker = label('×',new THREE.Vector3(...place(point)),'blockMark');
+    marker.element.style.pointerEvents = 'none';
+    rayGroup.add(marker);
+  }
+  const {element,role,part,point} = blocks[0];
+  const key = $('beamBlock');
+  key.hidden = !$('labelsOn').checked;
+  const target = [element,role?.replaceAll('_',' ')].filter(Boolean).join(' ') || part || 'hardware';
+  const ray = blocks[0].edge ? 'Edge ray' : 'Chief ray';
+  key.replaceChildren(blocks.length === 1 ? ray+' blocked by '+target : blocks.length+' ray obstructions',
+    h('small',{text:(blocks.length === 1 ? 'Z '+num(point[2])+' mm ' : '') +
+      'Show in 3D ↗'}));
+  key.onclick = () => {
+    setView('persp');
+    if (!element || !byName.has(element)) return;
+    const kind = lastData.sources.some(s => s.name === element) ? 'source' : 'element';
+    select({kind,name:element,role},false,undefined,true);
+    const box = boxOf(element,role);
+    if (!box.isEmpty()) fit(box.expandByScalar(12));
+  };
 }
 
 let proposal = null, returnToDiagram = false;
@@ -1177,7 +1289,7 @@ function draw(data) {
     content.add(g); pickables.push(g); add(el.name, g);
     const p = new THREE.Vector3(...place(el.position)); box.expandByPoint(p);
     if (showLabels) {
-      const caption = label(el.part && view !== 'schematic' ? `${el.name} · ${el.part}` : el.name, p);
+      const caption = label(el.part && view !== 'schematic' ? `${el.name} ${el.part}` : el.name, p);
       componentLabels.attach(caption, el.name, data.file, view);
       content.add(caption);
       add(el.name, caption);
@@ -1190,7 +1302,8 @@ function draw(data) {
     ball.position.copy(p); ball.scale.setScalar(SOURCE_MARKER_MM); tag(ball, { kind: 'source', name: s.name });
     content.add(ball); pickables.push(ball); add(s.name, ball); sourceMarkers.push(ball);
     if (showLabels) {
-      const caption = label(`${s.name} · ${s.wavelength_nm} nm`, p, 'src');
+      const caption = label(`${s.name} ${s.wavelength_nm} nm`, p, 'src');
+      if (view === 'schematic' && s.type === 'collimated') caption.userData.beamRadius = s.diameter / 2;
       componentLabels.attach(caption, s.name, data.file, view);
       content.add(caption);
       add(s.name, caption);
@@ -1255,21 +1368,22 @@ function rayVisibleSource(data, rayId) {
 
 // ------------------------------------------------------------------ views
 let view = 'persp';
-function fit() {
-  const size = bounds.getSize(new THREE.Vector3()), centre = bounds.getCenter(new THREE.Vector3());
+function fit(region = bounds) {
+  const size = region.getSize(new THREE.Vector3()), centre = region.getCenter(new THREE.Vector3());
   const reach = Math.max(size.x, size.y, size.z, 50);
   if (view === 'persp') {
     controlsP.target.copy(centre);
     persp.position.copy(centre).add(new THREE.Vector3(-0.55, -1.0, 0.75).multiplyScalar(reach * 1.35));
     persp.near = reach / 500; persp.far = reach * 50; persp.updateProjectionMatrix();
   } else {
-    const w = stage.clientWidth, hgt = stage.clientHeight;
+    const w = Math.max(1,stage.clientWidth), hgt = Math.max(1,stage.clientHeight);
     const above = view === 'top' || view === 'schematic';
-    const half = above ? Math.max(size.y / 2, size.x / 2 * hgt / w) * 1.26 + 10 : Math.max(size.z / 2, size.x / 2 * hgt / w) * 1.26 + 10;
+    fittedSize = size;
+    const half = orthoHeight(size,w,hgt);
     ortho.top = half; ortho.bottom = -half; ortho.left = -half * w / hgt; ortho.right = half * w / hgt; ortho.zoom = 1;
     controlsO.target.copy(centre);
     if (view === 'iso') {  // the perspective view's direction, without perspective
-      const r = bounds.getBoundingSphere(new THREE.Sphere()).radius * 0.8 + 10;
+      const r = region.getBoundingSphere(new THREE.Sphere()).radius * 0.8 + 10;
       ortho.top = r; ortho.bottom = -r; ortho.left = -r * w / hgt; ortho.right = r * w / hgt;
       ortho.up.set(0, 0, 1); ortho.position.copy(centre).add(new THREE.Vector3(-0.55, -1.0, 0.75).multiplyScalar(reach * 10));
     } else if (above) { ortho.up.set(0, 1, 0); ortho.position.copy(centre).add(new THREE.Vector3(0, 0, reach * 10)); }
@@ -1282,6 +1396,9 @@ function setView(v) {
   if (v === 'fit') { fit(); return; }
   const redraw = (v === 'schematic') !== (view === 'schematic');
   view = v;
+  const viewName = $('views').querySelector('[data-view="'+v+'"]').textContent;
+  $('viewTools').querySelector('span').textContent = viewName;
+  $('viewTools').setAttribute('aria-label','View '+viewName);
   document.querySelectorAll('#views button').forEach(b => b.classList.toggle('on', b.dataset.view === v));
   camera = v === 'persp' ? persp : ortho;
   controlsP.enabled = v === 'persp'; controlsO.enabled = v !== 'persp'; controlsO.enableRotate = v === 'iso';
@@ -1347,10 +1464,13 @@ let rayHighlight = null, ghostHighlight = null;
 let hovered = null, selected = null, selectionNames = [];
 const extraBoxes = [];
 
-function boxOf(name) {
+function boxOf(name, role) {
   const b = new THREE.Box3();
-  for (const o of byName.get(name) || []) b.expandByObject(o);
-  return b;
+  for (const o of byName.get(name) || []) {
+    if (!role || o.userData.pick?.role === role) b.expandByObject(o);
+  }
+  // A simplified mount may share the optic's mesh. Select its assembly in that case.
+  return role && b.isEmpty() ? boxOf(name) : b;
 }
 function refreshHighlights() {
   const extra = selectionNames.filter(n => n !== selected?.name && byName.has(n));
@@ -1365,7 +1485,7 @@ function refreshHighlights() {
   hoverBox.visible = !!(hovered && hovered.name && byName.has(hovered.name) && (!selected || selected.name !== hovered.name));
   if (hoverBox.visible) hoverBox.box.copy(boxOf(hovered.name)).expandByScalar(1);
   selBox.visible = !!(selected && selected.name && byName.has(selected.name));
-  if (selBox.visible) selBox.box.copy(boxOf(selected.name)).expandByScalar(1.5);
+  if (selBox.visible) selBox.box.copy(boxOf(selected.name,selected.role)).expandByScalar(1.5);
   if (rayHighlight) { overlay.remove(rayHighlight); rayHighlight.geometry.dispose(); rayHighlight = null; }
   if (ghostHighlight) { overlay.remove(ghostHighlight); ghostHighlight.geometry.dispose(); ghostHighlight = null; }
   if (selected && selected.kind === 'ray' && selected.ghosts && selected.ghosts.length && $('ghostRays').checked && view !== 'schematic') {  // all its ghost segments, fetched
@@ -1398,10 +1518,12 @@ const MODE_HINT = { distance: 'Distance: click two points', angle: 'Angle: click
   height: 'Height: click a point (z above the table top)', note: 'Note: click an element, a ray or the table to pin a note' };
 function updatePickTools() {
   if (!stepped(shown)) $('hint').textContent = lastData?.editor
-    ? 'Drag parts in ' + (view === 'side' ? 'XZ' : 'XY') + ' · Alt for fine movement · Shift-drag to navigate · ? shortcuts'
-    : (view === 'schematic' ? 'Compressed spacing · select to edit' : view === 'side' ? 'Side elevation' : 'Drag to orbit') + ' · right-drag to pan · scroll to zoom';
+    ? 'Drag parts in ' + (view === 'side' ? 'XZ' : 'XY') + ' Alt for fine movement Shift-drag to navigate Press ? for commands'
+    : (view === 'schematic' ? 'Compressed spacing select to edit' : view === 'side' ? 'Side elevation' : 'Drag to orbit') + ' right-drag to pan scroll to zoom';
   const schematic = view === 'schematic', snap = $('snapBtn');
   snap.disabled = schematic;
+  snap.textContent = schematic || snapCentre ? 'Snap to centre' : 'Pick surface';
+  snap.setAttribute('aria-pressed',String(schematic || snapCentre));
   snap.classList.toggle('on', schematic || snapCentre);
   snap.title = schematic ? 'Schematic picks always use physical centres' : 'Measure from element centres (S)';
   $('modehint').style.display = mode === 'select' ? 'none' : 'block';
@@ -1412,18 +1534,25 @@ function updatePickTools() {
 }
 function setMode(m) {
   mode = m;
+  const measuring = ['distance','angle','height'].includes(m);
+  $('measureOptions').hidden = !measuring;
+  $('measureTools').classList.toggle('on',measuring);
+  const modeName = measuring ? m[0].toUpperCase()+m.slice(1) : 'Measure';
+  $('measureTools').querySelector('span').textContent = modeName;
+  $('measureTools').setAttribute('aria-label',modeName);
   if (pending.length) { pending = []; drawMeasures(); }
-  document.querySelectorAll('#modes button').forEach(b => b.classList.toggle('on', b.dataset.mode === m));
+  document.querySelectorAll('button[data-mode]').forEach(b => b.classList.toggle('on', b.dataset.mode === m));
   updatePickTools();
   renderer.domElement.style.cursor = m === 'select' ? '' : 'crosshair';
 }
-document.querySelectorAll('#modes button').forEach(b => b.addEventListener('click', () => setMode(b.dataset.mode)));
+document.querySelectorAll('button[data-mode]').forEach(b => b.addEventListener('click', () => setMode(b.dataset.mode)));
 $('snapBtn').addEventListener('click', () => { snapCentre = !snapCentre; updatePickTools(); });
 
 let down = null;
 renderer.domElement.addEventListener('pointerdown', e => { down = [e.clientX, e.clientY]; });
 renderer.domElement.addEventListener('pointerup', e => {
   if (!down || Math.hypot(e.clientX - down[0], e.clientY - down[1]) > 4 || e.button !== 0) return;  // a drag orbits
+  if ($('partDialog').open) return openPicker.place(e);
   const p = pickAt(e);
   if (mode === 'select') select(p && p.kind !== 'point' && p.kind !== 'table' ? p : null);
   else if (mode === 'note') { if (p) startNote(p); }
@@ -1437,11 +1566,14 @@ renderer.domElement.addEventListener('pointermove', e => {
 });
 renderer.domElement.addEventListener('pointerleave', () => setHover(null));
 addEventListener('keydown', e => {
-  if (document.querySelector('dialog:modal') || e.target.closest?.('textarea,input,select,#profileDialog,#mountPanel') || drag) return;
+  if (document.querySelector('dialog:modal,#partDialog[open],:popover-open') || e.target.closest?.('textarea,input,select,#profileDialog,#mountPanel') || drag) return;
   if (e.key === 'Escape' && mountUI.isOpen()) { mountUI.close(); return; }
   const k = e.key.toLowerCase();
   if (saving) return;
-  if (e.metaKey || e.ctrlKey) return;
+  if (e.metaKey || e.ctrlKey) {
+    if (e.shiftKey && k === 'p' && lastData?.editor) { e.preventDefault(); showCommands(); }
+    return;
+  }
   if (k === 'escape') { setMode('select'); select(null); }
   else if (k === 'd') setMode('distance'); else if (k === 'a') setMode('angle'); else if (k === 'h') setMode('height');
   else if (k === 'n') setMode('note'); else if (k === 's') $('snapBtn').click(); else if (k === 'f') fit();
@@ -1452,6 +1584,17 @@ addEventListener('keydown', e => {
 // ------------------------------------------------------------------ workbench
 let saving = false, drag = null, savedVersion = null;
 const drafts = new Map();
+const recovery = fieldRecovery({$,h,restore:fields => {
+  remember(snapshotDrafts());
+  const [group,name] = JSON.parse(fields.keys().next().value);
+  restorePending({drafts:fields,selection:{kind:group === 'sources' ? 'source' : 'element',name}});
+}});
+function sceneDirty() {
+  return !!(drafts.size || $('partDialog').open || $('recoverFields').open);
+}
+function dirty() {
+  return sceneDirty() || !!draft?.textarea.value || editing.size > 0;
+}
 const scalarLabels = {
   order:'Order', groove_deg:'Groove angle (°)', fast_axis_deg:'Fast axis (°)', opening:'Opening (mm)',
   transmission_axis_deg:'Transmission axis (°)', half_angle_deg:'Half-angle (°)', waist_position:'Waist position (mm)',
@@ -1461,23 +1604,85 @@ const scalarLabels = {
   thickness: 'Thickness (mm)', clear_aperture: 'Clear aperture (mm)'
 };
 function statusText(message, error = false) {
-  $('status').textContent = message;
+  $('status').title = $('status').textContent = message;
   $('status').classList.toggle('error', error);
 }
+function updateRayCount() {
+  if (!lastData) return;
+  const button = $('rayCount');
+  const count = lastData.sources.reduce((sum,src) =>
+    sum + Number(drafts.get(JSON.stringify(['sources',src.name]))?.rays?.[0] ?? src.rays),0);
+  button.textContent = count.toLocaleString() + (count === 1 ? ' ray' : ' rays');
+  button.hidden = false;
+  button.disabled = saving || !lastData.editor || version !== shownVersion || lastData.editor.rays != null ||
+    !lastData.sources.some(src => src.entry && src.type !== 'rays');
+  button.title = lastData.editor?.rays != null ? 'Ray budget fixed by --rays' :
+    button.disabled ? 'Ray count is read-only' : 'Edit ray budget';
+}
+$('budgetCancel').onclick = () => $('rayBudget').close();
+$('rayCount').onclick = () => {
+  const dialog = $('rayBudget'), fields = $('budgetFields'), data = lastData;
+  fields.replaceChildren();
+  const rows = data.sources.map(src => {
+    const key = JSON.stringify(['sources',src.name]);
+    const input = h('input',{type:'number',min:src.wave ? 200 : 1,step:1,required:'',
+      value:drafts.get(key)?.rays?.[0] ?? src.rays});
+    input.disabled = !src.entry || src.type === 'rays';
+    fields.append(h('label',{},src.name + (input.disabled ? ' (fixed)' : ' (rays)'),input));
+    return {src,key,input};
+  });
+  $('budgetHint').textContent = 'Apply to preview. Save to update the scene.' +
+    (data.sources.some(s => s.wave) ? ' Field sources need at least 200 rays.' : '');
+  dialog.querySelector('form').onsubmit = event => {
+    event.preventDefault();
+    dialog.close();
+    if (data !== lastData || $('rayCount').disabled) return;
+    const changed = rows.filter(({input}) => !input.disabled && input.value !== input.defaultValue);
+    if (!changed.length) return;
+    remember(snapshotDrafts());
+    for (const {src,key,input} of changed) {
+      const pending = {...drafts.get(key)};
+      if (input.valueAsNumber === src.rays) delete pending.rays;
+      else pending.rays = [String(input.valueAsNumber)];
+      if (Object.keys(pending).length) drafts.set(key,pending);
+      else drafts.delete(key);
+    }
+    if (selected?.kind === 'source') renderInspect();
+    historyButtons();
+    previewPositions();
+  };
+  dialog.showModal();
+  rows.find(row => !row.input.disabled).input.select();
+};
 function historyButtons() {
+  updateRayCount();
+  if (!drag && !saving) recovery.save(lastData,drafts);
   for (const row of document.querySelectorAll('.tree-i')) {
     row.classList.toggle('dirty', drafts.has(JSON.stringify([row.dataset.group, row.dataset.name])));
   }
   for (const op of ['undo','redo']) $(op).disabled = saving || (!pendingHistory[op].length && (drafts.size > 0 || !lastData?.editor?.[op]));
-  $('saveAll').disabled = saving || !drafts.size;
-  $('saveAll').textContent = drafts.size ? 'Save (' + drafts.size + ')' : 'Save';
+  $('saveAll').disabled = saving || !drafts.size || version !== shownVersion;
+  updateDocumentState();
 }
+function updateDocumentState() {
+  const state = $('docState');
+  state.textContent = saving ? 'Tracing…' : $('recoverFields').open ? 'Review edits' :
+    $('partDialog').open ? 'Placing part' : drafts.size ? 'Preview '+drafts.size+' unsaved' :
+    draft?.textarea.value || editing.size ? 'Unsaved note' : lastData?.editor ? 'Saved' : 'Trace';
+  state.classList.toggle('dirty', dirty());
+}
+for (const dialog of [$('partDialog'),$('recoverFields')]) {
+  new MutationObserver(updateDocumentState).observe(dialog,{attributes:true,attributeFilter:['open']});
+}
+document.addEventListener('input', e => {
+  if (e.target.matches('textarea')) updateDocumentState();
+});
 async function saveEdit(request, base) {
   if (saving || drag) return;
   saving = true;
   $('app').inert = true;
   historyButtons();
-  statusText('Tracing before save…');
+  statusText('');
   try {
     const result = await getJSON('./api/edit?version=' + encodeURIComponent(base), {
       method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(request)
@@ -1493,7 +1698,7 @@ async function saveEdit(request, base) {
       fit();
       if (request.type === 'monitor') openProfile(selectedOptic());
     }
-    statusText(request.op === 'undo' ? 'Edit undone' : request.op === 'redo' ? 'Edit restored' : 'Saved and traced');
+    statusText(request.op === 'undo' ? 'Edit undone' : request.op === 'redo' ? 'Edit restored' : '');
     return true;
   } catch (error) {
     if (request.op === 'mounts') throw error;
@@ -1507,16 +1712,21 @@ async function saveEdit(request, base) {
 }
 for (const op of ['undo', 'redo']) $(op).onclick = () => history(op);
 addEventListener('beforeunload', e => {
-  if (!reloading && (drafts.size || saving || $('partDialog').open)) { e.preventDefault(); e.returnValue = true; }
+  if (!reloading && (dirty() || saving)) { e.preventDefault(); e.returnValue = true; }
 });
-const openPicker = picker({$, h, getJSON, mounts:item => mountUI.open(item ? [item.name] : null), plane:() => planeAt(draftRays || lastData, selected), data:() => lastData, save:saveEdit, status:statusText});
+const openPicker = picker({$, h, getJSON, scene, canvas:renderer.domElement,
+  bench:() => ({camera, view, place, selected, rays:draftRays || lastData,
+    diagram:rayGroup.children.find(line => line.userData.rows), rayLines, rayIndex}),
+  mounts:item => mountUI.open(item ? [item.name] : null),
+  plane:() => planeAt(placementScene(draftRays || lastData,drafts),selected),
+  data:() => placementScene(lastData,drafts), save:saveEdit, status:statusText});
 function selectedOptic() { return lastData?.elements.find(el => el.name === selected?.name); }
 $('add').onclick = () => openPicker('optic', selectedOptic());
 $('addMonitor').onclick = () => openPicker('monitor', selectedOptic());
 $('addSource').onclick = () => openPicker('source', selectedOptic());
 function properties(item, group) {
-  const entry = item.entry, base = shownVersion;
-  if (!lastData.editor || version !== base || !entry) return null;
+  const entry = item.entry;
+  if (!lastData.editor || version !== shownVersion || !entry) return null;
   const name = item.name, key = JSON.stringify([group, name]);
   const form = h('form', {id:'editor'});
   const controls = new Map();
@@ -1529,9 +1739,14 @@ function properties(item, group) {
       type:'number', required:'', step: ['rays','order'].includes(prop) ? 1 : 'any', value,
       'aria-label': caption + (vector ? ' ' + 'XYZ'[i] : ''), 'data-prop':prop
     }));
-    if (vector) form.append(h('h2', {text:caption}));
+    const unit = caption.match(/\(([^)]+)\)$/)?.[1] || '';
+    const label = unit ? caption.slice(0,-unit.length-3) : caption;
+    if (vector) form.append(h('h2', {text:label}));
     form.append(h('div', {class:'field'}, inputs.map((input,i) =>
-      h('label', {}, vector ? 'XYZ'[i] : caption, input))));
+      numericField(h,input,vector ? 'XYZ'[i] : label,unit,() => remember(snapshotDrafts()),() => {
+        update();
+        previewPositions();
+      }))));
     controls.set(prop, inputs);
     const saved = drafts.get(key)?.[prop];
     if (saved) inputs.forEach((input,i) => input.value = saved[i]);
@@ -1543,41 +1758,34 @@ function properties(item, group) {
     if (prop !== 'rays' || lastData.editor.rays == null) field(prop, caption);
   }
   if (!controls.size) return null;
-  const save = h('button', {class:'btn primary', text:'Save & trace', type:'submit'});
   const reset = h('button', {class:'btn', text:'Reset', type:'button', onclick:() => { remember(snapshotDrafts()); form.reset(); update(); previewPositions(); }});
   const hint = h('div', {class:'meta'});
-  form.append(h('div', {class:'row'}, save, reset), hint);
+  form.append(h('div', {class:'row'}, reset, hint));
   function update() {
-    const changes = {}, pending = {};
+    const pending = {};
     for (const [prop, inputs] of controls) {
       for (const input of inputs) input.classList.toggle('changed', input.value !== input.defaultValue);
-      if (inputs.some(i => i.value !== i.defaultValue)) {
-        pending[prop] = inputs.map(i => i.value);
-        changes[prop] = inputs.length === 1 ? inputs[0].valueAsNumber : inputs.map(i => i.valueAsNumber);
-      }
+      if (inputs.some(i => i.value !== i.defaultValue)) pending[prop] = inputs.map(i => i.value);
     }
     const dirty = Object.keys(pending).length > 0;
     if (dirty) drafts.set(key, pending); else drafts.delete(key);
     historyButtons();
     reset.disabled = !dirty;
-    save.disabled = !dirty || !form.checkValidity();
-    hint.textContent = dirty ? 'Unsaved · Rays and analysis preview edits.' : 'Saves to ' + lastData.file;
-    return changes;
+    hint.textContent = dirty ? 'Preview Save all edits with Ctrl/⌘ S' : 'Drag labels to adjust Alt for fine steps';
   }
   form.oninput = () => {
     if (!drag) remember(snapshotDrafts());
     update();
     previewPositions();
   };
-  form.onkeydown = e => { if (e.key === 'Escape') reset.click(); };
-  form.onsubmit = async e => {
-    e.preventDefault();
-    const changes = update();
-    if (save.disabled || saving) return;
-    save.disabled = true;
-    await saveEdit({op:'edit', group, name, changes}, base);
-    if (form.isConnected) update();
+  form.onkeydown = e => {
+    if (e.key === 'Escape') reset.click();
+    if (e.key === 'Enter' && e.target.matches('input')) {
+      e.preventDefault();
+      if (form.reportValidity()) saveAll();
+    }
   };
+  form.onsubmit = e => { e.preventDefault(); saveAll(); };
   update();
   return form;
 }
@@ -1605,6 +1813,14 @@ function previewPositions() {
     for (const obj of byName.get(item.name) || []) {
       if (obj.userData.installed) continue;
       previewPose(obj,item,drafts.get(JSON.stringify([group,item.name])),new THREE.Vector3(...place(item.position)),shift,view==='schematic');
+      if (obj.isCSS2DObject && view === 'schematic' && group === 'elements') {
+        const elevated = Math.abs(next[2] - lastData.sources[0].position[2]) > 0.01;
+        const text = elevated ? item.name+' Z '+num(next[2])+' mm' : item.name;
+        if (obj.element.textContent !== text) {
+          obj.element.textContent = text;
+          componentLabels.invalidate();
+        }
+      }
     }
   }
   refreshHighlights();
@@ -1629,7 +1845,7 @@ function draftEntries() {
   for (const [key,pending] of drafts) {
     const [group,name] = JSON.parse(key), changes = {};
     for (const [prop,values] of Object.entries(pending)) {
-      if (values.some(x => x === '' || !Number.isFinite(+x))) throw new Error('Check '+name+' · '+prop);
+      if (values.some(x => x === '' || !Number.isFinite(+x))) throw new Error('Check '+name+' '+prop);
       changes[prop] = values.length === 1 ? Number(values[0]) : values.map(Number);
     }
     entries.push({group,name,changes});
@@ -1637,7 +1853,8 @@ function draftEntries() {
   return entries;
 }
 function saveAll() {
-  if (!drafts.size) return statusText('No pending changes');
+  if ($('recoverFields').open || version !== shownVersion) return;
+  if (!drafts.size) return statusText(draft?.textarea.value || editing.size ? 'Save the note in its editor' : '');
   try { saveEdit({op:'save', entries:draftEntries()}, shownVersion); }
   catch (error) { statusText(error.message,true); }
 }
@@ -1650,7 +1867,7 @@ function pickSelection(hit,event) {
   select(p,true,names,true);
 }
 const editState = () => ({view,camera,place,data:lastData,names:selectionNames,
-  enabled:mode === 'select' && !saving && !drag && lastData?.editor && shownVersion === version});
+  enabled:mode === 'select' && !$('partDialog').open && !saving && !drag && lastData?.editor && shownVersion === version});
 function finishTransform(cancel) {
     const before = drag;
     drag = null;
@@ -1677,36 +1894,22 @@ installDrag({
 const editAction = designKeys({
   state:() => {
     const el = selectedOptic();
-    return {data:lastData,view,enabled:lastData?.editor && !saving && !drag && shownVersion === version,
+    return {data:lastData,view,enabled:lastData?.editor && !$('partDialog').open && !saving && !drag && shownVersion === version,
       dirty:drafts.size > 0,group:el ? 'elements' : 'sources',
       item:el || lastData?.sources.find(s => s.name === selected?.name)};
   },
   save:saveEdit, saveAll, history, status:statusText,
-  help:() => $('commands').showModal(),
+  help:() => showCommands(),
   search:() => { switchTab('scene'); $('search').focus(); $('search').select(); },
   add:() => $('add').click(), source:() => $('addSource').click()
 });
 $('keys').onclick = () => editAction('?');
-for (const btn of document.querySelectorAll('[data-command]')) btn.onclick = () => {
-  $('commands').close();
-  const k = btn.dataset.command;
-  if (['n','l','o'].includes(k)) window.parent.workspaceAction(k);
-  else editAction(k);
-};
+const showCommands = commandPalette($, key => {
+  if (['n','l','o'].includes(key)) window.parent.workspaceAction(key);
+  else editAction(key);
+});
 $('workspaceKeys').hidden = !window.frameElement;
 
-function filterTree() {
-  const query = $('search').value.toLowerCase().trim();
-  let group;
-  for (const row of $('tree').children) {
-    if (row.classList.contains('tree-h')) { group = row; row.hidden = true; }
-    else {
-      row.hidden = !row.textContent.toLowerCase().includes(query) && !group?.textContent.toLowerCase().includes(query);
-      if (!row.hidden && group) group.hidden = false;
-    }
-  }
-}
-$('search').oninput = filterTree;
 function workbench(data) {
   $('mountActions').hidden = !data.editor;
   $('arrange').hidden = !data.editor;
@@ -1715,44 +1918,19 @@ function workbench(data) {
   refreshLive(true);
   $('filename').textContent = data.file || data.mode;
   updatePickTools();
-  $('keys').hidden = $('addMonitor').hidden = $('addSource').hidden = $('add').hidden = $('history').hidden = !data.editor;
+  $('addTools').hidden = $('keys').hidden = $('addMonitor').hidden = $('addSource').hidden = $('add').hidden = $('history').hidden = !data.editor;
   historyButtons();
   const r = data.report;
-  statusText(r.rays_launched.toLocaleString() + ' rays · ' + r.diagnostics.length + ' diagnostics');
-  $('readouts').replaceChildren(...Object.keys(r.detectors).map(name => {
-    const spot = h('canvas', {style:'width:48px;height:48px;margin-right:10px', 'aria-label':'Ray hits'});
-    return h('button', {onclick:() => select({kind:'element',name}), 'data-name':name,
-      title:'Throughput relative to all launched power. Spot, centroid and RMS use geometric ray hits.'}, spot, h('span'));
-  }));
-  renderReadouts(data, drafts.size ? 'pending' : 'saved');
-}
+  const {optical,hardware} = reviewCounts(data);
 
-function renderReadouts(data, quality, readings) {
-  const strip = $('readouts');
-  strip.dataset.quality = quality;
-  const saved = quality === 'saved';
-  const detectors = saved ? data.report.detectors : readings?.detectors;
-  const spots = saved ? data.spots : readings?.spots;
-  const launched = saved ? data.sources.reduce((sum,s) => sum+s.power,0) : readings?.launched_power;
-  for (const button of strip.children) {
-    const name = button.dataset.name, d = detectors?.[name];
-    const el = data.elements.find(el => el.name === name);
-    const [spot, text] = button.children;
-    const port = d?.wave?.port_power, power = port ?? d?.power;
-    const dark = !power || (port != null && port <= d.power * 1e-12);
-    drawSpot(spot, dark ? null : spots?.[name], (d?.diameter ?? el.diameter) / 2, el.outline, el.hole_radius);
-    if (power == null) {
-      text.replaceChildren(name, h('small',{text:quality === 'pending' ? 'Waiting for trace' : 'Preview unavailable'}));
-      continue;
-    }
-    const ratio = launched > 0 ? num(100 * (power / launched),4) + '%' : '—';
-    const centre = dark ? (port != null ? 'Dark port' : 'No signal') :
-      'Centroid (' + d.centroid_mm.map(x => fmt(x,3)).join(', ') + ') mm';
-    const rms = dark ? '' : ' · RMS ' + num(d.rms_radius_mm,4) + ' mm';
-    text.replaceChildren(name, ' · ', h('b',{text:ratio}),
-      h('small',{text:(port != null ? 'Port power ' : 'Geometric power ') + num(power,4) + rms}),
-      h('small',{text:centre}));
-  }
+  const review = $('reviewCounts');
+  review.hidden = false;
+  review.textContent = 'Optical ' + optical + ' Hardware ' + hardware;
+  review.classList.toggle('warning',!!(optical || hardware));
+  review.title = 'Review saved trace diagnostics and hardware checks';
+  review.onclick = openReview;
+  statusText('');
+  readouts.load(data, drafts.size ? 'pending' : 'saved');
 }
 
 // ------------------------------------------------------------------ the inspector
@@ -1761,7 +1939,7 @@ const switchTab = docks({$,h,changed:() => { if (lastData) refreshLive(); }});
 function select(p, keepAnalysis=false, names, keepTab=false) {
   selectionNames = names || (p?.name && ['source','element'].includes(p.kind) ? [p.name] : []);
   $('mountSelected').hidden = mountSelection().length < 2;
-  $('arrange').textContent = selectionNames.length > 1 ? 'Arrange ('+selectionNames.length+')' : 'Arrange';
+  $('arrange').querySelector('span').textContent = selectionNames.length > 1 ? 'Arrange ('+selectionNames.length+')' : 'Arrange';
   selected = p ? (p.kind === 'ray' ? { kind: 'ray', id: p.id, bounce: p.bounce, branch: p.branch, t: p.t } : { kind: p.kind, name: p.name, role: p.role }) : null;
   refreshHighlights(); renderInspect();
   if (keepTab) return;
@@ -1817,7 +1995,7 @@ function stackBlock(st) {
   for (const [role, r] of Object.entries(st.parts || {})) {
     if (r?.price_usd == null) priced = false;
     else total += r.price_usd;
-    t.append(h('tr', {}, h('td', { text: role.replace('_', ' ') }), h('td', {}, r ? r.part_number : '—', h('small', { text: r ? r.description || '' : '' })),
+    t.append(h('tr', {class:role === selected?.role ? 'stack-selected' : ''}, h('td', { text: role.replace('_', ' ') }), h('td', {}, r ? r.part_number : '—', h('small', { text: r ? r.description || '' : '' })),
       h('td', { class: 'n', text: r?.price_usd != null ? '$' + r.price_usd.toFixed(2) : '—' })));
   }
   t.append(h('tr', {}, h('td'), h('td', { text: 'stack total' }), h('td', { class: 'n', text: priced ? '$' + total.toFixed(2) : '—' })));
@@ -1827,7 +2005,7 @@ function surfacesBlock(surfaces) {
   const t = h('table', { class: 'small' }, h('tr', {}, ...['Surface', 'R / mm', 'medium', 'hit', 'power', 'clipped', 'stopped'].map((x, i) => h('th', { class: i > 2 ? 'n' : '', text: x }))));
   for (const s of surfaces) {
     const extra = [s.kind, s.conic ? `k ${num(s.conic)}` : null, s.asphere ? 'asphere' : null, s.cylinder ? 'cylinder' : null, `ap r ${num(s.aperture_radius_mm)}`, s.aperture !== 'circle' ? s.aperture : null,
-      s.coating_reflectance !== null && s.coating_reflectance !== undefined ? `AR ${num(s.coating_reflectance)}` : null].filter(Boolean).join(' · ');
+      s.coating_reflectance !== null && s.coating_reflectance !== undefined ? `AR ${num(s.coating_reflectance)}` : null].filter(Boolean).join(' ');
     t.append(h('tr', {}, h('td', {}, s.name, h('small', { text: extra })), h('td', { text: val(s.radius_mm) }),
       h('td', { text: `${val(s.material_before)} → ${val(s.material_after)}` }),
       h('td', { class: 'n', text: val(s.rays_hit) }), h('td', { class: 'n', text: s.power_hit === null ? '—' : num(s.power_hit, 4) }),
@@ -1898,14 +2076,20 @@ const beamURL = name => `./api/beam?detector=${encodeURIComponent(name)}${stepQ(
 
 const profile = profiles({$,h,num,refresh:() => refreshLive(true),data:() => lastData});
 const openProfile = profile.open;
+const readouts = detectorPanel({$,h,num,select,drawSpot});
 const analysis = analysisPanel({$,h,num,refresh:() => refreshLive(true),openProfile,select});
 const refreshLive = liveMeasurements({getJSON,stepQ,entries:draftEntries,moving:() => !!drag,
   panels:{profile,throughput:analysis}});
-function rayStatus(quality,text) {
+function rayStatus(quality,text,count) {
   const badge = $('rayPreview');
   badge.hidden = !text;
   badge.dataset.quality = quality;
   badge.textContent = text;
+  if (count != null) {
+    const label = count.toLocaleString() + (count === 1 ? ' ray' : ' rays');
+    badge.append(' ', $('rayCount').disabled ? label :
+      h('button',{text:label,title:'Edit ray budget','aria-haspopup':'dialog',onclick:() => $('rayCount').click()}));
+  }
 }
 function showMountStatus(layout, quality) {
   const summary = $('mountSummary');
@@ -1918,9 +2102,9 @@ function showMountStatus(layout, quality) {
     const saved = lastData.elements.find(el => el.name === name)?.stack;
     if (!saved) continue;
     const changed = ['optic_mount','post','post_holder','adapter','base'].filter(k => saved[k] !== stack[k]);
-    if (changed.length) parts.push(name+' · '+changed.map(k => stack[k] || k+' removed').join(' + '));
+    if (changed.length) parts.push(name+' '+changed.map(k => stack[k] || k+' removed').join(' + '));
   }
-  badge.textContent = issues[0] || (parts.length ? 'Auto-mount · '+parts.join(' · ') : '');
+  badge.textContent = issues[0] || (parts.length ? 'Auto-mount '+parts.join(' ') : '');
   badge.classList.toggle('warn', !!issues.length);
   badge.hidden = !badge.textContent || quality !== 'full';
 }
@@ -1930,7 +2114,7 @@ function mountSummary(el, layout = draftRays?.hardware) {
   const mode = el.entry?.mount_locks ? 'Auto' : 'Manual';
   const parts = [stack.optic_mount,stack.post,stack.post_holder].filter(Boolean);
   const range = stack.height_range_mm?.join('–');
-  return [mode, ...parts, range && range+' mm'].filter(Boolean).join(' · ');
+  return [mode, ...parts, range && range+' mm'].filter(Boolean).join(' ');
 }
 function resetRayPreview() {
   showMountStatus(null);
@@ -1942,24 +2126,23 @@ const rayPreview = liveRays({getJSON,stepQ,entries:draftEntries,
   pending() {
     $('mountStatus').hidden = true;
     if (draftRays) draftRays.quality = 'pending';
-    if (!drag || !draftRays) $('readouts').dataset.quality = 'pending';
+    if (!drag || !draftRays) readouts.pending();
     if (!drag || $('rayPreview').dataset.quality !== 'quick') rayStatus('pending','Tracing draft…');
   },
   receive(result,quality,error) {
     if (!lastData) return;
     const priorStops = (draftRays || lastData).schematic_stops;
     draftRays = result && {...lastData,...result,quality};
-    renderReadouts(lastData, quality, result?.readouts);
+    readouts.render(lastData, quality, result?.readouts);
     if (error) {
       showMountStatus(null);
       clearRays();
-      rayStatus('error','Ray preview unavailable · '+error);
+      rayStatus('error','Ray preview unavailable '+error);
       return;
     }
     const data = draftRays || lastData;
     const count = result?.rays_launched;
-    rayStatus(quality, result ? (quality === 'full' ? 'Live draft' : 'Preview') +
-      ' · '+count.toLocaleString()+' rays' : '');
+    rayStatus(quality, result ? (quality === 'full' ? 'Live draft' : 'Preview') : '', count);
     // Amber stop marks belong to the schematic optic, not the ray geometry.
     if (view === 'schematic' ? JSON.stringify(priorStops) !== JSON.stringify(data.schematic_stops)
         : !proposal && showingDraftHardware !== !!result?.hardware) draw(lastData);
@@ -2007,13 +2190,13 @@ async function renderInspect() {
   if (fixture) {
     const [name, cage] = fixture;
     const pieces = data.shapes.filter(s => s.owner === name);
-    box.append(h('h1', { text: name }), h('div', { class: 'meta', text: 'Vertical cage · custom fixture' }),
+    box.append(h('h1', { text: name }), h('div', { class: 'meta', text: 'Vertical cage custom fixture' }),
       dl([['centre (mm)', cage.center_mm], ['bolt hole (mm)', cage.bolt_hole_mm],
           ['base (mm)', pieces.find(s => s.role === 'cage_base')?.size],
           ['rods', pieces.filter(s => s.role === 'cage_rod').length]]),
       ...section('Mounted optics', ...cage.members.map(member => {
         const optic = data.elements.find(e => e.name === member);
-        return h('button', { class: 'btn', text: member + ' · z = ' + fmt(optic.position[2], 1) + ' mm',
+        return h('button', { class: 'btn', text: member + ' z = ' + fmt(optic.position[2], 1) + ' mm',
           onclick: () => select({ kind: 'element', name: member }) });
       })));
     return;
@@ -2025,7 +2208,7 @@ async function renderInspect() {
     startNote({ kind: el ? 'element' : 'source', name: selected.name, point: p.add(new THREE.Vector3(0, 0, el ? el.diameter / 2 + 8 : 10)) });
   } });
   if (src) {
-    box.append(h('div',{},h('h1', { text: src.name }), h('div', { class: 'meta', text: `source · ${src.type} · ${src.wavelength_nm} nm` }),
+    box.append(h('div',{},h('h1', { text: src.name }), h('div', { class: 'meta', text: `source ${src.type} ${src.wavelength_nm} nm` }),
       data.editor && src.entry && src.type === 'collimated' ? h('button', {id:'fieldToggle',class:'btn',
         text:src.entry.diffraction ? 'Disable diffraction' : 'Enable diffraction & interference',
         onclick:() => saveEdit({op:'diffraction',name:src.name,diffraction:!src.entry.diffraction},shownVersion)}) : null,
@@ -2041,7 +2224,7 @@ async function renderInspect() {
   const stat = r.elements[el.name] || {};
   const blocked = (r.blocked || []).filter(b => b.element === el.name);
   const coll = (r.collisions || []).filter(c => c.a.element === el.name || c.b.element === el.name);
-  box.append(h('div',{},h('h1', { text: el.name }), h('div', { class: 'meta', text: `${el.type}${el.part ? ' · ' + el.part : ''}${selected.role ? ' · picked: ' + selected.role : ''}` }),
+  box.append(h('div',{},h('h1', { text: el.name }), h('div', { class: 'meta', text: `${el.type}${el.part ? ' ' + el.part : ''}${selected.role ? ' picked: ' + selected.role : ''}` }),
     data.editor && el.entry && !support && el.type !== 'monitor' ? h('button', {class:'btn',style:'margin-top:10px',text:mountSelection().length > 1 ? 'Mount selection ('+mountSelection().length+')' :
       el.stack ? 'Edit hardware' : '+ Mount & posts', onclick:() => mountUI.open(mountSelection())}) : null,
     el.stack ? h('p',{id:'mountSummary',class:'meta',text:mountSummary(el)}) : null,
@@ -2052,7 +2235,7 @@ async function renderInspect() {
       ['flip', el.entry ? !!el.entry.flip : undefined], ['diameter', el.diameter], ['clear aperture', el.clear_aperture],
       ...Object.entries(el.polarization || {}).map(([k, v]) => [k.replace(/_/g, ' '), v])])),
     ...section('Catalog record', recordBlock(el.record)),
-    ...section('Mount stack', support ? h('button', { class: 'btn', text: 'Vertical cage · ' + support[0],
+    ...section('Mount stack', support ? h('button', { class: 'btn', text: 'Vertical cage ' + support[0],
       onclick: () => select({ kind: 'element', name: support[0] }) }) : stackBlock(el.stack)),
     ...section('Trace', dl([['rays hit', stat.rays_hit], ['rays clipped', stat.rays_clipped]]),
       blocked.length ? h('div', {}, blocked.map(b => h('div', { class: 'diag', text: `${b.what || b.role + ' ' + b.part}: stopped ${b.rays} rays, power ${num(b.power, 4)}` }))) : null,
@@ -2106,7 +2289,7 @@ async function renderRay(box, sel) {
   const t = h('table', { class: 'small' }, h('tr', {}, ...['#', 'ends at', 'medium (n)', 'length', 'n·L', 'OPL at end', 'power', ...(segPol ? ['E (x, y, z)', 'S1 S2 S3 / S0'] : [])].map((x, i) => h('th', { class: i > 2 ? 'n' : '', text: x }))));
   const matches = s => s.bounce === (sel.bounce ?? 0) && s.branch === (sel.branch ?? null);
   for (const s of p.segments) {
-    const where = (s.ends === 'blocked' ? `blocked: ${s.blocked_by}` : s.ends === 'escaped' ? 'escapes' : `${s.surface} · ${s.ends}`)
+    const where = (s.ends === 'blocked' ? `blocked: ${s.blocked_by}` : s.ends === 'escaped' ? 'escapes' : `${s.surface} ${s.ends}`)
       + (s.clipped_by ? ` (passed outside ${s.clipped_by})` : '') + (s.added_opl_mm ? ` (+${num(s.added_opl_mm, 6)} mm at its start)` : '');
     t.append(h('tr', { class: matches(s) ? 'click sel' : 'click', onclick: () => {
       sel.bounce = s.bounce; sel.branch = s.branch; sel.t = 0.5;
@@ -2164,7 +2347,7 @@ function measurePick(hit) {
   let m;
   if (mode === 'distance') {
     const d = b.clone().sub(a);
-    m = { kind: 'distance', pts: [a, b], whats: pending.map(x => x.what), text: `${num(d.length(), 6)} mm`, detail: `dx ${num(d.x, 6)} · dy ${num(d.y, 6)} · dz ${num(d.z, 6)} mm. In the table plane ${num(Math.hypot(d.x, d.y), 6)} mm at ${num(THREE.MathUtils.radToDeg(Math.atan2(d.y, d.x)), 4)}° from +x` };
+    m = { kind: 'distance', pts: [a, b], whats: pending.map(x => x.what), text: `${num(d.length(), 6)} mm`, detail: `dx ${num(d.x, 6)} dy ${num(d.y, 6)} dz ${num(d.z, 6)} mm. In the table plane ${num(Math.hypot(d.x, d.y), 6)} mm at ${num(THREE.MathUtils.radToDeg(Math.atan2(d.y, d.x)), 4)}° from +x` };
   } else if (mode === 'angle') {
     const u = a.clone().sub(b), v = c.clone().sub(b);
     const ang = THREE.MathUtils.radToDeg(u.angleTo(v));
@@ -2265,21 +2448,22 @@ function notesFor(pred) {
 function noteCard(n, keepEdit = false) {  // keepEdit: the Notes tab's card, which reopens an edit in progress
   const card = h('div', { class: 'note' + (n.resolved ? ' resolved' : '') + (selectedNote === n.id ? ' sel' : '') });
   const text = h('div', { class: 't', text: n.text || '(empty)' });
-  const meta = h('div', { class: 'a', text: `${n.id} · ${anchorText(n)}${n.step !== undefined ? ' · step ' + n.step : ''}${n.orphaned ? ' · its anchor is gone: shown where it was' : ''} · ${n.updated || n.created}` });
+  const meta = h('div', { class: 'a', text: `${n.id} ${anchorText(n)}${n.step !== undefined ? ' step ' + n.step : ''}${n.orphaned ? ' its anchor is gone: shown where it was' : ''} ${n.updated || n.created}` });
   const openEdit = () => {
     // The text typed is kept in `editing` until the server stored it: a redraw of the notes (a scene saved, the notes
     // read again) opens the form again with it, and a failed save shows why next to it.
     const draft = editing.get(n.id) ?? { text: n.text, revision: n.revision };
     const ta = h('textarea'); ta.value = draft.text;
     editing.set(n.id, draft);
+    updateDocumentState();
     ta.addEventListener('input', () => { draft.text = ta.value; });
     const err = h('div', { class: 'diag', style: 'display:none' });
     card.replaceChildren(ta, err, h('div', { class: 'row', style: 'margin-top:6px' },
       h('button', { class: 'btn primary', text: 'Save', onclick: async () => {
         const text = ta.value;
-        if (await noteOp('update', { id: n.id, revision: draft.revision, text }, { err }) && editing.get(n.id) === draft && draft.text === text) { editing.delete(n.id); renderNotes(); }
+        if (await noteOp('update', { id: n.id, revision: draft.revision, text }, { err }) && editing.get(n.id) === draft && draft.text === text) { editing.delete(n.id); updateDocumentState(); renderNotes(); }
       } }),
-      h('button', { class: 'btn', text: 'Cancel', onclick: () => { editing.delete(n.id); renderNotes(); } })));
+      h('button', { class: 'btn', text: 'Cancel', onclick: () => { editing.delete(n.id); updateDocumentState(); renderNotes(); } })));
     return ta;
   };
   const edit = h('button', { class: 'btn', text: 'Edit', onclick: () => openEdit().focus() });
@@ -2306,7 +2490,7 @@ function renderNotes() {
   if (other.length) {
     list.append(h('h2', { text: 'Notes of other steps' }));
     other.forEach(n => list.append(h('div', { class: 'note' + (n.resolved ? ' resolved' : '') }, h('div', { class: 't', text: n.text }),
-      h('div', { class: 'row' }, h('span', { class: 'a', text: `${n.id} · step ${n.step}` }), h('button', { class: 'btn', text: `Go to step ${n.step}`, onclick: () => goStep(n.step) })))));
+      h('div', { class: 'row' }, h('span', { class: 'a', text: `${n.id} step ${n.step}` }), h('button', { class: 'btn', text: `Go to step ${n.step}`, onclick: () => goStep(n.step) })))));
   }
   drawTicks();
 }
@@ -2330,7 +2514,7 @@ function startNote(hit) {
   draft = mine;
   switchTab('notes');
   const err = h('div', { class: 'diag', style: 'display:none' });
-  const close = () => { if (draft === mine) { $('noteForm').replaceChildren(); draft = null; } };
+  const close = () => { if (draft === mine) { $('noteForm').replaceChildren(); draft = null; updateDocumentState(); } };
   $('noteForm').replaceChildren(h('div', { class: 'card' }, h('h3', { text: `New note on ${what}${step !== null ? ' (step ' + step + ')' : ''}` }), ta, err,
     h('div', { class: 'row', style: 'margin-top:6px' },
       h('button', { class: 'btn primary', text: 'Save', onclick: async () => {
@@ -2389,12 +2573,64 @@ function drawSpot(canvas, spot, radius, outline, hole) {
   });
 }
 
-function hardwareReview(r) {
+function openReview() {
+  switchTab('scene');
+  const review = $('diagnostics').closest('details');
+  review.open = true;
+  review.scrollIntoView({block:'start'});
+}
+function reviewCounts(data) {
+  const mechanical = Object.values(data.diagnostic_targets || {}).filter(t => t.hardware).length;
+  return {optical:data.report.diagnostics.length-mechanical, hardware:hardwareReview(data.report).length+mechanical};
+}
+function diagnosticCard(data,text,target = {}) {
+  const card = h('div',{class:'diag'});
+  if (target.summary) {
+    card.append(h('strong',{text:target.summary}));
+    const caption = [target.element,target.part];
+    if (target.rays) caption.push(target.rays+' ray'+(target.rays === 1 ? '' : 's')+(target.chief ? ' incl. chief ray' : ''));
+    if (caption.some(Boolean)) card.append(h('div',{class:'meta',text:caption.filter(Boolean).join(' ')}));
+    card.append(h('details',{},h('summary',{text:'Details'}),text));
+  } else card.append(text);
+
+  const bodies = target.bodies ?? (target.element ? [target] : [...data.elements,...data.sources]
+    .filter(obj => obj.diagnostics?.includes(text) && text.includes("'"+obj.name+"'")).map(obj => ({element:obj.name})));
+  for (const {element:name,role} of bodies) {
+    const el = data.elements.find(e => e.name === name);
+    if (!el && !data.sources.some(s => s.name === name)) continue;
+    const hit = {kind:el ? 'element' : 'source', name, role};
+    const locate = () => {
+      setView('persp');
+      select(hit,false,undefined,true);
+      const box = boxOf(name,role);
+      if (!box.isEmpty()) fit(box.expandByScalar(12));
+    };
+    const inspect = () => {
+      select(hit);
+      if (el?.stack && role) {
+        const stack = [...$('inspect').querySelectorAll('details')].find(d => d.querySelector('summary')?.textContent === 'Mount stack');
+        if (stack) { stack.open = true; stack.scrollIntoView({block:'nearest'}); }
+      }
+    };
+    if (bodies.length > 1) card.append(h('div',{class:'meta',text:[name,role].filter(Boolean).join(' ')}));
+    card.append(h('div',{class:'reviewActions'},
+      h('button',{class:'btn',text:'Locate in 3D',title:'Frame '+name,onclick:locate}),
+      h('button',{class:'btn',text:el?.stack && role ? 'Inspect mount' : 'Inspect',onclick:inspect})));
+  }
+  return card;
+}
+function hardwareReview(r, links) {
   const m = r.mechanics || {}, parts = r.parts_list || {};
   const checks = [];
-  if (m.unmounted?.length) checks.push('Unmounted elements — ' + m.unmounted.join(', '));
+  if (m.unmounted?.length) {
+    links?.push(m.unmounted);
+    checks.push('Unmounted elements — ' + m.unmounted.join(', '));
+  }
   const holders = Object.entries(m.assemblies || {}).filter(([, stack]) => stack.placeholder_holder).map(([name]) => name);
-  if (holders.length) checks.push('Choose holders to replace placeholders for ' + holders.join(', '));
+  if (holders.length) {
+    links?.push(holders);
+    checks.push('Choose holders to replace placeholders for ' + holders.join(', '));
+  }
   if (parts.not_in_catalog?.length) checks.push('Outside the parts catalog — ' + parts.not_in_catalog.join(', '));
   if (parts.not_orderable?.length) checks.push('Parts that cannot be ordered — ' + parts.not_orderable.join(', '));
   return checks;
@@ -2402,34 +2638,44 @@ function hardwareReview(r) {
 function panel(data) {
   const r = data.report;
   $('title').textContent = r.scene;
-  $('meta').textContent = `${data.file} · ${r.rays_launched} rays · ${r.device} ${r.dtype}`;
+  const count = data.sources.length + data.elements.length;
+  $('meta').textContent = count+' component'+(count === 1 ? '' : 's')+' '+r.device+' '+r.dtype;
   const diag = $('diagnostics'); diag.replaceChildren();
-  if (!r.diagnostics.length) diag.append(h('div', { class: 'meta', text: 'No trace diagnostics.' }));
-  for (const text of r.diagnostics) diag.append(h('div', { class: 'diag', text }));
+  const {optical,hardware} = reviewCounts(data);
+  diag.append(h('h2',{text:'Optical diagnostics '+optical}));
+  if (!optical) diag.append(h('div', { class: 'meta', text: 'No optical diagnostics.' }));
+  const hardwareCards = [];
+  r.diagnostics.forEach((text,i) => {
+    const target = data.diagnostic_targets?.[i];
+    const card = diagnosticCard(data,text,target);
+    if (target?.hardware) hardwareCards.push(card);
+    else diag.append(card);
+  });
   const mode = r.mechanics?.collision_bodies?.mode;
   const method = ({ cad: 'CAD models', vendor: 'vendor bodies', primitives: 'simplified shapes' })[mode];
-  diag.append(h('h2', { text: 'Hardware review' }), h('div', { class: 'meta',
+  diag.append(h('h2', { text: 'Hardware review '+hardware }), h('div', { class: 'meta',
     text: (method ? 'Collision checks use ' + method + '. ' : '') + 'Verify mounts, clearances and parts before building.' }));
-  const review = hardwareReview(r);
-  const count = r.diagnostics.length + review.length;
-  $('reviewCount').textContent = count ? count + ' to review' : 'View checks';
-  $('reviewCount').classList.toggle('warn',count > 0);
+  diag.append(...hardwareCards);
+  const links = [];
+  const review = hardwareReview(r,links);
+  $('reviewCount').textContent = optical+' optical '+hardware+' hardware';
+  $('reviewCount').classList.toggle('warn',optical + hardware > 0);
   $('detCount').textContent = Object.keys(r.detectors).length;
   $('partTotal').textContent = r.parts_list.items.length;
-  for (const text of review) diag.append(h('div', { class: 'diag', text }));
+  review.forEach((text,i) => diag.append(diagnosticCard(data,text,{bodies:(links[i] || []).map(element => ({element}))})));
 
   const dets = $('detectors'); dets.replaceChildren();
   for (const [name, d] of Object.entries(r.detectors)) {
     const canvas = h('canvas');
     const focus = d.collimated ? 'collimated' : d.best_focus_shift_mm == null ? '—' : `${fmt(d.best_focus_shift_mm, 2)} mm`;
-    const rms = d.rms_radius_px == null ? `${fmt(d.rms_radius_mm)} mm` : `${fmt(d.rms_radius_mm)} mm · ${fmt(d.rms_radius_px, 0)} px`;
+    const rms = lengthLabel(d.rms_radius_mm) + (d.rms_radius_px == null ? '' : ` ${fmt(d.rms_radius_px, 0)} px`);
     const el = data.elements.find(e => e.name === name);
     const rows = detectorValues(d, el);
     if (d.rays && !d.dark) rows.push(['RMS radius', rms], ['divergence', `${fmt(d.divergence_rms_mrad)} mrad`], ['focus', focus]);
     else rows.push(['rays', d.rays || 0]);
     if (d.wave && d.wave.m2) rows.push(['M²', d.wave.m2.map(v => fmt(v, 2)).join(' × ')]);
-    if (d.polarization) rows.push(['polarization', `DOP ${fmt(d.polarization.dop, 3)}` + (d.polarization.pol_angle_deg == null ? '' : ` · ${fmt(d.polarization.pol_angle_deg, 1)}°`) + (Math.abs(d.polarization.stokes_s3) > 1e-3 ? ` · S3 ${fmt(d.polarization.stokes_s3, 3)}` : '')]);
-    if (d.ghosts && d.ghosts.rays) rows.push(['ghosts', `${d.ghosts.power.toPrecision(2)}` + (d.ghosts.share_of_signal == null ? '' : ` · ${d.ghosts.share_of_signal.toPrecision(2)} of signal`)]);
+    if (d.polarization) rows.push(['polarization', `DOP ${fmt(d.polarization.dop, 3)}` + (d.polarization.pol_angle_deg == null ? '' : ` ${fmt(d.polarization.pol_angle_deg, 1)}°`) + (Math.abs(d.polarization.stokes_s3) > 1e-3 ? ` S3 ${fmt(d.polarization.stokes_s3, 3)}` : '')]);
+    if (d.ghosts && d.ghosts.rays) rows.push(['ghosts', `${d.ghosts.power.toPrecision(2)}` + (d.ghosts.share_of_signal == null ? '' : ` ${d.ghosts.share_of_signal.toPrecision(2)} of signal`)]);
     const details = h('div', {}, h('h3', { text: name }), dl(rows));
     if (d.wave?.skipped) details.append(h('div', { class: 'meta', text: 'Field unavailable. ' + d.wave.skipped }));
     if (d.fiber?.rough || d.fiber?.clipped_mismatch) details.append(h('div', { class: 'meta', text: 'Inspect the paraxial estimate before relying on it.' }));
@@ -2452,35 +2698,23 @@ function panel(data) {
   $('parts').replaceChildren(parts);
 }
 
-const TYPE_COLOR = { lens: '#9fd3ff', ideal_lens: '#ffd27a', mirror: '#d9dde3', beamsplitter: '#b48cff', filter: '#e0563a', grating: '#9fb4c8', phase_plate: '#4f6b8a', detector: '#2f9e62', monitor: '#2f9e62', block: '#555' };
-function tree(data) {
-  const t = $('tree'); t.replaceChildren();
-  const item = (name, sub, color) => {
-    const group = data.sources.some(s => s.name === name) ? 'sources' : 'elements';
-    const e = h('button', { class: 'tree-i', 'data-group':group, 'data-name': name, onclick: event => pickSelection({ kind: group === 'sources' ? 'source' : 'element', name },event),
-      onmouseenter: () => setHover({ name }), onmouseleave: () => setHover(null) },
-      h('span', { class: 'sw', style: `background:${color}` }), h('span', { text: name }), h('small', { text: sub || '' }));
-    const n = visibleNotes().filter(x => x.anchor && x.anchor.element === name && !x.resolved).length;
-    if (n) e.append(h('span', { class: 'pill', style: 'color:var(--note)', text: n }));
-    return e;
-  };
-  t.append(h('div', { class: 'tree-h', text: 'Sources' }));
-  for (const s of data.sources) t.append(item(s.name, `${s.wavelength_nm} nm`, css(sourceRGB(s))));
-  const groups = {};
-  for (const el of data.elements) (groups[el.type] = groups[el.type] || []).push(el);
-  for (const [type, els] of Object.entries(groups)) {
-    t.append(h('div', { class: 'tree-h', text: type.replace('_', ' ') + (type.endsWith('s') ? 'es' : 's') }));
-    for (const el of els) {
-      const row = item(el.name, el.part || '', TYPE_COLOR[type] || '#888');
-      if (!el.stack) { t.append(row); continue; }
-      const parts = Object.entries(el.stack.parts || {}).map(([role, part]) =>
-        h('div',{class:'meta'}, role.replaceAll('_',' ') + ' · ' + part.part_number));
-      const expand = h('details',{class:'tree-stack'}, h('summary',{text:el.entry?.mount_locks ? 'Automatic stack' : 'Mount stack'}),
-        ...parts, data.editor ? h('button',{class:'btn',text:'Edit hardware',onclick:() => mountUI.open([el.name])}) : null);
-      t.append(h('div',{},row,expand));
+$('sceneQuery').prepend(icon('search'));
+const buildTree = sceneTree({$,h,hover:setHover,mount:name => mountUI.open([name]),
+  sourceColor:source => css(sourceRGB(source)),
+  choose:(hit,event) => {
+    if (event) return pickSelection(hit,event);
+    select(hit);
+    if (hit.role) {
+      const part = $('inspect').querySelector('.stack-selected');
+      if (part) {
+        part.closest('details').open = true;
+        part.scrollIntoView({block:'nearest'});
+      }
     }
   }
-  filterTree();
+});
+function tree(data) {
+  buildTree(data,visibleNotes());
   historyButtons();
   refreshHighlights();
 }
@@ -2543,7 +2777,7 @@ function rayToggles(data) {
       const sw = h('span', { class: 'sw', title: 'click to change the colour of its rays',
         style: `display:inline-block;width:12px;height:12px;border-radius:3px;margin-right:5px;vertical-align:-2px;cursor:pointer;outline:1px solid rgba(255,255,255,.25);background:${css(sourceRGB(s))}` });
       sw.addEventListener('click', e => { e.preventDefault(); e.stopPropagation(); colourPopover(sw, s); });
-      box.append(h('label', {}, cb, sw, `${s.name} · ${s.wavelength_nm} nm`));
+      box.append(h('label', {}, cb, sw, `${s.name} ${s.wavelength_nm} nm`));
       if (editing === s.name) reopen = () => colourPopover(sw, s);
     }
     const all = on => { for (const s of data.sources) srcOn.set(s.name, on); box.querySelectorAll('input[type=checkbox]').forEach(c => { c.checked = on; }); if (lastData) draw(lastData); };
@@ -2576,7 +2810,7 @@ const pj = v => JSON.stringify(v, null, 1).replace(/\[\s*([^\[\]{}]*?)\s*\]/g, (
 function stepPanel(data) {
   const step = stepped(data);
   if (!step) return;
-  $("hint").textContent = "drag to orbit · right-drag to pan · scroll to zoom · click to inspect · ← → step through the " + data.mode;
+  $("hint").textContent = "drag to orbit right-drag to pan scroll to zoom click to inspect ← → step through the " + data.mode;
   $('epTab').style.display = '';
   $('epbar').style.display = 'block';
   if (!sessionOpened) { sessionOpened = true; switchTab('session'); }
@@ -2602,7 +2836,7 @@ function drawTicks() {
 }
 function sessionPanel(se, box) {
   const c = se.call || {};
-  $('epAction').textContent = se.step ? `${c.tool}${c.ok === false ? ' · refused' : ''}` : 'the request';
+  $('epAction').textContent = se.step ? `${c.tool}${c.ok === false ? ' refused' : ''}` : 'the request';
   const last = se.step === se.steps && se.final;
   const benchNote = se.bench_step === null ? 'No bench yet.' : !se.step ? '' : se.bench_step === se.step ? 'The bench drawn is the one this call worked on.' : `The bench drawn is the one from step ${se.bench_step}; this call changed nothing on it.`;
   box.append(h('h1', { text: se.title || 'Agent session' }),
@@ -2612,11 +2846,11 @@ function sessionPanel(se, box) {
       se.final ? h('span', { class: 'pill ok', text: 'finished' }) : h('span', { class: 'pill', text: 'in progress' })),
     h('div', { class: 'bubble user' }, h('span', { class: 'who', text: 'request' }), se.instruction || ''),
     ...(se.step ? [
-      h('div', { class: 'bubble agent' }, h('span', { class: 'who', text: `agent · step ${se.step}` }), c.say || ''),
+      h('div', { class: 'bubble agent' }, h('span', { class: 'who', text: `agent step ${se.step}` }), c.say || ''),
       ...section(`Call: ${c.tool}`, h('pre', { text: pj(se.args) })),
       ...(c.ok === false ? section('Refused', h('pre', { text: c.error || '' })) : section('Result', h('pre', { text: typeof se.result === 'string' ? se.result : pj(se.result) }))),
     ] : [h('p', { class: 'meta', text: se.scene_file ? `Step 0: the bench handed to the agent (${se.scene_file}).` : 'Step 0: the agent starts from an empty bench.' })]),
-    ...(last ? [h('div', { class: 'bubble agent' }, h('span', { class: 'who', text: 'agent · final message' }), se.final)] : []),
+    ...(last ? [h('div', { class: 'bubble agent' }, h('span', { class: 'who', text: 'agent final message' }), se.final)] : []),
     h('p', { class: 'meta', text: benchNote }),
     ...section('Notes on this step', notesFor(() => true)));
 }
@@ -2639,6 +2873,10 @@ const banner = $('banner'), dot = $('dot');
 function showBench(data) {
   // The recording timeline may refresh while the same step still shows the same trace.
   if ((lastData?.bench_version ?? shownVersion) !== (data.bench_version ?? data.version)) clearMeasures();
+  // The scene can omit the ray count. Use the resolved default for editing and draft recovery.
+  for (const src of data.sources) {
+    if (src.entry && src.type !== 'rays' && data.editor?.rays == null) src.entry.rays ??= src.rays;
+  }
   lastData = data; shownVersion = data.version;
 }
 // A step without a bench (or whose bench could not be traced): every display drawn from a bench goes, so that nothing
@@ -2667,7 +2905,7 @@ addEventListener('pointerdown', () => pointerDown = true, true);
 for (const event of ['pointerup','pointercancel','blur']) addEventListener(event, () => pointerDown = false, true);
 function canReload() {
   return !!lastData && !saving && !reloading && !drag && !pointerDown && !draft && !pending.length &&
-    !mountUI.isOpen() && !document.querySelector('dialog:modal,textarea:focus,input:focus,select:focus') &&
+    !mountUI.isOpen() && !document.querySelector('dialog:modal,#partDialog[open],textarea:focus,input:focus,select:focus') &&
     ![...document.querySelectorAll('textarea')].some(t => t.value && t.isConnected && !t.hidden);
 }
 function prepareReload() {
@@ -2708,7 +2946,7 @@ const checkInterface = interfaceWatcher(() => {
   if (prepareReload()) location.reload();
 });
 async function poll(force = false) {
-  if ((saving || polling) && !force) return;
+  if ($('recoverFields').open || ((saving || polling || drag || pointerDown) && !force)) return;
   polling = true;
   // Each request is tagged with what it was made for (its sequence number and the step asked for): a reply that comes
   // back after a newer request was made, or after the step to show changed, is dropped, so an older step never
@@ -2722,7 +2960,7 @@ async function poll(force = false) {
     const response = await fetch('./api/scene?' + q);
     const data = await response.json();
     if (current() && response.ok) checkInterface(response.headers.get('X-OptoMech-UI'));
-    if (!current() || want !== (epStep !== null && !epFollow ? epStep : null) || data.unchanged) return;
+    if ((!force && (drag || pointerDown)) || !current() || want !== (epStep !== null && !epFollow ? epStep : null) || data.unchanged) return;
     mountUI.close();
     resetRayPreview();
     version = data.version;
@@ -2730,12 +2968,14 @@ async function poll(force = false) {
     stepPanel(data);
     if (stepped(data) && (epStep === null || epFollow)) epStep = stepped(data).step;
     if (data.error) {
-      $('addMonitor').hidden = $('addSource').hidden = $('add').hidden = $('history').hidden = true;
+      $('rayCount').hidden = true;
+      $('docState').textContent = 'Error';
+      $('reviewCounts').hidden = $('addTools').hidden = $('addMonitor').hidden = $('addSource').hidden = $('add').hidden = $('history').hidden = true;
       $('editor')?.remove();
       analysis.load(null);
       profile.load(null);
       refreshLive();
-      $('readouts').replaceChildren();
+      readouts.clear();
       statusText('Trace unavailable', true);
       banner.textContent = (stepped(data) ? `Step ${stepped(data).step}: ` : 'Scene error — showing the last good version.\n') + data.error; banner.style.display = 'block';
       if (stepped(data)) {  // a step is its own bench: never show another step's in its place
@@ -2748,15 +2988,14 @@ async function poll(force = false) {
     banner.style.display = 'none';
     pendingHistory.undo.length = pendingHistory.redo.length = 0;
     drag = null;
-    const discarded = drafts.size > 0 && savedVersion !== data.version;
-    if (discarded) drafts.clear();
+    const external = drafts.size && savedVersion !== data.version ? captureFields(lastData,drafts) : null;
+    if (external) drafts.clear();
     if (drafts.size) remember({drafts:new Map(), selection:selected});
     savedVersion = null;
     showBench(data);
     if (selected?.name && ![...data.sources,...data.elements].some(e => e.name === selected.name)
         && !Object.hasOwn(data.report.mechanics?.cages || {}, selected.name)) select(null);
     workbench(data);
-    if (discarded) statusText('Scene changed externally. Unsaved fields reset.', true);
     loadBodies(data);
     rayToggles(data);
     draw(data); panel(data);
@@ -2766,6 +3005,8 @@ async function poll(force = false) {
     stepPanel(data);
     if (selected) renderInspect();
     resumeInterface();
+    recovery.review(data,external,drafts.size > 0);
+    if (!drafts.size) recovery.save(data,drafts);
     dot.classList.add('flash'); setTimeout(() => dot.classList.remove('flash'), 500);
   } catch (e) {
     if (current()) { banner.textContent = 'Lost contact with the OptoMech server.'; banner.style.display = 'block'; }
@@ -2775,7 +3016,7 @@ switchTab('scene');
 setView('schematic');  // initialize after the picking and measurement tools
 resize(); poll(); setInterval(() => { if (!window.frameElement?.inert) poll(); }, 1000);
 window.__viewer = { editAction, canReload, prepareReload, cancelReload:() => { reloading = false; sessionStorage.removeItem(reloadKey); },
-  dirty: () => drafts.size > 0 || $('partDialog').open, saving: () => saving, select, setView, setMode, goStep, state: () => ({ selected, view, mode, measures: measures.map(m => ({ kind: m.kind, text: m.text })), notes }) };
+  dirty, sceneDirty, discardRecovery:recovery.discard, saving: () => saving, select, setView, setMode, goStep, state: () => ({ selected, view, mode, measures: measures.map(m => ({ kind: m.kind, text: m.text })), notes }) };
 
 renderer.setAnimationLoop(() => { if (window.frameElement?.inert) return; controls.update(); updateScale(); sizeSourceMarkers(); renderer.render(scene, camera); labelRenderer.render(scene, camera); componentLabels.layout(camera); arrange.render(); });
 window.optomechViewerStarted = true;  // the renderer and controls initialized (see the script above)

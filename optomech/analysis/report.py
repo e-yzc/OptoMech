@@ -829,7 +829,8 @@ def _point_segment_distance(p: np.ndarray, a: np.ndarray, b: np.ndarray) -> np.n
 
 
 def summarize(scene: Scene, res: TraceResult, use_vendor: bool = False, collisions: str = "cad",
-              built: dict | None = None, prim: dict | None = None, *, reached: dict[str, set[str]] | None = None) -> dict:
+              built: dict | None = None, prim: dict | None = None, *, reached: dict[str, set[str]] | None = None,
+              diagnostic_targets: dict[int, dict] | None = None) -> dict:
     """The report of a trace. Collisions are checked against the models built from the catalog records, which
     are subject to the installed collision backend. use_vendor checks against vendor STEP bodies, and then needs
     every hardware body in the cache (CatalogError otherwise): it never mixes the two silently.
@@ -841,7 +842,8 @@ def summarize(scene: Scene, res: TraceResult, use_vendor: bool = False, collisio
     built (mechanics.build of this scene) and prim (with collisions="primitives": mechanics.primitive_collisions of
     this scene and `built`, without keep-outs): where the caller has them already (from its own hardware
     checks), taken as they are instead of computed again. Neither is changed.
-    With reached, use those source arrivals for wavelength warnings without launching another trace."""
+    With reached, use those source arrivals for wavelength warnings without launching another trace.
+    A viewer can supply diagnostic_targets to collect links by diagnostic index without parsing text."""
     if collisions not in ("cad", "primitives"):
         raise ValueError(f"collisions must be 'cad' or 'primitives', not {collisions!r}")
     if collisions == "primitives" and use_vendor:
@@ -882,7 +884,10 @@ def summarize(scene: Scene, res: TraceResult, use_vendor: bool = False, collisio
                 "Set trace_substrate: true and give wedge_azimuth_deg for the thick edge of its 30 arcmin wedge.")
         if stopped:
             entry["rays_stopped_by_housing"] = stopped
-            diagnostics.append(f"{stopped} rays ({share(max(res.stopped_power[i] for i in idx))}) land on the housing of "
+            housing_share = share(max(res.stopped_power[i] for i in idx))
+            if diagnostic_targets is not None:
+                diagnostic_targets[len(diagnostics)] = dict(element=el.name, summary=f"Housing stops {housing_share}")
+            diagnostics.append(f"{stopped} rays ({housing_share}) land on the housing of "
                                f"'{el.name}' outside its {2 * el.surfaces[0].aperture_radius:g} mm "
                                f"{'clear aperture (its bezel)' if el.clear_aperture else 'aperture'} and are stopped.")
         behind = sum(res.surface_from_behind[i] for i in idx) if res.surface_from_behind else 0
@@ -903,6 +908,8 @@ def summarize(scene: Scene, res: TraceResult, use_vendor: bool = False, collisio
             entry["rays_through_opening"] = through
             entry["power_through_opening"] = _r(max(res.through_power[i] for i in holed), 6)
         if rays_hit == 0 and through == 0:
+            if diagnostic_targets is not None:
+                diagnostic_targets[len(diagnostics)] = dict(element=el.name, summary="No rays reach this element")
             msg = f"'{el.name}' is not hit by any ray."
             if chief_a.shape[0]:
                 dist = _point_segment_distance(np.array(el.position, dtype=np.float64), chief_a, chief_b).min()
@@ -1024,6 +1031,7 @@ def summarize(scene: Scene, res: TraceResult, use_vendor: bool = False, collisio
         chief_rays[src_name] = events
 
     mech = mechanics.build(scene) if built is None else built
+    hardware_start = len(diagnostics)
     diagnostics += mech["diagnostics"]
     if collisions != "cad":
         prim = mechanics.primitive_collisions(scene, mech) if prim is None else prim
@@ -1046,7 +1054,16 @@ def summarize(scene: Scene, res: TraceResult, use_vendor: bool = False, collisio
                                         "Clearances can differ with solid models. Install optomech[cad] to check solids."}}
             diagnostics.append(clash["bodies"]["note"])
     # a stack out of reach is one cause, said in its reach note: its own parts' overlaps stay in "collisions" only
-    diagnostics += [c["message"] for c in clash["collisions"] if not mechanics.follows_from_reach(c, mech)]
+    if diagnostic_targets is not None:
+        for index in range(hardware_start, len(diagnostics)):
+            diagnostic_targets[index] = {"hardware": True}
+    for collision in clash["collisions"]:
+        if mechanics.follows_from_reach(collision, mech):
+            continue
+        if diagnostic_targets is not None:
+            diagnostic_targets[len(diagnostics)] = dict(hardware=True, summary="Hardware collision",
+                                                         bodies=[collision["a"], collision["b"]])
+        diagnostics.append(collision["message"])
     chief_segments = [
         (a.tolist(), b.tolist(), surfaces[int(s)].element if int(s) >= 0 else None)
         for a, b, s in zip(chief_a, chief_b, res.seg_surface[chief_mask])
@@ -1056,6 +1073,11 @@ def summarize(scene: Scene, res: TraceResult, use_vendor: bool = False, collisio
     for b in blocked:
         if b["power"] < 5e-4 * total_power and not b["chief_ray_of"]:
             continue  # the far edge of a Gaussian beam: its rays are many, their power is not
+        if diagnostic_targets is not None:
+            role = b["role"].replace("_", " ").capitalize()
+            diagnostic_targets[len(diagnostics)] = dict(element=b["element"], role=b["role"], part=b["part"],
+                                                         summary=f"{role} stops {share(b['power'])}",
+                                                         rays=b["rays"], chief=bool(b["chief_ray_of"]))
         text = f"{b['rays']} rays ({share(b['power'])}) are stopped by {b['what']}."
         if ports:
             text += (f" This ray-counted share ignores interference. For fringe power at '{ports[0]}', "

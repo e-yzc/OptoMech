@@ -12,7 +12,7 @@ import pytest
 
 from optomech.cli import main
 from optomech.scene import SceneError
-from optomech.view import server
+from optomech.view import notes, server
 from optomech.view.workspace import Workspace
 
 
@@ -50,6 +50,54 @@ def test_library_does_not_overwrite_or_follow_symlinks(tmp_path):
     with pytest.raises(SceneError):
         library.create({"name": "Bad", "yaml": "sources: ["})
     assert not (tmp_path / "Bad.yaml").exists()
+
+
+def test_library_gallery_previews_and_packaged_examples(tmp_path):
+    library = Workspace(tmp_path)
+    root = Path(__file__).resolve().parents[2] / "examples"
+    (tmp_path / "invalid.yml").write_text("not: [yaml")
+    index = library.listing()
+    assert index["designs"][0]["points"] == []
+    assert len(index["examples"]) >= 5
+    for sample in index["examples"]:
+        key = sample["id"]
+        assert sample["points"]
+        created = library.create({"name": key, "template": "example", "example": key})
+        original = (root / "showcase" if key == "confocal_spectrometer" else root) / f"{key}.yaml"
+        assert (tmp_path / created["file"]).read_text() == original.read_text()
+    with pytest.raises(SceneError):
+        library.create({"name": "Outside", "template": "example", "example": "../home"})
+
+
+def test_manage_designs_and_notes(tmp_path):
+    library = Workspace(tmp_path)
+    file = library.create({"name": "Bench", "template": "focus"})["file"]
+    original = (tmp_path / file).read_bytes()
+    old = library.document(file)
+    item = library.listing()["designs"][0]
+    assert len(item["points"]) == 3
+    old.notes_path.write_text("scene: Bench.yaml\nnext_id: 8\nnotes: []")
+    with pytest.raises(SceneError, match="changed"):
+        library.manage({**item, "action": "delete"})
+    item = library.listing()["designs"][0]
+    for name in ("bench", "../outside", ".hidden", "second.notes"):
+        with pytest.raises(SceneError):
+            library.manage({**item, "action": "rename", "name": name})
+    (tmp_path / "orphan.notes.yaml").write_text("notes: []")
+    with pytest.raises(SceneError):
+        library.manage({**item, "action": "duplicate", "name": "orphan"})
+    library.manage({**item, "action": "duplicate", "name": "Copy"})
+    library.manage({**item, "action": "rename", "name": "Renamed"})
+    assert not old.path.exists() and not old.notes_path.exists()
+    with pytest.raises(SceneError):
+        library.document(file)
+    for name in ("Copy", "Renamed"):
+        assert (tmp_path / f"{name}.yaml").read_bytes() == original
+        assert notes.read(tmp_path / f"{name}.notes.yaml", f"{name}.yaml")["next_id"] == 8
+    copy = next(d for d in library.listing()["designs"] if d["file"] == "Copy.yaml")
+    library.manage({**copy, "action": "delete"})
+    assert not (tmp_path / "Copy.yaml").exists() and not (tmp_path / "Copy.notes.yaml").exists()
+    assert library.listing()["designs"][0]["file"] == "Renamed.yaml"
 
 
 def test_one_server_two_designs(tmp_path):
@@ -143,6 +191,10 @@ def test_one_server_two_designs(tmp_path):
     raw = "# initial comment\n" + (tmp_path / a).read_text()
     imported = api("/api/designs", {"name": "Copy", "yaml": raw})["file"]
     assert (tmp_path / imported).read_text() == raw
+    with client.open(base + "/api/export?file=" + quote(imported)) as exported:
+        assert exported.read().decode() == raw
+    item = next(d for d in api("/api/designs")["designs"] if d["file"] == imported)
+    assert api("/api/designs", {**item, "action": "rename", "name": "New"})["file"] == "New.yaml"
 
 
 def test_reopen_after_trace_eviction_preserves_undo(tmp_path):

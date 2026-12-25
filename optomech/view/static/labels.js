@@ -43,7 +43,7 @@ export function movableLabels(stage, boxOf) {
     const key = 'optomech:label:' + JSON.stringify([location.pathname,file,view,name]);
     const node = caption.element;
     Object.assign(node.style, {pointerEvents:'auto',touchAction:'none',cursor:'grab',userSelect:'none'});
-    node.title = 'Drag label to move · Double-click to reset';
+    node.title = 'Drag label to move Double-click to reset';
     const item = {name,caption, node, point:new THREE.Vector3(), dx:0, dy:0};
     items.push(item);
     dirty = true;
@@ -93,10 +93,19 @@ export function movableLabels(stage, boxOf) {
     width = stage.clientWidth;
     height = stage.clientHeight;
     const occupied = [], visible = [];
+    const warning = stage.querySelector('#beamBlock');
+    if (warning && !warning.hidden && warning.offsetWidth) {
+      occupied.push({left:warning.offsetLeft, top:warning.offsetTop,
+        right:warning.offsetLeft+warning.offsetWidth, bottom:warning.offsetTop+warning.offsetHeight});
+    }
     for (const i of items) {
       i.point.copy(i.caption.position);
       const pos = i.point.clone().applyMatrix4(projection);
-      const box = boxOf(i.name).applyMatrix4(projection);
+      const box = boxOf(i.name);
+      // A collimated source is drawn as a point. Keep its label beyond the
+      // projected beam, without enlarging its hit target or selection box.
+      if (i.caption.userData.beamRadius) box.expandByScalar(i.caption.userData.beamRadius);
+      box.applyMatrix4(projection);
       const bounds = {left:(1+box.min.x)*width/2, right:(1+box.max.x)*width/2,
         top:(1-box.max.y)*height/2, bottom:(1-box.min.y)*height/2};
       if (!box.isEmpty()) occupied.push(bounds);

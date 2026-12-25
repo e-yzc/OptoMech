@@ -1,0 +1,63 @@
+# 2x Keplerian beam expander from two catalog lenses, then a fold mirror and a
+# 50:50 split onto two cameras, on a breadboard at a 75 mm beam height.
+# Lengths in mm; the table top is z = 0.
+name: 2x beam expander with fold and split
+
+table:
+  part: MB4560/M
+  corner: [-112.5, -137.5] # puts the tapped holes on multiples of 25 mm
+
+mount_defaults:
+  post: TR30/M
+  post_holder: PH30/M
+  base: BA1S/M
+
+sources:
+  - name: HeNe
+    type: collimated
+    position: [0, 0, 75]
+    axis: [1, 0, 0]
+    diameter: 1.5 # 3 mm after the expander, inside the 3.7 mm tall camera sensors
+    wavelength_nm: 633
+    rays: 300
+    body: {size: [100, 40, 40]} # generic laser box behind the beam exit; not a catalog part
+
+elements:
+  - name: L1
+    part: LA1131-A # f = 50 mm, AR coated 350-700 nm; curved side toward the collimated input
+    position: [50, 0, 75]
+    axis: [1, 0, 0]
+    mount: {optic_mount: LMR1/M}
+
+  - name: L2
+    part: LA1509-A # f = 100 mm, AR coated 350-700 nm; flipped so the curved side faces the collimated output
+    position: [198.371, 0, 75]
+    axis: [1, 0, 0]
+    flip: true
+    mount: {optic_mount: LMR1/M}
+
+  - name: M1
+    part: BB1-E02
+    position: [300, 0, 75]
+    yaw_deg: 135 # turns the +x beam to +y
+    mount: {optic_mount: KM100}
+
+  - name: BS
+    part: BS013
+    position: [300, 100, 75]
+    yaw_deg: -45 # reflects the +y beam to +x
+    mount: {optic_mount: BSH1/M}
+
+  # A camera's position is its sensor plane and its axis is the way the light travels.
+  # It bolts to a post directly, through a thread adapter.
+  - name: cam_transmitted
+    part: CS165MU/M
+    position: [300, 200, 75]
+    axis: [0, 1, 0]
+    mount: {adapter: AE4M6M}
+
+  - name: cam_reflected
+    part: CS165MU/M
+    position: [400, 100, 75]
+    axis: [1, 0, 0]
+    mount: {adapter: AE4M6M}

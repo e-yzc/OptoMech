@@ -82,7 +82,7 @@
       <label><input type="checkbox" id="showModel" checked><span class="swatch" style="background:#ff5a3c"></span>Engine model</label>
       <label><input type="checkbox" id="showAxes" checked>Part frame</label>
     </div>
-    <div id="hint"><div id="frame"></div>x red · y green · z blue · drag to orbit · right-drag to pan · scroll to zoom · lengths in mm</div>
+    <div id="hint"><div id="frame"></div>x red y green z blue drag to orbit right-drag to pan scroll to zoom lengths in mm</div>
   </div>
   <aside id="detail"><p class="empty">Pick a part on the left.</p></aside>
 </div>
@@ -221,7 +221,7 @@ function detail(part) {
   const root = $('detail');
   root.replaceChildren();
   if (part.error) { root.append(el('p', { className: 'empty', textContent: part.error })); return; }
-  root.append(el('h1', { textContent: part.part_number }), el('div', { className: 'meta', textContent: `${part.vendor} · ${part.kind.replace('_', ' ')} · ${part.description}` }));
+  root.append(el('h1', { textContent: part.part_number }), el('div', { className: 'meta', textContent: `${part.vendor} ${part.kind.replace('_', ' ')} ${part.description}` }));
   const chips = el('div', { className: 'chips' },
     chip(part.status === 'agrees' ? 'vendor body agrees' : part.status, markClass(part.status)));
   root.append(chips);
@@ -288,9 +288,9 @@ async function start() {
   const data = await (await fetch('/api/parts')).json();
   if (data.error) { $('summary').textContent = data.error; return; }
   const s = data.summary;
-  $('summary').textContent = `${s.parts} parts · ${s.agree} agree · ${s.differ} differ · ${s.not_measured} not measured `
-    + `(${s.from_record} from the record, no body here) · ${s.stale} stale · ${s.no_vendor_body + s.not_recorded} unchecked · `
-    + `${s.synthetic} generated · ${s.fiber} fibres. Opening a part measures it now.`;
+  $('summary').textContent = `${s.parts} parts ${s.agree} agree ${s.differ} differ ${s.not_measured} not measured `
+    + `(${s.from_record} from the record, no body here) ${s.stale} stale ${s.no_vendor_body + s.not_recorded} unchecked `
+    + `${s.synthetic} generated ${s.fiber} fibres. Opening a part measures it now.`;
   const list = $('list');
   const kinds = [...new Set(data.parts.map(p => p.kind))];
   kinds.sort((a, b) => (ORDER.includes(a) ? ORDER.indexOf(a) : ORDER.length) - (ORDER.includes(b) ? ORDER.indexOf(b) : ORDER.length) || a.localeCompare(b));

@@ -250,17 +250,30 @@ Edits to these files are saved in place. **Import YAML** makes a new copy in the
 without the original notes. The server accepts JSON requests up to 1 MB.
 
 **Blank bench** starts with the source needed to trace a scene. **Focusing lens** includes unmounted
-example optics. **+ Component** filters Thorlabs optics by category, size, coating, wavelength
+example optics. **Browse examples** makes an editable copy of a tutorial or showcase design.
+You can also drop one YAML file onto Home. The thumbnails show a top view of saved positions.
+Use **⋯** beside a design to export the YAML, duplicate it with its notes, rename it or delete it.
+Renaming preserves the scene name inside the YAML. Deletion permanently removes both files.
+
+**+ Add → Component** filters Thorlabs optics by category, size, coating, wavelength
 and search text. The wavelength filter uses records with a specified range. Expand **3D model**
 to orbit the engine solid (requires CAD). For a grating, choose an integer diffraction order
 (default +1) and groove angle. Check critical specifications with the vendor.
 
-**+ Source** creates a collimated, Gaussian or point source. Enter the wavelength, power,
+Use **Dock** to keep the bench in view. Click a visible ray to align with it, or Alt-click to place
+without snapping. To position a part relative to another, choose a reference and enter a signed
+offset in mm along its axis. The reference includes unsaved position and orientation changes. The translucent outline is an approximate guide. Check the final
+placement and clearances after **Add & trace**.
+
+**+ Add → Source** creates a collimated, Gaussian or point source. Enter the wavelength, power,
 ray count and beam diameter, waist diameter or cone half-angle.
 
 **Mounting optics**
 
-Choose **Scene → Auto-mount bench** for all unmounted optics, or select an optic and
+Expand an optic in **Scene** to see its mount, post and base. Filter by component name,
+type, part number or hardware role. Selecting a post opens the stack in **Properties**.
+
+Choose **Scene → Auto-mount** for all unmounted optics, or select an optic and
 choose **Mount & posts** in Properties. Ctrl-click or ⌘-click several optics for
 **Mount selection**. Monitors and optics supported by cages don't need separate posts.
 The floating panel shows the suggested breadboard, each stack's reach and remaining
@@ -330,25 +343,45 @@ axis. Rotating several components turns each about its own centre by the same an
 Rays update in every view as you drag, rotate or edit a value. **Preview** uses a
 smaller ray sample and omits ghosts. When you pause, the sample grows, then **Live draft**
 uses the configured ray count and ghost settings. As with saved designs, the schematic
-shows the chief and first-order marginal paths, and 3D draws up to 400 sampled launches.
+projects the chief and first-order marginal paths onto the table. If hardware blocks a chief ray,
+the amber marker shows where it stops. When the trace includes both margins along the same
+optical path, the diagram follows those rays independently past the obstruction.
+Click the warning to see the obstruction and sampled rays in 3D, where you can
+check which rays pass beneath an elevated optic. The 3D view draws up to 400 sampled launches.
 Select a ray in a physical view after the preview settles to inspect its draft path.
 
-The bottom detector strip follows the same trace as the rays. Each percentage compares
+In **Analysis**, **Detector measurements** shows results from the same trace as the rays. Each percentage compares
 received power with total launched power. **Preview** shows geometric power. Once the
 trace settles, coherent interferometer outputs show port power when available. The spot,
 centroid and RMS radius describe geometric hits. A monitor can count multiple crossings.
+Use **Choose measurements** in **Analysis** to select throughput, RMS radius, power and centroid.
+The browser remembers your choices when local storage is available.
 
 **Analysis** and the floating **Beam profile** preview all pending numeric edits together
 at the configured ray count. The detailed Scene report describes the saved bench.
-**Save & trace** saves just the selected entry.
+
+Click the ray count at the bottom to set the budget for each source. **Apply** previews the
+change and **Save** writes it to the scene. Explicit ray lists and budgets fixed by `--rays`
+are read-only. **Coherent field** requires a Gaussian source or a collimated source with
+`diffraction: true`. Both need at least 200 rays.
+
+Parentheses after a measurement show its change from the saved trace. Throughput changes use percentage points.
+Click the optical and hardware counts at the bottom to review the saved trace. For a blocked beam,
+choose **Locate in 3D** to frame the obstruction or **Inspect mount** to check the stack.
+
+Drag a numeric label to adjust its value. Hold Alt for fine steps or Shift for coarse steps.
+The arrow beside a changed field restores that value. **Reset** restores the selected entry.
 **Save** commits all pending numeric edits together. Adding, duplicating and attaching hardware
 save immediately. **Undo** and **Redo** step through drafts and up to 50 saved edits per design
-in the running server. External file changes clear drafts and history. Use a text editor for YAML
+in the running server. Changes on disk clear the undo history. With unsaved numeric edits,
+choose which values to preview on the new design. Conflicting fields start unchecked. Reopening
+the file after refreshing the browser can also recover numeric edits in the same browser tab
+if session storage is available. Save notes separately. Use a text editor for YAML
 aliases, explicit ray lists and changing catalog numbers. Replay scenes are read-only.
 
 ### Throughput and loss in the workbench
 
-Choose **+ Component → Analysis → Monitor** to add a passive measurement plane.
+Choose **+ Add → Monitor** to add a passive measurement plane.
 Open **Analysis** in the right sidebar to compare all monitors and detectors.
 For the transmission of one optic, place a forward monitor on each side and select the
 upstream one as **Reference**. The downstream percentage is the power ratio times 100.
@@ -363,7 +396,7 @@ interference at each port. Open **Beam profile** on a result to inspect the same
 
 ### Beam profiles and interference in the workbench
 
-Select a ray and choose **+ Monitor** to put a passive plane at the picked point, normal to
+Select a ray and choose **+ Add → Monitor** to put a passive plane at the picked point, normal to
 the ray. Selecting a camera starts 1 mm before its sensor. Enter a position in mm, yaw and
 pitch of the plane normal in degrees, aperture and crossing direction. Keep the plane separate
 from optical surfaces. **Add & trace** saves the monitor and opens **Beam profile**.
@@ -388,7 +421,8 @@ and adding a forward monitor at the suggested position. The fringes are about 0.
 
 ### Workbench shortcuts
 
-Press **?** for commands. Use Ctrl or Command with these keys. Browser shortcuts may take
+Press **?** to search for a command. Use the arrow keys to choose a result and Enter to run it.
+Use Ctrl or Command with these keys. Browser shortcuts may take
 precedence, so the command menu also runs each action.
 
 | Keys | Action |

@@ -1,5 +1,6 @@
 import * as THREE from 'three';
 import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
+import { unprojectDiagram } from './interaction.js';
 
 // Render a single selected catalog solid. A slow response must never replace a newer selection.
 function modelPreview({ $, getJSON }) {
@@ -57,7 +58,7 @@ function modelPreview({ $, getJSON }) {
       camera.position.set(1, -1.4, 1.1).setLength(geometry.boundingSphere.radius * 4.2);
       controls.update();
       render();
-      note.textContent = current + ' · Engine model · Drag to orbit';
+      note.textContent = current + ' Engine model Drag to orbit';
     } catch (error) { if (id === generation) note.textContent = error.message; }
   }
   panel.ontoggle = update;
@@ -76,12 +77,120 @@ function size(p) {
 const coating = p => p.coating || 'Unspecified';
 const kind = p => p.kind === 'block' ? 'iris / stop' : p.kind.replaceAll('_',' ');
 
+// The placement marker is an approximate envelope. It never enters picking or tracing.
+function placementMarker(scene) {
+  const marker = new THREE.Group();
+  const material = new THREE.MeshBasicMaterial({color:0x68dafa, transparent:true, opacity:.45,
+    depthTest:false, depthWrite:false, side:THREE.DoubleSide});
+  const round = new THREE.Mesh(new THREE.CylinderGeometry(.5,.5,1,48).rotateX(Math.PI/2),material);
+  const box = new THREE.Mesh(new THREE.BoxGeometry(),material);
+  const arrow = new THREE.ArrowHelper(new THREE.Vector3(0,0,1),new THREE.Vector3(),1,0x9cecff);
+  marker.add(round,box,arrow);
+  marker.traverse(obj => {obj.renderOrder = 100;});
+  return (pose,width,height,depth,rectangular) => {
+    if (!pose) { marker.removeFromParent(); return; }
+    if (!marker.parent) scene.add(marker);
+    round.visible = !rectangular;
+    box.visible = rectangular;
+    (rectangular ? box : round).scale.set(height,width,depth);
+    marker.position.set(...pose.position);
+    marker.rotation.set(0,Math.PI/2-pose.pitch,pose.yaw,'ZYX');
+    arrow.setLength(Math.max(depth*.65+4,width*.55,6));
+  };
+}
+
+// Snap to a visible segment. On the schematic only the chief ray represents
+// a traced path. The marginal lines there are illustrative.
+function benchPose(api,event,position) {
+  const {view,camera,place,diagram,rayLines,rayIndex,rays} = api.bench();
+  const rect = api.canvas.getBoundingClientRect(), ray = new THREE.Raycaster();
+  ray.setFromCamera(new THREE.Vector2(2*(event.clientX-rect.left)/rect.width-1,
+    1-2*(event.clientY-rect.top)/rect.height),camera);
+  const schematic = view === 'schematic', lines = schematic ? diagram : rayLines;
+  const origin = new THREE.Vector3(...place(position));
+  const plane = new THREE.Plane().setFromNormalAndCoplanarPoint(
+    view === 'side' ? new THREE.Vector3(0,1,0) : new THREE.Vector3(0,0,1),origin);
+  const free = ray.ray.intersectPlane(plane,new THREE.Vector3());
+  if (lines && !event.altKey) {
+    const span = camera.isOrthographicCamera ? (camera.top-camera.bottom)/camera.zoom :
+      2*camera.position.distanceTo(free || origin)*Math.tan(camera.fov*Math.PI/360);
+    ray.params.Line.threshold = 6*span/rect.height;
+    for (const hit of ray.intersectObject(lines)) {
+      const i = hit.index/2;
+      const row = schematic ? lines.userData.rows[i] : rays.segments[rayIndex[i]];
+      if (!row || (schematic && row[8] !== 0)) continue;
+      const start = row.slice(0,3), end = row.slice(3,6);
+      const axis = new THREE.Vector3(...end).sub(new THREE.Vector3(...start));
+      if (axis.lengthSq()<1e-12) continue;
+      const a = new THREE.Vector3(...place(start)), b = new THREE.Vector3(...place(end));
+      if (a.distanceToSquared(b)<1e-12) continue;
+      let t = new THREE.Line3(a,b).closestPointToPointParameter(hit.point,true);
+      if (schematic) {
+        // Invert compressed gaps along the dominant displayed axis. Preserve
+        // collinearity in world coordinates, even on oblique folded paths.
+        const k = Math.abs(b.x-a.x)>Math.abs(b.y-a.y) ? 0 : 1;
+        if (Math.abs(end[k]-start[k]) < 1e-10) continue;
+        const point = unprojectDiagram(place,start,hit.point.clone().sub(a).toArray());
+        t = Math.max(0, Math.min(1,(point[k]-start[k])/(end[k]-start[k])));
+      }
+      return {position:start.map((x,j)=>x+t*(end[j]-x)),axis:axis.normalize().toArray()};
+    }
+  }
+  if (!free) return null;
+  return {position:schematic ? unprojectDiagram(place,position,free.sub(origin).toArray()) : free.toArray()};
+}
+
 export function picker(api) {
   const { $, h, getJSON, data, save, status } = api;
   const preview = modelPreview(api);
-  let parts, optics, target, version, mode, selected, suggested;
+  let parts, optics, target, version, mode, selected, suggested, references, loading = false, busy = false;
+  const dialog = $('partDialog'), form = $('partForm'), list = $('partChoice');
+  const marker = placementMarker(api.scene);
   const option = (value, text) => h('option', {value, text});
   const number = id => $(id).valueAsNumber;
+  const position = () => ['X','Y','Z'].map(k => number('part'+k));
+  function refresh() {
+    const point = position(), yaw = number('partYaw')*Math.PI/180, pitch = number('partPitch')*Math.PI/180;
+    if (!dialog.open || ![...point,yaw,pitch].every(Number.isFinite) || (mode==='optic' && !selected)) return marker(null);
+    const p = mode==='optic' ? selected : {};
+    const monitor = mode==='monitor', rect = monitor ? $('shape').value==='rect' : !!(p.cube_side || p.size);
+    const width = monitor ? number('planeWidth') : p.diameter || p.cube_side || p.size?.[0] || 10;
+    const height = monitor && rect ? number('planeHeight') : p.size?.[1] || width;
+    if (!(width>0 && height>0)) return marker(null);
+    marker({position:api.bench().place(point),yaw,pitch},width,height,p.cube_side || p.thickness || 2,rect);
+  }
+  function pose({position,axis},hint) {
+    ['X','Y','Z'].forEach((k,i) => $('part'+k).value = +position[i].toFixed(8));
+    if (axis) {
+      $('partYaw').value = +(Math.atan2(axis[1],axis[0])*180/Math.PI).toFixed(8);
+      $('partPitch').value = +(Math.atan2(axis[2],Math.hypot(axis[0],axis[1]))*180/Math.PI).toFixed(8);
+    }
+    $('placementHint').textContent = hint;
+    refresh();
+  }
+  const reference = $('partReference'), offset = $('partOffset');
+  function absolute() {
+    reference.value = '';
+    offset.disabled = true;
+    $('placementHint').textContent = 'Click the bench to position or a ray to align. Alt-click skips ray snapping.';
+  }
+  function relative() {
+    if (!reference.value) return absolute();
+    const item = references[reference.value];
+    offset.disabled = false;
+    if (!Number.isFinite(offset.valueAsNumber)) return marker(null);
+    pose({position:item.position.map((v,i)=>v+item.axis[i]*offset.valueAsNumber),axis:item.axis},
+      'Along '+item.name+'’s axis. Negative offsets go in the opposite direction.');
+  }
+  reference.onchange = () => {
+    if (reference.value) offset.value = references[reference.value].type === 'detector' ? -25 : 25;
+    relative();
+  };
+  offset.oninput = relative;
+  form.addEventListener('input',event => {
+    if (['partX','partY','partZ','partYaw','partPitch'].includes(event.target.id)) absolute();
+    if (event.target !== offset) refresh();
+  });
   const field = (label, id, value, step = 'any') => h('label', {}, label,
     h('input', {id, type:'number', value, step, required:''}));
   function unique(prefix) {
@@ -96,13 +205,23 @@ export function picker(api) {
       $('partName').value = suggested;
     }
   }
-  function choose() {
-    selected = optics.find(p => p.part_number === $('partChoice').value);
+  function choose(row) {
+    const previous = list.querySelector('[aria-selected=true]');
+    if (previous) { previous.tabIndex = -1; previous.setAttribute('aria-selected','false'); }
+    selected = row && optics.find(p => p.part_number === row.dataset.part);
+    if (row) {
+      row.tabIndex = 0;
+      row.setAttribute('aria-selected','true');
+      if (row.offsetTop < list.scrollTop || row.offsetTop+row.offsetHeight > list.scrollTop+list.clientHeight) {
+        list.scrollTop = row.offsetTop;
+      }
+    }
+    refresh();
     const p = selected, extra = $('specific');
     extra.replaceChildren();
     $('partInfo').textContent = p?.description || ($('analysisMatch').hidden ? 'No matching optics. Clear one or more filters.' : '');
     $('specs').textContent = p ? [size(p),p.coating,p.efl && 'EFL ' + p.efl + ' mm',
-      p.lines_per_mm && p.lines_per_mm + ' lines/mm',p.material].filter(Boolean).join(' · ') : '';
+      p.lines_per_mm && p.lines_per_mm + ' lines/mm',p.material].filter(Boolean).join(' ') : '';
     preview(p?.part_number);
     if (!p) return;
     suggest(p.kind);
@@ -126,11 +245,11 @@ export function picker(api) {
     $('partCount').textContent = matches.length + (matches.length === 1 ? ' optic' : ' optics');
     $('partChoice').hidden = matches.length === 0;
     $('partSubmit').disabled = matches.length === 0;
-    $('partChoice').replaceChildren(...matches.map(p => option(p.part_number,
-      [p.part_number,kind(p),size(p),p.efl && 'f ' + p.efl + ' mm'].filter(Boolean).join('  ·  '))));
-    if (matches.some(p => p === selected)) $('partChoice').value = selected.part_number;
-    else $('partChoice').selectedIndex = 0;
-    choose();
+    list.replaceChildren(...matches.map(p => h('div',{role:'option',tabindex:-1,'aria-selected':'false',
+        'data-part':p.part_number,title:p.description},
+      h('span',{text:p.part_number}), h('span',{text:kind(p)}),
+      h('span',{text:p.efl ? 'f '+p.efl+' mm' : size(p)}))));
+    choose(list.children[matches.indexOf(selected)] || list.firstElementChild);
   }
   function setFilters() {
     const category = $('category').value;
@@ -147,6 +266,10 @@ export function picker(api) {
   }
   $('analysisMatch').onclick = openAnalysis;
   $('partQuery').onkeydown = event => {
+    if (event.key === 'ArrowDown' && selected) {
+      event.preventDefault();
+      list.querySelector('[aria-selected=true]').focus();
+    }
     if (event.key === 'Enter' && !$('analysisMatch').hidden && !selected) {
       event.preventDefault();
       openAnalysis();
@@ -163,7 +286,19 @@ export function picker(api) {
     setFilters();
   };
   for (const id of ['partQuery','size','coat','partBand']) $(id).oninput = filter;
-  $('partChoice').onchange = choose;
+  list.onclick = event => {
+    const row = event.target.closest('[role=option]');
+    if (row) choose(row);
+  };
+  list.onkeydown = event => {
+    const row = event.target;
+    const next = {ArrowUp:row.previousElementSibling,ArrowDown:row.nextElementSibling,
+      Home:list.firstElementChild,End:list.lastElementChild}[event.key];
+    if (!next) return;
+    event.preventDefault();
+    choose(next);
+    next.focus();
+  };
   $('diffraction').onchange = () => {
     const kind = $('sourceType').value;
     $('sourceRays').min = kind === 'gaussian' || (kind === 'collimated' && $('diffraction').checked) ? 200 : 1;
@@ -183,11 +318,6 @@ export function picker(api) {
     suggest(t);
   };
   function switchMode(next) {
-    if (mode === 'monitor' && next !== mode) {
-      $('partY').value = data().sources[0].position[1];
-      $('partZ').value = data().sources[0].position[2];
-      $('partYaw').value = 0;
-    }
     mode = next;
     const source = next === 'source';
     for (const key of ['optic','source','monitor']) {
@@ -198,20 +328,32 @@ export function picker(api) {
     $('partError').textContent = '';
     $('partSubmit').disabled = false;
     $('partHeading').textContent = source ? 'Add a source' : 'Thorlabs catalog';
-    $('partX').value = source ? data().sources[0].position[0] : Math.max(data().sources[0].position[0],...data().elements.map(e => e.position[0])) + 50;
+    absolute();
+    const hint = $('placementHint').textContent;
     if (mode === 'monitor') {
       const {position,axis,note} = api.plane();
       $('partHeading').textContent = 'Monitor';
-      $('planeHint').textContent = note;
       $('shape').onchange();
-      ['X','Y','Z'].forEach((k,i) => $('part'+k).value = +position[i].toFixed(9));
-      $('partYaw').value = +(Math.atan2(axis[1],axis[0])*180/Math.PI).toFixed(8);
-      $('planePitch').value = +(Math.atan2(axis[2],Math.hypot(axis[0],axis[1]))*180/Math.PI).toFixed(8);
+      pose({position,axis},note+' '+hint);
       suggest('monitor');
       preview(null);
+    } else if (source) {
+      const src = data().sources[0];
+      pose({position:src.position.map((x,i)=>i===1 ? x+10 : x),axis:src.axis},hint);
+      preview(null);
+      $('sourceType').onchange();
+    } else {
+      const selection = api.bench().selected;
+      const index = references.findIndex(item => item.name === selection?.name);
+      if (index >= 0) {
+        reference.value = String(index);
+        reference.onchange();
+      } else {
+        pose(api.plane(),selection?.kind === 'ray' ? 'Aligned with selected ray. '+hint : hint);
+      }
+      setFilters();
+      $('partQuery').focus();
     }
-    else if (source) { preview(null); $('sourceType').onchange(); }
-    else { setFilters(); $('partQuery').focus(); }
   }
   for (const key of ['optic','source','monitor']) {
     $(key+'Tab').onclick = () => { if (mode !== key) switchMode(key); };
@@ -220,31 +362,54 @@ export function picker(api) {
     $('partDialog').close();
     api.mounts(target);
   };
-  $('partCancel').onclick = () => $('partDialog').close();
+  $('partCancel').onclick = () => dialog.close();
+  $('partDock').onclick = () => {
+    const docked = dialog.classList.toggle('docked');
+    $('partDock').textContent = docked ? 'Expand' : 'Dock';
+    $('partFilters').open = !docked;
+  };
+  window.addEventListener('keydown', event => {
+    if (dialog.open && event.key === 'Escape' && !busy) dialog.close();
+  });
+  const paused = [];
+  dialog.addEventListener('close', () => {
+    marker(null);
+    for (const node of paused.splice(0)) node.inert = false;
+  });
+  $('views').addEventListener('click', () => { if (dialog.open) refresh(); });
   $('partForm').onsubmit = async event => {
     event.preventDefault();
-    const request = {op:'add', name:$('partName').value.trim(), position:['X','Y','Z'].map(k => number('part'+k)), yaw_deg:number('partYaw')};
+    if (busy) return;
+    const request = {op:'add', name:$('partName').value.trim(), position:position(), yaw_deg:number('partYaw'), pitch_deg:number('partPitch')};
     if (mode === 'monitor') {
-      Object.assign(request,{type:'monitor',pitch_deg:number('planePitch'),direction:$('crossings').value});
+      Object.assign(request,{type:'monitor',direction:$('crossings').value});
       if ($('shape').value === 'rect') request.size = [number('planeWidth'),number('planeHeight')];
       else request.diameter = number('planeWidth');
     } else if (mode === 'source') {
       const type = $('sourceType').value;
       Object.assign(request,{group:'sources',type,diffraction:$('diffraction').checked,wavelength_nm:number('sourceNm'),rays:number('sourceRays'),
-        power:number('sourcePower'),pitch_deg:number('sourcePitch'),[sourceField[type]]:number(sourceField[type])});
+        power:number('sourcePower'),[sourceField[type]]:number(sourceField[type])});
     } else {
       if (!selected) return;
       request.part = selected.part_number;
       for (const input of $('specific').querySelectorAll('input')) request[input.id] = input.valueAsNumber;
     }
-    $('partSubmit').disabled = true;
+    busy = $('partSubmit').disabled = true;
+    $('partProgress').textContent = 'Tracing before save…';
+    $('partError').textContent = '';
     try { await save(request,version); }
-    finally { $('partSubmit').disabled = false; }
+    finally { busy = $('partSubmit').disabled = false; $('partProgress').textContent = ''; }
   };
-  return async (next, item) => {
+  async function open(next,item) {
+    if (dialog.open || loading) return;
     try {
       if (next === 'hardware') { api.mounts(item); return; }
-      parts ??= await getJSON('./api/optics');
+      if (!parts) {
+        loading = true;
+        status('Loading catalog…');
+        parts = await getJSON('./api/optics');
+        status('');
+      }
       optics = parts.filter(p => !hardwareKinds.has(p.kind));
       const categories = [...new Set(optics.map(kind))].sort();
       $('category').replaceChildren(option('','All categories'), option('analysis','Analysis'), ...categories.map(k => option(k,k)));
@@ -253,11 +418,27 @@ export function picker(api) {
       const cages = Object.values(data().report.mechanics?.cages || {});
       const caged = cages.some(cage => cage.members.includes(item?.name));
       target = item?.entry && item.type !== 'monitor' && !caged ? item : null;
-      $('partY').value = data().sources[0].position[1];
-      $('partZ').value = data().sources[0].position[2];
+      references = [...data().sources,...data().elements];
+      reference.replaceChildren(option('','Absolute'),...references.map((item,i)=>option(i,item.name)));
       $('sourceNm').value = data().sources[0].wavelength_nm;
-      $('partDialog').showModal();
+      for (const node of document.querySelectorAll('#toolbar .toolGroup,.dock,#turnHandle,#readouts,#labels,#profileDialog')) {
+        if (!node.inert) { paused.push(node); node.inert = true; }
+      }
+      dialog.show();
+      dialog.scrollTop = 0;
       switchMode(next);
-    } catch (error) { status(error.message,true); }
+    } catch (error) { dialog.close(); status(error.message,true); }
+    finally { loading = false; }
+  }
+  open.place = event => {
+    if (busy) return;
+    const start = position();
+    if (!start.every(Number.isFinite)) { $('partError').textContent = 'Enter valid coordinates before placing.'; return; }
+    const result = benchPose(api,event,start);
+    if (!result) { $('partError').textContent = 'Switch to Top view to place at this height.'; return; }
+    absolute();
+    $('partError').textContent = '';
+    pose(result,(result.axis ? 'Aligned to ray' : 'Positioned')+' at '+result.position.map(v=>+v.toFixed(3)).join(', ')+' mm.');
   };
+  return open;
 }

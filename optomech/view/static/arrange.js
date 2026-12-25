@@ -13,8 +13,28 @@ function pose(entry, pending) {
 }
 function orientation(entry, yaw, pitch) {
   if (!entry.axis) return {yaw_deg:yaw,pitch_deg:pitch};
+  return {axis:direction(yaw,pitch)};
+}
+function direction(yaw,pitch) {
   const c = Math.cos(pitch*rad);
-  return {axis:[Math.cos(yaw*rad)*c,Math.sin(yaw*rad)*c,Math.sin(pitch*rad)].map(rounded)};
+  return [Math.cos(yaw*rad)*c,Math.sin(yaw*rad)*c,Math.sin(pitch*rad)].map(rounded);
+}
+
+// Resolve the same unsaved pose for placement that the user sees on the bench.
+export function placementScene(data, drafts) {
+  if (!drafts.size) return data;
+  const resolve = group => data[group].map(item => {
+    const pending = drafts.get(JSON.stringify([group,item.name]));
+    if (!pending || !item.entry) return item;
+    const values = pending.position;
+    const position = values?.every(v => v !== '' && Number.isFinite(+v)) ? values.map(Number) : item.position;
+    let axis = item.axis;
+    if (pending.axis || pending.yaw_deg || pending.pitch_deg) {
+      axis = direction(...pose(item.entry,pending));
+    }
+    return {...item, position, axis};
+  });
+  return {...data, sources:resolve('sources'), elements:resolve('elements')};
 }
 
 // Preview every transform from its original frame so repeated redraws don't accumulate errors.
@@ -100,7 +120,7 @@ export function arrangement({$,h,state,drafts,begin,finish,preview}) {
   button.onclick = () => {
     if (menu.matches(':popover-open')) return menu.hidePopover();
     const items = rows(), rect = button.getBoundingClientRect();
-    $('arrangeNote').textContent = items.length ? 'Reference · '+items[0].entry.name+'  ('+items.length+' selected)' : 'Select a component to rotate.';
+    $('arrangeNote').textContent = items.length ? 'Reference '+items[0].entry.name+'  ('+items.length+' selected)' : 'Select a component to rotate.';
     $('turnSet').disabled = !items.length;
     $('align').disabled = items.length < 2;
     $('distribute').disabled = items.length < 3;
@@ -163,7 +183,7 @@ export function arrangement({$,h,state,drafts,begin,finish,preview}) {
     handle.hidden = x<0 || y<0 || x>stage.clientWidth || y>stage.clientHeight;
     handle.style.left = (x+(x>stage.clientWidth-75 ? -54 : 54))+'px';
     handle.style.top = Math.max(16,y-35)+'px';
-    handle.title = 'Drag to rotate '+(view==='side'?'pitch':'yaw')+' · Alt for fine steps · Click for Arrange';
+    handle.title = 'Drag to rotate '+(view==='side'?'pitch':'yaw')+' Alt for fine steps Click for Arrange';
   }
   handle.onclick = e => { if (!e.detail) button.click(); };
   return {render, startGroup() { group = rows(); }, moveGroup(name,delta) {
