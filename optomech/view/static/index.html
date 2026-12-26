@@ -97,8 +97,6 @@
   #scalebar div { height: 6px; border: 1px solid var(--muted); border-top: 0; margin-bottom: 2px; }
   #modehint { position: absolute; left: 50%; bottom: 44px; transform: translateX(-50%); background: #24405a; color: #fff;
               padding: 4px 10px; border-radius: 4px; font-size: 12px; display: none; }
-  #busy { position: absolute; left: 50%; top: 45%; transform: translate(-50%, -50%); color: var(--muted); display: none;
-          background: rgba(21,26,33,.92); padding: 8px 14px; border-radius: 6px; border: 1px solid var(--line); }
   #tab-analysis { line-height:1.45; }
   #tab-analysis .row { justify-content:space-between; }
   #powerFilters { display:grid; grid-template-columns:1fr 1fr; gap:8px; margin:12px 0; }
@@ -580,7 +578,6 @@
     <canvas id="axisKey" aria-label="World axes"></canvas>
     <div id="rayPreview" hidden></div>
     <div id="mountStatus" hidden></div>
-    <div id="busy">Tracing…</div>
     <div id="hint">drag to orbit right-drag to pan scroll to zoom click to inspect redraws when the scene file is saved</div>
     <div id="scalebar"><div id="scaleline"></div><span id="scaletext"></span></div>
   </div>
@@ -690,6 +687,10 @@
 </div>
 
 <footer id="traceBar">
+  <div id="busy" hidden>
+    <span id="traceTask"></span><span id="traceTime"></span>
+    <div role="progressbar" aria-labelledby="traceTask" aria-describedby="traceTime"></div>
+  </div>
   <span id="docState"></span><span id="status" role="status"></span>
   <button id="rayCount" aria-haspopup="dialog" title="Edit ray budget" hidden></button>
   <button id="reviewCounts" hidden></button>
@@ -735,7 +736,7 @@ import { diagramTriangles, schematicPaths, lensProfile } from './schematic.js';
 import { docks } from './docks.js';
 import { optimizerPanel } from './optimizer.js';
 import { analysisPanel, detectorPanel, lengthLabel } from './analysis.js';
-import { interfaceWatcher, liveMeasurements, liveRays } from './live.js';
+import { interfaceWatcher, liveMeasurements, liveRays, traceProgress } from './live.js';
 import { arrangement, previewPose, placementScene } from './arrange.js';
 import { profiles, planeAt } from './profile.js';
 import { movableLabels } from './labels.js';
@@ -850,11 +851,18 @@ function dl(rows) {
   return d;
 }
 const fmt = (v, d = 3) => v === null || v === undefined ? '—' : Number(v).toFixed(d);
+const startTrace = traceProgress($);
+const traceTasks = {edit:'Tracing changes',preview:'Tracing draft',profile:'Computing profile',
+  throughput:'Measuring power',moments:'Computing beam moments',optimize:'Optimizing'};
 async function getJSON(url, opts) {
-  const r = await fetch(url, opts); const j = await r.json();
-  if (j && j.stale) setTimeout(() => poll(true));  // asked about a version the server no longer traces: load the scene again
-  if (j && j.error && r.status !== 200) throw Object.assign(new Error(j.error), { stale: !!j.stale });
-  return j;
+  const task = traceTasks[url.split('?')[0].split('/').pop()];
+  const finish = task && startTrace(task);
+  try {
+    const r = await fetch(url, opts); const j = await r.json();
+    if (j && j.stale) setTimeout(() => poll(true));
+    if (j && j.error && r.status !== 200) throw Object.assign(new Error(j.error), { stale: !!j.stale });
+    return j;
+  } finally { finish?.(); }
 }
 
 const MATERIALS = {
@@ -1880,10 +1888,6 @@ async function saveEdit(request, base, keepOpen = false) {
   $('app').inert = true;
   historyButtons();
   statusText('');
-  const started = performance.now();
-  const timer = setInterval(() => {
-    $('docState').textContent = 'Tracing… '+Math.floor((performance.now()-started)/1000)+' s';
-  },1000);
   try {
     const result = await getJSON('./api/edit?version=' + encodeURIComponent(base), {
       method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(request)
@@ -1925,7 +1929,6 @@ async function saveEdit(request, base, keepOpen = false) {
     if ($('partDialog').open) $('partError').textContent = error.message;
     statusText(error.message, true);
   } finally {
-    clearInterval(timer);
     $('app').inert = false;
     saving = false;
     historyButtons();
@@ -3496,7 +3499,7 @@ async function poll(force = false) {
   // replaces a newer one.
   const seq = ++pollSeq, want = epStep !== null && !epFollow ? epStep : null;
   const current = () => seq === pollSeq;
-  const slow = setTimeout(() => { $('busy').style.display = 'block'; }, 300);
+  const finish = startTrace('Tracing scene',!lastData);
   try {
     const q = new URLSearchParams({ have: version ?? '' });
     if (want !== null) q.set('step', want);
@@ -3560,7 +3563,7 @@ async function poll(force = false) {
     dot.classList.add('flash'); setTimeout(() => dot.classList.remove('flash'), 500);
   } catch (e) {
     if (current()) setIssues('Connection',[{text:'Lost contact with the OptoMech server.',error:true}]);
-  } finally { clearTimeout(slow); if (current()) { $('busy').style.display = 'none'; polling = false; } }
+  } finally { finish(); if (current()) polling = false; }
 }
 switchTab('scene');
 setView('schematic');  // initialize after the picking and measurement tools

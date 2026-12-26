@@ -26,6 +26,32 @@ def _port_powers(scene, names):
     return out
 
 
+def test_auto_polarization_builds_beamlets_only_for_retained_results(monkeypatch):
+    from optomech import wave
+    from optomech.engine.trace import as_unpolarized, trace_many
+
+    attached = []
+    original = wave.attach
+
+    def counted(hits, *args, **kwargs):
+        attached.append("jones" in hits)
+        return original(hits, *args, **kwargs)
+
+    monkeypatch.setattr(wave, "attach", counted)
+    scene = _michelson()
+    auto, single = trace_many([scene, _michelson(block=2)])
+    assert attached == [False, True]
+    assert "beam_c" in single.detector_hits["out"]
+    assert auto.unpolarized_interference == {"src": ["out"]}
+    explicit = trace(as_unpolarized(scene, auto.unpolarized_interference))
+    assert auto.rays_traced == single.rays_traced + explicit.rays_traced
+    hits = auto.detector_hits["out"]
+    expected = explicit.detector_hits["out"]
+    assert hits.keys() == expected.keys()
+    for key in hits:
+        np.testing.assert_array_equal(hits[key], expected[key], err_msg=key)
+
+
 def test_auto_polarization_tracks_only_interfering_sources_in_every_command():
     from physics_bench import window
 

@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import math
 import os
+import sys
 import tempfile
 import threading
 from contextlib import nullcontext
@@ -74,12 +75,25 @@ def default_workspace() -> Path:
     return Path.home() / "OptoMech"
 
 
+def _warm_kernels() -> None:
+    """Load native specializations while idle, without touching the user's designs."""
+    try:
+        from ..engine.trace import ghost_orders, trace
+
+        example = STATIC / "examples" / "michelson.yaml"
+        scene = scene_from_dict(load_yaml(example.read_text(encoding="utf-8")))
+        trace(scene, device="cpu", ghost_order=ghost_orders(scene))
+    except Exception as exc:
+        print(f"Skipping background trace warmup: {exc}", file=sys.stderr)
+
+
 class Workspace:
     def __init__(self, root: Path, rays: int | None = None, device: str = "auto", allow_large: bool = False):
         self.root = root.expanduser().resolve()
         self.root.mkdir(parents=True, exist_ok=True)
         self.rays, self.device, self.allow_large = rays, device, allow_large
         self.lock = threading.Lock()
+        self._warmup: threading.Timer | None = None
         self.docs: dict[Path, _SceneDoc] = {}
         self.recent: dict[Path, None] = {}
 
@@ -115,6 +129,12 @@ class Workspace:
         return path
 
     def listing(self) -> dict:
+        if getattr(sys, "frozen", False):
+            with self.lock:
+                if not self.docs and self._warmup is None:
+                    self._warmup = threading.Timer(1.5, _warm_kernels)
+                    self._warmup.daemon = True
+                    self._warmup.start()
         files = []
         for file in self.root.iterdir():
             try:
@@ -132,6 +152,8 @@ class Workspace:
 
     def document(self, filename: str) -> _SceneDoc:
         with self.lock:
+            if self._warmup is not None:
+                self._warmup.cancel()
             path = self._path(filename)
             if path not in self.docs:
                 if not path.is_file():

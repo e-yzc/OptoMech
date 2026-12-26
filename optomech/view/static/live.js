@@ -1,3 +1,36 @@
+// Tracing can branch and repeat for interference. We know elapsed time, not
+// how many paths remain. Keep one indicator for overlapping measurements.
+export function traceProgress($) {
+  const bar = $('busy'), jobs = new Set();
+  let delay, clock;
+  function render() {
+    const job = jobs.values().next().value;
+    if (!job) {
+      clearTimeout(delay);
+      clearInterval(clock);
+      bar.hidden = true;
+      return;
+    }
+    const host = $(job.opening ? 'stage' : 'traceBar');
+    if (bar.parentElement !== host) host.prepend(bar);
+    $('traceTask').textContent = job.label;
+    $('traceTime').textContent = Math.floor((performance.now()-job.start)/1000)+' s';
+    bar.hidden = false;
+  }
+  return (label,opening = false) => {
+    const job = {label,opening,start:performance.now()};
+    jobs.add(job);
+    if (jobs.size === 1) delay = setTimeout(() => {
+      render();
+      clock = setInterval(render,1000);
+    },300);
+    return () => {
+      jobs.delete(job);
+      if (!jobs.size || !bar.hidden) render();
+    };
+  };
+}
+
 // Require two consecutive observations so an editor's temporary writes don't
 // reload half of an update. Retry a deferred refresh on the next poll.
 export function interfaceWatcher(reload) {

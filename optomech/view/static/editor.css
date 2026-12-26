@@ -93,6 +93,28 @@ button:focus-visible { outline:2px solid var(--sel); outline-offset:-2px; }
   flex:none; gap:10px; min-height:36px; padding:0 10px; background:#151d27; color:#aab8ca;
   border-top:1px solid #303b49; font-size:12px; font-variant-numeric:tabular-nums;
 }
+#busy {
+  display:grid; grid-template-columns:minmax(0,1fr) auto; gap:5px 10px;
+  width:min(220px,100%); font-size:12px; font-variant-numeric:tabular-nums;
+  color:var(--text); pointer-events:none; min-width:0;
+}
+#stage > #busy {
+  position:absolute; left:50%; top:46%; transform:translate(-50%,-50%); z-index:3;
+  width:min(280px,80%); padding:14px 16px; gap:10px;
+  background:var(--panel); border:1px solid var(--line); border-radius:8px;
+}
+#traceBar > #busy:not([hidden]) ~ :is(#docState,#status) { display:none; }
+#traceTask { white-space:nowrap; overflow:hidden; text-overflow:ellipsis; }
+#traceTime { color:var(--muted); }
+#busy [role=progressbar] { grid-column:1/-1; overflow:hidden; background:var(--line); border-radius:4px; height:4px; }
+#busy [role=progressbar]::before {
+  content:""; display:block; width:35%; height:100%; background:var(--sel);
+  border-radius:inherit; animation:traceSweep 1.25s ease-in-out infinite alternate;
+}
+@keyframes traceSweep { to { transform:translateX(185%); } }
+@media (prefers-reduced-motion:reduce) {
+  #busy [role=progressbar]::before { animation:none; width:100%; background:repeating-linear-gradient(115deg,var(--sel) 0 6px,transparent 6px 10px); }
+}
 #docState, #rayCount, #reviewCounts { white-space:nowrap; flex:none; }
 #docState { display:flex; align-items:center; gap:6px; color:#b2bfcc; }
 #docState::before { content:""; width:6px; height:6px; border-radius:50%; background:var(--ok); }

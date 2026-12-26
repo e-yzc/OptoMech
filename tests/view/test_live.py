@@ -8,6 +8,43 @@ import pytest
 
 
 @pytest.mark.skipif(not shutil.which("node"), reason="Node.js needed for the viewer's client-side tools")
+def test_progress_ignores_fast_polls_and_tracks_overlapping_requests():
+    module = Path(__file__).parents[2] / "optomech/view/static/live.js"
+    script = module.read_text() + """
+import assert from 'node:assert/strict';
+let now = 0, delay, tick;
+globalThis.performance = {now:()=>now};
+globalThis.setTimeout = fn => { delay = fn; };
+globalThis.clearTimeout = () => { delay = null; };
+globalThis.setInterval = fn => { tick = fn; };
+globalThis.clearInterval = () => { tick = null; };
+const host = () => ({prepend(bar) { bar.parentElement = this; }});
+const nodes = {busy:{hidden:true},traceTask:{},traceTime:{},stage:host(),traceBar:host()};
+const start = traceProgress(id => nodes[id]);
+start('Idle poll')();
+assert.equal(delay,null);
+assert.ok(nodes.busy.hidden);
+const opened = start('Tracing scene',true);
+delay();
+assert.equal(nodes.busy.parentElement,nodes.stage);
+assert.ok(!nodes.busy.hidden);
+now = 1000;
+const measured = start('Computing profile');
+now = 3000;
+tick();
+assert.equal(nodes.traceTime.textContent,'3 s');
+opened();
+assert.equal(nodes.busy.parentElement,nodes.traceBar);
+assert.equal(nodes.traceTask.textContent,'Computing profile');
+assert.equal(nodes.traceTime.textContent,'2 s');
+measured();
+assert.ok(nodes.busy.hidden);
+assert.equal(tick,null);
+"""
+    subprocess.run(["node", "--input-type=module", "-"], input=script, text=True, check=True)
+
+
+@pytest.mark.skipif(not shutil.which("node"), reason="Node.js needed for the viewer's client-side tools")
 def test_live_measurements_defer_until_release_and_reject_stale_traces():
     module = Path(__file__).parents[2] / "optomech/view/static/live.js"
     script = module.read_text() + """

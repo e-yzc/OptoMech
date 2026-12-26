@@ -1755,7 +1755,10 @@ def _trace_batch(scenes: list[Scene], max_bounces: int, max_rays: int, escape_le
             hits = res.detector_hits.get(el.name)
             if hits is not None and el.mode_field is not None:  # the fibre's mode at each hit's wavelength
                 hits["mode_radius_mm"] = el.mode_field.diameter_mm(hits["wavelength_nm"]) / 2
-        if launches[g] and waves[g]:
+        # trace_many replaces this scalar result with its polarization retrace. Keep the
+        # path crossings and launch accounting, but only build beamlets for retained results.
+        replaced = bool(meets[g]) and g not in follows and not selective
+        if launches[g] and waves[g] and not replaced:
             roles = [i for i, (gg, role) in enumerate(entries) if gg == g and role]
             limits: dict[str, list[str]] = {}
             for entry, offset in zip(roles, ("position x", "position y", "direction x", "direction y"), strict=True):

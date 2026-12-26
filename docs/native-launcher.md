@@ -10,6 +10,17 @@ downloads the packaged native viewer, verifies it before extraction or execution
 and atomically installs it in `~/.optomech/runtimes/<digest>`. That directory is
 long-lived. Removing it requires a fresh download. Designs remain in `~/OptoMech`.
 
+## First trace
+
+The native viewer ships with CPU kernels compiled from the bundled Michelson
+example. On first use it copies them to `~/.optomech/jit/<build-id>`. Numba
+checks compatibility with the local CPU and compiles missing specializations
+on demand. Launching from a different directory reuses the same cache.
+
+After 1.5 seconds on the Designs page the viewer warms up tracing with a
+small built-in example. Opening a design before then cancels the pending
+warmup. This step never traces a file from your library.
+
 ## Automatic updates
 
 Once installed, the launcher opens the cached viewer immediately. It checks for

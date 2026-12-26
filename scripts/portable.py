@@ -10,9 +10,19 @@ from pathlib import Path
 def start():
     home = Path.home() / ".optomech"
     home.mkdir(exist_ok=True)
-    os.environ["NUMBA_CACHE_DIR"] = str(home / "jit")
     if sys.stderr is None or sys.platform == "darwin" and not sys.stderr.isatty():
         sys.stdout = sys.stderr = (home / "viewer.log").open("a", encoding="utf-8", buffering=1)
+
+    import kernel_cache
+
+    kernel_cache.configure(home / "jit")
+    if len(sys.argv) == 3 and sys.argv[1] == "--prepare-kernels":
+        from optomech.view.documents import _SceneDoc
+
+        scene = _SceneDoc(Path(sys.argv[2]), None, "cpu").current()
+        if scene.get("error"):
+            raise RuntimeError(scene["error"])
+        return
 
     from optomech import main
 
