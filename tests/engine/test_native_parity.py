@@ -21,7 +21,7 @@ def _run(path):
         for i, beam in enumerate(wave.groups(hits)):
             # Sample the centre and actual ray intercepts so probes follow each spot's own scale.
             pts = np.vstack((beam.q.mean(axis=0), beam.q[::max(1, len(beam.q) // 8)]))
-            fields[detector, i] = field(beam, pts, grad=True)
+            fields[detector, i] = (field(beam, pts, grad=True), wave.field_power(beam))
     return result, fields
 
 
@@ -55,7 +55,8 @@ def test_native_gallery(monkeypatch, path):
 
         monkeypatch.setattr(native, name, record)
 
-    for name in ("turn", "carry", "field_sum"):
+    for name in ("turn", "carry", "field_sum", "clip_reduce", "pair_kernel", "focus_neighbours",
+                 "count_foci", "flood_signs"):
         track(name)
 
     monkeypatch.setenv("OPTOMECH_BACKEND", "numba")
@@ -64,8 +65,9 @@ def test_native_gallery(monkeypatch, path):
 
     monkeypatch.setenv("OPTOMECH_BACKEND", "cpp")
     actual, native_fields = _run(path)
+    assert "clip_reduce" in calls
     if fields:
-        assert {"turn", "field_sum"} <= calls
+        assert {"turn", "field_sum", "pair_kernel", "focus_neighbours", "count_foci", "flood_signs"} <= calls
     if path.stem == "michelson":
         # Split wave rays exercise the child-ray transport kernel too.
         assert "carry" in calls

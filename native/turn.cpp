@@ -2,6 +2,9 @@
 #include "buffers.h"
 #include "parallel.h"
 
+#if defined(__aarch64__) && defined(__ARM_NEON)
+#include <arm_neon.h>
+#endif
 #include <atomic>
 #include <cmath>
 #include <cstdint>
@@ -55,6 +58,35 @@ inline void carry_one(const double *v, const double *in, const double *dest, boo
     out[2] = norm > 0. ? z / norm : v[2];
 }
 
+#if defined(__aarch64__) && defined(__ARM_NEON)
+// Two independent rays per vector. Keep the reference dot-product order,
+// including separate multiplies and additions. Mask zero denominators
+// before dividing for unchanged directions and degenerate projections.
+inline void carry_pair(const double *v, const double *in, const double *dest,
+                       bool a, bool b, double *out) {
+    const uint64x2_t reflected = {0ULL - a, 0ULL - b};
+    const auto axis = vld3q_f64(v), incident = vld3q_f64(in), outgoing = vld3q_f64(dest);
+    const auto zero = vdupq_n_f64(0.), one = vdupq_n_f64(1.);
+    float64x2x3_t normal, result;
+    for (int j = 0; j < 3; ++j)
+        normal.val[j] = vbslq_f64(reflected, outgoing.val[j] - incident.val[j], outgoing.val[j]);
+    auto dot = [](const float64x2x3_t &x, const float64x2x3_t &y) {
+        return x.val[0]*y.val[0] + x.val[1]*y.val[1] + x.val[2]*y.val[2];
+    };
+    const auto mm = dot(normal, normal), d = dot(axis, normal);
+    const auto valid = vcgtq_f64(mm, zero);
+    const auto scale = vbslq_f64(reflected, (d+d) / vbslq_f64(valid, mm, one), d);
+    const auto unchanged = vandq_u64(reflected, vceqq_u64(valid, vdupq_n_u64(0)));
+    for (int j = 0; j < 3; ++j)
+        result.val[j] = vbslq_f64(unchanged, axis.val[j], axis.val[j] - scale * normal.val[j]);
+    const auto norm = vsqrtq_f64(dot(result, result));
+    const auto positive = vcgtq_f64(norm, zero);
+    for (int j = 0; j < 3; ++j)
+        result.val[j] = vbslq_f64(positive, result.val[j] / vbslq_f64(positive, norm, one), axis.val[j]);
+    vst3q_f64(out, result);
+}
+#endif
+
 // NumPy bool arrays may contain true bytes other than 1.
 const unsigned char *bytes(Flags const &flags) {
     return reinterpret_cast<const unsigned char *>(flags.data());
@@ -87,27 +119,39 @@ void turn(Indices counts, Axes v, Axes in, Axes dest, Array<const std::int8_t, -
     // engine.kernels status codes, packed SI column and surface kinds.
     constexpr int continues = 0, diffracted = 12, i_kind = 0, mirror = 1, phase_mirror = 10;
     om::parallel_for(n, n < 16384 ? 1 : workers, [&](size_t begin, size_t end) {
-        for (size_t i = begin; i < end; ++i) {
+        const auto *directions = in.data(), *destinations = dest.data(), *axes = v.data();
+        auto *output = out.data();
+        auto classify = [&](size_t i) {
             const Int g = geo.data()[i];
             if (g < 0 || static_cast<size_t>(g) >= si.shape(0)) {
                 bad_geo.store(true, std::memory_order_relaxed);
-                return;
+                return false;
             }
             const Int k = best_k.data()[i];
-            bool turned = bytes(tir)[i];
-            // Negative indices denote misses. Hardware indices start at surfaces.
-            if (!turned && k >= 0 && static_cast<size_t>(k) < surfaces &&
-                (status.data()[i] == continues || status.data()[i] == diffracted)) {
-                const Int kind = si(g, k, i_kind);
-                turned = kind == mirror || kind == phase_mirror;
-            }
-            if (turned && counts.data()[i] == std::numeric_limits<Int>::max()) {
+            // A mixed batch has unpredictable TIR, hit and status flags. Select
+            // a safe row for misses and hardware, then mask out its kind.
+            const bool hit = static_cast<size_t>(k) < surfaces;
+            const Int kind = surfaces ? si(g, hit ? k : 0, i_kind) : -1;
+            const auto code = status.data()[i];
+            const bool active = (code == continues) | (code == diffracted);
+            const bool reflective = (kind == mirror) | (kind == phase_mirror);
+            const bool turned = (bytes(tir)[i] != 0) | (hit & active & reflective);
+            if (turned & (counts.data()[i] == std::numeric_limits<Int>::max())) {
                 overflow.store(true, std::memory_order_relaxed);
-                return;
+                return false;
             }
             next.data()[i] = counts.data()[i] + turned;
-            carry_one(v.data()+3*i, in.data()+3*i, dest.data()+3*i, turned, out.data()+3*i);
+            return turned;
+        };
+        size_t i = begin;
+#if defined(__aarch64__) && defined(__ARM_NEON)
+        for (; i + 1 < end; i += 2) {
+            const bool a = classify(i), b = classify(i+1);
+            carry_pair(axes+3*i, directions+3*i, destinations+3*i, a, b, output+3*i);
         }
+#endif
+        for (; i < end; ++i)
+            carry_one(axes+3*i, directions+3*i, destinations+3*i, classify(i), output+3*i);
     });
     if (bad_geo)
         throw std::invalid_argument("Geometry index outside surface table");

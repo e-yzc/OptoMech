@@ -398,7 +398,12 @@ def _foci(pos, direc, t, ray_id, path, ent, ent_geo, ent_role, curv, eps, gorder
     if COMPILED_BOOKKEEPING:
         from . import kernels as K
 
-        main, nbr, found = K.focus_neighbours(t, ray_id, path, ent, ent_geo, ent_role, gorder)
+        args = (t, ray_id, path, ent, ent_geo, ent_role, gorder)
+        ext = backend()
+        if ext is not None and _native_inputs(args, (np.float64,) + (np.int64,) * 6):
+            main, nbr, found = ext.focus_neighbours(*args)
+        else:
+            main, nbr, found = K.focus_neighbours(*args)
     else:
         main, nbr, found = _focus_neighbours(t, ray_id, path, ent, ent_geo, ent_role)
     if main.size:
@@ -772,6 +777,9 @@ def _trace_batch(scenes: list[Scene], max_bounces: int, max_rays: int, escape_le
     clip_buf = np.empty((0, S), dtype=np.bool_)
     solid_ = np.full((1, 1), -1, dtype=np.int64) if solid is None else solid
 
+    ext = backend()
+    reduce_clip = K.clip_reduce if ext is None else ext.clip_reduce
+
     def nearest(pos, direc, geo, bodies_too=True, clip=None):
         """best_t, best_k and, with clip = (ent, gorder, power), the clipping of the light itself: per entry and surface
         the rays and power passing just outside its aperture, each row's first such surface (-1 none) and the count of
@@ -803,7 +811,7 @@ def _trace_batch(scenes: list[Scene], max_bounces: int, max_rays: int, escape_le
                 raise SceneError(f"Monitor '{surfaces[g][k].name}' and {what} have coincident hits within "
                                  f"{eps:g} mm along a ray. Move the monitor slightly before or after the surface.")
             if clip is not None and S:
-                kept += K.clip_reduce(buf, a, clip[0], clip[1], clip[2], geo, best_k, solid is not None, solid_,
+                kept += reduce_clip(buf, a, clip[0], clip[1], clip[2], geo, best_k, solid is not None, solid_,
                                       n_clip, w_clip, first)
         if clip is None:
             return best_t, best_k, None

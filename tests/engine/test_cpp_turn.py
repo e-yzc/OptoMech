@@ -93,3 +93,21 @@ def test_parallel_validation():
     tir[-1] = True
     with pytest.raises(OverflowError):
         native.turn(*args, *out, 3)
+
+
+def test_turn_with_no_surfaces_and_degenerate_pairs():
+    args = list(_inputs(7))
+    counts, v, incoming, outgoing, _, hits, _, tir, si = args
+    args[-1] = si[:, :0]
+    hits[:] = [-1, 1, 0, 3, 0, -1, 2]
+    tir[:] = [True, False, False, True, True, False, True]
+    incoming[0] = outgoing[0]
+    v[1] = outgoing[1] = [1., 0., 0.]
+    v[3] = 0.
+    expected = np.empty_like(counts), np.empty_like(v)
+    actual = np.empty_like(counts), np.empty_like(v)
+    with K.PARALLEL:
+        K.turn(*args, *expected)
+    native.turn(*args, *actual, 1)
+    for result, reference in zip(actual, expected, strict=True):
+        np.testing.assert_array_equal(result, reference)

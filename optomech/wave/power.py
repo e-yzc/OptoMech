@@ -12,6 +12,7 @@ from dataclasses import replace
 import numba as nb
 import numpy as np
 
+from .._native import backend
 from ..engine import spatial
 from ..engine.kernels import PARALLEL
 from .beamlets import Beamlets, _beamlet_radius, _copy_rows, launch_support, paths, subset
@@ -194,7 +195,7 @@ def _pair_sum(b: Beamlets, label: np.ndarray, m: int, of: np.ndarray | None = No
 
 def _copy_sum(b: Beamlets, label: np.ndarray, m: int, of: np.ndarray | None,
               support: np.ndarray | None = None) -> np.ndarray:
-    """One coherent field. Numba specializes the same traversal for scalar and Jones amplitudes."""
+    """One coherent field, with scalar or Jones amplitudes."""
     n = b.q.shape[0]
     lin, const = _pair_terms(b)
     I, J, wide, narrow, rq, rp = _candidates(b, of)
@@ -205,9 +206,23 @@ def _copy_sum(b: Beamlets, label: np.ndarray, m: int, of: np.ndarray | None,
     pol = None if b.pol is None else np.ascontiguousarray(b.pol)
     if support is None:
         support = np.zeros(n, dtype=np.int64)
-    with PARALLEL:
-        _pair_kernel(*(np.ascontiguousarray(x) for x in (b.q, b.p, b.Q, b.c, lin, const, rq, rp)), float(b.k),  # type: ignore[call-arg]
-                     I, J, wide, narrow, mask, of is not None, label, m, support, float(POWER_CUT), acc, pol)
+    ext = backend()
+    inputs = (b.q, b.p, b.Q, b.c, lin, const, rq, rp)
+    if ext is None:
+        with PARALLEL:
+            _pair_kernel(*(np.ascontiguousarray(x) for x in inputs), float(b.k),  # type: ignore[call-arg]
+                         I, J, wide, narrow, mask, of is not None, label, m, support, float(POWER_CUT), acc, pol)
+    else:
+        # Candidate indices and the narrow mask are contiguous arrays created by _candidates.
+        def buffer(x, dtype):
+            return np.require(x, dtype=dtype, requirements=("C", "A"))
+
+        dtypes = (_F, _F, _C, _C, _C, _C, _F, _F)
+        workers = 1 if len(I) + n * (len(wide) + 1) < 2048 else nb.get_num_threads()
+        ext.pair_kernel(*(buffer(x, dtype) for x, dtype in zip(inputs, dtypes)), float(b.k),
+                        I, J, wide, narrow, buffer(mask, np.bool_), of is not None, buffer(label, np.int64),
+                        m, buffer(support, np.int64), float(POWER_CUT), acc,
+                        None if pol is None else buffer(pol, _C), workers)
     return acc.sum(0)
 
 

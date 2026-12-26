@@ -10,7 +10,7 @@ import numpy as np
 from workloads import turn
 
 from optomech import load_scene, trace, wave
-from optomech.engine.trace import _carry, _turns
+from optomech.engine.trace import _carry, _foci, _turns
 from optomech.wave.field import _grid
 
 
@@ -39,6 +39,25 @@ def transport(n):
     measure(f"carry {n}", lambda: (_carry(v, a, b, args[7]),))
 
 
+def focus(n):
+    # One direct ray and its four differential rays per launch. The two
+    # transverse derivatives put the line foci at 2 and 4 mm.
+    eps = 1e-6
+    pos = np.zeros((5 * n, 3))
+    direction = np.zeros_like(pos)
+    direction[:, 2] = 1.
+    for j in range(2):
+        block = slice((1+j)*n, (2+j)*n)
+        pos[block, j] = eps
+        direction[block, j] = -eps / (2 + 2*j)
+        direction[(3+j)*n:(4+j)*n, j] = eps
+    direction /= np.linalg.norm(direction, axis=1, keepdims=True)
+    args = (pos, direction, np.tile(np.linspace(0, 6, n), 5), np.tile(np.arange(n), 5),
+            np.zeros(5*n, np.int64), np.repeat(np.arange(5), n), np.zeros(5, np.int64),
+            np.arange(5), np.zeros(5*n), (eps, eps), np.zeros(5*n, np.int64))
+    measure(f"focus {n}", lambda: (_foci(*args),))
+
+
 def main():
     os.environ["OPTOMECH_BACKEND"] = "numba"
     scene = load_scene(Path(__file__).resolve().parents[2] / "examples/fiber_to_fiber.yaml")
@@ -49,6 +68,8 @@ def main():
         print(f"Threads {workers} (ms)            Numba        C++  speedup")
         transport(4096)
         transport(262144)
+        focus(10000)
+        measure("fibre power shares", lambda: (wave.beamlet_shares(beam),))
         measure("fibre + gradient", lambda: wave.field(beam, pts, grad=True))
 
 

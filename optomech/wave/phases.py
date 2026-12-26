@@ -9,12 +9,22 @@ import math
 import numba as nb
 import numpy as np
 
+from .._native import backend
 from .launch import Launch, _found
 from .matrices import _C, _F, sqrt_det
 
 
-@nb.njit(cache=True)
 def _flood_signs(start, nbr, c, order):
+    ext = backend()
+    if ext is None:
+        return _numba_flood_signs(start, nbr, c, order)
+    sign = np.empty(c.shape[0], dtype=np.int8)
+    ext.flood_signs(start, nbr, c, order, sign)
+    return sign
+
+
+@nb.njit(cache=True)
+def _numba_flood_signs(start, nbr, c, order):
     """_branch_signs, compiled: from each beamlet not yet reached (in `order`), a breadth-first walk over the
     neighbour graph (CSR: start, nbr) that gives each beamlet it reaches the sign that keeps its amplitude within a
     quarter turn of the one it was reached from. Beamlets of no amplitude are neither changed nor walked through."""
@@ -44,8 +54,14 @@ def _flood_signs(start, nbr, c, order):
     return sign
 
 
-@nb.njit(cache=True)
 def count_foci(pos, direc, t, main, nbr, found, curv, eps_p, eps_d, feps, out):
+    ext = backend()
+    kernel = _numba_count_foci if ext is None else ext.count_foci
+    kernel(pos, direc, t, main, nbr, found, curv, eps_p, eps_d, feps, out)
+
+
+@nb.njit(cache=True)
+def _numba_count_foci(pos, direc, t, main, nbr, found, curv, eps_p, eps_d, feps, out):
     """trace._foci's count, compiled: for each ray main[i] (found[i]: its four neighbour rays nbr[i] are on its path),
     the line foci it crosses within distance t along its direction. Its transfer across the ray at pos (from the
     neighbours offset by eps_p in launch x, y and eps_d in direction x, y): X, Y (positions and directions by launch
