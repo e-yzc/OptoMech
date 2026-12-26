@@ -68,7 +68,12 @@ dialog::backdrop {background:#03060ab0}
 label {display:block;margin:20px 0 6px;color:#c1cfdf;font-size:13px}
 dialog input {width:100%}
 .actions {justify-content:flex-end;gap:10px;margin-top:24px}
-#submit {background:var(--blue);font-weight:600;color:#091421}
+#submit,#saveExit {background:var(--blue);font-weight:600;color:#091421}
+#closeDesign .actions {flex-wrap:wrap;gap:8px}
+#closeDesign button {padding:8px 12px}
+#discardExit {color:#ffab9f;margin-right:auto}
+#closeFile {overflow-wrap:anywhere;color:var(--muted)}
+#closeError {color:#ffab9f;overflow-wrap:anywhere}
 #submit.delete {background:#ff998d}
 #description {overflow-wrap:anywhere}
 button:disabled {opacity:.6;cursor:wait}
@@ -142,6 +147,16 @@ button:disabled {opacity:.6;cursor:wait}
 <p>Choose an experiment to open an editable copy.</p>
 <div id="examples"></div>
 </dialog>
+<dialog id="closeDesign" aria-labelledby="closeTitle" aria-describedby="closeFile">
+<h2 id="closeTitle">Save changes before closing?</h2>
+<p id="closeFile"></p>
+<div id="closeError" role="alert"></div>
+<div class="actions">
+  <button id="cancelExit" autofocus>Cancel</button>
+  <button id="discardExit">Discard</button>
+  <button id="saveExit">Save &amp; Exit</button>
+</div>
+</dialog>
 <dialog id="dialog">
 <form id="create">
 <h2 id="heading"></h2>
@@ -180,10 +195,23 @@ function show(file) {
 const designBase = file => '/design/' + encodeURIComponent(file) + '/';
 // Keep the original editor keys, including the about:srcdoc path in the standalone app.
 const recoveryKey = file => 'optomech.fields.1:' + (window.bench ? 'srcdoc' : '') + designBase(file);
+const lockKey = file => 'optomech.locks.1:' + JSON.stringify([$('folder').textContent,file]);
 function storedDraft(file) {
   try { return sessionStorage.getItem(recoveryKey(file)); } catch { return null; }
 }
 function updateRecovery(request, result) {
+  // Locks belong to this workspace and follow an existing design across a rename.
+  try {
+    const old = lockKey(request.file);
+    const locks = request.action === 'rename' && localStorage.getItem(old);
+    if (result.file) {
+      if (locks) localStorage.setItem(lockKey(result.file),locks);
+      else localStorage.removeItem(lockKey(result.file));
+    }
+    if (request.action === 'delete' || (request.action === 'rename' && request.file !== result.file)) {
+      localStorage.removeItem(old);
+    }
+  } catch {} // Private browsing may disable local storage.
   // Only a successful rename carries edits. A new file must never inherit an old draft.
   const draft = request.action === 'rename' && storedDraft(request.file);
   try {
@@ -208,22 +236,55 @@ function openDesign(file) {
     frame.title = file;
     const base = designBase(file);
     frame.dataset.recoveryKey = recoveryKey(file);
+    frame.dataset.lockKey = lockKey(file);
     if (window.bench) {
       frame.dataset.base = base;
       frame.srcdoc = window.bench.editor;
     } else frame.src = base;
     name.onclick = () => show(file);
-    close.onclick = () => {
-      const state = frame.contentWindow?.__viewer;
-      if (state?.saving()) return;
-      if (state?.dirty()) {
-        if (!confirm('Discard unsaved changes in ' + file + '?')) return;
-        state.discardRecovery?.();
-      }
+    function removeTab() {
       const active = !frame.inert;
       tab.remove(); frame.remove(); opened.delete(file);
       if (active) show(Array.from(opened.keys()).at(-1));
       else render();
+    }
+    close.onclick = () => {
+      const state = editor(file);
+      if (state?.saving()) return;
+      if (!state?.dirty()) return removeTab();
+      const prompt = $('closeDesign'), save = $('saveExit');
+      $('closeFile').textContent = file;
+      $('closeError').textContent = '';
+      $('cancelExit').onclick = () => prompt.close();
+      prompt.onclose = () => {
+        $('discardExit').onclick = save.onclick = null;
+        if (!frame.inert && frame.isConnected) frame.focus();
+      };
+      prompt.oncancel = event => { if (save.disabled) event.preventDefault(); };
+      $('discardExit').onclick = () => {
+        state.discardRecovery();
+        prompt.close();
+        removeTab();
+      };
+      save.onclick = async () => {
+        const buttons = prompt.querySelectorAll('button');
+        for (const button of buttons) button.disabled = true;
+        save.textContent = 'Saving…';
+        $('closeError').textContent = '';
+        try {
+          await state.saveForClose();
+          if (editor(file) !== state || state.dirty()) throw Error('Review the remaining edits before closing.');
+          prompt.close();
+          removeTab();
+        } catch (error) {
+          $('closeError').textContent = error.message;
+        } finally {
+          for (const button of buttons) button.disabled = false;
+          save.textContent = 'Save & Exit';
+          if (prompt.open) $('cancelExit').focus();
+        }
+      };
+      prompt.showModal();
     };
     tab.append(name,close);
     $('tabs').append(tab);

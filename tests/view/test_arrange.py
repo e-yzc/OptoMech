@@ -31,9 +31,16 @@ const names = ['A','B','C'];
 const data = {sources:[],elements:names.map((name,i) => ({name,entry:{
   name,position:[[5,2,0],[1,9,0],[11,8,0]][i],...(i ? {yaw_deg:30} : {axis:[1,0,0]})
 }}))};
-const ops = arrangement({$,h:(_,attrs)=>attrs, drafts, state:()=>({data,names,enabled:true}),
+const locked = new Set(['B']);
+const ops = arrangement({$,h:(_,attrs)=>attrs, drafts, state:()=>({data,names,enabled:true,isLocked:name=>locked.has(name)}),
   begin:()=>true,finish(){},preview(){}});
 const edit = name => drafts.get(JSON.stringify(['elements',name]));
+buttons['align Y']();
+buttons['distribute X']();
+ops.startGroup();
+ops.moveGroup('A',[2,3,4]);
+assert.equal(drafts.size,0); // Preserve all relative positions if one selected part is locked.
+locked.clear();
 buttons['align Y']();
 assert.deepEqual(edit('B').position,['1','2','0']);
 buttons['distribute X']();

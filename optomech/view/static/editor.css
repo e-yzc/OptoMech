@@ -7,6 +7,22 @@
 button.btn { background: #222a35; color: var(--text); border: 1px solid var(--line); border-radius: 5px; padding: 4px 9px; font: inherit; font-size: 12px; cursor: pointer; }
 button.btn:hover { background: #2a3442; } button.btn.primary { background: #24405a; border-color: #2f5a80; }
 button.btn.danger { color: var(--bad); }
+#moveDialog { width:min(420px,95vw); }
+#moveForm .row { gap:12px; }
+#moveForm .row + .row { border-top:1px solid var(--line); margin-top:6px; padding-top:14px; }
+#moveForm .row > .meta { flex:2; }
+#moveForm input { font-variant-numeric:tabular-nums; }
+#moveForm .row:last-child { justify-content:flex-end; margin-top:12px; gap:8px; }
+#moveForm button { padding:6px 14px; }
+#moveForm button.primary { background:#85cbff; color:#102034; }
+#moveForm button.primary:hover { background:#b3dfff; }
+#moveSubject { margin:4px 0 16px; overflow-wrap:anywhere; }
+#moveExactly { display:block; margin-top:10px; }
+.componentHeading { justify-content:space-between; }
+.componentHeading h1 { overflow-wrap:anywhere; }
+#editor.locked .scrub { cursor:default; pointer-events:none; }
+#editor.locked button, .removeComponent:disabled { opacity:.45; cursor:default; }
+#editor.locked input { color:var(--muted); }
 header, header strong { display:flex; align-items:center; gap:10px; }
 header { background:#10151c; padding:9px 14px; min-height:46px; border-bottom:1px solid var(--line); }
 header strong { font-size:15px; letter-spacing:-.4px; }

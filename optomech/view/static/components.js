@@ -1,6 +1,6 @@
 // A versioned dependency check is advisory. The actual edit rechecks the file
 // and traces the entire candidate before writing anything.
-export async function confirmRemoval({$,h,getJSON,data,names,notes,drafts,save}) {
+export async function confirmRemoval({$,h,getJSON,data,names,notes,drafts,save,locks}) {
   const dialog = $('deleteDialog'), confirm = $('deleteConfirm'), cancel = $('deleteCancel');
   const check = $('deleteCheck'), warnings = $('deleteWarning');
   const items = [...data.sources,...data.elements].filter(item => names.includes(item.name));
@@ -41,6 +41,12 @@ export async function confirmRemoval({$,h,getJSON,data,names,notes,drafts,save})
     return;
   }
   confirm.onclick = async () => {
+    // The confirmation may have stayed open while another window locked an item.
+    if (locks.blocked(names)) {
+      confirm.disabled = true;
+      check.textContent = 'The selection is now locked. Cancel and unlock it before deleting.';
+      return;
+    }
     confirm.disabled = cancel.disabled = true;
     check.textContent = 'Retracing…';
     try {
@@ -53,7 +59,80 @@ export async function confirmRemoval({$,h,getJSON,data,names,notes,drafts,save})
   };
 }
 
-export function componentMenu({$,h,stage,canvas,pick,select,editAction,state,frame,mount,profile,note,fit}) {
+// A lock protects the pose in this editor. Keep it local to the design so a
+// lock change never rewrites a scene or invalidates its optical results.
+export function componentLocks({h,state,remember,refresh,status}) {
+  let locked = new Set(), key, temporary = false;
+  function load(force = false) {
+    if (temporary || (key && !force)) return;
+    key ??= window.frameElement?.dataset.lockKey ??
+      'optomech.locks.1:' + JSON.stringify([location.pathname,state().data?.file]);
+    try {
+      const names = JSON.parse(localStorage.getItem(key));
+      locked = new Set(Array.isArray(names) ? names.filter(name => typeof name === 'string') : []);
+    } catch { temporary = true; }
+  }
+  window.addEventListener('storage',event => {
+    if (!key || temporary || (event.key !== key && event.key !== null)) return;
+    // Read the current value. A queued event can predate a subsequent local edit.
+    const before = locked;
+    load(true);
+    refresh(state().names.some(name => before.has(name) !== locked.has(name)));
+  });
+  function isLocked(name) {
+    load();
+    return locked.has(name);
+  }
+  // History only owns the names actually changed by this toggle. Undoing an
+  // unrelated movement or cancelling a drag must never replay old window state.
+  function apply({names,lock}) {
+    load(true);
+    for (const name of names) {
+      if (lock) locked.add(name);
+      else locked.delete(name);
+    }
+    try {
+      if (locked.size) localStorage.setItem(key,JSON.stringify([...locked].sort()));
+      else localStorage.removeItem(key);
+    } catch {
+      temporary = true;
+      status('Locks are available only until this editor closes.',true);
+    }
+    refresh(true);
+  }
+  function blocked(names) {
+    load(true);
+    const name = names.find(isLocked);
+    if (name === undefined) return false;
+    status(name+' is locked. Unlock it before moving or deleting it.',true);
+    return true;
+  }
+  function toggle() {
+    const {data,names,enabled} = state();
+    if (!enabled) return;
+    const items = [...data.sources,...data.elements];
+    if (!names.length || names.some(name => !items.some(item => item.name === name && item.entry))) {
+      return status('Select a source or component to lock.');
+    }
+    load(true);
+    const unlock = names.every(isLocked);
+    const changed = names.filter(name => isLocked(name) === unlock);
+    remember({lockChange:{names:changed,lock:unlock}});
+    status((unlock ? 'Unlocked ' : 'Locked ')+(names.length === 1 ? names[0] : names.length+' components'));
+    apply({names:changed,lock:!unlock});
+  }
+  function label(names) {
+    return (names.every(isLocked) ? 'Unlock ' : 'Lock ')+(names.length === 1 ? 'component' : 'selection');
+  }
+  function actionButton() {
+    const {names} = state();
+    return h('button',{id:'lockComponent',class:'btn',type:'button',text:label(names),onclick:toggle,
+      title:'Toggle protection against moving and deleting (L)', 'aria-keyshortcuts':'L'});
+  }
+  return {isLocked,apply,blocked,toggle,label,actionButton};
+}
+
+export function componentMenu({$,h,stage,canvas,pick,select,editAction,state,frame,mount,profile,note,fit,locks,moveExactly}) {
   const menu = $('componentMenu');
   const command = navigator.platform.includes('Mac') ? '⌘ ' : 'Ctrl+';
   function action(label,run,key='',danger=false) {
@@ -77,6 +156,9 @@ export function componentMenu({$,h,stage,canvas,pick,select,editAction,state,fra
       menu.append(h('strong',{text:single ? item.name : group.length+' selected'}));
       if (single) action('Properties',() => select(target));
       action('Frame selection',() => frame(group));
+      const locked = group.some(locks.isLocked);
+      if (!locked) action('Move exactly…',moveExactly,'Shift+M');
+      action(locks.label(group),locks.toggle,'L');
       if (single && ['monitor','detector'].includes(item.type)) action('Beam profile',() => profile(item));
       if (group.every(name => data.elements.some(el => el.name === name && el.type !== 'monitor')) &&
           !Object.values(data.report.mechanics?.cages || {}).some(c => c.members.some(n => group.includes(n)))) {
@@ -89,8 +171,10 @@ export function componentMenu({$,h,stage,canvas,pick,select,editAction,state,fra
         action('Copy',() => editAction('c'),command+'C');
         action('Duplicate',() => editAction('d'),command+'D');
       }
-      menu.append(h('hr'));
-      action(single ? 'Delete component' : 'Delete selection',() => editAction('delete'),'Del',true);
+      if (!locked) {
+        menu.append(h('hr'));
+        action(single ? 'Delete component' : 'Delete selection',() => editAction('delete'),'Del',true);
+      }
     } else if (hit?.kind === 'ray') {
       select(hit,true,undefined,true);
       action('Inspect ray',() => select(hit));

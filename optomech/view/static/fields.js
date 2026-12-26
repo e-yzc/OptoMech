@@ -12,7 +12,7 @@ export function numericField(h, input, caption, unit, before, preview) {
     }},icon('undo'));
   const label = h('span', {class:'scrub', text:caption});
   label.onpointerdown = e => {
-    if (e.button || !e.isPrimary || !Number.isFinite(input.valueAsNumber)) return;
+    if (input.disabled || e.button || !e.isPrimary || !Number.isFinite(input.valueAsNumber)) return;
     e.preventDefault();
     label.setPointerCapture(e.pointerId);
     const start = input.valueAsNumber;

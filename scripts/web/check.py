@@ -41,7 +41,34 @@ def check(engine):
         assert budget.inner_text() == original
         viewer.locator('[data-tab="scene"]').click()
         viewer.locator(".tree-i").filter(has_text="L1").first.click()
-        viewer.locator('#editor input[data-prop="position"]').first.fill("60")
+        x = viewer.locator('#editor input[data-prop="position"]').first
+        page.keyboard.press("Shift+m")
+        viewer.locator("#moveX").fill("2.5")
+        viewer.locator("#nudgeStep").fill("0.25")
+        viewer.locator("#moveApply").click()
+        assert x.input_value() == "52.5"
+        # Mounting stays open for live checks. Only focused panel controls
+        # should consume their own keys.
+        viewer.get_by_role("button", name="+ Mount & posts", exact=True).click()
+        panel = viewer.get_by_role("dialog", name="Mounting")
+        panel.get_by_role("button", name="Close mounting").press("ArrowRight")
+        assert x.input_value() == "52.5"
+        viewer.locator("#lockComponent").press("ArrowRight")
+        assert x.input_value() == "52.75"
+        viewer.locator("#lockComponent").press("l")
+        assert x.is_disabled()
+        panel.get_by_role("button", name="Close mounting").click()
+        viewer.locator("#lockComponent").focus()
+        page.keyboard.press("Delete")
+        assert not viewer.locator("#deleteDialog").is_visible()
+        page.keyboard.press("ArrowRight")
+        assert x.input_value() == "52.75"
+        viewer.locator("#undo").click()
+        assert x.is_enabled()
+        viewer.locator("#undo").click()
+        viewer.locator("#undo").click()
+        assert x.input_value() == "50"
+        x.fill("60")
         viewer.locator("#addTools").click()
         viewer.locator("#add").click()
         viewer.locator("#partX").wait_for()
@@ -124,6 +151,27 @@ def check(engine):
             page.get_by_role("button", name="Export YAML", exact=True).click()
         assert saved.value.suggested_filename == "Focus.yaml"
         assert "Camera" in saved.value.path().read_text()
+        close = page.get_by_role("button", name="Close Focus.yaml")
+        check_lens(50)
+        x.fill("55")
+        close.click()
+        page.locator("#cancelExit").click()
+        assert x.input_value() == "55"
+        x.fill("")
+        close.click()
+        page.locator("#saveExit").click()
+        page.locator("#closeError").wait_for()
+        assert x.input_value() == ""
+        page.locator("#discardExit").click()
+        design = page.locator(".design").filter(has_text="Focus.yaml")
+        design.click()
+        check_lens(50)
+        x.fill("65")
+        close.click()
+        page.locator("#saveExit").click()
+        close.wait_for(state="detached")
+        design.click()
+        check_lens(65)
         assert not errors, errors
         print(engine, "passed offline trace, preview, edit, undo/redo, reload and export")
         browser.close()

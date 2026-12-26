@@ -1,4 +1,4 @@
-"""Snap cues and catalogue previews on a compressed schematic."""
+"""Snap cues, physical targets and catalogue previews."""
 
 import shutil
 import subprocess
@@ -6,6 +6,125 @@ import subprocess
 import pytest
 
 from optomech.view import server as viewer
+
+
+@pytest.mark.skipif(not shutil.which("node"), reason="Node.js needed for the viewer's client-side tools")
+def test_component_axis_centre_and_finite_table_snaps():
+    directory = viewer._PAGE.parent
+    picker = (directory / "picker.js").read_text(encoding="utf-8")
+    drag = (directory / "interaction.js").read_text(encoding="utf-8")
+    script = drag[drag.index("export function unprojectDiagram"):drag.index("export function installDrag")]
+    script += picker[picker.index("function benchPose"):picker.index("export function picker")]
+    script += """
+import assert from 'node:assert/strict';
+import {readFileSync} from 'node:fs';
+const THREE = await import('data:text/javascript;base64,'+readFileSync('three/three.module.min.js','base64'));
+const camera = new THREE.OrthographicCamera(0,100,50,-50,.1,1000);
+camera.position.z = 200;
+camera.updateMatrixWorld();
+const centre = [20,0,75];
+const scene = {sources:[],elements:[{name:'lens',position:centre,axis:[.8,.6,0]}]};
+const bench = {view:'top',camera,place:p=>p,snapping:true,names:[]};
+const api = {bench:()=>bench,data:()=>scene,
+  canvas:{getBoundingClientRect:()=>({left:50,top:25,width:1000,height:1000})}};
+const event = (x,y) => ({clientX:50+x*10,clientY:525-y*10});
+const snap = (x,y,...args) => benchPose(api,event(x,y),[x,y,75],...args);
+const hit = snap(20.5,.1);
+assert.equal(hit.target,'centre');
+assert.deepEqual(hit.position,centre);
+assert.equal(hit.reference,'lens');
+assert.equal(hit.offset,0);
+assert.equal(hit.x,200);
+assert.equal(hit.y,500);
+const axis = snap(35.7,12.4);
+assert.equal(axis.target,'axis');
+assert.ok(Math.abs(axis.offset-20)<1e-8);
+assert.ok(Math.abs(axis.position[1]-12)<1e-8);
+assert.equal(snap(4,-12).offset,-20);
+assert.equal(snap(36,13.5).target,undefined);
+// Constrain the moving optic to X. Only the physical intersection is valid.
+const cross = snap(35.7,12,2,0);
+assert.deepEqual(cross.position,[36,12,75]);
+assert.equal(snap(35.7,15,2,0).target,undefined);
+assert.equal(snap(36,12,2,2),null);
+assert.equal(benchPose(api,event(20,0),[20,0,50],2).target,undefined);
+bench.names = ['lens'];
+assert.equal(snap(20,0,2).target,undefined);
+assert.equal(snap(36,12,2).target,undefined);
+// Selected items still serve as references for a catalogue placement.
+assert.equal(snap(20,0).target,'centre');
+scene.table = {holes:[3,2],first_hole:[5,-10],pitch:25,top_z:0};
+const hole = snap(30.4,-10.3);
+assert.equal(hole.target,'hole');
+assert.deepEqual(hole.position,[30,-10,75]);
+assert.deepEqual(snap(30.4,-10.3,2).position,hole.position);
+assert.equal(snap(80,-10).target,undefined);
+assert.equal(snap(55,40).target,undefined);
+assert.equal(benchPose(api,{...event(30,-10),altKey:true},centre).target,undefined);
+bench.snapping = false;
+assert.equal(snap(20,0).target,undefined);
+assert.equal(snap(30,-10).target,undefined);
+bench.snapping = true;
+bench.view = 'side';
+camera.position.set(0,-200,0);
+camera.rotation.x=Math.PI/2;
+camera.updateMatrixWorld();
+assert.equal(snap(30,0).target,undefined);
+camera.position.set(0,0,200);
+camera.rotation.x=0;
+camera.updateMatrixWorld();
+bench.view = 'schematic';
+assert.equal(snap(30,-10).target,undefined);
+bench.place = ([x,y,z]) => [x/2,y,z];
+const compressed = snap(18,12);
+assert.equal(compressed.target,'axis');
+assert.ok(Math.abs(compressed.offset-20)<1e-8);
+// Ignore the moving source's own axis and ray, but not other sources' rays.
+scene.sources = [{name:'laser',position:[0,0,75],axis:[1,0,0]}];
+bench.names = ['laser'];
+bench.rays = scene;
+bench.diagram = new THREE.LineSegments(new THREE.BufferGeometry().setFromPoints([
+  new THREE.Vector3(0,0,75),new THREE.Vector3(50,0,75)
+]));
+bench.diagram.userData.rows = [[0,0,75,100,0,75,532,0,0]];
+assert.equal(snap(40,0,2).segment,undefined);
+assert.equal(snap(40,0,2).target,undefined);
+bench.names = ['lens'];
+assert.ok(snap(40,0,2).segment);
+// A diagonal segment crosses the X drag line at (20,0,75). The
+// perpendicular foot of (20.2,0,75) on the ray is outside that line.
+const row = [10,-10,75,30,10,75,532,0,0];
+scene.sources = [];
+bench.names = [];
+scene.elements = [];
+delete scene.table;
+const line = () => new THREE.LineSegments(new THREE.BufferGeometry().setFromPoints(
+  [row.slice(0,3),row.slice(3,6)].map(p=>new THREE.Vector3(...bench.place(p)))));
+bench.diagram = line();
+bench.diagram.userData.rows = [row];
+const constrained = snap(10.2,0,2,0);
+assert.equal(constrained.t,.5);
+assert.ok(Math.abs(constrained.x-100)<1e-8);
+assert.equal(constrained.y,500);
+bench.view = 'top';
+bench.place = p=>p;
+bench.rayIndex = [0];
+bench.rays = {segments:[row]};
+bench.rayLines = line();
+assert.equal(snap(20.2,0,2,0).t,.5);
+assert.equal(snap(20,-.2,2,1).t,.5);
+// Closest point is within 8 px, intersection itself is not.
+assert.equal(snap(20.9,0,2,0).segment,undefined);
+// Never extend a finite segment or snap to a different height.
+assert.equal(snap(30,10.2,2,0).segment,undefined);
+assert.equal(benchPose(api,event(20,0),[20,0,76],2,0).segment,undefined);
+row[2] = 65;
+row[5] = 85;
+bench.rayLines = line();
+assert.equal(snap(20.2,0,2,0).t,.5);
+assert.equal(snap(20.2,.1,2,0).segment,undefined);
+"""
+    subprocess.run(["node", "--input-type=module", "-"], input=script, text=True, cwd=directory, check=True)
 
 
 @pytest.mark.skipif(not shutil.which("node"), reason="Node.js needed for the viewer's client-side tools")
@@ -58,6 +177,15 @@ refresh();
 assert.deepEqual(drawn,place(world));
 const dragged=benchPose(api,event,start,2);
 assert.ok(Math.abs(dragged.y-500+drawn[1]*10)<1e-4);
+// With Y locked, only the physical crossing is valid. It can sit more
+// than a full snap radius from the line joining the projected endpoints.
+const projected = place(world);
+const cursor = {clientX:projected[0]*10+2,clientY:500-projected[1]*10};
+const constrained = benchPose(api,cursor,world,2,0);
+assert.ok(Math.abs(constrained.t*300-world[0])<1e-7);
+assert.ok(Math.abs(constrained.x-projected[0]*10)<1e-6);
+assert.ok(Math.abs(constrained.y-cursor.clientY)<1e-6);
+assert.equal(benchPose(api,{...cursor,clientX:cursor.clientX+8},world,2,0).segment,undefined);
 handlers.keydown({key:'Alt'});
 handlers.pointermove({...event,altKey:true,buttons:0});
 assert.equal(cueData.hidden,true);

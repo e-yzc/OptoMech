@@ -56,7 +56,8 @@ export function arrangement({$,h,state,drafts,begin,finish,preview}) {
   const button = $('arrange'), menu = $('arrangeMenu'), handle = $('turnHandle');
   const snap = $('turnStep'), angle = $('turnValue'), plane = $('turnPlane');
   const rows = () => {
-    const {names,data} = state();
+    const {names,data,isLocked} = state();
+    if (names.some(isLocked)) return [];
     return names.map(name => {
       const group = data.sources.some(s => s.name === name) ? 'sources' : 'elements';
       const entry = data[group].find(s => s.name === name)?.entry;
@@ -120,7 +121,10 @@ export function arrangement({$,h,state,drafts,begin,finish,preview}) {
   button.onclick = () => {
     if (menu.matches(':popover-open')) return menu.hidePopover();
     const items = rows(), rect = button.getBoundingClientRect();
-    $('arrangeNote').textContent = items.length ? 'Reference '+items[0].entry.name+'  ('+items.length+' selected)' : 'Select a component to rotate.';
+    const {names,isLocked,enabled} = state();
+    $('arrangeNote').textContent = names.some(isLocked) ? 'Unlock the selection to arrange it.' :
+      items.length ? 'Reference '+items[0].entry.name+'  ('+items.length+' selected)' : 'Select a component to move or rotate.';
+    $('moveExactly').disabled = !enabled || !items.length || items.length !== names.length;
     $('turnSet').disabled = !items.length;
     $('align').disabled = items.length < 2;
     $('distribute').disabled = items.length < 3;
@@ -186,7 +190,23 @@ export function arrangement({$,h,state,drafts,begin,finish,preview}) {
     handle.title = 'Drag to rotate '+(view==='side'?'pitch':'yaw')+' Alt for fine steps Click for Arrange';
   }
   handle.onclick = e => { if (!e.detail) button.click(); };
-  return {render, startGroup() { group = rows(); }, moveGroup(name,delta) {
+  function translate(delta) {
+    const items = rows();
+    // A selection moves as one. Never drop an item or turn an unfinished
+    // position field into a zero while applying a keyboard displacement.
+    if (!items.length || items.length !== state().names.length || !state().enabled ||
+        items.some(({key,position}) => drafts.get(key)?.position?.includes('') ||
+          !position.every((v,i) => Number.isFinite(v+delta[i])))) return false;
+    if (!delta.some(Boolean)) return true;
+    if (!begin()) return false;
+    for (const row of items) {
+      patch(row,{position:row.position.map((v,i) => delta[i] ? rounded(v+delta[i]) : v)});
+    }
+    preview();
+    finish(false);
+    return true;
+  }
+  return {render, translate, startGroup() { group = rows(); }, moveGroup(name,delta) {
     for (const row of group) if (row.entry.name !== name) patch(row,{position:row.position.map((n,i) => rounded(n+delta[i]))});
   }};
 }

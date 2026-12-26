@@ -25,6 +25,7 @@ export function unprojectDiagram(place, origin, delta) {
 export function installDrag({canvas, state, pick, select, click, snapDrag, start, move, end}) {
   let active;
   const ray = new THREE.Raycaster();
+  const hint = document.getElementById('modehint');
   function point(event, plane, camera) {
     const rect = canvas.getBoundingClientRect();
     ray.setFromCamera(new THREE.Vector2(2*(event.clientX-rect.left)/rect.width-1,
@@ -45,15 +46,23 @@ export function installDrag({canvas, state, pick, select, click, snapDrag, start
     if (!from || Math.abs(ray.ray.direction.dot(normal)) < 0.001) return;
     event.stopImmediatePropagation();
     canvas.setPointerCapture(event.pointerId);
-    active = {id:event.pointerId, x:event.clientX, y:event.clientY, hit, plane, from, view, data};
+    active = {id:event.pointerId, x:event.clientX, y:event.clientY, hit, plane, from, view, data,
+      direction:ray.ray.direction.clone(),axis:-1};
   },true);
   canvas.addEventListener('pointermove', event => {
     if (event.pointerId !== active?.id) return;
     event.stopImmediatePropagation();
-    const {view,camera,place,data,snapping} = state();
+    const {view,data,names,isLocked} = state();
     if (view !== active.view || data !== active.data) return;
     if (!active.inputs) {
       if (Math.hypot(event.clientX-active.x,event.clientY-active.y) <= 4) return;
+      const moving = names.includes(active.hit.name) ? names : [active.hit.name];
+      if (moving.some(name => isLocked(name))) {
+        active.blocked = true;
+        hint.textContent = 'Unlock the selection before moving it.';
+        hint.style.display = 'block';
+        return;
+      }
       select(active.hit,true);
       const inputs = Array.from(document.querySelectorAll('#editor input[data-prop="position"]'));
       if (inputs.length !== 3 || !inputs.every(i => Number.isFinite(i.valueAsNumber))) return;
@@ -61,34 +70,100 @@ export function installDrag({canvas, state, pick, select, click, snapDrag, start
       active.origin = inputs.map(i => i.valueAsNumber);
       start();
     }
-    const to = point(event,active.plane,camera);
-    if (!to || !active.inputs[0].isConnected) return;
-    const delta = to.sub(active.from).toArray();
+    // Keep coordinates independent of the original event's modifier state.
+    active.pointer = {clientX:event.clientX,clientY:event.clientY,altKey:event.altKey};
+    update(active.pointer);
+  },true);
+  function update(event) {
+    if (!active.inputs[0].isConnected) return;
+    const {view,camera,place,snapping} = state();
+    const {axis,origin,from} = active;
     const fixed = view === 'side' ? 1 : 2;
-    const position = view === 'schematic' ? unprojectDiagram(place,active.origin,delta)
-      : active.origin.map((v,i) => v + delta[i]);
+    let delta;
+    if (axis < 0) {
+      const to = point(event,active.plane,camera);
+      if (!to) return;
+      delta = to.sub(from).toArray();
+    } else {
+      // Intersect a camera-facing plane containing the constrained world axis.
+      // Looking down that axis, upward pointer motion increases the hidden value.
+      const normal = active.direction.clone().setComponent(axis,0);
+      delta = [0,0,0];
+      if (normal.length() < .08) {
+        const span = camera.isOrthographicCamera ? (camera.top-camera.bottom)/camera.zoom :
+          2*camera.position.distanceTo(from)*Math.tan(camera.fov*Math.PI/360);
+        delta[axis] = (active.y-event.clientY)*span/canvas.getBoundingClientRect().height;
+      } else {
+        const plane = new THREE.Plane().setFromNormalAndCoplanarPoint(normal.normalize(),from);
+        const to = point(event,plane,camera);
+        if (!to) return;
+        delta[axis] = to.sub(from).getComponent(axis);
+      }
+    }
+    const position = view === 'schematic' && axis !== 2 ? unprojectDiagram(place,origin,delta)
+      : origin.map((v,i) => v + delta[i]);
     const snap = snapping && !event.altKey;
-    const target = snapDrag(position,fixed,snap && active.hit.kind === 'element');
+    const target = snapDrag(position,fixed,snap,axis);
     position.forEach((v,i) => {
-      if (i === fixed) return;
+      // Restore the other coordinates when switching axes mid-drag.
+      if (axis < 0 ? i === fixed : i !== axis) {
+        active.inputs[i].value = origin[i];
+        return;
+      }
       active.inputs[i].value = target ? +target[i].toFixed(8) : snap
         ? +(active.origin[i]+Math.round(v-active.origin[i])).toFixed(9) : +v.toFixed(6);
     });
-    move(active.hit.name, active.inputs.map((el,i) => el.valueAsNumber-active.origin[i]));
+    const offset = active.inputs.map((el,i) => el.valueAsNumber-origin[i]);
+    hint.style.display = 'block';
+    hint.textContent = axis < 0 ? 'X / Y / Z to constrain Esc to cancel' :
+      'XYZ'[axis]+' axis '+(+offset[axis].toFixed(6))+' mm Esc to cancel';
+    move(active.hit.name,offset);
     active.inputs[0].dispatchEvent(new Event('input',{bubbles:true}));
+  }
+  function refreshDrag() {
+    if (active?.pointer) update(active.pointer);
+  }
+  function bypass(event) {
+    if (event.key !== 'Alt' || !active?.pointer || event.repeat) return;
+    active.pointer.altKey = event.type === 'keydown';
+    refreshDrag();
+  }
+  window.addEventListener('keyup',bypass);
+  window.addEventListener('keydown',event => {
+    if (event.key === 'Alt') return bypass(event);
+    if (!active || event.ctrlKey || event.metaKey || event.isComposing) return;
+    const axis = [...'XYZ'].indexOf(event.key.toUpperCase());
+    if (axis < 0 && event.key !== 'Escape') return;
+    event.preventDefault();
+    event.stopImmediatePropagation();
+    if (event.repeat) return;
+    if (event.key === 'Escape') {
+      const {id,inputs} = active;
+      active = null;
+      canvas.releasePointerCapture(id);
+      hint.style.display = 'none';
+      if (inputs) end(true);
+      return;
+    }
+    active.axis = active.axis === axis ? -1 : axis;
+    refreshDrag();
   },true);
   function finish(event) {
     if (event.pointerId !== active?.id) return;
     event.stopImmediatePropagation();
-    const {inputs,hit,data} = active;
+    const {inputs,hit,data,blocked} = active;
+    // The pointer can be released before another pointermove reaches us.
+    if (inputs && event.type === 'pointerup') update(event);
     active = null;
+    hint.style.display = 'none';
     if (inputs) end(event.type !== 'pointerup');
-    else if (event.type === 'pointerup' && data === state().data) click(hit,event);
+    else if (!blocked && event.type === 'pointerup' && data === state().data) click(hit,event);
   }
   for (const type of ['pointerup','pointercancel','lostpointercapture']) canvas.addEventListener(type,finish,true);
+  return refreshDrag;
 }
 
-export function designKeys({state, status, save, saveAll, history, remove, help, search, add, source}) {
+export function designKeys({state, status, save, saveAll, history, remove, moveExactly, help, search, add, source}) {
   // The clipboard belongs to this workspace, shared only by its same-origin design tabs.
   const host = window.frameElement ? window.parent : window;
   function copy() {
@@ -118,6 +193,7 @@ export function designKeys({state, status, save, saveAll, history, remove, help,
     const {enabled,dirty} = state();
     if (key === '?') { help(); return; }
     if (!enabled) return;
+    if (key === 'move') return moveExactly();
     if (key === 'delete') return remove();
     if (key === 's') return saveAll();
     if (key === 'z' || key === 'y') return history(key === 'z' ? 'undo' : 'redo');

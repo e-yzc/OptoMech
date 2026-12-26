@@ -261,11 +261,16 @@ to orbit the engine solid (requires CAD). For a grating, choose an integer diffr
 (default +1) and groove angle. Check critical specifications with the vendor.
 
 Press **S** or click **✱ Snap** to toggle snapping across the editor. Hold Alt to bypass it
-temporarily. The browser remembers the setting across designs. When typing in a field, use the
+temporarily. During a drag, either key updates the preview even when the pointer stays still.
+The browser remembers the setting across designs. When typing in a field, use the
 toolbar button. Turning snapping off leaves existing coordinates and explicit references intact.
 
-Use **Dock** to keep the bench in view. With snapping on, hover near a ray until a white asterisk appears.
-In **Schematic**, only chief rays can be snapped to. Other views use visible sampled rays.
+Use **Dock** to keep the bench in view. A white asterisk marks a snap target.
+Click a component centre for zero axial offset, or click along its optical axis to set
+a signed offset. A centre takes precedence over a ray, and a ray takes precedence over
+an overlapping axis. In Top and 3D views you can also snap to a table hole.
+This sets X and Y and preserves the optical height without adding mounting hardware.
+For ray snapping, **Schematic** uses only chief rays. Other views use visible sampled rays.
 Click to align with the marked ray, or Alt-click to place
 without snapping. **From ray start** sets the distance along the selected segment in mm, even
 when the schematic compresses the spacing. Click another ray to switch segments.
@@ -283,6 +288,12 @@ Right-click a component on the bench, its label or its **Scene** row to frame it
 properties, copy or duplicate it, add a note, or place a part relative to it. Detectors and
 monitors offer **Beam profile**. Right-drag still pans the view.
 
+Press **L** to lock or unlock the selection, or use **Properties** or the context menu.
+A padlock in **Scene** marks protected components. Unlock them before moving, rotating
+or deleting them. If a selection mixes locked and unlocked items, **L** locks them all.
+Windows open on the same design in the same browser profile and workspace share locks.
+Locks do not change the YAML or prevent edits by another application.
+
 Select a component and press Delete or Backspace, or use **Delete component** in **Properties**
 or the context menu. Ctrl-click or ⌘-click to select several components. Review the attached
 hardware and affected notes before confirming. The editor checks references and requires at
@@ -299,6 +310,8 @@ choose **Mount & posts** in Properties. Ctrl-click or ⌘-click several optics f
 **Mount selection**. Monitors and optics supported by cages don't need separate posts.
 The floating panel shows the suggested breadboard, each stack's reach and remaining
 vertical travel. Drag its title bar to move it. Blue translucent bodies preview the hardware.
+You can keep this panel open while moving an optic to check how the stack fits.
+Click the bench before using movement shortcuts if a panel control has focus.
 The optical trace includes newly proposed hardware once you apply the proposal.
 
 Use **Stack** to try alternatives. **Customize and lock parts** fixes individual roles,
@@ -351,9 +364,20 @@ manual restart for Python changes.
 
 Select a source or element in **Scene** or on the canvas. **Properties** edits existing numeric
 fields. In Select mode, drag a source or optic directly. Side view moves in XZ and all other
-views move in XY. With snapping on, dragging uses 1 mm increments. A dragged optic can also
-snap to a visible ray in the drag plane without changing its orientation. Measurements use
-component centres with snapping on and picked surfaces with it off. Schematic measurements
+views move in XY. Press **X**, **Y** or **Z** during a drag to constrain movement to
+one axis. Press the same key again to release it, or Escape to cancel the drag. When
+looking along the chosen axis, drag upward to increase the coordinate. With snapping
+on, dragging uses 1 mm increments between targets. A dragged component can snap to
+another centre, optical axis, ray or table hole without changing its orientation.
+On a constrained drag, aim near the point where the chosen axis crosses the ray.
+
+Use **Shift+M** or **Arrange → Move exactly** to enter signed X, Y and Z offsets in mm.
+Offsets apply to the current selection, including unsaved positions. Set **Nudge step**
+here too. Apply with zero offsets to change just the step. In Select mode, arrow keys
+nudge in XY (XZ in Side view). Page Up and Page Down adjust Z from any view. Hold
+Shift or Ctrl for ten times the step. These edits can be undone before saving.
+
+Measurements use component centres with snapping on and picked surfaces with it off. Schematic measurements
 always use physical centres because the symbols have no physical surfaces.
 **Layers** controls ray and hardware visibility.
 

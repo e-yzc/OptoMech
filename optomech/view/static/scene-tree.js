@@ -9,6 +9,7 @@ const symbols = {
   monitor:'M5 3h10v14H5Z M2 10h16 M16 8l2 2-2 2',
   grating:'M3 5h14v10H3Z M7 5v10 M10 5v10 M13 5v10',
   cage:'M3 3h14v3H3Z M3 14h14v3H3Z M5 6v8 M15 6v8',
+  locked:'M4 8h12v9H4Z M6 8V6a4 4 0 0 1 8 0v2 M10 12v2',
   generic:'M10 2 18 10 10 18 2 10Z'
 };
 function symbol(type, color) {
@@ -23,7 +24,7 @@ function symbol(type, color) {
   return svg;
 }
 
-export function sceneTree({$,h,choose,hover,mount,sourceColor}) {
+export function sceneTree({$,h,choose,hover,mount,sourceColor,locks}) {
   const root = $('tree'), collapsed = new Set(), expanded = new Set();
   const notes = new Map();
   const empty = h('div',{class:'meta',text:'No matching components.',role:'status'});
@@ -73,6 +74,11 @@ export function sceneTree({$,h,choose,hover,mount,sourceColor}) {
     const label = h('button',{class:'tree-i', 'data-name':name, 'data-group':kind === 'source' ? 'sources' : 'elements',
       onclick:event => choose({kind,name},event), onmouseenter:() => hover({name}), onmouseleave:() => hover(null)},
       symbol(type,color),h('span',{class:'tree-name',text:name}),h('small',{text:caption}));
+    if (type !== 'cage' && locks.isLocked(name)) {
+      label.append(symbol('locked'));
+      label.title = 'Locked. Press L to unlock the selection.';
+      label.setAttribute('aria-label',name+' '+caption+' locked');
+    }
     const count = notes.get(name);
     if (count) label.append(h('span',{class:'pill',text:count}));
     if (!children.length) {

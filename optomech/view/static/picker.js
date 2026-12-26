@@ -101,38 +101,79 @@ function placementMarker(scene) {
 
 // Snap to a visible segment. On the schematic only the chief ray represents
 // a traced path. The marginal lines there are illustrative.
-function benchPose(api,event,position,fixed = null) {
-  const {view,camera,place,diagram,rayLines,rayIndex,rays,snapping = true} = api.bench();
+function benchPose(api,event,position,fixed = null,axisLock = -1) {
+  const {view,camera,place,diagram,rayLines,rayIndex,rays,snapping = true,names = []} = api.bench();
   const rect = api.canvas.getBoundingClientRect(), ray = new THREE.Raycaster();
   ray.setFromCamera(new THREE.Vector2(2*(event.clientX-rect.left)/rect.width-1,
     1-2*(event.clientY-rect.top)/rect.height),camera);
+  // Looking straight along a constrained axis, every depth projects to
+  // the same pixel. Leave that gesture to the drag's numerical step.
+  if (axisLock >= 0 && ray.ray.direction.clone().setComponent(axisLock,0).length() < .08) return null;
   const schematic = view === 'schematic', lines = schematic ? diagram : rayLines;
   const origin = new THREE.Vector3(...place(position));
   const plane = new THREE.Plane().setFromNormalAndCoplanarPoint(
     view === 'side' ? new THREE.Vector3(0,1,0) : new THREE.Vector3(0,0,1),origin);
   const free = ray.ray.intersectPlane(plane,new THREE.Vector3());
-  if (lines && snapping && !event.altKey) {
+  if (snapping && !event.altKey) {
+    const moving = fixed === null ? [] : names;
+    const locked = axisLock >= 0 ? [0,1,2].filter(i => i !== axisLock) : fixed === null ? [] : [fixed];
+    const allowed = point => locked.every(i => Math.abs(point[i]-position[i]) <= 1e-5);
+    const feature = featureSnap(api.data?.(),{ray:ray.ray,camera,place,view,rect,event,moving,locked,allowed,position});
+    if (feature?.target === 'centre') return feature;
     const span = camera.isOrthographicCamera ? (camera.top-camera.bottom)/camera.zoom :
       2*camera.position.distanceTo(free || origin)*Math.tan(camera.fov*Math.PI/360);
     // Raycaster sorts by depth. Rank candidates in screen pixels instead,
     // retaining the frontmost segment when projections coincide.
     ray.params.Line.threshold = 10*span/rect.height;
-    let best, closest = 8;
-    for (const hit of ray.intersectObject(lines)) {
-      const i = hit.index/2;
-      const row = schematic ? lines.userData.rows[i] : rays.segments[rayIndex[i]];
+    let best, closest = feature?.target === 'hole' ? feature.distance : 8;
+    // Compressing X and Y independently can move a physical crossing away
+    // from the straight schematic line. Test those few chief rays directly.
+    const direct = schematic && axisLock >= 0;
+    const hits = !lines ? [] : direct ? lines.userData.rows : ray.intersectObject(lines);
+    for (const hit of hits) {
+      const i = direct ? null : hit.index/2;
+      const row = direct ? hit : schematic ? lines.userData.rows[i] : rays.segments[rayIndex[i]];
       if (!row || (schematic && row[8] !== 0)) continue;
-      const screen = hit.point.clone().project(camera);
+      if (moving.length) {
+        const source = schematic ? row[7] : rays.rays[rays.seg_info[rayIndex[i]][0]]?.[0];
+        if (moving.includes(rays.sources[source]?.name)) continue;
+      }
+      // A ray crossing a fixed coordinate has only one possible contact.
+      // Rank the intersection itself by its screen distance.
+      // Use the largest change for stability on nearly parallel segments.
+      let cross, t;
+      for (const j of locked) {
+        const change = Math.abs(row[j+3]-row[j]);
+        if (change > 1e-8 && (cross === undefined || change > Math.abs(row[cross+3]-row[cross]))) cross = j;
+      }
+      let candidate;
+      if (cross !== undefined || direct) {
+        const k = cross ?? axisLock, change = row[k+3]-row[k];
+        if (Math.abs(change) < 1e-8) continue;
+        t = (position[k]-row[k])/change;
+        // Parallel segments allow any point along their shared interval.
+        if (cross === undefined) t = Math.max(0,Math.min(1,t));
+        else if (t < 0 || t > 1) continue;
+        const world = [0,1,2].map(j => row[j]+t*(row[j+3]-row[j]));
+        if (!allowed(world)) continue;
+        candidate = new THREE.Vector3(...place(world));
+      }
+      const screen = (candidate || hit.point.clone()).project(camera);
       if (screen.z < -1 || screen.z > 1) continue;
       const x = (screen.x+1)*rect.width/2, y = (1-screen.y)*rect.height/2;
       const distance = Math.hypot(x+rect.left-event.clientX,y+rect.top-event.clientY);
       if (distance >= closest) continue;
+      if (candidate) {
+        closest = distance;
+        best = {segment:row,t,x,y};
+        continue;
+      }
       const start = row.slice(0,3), end = row.slice(3,6);
       const axis = new THREE.Vector3(...end).sub(new THREE.Vector3(...start));
       if (axis.lengthSq()<1e-12) continue;
       const a = new THREE.Vector3(...place(start)), b = new THREE.Vector3(...place(end));
       if (a.distanceToSquared(b)<1e-12) continue;
-      let t = new THREE.Line3(a,b).closestPointToPointParameter(hit.point,true);
+      t = new THREE.Line3(a,b).closestPointToPointParameter(hit.point,true);
       if (schematic) {
         // Invert compressed gaps along the dominant displayed axis. Preserve
         // collinearity in world coordinates, even on oblique folded paths.
@@ -141,8 +182,7 @@ function benchPose(api,event,position,fixed = null) {
         const point = unprojectDiagram(place,start,hit.point.clone().sub(a).toArray());
         t = Math.max(0, Math.min(1,(point[k]-start[k])/(end[k]-start[k])));
       }
-      // During a drag, never jump to a different beam height or depth.
-      if (fixed !== null && Math.abs(start[fixed]+t*(end[fixed]-start[fixed])-position[fixed]) > 1e-5) continue;
+      if (fixed !== null && !allowed(start.map((v,j) => v+t*(end[j]-v)))) continue;
       closest = distance;
       best = {segment:row,t,x,y};
       if (schematic && fixed !== null) {
@@ -154,10 +194,63 @@ function benchPose(api,event,position,fixed = null) {
         best.y = (1-centre.y)*rect.height/2;
       }
     }
-    if (best) return best;
+    if (best || feature) return best || feature;
   }
   if (!free) return null;
   return {position:schematic ? unprojectDiagram(place,position,free.sub(origin).toArray()) : free.toArray()};
+}
+
+// Evaluate distances in CSS pixels so all zoom levels have the same snap radius.
+// Resolve a point before an axis: otherwise an exact centre is nearly impossible
+// to acquire when the component sits on a beam.
+function featureSnap(data,{ray,camera,place,view,rect,event,moving,locked,allowed,position}) {
+  if (!data) return;
+  let best;
+  function offer(target,point,reference,offset,indicator = point) {
+    if (!allowed(point)) return;
+    const screen = new THREE.Vector3(...place(indicator)).project(camera);
+    if (screen.z < -1 || screen.z > 1) return;
+    const x = (screen.x+1)*rect.width/2, y = (1-screen.y)*rect.height/2;
+    const distance = Math.hypot(x+rect.left-event.clientX,y+rect.top-event.clientY);
+    if (distance < (best?.distance ?? 8)) best = {target,position:point,reference,offset,x,y,distance};
+  }
+  const items = [...data.sources,...data.elements].filter(item => !moving.includes(item.name));
+  for (const item of items) offer('centre',item.position,item.name,0);
+  if (best) return best;
+
+  // Use only the real board's finite grid. Catalogue clicks land on the plate,
+  // while XY drags test the centre above a hole. Both retain the optical height.
+  const table = data.table;
+  if (table && view !== 'schematic' && view !== 'side' && (!locked.length || locked.includes(2))) {
+    const z = locked.length ? position[2] : table.top_z;
+    const foot = ray.intersectPlane(new THREE.Plane(new THREE.Vector3(0,0,1),-z),new THREE.Vector3());
+    if (foot) {
+      const index = table.first_hole.map((v,i) => Math.round((foot.getComponent(i)-v)/table.pitch));
+      if (index.every((n,i) => n >= 0 && n < table.holes[i])) {
+        const xy = index.map((n,i) => table.first_hole[i]+n*table.pitch);
+        offer('hole',[...xy,position[2]],null,null,[...xy,z]);
+      }
+    }
+    if (best) return best;
+  }
+
+  // The closest point on the infinite component axis to the camera ray.
+  // The schematic is a nonlinear map, so invert it before projecting in XY.
+  const cursor = view === 'schematic' && unprojectDiagram(place,position,
+    ray.origin.clone().sub(new THREE.Vector3(...place(position))).toArray());
+  for (const item of items) {
+    const axis = new THREE.Vector3(...item.axis);
+    const direction = ray.direction;
+    const lateral = axis.clone().addScaledVector(direction,-axis.dot(direction));
+    if (lateral.lengthSq() < 1e-12) continue;
+    const delta = (cursor ? new THREE.Vector3(...cursor) : ray.origin.clone()).sub(new THREE.Vector3(...item.position));
+    let offset = delta.dot(lateral)/lateral.lengthSq();
+    // A constrained drag can meet an inclined axis at just one point.
+    const cross = locked.find(i => Math.abs(item.axis[i]) > 1e-8);
+    if (cross !== undefined) offset = (position[cross]-item.position[cross])/item.axis[cross];
+    offer('axis',item.position.map((v,i) => v+offset*item.axis[i]),item.name,offset);
+  }
+  return best;
 }
 
 function diagramAxis(dx,dy) {
@@ -202,7 +295,7 @@ export function picker(api) {
     cue.hidden = true;
   }
   function showCue(hit) {
-    cue.hidden = !hit?.segment;
+    cue.hidden = !hit?.segment && !hit?.target;
     if (cue.hidden) return;
     cue.style.left = hit.x+'px';
     cue.style.top = hit.y+'px';
@@ -269,10 +362,12 @@ export function picker(api) {
     reference.value = '';
     offsetRange(null);
     offset.disabled = true;
-    $('placementHint').textContent = !api.bench().snapping ? 'Free placement. Enable Snap (S) to align with rays.'
-      : api.bench().view === 'schematic'
-      ? 'Click the chief ray to align. Edge rays are guides. Alt-click for free placement.'
-      : 'Click a ray to align. Alt-click for free placement.';
+    const {view,snapping} = api.bench();
+    const targets = view === 'schematic' ? 'centres, axes or chief rays'
+      : view === 'side' || !data().table ? 'centres, axes or rays' : 'centres, axes, rays or table holes';
+    $('placementHint').textContent = snapping
+      ? 'Snap to '+targets+'. Alt-click for free placement.'
+      : 'Free placement. Enable Snap (S) to align with the bench.';
   }
   function relative() {
     if (!reference.value) return absolute();
@@ -557,7 +652,7 @@ export function picker(api) {
   };
   open.clearCue = clearCue;
   // Target the dragged component's centre, independent of where the user grabbed it.
-  open.snapDrag = (position,fixed,enabled) => {
+  open.snapDrag = (position,fixed,enabled,axisLock = -1) => {
     if (!enabled) { clearCue(); return null; }
     const {camera,place} = api.bench();
     const centre = new THREE.Vector3(...place(position)).project(camera);
@@ -565,8 +660,9 @@ export function picker(api) {
     const hit = benchPose(api,{
       clientX:rect.left+(centre.x+1)*rect.width/2,
       clientY:rect.top+(1-centre.y)*rect.height/2
-    },position,fixed);
+    },position,fixed,axisLock);
     showCue(hit);
+    if (hit?.target) return hit.position;
     if (!hit?.segment) return null;
     return position.map((_,i) => hit.segment[i]+hit.t*(hit.segment[i+3]-hit.segment[i]));
   };
@@ -578,8 +674,14 @@ export function picker(api) {
     if (!result) { $('partError').textContent = 'Switch to Top view to place at this height.'; return; }
     $('partError').textContent = '';
     if (result.segment) return placeOnRay(result);
+    if (result.reference) {
+      reference.value = String(references.findIndex(item => item.name === result.reference));
+      offset.value = +result.offset.toFixed(8);
+      return relative();
+    }
     absolute();
-    pose(result,'Positioned at '+result.position.map(v=>+v.toFixed(3)).join(', ')+' mm.');
+    const label = result.target === 'hole' ? 'Above table hole at ' : 'Positioned at ';
+    pose(result,label+result.position.map(v=>+v.toFixed(3)).join(', ')+' mm.');
   };
   return open;
 }
