@@ -128,7 +128,7 @@ export function liveMeasurements({getJSON, stepQ, entries, moving, panels}) {
 
 // Keep one request in flight per lane. A full trace already running for an old
 // position must neither delay the next drag nor paint over its newer geometry.
-export function liveRays({entries, stepQ, getJSON, receive, pending}) {
+export function liveRays({entries, stepQ, getJSON, receive, pending, layers = () => ({})}) {
   let current, quickTimer, mediumTimer, fullTimer;
   const fast = {}, full = {};
   function reset() {
@@ -149,7 +149,7 @@ export function liveRays({entries, stepQ, getJSON, receive, pending}) {
     try {
       const drawing = await getJSON('./api/preview?'+frame.version.slice(1), {
         method:'POST',headers:{'Content-Type':'application/json'},
-        body:JSON.stringify({entries:frame.edits,ray_quality:quality})
+        body:JSON.stringify({entries:frame.edits,ray_quality:quality,...frame.layers})
       });
       if (!current || stepQ() !== frame.version || current.version !== frame.version) return;
       // Show intermediate motion even when input is faster than the server.
@@ -179,7 +179,7 @@ export function liveRays({entries, stepQ, getJSON, receive, pending}) {
       if (current) { reset(); receive(null,'saved'); }
       return;
     }
-    const version = stepQ(), key = JSON.stringify(edits);
+    const version = stepQ(), visible = layers(), key = JSON.stringify([edits,visible]);
     // Starting a drag at the same snapped position still cancels refinement.
     if (current?.key === key && current.version === version && (!moving || current.motion)) {
       if (!moving && current.motion) {
@@ -190,7 +190,7 @@ export function liveRays({entries, stepQ, getJSON, receive, pending}) {
       return;
     }
     const motion = moving ? current?.motion || {} : null;
-    const frame = current = {edits,key,version,motion};
+    const frame = current = {edits,key,version,motion,layers:visible};
     pending();
     // Throttle the first frame without postponing it on every pointer event.
     if (!quickTimer) quickTimer = setTimeout(() => {

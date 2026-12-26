@@ -7,13 +7,13 @@ import math
 from ..analysis.irradiance import irradiance
 from ..engine.trace import TraceResult, trace
 from ..scene import Scene, SceneError
-from .profiles import moving_report
-from .render import beam_hits, beam_report
+from .profiles import field_power_report
+from .render import beam_hits
 
 
 def throughput(scene: Scene, result: TraceResult, source: str | None = None, reference: str | None = None,
                direction: str = "both", model: str = "rays", *, moving: bool = False) -> dict:
-    """Relative to launch or a plane. Only two-way monitors take a direction override."""
+    """Relative to launch or a plane. Moving and settled views use the same exact power."""
     if model not in ("rays", "field"):
         raise SceneError("Choose rays or field.")
     if direction not in ("both", "forward", "backward"):
@@ -52,7 +52,7 @@ def throughput(scene: Scene, result: TraceResult, source: str | None = None, ref
         else:
             try:
                 hits = beam_hits(selected, result, name, source)
-                report = moving_report(hits) if moving else beam_report(hits, result, name, source)
+                report = field_power_report(hits)
                 row["power"] = report["power"]
                 row["direction"] = report["direction"]
                 if report["power"] is None:

@@ -12,20 +12,25 @@ from ..scene import Scene, SceneError
 from .render import beam_hits, beam_report
 
 
-def moving_report(hits: dict) -> dict:
-    """Keep the exact port calculation during drag. Defer waist fits and diagnostics to release."""
+def field_power_report(hits: dict, *, visibility: bool = False) -> dict:
+    """Measure power as in beam_report without fitting a beam or computing diagnostics."""
     groups = wave.groups(hits)
     direction = "forward" if (hits["dir"][hits["power"] > 0, 2] > 0).any() else "backward"
+    ray_power = _power(hits["power"].sum())
+    lit = [b for b in groups if b.power > 1e-300]
+    if not lit:
+        return {"power": ray_power, "wave": {}, "direction": direction}
     reason = field_limit(groups)
     if reason:
         return {"power": None, "wave": {"skipped": reason}, "direction": direction}
-    ray_power = _power(hits["power"].sum())
-    paths = max(wave.path_count(b) for b in groups)
+    paths = max(wave.path_count(b) for b in lit)
     if paths < 2:
         return {"power": ray_power, "wave": {}, "direction": direction}
     power = _power(wave.port_power(hits, groups)[0])
-    return {"power": power, "ray_power": ray_power, "direction": direction,
-            "wave": {"port_power": power, "paths": paths, "visibility": round(float(wave.visibility(hits, groups)[0]), 4)}}
+    info = {"port_power": power, "paths": paths}
+    if visibility:
+        info["visibility"] = round(float(wave.visibility(hits, groups)[0]), 4)
+    return {"power": power, "ray_power": ray_power, "direction": direction, "wave": info}
 
 
 def profile(scene: Scene, result: TraceResult, detector: str, source: str | None,
@@ -64,7 +69,7 @@ def profile(scene: Scene, result: TraceResult, detector: str, source: str | None
         result = trace(selected, wave=True)
     hits = beam_hits(selected, result, detector, source)
     moving = samples < 181
-    report = moving_report(hits) if moving else beam_report(hits, result, detector, source)
+    report = field_power_report(hits, visibility=True) if moving else beam_report(hits, result, detector, source)
     out = {"model": model, **report}
     info = report["wave"]
     if "skipped" in info:

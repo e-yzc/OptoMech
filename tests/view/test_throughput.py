@@ -6,8 +6,11 @@ from pathlib import Path
 import pytest
 import yaml
 
+from optomech import wave
+from optomech.analysis import report
 from optomech.engine.trace import trace
 from optomech.scene import SceneError, scene_from_dict
+from optomech.view.render import beam_hits, beam_report
 from optomech.view.throughput import throughput
 
 
@@ -66,3 +69,44 @@ def test_interferometer_crossings_and_port_power():
                          for d in ("forward", "backward")]
     assert backward[0]["direction"] == "forward"
     assert forward[1]["power"] + backward[1]["power"] == pytest.approx(geom["rows"][1]["power"])
+
+
+@pytest.mark.parametrize("dark", [False, True])
+def test_field_power_matches_full_report_without_beam_fits_or_visibility(monkeypatch, dark):
+    data = yaml.safe_load((Path(__file__).parents[2] / "examples/michelson.yaml").read_text())
+    if dark:
+        # Moving a mirror a quarter wavelength adds half a wavelength to the round trip.
+        mirror = next(e for e in data["elements"] if e["name"] == "M1")
+        mirror["position"][0] += data["sources"][0]["wavelength_nm"] * 1e-6 / 4
+    scene = scene_from_dict(data)
+    result = trace(scene, wave=True)
+    expected = beam_report(beam_hits(scene, result, "cam", "HeNe"), result, "cam", "HeNe")
+    assert expected["power"] < 1e-8 if dark else expected["power"] > .8
+    monkeypatch.setattr(report, "measured_beam", lambda *a: pytest.fail("unexpected beam fit"))
+    monkeypatch.setattr(wave, "visibility", lambda *a: pytest.fail("unexpected visibility calculation"))
+    for moving in (False, True):
+        row, = throughput(scene, result, "HeNe", model="field", moving=moving)["rows"]
+        assert row["power"] == expected["wave"]["port_power"]
+        assert row["direction"] == expected["direction"]
+
+
+def test_single_path_skipped_and_missing_field(monkeypatch):
+    plane = {"type": "monitor", "axis": [1, 0, 0], "diameter": 5}
+    scene = scene_from_dict({
+        "sources": [{"name": "S", "type": "gaussian", "waist_diameter": 1, "axis": [1, 0, 0],
+                     "position": [0, 0, 0], "wavelength_nm": 633, "rays": 200}],
+        "elements": [{**plane, "name": "lit", "position": [20, 0, 0]},
+                     {**plane, "name": "missed", "position": [40, 10, 0]}]})
+    result = trace(scene, wave=True)
+    hits = beam_hits(scene, result, "lit", "S")
+    expected = beam_report(hits, result, "lit", "S")
+    lit, missed = throughput(scene, result, "S", model="field")["rows"]
+    assert lit["power"] == expected["power"] == 1
+    assert missed["power"] is None and "no traced field" in missed["message"]
+    monkeypatch.setattr(report, "MAX_BEAMLETS", 1)
+    expected = beam_report(hits, result, "lit", "S")
+    for moving in (False, True):
+        limited = throughput(scene, result, "S", "lit", model="field", moving=moving)
+        row = limited["rows"][0]
+        assert limited["reference_power"] is row["power"] is row["throughput"] is row["loss_db"] is None
+        assert row["message"] == expected["wave"]["skipped"]

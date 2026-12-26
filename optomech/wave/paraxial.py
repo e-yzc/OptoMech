@@ -100,7 +100,8 @@ def chief_scene(scene, *, selective: bool = False):
                 local[role - 3] = du
                 local[2] = math.sqrt(1 - du * du)
                 d = local @ frame
-            out.append(replace(src, name=f"{src.name}#chief{role}", type="collimated", rays=1, diameter=0.0,
+            # A drawing's pupil samples belong to the source, never to these one-ray probes.
+            out.append(replace(src, name=f"{src.name}#chief{role}", type="collimated", rays=1, preview_pupil=None, diameter=0.0,
                                position=tuple(float(v) for v in pos), frame=_frame(frame, d), diffraction=False,
                                waist_diameter=0.0, waist_position=0.0,
                                polarization_given=src.polarization_given if selective else polarized))

@@ -62,6 +62,7 @@ from .payload import (  # noqa: F401
     _span,
     _surface_rows,
     build_payload,
+    clean_drawing,
     detector_readouts,
     ghost_path,
     mount_geometry,
@@ -260,6 +261,11 @@ def _handler(library: Workspace | None, single: _SceneDoc | _SessionDoc | None,
                 elif route in THREE_MODULES:
                     self._send(THREE_MODULES[route].read_bytes(), "text/javascript; charset=utf-8")
                 elif route == "/api/scene":
+                    if isinstance(doc, _SceneDoc) and arg("opening") == "1" and not arg("have"):
+                        sketch = doc.opening_drawing()
+                        if sketch is not None:
+                            self._json(sketch)
+                            return
                     data = doc.current(step, have=arg("have"))
                     if arg("have") == data["version"]:
                         data = {"version": data["version"], "unchanged": True}
@@ -365,7 +371,9 @@ def _handler(library: Workspace | None, single: _SceneDoc | _SessionDoc | None,
                         if quality not in budgets:
                             raise SceneError("Unknown ray preview quality.")
                         budget = budgets[quality]
-                        preview = doc.preview(edits, version, draw_rays=True, ray_budget=budget)
+                        ghosts = request.get("ghosts") is not False
+                        preview = doc.preview(edits, version, draw_rays=True, ray_budget=budget,
+                                              include_ghosts=ghosts)
                         if "ray_id" in request:
                             if budget is not None:
                                 raise SceneError("Pick a ray after the full trace settles.")
@@ -375,7 +383,9 @@ def _handler(library: Workspace | None, single: _SceneDoc | _SessionDoc | None,
                                 path["ghosts"] = ghost_path(preview.res, ray)["segments"]
                             self._json(_clean(path))
                         else:
-                            drawing = ray_payload(preview.scene, preview.res)
+                            drawing = ray_payload(preview.scene, preview.res,
+                                                  schematic=budget is None or request.get("schematic") is not False)
+                            drawing["ghosts_deferred"] = budget is None and not ghosts
                             drawing["readouts"] = detector_readouts(preview.scene, preview.res)
                             drawing["rays_launched"] = preview.res.rays_launched
                             if any(el.mount for el in preview.scene.elements):
@@ -383,7 +393,7 @@ def _handler(library: Workspace | None, single: _SceneDoc | _SessionDoc | None,
                                                        "updates": preview.mount_updates}
                             else:
                                 drawing["collisions"] = mount_geometry(preview.scene)["collisions"]
-                            self._json(_clean(drawing))
+                            self._json(clean_drawing(drawing))
                         return
                     traced = doc.preview(edits, version)
                     readings = {}

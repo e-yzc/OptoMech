@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import copy
 import hashlib
+import json
 import os
 import stat
 import sys
@@ -23,7 +24,7 @@ from ..scene import WAVE_MIN_RAYS, Scene, SceneError, check_rays, scene_from_dic
 from ..scene.values import _axis
 from ..scene.yaml_input import load_yaml
 from . import notes
-from .editing import change_structure, delete_components, paste_components, patch_scene
+from .editing import can_patch_data, change_structure, delete_components, numeric_draft, paste_components, patch_scene
 from .payload import _clean, _source_of, build_payload, ray_point
 from .recording import Session
 
@@ -86,6 +87,7 @@ class Traced:
 
     def __init__(self, scene: Scene, res: TraceResult, raw: dict | None):
         self.scene, self.res = scene, res
+        self.draft_base: dict | None = None
         self.payload = build_payload(scene, res, raw=raw)
         if raw and "optimize" in raw:
             self.payload["optimization"] = _clean(raw["optimize"])
@@ -136,13 +138,28 @@ def _trace_yaml(text: str, label: str, mapping_error: str, rays: int | None, dev
         raise SceneError(f"{label} is not valid YAML: {e}") from None
     if not isinstance(data, dict):
         raise SceneError(mapping_error)
-    return trace_document(data, rays, device, allow_large)
+    traced = trace_document(data, rays, device, allow_large)
+    if can_patch_data(text):
+        traced.draft_base = data
+    return traced
 
 
 class Preview(NamedTuple):
     scene: Scene
     res: TraceResult
     mount_updates: dict | None = None
+
+
+def _sample_drawing(scene: Scene, ray_budget: int) -> None:
+    """Resample each beam around its chief ray. Preserve explicit weighted launch rows."""
+    for src in scene.sources:
+        if src.given is None and ray_budget == 9:
+            angles = np.arange(8) * (np.pi / 4)
+            src.preview_pupil = np.vstack(([0, 0], np.column_stack((np.cos(angles), np.sin(angles)))))
+            src.rays = 9
+        elif src.given is None:
+            limit = max(ray_budget, WAVE_MIN_RAYS) if src.wave else ray_budget
+            src.rays = min(src.rays, limit)
 
 
 def _draft_entries(request: dict, *, allow_empty: bool = False) -> list[dict]:
@@ -257,6 +274,9 @@ class _SceneDoc:
         self.version: str | None = None
         self.body: dict = {}
         self.traced: Traced | None = None
+        # One settled drawing per active document. Quick frames and measurement-only
+        # traces lack information needed to inspect individual ray paths.
+        self._drawing: tuple[str, bool, Preview] | None = None
         self.traced_version: str | None = None  # the version `traced` was traced from
         self.notes_path = notes.sidecar_path(scene_path)
         self.original = ""
@@ -271,7 +291,29 @@ class _SceneDoc:
         """Keep the saved edit history but drop an inactive design's trace and display data."""
         with self.lock:
             self.traced = self.traced_version = None
+            self._drawing = None
             self.body = {}
+
+    def opening_drawing(self) -> dict | None:
+        """Non-interactive first frame. The normal current() call still owns all validation and reporting."""
+        with self.lock:
+            if self.body:
+                return None
+        try:
+            version = str(self.path.stat().st_mtime_ns)
+            data = load_yaml(self.path.read_text(encoding="utf-8"))
+            if not isinstance(data, dict):
+                return None
+            scene = _build_scene(data, self.rays, self.allow_large)
+            _sample_drawing(scene, 9)
+            result = trace(scene, device=self.device, wave=False, ghost_order=0)
+            sketch = build_payload(scene, result, drawing_only=True)
+            if str(self.path.stat().st_mtime_ns) == version:
+                return {"version": version, "opening": True, **sketch}
+        except Exception:
+            # A failed approximation must never prevent a full trace or mask its diagnostics.
+            return None
+        return None
 
     def current(self, step: int | None = None, have: str | None = None) -> dict:
         with self.lock:
@@ -280,6 +322,7 @@ class _SceneDoc:
             except FileNotFoundError:
                 return {"version": "missing", "error": f"scene file not found: {self.path}"}
             if version != self.version or not self.body:
+                self._drawing = None
                 if version != self.version:
                     self.version = version
                     self.undo.clear()
@@ -323,38 +366,42 @@ class _SceneDoc:
         _build_scene(load_yaml(candidate), self.rays, self.allow_large)
 
     def preview(self, request: dict, version: str | None, *, ray_budget: int | None = None,
-                draw_rays: bool = False) -> Preview:
-        """Trace unsaved edits. Only a drawing preview may trade field accuracy for speed."""
+                draw_rays: bool = False, include_ghosts: bool = True) -> Preview:
+        """Reuse a settled drawing for compatible measurements and ray inspection."""
         if request.get("op") not in ("save", "mounts"):
             raise SceneError("Only pending property edits can be previewed.")
+        # Preserve order, numeric types and the distinction between true and 1.
+        key = json.dumps((version, self.rays, self.device, request)) if ray_budget is None else None
         with self.lock:
             self._check_disk(self.path, version)
+            if self._drawing and self._drawing[0] == key and (not draw_rays or self._drawing[1] == include_ghosts):
+                return self._drawing[2]
             original = self.original
-        candidate, moved = _mount_draft(original, request)
+            base = self.traced.draft_base if self.traced else None
+        data = None
+        if base is not None and request["op"] == "save":
+            data = numeric_draft(base, _draft_entries(request), resolve_mounts=ray_budget is None)
         mount_updates = None
-        if ray_budget is None:
-            candidate, mount_updates = _resolve_auto_mounts(candidate, moved)
-        scene = _build_scene(load_yaml(candidate), self.rays, self.allow_large)
+        if data is None:
+            candidate, moved = _mount_draft(original, request)
+            if ray_budget is None:
+                candidate, mount_updates = _resolve_auto_mounts(candidate, moved)
+            data = load_yaml(candidate)
+        scene = _build_scene(data, self.rays, self.allow_large)
         if ray_budget is not None:
             if not draw_rays or type(ray_budget) is not int or ray_budget < 1:
                 raise SceneError("A drawing preview needs a positive integer ray budget.")
-            # Resample across each whole beam, preserving its chief ray. Explicit launch
-            # rows carry their own weights and directions and must stay together.
-            for src in scene.sources:
-                if src.given is None and ray_budget == 9:
-                    angles = np.arange(8) * (np.pi / 4)
-                    src.preview_pupil = np.vstack(([0, 0], np.column_stack((np.cos(angles), np.sin(angles)))))
-                    src.rays = 9
-                elif src.given is None:
-                    limit = max(ray_budget, WAVE_MIN_RAYS) if src.wave else ray_budget
-                    src.rays = min(src.rays, limit)
-        # Settled drawings match save, including ghosts. Analysis alone needs only direct hits.
+            _sample_drawing(scene, ray_budget)
+        # Only a settled drawing can request ghost paths.
         result = trace(scene, device=self.device, record_segments=draw_rays,
                        wave=False if ray_budget is not None else None,
-                       ghost_order=ghost_orders(scene) if draw_rays and ray_budget is None else 0)
+                       ghost_order=ghost_orders(scene) if include_ghosts and draw_rays and ray_budget is None else 0)
+        preview = Preview(scene, result, mount_updates)
         with self.lock:
             self._check_disk(self.path, version)
-        return Preview(scene, result, mount_updates)
+            if draw_rays and key is not None:
+                self._drawing = (key, include_ghosts, preview)
+        return preview
 
     def mount_scene(self, request: dict, version: str | None) -> Scene:
         """Read a saved or numerically edited bench for mount selection without tracing it."""
@@ -487,6 +534,7 @@ class _SceneDoc:
                     deletion = {"id": str(saved_mtime), "names": request["names"]} if op == "delete" else None
                 self.undo.append(SavedEdit(self.original, deletion))
             self.original = candidate
+            self._drawing = None
             self.solution = None
             self.traced, self.body = traced, traced.payload
             self.version = self.traced_version = str(saved_mtime)

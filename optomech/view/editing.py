@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import copy
 import math
 
 import yaml
@@ -27,17 +28,76 @@ def _mapping(node) -> dict:
     return {k.value: v for k, v in node.value if isinstance(k, yaml.ScalarNode)}
 
 
+def _has_aliases(text: str) -> bool:
+    return "*" in text and any(isinstance(token, yaml.AliasToken) for token in yaml.scan(text, Loader=yaml.SafeLoader))
+
+
 def _root(text: str):
     # An edit to an aliased literal may affect multiple scene entries.
-    if any(isinstance(token, yaml.AliasToken) for token in yaml.scan(text, Loader=yaml.SafeLoader)):
+    if _has_aliases(text):
         raise SceneError("Edit scenes with YAML aliases in your text editor.")
     return yaml.compose(text, Loader=yaml.SafeLoader)
 
 
-def patch_scene(text: str, request: dict) -> str:
+def can_patch_data(text: str) -> bool:
+    """Merged keys and explicit tags may lose their editing semantics when loaded."""
+    return "<<" not in text and "!" not in text and not _has_aliases(text)
+
+
+def _numeric(value) -> bool:
+    return type(value) in (int, float) and math.isfinite(value)
+
+
+def _check_wavelengths(value) -> None:
+    numbers = value if isinstance(value, list) else [value]
+    if not numbers or not all(_numeric(n) and n > 0 for n in numbers):
+        raise SceneError("Enter positive wavelengths in nm.")
+
+
+def _edit_fields(request: dict) -> tuple[str, str, dict]:
     group, name, changes = request.get("group"), request.get("name"), request.get("changes")
     if group not in ("elements", "sources") or not isinstance(name, str) or not isinstance(changes, dict) or not changes:
         raise SceneError("Select a source or element and change an existing property.")
+    return group, name, changes
+
+
+def numeric_draft(data: dict, changes: list[dict], *, resolve_mounts: bool) -> dict | None:
+    """Preview replacements of existing literals. Use the text editor for all other requests.
+
+    Keep the original type when numbers compare equal, just as patch_scene does. In particular,
+    an unchanged integer ray count must not turn into a float during a multi-property edit.
+    """
+    draft = copy.deepcopy(data)
+    for request in changes:
+        group, name, edits = _edit_fields(request)
+        entries = [entry for entry in draft[group] or [] if entry.get("name") == name]
+        if len(entries) != 1:
+            return None
+        entry = entries[0]
+        if resolve_mounts and group == "elements" and "mount_locks" in entry:
+            return None
+        for key, value in edits.items():
+            old = entry.get(key)
+            if group == "sources" and key == "wavelength_nm" and key in entry:
+                _check_wavelengths(value)
+                if old != value:
+                    entry[key] = copy.copy(value)
+            elif key in VECTORS and isinstance(old, list) and isinstance(value, list):
+                if len(old) != len(value) or len(value) != (2 if key == "size" else 3):
+                    return None
+                if not all(map(_numeric, old)) or not all(map(_numeric, value)):
+                    return None
+                entry[key] = [a if a == b else b for a, b in zip(old, value, strict=True)]
+            elif key in SCALARS and _numeric(old) and _numeric(value):
+                if old != value:
+                    entry[key] = value
+            else:
+                return None
+    return draft
+
+
+def patch_scene(text: str, request: dict) -> str:
+    group, name, changes = _edit_fields(request)
     entries = _mapping(_root(text)).get(group)
     if not isinstance(entries, yaml.SequenceNode):
         raise SceneError("No editable entries.")
@@ -48,9 +108,7 @@ def patch_scene(text: str, request: dict) -> str:
     for key, value in changes.items():
         node = matches[0].get(key)
         if group == "sources" and key == "wavelength_nm" and node is not None:
-            numbers = value if isinstance(value, list) else [value]
-            if not numbers or not all(type(n) in (int, float) and math.isfinite(n) and n > 0 for n in numbers):
-                raise SceneError("Enter positive wavelengths in nm.")
+            _check_wavelengths(value)
             if yaml.safe_load(text[node.start_mark.index:_value_end(node)]) != value:
                 edits.append((node.start_mark.index, _value_end(node), _literal(value).removesuffix("\n...")))
             continue
@@ -58,7 +116,7 @@ def patch_scene(text: str, request: dict) -> str:
                           and {"yaw_deg", "pitch_deg"}.intersection(matches[0]))
         implicit_budget = (group == "sources" and key == "rays"
                            and getattr(matches[0].get("type"), "value", None) in {"collimated", "point", "gaussian"})
-        if node is None and (implicit_angle or implicit_budget) and type(value) in (float, int) and math.isfinite(value):
+        if node is None and (implicit_angle or implicit_budget) and _numeric(value):
             target = next(n for n in entries.value if getattr(_mapping(n).get("name"), "value", None) == name)
             text = _put(text, target, key, value)
             return patch_scene(text, request)
@@ -70,7 +128,7 @@ def patch_scene(text: str, request: dict) -> str:
             raise SceneError(f"Cannot edit {key}.")
         for scalar, number in pairs:
             if (not isinstance(scalar, yaml.ScalarNode) or scalar.tag not in ("tag:yaml.org,2002:int",
-                    "tag:yaml.org,2002:float") or type(number) not in (int, float) or not math.isfinite(number)):
+                    "tag:yaml.org,2002:float") or not _numeric(number)):
                 raise SceneError(f"{key} requires finite numeric literals.")
             if yaml.safe_load(scalar.value) == number:
                 continue

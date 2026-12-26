@@ -189,6 +189,25 @@ def _clean(x):
     return str(x)
 
 
+def clean_drawing(drawing: dict) -> dict:
+    """JSON-safe preview, sharing native lists from ray_payload instead of copying every segment.
+
+    Info columns come from integer arrays via tolist(), branches are strings or None, and
+    fates contain only strings. Coordinates can still need the normal non-finite conversion.
+    """
+    out = {}
+    for key, value in drawing.items():
+        if key in ("seg_info", "ghost_info", "seg_branch", "seg_fates", "schematic_fates"):
+            out[key] = value
+        elif key in ("segments", "ghost_segments") and all(
+            type(v) is float and math.isfinite(v) for row in value for v in row
+        ):
+            out[key] = value
+        else:
+            out[str(key)] = _clean(value)
+    return out
+
+
 def _radius(c: float):
     return "inf" if c == 0 else round(1.0 / c, 5)
 
@@ -324,19 +343,22 @@ def _segment_fates(res: TraceResult, rows: np.ndarray) -> list[list[str]]:
     only on the common prefix (also for coincident paths). Clipping can happen anywhere along
     an otherwise arriving or escaping path, so carry it forward before walking back.
     """
-    nodes = [(int(res.seg_ray[i]), int(res.seg_bounce[i])) for i in rows]
+    # Convert the selected rows once. Tuple keys on Python scalars avoid indexing and
+    # unpacking NumPy rows separately for every parent and child in the two passes.
+    nodes = list(zip(res.seg_ray[rows].tolist(), res.seg_bounce[rows].tolist()))
+    starts, ends = res.seg_start[rows].tolist(), res.seg_end[rows].tolist()
+    statuses = res.seg_status[rows].tolist()
     clipped: set[tuple] = set()
     fates: list[set[str]] = [set() for _ in rows]
-    for j, i in enumerate(rows):
+    for j, clip in enumerate(res.seg_clipped[rows].tolist()):
         ray, bounce = nodes[j]
-        if res.seg_clipped[i] >= 0 or (clipped and (ray, bounce, *res.seg_start[i]) in clipped):
+        if clip >= 0 or (clipped and (ray, bounce, *starts[j]) in clipped):
             fates[j].add("clipped")
-            clipped.add((ray, bounce + 1, *res.seg_end[i]))
+            clipped.add((ray, bounce + 1, *ends[j]))
     children: dict[tuple, set[str]] = {}
     for j in reversed(range(len(rows))):
-        i = rows[j]
         ray, bounce = nodes[j]
-        status = res.seg_status[i]
+        status = statuses[j]
         if status == K.DETECTED:
             fates[j].add("arriving")
         elif status == K.ESCAPED:
@@ -344,8 +366,8 @@ def _segment_fates(res: TraceResult, rows: np.ndarray) -> list[list[str]]:
         elif status in STOPS:
             fates[j].add("stopped")
         else:
-            fates[j].update(children.get((ray, bounce + 1, *res.seg_end[i]), {"unfinished"}))
-        children.setdefault((ray, bounce, *res.seg_start[i]), set()).update(fates[j])
+            fates[j].update(children.get((ray, bounce + 1, *ends[j]), {"unfinished"}))
+        children.setdefault((ray, bounce, *starts[j]), set()).update(fates[j])
     return [sorted(f) for f in fates]
 
 
@@ -659,20 +681,20 @@ def _branches(res: TraceResult, rows: np.ndarray, scene: Scene | None = None) ->
     for i in splits:
         ray, bounce = int(res.seg_ray[i]), int(res.seg_bounce[i])
         first[ray] = min(first.get(ray, bounce), bounce)
-    keys: list[str | None] = []
-    for i in rows:
-        split = first.get(int(res.seg_ray[i]))
-        if split is None or res.seg_bounce[i] <= split:
-            keys.append(None)
-        else:
-            ends = np.asarray([res.seg_start[i], res.seg_end[i]], dtype="<f8")
-            ends[ends == 0] = 0  # signed zero must not distinguish coincident copies
-            keys.append(hashlib.blake2s(ends.tobytes(), digest_size=16).hexdigest())
+    keys: list[str | None] = [None] * rows.size
+    branches = [j for j, (ray, bounce) in enumerate(zip(res.seg_ray[rows].tolist(), res.seg_bounce[rows].tolist()))
+                if bounce > first.get(ray, bounce)]
+    selected = rows[branches]
+    ends = np.concatenate((res.seg_start[selected], res.seg_end[selected]), axis=1, dtype="<f8")
+    ends[ends == 0] = 0  # signed zero must not distinguish coincident copies
+    for j, line in zip(branches, ends, strict=True):
+        keys[j] = hashlib.blake2s(line.tobytes(), digest_size=16).hexdigest()
     return keys
 
 
-def ray_payload(scene: Scene, res: TraceResult, max_rays: int = 400, max_ghosts: int = 2000) -> dict:
-    """Ray layers for both diagrams and physical views, without building the bench or report."""
+def ray_payload(scene: Scene, res: TraceResult, max_rays: int = 400, max_ghosts: int = 2000,
+                *, schematic: bool = True) -> dict:
+    """Ray layers without building the bench or report. Physical-only previews leave diagram layers empty."""
     ids = np.unique(res.seg_ray)
     if ids.size > max_rays:
         ids = ids[:: math.ceil(ids.size / max_rays)]
@@ -713,7 +735,7 @@ def ray_payload(scene: Scene, res: TraceResult, max_rays: int = 400, max_ghosts:
 
     schematic_fates: list[list[str]] = []
     blocks: dict[int, dict] = {}
-    diagram = schematic_rays(scene, res, stops, schematic_fates, blocks)
+    diagram = schematic_rays(scene, res, stops, schematic_fates, blocks) if schematic else []
     if len(physical) != len(scene.sources):
         for row in diagram:
             row[7] = source_index[scene.sources[int(row[7])].name]
@@ -787,13 +809,15 @@ def mount_geometry(scene: Scene) -> dict:
 
 
 def build_payload(scene: Scene, res: TraceResult, max_rays: int = 400, max_spot: int = 3000,
-                  raw: dict | None = None, max_ghosts: int = 2000) -> dict:
+                  raw: dict | None = None, max_ghosts: int = 2000, *, drawing_only: bool = False) -> dict:
     """What the page draws and inspects. `raw` is the scene as written (its YAML mapping): each element and source
     then carries its own entry, as the inspector shows it. Of the drawn rays' ghost segments at most `max_ghosts` are
     sent (`_ghost_sample`); `ghosts_drawn` says how many were left out, and /api/ghosts gives one ray's in full."""
     mech = mechanics.build(scene)
     targets: dict[int, dict] = {}
-    report = summarize(scene, res, built=mech, diagnostic_targets=targets, interactive=True)
+    # Opening sketch only. Never publish it as the saved trace or offer its measurements.
+    report: dict = ({"pending": True, "diagnostics": [], "collisions": None} if drawing_only else
+                    summarize(scene, res, built=mech, diagnostic_targets=targets, interactive=True))
     raw = raw if isinstance(raw, dict) else {}
     entries = {e.get("name"): e for e in raw.get("elements") or [] if isinstance(e, dict)}
     source_entries = {e.get("name"): e for e in raw.get("sources") or [] if isinstance(e, dict)}

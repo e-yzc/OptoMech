@@ -2533,6 +2533,7 @@ function resetRayPreview() {
   rayStatus('saved','');
 }
 const rayPreview = liveRays({getJSON,stepQ,entries:draftEntries,
+  layers:() => ({schematic:view === 'schematic',ghosts:view !== 'schematic' && $('ghostRays').checked}),
   pending() {
     $('mountStatus').hidden = true;
     // Retain the last confirmed collisions until the next preview replaces them.
@@ -2569,6 +2570,7 @@ const rayPreview = liveRays({getJSON,stepQ,entries:draftEntries,
     }
     showMountStatus(result?.hardware, quality);
     rayToggles(data);
+    if (quality === 'full' && selected?.kind === 'ray') renderInspect();
     refreshHighlights();
   }
 });
@@ -2698,7 +2700,7 @@ async function renderRay(box, sel) {
   try {
     if (draft) {
       p = await getJSON('./api/preview?'+stepQ().slice(1), {method:'POST', headers:{'Content-Type':'application/json'},
-        body:JSON.stringify({entries:draftEntries(),ray_quality:'full',ray_id:sel.id})});
+        body:JSON.stringify({entries:draftEntries(),ray_quality:'full',ray_id:sel.id,ghosts:!draft.ghosts_deferred})});
       if (selected !== sel || draft !== draftRays) return;
       sel.ghosts = p.ghosts || [];
       refreshHighlights();
@@ -3332,6 +3334,11 @@ function rayToggles(data) {
   $('n-diffracted').textContent = launches.filter(r => r[2]).length;
   $('raySample').textContent = `${launches.length} of ${data.rays_launched ?? data.report?.rays_launched ?? launches.length} launches sampled. Counts overlap for splits and clips.`;
   const gd = data.ghosts_drawn;
+  if (data.ghosts_deferred) {
+    $('n-ghost').textContent = 'deferred';
+    $('n-ghost').title = 'Enable ghost rays in a physical view to trace reflections for this draft.';
+    return;
+  }
   $('n-ghost').textContent = !gd ? '0' : gd.left_out ? `${gd.segments} of ${gd.of} seg` : `${gd.segments} seg`;
   $('n-ghost').title = !gd ? '' : gd.left_out ? `The page was sent the ghost segments of ${gd.rays[0]} of the ${gd.rays[1]} drawn rays (at most ${gd.cap}); ${gd.left_out} left out. Select a ray to draw all of its own.` : '';
 }
@@ -3503,8 +3510,25 @@ async function poll(force = false) {
   try {
     const q = new URLSearchParams({ have: version ?? '' });
     if (want !== null) q.set('step', want);
-    const response = await fetch('./api/scene?' + q);
-    const data = await response.json();
+    if (!lastData && !version) q.set('opening','1');
+    let response = await fetch('./api/scene?' + q);
+    let data = await response.json();
+    if (data.opening && current()) {
+      // A sampled first frame has no saved version, inspector, or measurements.
+      // Always request the authoritative report, even if the file changes meanwhile.
+      q.delete('opening');
+      const stage = $('stage');
+      stage.inert = true;
+      try {
+        draw(data);
+        statusText('Preview · checking optics and hardware…');
+        response = await fetch('./api/scene?' + q);
+        data = await response.json();
+      } finally {
+        stage.inert = false;
+        if (!lastData) { resetContent(); fitted = false; }
+      }
+    }
     if (current() && response.ok) checkInterface(response.headers.get('X-OptoMech-UI'));
     if (response.ok) setIssues('Connection',[]);
     if ((!force && (drag || pointerDown)) || !current() || want !== (epStep !== null && !epFollow ? epStep : null) || data.unchanged) return;
