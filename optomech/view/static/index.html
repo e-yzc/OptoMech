@@ -736,7 +736,7 @@ import { diagramTriangles, schematicPaths, lensProfile } from './schematic.js';
 import { docks } from './docks.js';
 import { optimizerPanel } from './optimizer.js';
 import { analysisPanel, detectorPanel, lengthLabel } from './analysis.js';
-import { interfaceWatcher, liveMeasurements, liveRays, traceProgress } from './live.js';
+import { interfaceWatcher, liveMeasurements, liveRays, readReply, traceProgress } from './live.js';
 import { arrangement, previewPose, placementScene } from './arrange.js';
 import { profiles, planeAt } from './profile.js';
 import { movableLabels } from './labels.js';
@@ -858,7 +858,7 @@ async function getJSON(url, opts) {
   const task = traceTasks[url.split('?')[0].split('/').pop()];
   const finish = task && startTrace(task);
   try {
-    const r = await fetch(url, opts); const j = await r.json();
+    const r = await fetch(url, opts); const j = await readReply(r);
     if (j && j.stale) setTimeout(() => poll(true));
     if (j && j.error && r.status !== 200) throw Object.assign(new Error(j.error), { stale: !!j.stale });
     return j;
@@ -2488,7 +2488,7 @@ const loadOptimizer = optimizerPanel({$,h,num,setIssues,getJSON,locks,draftEntri
 const readouts = detectorPanel({$,h,num,select,drawSpot});
 const analysis = analysisPanel({$,h,num,setIssues,refresh:() => refreshLive(true),openProfile,select:inspectSelection});
 const refreshLive = liveMeasurements({getJSON,stepQ,entries:draftEntries,moving:() => !!drag,
-  panels:{profile,throughput:analysis}});
+  waiting:() => rayPreview.waiting(),panels:{profile,throughput:analysis}});
 function rayStatus(quality,text,count) {
   const badge = $('rayPreview');
   badge.hidden = !text;
@@ -2543,6 +2543,8 @@ const rayPreview = liveRays({getJSON,stepQ,entries:draftEntries,
   },
   receive(result,quality,error) {
     if (!lastData) return;
+    // Measurements now share the settled drawing instead of racing a second trace.
+    if (quality === 'full' || error) refreshLive();
     const priorStops = (draftRays || lastData).schematic_stops;
     draftRays = result && {...lastData,...result,quality};
     showCollisions(error ? [] :

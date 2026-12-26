@@ -12,6 +12,8 @@ import tempfile
 import threading
 import traceback
 from collections import deque
+from dataclasses import dataclass, field
+from functools import cached_property
 from pathlib import Path
 from typing import NamedTuple, Protocol
 
@@ -21,6 +23,7 @@ import yaml
 from ..engine.trace import TraceResult, ghost_orders, trace
 from ..parts import catalog
 from ..scene import WAVE_MIN_RAYS, Scene, SceneError, check_rays, scene_from_dict, set_rays
+from ..scene.derive import POSE_KEYS, Nominal, _same
 from ..scene.values import _axis
 from ..scene.yaml_input import load_yaml
 from . import notes
@@ -93,7 +96,14 @@ class Traced:
             self.payload["optimization"] = _clean(raw["optimize"])
         self.frames = notes.element_frames(scene)
         self.beams: dict[str, bytes] = {}
+        self.measurements: dict[str, tuple[tuple, dict]] = {}
         self._launches: _Launches | None = None
+
+    @cached_property
+    def draft_nominal(self) -> Nominal:
+        """Keep reusable geometry and packing private to this saved version, without viewer ray overrides."""
+        assert self.draft_base is not None
+        return Nominal(self.draft_base)
 
     @property
     def launches(self) -> _Launches:
@@ -117,8 +127,8 @@ class Traced:
                            match_ray=lambda launch, i: self.launches.match(launch, i))
 
 
-def _build_scene(data: dict, rays: int | None, allow_large: bool) -> Scene:
-    scene = scene_from_dict(data)
+def _build_scene(data: dict, rays: int | None, allow_large: bool, *, nominal: Nominal | None = None) -> Scene:
+    scene = scene_from_dict(data) if nominal is None else nominal.copy(data)
     if rays is not None:
         set_rays(scene, rays)
     check_rays(scene, allow_large)
@@ -131,23 +141,62 @@ def trace_document(data: dict, rays: int | None, device: str, allow_large: bool 
 
 
 def _trace_yaml(text: str, label: str, mapping_error: str, rays: int | None, device: str,
-                allow_large: bool = False) -> Traced:
+                allow_large: bool = False, *, drawing: _Drawing | None = None) -> Traced:
     try:
         data = load_yaml(text)
     except yaml.YAMLError as e:
         raise SceneError(f"{label} is not valid YAML: {e}") from None
     if not isinstance(data, dict):
         raise SceneError(mapping_error)
-    traced = trace_document(data, rays, device, allow_large)
+    # Validate the actual serialized candidate and rebuild all mechanics and reports.
+    # A sampled drawing or a draft without requested reflections cannot supply a save.
+    if (drawing is not None and drawing.rays == rays and drawing.device == device
+            and drawing.preview.res.ghost_order == ghost_orders(drawing.preview.scene)
+            and _same(data, drawing.data)):
+        scene = _build_scene(copy.deepcopy(data), rays, allow_large)
+        traced = Traced(scene, drawing.preview.res, data)
+    else:
+        traced = trace_document(data, rays, device, allow_large)
     if can_patch_data(text):
         traced.draft_base = data
     return traced
 
 
-class Preview(NamedTuple):
+@dataclass
+class Preview:
     scene: Scene
     res: TraceResult
     mount_updates: dict | None = None
+    measurements: dict[str, tuple[tuple, dict]] = field(default_factory=dict)
+
+
+class _Drawing(NamedTuple):
+    key: str
+    ghosts: bool
+    preview: Preview
+    data: dict
+    rays: int | None
+    device: str
+
+
+def _pose_draft(traced: Traced, changes: list[dict]) -> bool:
+    """Cages and solver bounds need validation at the new placement."""
+    scene = traced.scene
+    return (not scene.cages and scene.optimize is None and not any(s.bundle is not None for s in scene.sources)
+            and all(e.get("group") == "elements" and isinstance(e.get("changes"), dict)
+                    and e["changes"].keys() <= POSE_KEYS for e in changes))
+
+
+def _detach_draft(scene: Scene) -> None:
+    """Leave the packing cache behind after tracing. Only immutable optical values may be shared by previews."""
+    scene.nominal = None
+    scene.table = copy.deepcopy(scene.table)
+    scene.obstacles = copy.deepcopy(scene.obstacles)
+    for i, original in enumerate(scene.elements):
+        el = scene.elements[i] = copy.copy(original)
+        el.mount = copy.copy(el.mount)
+        el.surfaces = [copy.copy(surface) for surface in el.surfaces]
+        el.edge = copy.copy(el.edge)
 
 
 def _sample_drawing(scene: Scene, ray_budget: int) -> None:
@@ -276,7 +325,7 @@ class _SceneDoc:
         self.traced: Traced | None = None
         # One settled drawing per active document. Quick frames and measurement-only
         # traces lack information needed to inspect individual ray paths.
-        self._drawing: tuple[str, bool, Preview] | None = None
+        self._drawing: _Drawing | None = None
         self.traced_version: str | None = None  # the version `traced` was traced from
         self.notes_path = notes.sidecar_path(scene_path)
         self.original = ""
@@ -374,20 +423,26 @@ class _SceneDoc:
         key = json.dumps((version, self.rays, self.device, request)) if ray_budget is None else None
         with self.lock:
             self._check_disk(self.path, version)
-            if self._drawing and self._drawing[0] == key and (not draw_rays or self._drawing[1] == include_ghosts):
-                return self._drawing[2]
+            if self._drawing and self._drawing.key == key and (not draw_rays or self._drawing.ghosts == include_ghosts):
+                return self._drawing.preview
             original = self.original
-            base = self.traced.draft_base if self.traced else None
+            saved = self.traced
         data = None
-        if base is not None and request["op"] == "save":
-            data = numeric_draft(base, _draft_entries(request), resolve_mounts=ray_budget is None)
+        nominal = None
+        if saved is not None and saved.draft_base is not None and request["op"] == "save":
+            changes = _draft_entries(request)
+            if _pose_draft(saved, changes):
+                nominal = saved.draft_nominal
+            data = numeric_draft(nominal.data if nominal else saved.draft_base, changes,
+                                 resolve_mounts=ray_budget is None, share_unchanged=nominal is not None)
         mount_updates = None
         if data is None:
+            nominal = None
             candidate, moved = _mount_draft(original, request)
             if ray_budget is None:
                 candidate, mount_updates = _resolve_auto_mounts(candidate, moved)
             data = load_yaml(candidate)
-        scene = _build_scene(data, self.rays, self.allow_large)
+        scene = _build_scene(data, self.rays, self.allow_large, nominal=nominal)
         if ray_budget is not None:
             if not draw_rays or type(ray_budget) is not int or ray_budget < 1:
                 raise SceneError("A drawing preview needs a positive integer ray budget.")
@@ -396,11 +451,13 @@ class _SceneDoc:
         result = trace(scene, device=self.device, record_segments=draw_rays,
                        wave=False if ray_budget is not None else None,
                        ghost_order=ghost_orders(scene) if include_ghosts and draw_rays and ray_budget is None else 0)
+        if nominal is not None:
+            _detach_draft(scene)
         preview = Preview(scene, result, mount_updates)
         with self.lock:
             self._check_disk(self.path, version)
             if draw_rays and key is not None:
-                self._drawing = (key, include_ghosts, preview)
+                self._drawing = _Drawing(key, include_ghosts, preview, data, self.rays, self.device)
         return preview
 
     def mount_scene(self, request: dict, version: str | None) -> Scene:
@@ -516,7 +573,7 @@ class _SceneDoc:
             else:
                 raise SceneError("No such edit available.")
             traced = _trace_yaml(candidate, str(path), "Expected a scene mapping.", self.rays, self.device,
-                                 self.allow_large)
+                                 self.allow_large, drawing=self._drawing if op in ("save", "mounts") else None)
             with tempfile.NamedTemporaryFile(dir=path.parent, delete_on_close=False) as tmp:
                 tmp.write(candidate.encode())
                 tmp.close()

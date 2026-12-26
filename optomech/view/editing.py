@@ -61,19 +61,26 @@ def _edit_fields(request: dict) -> tuple[str, str, dict]:
     return group, name, changes
 
 
-def numeric_draft(data: dict, changes: list[dict], *, resolve_mounts: bool) -> dict | None:
+def numeric_draft(data: dict, changes: list[dict], *, resolve_mounts: bool,
+                  share_unchanged: bool = False) -> dict | None:
     """Preview replacements of existing literals. Use the text editor for all other requests.
 
     Keep the original type when numbers compare equal, just as patch_scene does. In particular,
     an unchanged integer ray count must not turn into a float during a multi-property edit.
+    A prepared scene can read unchanged entries directly, including large explicit launch lists.
     """
-    draft = copy.deepcopy(data)
+    draft = data.copy() if share_unchanged else copy.deepcopy(data)
     for request in changes:
         group, name, edits = _edit_fields(request)
-        entries = [entry for entry in draft[group] or [] if entry.get("name") == name]
+        entries = [i for i, entry in enumerate(draft[group] or []) if entry.get("name") == name]
         if len(entries) != 1:
             return None
-        entry = entries[0]
+        i = entries[0]
+        if share_unchanged:
+            if draft[group] is data[group]:
+                draft[group] = list(data[group])
+            draft[group][i] = draft[group][i].copy()
+        entry = draft[group][i]
         if resolve_mounts and group == "elements" and "mount_locks" in entry:
             return None
         for key, value in edits.items():

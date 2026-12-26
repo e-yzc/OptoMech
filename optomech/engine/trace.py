@@ -379,7 +379,7 @@ def as_unpolarized(scene: Scene, meets: dict[str, list[str]]) -> Scene:
 _FOCUS_EPS = 1e-9
 
 
-def _foci(pos, direc, t, ray_id, path, ent, ent_geo, ent_role, curv, eps) -> np.ndarray:
+def _foci(pos, direc, t, ray_id, path, ent, ent_geo, ent_role, curv, eps, gorder) -> np.ndarray:
     """How many line foci each ray of a traced field crosses on its segment from pos along direc to the next object
     (at distance t), (n,) int (0 for rays of the neighbour traces, of no wave source, or whose four neighbours are
     not on the same path).
@@ -394,10 +394,23 @@ def _foci(pos, direc, t, ray_id, path, ent, ent_geo, ent_role, curv, eps) -> np.
     branch of each beamlet's sqrt det from it (_focus_signs)."""
     n = pos.shape[0]
     out = np.zeros(n, dtype=np.int64)
+    if COMPILED_BOOKKEEPING:
+        from . import kernels as K
+
+        main, nbr, found = K.focus_neighbours(t, ray_id, path, ent, ent_geo, ent_role, gorder)
+    else:
+        main, nbr, found = _focus_neighbours(t, ray_id, path, ent, ent_geo, ent_role)
+    if main.size:
+        crossed = np.zeros(main.size, dtype=np.int64)
+        wavemod.count_foci(pos, direc, t, main, nbr, found, curv, float(eps[0]), float(eps[1]), _FOCUS_EPS, crossed)
+        out[main] = crossed
+    return out
+
+
+def _focus_neighbours(t, ray_id, path, ent, ent_geo, ent_role):
+    """Reference stable search for kernels.focus_neighbours, including the unused ghost rows."""
     role = ent_role[ent]
     main = np.nonzero((role == 0) & np.isfinite(t))[0]
-    if main.size == 0:
-        return out
     key = ray_id * wavemod.PATH_MODULUS + path
     g_of = ent_geo[ent]
     mk, mg = key[main], g_of[main]
@@ -406,7 +419,8 @@ def _foci(pos, direc, t, ray_id, path, ent, ent_geo, ent_role, curv, eps) -> np.
     for r in (1, 2, 3, 4):
         theirs = np.nonzero(role == r)[0]
         if theirs.size == 0:
-            return out
+            found[:] = False
+            break
         tg = g_of[theirs]
         for g in np.unique(mg).tolist():  # by scene: ray ids and path keys are a scene's own
             m = np.nonzero(mg == g)[0]
@@ -419,10 +433,7 @@ def _foci(pos, direc, t, ray_id, path, ent, ent_geo, ent_role, curv, eps) -> np.
             j = np.minimum(np.searchsorted(sk, mk[m]), sk.size - 1)
             found[m] &= sk[j] == mk[m]
             nbr[m, r - 1] = th[order[j]]
-    crossed = np.zeros(main.size, dtype=np.int64)
-    wavemod.count_foci(pos, direc, t, main, nbr, found, curv, float(eps[0]), float(eps[1]), _FOCUS_EPS, crossed)
-    out[main] = crossed
-    return out
+    return main, nbr, found
 
 
 def _jones(source):
@@ -988,25 +999,34 @@ def _trace_batch(scenes: list[Scene], max_bounces: int, max_rays: int, escape_le
         plane_tallies = np.zeros((E, max_sources, len(power_planes), max(orders)+1, 2), dtype=np.float64)
     neighboured = AGREE_CHILDREN and bool((ent_role > 0).any())
     decided: dict[int, tuple[np.ndarray, np.ndarray]] = {}
+    pending: dict[int, list[tuple[np.ndarray, np.ndarray]]] = {}
+    all_made = True
 
     def agree(made, kids, child_path):
         """made (per child: kids its parent rows, child_path its path keys) with each neighbour trace's child made as
         its ray's own was, where that ray made or dropped a child of the same path; a child its ray never met keeps its
         own decision."""
+        nonlocal all_made
         e = ent[kids]
         key = ray_id[kids] * wavemod.PATH_MODULUS + child_path
         own, nb = ent_role[e] == 0, ent_role[e] > 0
         for g in np.unique(ent_geo[e[own]]).tolist():
             mine = own & (ent_geo[e] == g)
-            k0, m0 = key[mine], made[mine]
-            if g in decided:
-                k0, m0 = np.concatenate([decided[g][0], k0]), np.concatenate([decided[g][1], m0])
-            order = np.argsort(k0, kind="stable")
-            decided[g] = (k0[order], m0[order])
-        if not nb.any():
+            pending.setdefault(g, []).append((key[mine], made[mine]))
+        # No child can disagree while every decision is positive. Retain unsorted
+        # batches for later, including bounces where only ghosts had children.
+        all_made = all_made and bool(made.all())
+        if all_made or not nb.any():
             return made
         made = made.copy()
         for g in np.unique(ent_geo[e[nb]]).tolist():
+            if g in pending:
+                batches = pending.pop(g)
+                if g in decided:
+                    batches.insert(0, decided[g])
+                k0, m0 = (np.concatenate(col) for col in zip(*batches, strict=True))
+                order = np.argsort(k0, kind="stable")
+                decided[g] = (k0[order], m0[order])
             if g not in decided:
                 continue
             theirs = np.nonzero(nb & (ent_geo[e] == g))[0]
@@ -1182,7 +1202,7 @@ def _trace_batch(scenes: list[Scene], max_bounces: int, max_rays: int, escape_le
                          best_k, best_t, escape_length, plane_tallies)
         if counting:  # the line foci each ray of a traced field crosses on its way to what it meets
             n_foci = n_foci + _foci(pos, direc, best_t, ray_id, path, ent, ent_geo, ent_role, curv,
-                                    wavemod.DIFFERENTIAL)
+                                    wavemod.DIFFERENTIAL, gorder)
         # Counts, powers and chief stops are of the light itself: ghost rays (prim False) leave them alone.
         prim = gorder == 0 if ghosting and bool((gorder > 0).any()) else None
         # Of the light itself (a ghost's segments keep no clipping): each row's first surface passed just outside of
@@ -1313,7 +1333,7 @@ def _trace_batch(scenes: list[Scene], max_bounces: int, max_rays: int, escape_le
                 cols = K.segments(ent, ray_id, wl, gorder, pos, direc, best_t, best_k, new_pos, status, opl, n_med,
                                   power, first_clip, clipping, S, efield.view(np.float64) if polarized else no_field,
                                   polarized, recorded, record_segments == "chief", chief_keys, float(escape_length),
-                                  bounce)
+                                  bounce, record_segments == "report")
                 if record_segments == "report" and cols[0].size:
                     want = reported(cols[0], cols[3], cols[4], cols[8])
                     cols = tuple(c[want] for c in cols[:14]) + ((cols[14][want] if polarized else cols[14]),)
@@ -1554,23 +1574,29 @@ def _trace_batch(scenes: list[Scene], max_bounces: int, max_rays: int, escape_le
             link_columns.clear()
         ghostly = seg_cols[8] > 0
         if ghostly.any():  # ghost rays' segments are kept apart, in the same order
-            gcols = []
-            for ci in range(len(seg_cols)):
-                gcols.append(seg_cols[ci][ghostly])
-                seg_cols[ci] = seg_cols[ci][~ghostly]
+            # Gather only published ghost columns. A full drawing can carry a million
+            # ghosts but never uses their OPL, field or clipping history.
+            selected = list(range(9))
+            if record_power:
+                selected.append(12)
+            if record_paths:
+                selected.extend((9, 11, 13, *range(len(seg_cols) - 4, len(seg_cols))))
+                if not record_power:
+                    selected.append(12)
+            ghosts, primary = np.flatnonzero(ghostly), np.flatnonzero(~ghostly)
+            gathered = {}
+            for ci, column in enumerate(seg_cols):
+                if ci in selected:
+                    gathered[ci] = column.take(ghosts, axis=0)
+                seg_cols[ci] = column.take(primary, axis=0)
+            gcols = [gathered[ci] for ci in selected]
+            del ghosts, primary, gathered, column
             order, ordered = grouped(gcols[0])
             bounds = np.searchsorted(ordered, np.arange(E + 1))
             for e in range(E):
                 sel = pick(order, bounds[e], bounds[e + 1])
                 if bounds[e + 1] > bounds[e]:
-                    ghost_segment = [c[sel] for c in gcols[1:9]]
-                    if record_power:
-                        ghost_segment.append(gcols[12][sel])
-                    if record_paths:
-                        ghost_segment.extend(c[sel] for c in (gcols[9], gcols[11], gcols[13], *gcols[-4:]))
-                        if not record_power:
-                            ghost_segment.append(gcols[12][sel])
-                    ghost_seg_by[e] = ghost_segment
+                    ghost_seg_by[e] = [c[sel] for c in gcols[1:]]
         order, ordered = grouped(seg_cols[0])
         bounds = np.searchsorted(ordered, np.arange(E + 1))
         for e in range(E):

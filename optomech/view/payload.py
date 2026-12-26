@@ -13,7 +13,8 @@ import hashlib
 import math
 import re
 from dataclasses import asdict
-from typing import Any
+from functools import cache
+from typing import Any, NamedTuple
 
 import numpy as np
 
@@ -394,7 +395,7 @@ def _block_label(res: TraceResult, segment: int) -> dict:
     return {key: blocker.get(key) for key in ("element", "role", "part")}
 
 
-def _blocked_margins(res: TraceResult, chief: int, path: np.ndarray, rows: list[list[float]],
+def _blocked_margins(res: TraceResult, chief: int, end: int, path: np.ndarray, rows: list[list[float]],
                      first: int, fates: list[list[str]] | None, blocks: dict[int, dict] | None) -> None:
     """Use traced launches nearest the schematic margins when hardware stops the chief or an edge.
 
@@ -404,10 +405,7 @@ def _blocked_margins(res: TraceResult, chief: int, path: np.ndarray, rows: list[
     """
     if len(rows) - first != 3 * len(path) or not np.array_equal(res.seg_bounce[path], np.arange(len(path))):
         return
-    end = min((r for r in res.chief_ray_ids.values() if r > chief), default=np.iinfo(np.int64).max)
     within = (res.seg_ray >= chief) & (res.seg_ray < end)
-    if not np.any(within & (res.seg_status == K.BLOCKED)):
-        return
     chief_blocked = res.seg_status[path[-1]] == K.BLOCKED
     launch = np.flatnonzero(within & (res.seg_bounce == 0))
     # Compare transverse launch position for parallel beams, direction for point sources.
@@ -434,12 +432,13 @@ def _blocked_margins(res: TraceResult, chief: int, path: np.ndarray, rows: list[
         if not len(candidates):
             continue
         target = rows[first + offset]
-        distance = np.linalg.norm(starts[candidates] - target[:3], axis=1)
         if point_launch:
             direction = ends[candidates] - starts[candidates]
             direction /= np.maximum(np.linalg.norm(direction, axis=1, keepdims=True), 1e-12)
             aim = np.subtract(target[3:6], origin)
             distance = np.linalg.norm(direction - aim / max(np.linalg.norm(aim), 1e-12), axis=1)
+        else:
+            distance = np.linalg.norm(starts[candidates] - target[:3], axis=1)
         ray = res.seg_ray[launch[candidates[distance.argmin()]]]
         ids = np.flatnonzero(res.seg_ray == ray)
         ids = ids[np.argsort(res.seg_bounce[ids])]
@@ -481,6 +480,38 @@ def _blocked_margins(res: TraceResult, chief: int, path: np.ndarray, rows: list[
                     fates.append(outcomes[offset][bounce])
 
 
+class _ChiefStep(NamedTuple):
+    row: int
+    start: np.ndarray
+    end: np.ndarray
+    surface: int
+    outcome: list[str]
+    length: float
+    direction: np.ndarray
+    across: np.ndarray
+    normal: np.ndarray
+
+
+def _chief_steps(res: TraceResult, path: np.ndarray, surfaces) -> dict[int, list[_ChiefStep]]:
+    """Prepare each chief segment once for both aperture sizing and drawing."""
+    steps = res.seg_end[path] - res.seg_start[path]
+    lengths = np.sqrt(np.vecdot(steps, steps))
+    directions = steps / np.where(lengths > 0, lengths, 1)[:, None]
+    directions[lengths == 0] = (1, 0, 0)
+    across = np.cross((0., 0., 1.), directions)
+    widths = np.sqrt(np.vecdot(across, across))
+    across /= np.where(widths > 1e-9, widths, 1)[:, None]
+    across[widths <= 1e-9] = (1, 0, 0)
+    by_bounce: dict[int, list[_ChiefStep]] = {}
+    for j, (k, outcome) in enumerate(zip(path, _segment_fates(res, path), strict=True)):
+        surf = int(res.seg_surface[k])
+        normal = np.asarray(surfaces[surf].frame[2], dtype=np.float64) if surf >= 0 else directions[j]
+        step = _ChiefStep(int(k), res.seg_start[k], res.seg_end[k], surf, outcome, float(lengths[j]),
+                          directions[j], across[j], normal)
+        by_bounce.setdefault(int(res.seg_bounce[k]), []).append(step)
+    return by_bounce
+
+
 def schematic_rays(scene: Scene, res: TraceResult, stops: dict[str, str] | None = None,
                    fates: list[list[str]] | None = None,
                    blocks: dict[int, dict] | None = None) -> list[list[float]]:
@@ -499,12 +530,15 @@ def schematic_rays(scene: Scene, res: TraceResult, stops: dict[str, str] | None 
     plates and apertures off the chief are taken as flat or absent: the rays are for looking at, not for measuring."""
     surfaces = scene.traced_surfaces
     rows: list[list[float]] = []
-    zhat = np.array([0.0, 0.0, 1.0])
-
-    def across(d):
-        a = np.cross(zhat, d)
-        n = np.linalg.norm(a)
-        return a / n if n > 1e-9 else np.array([1.0, 0.0, 0.0])
+    index = cache(_index)
+    # Only sources with a hardware stop need to search their beam for traced margins.
+    blocked: dict[int, int] = {}
+    if res.blockers:
+        chiefs = sorted(res.chief_ray_ids.values())
+        stopped = res.seg_ray[res.seg_status == K.BLOCKED]
+        for i in np.unique(np.searchsorted(chiefs, stopped, side="right")):
+            if i:
+                blocked[chiefs[i - 1]] = chiefs[i] if i < len(chiefs) else np.iinfo(np.int64).max
 
     for si, src in enumerate(scene.sources):
         chief = res.chief_ray_ids.get(src.name)
@@ -513,30 +547,24 @@ def schematic_rays(scene: Scene, res: TraceResult, stops: dict[str, str] | None 
         m = np.nonzero(res.seg_ray == chief)[0]
         key = np.concatenate([res.seg_bounce[m, None], res.seg_start[m], res.seg_end[m]], 1)
         m = m[np.sort(np.unique(np.round(key, 9), axis=0, return_index=True)[1])]  # an s and p pair drawn once
-        segs = [(int(res.seg_bounce[k]), res.seg_start[k], res.seg_end[k], int(res.seg_surface[k]), outcome, k)
-                for k, outcome in zip(m, _segment_fates(res, m), strict=True)]
+        by_bounce = _chief_steps(res, m, surfaces)
+        children = {step.row: [child for child in by_bounce.get(bounce + 1, [])
+                                 if np.linalg.norm(child.start - step.end) < 1e-6]
+                    for bounce, steps in by_bounce.items() for step in steps}
         wl = src.wavelength_nm
-
-        def children(seg):
-            b, _, end, _, _, _ = seg
-            return [t for t in segs if t[0] == b + 1 and np.linalg.norm(t[1] - end) < 1e-6]
 
         def walk(h0, u0, emit):
             """Carry the marginal ray (h0, u0) along every branch, with the points where its two copies (+ and -)
-            start; emit(segment, its starts, h, u, way, side) gives where they end, which the next segment starts
+            start; emit(segment, its starts, h, u) gives where they end, which the next segment starts
             from. Returns the largest ratio of |h| to an aperture it met."""
             worst, stop = 0.0, None
-            stack = [(t, h0, u0, None) for t in segs if t[0] == 0]
+            stack = [(t, h0, u0, None) for t in by_bounce.get(0, [])]
             seen = 0
             while stack and seen < 10000:
                 seen += 1
                 seg, h, u, starts = stack.pop()
-                _, start, end, surf, _, _ = seg
-                step = end - start
-                L = float(np.linalg.norm(step))
-                d = step / L if L > 0 else np.array([1.0, 0.0, 0.0])
-                a = across(d)
-                ends = emit(seg, starts, h, u, d, a)
+                surf, L, d, a, normal = seg.surface, seg.length, seg.direction, seg.across, seg.normal
+                ends = emit(seg, starts, h, u)
                 h_end = h + u * L
                 if surf < 0:
                     continue
@@ -546,16 +574,12 @@ def schematic_rays(scene: Scene, res: TraceResult, stops: dict[str, str] | None 
                         worst, stop = abs(h_end) / S.aperture_radius, S.element
                 if S.kind in ("detector", "absorber"):
                     continue
-                normal = np.asarray(S.frame[2], dtype=np.float64)
-                for child in children(seg):
-                    d2 = child[2] - child[1]
-                    n2 = float(np.linalg.norm(d2))
-                    d2 = d2 / n2 if n2 > 0 else d
-                    a2 = across(d2)
+                for child in children[seg.row]:
+                    d2, a2 = (child.direction, child.across) if child.length > 0 else (d, a)
                     # Ghost rays are stored separately. A strongly bent refracted chief ray is still the
                     # beam. Only total internal reflection reverses its side of a refracting face.
                     tir = S.kind == "refract" and float(d @ normal) * float(d2 @ normal) < 0
-                    if tir or (float(d2 @ d) < 0.999 and S.kind in ("mirror", "split", "pbs", "phase_mirror")):
+                    if tir or (S.kind in ("mirror", "split", "pbs", "phase_mirror") and float(d2 @ d) < 0.999):
                         v = d + u * a  # the marginal ray's way and its side, reflected about the surface normal
                         v = v - 2 * (v @ normal) * normal
                         side = a - 2 * (a @ normal) * normal
@@ -573,8 +597,8 @@ def schematic_rays(scene: Scene, res: TraceResult, stops: dict[str, str] | None 
                         sign = float(a @ a2)
                         if S.kind == "refract":
                             forward = float(d @ normal) >= 0
-                            n1 = _index(S.material_before if forward else S.material_after, wl)
-                            n2i = _index(S.material_after if forward else S.material_before, wl)
+                            n1 = index(S.material_before if forward else S.material_after, wl)
+                            n2i = index(S.material_after if forward else S.material_before, wl)
                             c = S.curvature if forward else -S.curvature
                             u2 = (n1 * u - h_end * (n2i - n1) * c) / n2i
                             if not c and abs(d @ normal) > 1e-9 and abs(d2 @ normal) > 1e-9:
@@ -596,16 +620,14 @@ def schematic_rays(scene: Scene, res: TraceResult, stops: dict[str, str] | None 
             if stops is not None and stop is not None:
                 stops[src.name] = stop
 
-        def emit(seg, starts, h, u, d, a):
-            _, start, end, surf, outcome, k = seg
+        def emit(seg, starts, h, u):
+            k, start, end, _, outcome, L, d, a, normal = seg
             if blocks is not None and res.seg_status[k] == K.BLOCKED:
                 # Index the actual chief endpoint even if the physical view subsamples this launch away.
                 blocks[len(rows)] = _block_label(res, k)
             if fates is not None:
                 fates.extend([outcome] * 3)  # chief ray and its two schematic margins
-            L = float(np.linalg.norm(end - start))
             rows.append([*start.tolist(), *end.tolist(), wl, si, 0])
-            normal = np.asarray(surfaces[surf].frame[2], dtype=np.float64) if surf >= 0 else d
             ends = []
             for k, sgn in enumerate((1, -1)):
                 p0 = starts[k] if starts and starts[k] is not None else start + sgn * h * a
@@ -613,7 +635,9 @@ def schematic_rays(scene: Scene, res: TraceResult, stops: dict[str, str] | None 
                 hit = float(way @ normal)
                 # where it crosses the plane of the surface it ends on (a tilted mirror: not beside the chief's end)
                 p1 = p0 + way * float((end - p0) @ normal) / hit if abs(hit) > 1e-6 else end + sgn * (h + u * L) * a
-                if not np.all(np.isfinite(p1)) or np.linalg.norm(p1 - end) > 10 * (abs(h) + abs(u) * L) + 1:
+                delta = p1 - end
+                distance = math.sqrt(delta @ delta)
+                if not math.isfinite(distance) or distance > 10 * (abs(h) + abs(u) * L) + 1:
                     p1 = end + sgn * (h + u * L) * a
                 rows.append([*p0.tolist(), *p1.tolist(), wl, si, 1])
                 ends.append(p1)
@@ -621,8 +645,8 @@ def schematic_rays(scene: Scene, res: TraceResult, stops: dict[str, str] | None 
 
         first = len(rows)
         walk(h0, u0, emit)
-        if m.size and res.blockers:
-            _blocked_margins(res, chief, m, rows, first, fates, blocks)
+        if m.size and chief in blocked:
+            _blocked_margins(res, chief, blocked[chief], m, rows, first, fates, blocks)
     return [[round(v, 4) for v in r[:6]] + [r[6], int(r[7]), int(r[8])] for r in rows]
 
 
@@ -641,10 +665,23 @@ def _ghost_sample(ray: np.ndarray, cap: int) -> np.ndarray:
     return np.nonzero(np.isin(ray, rays[::k]))[0]
 
 
-def _ghost_rows(ghosts: dict, selection: np.ndarray) -> list[list[float]]:
-    rows = np.column_stack((ghosts["start"][selection], ghosts["end"][selection],
+def _ghost_rows(ghosts: dict, selection: np.ndarray) -> np.ndarray:
+    return np.column_stack((ghosts["start"][selection], ghosts["end"][selection],
                             ghosts["order"][selection].astype(np.float64)))
-    return [[round(v, 4) for v in row] for row in rows.tolist()]
+
+
+def _display_rows(rows: np.ndarray, packed: bool) -> np.ndarray | list[list[float]]:
+    if not packed or not np.isfinite(rows).all():
+        return [[round(v, 4) for v in row] for row in rows.tolist()]
+    # Same display precision as the JSON version. At a half step the scaled
+    # binary float may have lost the deciding bit, so use Python's decimal rounding.
+    scaled = rows * 10000
+    rounded = np.rint(scaled)
+    ties = (np.abs(scaled - rounded) == 0.5) | (np.abs(scaled) >= 2**52)
+    rounded /= 10000
+    if ties.any():
+        rounded[ties] = [round(v, 4) for v in rows[ties].tolist()]
+    return rounded.astype("<f8", copy=False)
 
 
 def ghost_path(res: TraceResult, ray_id: int) -> dict:
@@ -654,7 +691,7 @@ def ghost_path(res: TraceResult, ray_id: int) -> dict:
     if not g:
         return {"ray": int(ray_id), "segments": [], "surfaces": []}
     m = np.nonzero(g["ray"] == ray_id)[0]
-    return {"ray": int(ray_id), "segments": _ghost_rows(g, m), "surfaces": g["surface"][m].tolist()}
+    return {"ray": int(ray_id), "segments": _display_rows(_ghost_rows(g, m), False), "surfaces": g["surface"][m].tolist()}
 
 
 def _has_body(part_number: str | None) -> bool:
@@ -693,7 +730,7 @@ def _branches(res: TraceResult, rows: np.ndarray, scene: Scene | None = None) ->
 
 
 def ray_payload(scene: Scene, res: TraceResult, max_rays: int = 400, max_ghosts: int = 2000,
-                *, schematic: bool = True) -> dict:
+                *, schematic: bool = True, packed: bool = False) -> dict:
     """Ray layers without building the bench or report. Physical-only previews leave diagram layers empty."""
     ids = np.unique(res.seg_ray)
     if ids.size > max_rays:
@@ -713,7 +750,7 @@ def ray_payload(scene: Scene, res: TraceResult, max_rays: int = 400, max_ghosts:
     source_index: dict[str | None, int] = {s.name: index[s.spectral_parent or s.name] for s in scene.sources}
     rays = {r: [source_index.get(src, 0), status, diffracted]
             for r, (src, status, diffracted) in ray_status(scene, res, ids).items()}
-    ghosts: list[list[float]] = []
+    ghosts: np.ndarray | list[list[float]] = np.empty((0, 7)) if packed else []
     ghost_info: list[list[int]] = []
     ghosts_drawn = None
     if res.ghost_segments:  # ghost rays of the same rays, drawn apart, up to max_ghosts segments
@@ -721,7 +758,7 @@ def ray_payload(scene: Scene, res: TraceResult, max_rays: int = 400, max_ghosts:
         gm = np.nonzero(np.isin(g["ray"], ids))[0]
         keep = _ghost_sample(g["ray"][gm], max_ghosts)
         sel = gm[keep]
-        ghosts = _ghost_rows(g, sel)
+        ghosts = _display_rows(_ghost_rows(g, sel), packed)
         ghost_info = np.stack([g["ray"][sel], g["surface"][sel]], 1).astype(np.int64).tolist()
         orders = sorted(set(g["order"][gm].tolist()))
         ghosts_drawn = {
@@ -740,7 +777,7 @@ def ray_payload(scene: Scene, res: TraceResult, max_rays: int = 400, max_ghosts:
         for row in diagram:
             row[7] = source_index[scene.sources[int(row[7])].name]
     return {
-        "segments": [[round(v, 4) for v in row] for row in segments.tolist()],
+        "segments": _display_rows(segments, packed),
         "seg_info": seg_info,  # per segment: ray id, surface index (-1 escaped, -2 stopped by hardware), bounce
         "seg_branch": _branches(res, m, scene),  # per segment: directed line after a split, else null
         "seg_fates": _segment_fates(res, m),

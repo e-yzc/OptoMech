@@ -2075,6 +2075,44 @@ def turn(n_refl, v, d_in, d_out, status, best_k, geo, tir, SI, out_refl, out):
 
 
 @nb.njit(cache=True)
+def focus_neighbours(t, ray_id, path, ent, ent_geo, ent_role, gorder):
+    """Match the four offsets to the direct rays at this bounce. Ghosts never carry beamlets.
+
+    As in a stable sort followed by a left search, use the first neighbour of each role
+    for every occurrence of the same (scene, launch, path). Different scenes in a batch
+    can use the same launch and path numbers.
+    """
+    main = np.empty(t.size, dtype=np.int64)
+    count = 0
+    slots = {}
+    for i in range(t.size):
+        if gorder[i] == 0 and ent_role[ent[i]] == 0 and math.isfinite(t[i]):
+            main[count] = i
+            slots[ent_geo[ent[i]], ray_id[i], path[i]] = count
+            count += 1
+    nbr = np.full((count, 4), -1, dtype=np.int64)
+    for i in range(t.size):
+        role = ent_role[ent[i]]
+        if role:
+            key = (ent_geo[ent[i]], ray_id[i], path[i])
+            if key not in slots:
+                continue
+            j = slots[key]
+            if nbr[j, role - 1] < 0:
+                nbr[j, role - 1] = i
+    found = np.empty(count, dtype=np.bool_)
+    for j in range(count):
+        i = main[j]
+        slot = slots[ent_geo[ent[i]], ray_id[i], path[i]] if len(slots) < count else j
+        found[j] = True
+        for k in range(4):
+            nbr[j, k] = nbr[slot, k]
+            if nbr[j, k] < 0:
+                found[j] = False
+    return main[:count], nbr, found
+
+
+@nb.njit(cache=True)
 def _add(total, part):
     for a in range(total.shape[0]):
         for b in range(total.shape[1]):
@@ -2180,7 +2218,7 @@ def tally(ent, best_k, power, status, gorder, ghosts, ent_role, wrong, tir,
 
 @nb.njit(cache=True)
 def segments(ent, ray_id, wl, gorder, pos, dirs, best_t, best_k, new_pos, status, opl, n_med, power, first_clip, clipping,
-             S, efield, pol, recorded, chief, chief_keys, escape_length, bounce):
+             S, efield, pol, recorded, chief, chief_keys, escape_length, bounce, report):
     """The segments of a bounce, as trace's record gives them: of the rays stopped by a body, then those that
     escaped, then those that met a surface, each in row order, of the entries `recorded` (with `chief`, only rays whose
     entry * 2^32 + ray id is in the sorted chief_keys). Columns: entry, start, end, ray id, surface (-2 a body, -1
@@ -2192,7 +2230,7 @@ def segments(ent, ray_id, wl, gorder, pos, dirs, best_t, best_k, new_pos, status
     counts = np.zeros(3, dtype=np.int64)
     for i in range(n):
         group[i] = -1
-        if not recorded[ent[i]]:
+        if not recorded[ent[i]] or (report and gorder[i] != 0):
             continue
         if chief:
             key = ent[i] * (1 << 32) + ray_id[i]

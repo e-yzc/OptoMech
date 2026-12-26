@@ -63,12 +63,20 @@ def throughput(scene: Scene, result: TraceResult, source: str | None = None, ref
                     message = "Light crosses in both directions. Select forward or backward crossings."
                 row.update(power=None, message=message)
 
-    base = next((r["power"] for r in rows if r["name"] == reference), launched)
+    return relative_to({"model": model, "source": source, "direction": direction,
+                        "launched_power": launched, "rows": rows}, reference)
+
+
+def relative_to(reading: dict, reference: str | None) -> dict:
+    """Change the reference without recomputing interference or modifying cached powers."""
+    rows = [dict(row) for row in reading["rows"]]
+    if reference is not None and not any(row["name"] == reference for row in rows):
+        raise SceneError(f"'{reference}' is not a detector or monitor in this scene.")
+    base = next((r["power"] for r in rows if r["name"] == reference), reading["launched_power"])
     for row in rows:
         power = row["power"]
         ratio = power / base if base and power is not None else None
         if ratio is not None and not math.isfinite(ratio):
             raise SceneError("Power ratio overflowed. Choose a stronger reference.")
         row.update(throughput=ratio, loss_db=-10 * math.log10(ratio) if ratio else None)
-    return {"model": model, "source": source, "reference": reference, "direction": direction,
-            "launched_power": launched, "reference_power": base, "rows": rows}
+    return {**reading, "reference": reference, "reference_power": base, "rows": rows}

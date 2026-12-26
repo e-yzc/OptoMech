@@ -14,7 +14,8 @@ from time import perf_counter
 import numpy as np
 
 from optomech.engine import kernels
-from optomech.view import payload
+from optomech.engine.trace import ghost_orders, trace
+from optomech.view import payload, server
 from optomech.view.documents import _SceneDoc
 from optomech.view.throughput import throughput
 
@@ -37,7 +38,7 @@ def snapshot(path, arrays, compare):
         assert set(ref) == set(arrays), path
         for key, actual in arrays.items():
             expected = ref[key]
-            if key == 'full_schematic.seg_status':
+            if key == 'full_schematic.seg_status' and 'full_schematic.notes' not in arrays:
                 # The primary ray continues in both cases. A deferred reflection
                 # has no child to mark on this segment (see payload.SEGMENT_STATUS).
                 expected = np.where((expected == kernels.GHOST) & (actual == kernels.CONTINUES),
@@ -82,22 +83,28 @@ def benchmark(name, args):
             draft = doc.preview(request, version, ray_budget=budget, draw_rays=True,
                                 **({'include_ghosts': ghosts} if modern else {}))
             scene, res = draft.scene, draft.res
-            data = payload.ray_payload(scene, res, **({'schematic': schematic} if modern else {}))
+            kwargs = {'schematic': schematic} if modern else {}
+            if hasattr(server, 'drawing_bytes'):
+                kwargs['packed'] = True
+            data = payload.ray_payload(scene, res, **kwargs)
             data.update(readouts=payload.detector_readouts(scene, res), rays_launched=res.rays_launched)
             hardware = payload.mount_geometry(scene)
             if any(e.mount for e in scene.elements):
                 data['hardware'] = {**hardware, 'updates': draft.mount_updates}
             else:
                 data['collisions'] = hardware['collisions']
-            clean = getattr(payload, 'clean_drawing', payload._clean)
-            json.dumps(clean(data), allow_nan=False).encode()
-            return res
+            if hasattr(server, 'drawing_bytes'):
+                server.drawing_bytes(data)
+            else:
+                clean = getattr(payload, 'clean_drawing', payload._clean)
+                json.dumps(clean(data), allow_nan=False).encode()
+            return scene, res, data
 
         for label, budget, schematic, ghosts in [
             ('quick_physical', 9, False, False), ('quick_schematic', 9, True, False),
             ('full_schematic', None, True, False), ('full_with_ghosts', None, True, True),
         ]:
-            timings[label], res = timed(partial(draw, budget, schematic, ghosts), args.repeats)
+            timings[label], (scene, res, data) = timed(partial(draw, budget, schematic, ghosts), args.repeats)
             for k in ('seg_ray', 'seg_surface', 'seg_start', 'seg_end', 'seg_status'):
                 arrays[f'{label}.{k}'] = getattr(res, k)
             for detector, hits in res.detector_hits.items():
@@ -108,6 +115,23 @@ def benchmark(name, args):
                 for k, a in res.ghost_segments.items():
                     if isinstance(a, np.ndarray):
                         arrays[f'ghost.{k}'] = a
+            if args.extended:
+                arrays[f'{label}.notes'] = np.asarray(res.notes, dtype=str)
+                for k in ('seg_power', 'seg_opl', 'seg_index', 'seg_clipped', 'seg_blocker', 'seg_field'):
+                    arrays[f'{label}.{k}'] = getattr(res, k)
+                arrays[f'{label}.schematic'] = np.asarray(data['schematic_rays'])
+                for k in ('schematic_fates', 'schematic_stops', 'schematic_blocks', 'ghosts_drawn'):
+                    arrays[f'{label}.{k}'] = np.array(json.dumps(payload._clean(data[k]), sort_keys=True))
+                for detector, hits in res.ghost_hits.items():
+                    for k, a in hits.items():
+                        if isinstance(a, np.ndarray) and a.dtype.kind in 'biufc':
+                            arrays[f'{label}.ghost.{detector}.{k}'] = a
+                if label == 'quick_schematic':
+                    timings['diagram_only'], _ = timed(
+                        lambda _: payload.schematic_rays(scene, res, {}, [], {}), args.repeats)
+                if label == 'full_with_ghosts':
+                    timings['trace_with_ghosts'], _ = timed(
+                        lambda _: trace(scene, device='cpu', ghost_order=ghost_orders(scene)), args.repeats)
 
     directory = args.compare or args.write_reference
     if directory:
@@ -121,6 +145,7 @@ if __name__ == '__main__':
     mode.add_argument('--write-reference', type=Path)
     mode.add_argument('--compare', type=Path)
     parser.add_argument('--repeats', type=int, default=5)
+    parser.add_argument('--extended', action='store_true', help='Check schematic layers, ghost hits and trace notes')
     options = parser.parse_args()
     if options.write_reference:
         options.write_reference.mkdir(parents=True, exist_ok=True)

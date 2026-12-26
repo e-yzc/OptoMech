@@ -65,13 +65,13 @@ export function interfaceWatcher(reload) {
 
 // Measurements require a full trace. Leave dragging to liveRays, then share
 // one measurement request across the visible panels on release.
-export function liveMeasurements({getJSON, stepQ, entries, moving, panels}) {
+export function liveMeasurements({getJSON, stepQ, entries, moving, panels, waiting = () => false}) {
   let current, running = false, timer;
   async function run() {
     timer = null;
     if (running || !current) return;
     // A transform can start between scheduling the timer and its first move.
-    if (moving()) { current = null; return; }
+    if (moving() || waiting()) { current = null; return; }
     const frame = current;
     running = true;
     const {version,queries,drafts} = frame;
@@ -110,7 +110,7 @@ export function liveMeasurements({getJSON, stepQ, entries, moving, panels}) {
       const params = panel.query();
       if (params) queries[kind] = params;
     }
-    if (moving() || !Object.keys(queries).length) {
+    if (moving() || waiting() || !Object.keys(queries).length) {
       current = null;
       for (const kind of Object.keys(queries)) panels[kind].pending();
       return;
@@ -124,6 +124,20 @@ export function liveMeasurements({getJSON, stepQ, entries, moving, panels}) {
     for (const kind of Object.keys(queries)) panels[kind].pending();
     if (!running && !timer) timer = setTimeout(run,60);
   };
+}
+
+const rayFormat = 'application/vnd.optomech.rays-v1';
+export async function readReply(response) {
+  if (response.headers.get('Content-Type') !== rayFormat) return response.json();
+  const buffer = await response.arrayBuffer(), header = new DataView(buffer);
+  const direct = header.getUint32(0,true), ghosts = header.getUint32(4,true);
+  const offset = 8 + 56 * (direct + ghosts);
+  const data = JSON.parse(new TextDecoder().decode(new Uint8Array(buffer,offset)));
+  const rows = (start,count) => Array.from({length:count},(_,i) =>
+    Array.from(new Float64Array(buffer,8+56*(start+i),7)));
+  data.segments = rows(0,direct);
+  data.ghost_segments = rows(direct,ghosts);
+  return data;
 }
 
 // Keep one request in flight per lane. A full trace already running for an old
@@ -140,7 +154,7 @@ export function liveRays({entries, stepQ, getJSON, receive, pending, layers = ()
     clearTimeout(fullTimer);
   }
   async function request(lane, frame, quality) {
-    if (frame !== current) return;
+    if (frame !== current || frame.settled) return;
     if (lane.busy) {
       lane.next = {frame,quality};
       return;
@@ -148,7 +162,7 @@ export function liveRays({entries, stepQ, getJSON, receive, pending, layers = ()
     lane.busy = true;
     try {
       const drawing = await getJSON('./api/preview?'+frame.version.slice(1), {
-        method:'POST',headers:{'Content-Type':'application/json'},
+        method:'POST',headers:{'Content-Type':'application/json',Accept:rayFormat},
         body:JSON.stringify({entries:frame.edits,ray_quality:quality,...frame.layers})
       });
       if (!current || stepQ() !== frame.version || current.version !== frame.version) return;
@@ -158,7 +172,10 @@ export function liveRays({entries, stepQ, getJSON, receive, pending, layers = ()
       current.settled = quality === 'full';
       receive(drawing,quality);
     } catch (err) {
-      if (current === frame && !frame.settled && frame.version === stepQ()) receive(null,'error',err.message);
+      if (current === frame && !frame.settled && frame.version === stepQ()) {
+        if (quality === 'full') frame.failed = true;
+        receive(null,'error',err.message);
+      }
     } finally {
       lane.busy = false;
       const next = lane.next;
@@ -179,18 +196,30 @@ export function liveRays({entries, stepQ, getJSON, receive, pending, layers = ()
       if (current) { reset(); receive(null,'saved'); }
       return;
     }
-    const version = stepQ(), visible = layers(), key = JSON.stringify([edits,visible]);
+    const version = stepQ(), visible = layers(), pose = JSON.stringify(edits);
+    const key = JSON.stringify([pose,visible]);
+    // A settled drawing includes both diagrams. Switching views or hiding
+    // reflections needs only a redraw. Upgrade a direct trace once on demand.
+    if (!moving && current?.settled && current.pose === pose && current.version === version) {
+      if (!visible.ghosts || current.layers.ghosts) return;
+      current = {edits,key,pose,version,layers:visible};
+      pending();
+      request(full,current,'full');
+      return;
+    }
     // Starting a drag at the same snapped position still cancels refinement.
     if (current?.key === key && current.version === version && (!moving || current.motion)) {
       if (!moving && current.motion) {
         const released = current;
         released.motion = null;
+        clearTimeout(quickTimer);
+        quickTimer = null;
         fullTimer = setTimeout(() => request(full,released,'full'),0);
       }
       return;
     }
     const motion = moving ? current?.motion || {} : null;
-    const frame = current = {edits,key,version,motion,layers:visible};
+    const frame = current = {edits,key,pose,version,motion,layers:visible};
     pending();
     // Throttle the first frame without postponing it on every pointer event.
     if (!quickTimer) quickTimer = setTimeout(() => {
@@ -203,5 +232,6 @@ export function liveRays({entries, stepQ, getJSON, receive, pending, layers = ()
     mediumTimer = setTimeout(() => request(fast,frame,'medium'),150);
     fullTimer = setTimeout(() => request(full,frame,'full'),400);
   }
-  return {update,reset};
+  const waiting = () => !!current && !current.invalid && !current.settled && !current.failed;
+  return {update,reset,waiting};
 }

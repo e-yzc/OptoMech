@@ -1,9 +1,9 @@
 """Solve for placements: move what a scene's `optimize` block allows until its targets are met.
 
 Damped least squares (Levenberg-Marquardt) on the float64 CPU trace, with a finite-difference Jacobian.
-Every trial is a full scene: built from the scene data, traced with the hardware in the way (and without the ray
-segments, which no target needs). Errors are weighed in
-units of each target's tolerance. A target of zero spread (spot radius, divergence, wavefront) enters ray by
+Trials reuse validated geometry when only element poses change. They include hardware and omit ray segments
+unless prealignment needs them. Errors are measured in units of each target's tolerance.
+A target of zero spread (spot radius, divergence, wavefront) enters ray by
 ray, which is what makes the least-squares step exact at a focus; rays are matched between traces by their id.
 
 The parts are fixed: only positions and angles change. By default the mechanics are checked on the result.
@@ -28,6 +28,7 @@ from ..scene import (
     BEAM_MEASURES,
     MEASURES,
     WAVE_MEASURES,
+    Nominal,
     SceneError,
     Target,
     Variable,
@@ -90,6 +91,11 @@ class _Problem:
             raise SceneError("the scene has no 'optimize' block. Add one with 'variables' (what may move) and "
                              "'targets' (what a detector should measure); the scene guide shows the form")
         self.variables: list[Variable] = self.scene.optimize.variables
+        elements = {e.name for e in self.scene.elements}
+        self._pose_trials = not self.scene.cages and all(
+            v.vary in (*_COORDS, "along_axis", "yaw_deg", "pitch_deg") and elements.issuperset(v.of)
+            for v in self.variables)
+        self._trial_base: Nominal | None = None
         self.objective = self.scene.optimize.objective
         self.targets: list[Target] = self.scene.optimize.targets
         # The field takes four more traces per trial; trace it only when a target is measured from it (a paraxial
@@ -270,7 +276,15 @@ class _Problem:
         data = self.shifted_data(self.values(shifts, digits))
         del data["optimize"]
         try:
-            scene = scene_from_dict(data)
+            if self._pose_trials:
+                # Keep the solver bounds on the problem. Finite difference probes
+                # can extend outside them. Nominal rechecks each changed pose and
+                # falls back to a full build if any other scene property changed.
+                if self._trial_base is None:
+                    self._trial_base = Nominal({k: v for k, v in self.data.items() if k != "optimize"})
+                scene = self._trial_base.copy(data)
+            else:
+                scene = scene_from_dict(data)
         except SceneError:
             return None
         return scene if self.couplings else scene.without_couplings()
@@ -685,7 +699,8 @@ def optimize(text: str, max_iterations: int = 40, use_vendor: bool = False, png:
     problem = _Problem(text if settings is None else {**load_yaml(text), "optimize": settings})
     if rays is not None:
         set_rays(problem.scene, rays)
-        # Trials rebuild from this private copy. Keep explicit launches and the user's YAML unchanged.
+        # Collision checks may have prepared the original ray counts already.
+        problem._trial_base = None
         for source in problem.scene.sources:
             if source.given is None:
                 problem.placed[source.name]["rays"] = source.rays

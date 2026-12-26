@@ -68,3 +68,79 @@ the original flags and the reflected paths.
 
 The viewer tests also cover bright and dark interference ports, field limits,
 stale edits, quick fibre sampling, and parity between draft and saved geometry.
+
+## Track 2 compared with Track 1
+
+The following measurements use commit `c475d8f` as the baseline, including the
+Track 1 sampling and deferred ghost policy on both sides. Compare values within
+this table. CPU contention differed from the earlier run.
+
+Each row is the median of five warm runs, alternating which of two isolated
+processes ran first. Drawing requests include response encoding. The engine
+and diagram measurements are independent runs on a fixed pose. Their times
+can exceed a complete request measured at a different time.
+
+| Operation | Track 1 (ms) | Track 2 (ms) |
+| --- | ---: | ---: |
+| Confocal, diagram generation alone | 44.3 | 15.5 |
+| Confocal, first drawing | 112.8 | 77.0 |
+| Confocal, quick schematic | 79.0 | 44.0 |
+| Confocal, quick physical | 40.5 | 27.4 |
+| Confocal, settled schematic | 348.5 | 305.7 |
+| Confocal, full drawing with ghosts | 970.2 | 769.8 |
+| Confocal, engine trace with ghosts | 1,090.0 | 874.7 |
+| Beam expander, diagram generation alone | 1.82 | 0.78 |
+| Beam expander, first drawing | 20.3 | 19.2 |
+| Beam expander, quick schematic | 12.0 | 10.1 |
+| Beam expander, quick physical | 9.6 | 7.6 |
+| Beam expander, settled schematic | 36.3 | 21.0 |
+| Beam expander, full drawing with ghosts | 57.5 | 29.6 |
+| Beam expander, engine trace with ghosts | 15.9 | 16.6 |
+
+The small beam expander showed no clear benefit in engine time alone. Its
+full drawing benefited from faster diagram preparation and coordinate transport.
+For the confocal example, full drawing times ranged from 937 to 2,624 ms before
+and 736 to 1,185 ms after. The confocal example still exhausts its ghost budget.
+The warning and partial ghost results are preserved. Nothing here increases the
+amount of ghost light resolved.
+
+### What gets reused
+
+- A diagram prepares the chief path and its branches once for aperture sizing
+  and drawing. Blocked margins retain their traced source and optical path.
+- Viewer pose edits and least-squares pose trials can reuse validated part
+  geometry and refit the spatial index. The solver still verifies the rounded
+  placement with a fresh build and trace.
+- The browser waits for a settled draft before requesting its measurements.
+  A complete drawing supplies both views. When a physical view first needs
+  deferred ghosts, it requests a full trace. Subsequent view switches reuse it.
+- Each trace keeps the latest reading for each panel. Changing the throughput
+  reference recomputes ratios from plane powers. The saved YAML is parsed and
+  checked before a matching full draft trace can be reused for a save. A missing
+  ghost order, different scene or ray override requires fresh propagation.
+- The viewer opts into binary drawing responses with
+  `Accept: application/vnd.optomech.rays-v1`. Two little-endian uint32 row counts
+  precede the direct and reflected segments, each seven little-endian float64
+  values per row, followed by UTF-8 JSON metadata. Other clients keep JSON.
+  Neither path changes measurement precision.
+
+### Regression checks
+
+Run the commands above with the current benchmark script and add `--extended`
+to both. Start with a separate reference directory for Track 2. All 460 arrays
+matched, including schematic coordinates, path fates, obstruction labels, stops,
+segment powers and optical path lengths, ghost detector hits and trace warnings.
+Extended mode requires exact status codes even for the schematic. The same
+floating tolerances apply. A separate comparison of six engine configurations
+also matched the previous reference results exactly.
+
+In a separate warm check, repeating the same Michelson field profile through
+JSON encoding took 1,043 ms before and 27 ms after. Fibre-to-fibre took
+1,039 ms before and 27 ms after. Both encoded profiles matched their references.
+These are cache hits. Computing a new field image still requires grid integration.
+
+For the native least-squares optimizer, constructing a trial from
+`fiber_confocal_draft.yaml` took 1.15 ms with a full build and 0.37 ms with
+prepared geometry. These are per-placement medians over eleven alternating
+batches of twenty poses, excluding propagation. The two paths produced the
+same written solution, merit history, target results, status and launch count.

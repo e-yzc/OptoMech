@@ -29,6 +29,7 @@ from __future__ import annotations
 import json
 import os
 import socket
+import struct
 import sys
 import threading
 import webbrowser
@@ -36,6 +37,8 @@ from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
 from typing import cast
 from urllib.parse import parse_qs, unquote, urlparse
+
+import numpy as np
 
 from ..parts import catalog
 from ..scene import SceneError
@@ -77,22 +80,48 @@ from .recording import RecordingError
 from .workspace import Workspace
 
 _PAGE = Path(__file__).parent / "static" / "index.html"
+RAY_FORMAT = "application/vnd.optomech.rays-v1"
+
+
+def drawing_bytes(drawing: dict) -> tuple[bytes, str]:
+    """Two row counts, seven little-endian doubles per row, then the JSON metadata.
+
+    Ordinary JSON clients and non-finite coordinates keep their existing encoding.
+    """
+    if isinstance(drawing["segments"], np.ndarray) and isinstance(drawing["ghost_segments"], np.ndarray):
+        metadata = dict(drawing)
+        segments, ghosts = metadata.pop("segments"), metadata.pop("ghost_segments")
+        return b"".join((struct.pack("<II", len(segments), len(ghosts)), segments.tobytes(), ghosts.tobytes(),
+                         json.dumps(clean_drawing(metadata)).encode())), RAY_FORMAT
+    plain = {k: v.tolist() if isinstance(v, np.ndarray) else v for k, v in drawing.items()}
+    return json.dumps(clean_drawing(plain)).encode(), "application/json"
 
 
 def _measurement(traced, kind: str, params: dict, moving: bool = False) -> dict:
     from .profiles import profile
-    from .throughput import throughput
+    from .throughput import relative_to, throughput
 
     source = params.get("source") or None
     direction = params.get("direction") or "both"
-    if kind == "throughput":
-        return throughput(traced.scene, traced.res, source, params.get("reference") or None,
-                          direction, params.get("model") or "rays", moving=moving)
     name = params.get("detector") or ""
-    out = profile(traced.scene, traced.res, name, source, direction, params.get("model") or "field",
-                  samples=65 if moving else 181)
+    model = params.get("model") or ("rays" if kind == "throughput" else "field")
+    # One entry per panel on this exact trace. Requests may race, so publish the
+    # whole (key, result) together and never mutate a published reading.
+    key = (source, direction, model, name, moving if kind == "profile" else False)
+    cached = traced.measurements.get(kind)
+    if kind == "throughput":
+        reference = params.get("reference") or None
+        if cached and cached[0] == key:
+            return relative_to(cached[1], reference)
+        reading = throughput(traced.scene, traced.res, source, reference, direction, model, moving=moving)
+        traced.measurements[kind] = (key, reading)
+        return reading
+    if cached and cached[0] == key:
+        return cached[1]
+    out = profile(traced.scene, traced.res, name, source, direction, model, samples=65 if moving else 181)
     out["position"] = next(list(e.position) for e in traced.scene.elements if e.name == name)
     out["launched_power"] = sum(s.power for s in traced.scene.sources if not source or s.name == source)
+    traced.measurements[kind] = (key, out)
     return out
 
 
@@ -383,7 +412,7 @@ def _handler(library: Workspace | None, single: _SceneDoc | _SessionDoc | None,
                                 path["ghosts"] = ghost_path(preview.res, ray)["segments"]
                             self._json(_clean(path))
                         else:
-                            drawing = ray_payload(preview.scene, preview.res,
+                            drawing = ray_payload(preview.scene, preview.res, packed=self.headers.get("Accept") == RAY_FORMAT,
                                                   schematic=budget is None or request.get("schematic") is not False)
                             drawing["ghosts_deferred"] = budget is None and not ghosts
                             drawing["readouts"] = detector_readouts(preview.scene, preview.res)
@@ -393,7 +422,7 @@ def _handler(library: Workspace | None, single: _SceneDoc | _SessionDoc | None,
                                                        "updates": preview.mount_updates}
                             else:
                                 drawing["collisions"] = mount_geometry(preview.scene)["collisions"]
-                            self._json(clean_drawing(drawing))
+                            self._send(*drawing_bytes(drawing))
                         return
                     traced = doc.preview(edits, version)
                     readings = {}
