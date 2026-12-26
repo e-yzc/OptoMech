@@ -373,3 +373,54 @@ def test_schematic_beam_tint_crosses_at_the_projected_waist():
     assert.equal(shaded.beams.positions.length,0);
     assert.equal(shaded.arrows.positions.length,9);
     """)
+
+
+def test_schematic_lens_profile():
+    module = (viewer._PAGE.parent / "schematic.js").read_text(encoding="utf-8")
+    _run(module.replace("export function", "function") + """
+    const lens = (...radii) => lensProfile(radii.map(radius_mm => ({radius_mm})));
+    const doublet = lens(62.75,-45.71,-128.23);
+    assert.ok(doublet.front > doublet.back && doublet.back > 0);
+    assert.deepEqual(doublet.seams,[-1]);
+    assert.equal(doublet.cylinder,false);
+    assert.equal(lens(50,'inf').back,0);
+    assert.equal(lens(null,-50).front,0);
+    assert.ok(lensProfile([{radius_mm:50,cylinder:true},{radius_mm:null}]).cylinder);
+    """)
+
+
+def test_selection_keeps_the_dock_until_properties_is_requested():
+    _run(_function("select") + _function("inspectSelection") + """
+    let selected, selectionNames, tab='analysis';
+    const switchTab = name => tab=name, groups={expand:names=>names};
+    const $ = () => ({querySelector:()=>({})}), mountSelection=()=>[];
+    const refreshHighlights=()=>{}, renderInspect=()=>{};
+    const lens={kind:'element',name:'L1'};
+    select(lens);
+    assert.deepEqual(selectionNames,['L1']);
+    assert.equal(tab,'analysis');
+    select(null);
+    assert.equal(tab,'analysis');
+    inspectSelection(lens);
+    assert.equal(tab,'inspect');
+    """)
+
+
+def test_schematic_collision_warning_tracks_reported_pairs():
+    _run(_function("showCollisions") + """
+    let view='schematic';
+    const notice={querySelector:()=>({replaceChildren(){}})}, $=()=>notice, h=()=>({});
+    const flagged=new Set(), componentLabels={invalidate(){}};
+    const byName=new Map(['L1','L2','L3'].map(name=>[name,[{isCSS2DObject:true,
+      element:{classList:{toggle:(_,on)=>on ? flagged.add(name) : flagged.delete(name)}}}]]));
+    const collisions=[{a:{element:'L1'},b:{element:'L2'},message:'overlap'}];
+    showCollisions(collisions);
+    assert.deepEqual([...flagged],['L1','L2']);
+    assert.equal(notice.hidden,false);
+    showCollisions([]);
+    assert.equal(flagged.size,0);
+    assert.equal(notice.hidden,true);
+    view='persp';
+    showCollisions(collisions);
+    assert.equal(notice.hidden,true);
+    """)

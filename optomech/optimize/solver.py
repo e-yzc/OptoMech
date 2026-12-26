@@ -14,6 +14,7 @@ from __future__ import annotations
 
 import copy
 import math
+from collections.abc import Callable
 from decimal import Decimal
 
 import numpy as np
@@ -33,6 +34,7 @@ from ..scene import (
     check_rays,
     needs_field,
     scene_from_dict,
+    set_rays,
 )
 from ..scene import Scene as Scene
 from ..scene.aiming import UnreachableAim
@@ -673,28 +675,50 @@ def _result(problem: _Problem, solution, values: dict, end, max_iterations: int,
 
 
 def optimize(text: str, max_iterations: int = 40, use_vendor: bool = False, png: str | None = None,
-             gain_stop: float | None = None, allow_large: bool = False) -> tuple[dict, str]:
+             gain_stop: float | None = None, allow_large: bool = False, *, settings: dict | None = None,
+             rays: int | None = None, finalize: Callable[[str, set[str]], str] | None = None) -> tuple[dict, str]:
     """Solve the `optimize` block of a scene given as YAML text. Returns the result and the solved scene text,
     which is the input with only the varied numbers changed. gain_stop: the relative-gain stop, GAIN_STOP if None.
     A scene whose rays would take too much memory to trace is refused before anything is traced unless allow_large
-    (check_rays)."""
-    problem = _Problem(text)
+    (check_rays). Editor settings and ray overrides apply only to this run. The optional finalizer resolves
+    automatic hardware on the rounded placement before its verification trace."""
+    problem = _Problem(text if settings is None else {**load_yaml(text), "optimize": settings})
+    if rays is not None:
+        set_rays(problem.scene, rays)
+        # Trials rebuild from this private copy. Keep explicit launches and the user's YAML unchanged.
+        for source in problem.scene.sources:
+            if source.given is None:
+                problem.placed[source.name]["rays"] = source.rays
     check_rays(problem.scene, allow_large)
     _replace_numbers(text, problem.values([0.0] * len(problem.variables)))  # can the result be written? before solving
+    solved_text = ""
+
+    def verify_scene(values) -> Scene:
+        nonlocal solved_text
+        solved_text = _replace_numbers(text, values)
+        if finalize is not None:
+            solved_text = finalize(solved_text, {name for name, _ in values})
+        scene = scene_from_dict(load_yaml(solved_text))
+        if rays is not None:
+            set_rays(scene, rays)
+        return scene
+
     if problem.objective is not None:
         from .placement import solve_placement
 
         if png or gain_stop is not None:
             raise SceneError("optimization PNG and gain_stop require least-squares targets")
-        result, _, values = solve_placement(problem, max_iterations, use_vendor=use_vendor)
-        return result, _replace_numbers(text, values)
+        result, _, _ = solve_placement(problem, max_iterations, use_vendor=use_vendor, verify_scene=verify_scene)
+        return result, solved_text
     solution = _solve(problem, max_iterations, gain_stop=gain_stop)
     x, start, history = solution[:3]
     values = problem.values(x.tolist(), _DIGITS)
-    solved_text = _replace_numbers(text, values)
-
     # Everything reported is measured on the scene as written out, rounding included.
-    solved = scene_from_dict(load_yaml(solved_text))
+    solved = verify_scene(values)
+    if finalize is not None and problem.avoid_collisions:
+        collisions = mechanics.primitive_collisions(solved)["collisions"]
+        if collisions:
+            raise SceneError("Final placement has a collision. " + collisions[0]["message"])
     end = (solved, trace(solved, device="cpu", dtype="float64", wave=problem.wave))
     problem.rays += end[1].rays_traced
     report = analysis.summarize(*end, use_vendor=use_vendor)

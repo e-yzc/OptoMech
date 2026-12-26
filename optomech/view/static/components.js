@@ -1,6 +1,6 @@
 // A versioned dependency check is advisory. The actual edit rechecks the file
 // and traces the entire candidate before writing anything.
-export async function confirmRemoval({$,h,getJSON,data,names,notes,drafts,save,locks,groups}) {
+export async function confirmRemoval({$,h,getJSON,data,names,notes,drafts,save,locks,groups,measurementCount}) {
   const dialog = $('deleteDialog'), confirm = $('deleteConfirm'), cancel = $('deleteCancel');
   const check = $('deleteCheck'), warnings = $('deleteWarning');
   const items = [...data.sources,...data.elements].filter(item => names.includes(item.name));
@@ -18,6 +18,8 @@ export async function confirmRemoval({$,h,getJSON,data,names,notes,drafts,save,l
   }
   const pinned = notes.filter(note => names.includes(note.anchor?.element)).length;
   if (pinned) warn('Pinned notes will remain in Notes without their component ('+pinned+').');
+  if (measurementCount) warn('This also removes '+measurementCount+
+    (measurementCount === 1 ? ' linked measurement.' : ' linked measurements.')+' Undo restores the full selection and its measurements.');
   if ([...drafts.keys()].some(k => names.includes(JSON.parse(k)[1]))) {
     warn('Unsaved edits to these components will be discarded. Undo restores their saved values.');
   }
@@ -138,7 +140,7 @@ export function componentLocks({h,state,remember,refresh,status}) {
   return {isLocked,apply,blocked,toggle,label,actionButton};
 }
 
-export function componentMenu({$,h,stage,canvas,pick,select,editAction,state,frame,mount,profile,note,fit,locks,groups,moveExactly}) {
+export function componentMenu({$,h,stage,canvas,pick,select,inspectSelection,editAction,state,frame,mount,profile,note,fit,locks,groups,moveExactly,replaceAction}) {
   const menu = $('componentMenu');
   const command = navigator.platform.includes('Mac') ? '⌘ ' : 'Ctrl+';
   function action(label,run,key='',danger=false) {
@@ -158,12 +160,14 @@ export function componentMenu({$,h,stage,canvas,pick,select,editAction,state,fra
       const group = names.includes(item.name) ? names : groups.members(item.name);
       const single = group.length === 1;
       const target = {kind,name:item.name,role:hit.role};
-      select(target,true,group,true);
+      select(target,group);
       menu.append(h('strong',{text:single ? item.name : group.length+' selected'}));
-      if (single) action('Properties',() => select(target));
+      if (single) action('Properties',() => inspectSelection(target));
       action('Frame selection',() => frame(group));
       const locked = group.some(locks.isLocked);
       if (!locked) action('Move exactly…',moveExactly,'Shift+M');
+      const replace = kind === 'element' && !locks.isLocked(item.name) && replaceAction(item);
+      if (replace) action(single ? 'Replace component…' : 'Replace '+item.name+'…',replace);
       if (groups.canGroup(group)) action('Group selection',() => editAction('group'),command+'G');
       if (groups.canUngroup(group)) action('Ungroup',() => editAction('ungroup'),command+'Shift+G');
       action(locks.label(group),locks.toggle,'L');
@@ -184,8 +188,8 @@ export function componentMenu({$,h,stage,canvas,pick,select,editAction,state,fra
         action(single ? 'Delete component' : 'Delete selection',() => editAction('delete'),'Del',true);
       }
     } else if (hit?.kind === 'ray') {
-      select(hit,true,undefined,true);
-      action('Inspect ray',() => select(hit));
+      select(hit);
+      action('Inspect ray',() => inspectSelection(hit));
       action('Add component on ray',() => editAction('i'));
       action('Add monitor on ray',() => $('addMonitor').click());
     } else {

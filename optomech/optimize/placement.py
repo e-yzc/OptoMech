@@ -11,8 +11,9 @@ from .report import _DIGITS
 
 
 class _Placement:
-    def __init__(self, problem) -> None:
+    def __init__(self, problem, verify_scene=None) -> None:
         self.problem = problem
+        self.verify_scene = verify_scene
         self.avoid_collisions = problem.avoid_collisions
         data = {k: v for k, v in problem.data.items() if k != "optimize"}
         # Repeated monitor hits need path history to select the first crossing as verification does.
@@ -32,15 +33,17 @@ class _Placement:
         return self.design.evaluate({f"{name}.{key}": value for (name, key), value in self.values(params).items()})
 
     def verify(self, params):
-        self.solved = self.problem.shifted_data(self.values(params))
-        scene = scene_from_dict(self.solved)
+        values = self.values(params)
+        self.solved = self.problem.shifted_data(values)
+        scene = self.verify_scene(values) if self.verify_scene else scene_from_dict(self.solved)
         self.final = Evaluation(scene, trace(scene, device="cpu", dtype="float64", wave=False), params)
         return self.final
 
 
-def solve_placement(problem, max_iterations, *, summarize=True, collision_mode="cad", use_vendor=False):
+def solve_placement(problem, max_iterations, *, summarize=True, collision_mode="cad", use_vendor=False,
+                    verify_scene=None):
     spec = problem.scene.optimize
-    design = _Placement(problem)
+    design = _Placement(problem, verify_scene)
     bounds = dict(zip(design.names, zip(problem.lo, problem.hi), strict=True))
     # Older saved scenes can start just outside a limit by a rounding unit.
     initial = {name: min(hi, max(lo, 0.0)) for name, (lo, hi) in bounds.items()}

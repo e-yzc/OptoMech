@@ -1,5 +1,6 @@
 """Viewer code revisions and document revisions have independent lifetimes."""
 
+import json
 import shutil
 import subprocess
 from pathlib import Path
@@ -41,6 +42,31 @@ def test_worker_handoff_keeps_both_stacks_until_external_change(tmp_path):
     other = Workspace(tmp_path).document(file)
     reload.restore(other, saved)
     assert not other.undo and not other.redo
+
+
+def test_measurement_identity_and_deletion_history_across_reopen(tmp_path):
+    library = Workspace(tmp_path)
+    file = library.create({"name": "Focus", "template": "focus"})["file"]
+    doc = library.document(file)
+    data = doc.current()
+    nested = tmp_path / "another"
+    nested.mkdir()
+    shutil.copy(doc.path, nested / file)
+    assert Workspace(nested).document(file).current()["editor"]["design_id"] != data["editor"]["design_id"]
+    version = doc.edit({"op": "delete", "names": ["L1"]}, data["version"])
+    doc.release_trace()
+    entry = {"id": version, "names": ["L1"]}
+    assert library.document(file).current()["editor"]["deletions"] == [entry]
+    version = doc.edit({"op": "undo"}, version)
+    saved = json.loads(json.dumps(reload.histories([doc])))[str(doc.path)]
+    fresh = Workspace(tmp_path).document(file)
+    reload.restore(fresh, saved)
+    editor = fresh.current()["editor"]
+    assert editor["design_id"] == data["editor"]["design_id"]
+    assert editor["restored"] == [entry["id"]] and not editor["deletions"]
+    fresh.edit({"op": "redo"}, version)
+    editor = fresh.current()["editor"]
+    assert editor["deletions"] == [entry] and not editor["restored"]
 
 
 def test_wait_for_stable_python_and_keep_last_working_server(monkeypatch):

@@ -86,6 +86,8 @@ class Traced:
     def __init__(self, scene: Scene, res: TraceResult, raw: dict | None):
         self.scene, self.res = scene, res
         self.payload = build_payload(scene, res, raw=raw)
+        if raw and "optimize" in raw:
+            self.payload["optimization"] = _clean(raw["optimize"])
         self.frames = notes.element_frames(scene)
         self.beams: dict[str, bytes] = {}
         self._launches: _Launches | None = None
@@ -212,6 +214,11 @@ def _resolve_auto_mounts(text: str, moved: set[str]) -> tuple[str, dict | None]:
     return text, plan
 
 
+class SavedEdit(NamedTuple):
+    text: str
+    deletion: dict | None = None
+
+
 class _SceneDoc:
     """A scene file, traced again whenever it is saved. A version that cannot be traced keeps the last good trace
     (the page keeps showing it), so `traced` and `traced_version` always name the same bench."""
@@ -227,8 +234,12 @@ class _SceneDoc:
         self.traced_version: str | None = None  # the version `traced` was traced from
         self.notes_path = notes.sidecar_path(scene_path)
         self.original = ""
-        self.undo: deque[str] = deque(maxlen=50)
-        self.redo: deque[str] = deque(maxlen=50)
+        self.solution: tuple[str, str, str] | None = None
+        self.solving = threading.Lock()
+        self.undo: deque[SavedEdit] = deque(maxlen=50)
+        self.redo: deque[SavedEdit] = deque(maxlen=50)
+        # Single-file viewers share a local URL. Identify the design without exposing its path.
+        self.design_id = hashlib.sha256(os.fsencode(scene_path.resolve())).hexdigest()
 
     def release_trace(self) -> None:
         """Keep the saved edit history but drop an inactive design's trace and display data."""
@@ -268,7 +279,10 @@ class _SceneDoc:
                                           "this is a fault in OptoMech, not a mistake in the scene: please report "
                                           "it with the scene file"}
             return {"version": version, "mode": "scene", "file": self.path.name, **self.body,
-                    "editor": {"undo": bool(self.undo), "redo": bool(self.redo), "rays": self.rays}}
+                    "editor": {"undo": bool(self.undo), "redo": bool(self.redo), "rays": self.rays,
+                               "design_id": self.design_id,
+                               "deletions": [e.deletion for e in self.undo if e.deletion],
+                               "restored": [e.deletion["id"] for e in self.redo if e.deletion]}}
 
     def _check_disk(self, path: Path, version: str | None) -> None:
         if (not version or version != self.traced_version or version != self.version
@@ -328,6 +342,58 @@ class _SceneDoc:
             self._check_disk(self.path, version)
         return scene
 
+    def optimize(self, request: dict, version: str | None) -> dict:
+        """Compute a preview outside the document lock. Only the server can supply solved YAML."""
+        from ..optimize.solver import optimize
+
+        iterations = request.get("iterations", 40)
+        if type(iterations) is not int or not 1 <= iterations <= 200:
+            raise SceneError("Choose 1 to 200 iterations.")
+        if not self.solving.acquire(blocking=False):
+            raise SceneError("An optimization is already running for this design.")
+        try:
+            with self.lock:
+                self._check_disk(self.path, version)
+                original = self.original
+                self.solution = None
+                configured = "optimization" in self.body
+            settings = None
+            if not configured:
+                distance = request.get("range")
+                if isinstance(distance, bool) or not isinstance(distance, (int, float)) or not 0 < distance < float("inf"):
+                    raise SceneError("Enter a positive travel range in mm.")
+                if request.get("vary") not in ("x", "y", "z", "along_axis"):
+                    raise SceneError("Choose a direction to move.")
+                settings = {
+                    "variables": [{"of": request["move"], "vary": request["vary"], "range": distance}],
+                    "targets": [{"at": request["detector"], "measure": "rms_radius_mm"}],
+                }
+            remounted = False
+
+            def finalize(text: str, moved: set[str]) -> str:
+                nonlocal remounted
+                resolved, _ = _resolve_auto_mounts(text, moved)
+                remounted = resolved != text
+                return resolved
+
+            result, candidate = optimize(original, max_iterations=iterations, allow_large=self.allow_large,
+                                         settings=settings, rays=self.rays, finalize=finalize)
+            if remounted:
+                result["remounted"] = True
+                # Slopes used the original mounting hardware.
+                result.pop("sensitivity", None)
+                if result.get("merit", {}).get("end", 0) is None:
+                    result["valid"] = False
+            with self.lock:
+                self._check_disk(self.path, version)
+                if candidate != original and result.get("valid", True) and result.get("feasible", True):
+                    token = hashlib.sha256(candidate.encode()).hexdigest()
+                    self.solution = (self.version or "", token, candidate)
+                    result["token"] = token
+            return result
+        finally:
+            self.solving.release()
+
     def edit(self, request: dict, version: str | None) -> str:
         """Trace first, then publish a single undoable change against the displayed file."""
         with self.lock:
@@ -335,12 +401,19 @@ class _SceneDoc:
 
             self._check_disk(path, version)
             op = request.get("op")
-            if op == "edit":
+            if op == "optimize":
+                if not self.solution or self.solution[:2] != (version, request.get("token")):
+                    raise SceneError("Run the optimizer again for the current design.")
+                candidate = self.solution[2]
+            elif op == "edit":
                 candidate = patch_scene(self.original, request)
                 if request["group"] == "elements":
                     candidate, _ = _resolve_auto_mounts(candidate, {request["name"]})
             elif op == "delete":
                 candidate = delete_components(self.original, request.get("names", []))
+            elif op == "replace":
+                candidate = change_structure(self.original, request)
+                candidate, _ = _resolve_auto_mounts(candidate, {request["name"]})
             elif op == "paste":
                 candidate, moved = paste_components(self.original, request)
                 candidate, _ = _resolve_auto_mounts(candidate, moved)
@@ -350,9 +423,9 @@ class _SceneDoc:
                 candidate, moved = _mount_draft(self.original, request)
                 candidate, _ = _resolve_auto_mounts(candidate, moved)
             elif op == "undo" and self.undo:
-                candidate = self.undo[-1]
+                candidate = self.undo[-1].text
             elif op == "redo" and self.redo:
-                candidate = self.redo[-1]
+                candidate = self.redo[-1].text
             else:
                 raise SceneError("No such edit available.")
             traced = _trace_yaml(candidate, str(path), "Expected a scene mapping.", self.rays, self.device,
@@ -365,15 +438,16 @@ class _SceneDoc:
                 self._check_disk(path, version)
                 os.replace(tmp.name, path)
             if op == "undo":
-                self.undo.pop()
-                self.redo.append(self.original)
+                self.redo.append(SavedEdit(self.original, self.undo.pop().deletion))
             else:
                 if op == "redo":
-                    self.redo.pop()
+                    deletion = self.redo.pop().deletion
                 else:
                     self.redo.clear()
-                self.undo.append(self.original)
+                    deletion = {"id": str(saved_mtime), "names": request["names"]} if op == "delete" else None
+                self.undo.append(SavedEdit(self.original, deletion))
             self.original = candidate
+            self.solution = None
             self.traced, self.body = traced, traced.payload
             self.version = self.traced_version = str(saved_mtime)
             return self.version

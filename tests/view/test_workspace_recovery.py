@@ -1,4 +1,4 @@
-"""Home must preserve drafts, groups and locks across file operations even with no open editor."""
+"""Home must preserve drafts, groups, dimensions and locks even with no open editor."""
 
 import shutil
 import subprocess
@@ -49,6 +49,8 @@ for (const standalone of [false,true]) {
   $('folder').textContent = '/designs';
   const a = 'Beam #1.yml', b = 'Beam β.yaml';
   const groups = JSON.stringify([['S','L1']]);
+  const dimensions = JSON.stringify([{id:'m1',kind:'height',anchors:[{name:'L1',group:'elements'}]}]);
+  localStorage.setItem(measureKey(a),dimensions);
   localStorage.setItem(groupKey(a),groups);
   open(a).save(scene,new Map([[key,{position:['85','0','0']}]]));
   const names = ['L1'], history = [];
@@ -64,6 +66,7 @@ for (const standalone of [false,true]) {
   assert.equal(locks.blocked(names),true);
   const other = lockKey(a);
   $('folder').textContent = '/other';
+  assert.equal(localStorage.getItem(measureKey(a)),null);
   assert.notEqual(lockKey(a),other);
   $('folder').textContent = '/designs';
   const draft = storedDraft(a);
@@ -71,10 +74,13 @@ for (const standalone of [false,true]) {
   assert.equal(storage.get('optomech.fields.1:'+(standalone ? 'srcdoc' : '')+'/design/Beam%20%231.yml/'),draft);
   window.frameElement = null; // Manual reload returns to Home.
   await submit('rename',a,{error:'Name in use'});
+  assert.equal(localStorage.getItem(measureKey(a)),dimensions);
   assert.equal(localStorage.getItem(groupKey(a)),groups);
   assert.equal(localStorage.getItem(lockKey(a)),'["L1"]');
   assert.equal(storedDraft(a),draft);
   await submit('rename',a,{file:b});
+  assert.equal(localStorage.getItem(measureKey(a)),null);
+  assert.equal(localStorage.getItem(measureKey(b)),dimensions);
   assert.equal(localStorage.getItem(groupKey(a)),null);
   assert.equal(localStorage.getItem(groupKey(b)),groups);
   assert.equal(localStorage.getItem(lockKey(a)),null);
@@ -87,18 +93,23 @@ for (const standalone of [false,true]) {
   $('recoverFields').open = false;
   window.frameElement = null;
   await submit('duplicate',b,{file:a});
+  assert.equal(localStorage.getItem(measureKey(a)),dimensions);
   assert.equal(localStorage.getItem(groupKey(a)),groups);
   assert.equal(localStorage.getItem(lockKey(a)),null);
   assert.equal(storedDraft(a),null);
   assert.equal(storedDraft(b),draft);
   await submit('delete',b,{deleted:b});
+  assert.equal(localStorage.getItem(measureKey(b)),null);
+  assert.equal(localStorage.getItem(measureKey(a)),dimensions);
   assert.equal(localStorage.getItem(groupKey(b)),null);
   assert.equal(localStorage.getItem(groupKey(a)),groups);
   assert.equal(localStorage.getItem(lockKey(b)),null);
   assert.equal(storedDraft(b),null);
   sessionStorage.setItem(recoveryKey(b),draft); // A stale key from an externally removed file.
   localStorage.setItem(groupKey(b),groups);
+  localStorage.setItem(measureKey(b),dimensions);
   await submit('blank',null,{file:b});
+  assert.equal(localStorage.getItem(measureKey(b)),null);
   assert.equal(localStorage.getItem(groupKey(b)),null);
   assert.equal(storedDraft(b),null);
 }

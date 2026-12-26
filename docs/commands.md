@@ -260,6 +260,33 @@ and search text. The wavelength filter uses records with a specified range. Expa
 to orbit the engine solid (requires CAD). For a grating, choose an integer diffraction order
 (default +1) and groove angle. Check critical specifications with the vendor.
 
+Click the star beside the selected optic's description or press **F** with the
+results list focused to toggle a favourite. **Favourites** shows starred parts.
+**Recent** lists the last 12 distinct optics you added successfully, newest first.
+Favourites and recent parts update across open catalogs in the same workspace.
+Search and filters apply to all three lists. The browser remembers the current
+list and filters across designs. Choose **Clear filters** to reset the search and filters.
+
+Select **Keep open** to place several components in succession. Each **Add & trace** saves one
+undoable edit and sets the new component as the next placement reference. Choose **Done** to finish.
+Right-click an optic and choose **Replace component** to swap its prescription in place. The picker
+starts in the same category with matching size and coating when available. Clear those filters to
+widen the search. Replacing a custom optic removes its inline prescription.
+When replacing an iris, check **Opening (mm)**. The picker keeps a compatible opening
+or suggests the new iris's maximum. A fixed pinhole uses its catalog diameter.
+
+Selecting a part leaves the active tab open. Choose **Properties** to follow the current selection.
+In **Schematic**, a warning identifies overlapping bodies reported by the mechanical check.
+Expand it for the affected parts and overlap details. Cylindrical lenses have a hatched symbol.
+The lens outlines exaggerate curvature and show cemented interfaces.
+
+Open **Analysis → Optimizer** after saving edits. **Run optimizer** uses the scene’s `optimize`
+block when present. Otherwise choose a moving part, direction, travel range and detector for a
+quick focus using geometric RMS spot radius. Review the shifts and diagnostics. **Apply & save**
+writes one undoable change. Quick focus leaves the YAML free of optimizer settings.
+The optimizer respects the viewer's `--rays` override without writing it into the file.
+If the automatic mounts change, the preview reports the result with the new hardware.
+
 Press **S** or click **✱ Snap** to toggle snapping across the editor. Hold Alt to bypass it
 temporarily. During a drag, either key updates the preview even when the pointer stays still.
 The browser remembers the setting across designs. When typing in a field, use the
@@ -377,9 +404,27 @@ here too. Apply with zero offsets to change just the step. In Select mode, arrow
 nudge in XY (XZ in Side view). Page Up and Page Down adjust Z from any view. Hold
 Shift or Ctrl for ten times the step. These edits can be undone before saving.
 
-Measurements use component centres with snapping on and picked surfaces with it off. Schematic measurements
-always use physical centres because the symbols have no physical surfaces.
 **Layers** controls ray and hardware visibility.
+
+**Persistent measurements**
+
+Choose **Measure** or press **D** for distance, **A** for angle or **H** for height.
+Click two points for distance, three for angle (the second is the vertex), or one
+for height above the table. Press Escape to return to selection.
+
+With snapping on, measurements between component centres follow the components
+as you move them, even before saving. Schematic view always uses physical centres
+and reports the actual bench distances. To measure a fixed point on a surface in
+3D, hold Alt while picking it. That point stays at its original coordinates.
+
+Uncheck **Layers → Measurements** to hide dimensions until you turn them back on
+or start measuring again. Use **Properties → Measurements** to remove one measurement, or **Clear** while
+measuring to remove all of them. Undo and redo work for these actions. Deleting
+a component removes its attached measurements and undo restores them together,
+even after reopening the design while the server retains its undo history.
+Labels that share a projected point use leader lines to show their anchor.
+The browser keeps measurements with each editable design, including when you
+rename or duplicate it. They do not change the YAML file.
 
 **Groups and assembly placement**
 

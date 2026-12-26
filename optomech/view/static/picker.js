@@ -1,6 +1,7 @@
 import * as THREE from 'three';
 import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
 import { unprojectDiagram } from './interaction.js';
+import { catalogPreferences, catalogScope } from './catalog.js';
 
 // Render a single selected catalog solid. A slow response must never replace a newer selection.
 function modelPreview({ $, getJSON }) {
@@ -283,6 +284,7 @@ export function picker(api) {
   const { $, h, getJSON, data, save, status } = api;
   const preview = modelPreview(api);
   let parts, optics, target, version, mode, selected, suggested, references, loading = false, busy = false;
+  let replacement;
   const dialog = $('partDialog'), form = $('partForm'), list = $('partChoice');
   const marker = placementMarker(api.scene);
   const option = (value, text) => h('option', {value, text});
@@ -303,7 +305,7 @@ export function picker(api) {
   let pointer, altDown = false;
   function hover() {
     clearCue();
-    if (!dialog.open || !pointer || altDown || busy || !api.bench().snapping) return;
+    if (replacement || !dialog.open || !pointer || altDown || busy || !api.bench().snapping) return;
     hoverFrame = requestAnimationFrame(() => {
       const start = position();
       if (start.every(Number.isFinite)) showCue(benchPose(api,pointer,start));
@@ -328,7 +330,7 @@ export function picker(api) {
   });
   function refresh() {
     const point = position(), yaw = number('partYaw')*Math.PI/180, pitch = number('partPitch')*Math.PI/180;
-    if (!dialog.open || ![...point,yaw,pitch].every(Number.isFinite) || (mode==='optic' && !selected)) return marker(null);
+    if (replacement || !dialog.open || ![...point,yaw,pitch].every(Number.isFinite) || (mode==='optic' && !selected)) return marker(null);
     const p = mode==='optic' ? selected : {};
     const monitor = mode==='monitor', rect = monitor ? $('shape').value==='rect' : !!(p.cube_side || p.size);
     const width = monitor ? number('planeWidth') : p.diameter || p.cube_side || p.size?.[0] || 10;
@@ -399,7 +401,9 @@ export function picker(api) {
   const field = (label, id, value, step = 'any') => h('label', {}, label,
     h('input', {id, type:'number', value, step, required:''}));
   function unique(prefix) {
-    const names = [...data().elements, ...data().sources].map(e => e.name);
+    const scene = data();
+    const names = [...scene.elements, ...scene.sources].map(e => e.name)
+      .concat(scene.report?.obstacles || [], Object.keys(scene.report?.mechanics?.cages || {}));
     let i = 1;
     while (names.includes(prefix + i)) i++;
     return prefix + i;
@@ -410,9 +414,54 @@ export function picker(api) {
       $('partName').value = suggested;
     }
   }
+  const catalog = catalogPreferences(() => {
+    if (!dialog.open || mode !== 'optic') return;
+    const inList = list.contains(document.activeElement);
+    filter(false);
+    if (inList) (list.querySelector('[aria-selected=true]') || scopes.querySelector('.on')).focus();
+  });
+  const filterIds = ['category','size','coat','partBand','partQuery'];
+  let favourites, recent, scope, category;
+  const scopes = h('div',{class:'seg',id:'catalogScope',role:'group','aria-label':'Catalog collection'});
+  for (const [key,text] of [['all','All'],['favourites','Favourites'],['recent','Recent']]) {
+    scopes.append(h('button',{type:'button',text,'data-scope':key,onclick:() => {
+      scope = key;
+      filter();
+    }}));
+  }
+  const summary = $('partFilters').querySelector('summary');
+  $('partFilters').before($('clearFilters'));
+  $('partCount').before(scopes);
+  $('partCount').setAttribute('role','status');
+  const star = h('button',{type:'button',class:'btn',id:'partFavourite'});
+  $('partInfo').before(star);
+  function showStar() {
+    star.hidden = !selected;
+    if (!selected) return;
+    const name = selected.part_number, saved = favourites.has(name);
+    star.setAttribute('aria-pressed',String(saved));
+    star.setAttribute('aria-label','Favourite '+name);
+    star.title = (saved ? 'Remove '+name+' from' : 'Add '+name+' to')+' favourites (F in list)';
+    star.textContent = saved ? '★' : '☆';
+  }
+  star.onclick = () => {
+    if (!selected) return;
+    // Use the state the user saw, even if a storage event is still queued.
+    favourites = catalog.setFavourite(selected.part_number,!favourites.has(selected.part_number));
+    if (scope === 'favourites') {
+      const inList = list.contains(document.activeElement);
+      filter(false);
+      if (!selected) scopes.querySelector('.on').focus();
+      else if (inList) list.querySelector('[aria-selected=true]').focus();
+    } else {
+      list.querySelector('[aria-selected=true]').classList.toggle('favourite',favourites.has(selected.part_number));
+      showStar();
+    }
+  };
   function choose(row) {
     const previous = list.querySelector('[aria-selected=true]');
     if (previous) { previous.tabIndex = -1; previous.setAttribute('aria-selected','false'); }
+    const last = selected;
     selected = row && optics.find(p => p.part_number === row.dataset.part);
     if (row) {
       row.tabIndex = 0;
@@ -421,26 +470,47 @@ export function picker(api) {
         list.scrollTop = row.offsetTop;
       }
     }
+    showStar();
     refresh();
     const p = selected, extra = $('specific');
-    extra.replaceChildren();
     $('partInfo').textContent = p?.description || ($('analysisMatch').hidden ? 'No matching optics. Clear one or more filters.' : '');
     $('specs').textContent = p ? [size(p),p.coating,p.efl && 'EFL ' + p.efl + ' mm',
       p.lines_per_mm && p.lines_per_mm + ' lines/mm',p.material].filter(Boolean).join(' ') : '';
     preview(p?.part_number);
+    if (p) suggest(p.kind);
+    // Switching collections should not reset a selected grating's order, etc.
+    if (p && p === last) return;
+    extra.replaceChildren();
     if (!p) return;
-    suggest(p.kind);
+    if (p.hole_range) {
+      const [min,max] = p.hole_range, old = replacement?.entry.opening;
+      const value = old >= min && old <= max ? old : max;
+      extra.append(h('label',{},'Opening (mm)',h('input',{id:'opening',type:'number',min,max,value,step:'any',required:''})));
+    }
+    if (replacement) return;
     if (p.kind === 'grating') extra.append(field('Diffraction order','order',1,1),field('Groove angle (°)','groove_deg',0));
     if (p.kind === 'waveplate') extra.append(field('Fast axis (°)','fast_axis_deg',0));
     if (p.kind === 'polarizer') extra.append(field('Transmission axis (°)','transmission_axis_deg',0));
-    if (p.hole_range) extra.append(field('Opening (mm)','opening',p.hole_range[1]));
   }
-  function filter() {
+  function filter(persist = true) {
+    favourites = catalog.favourites();
+    recent = catalog.recent();
+    for (const button of scopes.children) {
+      const active = button.dataset.scope === scope;
+      button.classList.toggle('on',active);
+      button.setAttribute('aria-pressed',String(active));
+    }
+    const values = Object.fromEntries(filterIds.map(id => [id,$(id).value]));
+    if (persist && !replacement) catalog.saveFilters({...values,scope});
+    const count = filterIds.filter(id => id !== 'partQuery' && !(replacement && id === 'category') && values[id]).length;
+    summary.textContent = count ? 'Filters ('+count+')' : 'Filters';
+    $('clearFilters').disabled = !count && !values.partQuery;
     const query = $('partQuery').value.trim().toLowerCase().split(/\s+/);
     const analysis = 'analysis monitor passive plane beam profile throughput power loss interference fringes irradiance intensity';
-    $('analysisMatch').hidden = !!$('category').value || !query[0] || !query.every(q => analysis.includes(q));
+    $('analysisMatch').hidden = scope !== 'all' || !!$('category').value || !query[0] || !query.every(q => analysis.includes(q));
     const nm = number('partBand');
-    const matches = optics.filter(p => {
+    const collection = catalogScope(optics,scope,favourites,recent);
+    const matches = collection.filter(p => {
       const text = [p.part_number,p.description,kind(p),p.coating,p.material].join(' ').toLowerCase();
       const range = p.wavelength_range_nm;
       return query.every(q => text.includes(q)) && (!$('category').value || kind(p) === $('category').value)
@@ -449,21 +519,34 @@ export function picker(api) {
     });
     $('partCount').textContent = matches.length + (matches.length === 1 ? ' optic' : ' optics');
     $('partChoice').hidden = matches.length === 0;
-    $('partSubmit').disabled = matches.length === 0;
+    $('partSubmit').disabled = busy || matches.length === 0;
     list.replaceChildren(...matches.map(p => h('div',{role:'option',tabindex:-1,'aria-selected':'false',
-        'data-part':p.part_number,title:p.description},
+        'data-part':p.part_number,title:p.description,class:favourites.has(p.part_number) ? 'favourite' : ''},
       h('span',{text:p.part_number}), h('span',{text:kind(p)}),
       h('span',{text:p.efl ? 'f '+p.efl+' mm' : size(p)}))));
     choose(list.children[matches.indexOf(selected)] || list.firstElementChild);
+    if (!collection.length && scope !== 'all') {
+      $('partInfo').textContent = scope === 'recent' ? 'Recently added optics will appear here.' :
+        'Select an optic in All and use the star to save it here.';
+    }
   }
-  function setFilters() {
-    const category = $('category').value;
+  function setFilters(saved = {}) {
+    category = $('category').value;
     const available = optics.filter(p => !category || kind(p) === category);
     for (const [id, key, all] of [['size',size,'All sizes'],['coat',coating,'All coatings']]) {
       const values = Array.from(new Set(available.map(key).filter(Boolean))).sort((a,b) => a.localeCompare(b,undefined,{numeric:true}));
       $(id).replaceChildren(option('',all), ...values.map(v => option(v,v)));
+      if (values.includes(saved[id])) $(id).value = saved[id];
     }
-    filter();
+  }
+  function restoreFilters() {
+    const saved = catalog.filters();
+    scope = ['recent','favourites'].includes(saved.scope) ? saved.scope : 'all';
+    if (optics.some(p => kind(p) === saved.category)) $('category').value = saved.category;
+    for (const id of ['partBand','partQuery']) {
+      if (typeof saved[id] === 'string') $(id).value = saved[id];
+    }
+    setFilters(saved);
   }
   function openAnalysis() {
     switchMode('monitor');
@@ -482,20 +565,27 @@ export function picker(api) {
   };
   $('category').onchange = () => {
     if ($('category').value === 'analysis') {
-      $('category').value = '';
+      $('category').value = category;
       openAnalysis();
-    } else setFilters();
+    } else { setFilters(); filter(); }
   };
   $('clearFilters').onclick = () => {
-    $('category').value = $('partQuery').value = $('partBand').value = '';
+    if (!replacement) $('category').value = '';
+    $('partQuery').value = $('partBand').value = '';
     setFilters();
+    filter();
   };
-  for (const id of ['partQuery','size','coat','partBand']) $(id).oninput = filter;
+  for (const id of ['partQuery','size','coat','partBand']) $(id).oninput = () => filter();
   list.onclick = event => {
     const row = event.target.closest('[role=option]');
     if (row) choose(row);
   };
   list.onkeydown = event => {
+    if (event.key.toLowerCase() === 'f' && !event.metaKey && !event.ctrlKey && !event.altKey) {
+      event.preventDefault();
+      if (!event.repeat) star.click();
+      return;
+    }
     const row = event.target;
     const next = {ArrowUp:row.previousElementSibling,ArrowDown:row.nextElementSibling,
       Home:list.firstElementChild,End:list.lastElementChild}[event.key];
@@ -559,7 +649,7 @@ export function picker(api) {
         if (plane.segment) placeOnRay(plane);
         else pose(plane,hint);
       }
-      setFilters();
+      filter(false);
       $('opticTab').focus({preventScroll:true});
     }
   }
@@ -595,8 +685,14 @@ export function picker(api) {
   $('partForm').onsubmit = async event => {
     event.preventDefault();
     if (busy) return;
-    const request = {op:'add', name:$('partName').value.trim(), position:position(), yaw_deg:number('partYaw'), pitch_deg:number('partPitch')};
-    if (mode === 'monitor') {
+    const request = replacement ? {op:'replace',name:replacement.name,part:selected?.part_number} :
+      {op:'add', name:$('partName').value.trim(), position:position(), yaw_deg:number('partYaw'), pitch_deg:number('partPitch')};
+    if (replacement) {
+      if (!selected || !api.canReplace(replacement)) {
+        $('partError').textContent = 'Check the selection and unlock the component before replacing it.';
+        return;
+      }
+    } else if (mode === 'monitor') {
       Object.assign(request,{type:'monitor',direction:$('crossings').value});
       if ($('shape').value === 'rect') request.size = [number('planeWidth'),number('planeHeight')];
       else request.diameter = number('planeWidth');
@@ -607,16 +703,46 @@ export function picker(api) {
     } else {
       if (!selected) return;
       request.part = selected.part_number;
+    }
+    if (request.part) {
       for (const input of $('specific').querySelectorAll('input')) request[input.id] = input.valueAsNumber;
     }
     busy = $('partSubmit').disabled = true;
     $('partProgress').textContent = 'Tracing before save…';
     $('partError').textContent = '';
-    try { await save(request,version); }
-    finally { busy = $('partSubmit').disabled = false; $('partProgress').textContent = ''; }
+    try {
+      const more = !replacement && $('repeatAdd').checked;
+      if (!await save(request,version,more)) return;
+      if (request.part) catalog.added(request.part);
+      if (more && dialog.open) nextPlacement(request);
+    }
+    finally { busy = false; $('partSubmit').disabled = mode === 'optic' && !selected; $('partProgress').textContent = ''; }
   };
+  function updateReferences(scene) {
+    segment = null;
+    references = [...scene.sources,...scene.elements];
+    reference.replaceChildren(option('','Absolute'),...references.map((item,i)=>option(i,item.name)));
+  }
+  function nextPlacement(request) {
+    const scene = data();
+    version = scene.version;
+    updateReferences(scene);
+    const index = references.findIndex(item => item.name === request.name);
+    $('partName').value = '';
+    suggest(request.type || selected.kind);
+    if (mode === 'optic' && scope === 'recent') filter(false);
+    if (index >= 0) {
+      reference.value = String(index);
+      reference.onchange();
+    }
+    $('partCancel').textContent = 'Done';
+    $('placementHint').textContent = 'Added '+request.name+'. '+$('placementHint').textContent;
+    if (mode === 'optic') $('partQuery').select();
+  }
   async function open(next,item) {
     if (dialog.open || loading) return;
+    replacement = next === 'replace' ? item : null;
+    if (replacement && !api.canReplace(item)) return;
     try {
       if (next === 'hardware') { api.mounts(item); return; }
       if (!parts) {
@@ -626,23 +752,48 @@ export function picker(api) {
         status('');
       }
       optics = parts.filter(p => !hardwareKinds.has(p.kind));
+      const current = replacement && optics.find(p => p.part_number === item.entry.part);
+      if (replacement) optics = optics.filter(p => p.kind === item.type && p !== current);
       const categories = [...new Set(optics.map(kind))].sort();
       $('category').replaceChildren(option('','All categories'), option('analysis','Analysis'), ...categories.map(k => option(k,k)));
       version = data().version;
       $('partForm').reset();
+      selected = null;
+      dialog.classList.toggle('replacing',!!replacement);
+      $('placement').disabled = $('category').disabled = !!replacement;
+      $('replaceHint').hidden = !replacement;
+      $('partCancel').textContent = 'Cancel';
+      $('partSubmit').textContent = replacement ? 'Replace & trace' : 'Add & trace';
+      if (replacement) {
+        scope = 'all';
+        $('category').value = kind({kind:item.type});
+        setFilters({size:size(current || item.entry),coat:current ? coating(current) : ''});
+        $('partFilters').open = true;
+        $('replaceHint').textContent = (item.entry.part ? 'Current part  '+item.entry.part+'. ' :
+          'The catalog prescription will replace the custom optical properties. ')+
+          'The name, position, orientation and mount settings stay in place.';
+      } else restoreFilters();
       const cages = Object.values(data().report.mechanics?.cages || {});
       const caged = cages.some(cage => cage.members.includes(item?.name));
       target = item?.entry && item.type !== 'monitor' && !caged ? item : null;
-      segment = null;
-      references = [...data().sources,...data().elements];
-      reference.replaceChildren(option('','Absolute'),...references.map((item,i)=>option(i,item.name)));
+      updateReferences(data());
       $('sourceNm').value = data().sources[0].wavelength_nm;
       for (const node of document.querySelectorAll('#toolbar .toolGroup,.dock,#turnHandle,#readouts,#labels,#profileDialog')) {
         if (!node.inert) { paused.push(node); node.inert = true; }
       }
       dialog.show();
       dialog.scrollTop = 0;
-      switchMode(next);
+      if (replacement) {
+        mode = 'optic';
+        for (const key of ['optic','source','monitor']) {
+          $(key+'Fields').hidden = $(key+'Fields').disabled = key !== 'optic';
+        }
+        $('preview').hidden = false;
+        $('partHeading').textContent = 'Replace '+item.name;
+        $('partError').textContent = '';
+        filter(false);
+        $('partQuery').focus({preventScroll:true});
+      } else switchMode(next);
     } catch (error) { dialog.close(); status(error.message,true); }
     finally { loading = false; }
   }
@@ -667,7 +818,7 @@ export function picker(api) {
     return position.map((_,i) => hit.segment[i]+hit.t*(hit.segment[i+3]-hit.segment[i]));
   };
   open.place = event => {
-    if (busy) return;
+    if (busy || replacement) return;
     const start = position();
     if (!start.every(Number.isFinite)) { $('partError').textContent = 'Enter valid coordinates before placing.'; return; }
     const result = benchPose(api,event,start);

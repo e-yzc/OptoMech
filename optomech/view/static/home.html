@@ -197,15 +197,16 @@ const designBase = file => '/design/' + encodeURIComponent(file) + '/';
 const recoveryKey = file => 'optomech.fields.1:' + (window.bench ? 'srcdoc' : '') + designBase(file);
 const lockKey = file => 'optomech.locks.1:' + JSON.stringify([$('folder').textContent,file]);
 const groupKey = file => 'optomech.groups.1:' + JSON.stringify([$('folder').textContent,file]);
+const measureKey = file => 'optomech.measures.1:' + JSON.stringify([$('folder').textContent,file]);
 function storedDraft(file) {
   try { return sessionStorage.getItem(recoveryKey(file)); } catch { return null; }
 }
 function updateRecovery(request, result) {
-  // A design copy inherits its assemblies, but not the original's locks.
+  // Copies inherit assemblies and dimensions. Locks stay with the original.
   try {
-    for (const key of [lockKey,groupKey]) {
+    for (const key of [lockKey,groupKey,measureKey]) {
       const old = key(request.file);
-      const carry = request.action === 'rename' || (key === groupKey && request.action === 'duplicate');
+      const carry = request.action === 'rename' || (key !== lockKey && request.action === 'duplicate');
       const value = carry && localStorage.getItem(old);
       if (result.file) {
         if (value) localStorage.setItem(key(result.file),value);
@@ -242,6 +243,7 @@ function openDesign(file) {
     frame.dataset.recoveryKey = recoveryKey(file);
     frame.dataset.lockKey = lockKey(file);
     frame.dataset.groupKey = groupKey(file);
+    frame.dataset.measureKey = measureKey(file);
     if (window.bench) {
       frame.dataset.base = base;
       frame.srcdoc = window.bench.editor;
@@ -449,7 +451,7 @@ function begin(id, design) {
   const file = design?.file, stem = file?.replace(/\.ya?ml$/i,'');
   const operation = {
     rename:['Rename design','Rename the YAML file and its notes. The scene contents stay unchanged.','Rename',stem],
-    duplicate:['Duplicate design','Copy '+file+' and its saved notes.','Create copy',stem+' copy'],
+    duplicate:['Duplicate design','Copy '+file+' with its saved notes, groups and measurements.','Create copy',stem+' copy'],
     delete:['Delete design?','Permanently delete '+file+' and its saved notes. This cannot be undone.','Delete'],
     example:[design?.title,design?.hint,'Create copy',design?.id],
     import:['Import YAML','A copy will be saved in your workspace. The original stays unchanged.','Import copy']

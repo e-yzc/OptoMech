@@ -311,3 +311,88 @@ def test_delete_preserves_unrelated_yaml():
     assert delete_components(text, ["A", "C"]) == "elements: [ {name: B}, ] # keep\n"
     text = "elements:\n- name: A\n  position: [1,2,3]\n# keep\n- {name: B}\n"
     assert delete_components(text, ["A"]) == "elements:\n# keep\n- {name: B}\n"
+
+
+def test_replace_catalog_part_preserves_placement_and_history(tmp_path):
+    path = tmp_path / "scene.yaml"
+    scene = SCENE.replace("  - name: D", "  - {name: L, part: LA1509-A, flip: true, position: [15, 0, 0], "
+                          "axis: [1, 0, 0]} # focus\r\n  - name: D")
+    path.write_bytes(scene.encode())
+    doc = _SceneDoc(path, None, "cpu")
+    version = doc.current()["version"]
+    request = {"op": "replace", "name": "L", "part": "AC254-100-A"}
+    with pytest.raises(SceneError, match="same category"):
+        doc.edit(dict(request, part="BB1-E02"), version)
+    assert path.read_bytes() == scene.encode()
+    version = doc.edit(request, version)
+    assert path.read_bytes() == scene.replace("LA1509-A", "AC254-100-A").encode()
+    doc.edit({"op": "undo"}, version)
+    assert path.read_bytes() == scene.encode()
+
+
+def test_replace_custom_detector_removes_old_aperture(tmp_path):
+    path = tmp_path / "scene.yaml"
+    path.write_bytes(SCENE.encode())
+    doc = _SceneDoc(path, None, "cpu")
+    doc.edit({"op": "replace", "name": "D", "part": "CS165MU/M"}, doc.current()["version"])
+    assert "diameter: 5" not in path.read_text()
+    assert "0.00, 0] # sensor" in path.read_text()
+    assert doc.current()["elements"][0]["part"] == "CS165MU/M"
+
+
+def test_optimizer_preview_apply_and_undo(tmp_path):
+    path = tmp_path / "focus.yaml"
+    scene = SCENE.replace("  - name: D", "  - {name: L, part: LA1509-A, position: [15, 0, 0], "
+                          "axis: [1, 0, 0]}\r\n  - name: D").replace("50, 0.00", "110, 0.00") + "...\r\n"
+    path.write_bytes(scene.encode())
+    doc = _SceneDoc(path, None, "cpu")
+    version = doc.current()["version"]
+    result = doc.optimize({"move": "D", "vary": "x", "range": 10, "detector": "D"}, version)
+    assert path.read_bytes() == scene.encode()
+    with pytest.raises(SceneError, match="again"):
+        doc.edit({"op": "optimize", "token": "stale"}, version)
+    new = doc.edit({"op": "optimize", "token": result["token"]}, version)
+    assert path.read_bytes() != scene.encode()
+    assert "optimize:" not in path.read_text() and "# sensor" in path.read_text()
+    with pytest.raises(StaleVersion):
+        doc.edit({"op": "optimize", "token": result["token"]}, version)
+    doc.edit({"op": "undo"}, new)
+    assert path.read_bytes() == scene.encode()
+
+
+def test_configured_optimizer_uses_saved_constraints(tmp_path):
+    path = tmp_path / "fields.yaml"
+    path.write_bytes((Path(__file__).parents[2] / "examples/worst_field.yaml").read_bytes())
+    doc = _SceneDoc(path, None, "cpu")
+    saved = doc.current()
+    result = doc.optimize({"iterations": 40}, saved["version"])
+    assert result["valid"] and result["feasible"] and result["converged"]
+    assert result["objective"] < result["initial_objective"]
+    assert doc.current()["version"] == saved["version"]
+    doc.edit({"op": "optimize", "token": result["token"]}, saved["version"])
+    assert doc.current()["optimization"] == saved["optimization"]
+
+
+@pytest.mark.parametrize("flow", [True, False])
+def test_replace_pinhole_and_iris_applies_compatible_opening_and_undo(tmp_path, flow):
+    path = tmp_path / "stops.yaml"
+    entry = ("  - {name: stop, part: P500K, position: [10, 0, 0], axis: [1, 0, 0]}" if flow else
+             "  - name: stop\r\n    part: P500K\r\n    position: [10, 0, 0]\r\n    axis: [1, 0, 0]")
+    path.write_bytes(SCENE.replace("  - name: D", entry + "\r\n  - name: D").encode())
+    doc = _SceneDoc(path, None, "cpu")
+    version = doc.current()["version"]
+    swap = {"op": "replace", "name": "stop", "part": "ID12/M"}
+    with pytest.raises(SceneError, match="opening"):
+        doc.edit(dict(swap, opening=13), version)
+    version = doc.edit(swap, version)
+    assert doc.current()["elements"][0]["entry"]["opening"] == 12
+    version = doc.edit(dict(swap, part="ID8/M", opening=4.5), version)
+    assert doc.current()["elements"][0]["entry"]["opening"] == 4.5
+    version = doc.edit(swap, version)
+    assert doc.current()["elements"][0]["entry"]["opening"] == 4.5
+    iris = path.read_bytes()
+    version = doc.edit(dict(swap, part="P500K"), version)
+    assert "opening" not in path.read_text()
+    assert doc.current()["elements"][0]["part"] == "P500K"
+    doc.edit({"op": "undo"}, version)
+    assert path.read_bytes() == iris

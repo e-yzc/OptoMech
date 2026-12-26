@@ -333,6 +333,9 @@ def _handler(library: Workspace | None, single: _SceneDoc | _SessionDoc | None,
                         self._json(library.create(request), 201)
                     return
                 doc, route = self._route(url.path)
+                if route == "/api/optimize" and isinstance(doc, _SceneDoc):
+                    self._json(_clean(doc.optimize(request, version)))
+                    return
                 if route == "/api/mounts" and isinstance(doc, _SceneDoc):
                     from ..mechanics.selection import installed_scene, suggest_mounts
 
@@ -367,6 +370,8 @@ def _handler(library: Workspace | None, single: _SceneDoc | _SessionDoc | None,
                             if any(el.mount for el in preview.scene.elements):
                                 drawing["hardware"] = {**mount_geometry(preview.scene),
                                                        "updates": preview.mount_updates}
+                            else:
+                                drawing["collisions"] = mount_geometry(preview.scene)["collisions"]
                             self._json(_clean(drawing))
                         return
                     traced = doc.preview(edits, version)

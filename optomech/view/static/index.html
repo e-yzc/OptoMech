@@ -67,6 +67,14 @@
   .label { color: var(--text); font-size: 11px; padding: 1px 5px; border-radius: 3px;
            background: rgba(13,16,20,.72); border: 1px solid var(--line); white-space: nowrap; }
   .label.src { color: var(--accent); }
+  .label.cyl::after { content:'CYL'; margin-left:6px; color:#68e0db; font-size:10px; font-weight:600; }
+  .label.collision { color:#ffd4ce; border-color:#eb705e; background:#391e1c; }
+  .label.collision::before { content:'⚠'; color:#ff937c; margin-right:5px; }
+  #collisionNotice { position:absolute; left:12px; bottom:39px; z-index:2; font-size:12px;
+    border-left:3px solid #ff7666; color:#ffc0b4; background:#311b1bf5; padding:6px 10px;
+    max-width:min(430px,90%); max-height:32%; overflow:auto; overflow-wrap:anywhere; }
+  #collisionNotice summary { cursor:pointer; font-weight:600; }
+  #collisionNotice div { padding-top:5px; color:#ffdfda; }
   .label.blockMark { display:grid; place-items:center; padding:0; width:15px; height:15px; border-radius:50%;
     border:1px solid #f3b64b; color:#ffc672; background:#281c10; font:600 14px/12px system-ui; }
   #beamBlock { position:absolute; top:10px; right:12px; z-index:1; max-width:min(290px,54%); padding:5px 9px;
@@ -76,6 +84,7 @@
   #beamBlock:hover { background:#283241; }
   #stage:has(#measureOptions:not([hidden])) #beamBlock, #app:has(#partDialog[open]) #beamBlock { display:none; }
   .label.meas { color: #9fe8ff; border-color: #2f6f87; font-variant-numeric: tabular-nums; }
+  #showMeasures { border-top:1px solid var(--line); }
   .pin { pointer-events: auto; cursor: pointer; background: var(--note); color: #1b1600; font-weight: 700; font-size: 11px;
          border-radius: 10px 10px 10px 2px; padding: 1px 6px; box-shadow: 0 1px 4px rgba(0,0,0,.6); max-width: 220px;
          overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
@@ -100,10 +109,16 @@
           background: rgba(21,26,33,.92); padding: 8px 14px; border-radius: 6px; border: 1px solid var(--line); }
   #tab-analysis { line-height:1.45; }
   #tab-analysis .row { justify-content:space-between; }
-  #powerFilters { display:grid; grid-template-columns:1fr 1fr; gap:8px; margin:12px 0; }
-  #powerFilters label { color:var(--muted); font-size:12px; min-width:0; }
-  #powerFilters select { display:block; background:var(--bg); border:1px solid #344153; color:var(--text);
+  #powerFilters, #focusFields { display:grid; grid-template-columns:1fr 1fr; gap:8px; margin:12px 0; }
+  #powerFilters label, #optimizer label { color:var(--muted); font-size:12px; min-width:0; }
+  #powerFilters select, #optimizer select, #optimizer input { display:block; background:var(--bg); border:1px solid #344153; color:var(--text);
     width:100%; font:inherit; padding:6px 2px; border-radius:4px; margin-top:3px; text-overflow:ellipsis; }
+  #optimizer { margin:0 0 12px; padding:10px; background:var(--panel2); border-radius:6px; }
+  #optimizer summary { cursor:pointer; font-weight:600; }
+  #optimizer input { box-sizing:border-box; padding-left:6px; }
+  #optimizer .row { align-items:flex-end; flex-wrap:wrap; }
+  #optResult { line-height:1.5; overflow-wrap:anywhere; }
+  #optResult:not(:empty), #optResult button { margin-top:10px; }
   #powerTotals { margin:10px 0; }
   #powerResults .card { background:var(--panel2); font-variant-numeric:tabular-nums; }
   #powerResults .meter { background:#354356; margin:8px 0; height:4px; border-radius:3px; overflow:hidden; }
@@ -243,7 +258,7 @@
   #partFilters summary { margin:0 0 6px; color:#b6dfff; cursor:pointer; }
   #placementHint { line-height:1.45; color:#b6dfff; margin:4px 0 8px; }
   #partProgress { margin-right:auto; font-size:12px; color:#b6dfff; }
-  #app:has(#partDialog[open]) #stage canvas { cursor:crosshair !important; }
+  #app:has(#partDialog[open]:not(.replacing)) #stage canvas { cursor:crosshair !important; }
   @media(max-width:720px) {
     #app:has(#partDialog[open].docked) { grid-template-columns:0 minmax(0,1fr) 0; grid-template-rows:minmax(0,1fr) auto auto 53%; }
     #partDialog[open].docked { grid-area:4/2; border-top:1px solid var(--line); }
@@ -311,6 +326,7 @@
   #turnHandle:active { cursor:grabbing; }
 </style>
 <link rel="stylesheet" href="./editor.css">
+<link rel="stylesheet" href="./catalog.css">
 <link rel="stylesheet" href="./inspector.css">
 <script type="importmap">
 { "imports": {
@@ -367,6 +383,7 @@
   <button data-mode="distance">Distance <kbd>D</kbd></button>
   <button data-mode="angle">Angle <kbd>A</kbd></button>
   <button data-mode="height">Height <kbd>H</kbd></button>
+  <button id="showMeasures" hidden>Measurements <span id="measureCount"></span></button>
 </div>
 <div id="arrangeMenu" popover>
   <strong id="arrangeNote"></strong>
@@ -470,6 +487,7 @@
     </div>
     <div id="partTabs" class="seg"><button id="opticTab" type="button">Optics</button><button id="sourceTab" type="button">Sources</button><button id="monitorTab" type="button">Analysis</button><button id="hardwareTab" type="button">Hardware</button>
     </div>
+    <div id="replaceHint" class="meta" hidden></div>
     <div id="pickerBody">
       <div>
         <fieldset id="opticFields">
@@ -511,6 +529,7 @@
       </div>
     </div>
     <div class="row" style="justify-content:flex-end;flex-wrap:wrap"><div id="partError" role="alert" style="width:100%"></div><span role="status" id="partProgress"></span><button class="btn" type="button" id="partCancel">Cancel</button>
+      <label id="repeatLabel"><input type="checkbox" id="repeatAdd"> Keep open</label>
       <button class="btn primary" id="partSubmit">Add & trace</button></div>
   </form>
 </dialog>
@@ -525,6 +544,7 @@
     <div id="banner"></div>
     <div id="rayPreview" hidden></div>
     <button id="beamBlock" hidden></button>
+    <details id="collisionNotice" hidden><summary></summary><div></div></details>
     <div id="mountStatus" hidden></div>
     <div id="busy">Tracing…</div>
     <div id="hint">drag to orbit right-drag to pan scroll to zoom click to inspect redraws when the scene file is saved</div>
@@ -536,6 +556,21 @@
     </div>
     <div class="tab on" id="tab-inspect"><div id="inspect"><p class="meta">Click an element, a source, a ray or a detector card to inspect it. Hover highlights.</p></div><div id="measures"></div></div>
     <div class="tab" id="tab-analysis">
+      <details id="optimizer" hidden>
+        <summary>Optimizer</summary>
+        <form id="optForm">
+          <p class="meta" id="optGoal"></p>
+          <div id="focusFields">
+            <label>Move<select id="optMove" required></select></label>
+            <label>Direction<select id="optVary"><option value="along_axis">Along axis</option><option>x</option><option>y</option><option>z</option></select></label>
+            <label>Travel ± (mm)<input id="optRange" type="number" min="0" step="any" value="10" required></label>
+            <label>Detector<select id="optDetector" required></select></label>
+          </div>
+          <div class="row"><label>Max iterations<input type="number" id="optIterations" min="1" max="200" value="40" required></label>
+            <button class="btn" id="optRun">Run optimizer</button></div>
+        </form>
+        <div id="optResult" aria-live="polite"></div>
+      </details>
       <div class="row"><h1>Throughput</h1><button class="btn" id="exportPower" disabled>Export CSV</button></div>
       <div id="powerDraft" class="meta" hidden></div>
       <div id="powerFilters">
@@ -583,6 +618,7 @@
       <label><input type="checkbox" id="vendorBodies" checked>Vendor bodies</label>
       <label><input type="checkbox" id="gridOn" checked>Grid (25 mm)</label>
       <label><input type="checkbox" id="labelsOn" checked>Labels</label>
+      <label><input type="checkbox" id="measuresOn" checked>Measurements</label>
       <small id="bodyNote"></small>
       <div class="grp">Rays by source</div><div id="srcToggles"></div>
       <div class="grp">Paths by fate</div>
@@ -648,10 +684,12 @@ import { numericField } from './fields.js';
 import { fieldRecovery, captureFields } from './recovery.js';
 import { componentLocks, componentMenu, confirmRemoval } from './components.js';
 import { componentGroups } from './groups.js';
+import { dimensions, pointCount, positionOf } from './measures.js';
 import { installMovement } from './movement.js';
 import { designKeys, installDrag } from './interaction.js';
-import { diagramTriangles, schematicPaths } from './schematic.js';
+import { diagramTriangles, schematicPaths, lensProfile } from './schematic.js';
 import { docks } from './docks.js';
+import { optimizerPanel } from './optimizer.js';
 import { analysisPanel, detectorPanel, lengthLabel } from './analysis.js';
 import { interfaceWatcher, liveMeasurements, liveRays } from './live.js';
 import { arrangement, previewPose, placementScene } from './arrange.js';
@@ -1071,19 +1109,24 @@ function schematicSymbol(el, isStop) {
   if (el.type === 'lens') {
     // Each face from its radius (positive: centre of curvature along the axis): the face met first (on the -axis
     // side) bulges out when its radius is positive, the last one when it is negative; a plane face is flat.
-    const faces = (el.surfaces || []).filter(f => Math.hypot(...f.origin.map((v, k) => v - el.position[k])) > 1e-3)
+    const faces = el.surfaces.filter(s => s.kind === 'refract')
       .sort((p, q) => n.dot(new THREE.Vector3(...p.origin)) - n.dot(new THREE.Vector3(...q.origin)));
-    const R = f => (f && typeof f.radius_mm === 'number') ? f.radius_mm : Infinity;
-    const r1 = faces.length ? R(faces[0]) : 1, r2 = faces.length ? R(faces[faces.length - 1]) : -1;
-    const shapeOf = (r, outward) => !isFinite(r) ? 0 : (r > 0) === outward ? 0.1 : -0.025;  // convex, concave
-    const k1 = shapeOf(r1, true), k2 = shapeOf(r2, false);
+    const {front,back,cylinder,seams} = lensProfile(faces);
     const side = Math.sign(at(c.clone().add(n)).sub(m).dot(across)) || 1;  // +1: the axis points along `across`
-    const t0 = 0.04;  // half the edge thickness, of the aperture's length
+    const t0 = seams.length ? 0.065 : 0.04;
     const face = (k, dir) => Array.from({ length: 17 }, (_, i) => {
-      const t = i / 16; return a.clone().lerp(b, t).addScaledVector(across, dir * len * (t0 + k * Math.sin(Math.PI * t)));
+      const t = i / 16; return a.clone().lerp(b, t).addScaledVector(across, dir * len * (t0 + k * 4*t*(1-t)));
     });
-    const pts = [...face(k1, -side), ...face(k2, side).reverse()];
-    fill(pts, 0x7fb2e5, 0.55); stroke(pts, 0xb5d6f7);
+    const left = face(front,-side), right = face(back,side);
+    const pts = [...left,...right.slice().reverse()];
+    fill(pts, cylinder ? 0x36bcb9 : 0x7fb2e5, 0.55);
+    stroke(pts, cylinder ? 0x8eeee8 : 0xb5d6f7);
+    // Cemented boundaries curve toward the same side as the physical interface.
+    seams.forEach((sign,j) => stroke(left.map((p,i) => p.clone().lerp(right[i],
+      (j+1)/(seams.length+1) + sign*.16*(2*(i/8-1)**2-1)/seams.length)),0x80aacd,false));
+    if (cylinder) for (const i of [3,5,11,13]) {
+      stroke([left[i].clone().lerp(right[i],.15),left[i+1].clone().lerp(right[i+1],.85)],0x8eeee8,false);
+    }
   } else if (el.type === 'ideal_lens') {  // a double arrow
     const head = len * 0.08;
     stroke([a, b], 0xf2c879, false);
@@ -1205,7 +1248,7 @@ function showBlockages(blocks) {
     setView('persp');
     if (!element || !byName.has(element)) return;
     const kind = lastData.sources.some(s => s.name === element) ? 'source' : 'element';
-    select({kind,name:element,role},false,undefined,true);
+    select({kind,name:element,role});
     const box = boxOf(element,role);
     if (!box.isEmpty()) fit(box.expandByScalar(12));
   };
@@ -1306,6 +1349,22 @@ function drawHardware(data, shapes, box, body, layout) {
   }
 }
 
+function showCollisions(collisions) {
+  const notice = $('collisionNotice');
+  const rows = view === 'schematic' && collisions || [];
+  notice.hidden = !rows.length;
+  if (rows.length) {
+    notice.querySelector('summary').textContent = rows.length === 1
+      ? '⚠ Collision '+rows[0].a.element+' × '+rows[0].b.element : '⚠ '+rows.length+' physical collisions';
+    notice.querySelector('div').replaceChildren(...rows.map(c => h('div',{text:c.message})));
+  } else notice.open = false;
+  const names = new Set(rows.flatMap(c => [c.a.element,c.b.element]));
+  for (const [name,objects] of byName) for (const obj of objects) {
+    if (obj.isCSS2DObject) obj.element.classList.toggle('collision',names.has(name));
+  }
+  componentLabels.invalidate();
+}
+
 function draw(data) {
   const layout = proposal || draftRays?.hardware;
   if (layout) data = {...data, shapes:layout.shapes, table:layout.board};
@@ -1333,6 +1392,9 @@ function draw(data) {
     const p = new THREE.Vector3(...place(el.position)); box.expandByPoint(p);
     if (showLabels) {
       const caption = label(el.part && view !== 'schematic' ? `${el.name} ${el.part}` : el.name, p);
+      if (view === 'schematic' && el.type === 'lens' && el.surfaces.some(s => s.cylinder) && !/^cyl$/i.test(el.name)) {
+        caption.element.classList.add('cyl');
+      }
       componentLabels.attach(caption, el.name, data.file, view);
       content.add(caption);
       add(el.name, caption);
@@ -1353,6 +1415,7 @@ function draw(data) {
     }
   }
 
+  showCollisions(layout?.collisions ?? draftRays?.collisions ?? data.report.collisions);
   drawHardware(data, shapes, box, body, layout);
   const size = box.getSize(new THREE.Vector3()), centre = box.getCenter(new THREE.Vector3());
   let tableZ = box.min.z - 50;
@@ -1449,7 +1512,7 @@ function setView(v) {
   $('scalebar').hidden = view === 'schematic';
   updatePickTools();
   if (redraw && lastData) {
-    draw(lastData); drawMeasures(); drawNotes();
+    draw(lastData); drawNotes();
     if (selected?.kind === 'ray') renderInspect();
   }
   fit();
@@ -1557,6 +1620,10 @@ function setHover(p) {
 }
 
 let mode = 'select', snapping = true;
+$('measuresOn').onchange = () => {
+  if (!$('measuresOn').checked && !$('measureOptions').hidden) setMode('select');
+  drawMeasures();
+};
 const snapKey = 'optomech.snapping';
 try { snapping = localStorage.getItem(snapKey) !== 'off'; } catch {}
 function setSnapping(enabled) {
@@ -1598,6 +1665,10 @@ function updatePickTools() {
 function setMode(m) {
   mode = m;
   const measuring = ['distance','angle','height'].includes(m);
+  if (measuring && !$('measuresOn').checked) {
+    $('measuresOn').checked = true;
+    drawMeasures();
+  }
   $('measureOptions').hidden = !measuring;
   $('measureTools').classList.toggle('on',measuring);
   const modeName = measuring ? m[0].toUpperCase()+m.slice(1) : 'Measure';
@@ -1615,7 +1686,7 @@ renderer.domElement.addEventListener('pointerdown', e => { down = [e.clientX, e.
 renderer.domElement.addEventListener('pointerup', e => {
   if (!down || Math.hypot(e.clientX - down[0], e.clientY - down[1]) > 4 || e.button !== 0) return;  // a drag orbits
   if ($('partDialog').open) return openPicker.place(e);
-  const p = pickAt(e);
+  const p = pickAt(e, !!pointCount[mode] && (view === 'schematic' || (snapping && !e.altKey)));
   if (mode === 'select') select(p && p.kind !== 'point' && p.kind !== 'table' ? p : null);
   else if (mode === 'note') { if (p) startNote(p); }
   else if (p) measurePick(p, snapping && !e.altKey);
@@ -1748,7 +1819,7 @@ for (const dialog of [$('partDialog'),$('recoverFields')]) {
 document.addEventListener('input', e => {
   if (e.target.matches('textarea')) updateDocumentState();
 });
-async function saveEdit(request, base) {
+async function saveEdit(request, base, keepOpen = false) {
   if (saving || drag) return;
   saving = true;
   $('app').inert = true;
@@ -1762,8 +1833,8 @@ async function saveEdit(request, base) {
     if (request.op === 'delete') {
       recordDeletion(request.names);
       select(null);
-    } else if (request.op === 'paste' && request.items) {
-      remember({saved:true, groupChange:groups.add(request.groups || [])});
+    } else if ((request.op === 'paste' && request.items) || request.op === 'replace' || request.op === 'add') {
+      remember({saved:true, groupChange:request.op === 'paste' ? groups.add(request.groups || []) : undefined});
       pendingHistory.blockRedo = false;
     } else if (['undo','redo'].includes(request.op)) {
       const opposite = request.op === 'undo' ? 'redo' : 'undo';
@@ -1777,11 +1848,14 @@ async function saveEdit(request, base) {
     }
     await poll(true);
     if (shownVersion !== result.version) return;
-    if (['add','mount','paste'].includes(request.op)) {
+    if (request.op === 'replace') {
+      $('partDialog').close();
+      select({kind:'element',name:request.name});
+    } else if (!keepOpen && ['add','mount','paste'].includes(request.op)) {
       $('partDialog').close();
       const items = request.op === 'paste' ? request.items : null;
       const first = items?.[0] || request;
-      select({kind:first.group === 'sources' ? 'source' : 'element', name:first.name},false,items?.map(item => item.name));
+      select({kind:first.group === 'sources' ? 'source' : 'element', name:first.name},items?.map(item => item.name));
       fit();
       if (request.type === 'monitor') openProfile(selectedOptic());
     }
@@ -1806,7 +1880,21 @@ const openPicker = picker({$, h, getJSON, scene, canvas:renderer.domElement,
     diagram:rayGroup.children.find(line => line.userData.rows), rayLines, rayIndex}),
   mounts:item => mountUI.open(item ? [item.name] : null),
   plane:() => planeAt(placementScene(draftRays || lastData,drafts),selected),
-  data:() => placementScene(lastData,drafts), save:saveEdit, status:statusText});
+  data:() => placementScene(lastData,drafts), save:saveEdit, status:statusText,
+  canReplace:item => {
+    if (locks.blocked([item.name])) return false;
+    const pending = drafts.get(JSON.stringify(['elements',item.name]));
+    if (Object.keys(pending || {}).some(key => !['position','axis','yaw_deg','pitch_deg'].includes(key))) {
+      statusText('Save or reset changes to the optical properties of '+item.name+' before replacing it.',true);
+      return false;
+    }
+    return true;
+  }});
+function replaceAction(item) {
+  if (!lastData.editor || !item.entry || !['lens','mirror','detector','filter','beamsplitter','waveplate','prism',
+    'grating','block','faraday_rotator','polarizer'].includes(item.type)) return null;
+  return () => openPicker('replace',item);
+}
 function selectedOptic() { return lastData?.elements.find(el => el.name === selected?.name); }
 $('add').onclick = () => openPicker('optic', selectedOptic());
 $('addMonitor').onclick = () => openPicker('monitor', selectedOptic());
@@ -1911,7 +1999,7 @@ function recordDeletion(names) {
   let next = drafts;
   for (let i = pendingHistory.undo.length - 1; i >= 0; i--) {
     const entry = pendingHistory.undo[i];
-    if (entry.saved || entry.lockChange || entry.groupChange) continue;
+    if (!entry.drafts) continue;
     discard(entry.drafts);
     if (JSON.stringify([...next]) === JSON.stringify([...entry.drafts])) pendingHistory.undo.splice(i,1);
     else next = entry.drafts;
@@ -1945,12 +2033,13 @@ function previewPositions() {
       }
     }
   }
+  drawMeasures();
   refreshHighlights();
 }
 function restorePending(snapshot) {
   drafts.clear();
   for (const [key, value] of snapshot.drafts) drafts.set(key, value);
-  select(snapshot.selection,true,snapshot.names);
+  select(snapshot.selection,snapshot.names);
   previewPositions();
   historyButtons();
 }
@@ -1961,6 +2050,12 @@ function history(op) {
     pendingHistory[op].pop();
     const opposite = pendingHistory[op === 'undo' ? 'redo' : 'undo'];
     statusText('');
+    if (state.measureChange) {
+      opposite.push({measureChange:rulers.apply(state.measureChange)});
+      drawMeasures();
+      historyButtons();
+      return;
+    }
     if (state.groupChange) {
       opposite.push({groupChange:groups.apply(state.groupChange)});
       refreshGroups();
@@ -2025,7 +2120,7 @@ function pickSelection(hit,event) {
   const names = groups.toggle(selectionNames,hit.name);
   const name = names.at(-1);
   const p = name ? {name,kind:lastData.sources.some(s => s.name === name) ? 'source' : 'element'} : null;
-  select(p,true,names,true);
+  select(p,names);
 }
 const selectionState = () => ({data:lastData,names:selectionNames,
   enabled:!!lastData?.editor && !$('partDialog').open && !saving && !drag && shownVersion === version});
@@ -2033,7 +2128,7 @@ function refreshGroups() {
   if (!lastData) return;
   $('componentMenu').hidePopover();
   $('arrangeMenu').hidePopover();
-  if (!drag && selected?.name) select(selected,true,selectionNames,true);
+  if (!drag && selected?.name) select(selected,selectionNames);
   tree(lastData);
 }
 const groups = componentGroups({state:selectionState,remember,status:statusText,refresh:refreshGroups});
@@ -2077,7 +2172,7 @@ function moveExactly() {
 $('moveExactly').onclick = moveExactly;
 const refreshDrag = installDrag({
   canvas:renderer.domElement, pick:pickAt, click:pickSelection,
-  select:hit => select(hit,true,selectionNames.includes(hit.name) ? selectionNames : undefined),
+  select:hit => select(hit,selectionNames.includes(hit.name) ? selectionNames : undefined),
   state:editState, snapDrag:openPicker.snapDrag,
   start:() => arrange.startGroup() && beginTransform(),
   move:arrange.moveGroup, end(cancel) { openPicker.clearCue(); finishTransform(cancel); }
@@ -2108,7 +2203,8 @@ function removeSelection() {
   if (!selectionNames.length) return statusText('Select a component first.');
   if (saving || drag || !lastData?.editor || version !== shownVersion || $('deleteDialog').open) return;
   if (locks.blocked(selectionNames)) return;
-  confirmRemoval({$,h,getJSON,data:lastData,names:[...selectionNames],notes,drafts,locks,groups,save:saveEdit});
+  confirmRemoval({$,h,getJSON,data:lastData,names:[...selectionNames],notes,drafts,locks,groups,save:saveEdit,
+    measurementCount:rulers.countAttached(selectionNames)});
 }
 function deleteButton(item) {
   return lastData.editor && item.entry ? h('button',{class:'btn danger removeComponent',
@@ -2116,7 +2212,7 @@ function deleteButton(item) {
     text:selectionNames.length > 1 ? 'Delete selection ('+selectionNames.length+')' : 'Delete component',
     onclick:removeSelection}) : null;
 }
-componentMenu({$,h,stage,canvas:renderer.domElement,pick:pickAt,select,editAction,locks,groups,
+componentMenu({$,h,stage,canvas:renderer.domElement,pick:pickAt,select,inspectSelection,editAction,locks,groups,replaceAction,
   state() {
     const state = selectionState();
     return {...state,enabled:state.enabled && !mountUI.isOpen()};
@@ -2141,6 +2237,7 @@ $('workspaceKeys').hidden = !window.frameElement;
 function workbench(data) {
   $('mountActions').hidden = !data.editor;
   $('arrange').hidden = !data.editor;
+  loadOptimizer(data);
   analysis.load(data);
   profile.load(data);
   refreshLive(true);
@@ -2164,16 +2261,16 @@ function workbench(data) {
 // ------------------------------------------------------------------ the inspector
 const switchTab = docks({$,h,changed:() => { if (lastData) refreshLive(); }});
 
-function select(p, keepAnalysis=false, names, keepTab=false) {
+function inspectSelection(p) {
+  select(p);
+  switchTab('inspect');
+}
+function select(p, names) {
   selectionNames = groups.expand(names || (p?.name && ['source','element'].includes(p.kind) ? [p.name] : []));
   $('mountSelected').hidden = mountSelection().length < 2;
   $('arrange').querySelector('span').textContent = selectionNames.length > 1 ? 'Arrange ('+selectionNames.length+')' : 'Arrange';
   selected = p ? (p.kind === 'ray' ? { kind: 'ray', id: p.id, bounce: p.bounce, branch: p.branch, t: p.t } : { kind: p.kind, name: p.name, role: p.role }) : null;
   refreshHighlights(); renderInspect();
-  if (keepTab) return;
-  if (keepAnalysis && $('tab-analysis').classList.contains('on') &&
-      $('tab-analysis').parentElement === $('tab-inspect').parentElement) return;
-  switchTab(p ? 'inspect' : 'scene');
 }
 
 function section(title, ...kids) {
@@ -2304,8 +2401,10 @@ const beamURL = name => `./api/beam?detector=${encodeURIComponent(name)}${stepQ(
 
 const profile = profiles({$,h,num,refresh:() => refreshLive(true),data:() => lastData});
 const openProfile = profile.open;
+const loadOptimizer = optimizerPanel({$,h,num,getJSON,saveEdit,locks,
+  ready:base => lastData && base === version && base === shownVersion && !drafts.size && !saving && !drag});
 const readouts = detectorPanel({$,h,num,select,drawSpot});
-const analysis = analysisPanel({$,h,num,refresh:() => refreshLive(true),openProfile,select});
+const analysis = analysisPanel({$,h,num,refresh:() => refreshLive(true),openProfile,select:inspectSelection});
 const refreshLive = liveMeasurements({getJSON,stepQ,entries:draftEntries,moving:() => !!drag,
   panels:{profile,throughput:analysis}});
 function rayStatus(quality,text,count) {
@@ -2324,7 +2423,7 @@ function showMountStatus(layout, quality) {
   if (summary) summary.textContent = mountSummary(selectedOptic(),layout);
   const badge = $('mountStatus');
   const issues = [...(layout?.updates?.items || []).map(item => item.error),
-    ...(layout?.diagnostics || []), ...(layout?.collisions || []).map(c => c.message)].filter(Boolean);
+    ...(layout?.diagnostics || []), ...(view === 'schematic' ? [] : layout?.collisions || []).map(c => c.message)].filter(Boolean);
   const parts = [];
   for (const [name, stack] of Object.entries(layout?.assemblies || {})) {
     const saved = lastData.elements.find(el => el.name === name)?.stack;
@@ -2353,6 +2452,7 @@ function resetRayPreview() {
 const rayPreview = liveRays({getJSON,stepQ,entries:draftEntries,
   pending() {
     $('mountStatus').hidden = true;
+    if (view === 'schematic') showCollisions([]);
     if (draftRays) draftRays.quality = 'pending';
     if (!drag || !draftRays) readouts.pending();
     if (!drag || $('rayPreview').dataset.quality !== 'quick') rayStatus('pending','Tracing draft…');
@@ -2361,6 +2461,8 @@ const rayPreview = liveRays({getJSON,stepQ,entries:draftEntries,
     if (!lastData) return;
     const priorStops = (draftRays || lastData).schematic_stops;
     draftRays = result && {...lastData,...result,quality};
+    if (view === 'schematic') showCollisions(error ? [] :
+      proposal?.collisions ?? result?.hardware?.collisions ?? result?.collisions ?? lastData.report.collisions);
     readouts.render(lastData, quality, result?.readouts);
     if (error) {
       showMountStatus(null);
@@ -2455,6 +2557,8 @@ async function renderInspect() {
   box.append(h('div',{},componentHeading(el), h('div', { class: 'meta', text: `${el.type}${el.part ? ' ' + el.part : ''}${selected.role ? ' picked: ' + selected.role : ''}` }),
     data.editor && el.entry && !support && el.type !== 'monitor' ? h('button', {class:'btn',style:'margin-top:10px',text:mountSelection().length > 1 ? 'Mount selection ('+mountSelection().length+')' :
       el.stack ? 'Edit hardware' : '+ Mount & posts', onclick:() => mountUI.open(mountSelection())}) : null,
+    replaceAction(el) ? h('button',{class:'btn',style:'margin:10px 0 0 6px',text:'Replace…',
+      disabled:locks.isLocked(el.name) ? '' : null,onclick:replaceAction(el)}) : null,
     el.stack ? h('p',{id:'mountSummary',class:'meta',text:mountSummary(el)}) : null,
     ['monitor','detector'].includes(el.type) ? measurementTools(el,r.detectors[el.name]) : null,
     properties(el, 'elements')),
@@ -2567,14 +2671,18 @@ async function renderRay(box, sel) {
 
 // ------------------------------------------------------------------ measuring
 let pending = [];
-const measures = [];
+let measures = [];
+const rulers = dimensions({remember,status:statusText,refresh() {
+  drawMeasures();
+  if (lastData?.editor) historyButtons();
+}});
 // All picks stored by a tool are in world mm. Schematic symbols have no physical surface to pick.
 function physicalPick(p, snap) {
   if (!lastData) return null;
   if (view === 'schematic' || snap) {
     for (const group of ['elements','sources']) {
       const item = p.name && lastData[group].find(e => e.name === p.name);
-      if (item) return { ...p, point: new THREE.Vector3(...previewPosition(group,item)) };
+      if (item) return { ...p, centre:group, point: new THREE.Vector3(...previewPosition(group,item)) };
     }
     if (view === 'schematic') return null;
   }
@@ -2584,24 +2692,33 @@ function measurePick(hit, snap = snapping) {
   const p = physicalPick(hit, snap);
   if (!p) return;
   const what = p.kind === 'ray' ? `ray ${p.id}` : p.name || (p.kind === 'table' ? 'table' : 'point');
-  pending.push({ at: p.point.clone(), what });
-  const need = { distance: 2, angle: 3, height: 1 }[mode];
-  if (pending.length < need) { drawMeasures(); return; }
-  const [a, b, c] = pending.map(x => x.at);
+  pending.push(p.centre ? {group:p.centre,name:p.name} : {point:p.point.toArray(),what});
+  if (pending.length < pointCount[mode]) return drawMeasures();
+  const anchors = pending;
+  pending = [];
+  rulers.add(mode,anchors);
+}
+function reading({id,kind,anchors}) {
+  const positions = anchors.map(a => positionOf(a,lastData,previewPosition));
+  if (positions.some(p => !p)) return null;
+  const [a,b,c] = positions.map(p => new THREE.Vector3(...p));
+  const whats = anchors.map(anchor => anchor.point ? anchor.what+' (fixed)' : anchor.name);
   let m;
-  if (mode === 'distance') {
+  if (kind === 'distance') {
     const d = b.clone().sub(a);
-    m = { kind: 'distance', pts: [a, b], whats: pending.map(x => x.what), text: `${num(d.length(), 6)} mm`, detail: `dx ${num(d.x, 6)} dy ${num(d.y, 6)} dz ${num(d.z, 6)} mm. In the table plane ${num(Math.hypot(d.x, d.y), 6)} mm at ${num(THREE.MathUtils.radToDeg(Math.atan2(d.y, d.x)), 4)}° from +x` };
-  } else if (mode === 'angle') {
+    const xy = Math.hypot(d.x,d.y);
+    const bearing = xy ? ' at '+num(THREE.MathUtils.radToDeg(Math.atan2(d.y,d.x)),4)+'° from +X' : '';
+    m = {pts:[a,b],text:num(d.length(),6)+' mm',
+      detail:`ΔX ${num(d.x,6)} ΔY ${num(d.y,6)} ΔZ ${num(d.z,6)} mm\nXY plane ${num(xy,6)} mm${bearing}`};
+  } else if (kind === 'angle') {
     const u = a.clone().sub(b), v = c.clone().sub(b);
-    const ang = THREE.MathUtils.radToDeg(u.angleTo(v));
-    m = { kind: 'angle', pts: [a, b, c], whats: pending.map(x => x.what), text: `${num(ang, 5)}°`, detail: `at ${pending[1].what}; arms ${num(u.length())} and ${num(v.length())} mm` };
+    const text = u.length() && v.length() ? `${num(THREE.MathUtils.radToDeg(u.angleTo(v)),5)}°` : 'Undefined angle';
+    m = {pts:[a,b,c],text,detail:`At ${whats[1]} with arms ${num(u.length())} and ${num(v.length())} mm`};
   } else {
     const z0 = lastData.table ? lastData.table.top_z : 0;
-    m = { kind: 'height', pts: [a, new THREE.Vector3(a.x, a.y, z0)], whats: [pending[0].what], text: `z ${num(a.z - z0, 5)} mm`, detail: `${lastData.table ? 'above the table top' : 'z (no table in this scene)'} at (${num(a.x)}, ${num(a.y)})` };
+    m = { pts: [a, new THREE.Vector3(a.x, a.y, z0)], text: `z ${num(a.z - z0, 5)} mm`, detail: `${lastData.table ? 'above the table top' : 'z (no table in this scene)'} at (${num(a.x)}, ${num(a.y)})` };
   }
-  measures.push(m); pending = [];
-  drawMeasures();
+  return {id,kind,whats,...m};
 }
 // A source is drawn as a ball of 2.2 mm, but never more than SOURCE_MARKER_PX across on screen: zoomed in on a
 // sample a few mm wide, a fixed ball would hide it (and half sunk in a mirror's face, look like a dome on it).
@@ -2616,34 +2733,59 @@ function sizeSourceMarkers() {
   }
 }
 function markerSize() { return Math.max(bounds.getSize(new THREE.Vector3()).length() / 400, 0.4); }
+const markerGeometry = new THREE.SphereGeometry(1,12,8);
+markerGeometry.userData.shared = true;
+const markerMaterial = new THREE.MeshBasicMaterial({color:0x9fe8ff,depthTest:false});
+const rulerMaterial = new THREE.LineDashedMaterial({color:0x9fe8ff,depthTest:false});
 function drawMeasures() {
+  if (!measures.length && !pending.length && !rulers.list().length && !measureGroup.children.length) return;
   disposeGroup(measureGroup); measureGroup.clear();
+  measures = lastData ? rulers.list().map(reading).filter(Boolean) : [];
   const displayed = v => new THREE.Vector3(...place(v.toArray()));
+  const size = markerSize();
+  rulerMaterial.dashSize = size * 3;
+  rulerMaterial.gapSize = size * 2;
   const mark = p => {
-    const dot = new THREE.Mesh(new THREE.SphereGeometry(1, 12, 8), new THREE.MeshBasicMaterial({ color: 0x9fe8ff, depthTest: false }));
-    dot.position.copy(p); dot.scale.setScalar(markerSize()); dot.renderOrder = 11; measureGroup.add(dot);
+    const dot = new THREE.Mesh(markerGeometry,markerMaterial);
+    dot.position.copy(p); dot.scale.setScalar(size); dot.renderOrder = 11; measureGroup.add(dot);
   };
-  for (const p of pending) mark(displayed(p.at));
+  for (const anchor of pending) {
+    const point = positionOf(anchor,lastData,previewPosition);
+    if (point) mark(new THREE.Vector3(...place(point)));
+  }
   for (const m of measures) {
+    if (!$('measuresOn').checked) continue;
     const pts = m.pts.map(displayed);
-    const g = new THREE.BufferGeometry().setFromPoints(pts);
-    const line = new THREE.Line(g, new THREE.LineDashedMaterial({ color: 0x9fe8ff, dashSize: markerSize() * 3, gapSize: markerSize() * 2, depthTest: false }));
+    const line = new THREE.Line(new THREE.BufferGeometry().setFromPoints(pts),rulerMaterial);
     line.computeLineDistances(); line.renderOrder = 11; measureGroup.add(line);
     pts.forEach(mark);
-    const at = m.kind === 'angle' ? pts[1] : pts[0].clone().lerp(pts[1], 0.5);
-    measureGroup.add(label(m.text, at, 'meas'));
+    const at = m.kind === 'angle' ? pts[1] : pts[0].clone().lerp(pts[1],0.5);
+    measureGroup.add(label(m.text,at,'meas'));
   }
+  componentLabels.setDimensions(measureGroup.children.filter(o => o.isCSS2DObject));
+  $('showMeasures').hidden = !measures.length;
+  $('measureCount').textContent = measures.length;
   const box = $('measures'); box.replaceChildren();
   if (!measures.length) return;
-  box.append(h('h2', { text: 'Measurements' }));
-  measures.forEach((m, i) => box.append(h('div', { class: 'card' }, h('div', { class: 'row' }, h('strong', { text: `${m.kind}: ${m.text}` }),
-    h('button', { class: 'btn', style: 'margin-left:auto', text: '×', onclick: () => { measures.splice(i, 1); drawMeasures(); } })),
-    h('div', { class: 'meta', text: `${m.whats.join(' → ')}` }), h('div', { class: 'meta', text: m.detail }))));
+  box.append(h('h2',{text:'Measurements'}));
+  for (const m of measures) {
+    const endpoints = m.whats.join(' → ');
+    const title = m.kind[0].toUpperCase()+m.kind.slice(1);
+    box.append(h('div',{class:'card'},h('div',{class:'row'},h('strong',{text:title}),h('b',{text:m.text}),
+      h('button',{class:'btn',style:'margin-left:auto',text:'×','aria-label':'Remove '+m.kind+' measurement '+endpoints,
+        onclick:() => rulers.clear(m.id)})),
+      h('div',{text:endpoints}),h('div',{class:'meta',text:m.detail})));
+  }
 }
-function clearMeasures() {
-  down = null; pending = []; measures.length = 0; drawMeasures();
-}
-$('clearMeas').addEventListener('click', clearMeasures);
+$('showMeasures').onclick = () => {
+  switchTab('inspect');
+  $('measures').scrollIntoView({block:'start'});
+};
+$('clearMeas').onclick = () => {
+  down = null;
+  pending = [];
+  rulers.clear();
+};
 
 // ------------------------------------------------------------------ notes
 let notes = [], notesFile = '', notesError = '', selectedNote = null;
@@ -2849,12 +2991,12 @@ function diagnosticCard(data,text,target = {}) {
     const hit = {kind:el ? 'element' : 'source', name, role};
     const locate = () => {
       setView('persp');
-      select(hit,false,undefined,true);
+      select(hit);
       const box = boxOf(name,role);
       if (!box.isEmpty()) fit(box.expandByScalar(12));
     };
     const inspect = () => {
-      select(hit);
+      inspectSelection(hit);
       if (el?.stack && role) {
         const stack = [...$('inspect').querySelectorAll('details')].find(d => d.querySelector('summary')?.textContent === 'Mount stack');
         if (stack) { stack.open = true; stack.scrollIntoView({block:'nearest'}); }
@@ -3120,7 +3262,11 @@ let version = null, shownVersion = null, polling = false, pollSeq = 0;
 const banner = $('banner'), dot = $('dot');
 function showBench(data) {
   // The recording timeline may refresh while the same step still shows the same trace.
-  if ((lastData?.bench_version ?? shownVersion) !== (data.bench_version ?? data.version)) clearMeasures();
+  if ((lastData?.bench_version ?? shownVersion) !== (data.bench_version ?? data.version)) {
+    down = null;
+    pending = [];
+    rulers.load(data);
+  }
   // The scene can omit the ray count. Use the resolved default for editing and draft recovery.
   for (const src of data.sources) {
     if (src.entry && src.type !== 'rays' && data.editor?.rays == null) src.entry.rays ??= src.rays;
@@ -3131,6 +3277,7 @@ function showBench(data) {
 // of the step before is shown as this one's: the 3D content and note pins, the measurements, the tree, the scene tab,
 // the inspector and the ray counts. Its notes are read again by the caller.
 function clearBench(data) {
+  $('collisionNotice').hidden = true;
   resetContent();
   activeColour?.close();
   $('srcToggles').replaceChildren(); delete $('srcToggles').dataset.sources;
@@ -3138,7 +3285,9 @@ function clearBench(data) {
   shownVersion = data.version;
   refreshHighlights();
   disposeGroup(noteGroup); noteGroup.clear();
-  clearMeasures();
+  pending = [];
+  rulers.load({});
+  drawMeasures();
   $('title').textContent = data.file || ''; $('meta').textContent = `step ${stepped(data).step}: no bench drawn`;
   for (const id of ['diagnostics', 'detectors', 'elements', 'parts']) $(id).replaceChildren(h('p', { class: 'meta', text: '—' }));
   $('raySample').textContent = '';
@@ -3161,7 +3310,7 @@ function prepareReload() {
   const state = {version:shownVersion,view,current:snapshotDrafts(),pendingHistory,
     tabs:[...document.querySelectorAll('[data-tab].on')].map(el => el.dataset.tab),
     position:camera.position.toArray(),target:controls.target.toArray(),zoom:camera.zoom,
-    profile:profile.query(),measures};
+    profile:profile.query(),measures:rulers.handoff()};
   try {
     sessionStorage.setItem(reloadKey,JSON.stringify(state,(k,v) => v instanceof Map ? [...v] : v));
     reloading = true;
@@ -3188,7 +3337,7 @@ function resumeInterface() {
   controls.update();
   restorePending(state.current);
   for (const tab of state.tabs) if ($('tab-'+tab)) switchTab(tab);
-  for (const m of state.measures) measures.push({...m,pts:m.pts.map(p => new THREE.Vector3(p.x,p.y,p.z))});
+  rulers.resume(state.measures);
   drawMeasures();
   const detector = lastData.elements.find(el => el.name === state.profile?.detector);
   if (detector) profile.open(detector,state.profile);

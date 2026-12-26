@@ -16,6 +16,9 @@
 #inspect > div:first-child > button.btn { margin-top:7px; }
 #inspect .stack-selected { background:#233e55; color:#d8eeff; }
 #mountSummary { margin:6px 0; }
+#measures .card { overflow-wrap:anywhere; font-variant-numeric:tabular-nums; line-height:1.55; }
+#measures .row b { color:#9fe8ff; }
+#measures .meta { white-space:pre-line; margin-top:4px; }
 .scene-tools { display:flex; align-items:center; gap:6px; margin:10px 0 8px; }
 #sceneQuery { display:flex; align-items:center; position:relative; flex:1; min-width:0; }
 #sceneQuery svg { position:absolute; left:7px; width:14px; height:14px; color:#94a4b8; pointer-events:none; }

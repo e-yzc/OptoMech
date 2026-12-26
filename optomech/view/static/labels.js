@@ -18,7 +18,7 @@ export function movableLabels(stage, boxOf) {
     // Terminate at the nearest label edge, even when it is clamped to the viewport.
     const endX = Math.max(rect.left,Math.min(x,rect.right));
     const endY = Math.max(rect.top,Math.min(y,rect.bottom));
-    if (!item.offset || Math.hypot(x-endX,y-endY) < 2) {
+    if ((!item.offset && !item.dimension) || Math.hypot(x-endX,y-endY) < 2) {
       item.leader?.remove();
       return;
     }
@@ -28,7 +28,7 @@ export function movableLabels(stage, boxOf) {
       dot.setAttribute('fill','currentColor');
       dot.setAttribute('r','2.5');
       item.leader = svg('g');
-      item.leader.dataset.component = item.name;
+      if (!item.dimension) item.leader.dataset.component = item.name;
       item.leader.style.cssText = 'color:#a8d6fd;filter:drop-shadow(0 1px 1px #000)';
       item.leader.append(line,dot);
     }
@@ -84,6 +84,20 @@ export function movableLabels(stage, boxOf) {
     node.ondblclick = () => { item.offset = null; persist(); dirty = true; };
   }
 
+  // Rebuild only the transient dimension labels. Their physical anchor and
+  // measured value stay fixed as the camera moves and projected points coincide.
+  function setDimensions(captions) {
+    for (let k=items.length-1; k>=0; k--) {
+      if (!items[k].dimension) continue;
+      items[k].leader?.remove();
+      items.splice(k,1);
+    }
+    for (const caption of captions) {
+      items.push({caption,node:caption.element,dimension:true,point:new THREE.Vector3()});
+    }
+    dirty = true;
+  }
+
   function layout(camera) {
     if (!items.length) return;
     projection.multiplyMatrices(camera.projectionMatrix,camera.matrixWorldInverse);
@@ -102,14 +116,14 @@ export function movableLabels(stage, boxOf) {
     for (const i of items) {
       i.point.copy(i.caption.position);
       const pos = i.point.clone().applyMatrix4(projection);
-      const box = boxOf(i.name);
+      const box = i.dimension ? new THREE.Box3(i.point.clone(),i.point.clone()) : boxOf(i.name);
       // A collimated source is drawn as a point. Keep its label beyond the
       // projected beam, without enlarging its hit target or selection box.
       if (i.caption.userData.beamRadius) box.expandByScalar(i.caption.userData.beamRadius);
       box.applyMatrix4(projection);
       const bounds = {left:(1+box.min.x)*width/2, right:(1+box.max.x)*width/2,
         top:(1-box.max.y)*height/2, bottom:(1-box.min.y)*height/2};
-      if (!box.isEmpty()) occupied.push(bounds);
+      if (!i.dimension && !box.isEmpty()) occupied.push(bounds);
       const x = (1+pos.x)*width/2, y = (1-pos.y)*height/2;
       const hidden = !Number.isFinite(x+y+pos.z) || x < 0 || x > width || y < 0 || y > height || Math.abs(pos.z) > 1;
       i.node.style.visibility = hidden ? 'hidden' : '';
@@ -118,7 +132,8 @@ export function movableLabels(stage, boxOf) {
     }
     // Reserve manually placed labels first. Automatically stack above or below
     // the actual projected geometry, including mounts and the scaled schematic.
-    visible.sort((a,b) => Number(!!b.i.offset)-Number(!!a.i.offset));
+    const priority = i => i.dimension ? 2 : i.offset ? 0 : 1;
+    visible.sort((a,b) => priority(a.i)-priority(b.i));
     for (const {i,bounds:b,x,y,w,h} of visible) {
       function rect(cx,cy) {
         const left = clamp(cx-w/2,width-w), top = clamp(cy-h/2,height-h);
@@ -132,6 +147,10 @@ export function movableLabels(stage, boxOf) {
         for (let k=0; k<6; k++) {
           candidates.push(rect(x,above-k*(h+5)),rect(x,below+k*(h+5)));
           if (k===0) candidates.push(rect(b.right+10+w/2,y),rect(b.left-10-w/2,y));
+          if (i.dimension) for (const side of [1,-1]) {
+            const cx = x+side*(w/2+28+k*12);
+            candidates.push(rect(cx,above-k*(h+5)),rect(cx,below+k*(h+5)));
+          }
         }
         chosen = candidates.find(r => !occupied.some(other => overlaps(r,other))) || candidates[0];
       }
@@ -142,5 +161,5 @@ export function movableLabels(stage, boxOf) {
       i.node.style.translate = i.dx+'px '+i.dy+'px';
     }
   }
-  return {attach,layout,clear() { items.length = 0; leaders.replaceChildren(); },invalidate() { dirty = true; }};
+  return {attach,setDimensions,layout,clear() { items.length = 0; leaders.replaceChildren(); },invalidate() { dirty = true; }};
 }

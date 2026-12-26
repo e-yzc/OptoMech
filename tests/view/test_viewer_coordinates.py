@@ -96,8 +96,9 @@ def test_schematic_measurements_and_note_pins_use_world_coordinates():
         return html[start:html.index("\n}", start) + 2]
 
     bench = yaml.safe_load(EXAMPLE.read_text())
-    script = "\n".join(function(f) for f in ("num", "schematicPlace", "previewPosition", "physicalPick", "measurePick",
-                                              "clearMeasures", "showBench", "startNote"))
+    script = viewer._PAGE.with_name("measures.js").read_text().replace("export ", "")
+    script += "\n".join(function(f) for f in ("num", "schematicPlace", "previewPosition", "physicalPick", "measurePick",
+                                               "reading", "showBench", "startNote"))
     constants = next(line for line in html.splitlines() if line.startswith("const SCHEMATIC_ZONE"))
     script += "\n" + constants + "\nconst bench = " + json.dumps(bench) + ";\n"
     script += """
@@ -111,7 +112,10 @@ class Vector3 {
 }
 const THREE = { Vector3, MathUtils: { radToDeg: x => x * 180 / Math.PI } };
 const drafts = new Map();
-const noop = () => {}, drawMeasures = noop, switchTab = noop, setMode = noop, stepped = noop;
+const noop = () => {}, switchTab = noop, setMode = noop, stepped = noop;
+const window = {addEventListener:noop};
+const drawMeasures = () => { measures = rulers.list().map(reading); };
+const rulers = dimensions({remember:noop,refresh:drawMeasures,status:noop});
 const h = () => ({focus: noop}), $ = () => ({replaceChildren: noop});
 let view = 'schematic', mode = 'distance', pending = [], measures = [], snapping = false;
 let lastData, shownVersion, down, draft, shown;
@@ -133,6 +137,7 @@ assert.deepEqual(draft.note.anchor.at_mm, [198.371, 0, 75]);
 draft.textarea.value = 'keep my text';
 measurePick(l1);
 showBench({...bench, version: 'v2'});
+drawMeasures();
 assert.equal(measures.length, 0);
 assert.equal(pending.length, 0);
 startNote(l1);
@@ -145,6 +150,7 @@ showBench({...bench, version: 'poll2', bench_version: 'step1'});
 measurePick(l2);
 assert.equal(measures[0].text, '148.371 mm');
 showBench({...bench, version: 'poll3', bench_version: 'step2'});
+drawMeasures();
 assert.equal(measures.length, 0);
 assert.equal(physicalPick(free, false), free);
 const key = JSON.stringify(['elements',l1.name]);
@@ -161,3 +167,97 @@ drafts.set(JSON.stringify(['sources',source.name]),{position:['15','22','30']});
 assert.deepEqual(physicalPick({name:source.name},true).point.toArray(),[15,22,30]);
 """
     subprocess.run(["node", "-"], input=script, text=True, check=True)
+
+
+@pytest.mark.skipif(not shutil.which("node"), reason="Node.js needed for the viewer's client-side tools")
+def test_persistent_measurements_follow_drafts_and_survive_reopen():
+    html = viewer._PAGE.read_text()
+    script = viewer._PAGE.with_name("measures.js").read_text()
+    for name in ("num", "previewPosition", "physicalPick", "measurePick", "reading", "history"):
+        start = html.index(f"function {name}(")
+        script += html[start:html.index("\n}", start) + 2] + "\n"
+    script += html[html.index("const pendingHistory"):html.index("function previewPosition(")]
+    script += """
+import assert from 'node:assert/strict';
+import {readFileSync} from 'node:fs';
+const THREE = await import('data:text/javascript;base64,'+readFileSync('three/three.module.min.js','base64'));
+const storage = new Map(), listeners = [], drafts = new Map();
+const window = {frameElement:{dataset:{measureKey:'design'}},addEventListener:(_,fn)=>listeners.push(fn)};
+const localStorage = {getItem:key=>storage.get(key),setItem:(key,v)=>storage.set(key,v),removeItem:key=>storage.delete(key)};
+const lastData = {editor:{},table:{top_z:5},elements:[{name:'A',position:[3,0,10]},{name:'B',position:[3,4,10]}],
+  sources:[{name:'Laser',position:[0,0,10]}]};
+const noop = ()=>{}, statusText = noop, historyButtons = noop, $ = ()=>({}), saving = false, drag = null;
+const view = 'top', snapping = true;
+let mode = 'distance', pending = [], labels;
+const drawMeasures = () => { labels = rulers.list().map(reading).map(m=>m.text); };
+const rulers = dimensions({remember,refresh:drawMeasures,status:noop});
+rulers.load(lastData);
+measurePick({name:'Laser'}); measurePick({name:'B'});
+mode = 'angle';
+measurePick({name:'Laser'}); measurePick({name:'A'}); measurePick({name:'B'});
+mode = 'height';
+measurePick({name:'B'});
+measurePick({name:'B',point:new THREE.Vector3(3,4,13)},false);
+assert.deepEqual(labels,['5 mm','90°','z 5 mm','z 8 mm']);
+const persisted = storage.get('design');
+drafts.set(JSON.stringify(['elements','B']),{position:['0','0','14']});
+drawMeasures();
+assert.deepEqual(labels,['4 mm','53.13°','z 9 mm','z 8 mm']);
+assert.equal(storage.get('design'),persisted);
+drafts.clear();
+const other = dimensions({remember:noop,refresh:noop,status:noop});
+other.load(lastData);
+assert.deepEqual(other.list().map(reading).map(m=>m.text),['5 mm','90°','z 5 mm','z 8 mm']);
+rulers.clear(rulers.list()[0].id);
+assert.deepEqual(labels,['90°','z 5 mm','z 8 mm']);
+history('undo');
+assert.equal(labels[0],'5 mm');
+history('redo');
+assert.equal(labels[0],'90°');
+rulers.clear();
+assert.deepEqual(labels,[]);
+history('undo');
+assert.deepEqual(labels,['90°','z 5 mm','z 8 mm']);
+// A component deletion removes only linked measurements. Undo should leave
+// unrelated dimensions added by a second editor in the meantime intact.
+assert.equal(rulers.countAttached(['A','B']),2);
+const deleted = {...lastData, elements:lastData.elements.slice(0,1),
+  editor:{deletions:[{id:'d1',names:['B']}]}};
+const undone = {...lastData, editor:{restored:['d1']}};
+rulers.load(deleted);
+other.load(deleted);
+other.add('height',[{group:'sources',name:'Laser'}]);
+listeners[0]({key:'design'});
+assert.deepEqual(labels,['z 8 mm','z 5 mm']);
+// Each reopen has an empty local undo stack. Only the saved edit IDs survive.
+const reopen = data => {
+  const fresh = dimensions({remember:noop,refresh:noop,status:noop});
+  fresh.load(data);
+  return fresh.list().map(reading).map(m=>m.text);
+};
+assert.deepEqual(reopen(deleted),['z 8 mm','z 5 mm']);
+assert.deepEqual(reopen({...deleted,elements:lastData.elements}),['z 8 mm','z 5 mm']);
+assert.deepEqual(reopen(undone),['90°','z 5 mm','z 8 mm','z 5 mm']);
+assert.deepEqual(reopen(deleted),['z 8 mm','z 5 mm']);
+assert.deepEqual(reopen(undone),['90°','z 5 mm','z 8 mm','z 5 mm']);
+assert.deepEqual(reopen(deleted),['z 8 mm','z 5 mm']);
+assert.deepEqual(reopen(lastData),['z 8 mm','z 5 mm']); // history expired
+window.frameElement = null;
+const first = {...lastData,file:'Focus.yaml',editor:{design_id:'first'}};
+const second = {...lastData,file:'Focus.yaml',editor:{design_id:'second'}};
+rulers.load(first);
+measurePick({name:'A'});
+assert.deepEqual(reopen(second),[]);
+assert.deepEqual(reopen({...second,elements:[]}),[]);
+assert.deepEqual(reopen(first),['z 5 mm']);
+window.frameElement = {dataset:{measureKey:'design'}};
+storage.set('design','[{"id":"bad","kind":"distance","anchors":[{},null]}]');
+rulers.load(lastData);
+assert.deepEqual(rulers.list(),[]);
+localStorage.getItem = () => {throw Error('Storage blocked')};
+rulers.load(lastData);
+measurePick({name:'A'});
+rulers.load(lastData);
+assert.equal(rulers.list().length,1);
+"""
+    subprocess.run(["node", "--input-type=module", "-"], input=script, cwd=viewer._PAGE.parent, text=True, check=True)

@@ -1,3 +1,14 @@
+// Exaggerate sag for legibility, preserving the sign and relative curvature
+// of the outer faces. A plane has exactly zero sag even when flipped.
+export function lensProfile(surfaces) {
+  const curvature = face => Number.isFinite(face?.radius_mm) && face.radius_mm !== 0 ? 1/face.radius_mm : 0;
+  const front = curvature(surfaces[0]), back = -curvature(surfaces.at(-1));
+  const scale = Math.max(Math.abs(front),Math.abs(back)) || 1;
+  const sag = c => !c ? 0 : (c > 0 ? .115 : -.026)*Math.abs(c)/scale;
+  return {front:sag(front),back:sag(back),cylinder:surfaces.some(s => s.cylinder),
+    seams:surfaces.slice(1,-1).map(s => Math.sign(curvature(s)))};
+}
+
 // Keep the 3D sample out of the projection. Each margin has its own path fate.
 export function schematicPaths(data, chief, edges, sources, pathVisible) {
   const blocks = [], stoppedEdges = new Set();

@@ -162,7 +162,7 @@ assert.equal(world[2],75);
 const dialog={open:true},busy=false,position=()=>world,cueData={style:{}}, $=()=>cueData;
 const requestAnimationFrame=fn=>fn(),cancelAnimationFrame=()=>{};
 const reference={value:'ray'},mode='optic',selected={diameter:10},number=()=>0;
-let drawn;
+let drawn, replacement = null;
 const marker=pose=>drawn=pose.position;
 """
     script += picker[picker.index("  const cue = $('snapCue')"):picker.index("  function pose(")]

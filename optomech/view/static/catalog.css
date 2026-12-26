@@ -1,0 +1,24 @@
+#opticFields #clearFilters {
+  float:right; font-size:12px; padding:1px 0 2px 8px; border:0;
+  color:#b6dfff; background:none;
+}
+#opticFields #clearFilters:hover:enabled { text-decoration:underline; }
+#opticFields #clearFilters:disabled { color:var(--muted); cursor:default; }
+#partFilters summary { line-height:19px; }
+#partFilters > .row, #partQuery { clear:both; }
+#catalogScope button { padding:5px 9px; }
+#opticFields #partCount { margin:0 0 0 auto; font-variant-numeric:tabular-nums; }
+#opticFields #partFavourite {
+  float:right; margin:0 0 4px 8px; padding:0; width:30px; height:28px;
+  font-size:20px; line-height:1; color:#c4d0dc;
+}
+#opticFields #partFavourite[aria-pressed=true],
+#partChoice .favourite > span:first-child::before { color:var(--note); }
+#partChoice .favourite > span:first-child::before { content:'★'; margin-right:4px; }
+#partInfo { overflow-wrap:anywhere; }
+#specific { clear:both; }
+#replaceHint { margin:10px 0; line-height:1.5; overflow-wrap:anywhere; }
+#partDialog.replacing :is(#placement,#partTabs), #specific:empty { display:none; }
+#partDialog #repeatLabel { display:flex; align-items:center; gap:5px; font-size:12px; cursor:pointer; }
+#partDialog #repeatAdd { margin:0; width:14px; height:14px; accent-color:var(--sel); }
+#partDialog.replacing #repeatLabel { display:none; }

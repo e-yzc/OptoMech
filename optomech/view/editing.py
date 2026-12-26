@@ -53,7 +53,7 @@ def patch_scene(text: str, request: dict) -> str:
                            and getattr(matches[0].get("type"), "value", None) in {"collimated", "point", "gaussian"})
         if node is None and (implicit_angle or implicit_budget) and type(value) in (float, int) and math.isfinite(value):
             target = next(n for n in entries.value if getattr(_mapping(n).get("name"), "value", None) == name)
-            text = _put(text, target, key, yaml.safe_dump(value).splitlines()[0])
+            text = _put(text, target, key, value)
             return patch_scene(text, request)
         if key in VECTORS and isinstance(node, yaml.SequenceNode) and isinstance(value, list) and len(value) == (2 if key == "size" else 3):
             pairs = zip(node.value, value, strict=True)
@@ -116,9 +116,9 @@ def _value_end(node) -> int:
     return node.end_mark.index
 
 
-def _put(text: str, node, key: str, value: dict | list | bool | str) -> str:
+def _put(text: str, node, key: str, value: dict | list | bool | str | float) -> str:
     """Replace an explicit mapping value, or insert one before the first key."""
-    literal = _literal(value) if isinstance(value, (dict, list)) else str(value).lower()
+    literal = _literal(value).removesuffix("\n...")
     existing = _mapping(node).get(key)
     if existing is not None:
         return text[:existing.start_mark.index] + literal + text[_value_end(existing):]
@@ -342,9 +342,54 @@ def delete_components(text: str, names: list[str]) -> str:
     return text
 
 
+def _replace_optic(text: str, root, request: dict) -> str:
+    """Change the prescription in place, preserving identity, placement and hardware."""
+    name = request.get("name")
+    node = _element_node(root, name)
+    fields = _mapping(node)
+    current = fields.get("part")
+    kind = catalog.load_part(current.value)["kind"] if current else getattr(fields.get("type"), "value", None)
+    part = _part(request.get("part"), OPTIC_KINDS)
+    if part["kind"] != kind:
+        raise SceneError("Choose a replacement in the same category.")
+    if current and current.value == part["part_number"]:
+        raise SceneError("Choose a different part.")
+    # For an inline prescription the catalog takes over the optical data.
+    # Leave catalog placement options (flips, orders, rotation etc.) intact.
+    if current and "cylinder_deg" in fields and "cylinder_deg" not in part.get("optical", {}):
+        text = _delete_key(text, node, "cylinder_deg")
+        node = _element_node(_root(text), name)
+    if not current:
+        keep = {"name", "type", "position", "axis", "yaw_deg", "pitch_deg", "mount", "mount_locks", "base_deg",
+                "flip", "roll_deg", "fast_axis_deg", "transmission_axis_deg", "groove_deg", "orders", "second_order"}
+        if kind == "grating":
+            keep.add("order")
+        if "cylinder_deg" in part.get("optical", {}):
+            keep.add("cylinder_deg")
+        for key in fields.keys() - keep:
+            text = _delete_key(text, node, key)
+            node = _element_node(_root(text), name)
+    if kind == "block":
+        # Adjustable irises and fixed pinholes share a category. Only irises take an opening.
+        limits = part.get("optical", {}).get("hole_range")
+        if limits:
+            lo, hi = limits
+            old = yaml.safe_load(fields["opening"].value) if "opening" in fields else None
+            opening = request.get("opening", old if old is not None and lo <= old <= hi else hi)
+            if isinstance(opening, bool) or not isinstance(opening, (int, float)) or not lo <= opening <= hi:
+                raise SceneError(f"Choose an opening from {lo:g} to {hi:g} mm.")
+            text = _put(text, node, "opening", opening)
+        else:
+            text = _delete_key(text, node, "opening")
+        node = _element_node(_root(text), name)
+    return _put(text, node, "part", part["part_number"])
+
+
 def change_structure(text: str, request: dict) -> str:
     """Edit scene entries without rewriting unrelated YAML."""
     root = _root(text)
+    if request["op"] == "replace":
+        return _replace_optic(text, root, request)
     if request["op"] in ("direction", "diffraction"):
         key = request["op"]
         if key == "direction":

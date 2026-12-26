@@ -51,10 +51,13 @@ def histories(documents: list[_SceneDoc]) -> dict:
 
 
 def restore(doc: _SceneDoc, saved: dict) -> None:
+    from .documents import SavedEdit
+
     if str(doc.path.stat().st_mtime_ns) == saved["version"]:
         doc.version = saved["version"]
-        doc.undo.extend(saved["undo"])
-        doc.redo.extend(saved["redo"])
+        # A running development server may hand off an older history of bare YAML strings.
+        for stack, key in ((doc.undo, "undo"), (doc.redo, "redo")):
+            stack.extend(SavedEdit(e) if isinstance(e, str) else SavedEdit(*e) for e in saved[key])
 
 
 def replace_process(options: dict, documents: list[_SceneDoc]) -> None:
