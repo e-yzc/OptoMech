@@ -58,6 +58,7 @@ def test_seed_only_contains_cache_from_isolated_frozen_runtime(tmp_path, monkeyp
         assert cmd == [viewer, "--prepare-kernels", cwd / "michelson_fringes.yaml"]
         assert cwd == tmp_path / "home" == Path(env["HOME"]) == Path(env["USERPROFILE"])
         assert "NUMBA_CACHE_DIR" not in env and "OPTOMECH_UPDATE_KEY" not in env
+        assert env["OPTOMECH_BACKEND"] == "numba"
         assert cmd[2].is_file() and check and timeout
         for token, module in [(build, "optomech.engine.kernels"), (build, "optomech.wave.field"),
                               (build, "other"), ("9" * 64, "optomech.wave")]:

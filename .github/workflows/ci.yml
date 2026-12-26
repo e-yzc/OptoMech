@@ -112,3 +112,18 @@ jobs:
           path: |
             dist/*.whl
             dist/*.tar.gz
+
+  native:
+    runs-on: ubuntu-latest
+    env:
+      NUMBA_NUM_THREADS: "4"
+      OPTOMECH_BACKEND: cpp
+    steps:
+      - uses: actions/checkout@v7
+      - uses: astral-sh/setup-uv@v10.4.2
+        with:
+          version: "0.11.1"
+          enable-cache: true
+      - run: uv sync --locked --python 3.12
+      - run: uv run --locked --with ./native python -c "from optomech._native import backend; assert backend()"
+      - run: uv run --locked --with ./native python -m pytest -q

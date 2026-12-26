@@ -36,6 +36,8 @@ def prepare_seed(executable: Path, work: Path, build_id: str) -> Path:
     shutil.copyfile(ROOT / "examples" / scene.name, scene)
     env = {k: v for k, v in os.environ.items() if not k.startswith(("NUMBA_", "PYTHON", "OPTOMECH_"))}
     env.update(HOME=str(home), USERPROFILE=str(home), OPTOMECH_BUILD_SEED="1", OPTOMECH_SMOKE_TEST="1")
+    # Seed the reference kernels even when the optional C++ module is bundled.
+    env["OPTOMECH_BACKEND"] = "numba"
     for name in ("LOCALAPPDATA", "APPDATA", "XDG_CACHE_HOME", "XDG_CONFIG_HOME"):
         folder = home / name
         folder.mkdir()

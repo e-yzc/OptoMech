@@ -238,6 +238,7 @@ Generic prices are illustrative.
 - [Command reference](docs/commands.md) and [detector readings](optomech/scene/guide/report.md)
 - [Model limits](docs/known-limits.md) and [known issues](docs/known-issues.md)
 - [Numerical validation](docs/validation.md), [physics tests](tests/physics) and [comparisons with Optiland](tests/verification)
+- [Optional C++ kernels and Numba parity checks](docs/native-backend.md)
 - [Working with an agent](AGENTS.md) and [MCP setup](docs/commands.md#mcp)
 
 Please report bugs and feature requests in the repository's issue tracker.

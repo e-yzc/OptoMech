@@ -9,6 +9,7 @@ from collections.abc import Sequence
 import numba as nb
 import numpy as np
 
+from .._native import backend
 from ..engine.kernels import PARALLEL
 from .beamlets import Beamlets, _copy_rows
 from .launch import MIN_FIELD_POWER, FieldError
@@ -69,7 +70,10 @@ def _field_sum(q, p, opl, Q, c, k, pts, grad, E, dE, pol=None, paired=None):
 def field(b: Beamlets, pts: np.ndarray, grad: bool = False):
     """Field and optional x/y derivatives at m points. Scalar fields have shape (m,), polarized fields
     (m, 2 per independent copy). The derivatives add a final axis of length two."""
-    pts = np.ascontiguousarray(pts, dtype=_F)
+    pts = np.require(pts, dtype=_F, requirements=("C", "A"))
+    ext = backend()
+    # Native buffers have fixed precision. Keep Numba's original input types for reference runs.
+    real, cmplx = (_F, _C) if ext is not None else (None, None)
     copies: Sequence[slice | np.ndarray] = (slice(None),) if b.pol is None else _copy_rows(b)
     width = 1 if b.pol is None else 2
     E = np.empty((len(pts), width * len(copies)), dtype=_C)
@@ -80,14 +84,20 @@ def field(b: Beamlets, pts: np.ndarray, grad: bool = False):
         # Share the exponential only on an exact row-for-row match. Keep the two sums incoherent.
         first, second = copies
         if all(np.array_equal(x[first], x[second]) for x in (b.q, b.p, b.opl, b.Q, b.c)):
-            paired = np.ascontiguousarray(b.pol[second])
+            paired = np.require(b.pol[second], dtype=cmplx, requirements=("C", "A"))
             copies, width = (first,), 4
     for i, rows in enumerate(copies):
         cols = slice(i * width, (i + 1) * width)
-        pol = None if b.pol is None else np.ascontiguousarray(b.pol[rows])
-        with PARALLEL:
-            _field_sum(*(np.ascontiguousarray(x[rows]) for x in (b.q, b.p, b.opl, b.Q, b.c)), float(b.k),  # type: ignore[call-arg]
-                       pts, grad, E[:, cols], dE[:, cols], pol, paired)
+        pol = None if b.pol is None else np.require(b.pol[rows], dtype=cmplx, requirements=("C", "A"))
+        inputs = tuple(np.require(x[rows], dtype=dtype, requirements=("C", "A"))
+                       for x, dtype in zip((b.q, b.p, b.opl, b.Q, b.c), (real, real, real, cmplx, cmplx)))
+        if ext is None:
+            with PARALLEL:
+                _field_sum(*inputs, float(b.k), pts, grad, E[:, cols], dE[:, cols], pol, paired)  # type: ignore[call-arg]
+        else:
+            # Different copies write separate columns of the same contiguous output.
+            workers = 1 if len(inputs[0]) * len(pts) < 8192 else nb.get_num_threads()
+            ext.field_sum(*inputs, float(b.k), pts, grad, E, dE, pol, paired, i * width, workers)
     if b.pol is None:
         return E[:, 0], (dE[:, 0] if grad else None)
     return E, (dE if grad else None)

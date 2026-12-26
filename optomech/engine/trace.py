@@ -2,7 +2,7 @@
 
 Every ray is tested against every surface at each bounce and takes the nearest hit,
 so elements can sit at any pose and be met in any order. The bounces run in compiled
-kernels (kernels.py, Numba) on the CPU, in float64; the arrays around them are NumPy.
+kernels (Numba reference and optional C++ routines) on the CPU, in float64; the arrays around them are NumPy.
 That is the only engine: the GPU engines are frozen (kept in frozen/, not part of the package), and a trace asked
 for on another device or in float32 runs here all the same and says so in its notes.
 
@@ -20,6 +20,7 @@ import numpy as np
 
 from .. import mechanics
 from .. import wave as wavemod
+from .._native import backend
 from ..parts import materials
 from ..scene import GHOST_ORDER_MAX, Scene, SceneError
 from ..scene.aiming import UnreachableAim, resolve_aim
@@ -524,16 +525,30 @@ def unpack_via(via) -> np.ndarray:
     return np.stack([(via & m) - 1, ((via >> VIA_BITS) & m) - 1], 1)
 
 
+def _native_inputs(arrays, dtypes) -> bool:
+    """Keep unusual layouts and dtypes on the reference path without copying ray buffers."""
+    return all(a.flags.c_contiguous and a.flags.aligned and a.dtype == dt
+               for a, dt in zip(arrays, dtypes, strict=True))
+
+
 def _carry(v: np.ndarray, d_in: np.ndarray, d_out: np.ndarray, reflected) -> np.ndarray:
     """Unit vectors v (n, 3), square to rays of direction d_in, carried to their new direction d_out: mirrored in the
     plane of reflection where the ray reflected (its normal is along d_out - d_in), else made square to d_out (exact
-    for a ray that goes on undeviated, close to parallel transport where it refracts). kernels.carry, compiled."""
+    for a ray that goes on undeviated, close to parallel transport where it refracts)."""
+    import numba
+
     from . import kernels as K
 
     out = np.empty_like(v)
     reflected = np.asarray(reflected, dtype=np.bool_)
-    with K.PARALLEL:
-        K.carry(v, d_in, d_out, reflected if reflected.ndim else np.full(v.shape[0], bool(reflected)), out)
+    if not reflected.ndim:
+        reflected = np.full(v.shape[0], bool(reflected))
+    ext = backend()
+    if ext is not None and _native_inputs((v, d_in, d_out, reflected), (np.float64,) * 3 + (np.bool_,)):
+        ext.carry(v, d_in, d_out, reflected, out, numba.get_num_threads())
+    else:
+        with K.PARALLEL:
+            K.carry(v, d_in, d_out, reflected, out)
     return out
 
 
@@ -541,11 +556,19 @@ def _turns(n_refl, carried, direc, new_dir, status, best_k, geo, tir, SI, SF):
     """What a bounce does to the rays' reflection counts and carried launch axes (where a field is traced): the
     counts and axes after it (a mirror that let the ray go on, or total internal reflection, reflected it), and a
     function giving the carried axis in the local x and y of the detector or monitor each ray of a mask met."""
+    import numba
+
     from . import kernels as K
 
     count, out = np.empty_like(n_refl), np.empty_like(carried)
-    with K.PARALLEL:
-        K.turn(n_refl, carried, direc, new_dir, status, best_k, geo, tir, SI, count, out)
+    args = (n_refl, carried, direc, new_dir, status, best_k, geo, tir, SI)
+    dtypes = (np.int64, np.float64, np.float64, np.float64, np.int8, np.int64, np.int64, np.bool_, np.int64)
+    ext = backend()
+    if ext is not None and _native_inputs(args, dtypes):
+        ext.turn(*args, count, out, numba.get_num_threads())
+    else:
+        with K.PARALLEL:
+            K.turn(*args, count, out)
 
     def local(mask):  # local = world @ R: x and y are the first two columns of R
         R = SF[geo[mask], best_k[mask], K.R0:K.R0 + 9]
