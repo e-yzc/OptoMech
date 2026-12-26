@@ -22,7 +22,7 @@ export function unprojectDiagram(place, origin, delta) {
   });
 }
 
-export function installDrag({canvas, state, pick, select, click, start, move, end}) {
+export function installDrag({canvas, state, pick, select, click, snapDrag, start, move, end}) {
   let active;
   const ray = new THREE.Raycaster();
   function point(event, plane, camera) {
@@ -50,7 +50,7 @@ export function installDrag({canvas, state, pick, select, click, start, move, en
   canvas.addEventListener('pointermove', event => {
     if (event.pointerId !== active?.id) return;
     event.stopImmediatePropagation();
-    const {view,camera,place,data} = state();
+    const {view,camera,place,data,snapping} = state();
     if (view !== active.view || data !== active.data) return;
     if (!active.inputs) {
       if (Math.hypot(event.clientX-active.x,event.clientY-active.y) <= 4) return;
@@ -67,9 +67,12 @@ export function installDrag({canvas, state, pick, select, click, start, move, en
     const fixed = view === 'side' ? 1 : 2;
     const position = view === 'schematic' ? unprojectDiagram(place,active.origin,delta)
       : active.origin.map((v,i) => v + delta[i]);
+    const snap = snapping && !event.altKey;
+    const target = snapDrag(position,fixed,snap && active.hit.kind === 'element');
     position.forEach((v,i) => {
       if (i === fixed) return;
-      active.inputs[i].value = event.altKey ? +v.toFixed(6) : +(active.origin[i]+Math.round(v-active.origin[i])).toFixed(9);
+      active.inputs[i].value = target ? +target[i].toFixed(8) : snap
+        ? +(active.origin[i]+Math.round(v-active.origin[i])).toFixed(9) : +v.toFixed(6);
     });
     move(active.hit.name, active.inputs.map((el,i) => el.valueAsNumber-active.origin[i]));
     active.inputs[0].dispatchEvent(new Event('input',{bubbles:true}));
@@ -85,7 +88,7 @@ export function installDrag({canvas, state, pick, select, click, start, move, en
   for (const type of ['pointerup','pointercancel','lostpointercapture']) canvas.addEventListener(type,finish,true);
 }
 
-export function designKeys({state, status, save, saveAll, history, help, search, add, source}) {
+export function designKeys({state, status, save, saveAll, history, remove, help, search, add, source}) {
   // The clipboard belongs to this workspace, shared only by its same-origin design tabs.
   const host = window.frameElement ? window.parent : window;
   function copy() {
@@ -115,6 +118,7 @@ export function designKeys({state, status, save, saveAll, history, help, search,
     const {enabled,dirty} = state();
     if (key === '?') { help(); return; }
     if (!enabled) return;
+    if (key === 'delete') return remove();
     if (key === 's') return saveAll();
     if (key === 'z' || key === 'y') return history(key === 'z' ? 'undo' : 'redo');
     if (key === 'f') return search();
@@ -133,6 +137,12 @@ export function designKeys({state, status, save, saveAll, history, help, search,
     if (document.querySelector('dialog:modal,#partDialog[open]') || event.target.closest?.('#mountPanel')) return;
     const key = event.key.toLowerCase();
     const editing = event.target.closest?.('input,textarea,select,[contenteditable]');
+    if (!editing && !event.ctrlKey && !event.metaKey && !event.altKey &&
+        (key === 'delete' || key === 'backspace') && !document.querySelector(':popover-open')) {
+      event.preventDefault();
+      if (!event.repeat) action('delete');
+      return;
+    }
     if (key === '?' && !editing) { event.preventDefault(); action('?'); return; }
     if (!event.metaKey && !event.ctrlKey) return;
     if (editing && !['s','o','l','n'].includes(key)) return;

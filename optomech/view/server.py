@@ -383,6 +383,10 @@ def _handler(library: Workspace | None, single: _SceneDoc | _SessionDoc | None,
                             readings[kind] = {"error": str(exc)}
                     self._json(_clean(readings))
                     return
+                if route == "/api/check-delete" and isinstance(doc, _SceneDoc):
+                    doc.check_delete(request.get("names"), version)
+                    self._json({"ok": True})
+                    return
                 if route == "/api/edit" and isinstance(doc, _SceneDoc):
                     self._json({"version": doc.edit(request, version)})
                     return

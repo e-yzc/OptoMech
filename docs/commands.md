@@ -260,13 +260,34 @@ and search text. The wavelength filter uses records with a specified range. Expa
 to orbit the engine solid (requires CAD). For a grating, choose an integer diffraction order
 (default +1) and groove angle. Check critical specifications with the vendor.
 
-Use **Dock** to keep the bench in view. Click a visible ray to align with it, or Alt-click to place
-without snapping. To position a part relative to another, choose a reference and enter a signed
-offset in mm along its axis. The reference includes unsaved position and orientation changes. The translucent outline is an approximate guide. Check the final
+Press **S** or click **✱ Snap** to toggle snapping across the editor. Hold Alt to bypass it
+temporarily. The browser remembers the setting across designs. When typing in a field, use the
+toolbar button. Turning snapping off leaves existing coordinates and explicit references intact.
+
+Use **Dock** to keep the bench in view. With snapping on, hover near a ray until a white asterisk appears.
+In **Schematic**, only chief rays can be snapped to. Other views use visible sampled rays.
+Click to align with the marked ray, or Alt-click to place
+without snapping. **From ray start** sets the distance along the selected segment in mm, even
+when the schematic compresses the spacing. Click another ray to switch segments.
+To position a part relative to another, choose a reference and enter a signed offset in mm
+along its axis. The reference includes unsaved position and orientation changes.
+The translucent outline is an approximate guide. Check the final
 placement and clearances after **Add & trace**.
 
 **+ Add → Source** creates a collimated, Gaussian or point source. Enter the wavelength, power,
 ray count and beam diameter, waist diameter or cone half-angle.
+
+**Component actions**
+
+Right-click a component on the bench, its label or its **Scene** row to frame it, open its
+properties, copy or duplicate it, add a note, or place a part relative to it. Detectors and
+monitors offer **Beam profile**. Right-drag still pans the view.
+
+Select a component and press Delete or Backspace, or use **Delete component** in **Properties**
+or the context menu. Ctrl-click or ⌘-click to select several components. Review the attached
+hardware and affected notes before confirming. The editor checks references and requires at
+least one source. Deletion saves immediately. **Undo** restores the saved components together.
+Unsaved changes to removed components are discarded.
 
 **Mounting optics**
 
@@ -330,11 +351,14 @@ manual restart for Python changes.
 
 Select a source or element in **Scene** or on the canvas. **Properties** edits existing numeric
 fields. In Select mode, drag a source or optic directly. Side view moves in XZ and all other
-views move in XY. Alt bypasses 1 mm snapping. The schematic uses its current compressed scale.
+views move in XY. With snapping on, dragging uses 1 mm increments. A dragged optic can also
+snap to a visible ray in the drag plane without changing its orientation. Measurements use
+component centres with snapping on and picked surfaces with it off. Schematic measurements
+always use physical centres because the symbols have no physical surfaces.
 **Layers** controls ray and hardware visibility.
 
 Drag **↻** beside a selected component to rotate it. Side view changes pitch and other
-views change yaw. Hold Alt for 0.01° steps. **Arrange** sets the snap interval or an
+views change yaw. Hold Alt or turn snapping off for 0.01° steps. **Arrange** sets the snap interval or an
 exact angle. Ctrl-click (⌘-click on Mac) to select multiple components and drag them
 together. **Align centres** matches the chosen coordinate to the first selection.
 **Distribute evenly** spaces three or more centres between the two extremes on that

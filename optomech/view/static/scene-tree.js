@@ -100,7 +100,7 @@ export function sceneTree({$,h,choose,hover,mount,sourceColor}) {
     const optics = [], detectors = [], monitors = [];
     for (const el of data.elements) {
       const children = Object.entries(el.stack?.parts || {}).map(([role,part]) =>
-        h('button',{class:'tree-part',onclick:() => choose({kind:'element',name:el.name,role})},
+        h('button',{class:'tree-part','data-component':el.name,onclick:() => choose({kind:'element',name:el.name,role})},
           h('span',{text:role.replaceAll('_',' ')}),h('small',{text:part?.part_number || el.stack[role]})));
       if (data.editor && el.stack) children.push(h('button',{class:'tree-edit',text:'Edit hardware',onclick:() => mount(el.name)}));
       const rows = el.type === 'detector' ? detectors : el.type === 'monitor' ? monitors : optics;
@@ -111,7 +111,7 @@ export function sceneTree({$,h,choose,hover,mount,sourceColor}) {
     group('Monitors',monitors);
     group('Cages',Object.entries(data.report.mechanics?.cages || {}).map(([name,cage]) =>
       item('element',name,'cage','Vertical cage',cage.members.map(member =>
-        h('button',{class:'tree-part',text:member,onclick:() => choose({kind:'element',name:member})})))));
+        h('button',{class:'tree-part','data-component':member,text:member,onclick:() => choose({kind:'element',name:member})})))));
     root.append(empty);
     filter();
   };

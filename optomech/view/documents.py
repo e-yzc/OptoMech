@@ -22,7 +22,7 @@ from ..parts import catalog
 from ..scene import WAVE_MIN_RAYS, Scene, SceneError, check_rays, scene_from_dict, set_rays
 from ..scene.yaml_input import load_yaml
 from . import notes
-from .editing import change_structure, patch_scene
+from .editing import change_structure, delete_components, patch_scene
 from .payload import _clean, _source_of, build_payload, ray_point
 from .recording import Session
 
@@ -275,6 +275,13 @@ class _SceneDoc:
                 or str(path.stat().st_mtime_ns) != version or path.read_bytes() != self.original.encode()):
             raise StaleVersion("Scene changed on disk. Review the new version before editing.")
 
+    def check_delete(self, names: list[str], version: str | None) -> None:
+        """Resolve references before confirmation, without touching history or disk."""
+        with self.lock:
+            self._check_disk(self.path, version)
+            candidate = delete_components(self.original, names)
+        _build_scene(load_yaml(candidate), self.rays, self.allow_large)
+
     def preview(self, request: dict, version: str | None, *, ray_budget: int | None = None,
                 draw_rays: bool = False) -> Preview:
         """Trace unsaved edits. Only a drawing preview may trade field accuracy for speed."""
@@ -332,6 +339,8 @@ class _SceneDoc:
                 candidate = patch_scene(self.original, request)
                 if request["group"] == "elements":
                     candidate, _ = _resolve_auto_mounts(candidate, {request["name"]})
+            elif op == "delete":
+                candidate = delete_components(self.original, request.get("names", []))
             elif op in ("add", "mount", "paste", "direction", "diffraction"):
                 candidate = change_structure(self.original, request)
                 if op == "paste" and request.get("group", "elements") == "elements":

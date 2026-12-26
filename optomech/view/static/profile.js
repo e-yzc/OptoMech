@@ -8,7 +8,7 @@ export function planeAt(data, selection) {
     if (i >= 0) {
       const seg = data.segments[i], delta = seg.slice(0,3).map((v,j) => seg[j+3]-v);
       const t = Math.max(.001, Math.min(.999, selection.t ?? .5));
-      return {position:delta.map((v,j) => seg[j]+v*t), axis:delta, note:'Normal aligned with the selected ray.'};
+      if (Math.hypot(...delta) > 1e-6) return {segment:seg,t};
     }
   }
   const sensor = data.elements.find(el => el.name === selection?.name && el.type === 'detector');

@@ -236,3 +236,48 @@ def test_save_all_is_one_validated_edit(tmp_path):
     assert doc.current()["sources"][0]["diameter"] == 2
     doc.edit({"op": "undo"}, version)
     assert path.read_bytes() == SCENE.encode()
+
+
+def test_delete_selection_one_history_entry(tmp_path):
+    path = tmp_path / "scene.yaml"
+    text = SCENE.replace("elements:", """  - {name: B, type: point, position: [0, 0, 0], axis: [1, 0, 0], half_angle_deg: 1, wavelength_nm: 633}
+elements:""")
+    path.write_bytes(text.encode())
+    doc = _SceneDoc(path, None, "cpu")
+    version = doc.current()["version"]
+    names = ["B", "D"]
+    doc.check_delete(names, version)
+    assert path.read_bytes() == text.encode() and not doc.undo
+    deleted = doc.edit({"op": "delete", "names": names}, version)
+    assert not doc.current()["elements"] and len(doc.current()["sources"]) == 1
+    assert b"# \xce\xbcm\r\n" in path.read_bytes()
+    with pytest.raises(StaleVersion):
+        doc.edit({"op": "delete", "names": names}, version)
+    restored = doc.edit({"op": "undo"}, deleted)
+    assert path.read_bytes() == text.encode()
+    doc.edit({"op": "redo"}, restored)
+    assert not doc.current()["elements"]
+
+
+def test_delete_rejects_dependencies_and_invalid_targets(tmp_path):
+    path = tmp_path / "scene.yaml"
+    text = SCENE + "optimize:\n  variables: [{of: D, vary: x, min: 1, max: 90}]\n  targets: [{at: D, measure: power, target: 1}]\n"
+    path.write_bytes(text.encode())
+    doc = _SceneDoc(path, None, "cpu")
+    current = doc.current()
+    assert "error" not in current
+    for names in (["S"], ["missing"], ["D"], [], ["missing", "D"]):
+        with pytest.raises(SceneError):
+            doc.check_delete(names, current["version"])
+        with pytest.raises(SceneError):
+            doc.edit({"op": "delete", "names": names}, current["version"])
+    assert path.read_bytes() == text.encode() and not doc.undo
+
+
+def test_delete_preserves_unrelated_yaml():
+    from optomech.view.editing import delete_components
+
+    text = "elements: [{name: A}, {name: B}, {name: C}] # keep\n"
+    assert delete_components(text, ["A", "C"]) == "elements: [ {name: B}, ] # keep\n"
+    text = "elements:\n- name: A\n  position: [1,2,3]\n# keep\n- {name: B}\n"
+    assert delete_components(text, ["A"]) == "elements:\n# keep\n- {name: B}\n"

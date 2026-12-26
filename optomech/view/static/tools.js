@@ -1,5 +1,6 @@
 // Local 20-unit stroke icons keep the editor available in offline workspaces.
 const paths = {
+  snapBtn:'M10 2v16M3.07 6l13.86 8M3.07 14l13.86-8',
   addTools:'M10 3v14M3 10h14',
   select:'M3 2l14 8-6 1-3 6z',
   measureTools:'M2 13L13 2l5 5L7 18zM6 9l2 2m1-5 2 2m1-5 2 2',

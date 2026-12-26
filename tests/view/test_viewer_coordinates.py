@@ -57,16 +57,31 @@ diagram.userData.rows = [[0,0,10,110,0,65,633,0,0]];
 const api = {bench:()=>({view:'schematic',camera,place,diagram}),
   canvas:{getBoundingClientRect:()=>({left:0,top:0,width:100,height:100})}};
 const event = {clientX:30,clientY:51};
-const pose = benchPose(api,event,[10,2,75]);
-assert.ok(Math.abs(pose.position[0]-50)<1e-6);
-assert.ok(Math.abs(pose.position[2]-35)<1e-6);
+const pose = rayReference(benchPose(api,event,[10,2,75]));
+assert.ok(Math.abs(pose.position[0]+pose.axis[0]*pose.distance-50)<1e-6);
+assert.ok(Math.abs(pose.position[2]+pose.axis[2]*pose.distance-35)<1e-6);
+assert.ok(Math.abs(pose.length-Math.hypot(110,55))<1e-6);
+const folded = rayReference({segment:[30,40,75,30,-60,75],t:.25});
+assert.deepEqual(folded,{position:[30,40,75],axis:[0,-1,0],length:100,distance:25});
 assert.ok(Math.abs(pose.axis[2]-1/Math.sqrt(5))<1e-6);
 const free = benchPose(api,{...event,altKey:true},[10,2,75]);
 assert.ok(Math.abs(free.position[0]-50)<1e-6);
 assert.ok(Math.abs(free.position[1]+1)<1e-6);
 assert.equal(free.position[2],75);
+const disabled = {...api,bench:()=>({...api.bench(),snapping:false})};
+assert.deepEqual(benchPose(disabled,event,[10,2,75]),free);
+assert.equal(benchPose(api,event,[10,2,75],2).segment,undefined);
+assert.ok(benchPose(api,event,[10,2,35],2).segment);
 diagram.userData.rows[0][8] = 1;
 assert.deepEqual(benchPose(api,event,[10,2,75]),free);
+// A closer-to-camera ray 5 pixels away must not steal the snap from one directly under the cursor.
+diagram.geometry = new THREE.BufferGeometry().setFromPoints([
+  new THREE.Vector3(0,4,90), new THREE.Vector3(60,4,90),
+  new THREE.Vector3(0,-1,20), new THREE.Vector3(60,-1,20)
+]);
+diagram.userData.rows = [[0,4,90,110,4,90,633,0,0],[0,-1,20,110,-1,20,633,0,0]];
+assert.equal(benchPose(api,event,[10,2,75]).segment[2],20);
+assert.equal(benchPose(api,{...event,clientY:65},[10,2,75]).segment,undefined);
 """
     subprocess.run(["node", "--input-type=module", "-"], input=script, cwd=directory, text=True, check=True)
 
@@ -81,7 +96,7 @@ def test_schematic_measurements_and_note_pins_use_world_coordinates():
         return html[start:html.index("\n}", start) + 2]
 
     bench = yaml.safe_load(EXAMPLE.read_text())
-    script = "\n".join(function(f) for f in ("num", "schematicPlace", "physicalPick", "measurePick",
+    script = "\n".join(function(f) for f in ("num", "schematicPlace", "previewPosition", "physicalPick", "measurePick",
                                               "clearMeasures", "showBench", "startNote"))
     constants = next(line for line in html.splitlines() if line.startswith("const SCHEMATIC_ZONE"))
     script += "\n" + constants + "\nconst bench = " + json.dumps(bench) + ";\n"
@@ -95,9 +110,10 @@ class Vector3 {
   length() { return Math.hypot(this.x, this.y, this.z); }
 }
 const THREE = { Vector3, MathUtils: { radToDeg: x => x * 180 / Math.PI } };
+const drafts = new Map();
 const noop = () => {}, drawMeasures = noop, switchTab = noop, setMode = noop, stepped = noop;
 const h = () => ({focus: noop}), $ = () => ({replaceChildren: noop});
-let view = 'schematic', mode = 'distance', pending = [], measures = [], snapCentre = false;
+let view = 'schematic', mode = 'distance', pending = [], measures = [], snapping = false;
 let lastData, shownVersion, down, draft, shown;
 showBench({...bench, version: 'v1'});
 const place = schematicPlace(bench);
@@ -122,7 +138,7 @@ assert.equal(pending.length, 0);
 startNote(l1);
 assert.equal(draft.textarea.value, 'keep my text');
 assert.equal(draft.version, 'v2');
-view = 'top'; snapCentre = true;
+view = 'top'; snapping = true;
 showBench({...bench, version: 'poll1', bench_version: 'step1'});
 measurePick(l1);
 showBench({...bench, version: 'poll2', bench_version: 'step1'});
@@ -131,5 +147,17 @@ assert.equal(measures[0].text, '148.371 mm');
 showBench({...bench, version: 'poll3', bench_version: 'step2'});
 assert.equal(measures.length, 0);
 assert.equal(physicalPick(free, false), free);
+const key = JSON.stringify(['elements',l1.name]);
+drafts.set(key,{position:['60','0','75']});
+assert.equal(physicalPick(l1,false), l1);
+for (view of ['top','schematic']) {
+  measurePick(l1); measurePick(l2);
+  assert.equal(measures.at(-1).text, '138.371 mm');
+}
+drafts.set(key,{position:['','0','75']});
+assert.equal(physicalPick(l1,true).point.x,50);
+const source = bench.sources[0];
+drafts.set(JSON.stringify(['sources',source.name]),{position:['15','22','30']});
+assert.deepEqual(physicalPick({name:source.name},true).point.toArray(),[15,22,30]);
 """
     subprocess.run(["node", "-"], input=script, text=True, check=True)

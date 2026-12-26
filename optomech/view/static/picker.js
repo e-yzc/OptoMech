@@ -101,8 +101,8 @@ function placementMarker(scene) {
 
 // Snap to a visible segment. On the schematic only the chief ray represents
 // a traced path. The marginal lines there are illustrative.
-function benchPose(api,event,position) {
-  const {view,camera,place,diagram,rayLines,rayIndex,rays} = api.bench();
+function benchPose(api,event,position,fixed = null) {
+  const {view,camera,place,diagram,rayLines,rayIndex,rays,snapping = true} = api.bench();
   const rect = api.canvas.getBoundingClientRect(), ray = new THREE.Raycaster();
   ray.setFromCamera(new THREE.Vector2(2*(event.clientX-rect.left)/rect.width-1,
     1-2*(event.clientY-rect.top)/rect.height),camera);
@@ -111,14 +111,22 @@ function benchPose(api,event,position) {
   const plane = new THREE.Plane().setFromNormalAndCoplanarPoint(
     view === 'side' ? new THREE.Vector3(0,1,0) : new THREE.Vector3(0,0,1),origin);
   const free = ray.ray.intersectPlane(plane,new THREE.Vector3());
-  if (lines && !event.altKey) {
+  if (lines && snapping && !event.altKey) {
     const span = camera.isOrthographicCamera ? (camera.top-camera.bottom)/camera.zoom :
       2*camera.position.distanceTo(free || origin)*Math.tan(camera.fov*Math.PI/360);
-    ray.params.Line.threshold = 6*span/rect.height;
+    // Raycaster sorts by depth. Rank candidates in screen pixels instead,
+    // retaining the frontmost segment when projections coincide.
+    ray.params.Line.threshold = 10*span/rect.height;
+    let best, closest = 8;
     for (const hit of ray.intersectObject(lines)) {
       const i = hit.index/2;
       const row = schematic ? lines.userData.rows[i] : rays.segments[rayIndex[i]];
       if (!row || (schematic && row[8] !== 0)) continue;
+      const screen = hit.point.clone().project(camera);
+      if (screen.z < -1 || screen.z > 1) continue;
+      const x = (screen.x+1)*rect.width/2, y = (1-screen.y)*rect.height/2;
+      const distance = Math.hypot(x+rect.left-event.clientX,y+rect.top-event.clientY);
+      if (distance >= closest) continue;
       const start = row.slice(0,3), end = row.slice(3,6);
       const axis = new THREE.Vector3(...end).sub(new THREE.Vector3(...start));
       if (axis.lengthSq()<1e-12) continue;
@@ -128,16 +136,54 @@ function benchPose(api,event,position) {
       if (schematic) {
         // Invert compressed gaps along the dominant displayed axis. Preserve
         // collinearity in world coordinates, even on oblique folded paths.
-        const k = Math.abs(b.x-a.x)>Math.abs(b.y-a.y) ? 0 : 1;
+        const k = diagramAxis(b.x-a.x,b.y-a.y);
         if (Math.abs(end[k]-start[k]) < 1e-10) continue;
         const point = unprojectDiagram(place,start,hit.point.clone().sub(a).toArray());
         t = Math.max(0, Math.min(1,(point[k]-start[k])/(end[k]-start[k])));
       }
-      return {position:start.map((x,j)=>x+t*(end[j]-x)),axis:axis.normalize().toArray()};
+      // During a drag, never jump to a different beam height or depth.
+      if (fixed !== null && Math.abs(start[fixed]+t*(end[fixed]-start[fixed])-position[fixed]) > 1e-5) continue;
+      closest = distance;
+      best = {segment:row,t,x,y};
+      if (schematic && fixed !== null) {
+        // Existing optics move in the table projection, not the catalogue's
+        // straight-line preview. Keep the cue centred on the moving optic.
+        const world = start.map((v,j) => v+t*(end[j]-v));
+        const centre = new THREE.Vector3(...place(world)).project(camera);
+        best.x = (centre.x+1)*rect.width/2;
+        best.y = (1-centre.y)*rect.height/2;
+      }
     }
+    if (best) return best;
   }
   if (!free) return null;
   return {position:schematic ? unprojectDiagram(place,position,free.sub(origin).toArray()) : free.toArray()};
+}
+
+function diagramAxis(dx,dy) {
+  return Math.abs(dx)>Math.abs(dy) ? 0 : 1;
+}
+
+// Invert the same displayed coordinate as benchPose. The renderer joins the
+// projected endpoints with a straight line, whereas independently compressing
+// both coordinates at an intermediate point can put it well off that line.
+function previewPoint({view,place},point,ray) {
+  const projected = place(point);
+  if (view !== 'schematic' || !ray) return projected;
+  const a = place(ray.position);
+  const b = place(ray.position.map((v,i) => v+ray.axis[i]*ray.length));
+  const k = diagramAxis(b[0]-a[0],b[1]-a[1]);
+  if (Math.abs(b[k]-a[k]) < 1e-10) return projected;
+  const u = (projected[k]-a[k])/(b[k]-a[k]);
+  return a.map((v,i) => v+u*(b[i]-v));
+}
+
+// Use physical distance even when the schematic has compressed the ray.
+function rayReference({segment,t}) {
+  const position = segment.slice(0,3);
+  const delta = position.map((x,i) => segment[i+3]-x);
+  const length = Math.hypot(...delta);
+  return {position,axis:delta.map(x => x/length),length,distance:t*length};
 }
 
 export function picker(api) {
@@ -149,6 +195,44 @@ export function picker(api) {
   const option = (value, text) => h('option', {value, text});
   const number = id => $(id).valueAsNumber;
   const position = () => ['X','Y','Z'].map(k => number('part'+k));
+  const cue = $('snapCue');
+  let hoverFrame;
+  function clearCue() {
+    cancelAnimationFrame(hoverFrame);
+    cue.hidden = true;
+  }
+  function showCue(hit) {
+    cue.hidden = !hit?.segment;
+    if (cue.hidden) return;
+    cue.style.left = hit.x+'px';
+    cue.style.top = hit.y+'px';
+  }
+  let pointer, altDown = false;
+  function hover() {
+    clearCue();
+    if (!dialog.open || !pointer || altDown || busy || !api.bench().snapping) return;
+    hoverFrame = requestAnimationFrame(() => {
+      const start = position();
+      if (start.every(Number.isFinite)) showCue(benchPose(api,pointer,start));
+    });
+  }
+  api.canvas.addEventListener('pointermove',event => {
+    if (!dialog.open) return;
+    // Retain the location separately from the pointer event's stale modifiers.
+    pointer = event.buttons ? null : {clientX:event.clientX,clientY:event.clientY};
+    altDown = event.altKey;
+    hover();
+  });
+  for (const type of ['pointerleave','pointerdown','wheel']) api.canvas.addEventListener(type,() => {
+    pointer = null;
+    clearCue();
+  });
+  window.addEventListener('keydown',e => {
+    if (e.key === 'Alt') { altDown = true; clearCue(); }
+  });
+  window.addEventListener('keyup',e => {
+    if (e.key === 'Alt') { altDown = false; if (dialog.open) hover(); }
+  });
   function refresh() {
     const point = position(), yaw = number('partYaw')*Math.PI/180, pitch = number('partPitch')*Math.PI/180;
     if (!dialog.open || ![...point,yaw,pitch].every(Number.isFinite) || (mode==='optic' && !selected)) return marker(null);
@@ -157,7 +241,8 @@ export function picker(api) {
     const width = monitor ? number('planeWidth') : p.diameter || p.cube_side || p.size?.[0] || 10;
     const height = monitor && rect ? number('planeHeight') : p.size?.[1] || width;
     if (!(width>0 && height>0)) return marker(null);
-    marker({position:api.bench().place(point),yaw,pitch},width,height,p.cube_side || p.thickness || 2,rect);
+    const centre = previewPoint(api.bench(),point,reference.value === 'ray' ? segment : null);
+    marker({position:centre,yaw,pitch},width,height,p.cube_side || p.thickness || 2,rect);
   }
   function pose({position,axis},hint) {
     ['X','Y','Z'].forEach((k,i) => $('part'+k).value = +position[i].toFixed(8));
@@ -169,23 +254,48 @@ export function picker(api) {
     refresh();
   }
   const reference = $('partReference'), offset = $('partOffset');
+  let segment;
+  function offsetRange(ray) {
+    $('offsetLabel').textContent = ray ? 'From ray start (mm)' : 'Axial offset (mm)';
+    if (ray) {
+      offset.min = '0';
+      offset.max = String(ray.length);
+    } else {
+      offset.removeAttribute('min');
+      offset.removeAttribute('max');
+    }
+  }
   function absolute() {
     reference.value = '';
+    offsetRange(null);
     offset.disabled = true;
-    $('placementHint').textContent = 'Click the bench to position or a ray to align. Alt-click skips ray snapping.';
+    $('placementHint').textContent = !api.bench().snapping ? 'Free placement. Enable Snap (S) to align with rays.'
+      : api.bench().view === 'schematic'
+      ? 'Click the chief ray to align. Edge rays are guides. Alt-click for free placement.'
+      : 'Click a ray to align. Alt-click for free placement.';
   }
   function relative() {
     if (!reference.value) return absolute();
-    const item = references[reference.value];
+    const ray = reference.value === 'ray' ? segment : null;
+    const item = ray || references[reference.value];
     offset.disabled = false;
-    if (!Number.isFinite(offset.valueAsNumber)) return marker(null);
+    offsetRange(ray);
+    if (!offset.validity.valid) return marker(null);
     pose({position:item.position.map((v,i)=>v+item.axis[i]*offset.valueAsNumber),axis:item.axis},
-      'Along '+item.name+'’s axis. Negative offsets go in the opposite direction.');
+      ray ? 'Snapped to ray. Range 0 to '+Number(ray.length.toPrecision(8))+' mm. Click another ray to change segment.'
+          : 'Along '+item.name+'’s axis. Negative offsets go in the opposite direction.');
   }
   reference.onchange = () => {
-    if (reference.value) offset.value = references[reference.value].type === 'detector' ? -25 : 25;
+    if (reference.value === 'ray') offset.value = Math.min(segment.length,+segment.distance.toFixed(8));
+    else if (reference.value) offset.value = references[reference.value].type === 'detector' ? -25 : 25;
     relative();
   };
+  function placeOnRay(hit) {
+    if (!segment) reference.add(option('ray','Ray segment'));
+    segment = rayReference(hit);
+    reference.value = 'ray';
+    reference.onchange();
+  }
   offset.oninput = relative;
   form.addEventListener('input',event => {
     if (['partX','partY','partZ','partYaw','partPitch'].includes(event.target.id)) absolute();
@@ -331,10 +441,11 @@ export function picker(api) {
     absolute();
     const hint = $('placementHint').textContent;
     if (mode === 'monitor') {
-      const {position,axis,note} = api.plane();
+      const plane = api.plane();
       $('partHeading').textContent = 'Monitor';
       $('shape').onchange();
-      pose({position,axis},note+' '+hint);
+      if (plane.segment) placeOnRay(plane);
+      else pose(plane,plane.note+' '+hint);
       suggest('monitor');
       preview(null);
     } else if (source) {
@@ -349,10 +460,12 @@ export function picker(api) {
         reference.value = String(index);
         reference.onchange();
       } else {
-        pose(api.plane(),selection?.kind === 'ray' ? 'Aligned with selected ray. '+hint : hint);
+        const plane = api.plane();
+        if (plane.segment) placeOnRay(plane);
+        else pose(plane,hint);
       }
       setFilters();
-      $('partQuery').focus();
+      $('opticTab').focus({preventScroll:true});
     }
   }
   for (const key of ['optic','source','monitor']) {
@@ -373,10 +486,17 @@ export function picker(api) {
   });
   const paused = [];
   dialog.addEventListener('close', () => {
+    pointer = null;
+    clearCue();
     marker(null);
     for (const node of paused.splice(0)) node.inert = false;
   });
-  $('views').addEventListener('click', () => { if (dialog.open) refresh(); });
+  $('views').addEventListener('click', () => {
+    if (!dialog.open) return;
+    clearCue();
+    if (!reference.value) absolute();
+    refresh();
+  });
   $('partForm').onsubmit = async event => {
     event.preventDefault();
     if (busy) return;
@@ -418,6 +538,7 @@ export function picker(api) {
       const cages = Object.values(data().report.mechanics?.cages || {});
       const caged = cages.some(cage => cage.members.includes(item?.name));
       target = item?.entry && item.type !== 'monitor' && !caged ? item : null;
+      segment = null;
       references = [...data().sources,...data().elements];
       reference.replaceChildren(option('','Absolute'),...references.map((item,i)=>option(i,item.name)));
       $('sourceNm').value = data().sources[0].wavelength_nm;
@@ -430,15 +551,35 @@ export function picker(api) {
     } catch (error) { dialog.close(); status(error.message,true); }
     finally { loading = false; }
   }
+  open.updateSnap = () => {
+    if (dialog.open && !reference.value) absolute();
+    hover();
+  };
+  open.clearCue = clearCue;
+  // Target the dragged component's centre, independent of where the user grabbed it.
+  open.snapDrag = (position,fixed,enabled) => {
+    if (!enabled) { clearCue(); return null; }
+    const {camera,place} = api.bench();
+    const centre = new THREE.Vector3(...place(position)).project(camera);
+    const rect = api.canvas.getBoundingClientRect();
+    const hit = benchPose(api,{
+      clientX:rect.left+(centre.x+1)*rect.width/2,
+      clientY:rect.top+(1-centre.y)*rect.height/2
+    },position,fixed);
+    showCue(hit);
+    if (!hit?.segment) return null;
+    return position.map((_,i) => hit.segment[i]+hit.t*(hit.segment[i+3]-hit.segment[i]));
+  };
   open.place = event => {
     if (busy) return;
     const start = position();
     if (!start.every(Number.isFinite)) { $('partError').textContent = 'Enter valid coordinates before placing.'; return; }
     const result = benchPose(api,event,start);
     if (!result) { $('partError').textContent = 'Switch to Top view to place at this height.'; return; }
-    absolute();
     $('partError').textContent = '';
-    pose(result,(result.axis ? 'Aligned to ray' : 'Positioned')+' at '+result.position.map(v=>+v.toFixed(3)).join(', ')+' mm.');
+    if (result.segment) return placeOnRay(result);
+    absolute();
+    pose(result,'Positioned at '+result.position.map(v=>+v.toFixed(3)).join(', ')+' mm.');
   };
   return open;
 }

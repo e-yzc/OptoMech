@@ -92,7 +92,10 @@ button:focus-visible { outline:2px solid var(--sel); outline-offset:-2px; }
   border-top:1px solid; border-left:1px solid; transform:rotate(45deg); }
 #reviewCounts { background:none; color:inherit; padding:4px 0 4px 10px; border:0; border-left:1px solid #374356; font:inherit; cursor:pointer; }
 #reviewCounts:hover { color:white; }
-@media(max-width:1000px) {
+#snapBtn svg { stroke-width:2.2; color:white; }
+#toolbar #snapBtn.on { background:#174551; }
+#snapBtn span { display:none; }
+@media(max-width:1100px) {
   #toolbar { gap:6px; padding-inline:6px; }
   #toolbar button { padding-inline:6px; gap:4px; }
   #toolbar :is([data-mode="select"], [data-mode="note"],#arrange) span { display:none; }
@@ -115,3 +118,23 @@ button:focus-visible { outline:2px solid var(--sel); outline-offset:-2px; }
 #recoverFields td { overflow-wrap:anywhere; }
 #recoverFields input { width:auto; }
 #recoverFields .row { justify-content:flex-end; flex-wrap:wrap; }
+
+#componentMenu { width:216px; max-height:calc(100vh - 10px); overflow:auto; font-size:13px; }
+#componentMenu strong { display:block; color:var(--muted); font-size:12px; padding:6px 10px; overflow-wrap:anywhere; }
+#componentMenu hr { margin:4px 6px; border:0; border-top:1px solid #36404d; }
+#componentMenu .danger, #componentMenu .danger kbd { color:#ff9d93; }
+#componentMenu .danger:hover { background:#48262b; }
+#componentMenu button:focus-visible { outline:1px solid var(--sel); }
+#inspect .removeComponent { margin-top:16px; }
+#deleteDialog { max-height:90vh; overflow:auto; }
+#deleteDialog .row { justify-content:flex-end; }
+#deleteItems { list-style:none; padding:0; max-height:30vh; overflow:auto; }
+#deleteItems li { display:flex; justify-content:space-between; gap:12px; padding:7px 0; border-bottom:1px solid var(--line); }
+#deleteItems span { color:var(--muted); }
+#deleteDialog :is(p,li) { overflow-wrap:anywhere; line-height:1.45; }
+#deleteWarning { color:var(--warn); }
+#deleteConfirm { background:#fe998e; color:#2e1011; }
+
+#snapCue { position:absolute; pointer-events:none; z-index:4; transform:translate(-50%,-50%); }
+#snapCue svg { display:block; width:20px; height:20px; stroke-width:2.6;
+  color:white; filter:drop-shadow(0 0 1px #08121c); }

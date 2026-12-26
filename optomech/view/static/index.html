@@ -329,6 +329,7 @@
     </span>
     <button class="btn dropdown" id="arrange" hidden title="Rotate, align or distribute">Arrange</button>
   </div>
+  <button class="btn" id="snapBtn" aria-pressed="true" aria-keyshortcuts="S" title="Toggle snapping (S) Hold Alt to bypass">Snap</button>
   <button class="btn dropdown" id="viewTools" popovertarget="views">View</button>
   <span class="seg" id="views"><button data-view="persp" title="perspective (1)">3D</button><button data-view="top" title="orthographic, from above (2)">Top</button><button data-view="side" title="orthographic, from -y (3)">Side</button><button data-view="iso" title="orthographic, from a corner: drag to turn (5)">Iso</button><button data-view="schematic" title="Schematic projected rays (4)">Schematic</button><button data-view="fit" title="fit the scene (F)">Fit</button></span>
   <div class="toolGroup documentTools">
@@ -340,6 +341,15 @@
     <button class="btn" id="keys" title="Commands and shortcuts (?)" aria-label="Commands and shortcuts">?</button>
   </div>
 </div>
+<div id="componentMenu" class="toolMenu" popover role="menu" aria-label="Bench actions"></div>
+<dialog id="deleteDialog" aria-labelledby="deleteTitle">
+  <h1 id="deleteTitle"></h1>
+  <ul id="deleteItems"></ul>
+  <div id="deleteWarning"></div>
+  <p class="meta" id="deleteCheck" role="status"></p>
+  <div class="row"><button class="btn" id="deleteCancel" autofocus>Cancel</button>
+    <button class="btn" id="deleteConfirm" disabled>Delete</button></div>
+</dialog>
 <div class="toolMenu" id="addMenu" popover>
   <button id="add" hidden>Component <kbd>Ctrl/⌘ I</kbd></button>
   <button id="addSource" hidden>Source <kbd>Ctrl/⌘ J</kbd></button>
@@ -386,6 +396,8 @@
   <button data-command="y">Redo <kbd>⌘ ⇧ Z / ⌘ Y</kbd></button>
   <button data-command="c">Copy selection <kbd>⌘ C</kbd></button>
   <button data-command="v">Paste & trace <kbd>⌘ V</kbd></button>
+  <button data-command="snap">Toggle snapping <kbd>S</kbd></button>
+  <button data-command="delete">Delete selection <kbd>Delete</kbd></button>
   <button data-command="d">Duplicate & trace <kbd>⌘ D</kbd></button>
   <button data-command="i">Add component <kbd>⌘ I</kbd></button>
   <button data-command="j">Add source <kbd>⌘ J</kbd></button>
@@ -466,7 +478,7 @@
           <div id="placementHint" class="meta"></div>
           <label>Component name<input id="partName" required maxlength="80"></label>
           <div class="row"><label>Position from<select id="partReference"></select></label>
-            <label>Axial offset (mm)<input type="number" id="partOffset" step="any" value="25" required disabled></label></div>
+            <label><span id="offsetLabel">Axial offset (mm)</span><input type="number" id="partOffset" step="any" value="25" required disabled></label></div>
           <div class="row"><label>X (mm)<input type="number" id="partX" step="any" required></label><label>Y (mm)<input type="number" id="partY" step="any" required></label><label>Z (mm)<input type="number" id="partZ" step="any" required></label></div>
           <div class="row"><label>Pitch (°)<input id="partPitch" type="number" value="0" step="any" required></label><label>Yaw (°)<input type="number" id="partYaw" step="any" required value="0"></label></div>
         </fieldset>
@@ -480,8 +492,9 @@
     <button id="turnHandle" hidden aria-label="Rotate selection">↻</button>
     <div id="labels"></div>
     <div class="seg" id="measureOptions" hidden>
-      <button id="snapBtn">Snap: centre</button><button id="clearMeas" title="Remove measurements">Clear</button>
+      <button id="clearMeas" title="Remove measurements">Clear</button>
     </div>
+    <div id="snapCue" hidden></div>
     <div id="modehint"></div>
     <div id="banner"></div>
     <div id="rayPreview" hidden></div>
@@ -607,6 +620,7 @@ import { icon, toolbar, commandPalette } from './tools.js';
 import { sceneTree } from './scene-tree.js';
 import { numericField } from './fields.js';
 import { fieldRecovery, captureFields } from './recovery.js';
+import { componentMenu, confirmRemoval } from './components.js';
 import { designKeys, installDrag } from './interaction.js';
 import { diagramTriangles, schematicPaths } from './schematic.js';
 import { docks } from './docks.js';
@@ -687,6 +701,7 @@ function wavelengthRGB(nm) {
 const css = rgb => `rgb(${rgb.map(v => Math.round(v * 255)).join(',')})`;
 const $ = id => document.getElementById(id);
 toolbar($);
+$('snapCue').prepend(icon('snapBtn'));
 if (window.frameElement) document.querySelector('header').hidden = true;
 function h(tag, attrs = {}, ...kids) {
   const e = document.createElement(tag);
@@ -1513,24 +1528,43 @@ function setHover(p) {
   refreshHighlights();
 }
 
-let mode = 'select', snapCentre = false;
+let mode = 'select', snapping = true;
+const snapKey = 'optomech.snapping';
+try { snapping = localStorage.getItem(snapKey) !== 'off'; } catch {}
+function setSnapping(enabled) {
+  snapping = enabled;
+  updatePickTools();
+  openPicker.updateSnap();
+}
+$('snapBtn').onclick = () => {
+  setSnapping(!snapping);
+  try { localStorage.setItem(snapKey,snapping ? 'on' : 'off'); } catch {}
+};
+addEventListener('storage', e => {
+  if (e.key === snapKey) setSnapping(e.newValue !== 'off');
+});
+addEventListener('keydown', e => {
+  if (e.key.toLowerCase() !== 's' || e.ctrlKey || e.metaKey || e.altKey || e.shiftKey || e.isComposing ||
+      e.target.closest?.('textarea,input:not([type=checkbox]):not([type=radio]),select,[contenteditable],#profileDialog,#mountPanel') ||
+      document.querySelector('dialog:modal,:popover-open')) return;
+  e.preventDefault();
+  if (!e.repeat) $('snapBtn').click();
+});
 const MODE_HINT = { distance: 'Distance: click two points', angle: 'Angle: click three points (the angle is at the second)',
   height: 'Height: click a point (z above the table top)', note: 'Note: click an element, a ray or the table to pin a note' };
 function updatePickTools() {
   if (!stepped(shown)) $('hint').textContent = lastData?.editor
-    ? 'Drag parts in ' + (view === 'side' ? 'XZ' : 'XY') + ' Alt for fine movement Shift-drag to navigate Press ? for commands'
+    ? 'Drag parts in ' + (view === 'side' ? 'XZ' : 'XY') + (snapping ? ' Alt to bypass snap' : ' S to enable snap') + ' Shift-drag to navigate Press ? for commands'
     : (view === 'schematic' ? 'Compressed spacing select to edit' : view === 'side' ? 'Side elevation' : 'Drag to orbit') + ' right-drag to pan scroll to zoom';
   const schematic = view === 'schematic', snap = $('snapBtn');
-  snap.disabled = schematic;
-  snap.textContent = schematic || snapCentre ? 'Snap to centre' : 'Pick surface';
-  snap.setAttribute('aria-pressed',String(schematic || snapCentre));
-  snap.classList.toggle('on', schematic || snapCentre);
-  snap.title = schematic ? 'Schematic picks always use physical centres' : 'Measure from element centres (S)';
+  snap.setAttribute('aria-pressed',String(snapping));
+  snap.classList.toggle('on',snapping);
   $('modehint').style.display = mode === 'select' ? 'none' : 'block';
   $('modehint').textContent = schematic
     ? (mode === 'note' ? 'Pin to an element or source centre. Switch views for surface, ray or table notes.'
       : 'Pick element or source centres. Measurements use 3D bench coordinates.')
-    : MODE_HINT[mode] || '';
+    : (MODE_HINT[mode] || '') + (['distance','angle','height'].includes(mode)
+      ? (snapping ? ' Component centres' : ' Surface points') : '');
 }
 function setMode(m) {
   mode = m;
@@ -1546,7 +1580,6 @@ function setMode(m) {
   renderer.domElement.style.cursor = m === 'select' ? '' : 'crosshair';
 }
 document.querySelectorAll('button[data-mode]').forEach(b => b.addEventListener('click', () => setMode(b.dataset.mode)));
-$('snapBtn').addEventListener('click', () => { snapCentre = !snapCentre; updatePickTools(); });
 
 let down = null;
 renderer.domElement.addEventListener('pointerdown', e => { down = [e.clientX, e.clientY]; });
@@ -1556,11 +1589,11 @@ renderer.domElement.addEventListener('pointerup', e => {
   const p = pickAt(e);
   if (mode === 'select') select(p && p.kind !== 'point' && p.kind !== 'table' ? p : null);
   else if (mode === 'note') { if (p) startNote(p); }
-  else if (p) measurePick(p);
+  else if (p) measurePick(p, snapping && !e.altKey);
 });
 let hoverQueued = null;
 renderer.domElement.addEventListener('pointermove', e => {
-  if (e.buttons) return;
+  if (e.buttons || $('partDialog').open) return;
   if (!hoverQueued) requestAnimationFrame(() => { const ev = hoverQueued; hoverQueued = null; const p = pickAt(ev); setHover(p && p.kind !== 'ray' ? p : null); renderer.domElement.title = p && p.kind === 'ray' ? `ray ${p.id}` : (p && p.name) || ''; });
   hoverQueued = e;
 });
@@ -1576,13 +1609,13 @@ addEventListener('keydown', e => {
   }
   if (k === 'escape') { setMode('select'); select(null); }
   else if (k === 'd') setMode('distance'); else if (k === 'a') setMode('angle'); else if (k === 'h') setMode('height');
-  else if (k === 'n') setMode('note'); else if (k === 's') $('snapBtn').click(); else if (k === 'f') fit();
+  else if (k === 'n') setMode('note'); else if (k === 'f') fit();
   else if (k === '1') setView('persp'); else if (k === '2') setView('top'); else if (k === '3') setView('side'); else if (k === '4') setView('schematic'); else if (k === '5') setView('iso');
   else if (stepped(shown) && (k === 'arrowleft' || k === 'arrowright')) stepBy(k === 'arrowleft' ? -1 : 1);
 });
 
 // ------------------------------------------------------------------ workbench
-let saving = false, drag = null, savedVersion = null;
+let saving = false, drag = null, savedEdit = null;
 const drafts = new Map();
 const recovery = fieldRecovery({$,h,restore:fields => {
   remember(snapshotDrafts());
@@ -1660,7 +1693,12 @@ function historyButtons() {
   for (const row of document.querySelectorAll('.tree-i')) {
     row.classList.toggle('dirty', drafts.has(JSON.stringify([row.dataset.group, row.dataset.name])));
   }
-  for (const op of ['undo','redo']) $(op).disabled = saving || (!pendingHistory[op].length && (drafts.size > 0 || !lastData?.editor?.[op]));
+  for (const op of ['undo','redo']) {
+    const next = pendingHistory[op].at(-1);
+    const available = next ? !next.saved || lastData?.editor?.[op] :
+      !drafts.size && lastData?.editor?.[op] && !(op === 'redo' && pendingHistory.blockRedo);
+    $(op).disabled = saving || !available;
+  }
   $('saveAll').disabled = saving || !drafts.size || version !== shownVersion;
   updateDocumentState();
 }
@@ -1687,7 +1725,16 @@ async function saveEdit(request, base) {
     const result = await getJSON('./api/edit?version=' + encodeURIComponent(base), {
       method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(request)
     });
-    savedVersion = result.version;
+    savedEdit = {version:result.version, keepHistory:false};
+    if (request.op === 'delete') {
+      recordDeletion(request.names);
+      savedEdit.keepHistory = true;
+      select(null);
+    } else if (['undo','redo'].includes(request.op)) {
+      const opposite = request.op === 'undo' ? 'redo' : 'undo';
+      pendingHistory[opposite].push(pendingHistory[request.op].pop() ?? {saved:true});
+      savedEdit.keepHistory = true;
+    }
     if (request.op === 'save' || (request.op === 'mounts' && request.entries)) drafts.clear();
     if (request.op === 'edit') drafts.delete(JSON.stringify([request.group, request.name]));
     await poll(true);
@@ -1701,7 +1748,7 @@ async function saveEdit(request, base) {
     statusText(request.op === 'undo' ? 'Edit undone' : request.op === 'redo' ? 'Edit restored' : '');
     return true;
   } catch (error) {
-    if (request.op === 'mounts') throw error;
+    if (request.op === 'mounts' || request.op === 'delete') throw error;
     if ($('partDialog').open) $('partError').textContent = error.message;
     statusText(error.message, true);
   } finally {
@@ -1715,7 +1762,7 @@ addEventListener('beforeunload', e => {
   if (!reloading && (dirty() || saving)) { e.preventDefault(); e.returnValue = true; }
 });
 const openPicker = picker({$, h, getJSON, scene, canvas:renderer.domElement,
-  bench:() => ({camera, view, place, selected, rays:draftRays || lastData,
+  bench:() => ({camera, view, place, selected, snapping, rays:draftRays || lastData,
     diagram:rayGroup.children.find(line => line.userData.rows), rayLines, rayIndex}),
   mounts:item => mountUI.open(item ? [item.name] : null),
   plane:() => planeAt(placementScene(draftRays || lastData,drafts),selected),
@@ -1798,7 +1845,30 @@ function snapshotDrafts() {
 function remember(before) {
   pendingHistory.undo.push(before);
   if (pendingHistory.undo.length > 80) pendingHistory.undo.shift();
+  if (pendingHistory.redo.some(entry => entry.saved)) pendingHistory.blockRedo = true;
   pendingHistory.redo.length = 0;
+}
+// Deletion is saved immediately. Keep its place between local edits, dropping only
+// the discarded fields so undo restores deleted components at their saved values.
+function recordDeletion(names) {
+  function discard(fields) {
+    for (const key of fields.keys()) if (names.includes(JSON.parse(key)[1])) fields.delete(key);
+  }
+  discard(drafts);
+  let next = drafts;
+  for (let i = pendingHistory.undo.length - 1; i >= 0; i--) {
+    const entry = pendingHistory.undo[i];
+    if (entry.saved) continue;
+    discard(entry.drafts);
+    if (JSON.stringify([...next]) === JSON.stringify([...entry.drafts])) pendingHistory.undo.splice(i,1);
+    else next = entry.drafts;
+  }
+  remember({saved:true});
+  pendingHistory.blockRedo = false;
+}
+function previewPosition(group,item) {
+  const values = drafts.get(JSON.stringify([group,item.name]))?.position;
+  return values?.every(x => x !== '' && Number.isFinite(+x)) ? values.map(Number) : item.position;
 }
 function previewPositions() {
   if (!lastData) return;
@@ -1807,8 +1877,7 @@ function previewPositions() {
   rayPreview.update(!!drag);
   refreshLive();
   for (const group of ['elements','sources']) for (const item of lastData[group]) {
-    const values = drafts.get(JSON.stringify([group,item.name]))?.position;
-    const next = values?.every(x => x !== '' && Number.isFinite(+x)) ? values.map(Number) : item.position;
+    const next = previewPosition(group,item);
     const shift = new THREE.Vector3(...place(next)).sub(new THREE.Vector3(...place(item.position)));
     for (const obj of byName.get(item.name) || []) {
       if (obj.userData.installed) continue;
@@ -1834,11 +1903,12 @@ function restorePending(snapshot) {
 }
 function history(op) {
   if (saving || drag || $(op).disabled) return;
-  const state = pendingHistory[op].pop();
-  if (state) {
+  const state = pendingHistory[op].at(-1);
+  if (state && !state.saved) {
+    pendingHistory[op].pop();
     pendingHistory[op === 'undo' ? 'redo' : 'undo'].push(snapshotDrafts());
     restorePending(state);
-  } else saveEdit({op}, shownVersion);
+  } else return saveEdit({op}, shownVersion);
 }
 function draftEntries() {
   const entries = [];
@@ -1866,7 +1936,7 @@ function pickSelection(hit,event) {
   const p = name ? {name,kind:lastData.sources.some(s => s.name === name) ? 'source' : 'element'} : null;
   select(p,true,names,true);
 }
-const editState = () => ({view,camera,place,data:lastData,names:selectionNames,
+const editState = () => ({view,camera,place,snapping,data:lastData,names:selectionNames,
   enabled:mode === 'select' && !$('partDialog').open && !saving && !drag && lastData?.editor && shownVersion === version});
 function finishTransform(cancel) {
     const before = drag;
@@ -1887,9 +1957,9 @@ const arrange = arrangement({$,h,state:editState,drafts,begin() {
 installDrag({
   canvas:renderer.domElement, pick:pickAt, click:pickSelection,
   select:hit => select(hit,true,selectionNames.includes(hit.name) ? selectionNames : undefined),
-  state:editState,
+  state:editState, snapDrag:openPicker.snapDrag,
   start() { drag = snapshotDrafts(); arrange.startGroup(); },
-  move:arrange.moveGroup, end:finishTransform
+  move:arrange.moveGroup, end(cancel) { openPicker.clearCue(); finishTransform(cancel); }
 });
 const editAction = designKeys({
   state:() => {
@@ -1898,14 +1968,36 @@ const editAction = designKeys({
       dirty:drafts.size > 0,group:el ? 'elements' : 'sources',
       item:el || lastData?.sources.find(s => s.name === selected?.name)};
   },
-  save:saveEdit, saveAll, history, status:statusText,
+  save:saveEdit, saveAll, history, remove:removeSelection, status:statusText,
   help:() => showCommands(),
   search:() => { switchTab('scene'); $('search').focus(); $('search').select(); },
   add:() => $('add').click(), source:() => $('addSource').click()
 });
+function removeSelection() {
+  if (!selectionNames.length) return statusText('Select a component first.');
+  if (saving || drag || !lastData?.editor || version !== shownVersion || $('deleteDialog').open) return;
+  confirmRemoval({$,h,getJSON,data:lastData,names:[...selectionNames],notes,drafts,save:saveEdit});
+}
+function deleteButton(item) {
+  return lastData.editor && item.entry ? h('button',{class:'btn danger removeComponent',
+    text:selectionNames.length > 1 ? 'Delete selection ('+selectionNames.length+')' : 'Delete component',
+    onclick:removeSelection}) : null;
+}
+componentMenu({$,h,stage,canvas:renderer.domElement,pick:pickAt,select,editAction,
+  state:() => ({data:lastData,names:selectionNames,enabled:!!lastData?.editor && !saving && !drag &&
+    version === shownVersion && !$('partDialog').open && !mountUI.isOpen()}),
+  frame(names) {
+    const box = new THREE.Box3();
+    for (const name of names) box.union(boxOf(name));
+    if (!box.isEmpty()) fit(box.expandByScalar(12));
+  },
+  mount:() => mountUI.open(mountSelection()), profile:item => openProfile(item),
+  note:item => startNote({kind:selected.kind,name:item.name,point:new THREE.Vector3(...item.position)}),
+  fit:() => fit()});
 $('keys').onclick = () => editAction('?');
 const showCommands = commandPalette($, key => {
   if (['n','l','o'].includes(key)) window.parent.workspaceAction(key);
+  else if (key === 'snap') $('snapBtn').click();
   else editAction(key);
 });
 $('workspaceKeys').hidden = !window.frameElement;
@@ -2217,7 +2309,7 @@ async function renderInspect() {
       ...section('As built', dl([['position', src.position], ['axis', src.axis], ['rays', src.rays], ['ray ids', `${src.first_ray} – ${src.first_ray + src.rays - 1}`], ['power', src.power], ['diameter', src.diameter], ['field traced', src.wave]])),
       ...section('Chief ray', chiefBlock(r.chief_rays[src.name])),
       ...section('Diagnostics', diagBlock(src.diagnostics)),
-      ...section('Notes', notesFor(n => n.anchor && n.anchor.element === src.name), addNote));
+      ...section('Notes', notesFor(n => n.anchor && n.anchor.element === src.name), addNote), deleteButton(src));
     return;
   }
   if (!el) { box.append(h('p', { class: 'miss', text: `'${selected.name}' is not in this scene any more.` })); return; }
@@ -2243,7 +2335,7 @@ async function renderInspect() {
     ...section('Surfaces', surfacesBlock(el.surfaces)),
     ...(el.type === 'detector' || el.type === 'monitor' ? section('Detector', detectorBlock(el.name, r.detectors[el.name], el)) : []),
     ...section('Diagnostics', diagBlock(el.diagnostics)),
-    ...section('Notes', notesFor(n => n.anchor && n.anchor.element === el.name), addNote));
+    ...section('Notes', notesFor(n => n.anchor && n.anchor.element === el.name), addNote), deleteButton(el));
 }
 function chiefBlock(chief) {
   if (!chief || !chief.length) return h('p', { class: 'meta', text: '—' });
@@ -2330,14 +2422,16 @@ const measures = [];
 function physicalPick(p, snap) {
   if (!lastData) return null;
   if (view === 'schematic' || snap) {
-    const el = p.name && (lastData.elements.find(e => e.name === p.name) || lastData.sources.find(s => s.name === p.name));
-    if (el) return { ...p, point: new THREE.Vector3(...el.position) };
+    for (const group of ['elements','sources']) {
+      const item = p.name && lastData[group].find(e => e.name === p.name);
+      if (item) return { ...p, point: new THREE.Vector3(...previewPosition(group,item)) };
+    }
     if (view === 'schematic') return null;
   }
   return p;
 }
-function measurePick(hit) {
-  const p = physicalPick(hit, snapCentre);
+function measurePick(hit, snap = snapping) {
+  const p = physicalPick(hit, snap);
   if (!p) return;
   const what = p.kind === 'ray' ? `ray ${p.id}` : p.name || (p.kind === 'table' ? 'table' : 'point');
   pending.push({ at: p.point.clone(), what });
@@ -2926,6 +3020,7 @@ function resumeInterface() {
   if (!state) return;
   sessionStorage.removeItem(reloadKey);
   if (state.version !== shownVersion) return;
+  pendingHistory.blockRedo = state.pendingHistory.blockRedo;
   for (const op of ['undo','redo']) {
     for (const entry of state.pendingHistory[op]) pendingHistory[op].push({...entry,drafts:new Map(entry.drafts)});
   }
@@ -2946,7 +3041,7 @@ const checkInterface = interfaceWatcher(() => {
   if (prepareReload()) location.reload();
 });
 async function poll(force = false) {
-  if ($('recoverFields').open || ((saving || polling || drag || pointerDown) && !force)) return;
+  if (($('deleteDialog').open && !force) || $('recoverFields').open || ((saving || polling || drag || pointerDown) && !force)) return;
   polling = true;
   // Each request is tagged with what it was made for (its sequence number and the step asked for): a reply that comes
   // back after a newer request was made, or after the step to show changed, is dropped, so an older step never
@@ -2986,15 +3081,20 @@ async function poll(force = false) {
       return;
     }
     banner.style.display = 'none';
-    pendingHistory.undo.length = pendingHistory.redo.length = 0;
     drag = null;
-    const external = drafts.size && savedVersion !== data.version ? captureFields(lastData,drafts) : null;
+    const ownEdit = savedEdit?.version === data.version;
+    const external = drafts.size && !ownEdit ? captureFields(lastData,drafts) : null;
     if (external) drafts.clear();
-    if (drafts.size) remember({drafts:new Map(), selection:selected});
-    savedVersion = null;
+    if (!ownEdit || !savedEdit?.keepHistory) {
+      pendingHistory.undo.length = pendingHistory.redo.length = 0;
+      pendingHistory.blockRedo = false;
+      if (drafts.size) remember({drafts:new Map(), selection:selected});
+    }
+    savedEdit = null;
     showBench(data);
     if (selected?.name && ![...data.sources,...data.elements].some(e => e.name === selected.name)
         && !Object.hasOwn(data.report.mechanics?.cages || {}, selected.name)) select(null);
+    $('componentMenu').hidePopover();
     workbench(data);
     loadBodies(data);
     rayToggles(data);

@@ -27,6 +27,10 @@ def check(engine):
         viewer.locator("#metricOptions summary").click()
         viewer.locator('#metricChoices input[value="centroid"]').uncheck()
         assert "Centroid" not in viewer.locator("#readingDetails").inner_text()
+        snap = viewer.locator("#snapBtn")
+        assert snap.get_attribute("aria-pressed") == "true"
+        page.keyboard.press("s")
+        assert snap.get_attribute("aria-pressed") == "false"
         budget = viewer.locator("#rayCount")
         original = budget.inner_text()
         budget.click()
@@ -42,8 +46,45 @@ def check(engine):
         viewer.locator("#add").click()
         viewer.locator("#partX").wait_for()
         assert viewer.locator("#partX").input_value() == "85", viewer.locator("#partX").input_value()
+        viewer.locator("#partQuery").press("s")
+        assert snap.get_attribute("aria-pressed") == "false"
+        snap.click()
+        assert snap.get_attribute("aria-pressed") == "true"
         viewer.locator("#partCancel").click()
+        # The saved deletion is newer than the lens draft. Undo and redo must
+        # cross that boundary without silently dropping the draft.
+        def check_lens(x):
+            viewer.locator('[data-tab="scene"]').click()
+            viewer.locator('.tree-i[data-name="L1"]').click()
+            assert viewer.locator('#editor input[data-prop="position"]').first.input_value() == str(x)
+
+        viewer.locator('[data-tab="scene"]').click()
+        camera = viewer.locator('.tree-i[data-name="Camera"]')
+        camera.click(button="right")
+        viewer.locator("#componentMenu .danger").click()
+        viewer.locator("#deleteConfirm").click()
+        camera.wait_for(state="detached")
+        check_lens(60)
         viewer.locator("#undo").click()
+        camera.wait_for(state="attached")
+        check_lens(60)
+        viewer.locator("#undo").click()
+        check_lens(50)
+        viewer.locator("#redo").click()
+        check_lens(60)
+        viewer.locator("#redo").click()
+        camera.wait_for(state="detached")
+        check_lens(60)
+        viewer.locator("#undo").click()
+        camera.wait_for(state="attached")
+        viewer.locator("#undo").click()
+        check_lens(50)
+        viewer.locator('[data-tab="scene"]').click()
+        viewer.locator('.tree-i[data-name="Laser"]').click()
+        page.keyboard.press("Backspace")
+        viewer.get_by_text("Keep at least one source", exact=False).wait_for()
+        assert viewer.locator("#deleteConfirm").is_disabled()
+        viewer.locator("#deleteCancel").click()
         for width in (1440, 1024, 898, 650):
             page.set_viewport_size({"width": width, "height": 800})
             for selector in ("#toolbar", "#traceBar", ".dockTabs:visible"):

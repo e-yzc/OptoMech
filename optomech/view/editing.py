@@ -8,6 +8,7 @@ import yaml
 
 from ..parts import catalog
 from ..scene import SceneError
+from ..scene.yaml_input import load_yaml
 
 OPTIC_KINDS = {"lens", "mirror", "detector", "filter", "beamsplitter", "waveplate", "prism", "grating",
                "block", "faraday_rotator", "polarizer"}
@@ -279,8 +280,70 @@ def _new_entry(request: dict) -> dict:
     return entry
 
 
+def delete_components(text: str, names: list[str]) -> str:
+    """Remove named entries without serializing the rest of the user's scene."""
+    if not isinstance(names, list) or not names or not all(isinstance(n, str) and n for n in names):
+        raise SceneError("Select components to delete.")
+    remaining = set(names)
+    if len(remaining) != len(names):
+        raise SceneError("Select each component only once.")
+    root = _mapping(_root(text))
+    expected = load_yaml(text)
+    tokens = list(yaml.scan(text, Loader=yaml.SafeLoader))
+    edits = []
+    for group in ("elements", "sources"):
+        seq = root.get(group)
+        if not isinstance(seq, yaml.SequenceNode):
+            continue
+        removed = []
+        for i, node in enumerate(seq.value):
+            name = getattr(_mapping(node).get("name"), "value", None)
+            if name in remaining:
+                removed.append(i)
+                remaining.remove(name)
+        if not removed:
+            continue
+        selected = set(removed)
+        expected[group] = [item for i, item in enumerate(expected[group]) if i not in selected]
+        empty = len(removed) == len(seq.value)
+        if empty and group == "sources":
+            raise SceneError("Keep at least one source in the scene.")
+        if seq.flow_style:
+            # Remove each mapping and its following comma. A trailing comma is legal YAML.
+            commas = [t.start_mark.index for t in tokens if isinstance(t, yaml.FlowEntryToken)]
+            for i in removed:
+                node = seq.value[i]
+                end = node.end_mark.index
+                limit = seq.value[i+1].start_mark.index if i+1 < len(seq.value) else seq.end_mark.index
+                edits.append((node.start_mark.index, end, ""))
+                comma = next((c for c in commas if end <= c < limit), None)
+                if comma is not None:
+                    edits.append((comma, comma+1, ""))
+        else:
+            dashes = [t.start_mark.index for t in tokens if isinstance(t, yaml.BlockEntryToken)
+                      and seq.start_mark.index <= t.start_mark.index < seq.end_mark.index
+                      and t.start_mark.column == seq.start_mark.column]
+            if len(dashes) != len(seq.value):
+                raise SceneError("Edit this list in the YAML file.")
+            for i in removed:
+                start = text.rfind("\n", 0, dashes[i]) + 1
+                end = text.find("\n", _value_end(seq.value[i]))
+                replacement = ""
+                if empty and i == 0:
+                    replacement = "  []" + ("\r\n" if "\r\n" in text else "\n")
+                edits.append((start, end + 1 if end >= 0 else len(text), replacement))
+    if remaining:
+        raise SceneError("Cannot delete these entries directly: " + ", ".join(sorted(remaining)))
+    for start, end, replacement in sorted(edits, reverse=True):
+        text = text[:start] + replacement + text[end:]
+    # Refuse unusual layouts if a splice would alter any unselected value.
+    if load_yaml(text) != expected:
+        raise SceneError("Could not preserve the remaining scene. Edit this list in the YAML file.")
+    return text
+
+
 def change_structure(text: str, request: dict) -> str:
-    """Insert a scene entry or attach hardware without rewriting unrelated YAML."""
+    """Edit scene entries without rewriting unrelated YAML."""
     root = _root(text)
     if request["op"] in ("direction", "diffraction"):
         key = request["op"]

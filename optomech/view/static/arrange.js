@@ -158,7 +158,7 @@ export function arrangement({$,h,state,drafts,begin,finish,preview}) {
     const a = bearing(e,r);
     r.delta += (a-r.last+540)%360-180;
     r.last = a;
-    const step = e.altKey ? .01 : +snap.value;
+    const step = e.altKey || !state().snapping ? .01 : +snap.value;
     const delta = Math.round(r.delta/step)*step;
     turn(r.items,r.index,delta);
     handle.textContent = +(r.items[0].angles[r.index]+delta).toFixed(2)+'°';

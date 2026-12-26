@@ -42,6 +42,7 @@ export function movableLabels(stage, boxOf) {
   function attach(caption, name, file, view) {
     const key = 'optomech:label:' + JSON.stringify([location.pathname,file,view,name]);
     const node = caption.element;
+    node.dataset.component = name;
     Object.assign(node.style, {pointerEvents:'auto',touchAction:'none',cursor:'grab',userSelect:'none'});
     node.title = 'Drag label to move Double-click to reset';
     const item = {name,caption, node, point:new THREE.Vector3(), dx:0, dy:0};
