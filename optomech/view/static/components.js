@@ -1,6 +1,6 @@
 // A versioned dependency check is advisory. The actual edit rechecks the file
 // and traces the entire candidate before writing anything.
-export async function confirmRemoval({$,h,getJSON,data,names,notes,drafts,save,locks}) {
+export async function confirmRemoval({$,h,getJSON,data,names,notes,drafts,save,locks,groups}) {
   const dialog = $('deleteDialog'), confirm = $('deleteConfirm'), cancel = $('deleteCancel');
   const check = $('deleteCheck'), warnings = $('deleteWarning');
   const items = [...data.sources,...data.elements].filter(item => names.includes(item.name));
@@ -22,6 +22,7 @@ export async function confirmRemoval({$,h,getJSON,data,names,notes,drafts,save,l
     warn('Unsaved edits to these components will be discarded. Undo restores their saved values.');
   }
   const version = data.version;
+  const units = groups.units(names);
   cancel.disabled = false;
   confirm.disabled = true;
   check.textContent = 'Checking scene references…';
@@ -41,6 +42,11 @@ export async function confirmRemoval({$,h,getJSON,data,names,notes,drafts,save,l
     return;
   }
   confirm.onclick = async () => {
+    if (!groups.unchanged(names,units)) {
+      confirm.disabled = true;
+      check.textContent = 'Grouping changed in another window. Cancel and review the selection before deleting.';
+      return;
+    }
     // The confirmation may have stayed open while another window locked an item.
     if (locks.blocked(names)) {
       confirm.disabled = true;
@@ -132,7 +138,7 @@ export function componentLocks({h,state,remember,refresh,status}) {
   return {isLocked,apply,blocked,toggle,label,actionButton};
 }
 
-export function componentMenu({$,h,stage,canvas,pick,select,editAction,state,frame,mount,profile,note,fit,locks,moveExactly}) {
+export function componentMenu({$,h,stage,canvas,pick,select,editAction,state,frame,mount,profile,note,fit,locks,groups,moveExactly}) {
   const menu = $('componentMenu');
   const command = navigator.platform.includes('Mac') ? '⌘ ' : 'Ctrl+';
   function action(label,run,key='',danger=false) {
@@ -149,7 +155,7 @@ export function componentMenu({$,h,stage,canvas,pick,select,editAction,state,fra
     const item = [...data.sources,...data.elements].find(i => i.name === hit?.name);
     if (item) {
       const kind = data.sources.includes(item) ? 'source' : 'element';
-      const group = names.includes(item.name) ? names : [item.name];
+      const group = names.includes(item.name) ? names : groups.members(item.name);
       const single = group.length === 1;
       const target = {kind,name:item.name,role:hit.role};
       select(target,true,group,true);
@@ -158,6 +164,8 @@ export function componentMenu({$,h,stage,canvas,pick,select,editAction,state,fra
       action('Frame selection',() => frame(group));
       const locked = group.some(locks.isLocked);
       if (!locked) action('Move exactly…',moveExactly,'Shift+M');
+      if (groups.canGroup(group)) action('Group selection',() => editAction('group'),command+'G');
+      if (groups.canUngroup(group)) action('Ungroup',() => editAction('ungroup'),command+'Shift+G');
       action(locks.label(group),locks.toggle,'L');
       if (single && ['monitor','detector'].includes(item.type)) action('Beam profile',() => profile(item));
       if (group.every(name => data.elements.some(el => el.name === name && el.type !== 'monitor')) &&
@@ -167,10 +175,10 @@ export function componentMenu({$,h,stage,canvas,pick,select,editAction,state,fra
       if (single) {
         action('Pin a note',() => note(item));
         action('Add relative to this',() => editAction('i'));
-        menu.append(h('hr'));
-        action('Copy',() => editAction('c'),command+'C');
-        action('Duplicate',() => editAction('d'),command+'D');
       }
+      menu.append(h('hr'));
+      action('Copy',() => editAction('c'),command+'C');
+      action('Duplicate',() => editAction('d'),command+'D');
       if (!locked) {
         menu.append(h('hr'));
         action(single ? 'Delete component' : 'Delete selection',() => editAction('delete'),'Del',true);

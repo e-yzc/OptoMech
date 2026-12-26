@@ -22,7 +22,7 @@ from ..parts import catalog
 from ..scene import WAVE_MIN_RAYS, Scene, SceneError, check_rays, scene_from_dict, set_rays
 from ..scene.yaml_input import load_yaml
 from . import notes
-from .editing import change_structure, delete_components, patch_scene
+from .editing import change_structure, delete_components, paste_components, patch_scene
 from .payload import _clean, _source_of, build_payload, ray_point
 from .recording import Session
 
@@ -341,10 +341,11 @@ class _SceneDoc:
                     candidate, _ = _resolve_auto_mounts(candidate, {request["name"]})
             elif op == "delete":
                 candidate = delete_components(self.original, request.get("names", []))
-            elif op in ("add", "mount", "paste", "direction", "diffraction"):
+            elif op == "paste":
+                candidate, moved = paste_components(self.original, request)
+                candidate, _ = _resolve_auto_mounts(candidate, moved)
+            elif op in ("add", "mount", "direction", "diffraction"):
                 candidate = change_structure(self.original, request)
-                if op == "paste" and request.get("group", "elements") == "elements":
-                    candidate, _ = _resolve_auto_mounts(candidate, {request["name"].strip()})
             elif op in ("save", "mounts"):
                 candidate, moved = _mount_draft(self.original, request)
                 candidate, _ = _resolve_auto_mounts(candidate, moved)

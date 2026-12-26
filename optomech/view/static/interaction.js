@@ -52,11 +52,11 @@ export function installDrag({canvas, state, pick, select, click, snapDrag, start
   canvas.addEventListener('pointermove', event => {
     if (event.pointerId !== active?.id) return;
     event.stopImmediatePropagation();
-    const {view,data,names,isLocked} = state();
-    if (view !== active.view || data !== active.data) return;
+    const {view,data,names,isLocked,members} = state();
+    if (active.blocked || view !== active.view || data !== active.data) return;
     if (!active.inputs) {
       if (Math.hypot(event.clientX-active.x,event.clientY-active.y) <= 4) return;
-      const moving = names.includes(active.hit.name) ? names : [active.hit.name];
+      const moving = names.includes(active.hit.name) ? names : members(active.hit.name);
       if (moving.some(name => isLocked(name))) {
         active.blocked = true;
         hint.textContent = 'Unlock the selection before moving it.';
@@ -68,7 +68,7 @@ export function installDrag({canvas, state, pick, select, click, snapDrag, start
       if (inputs.length !== 3 || !inputs.every(i => Number.isFinite(i.valueAsNumber))) return;
       active.inputs = inputs;
       active.origin = inputs.map(i => i.valueAsNumber);
-      start();
+      if (start() === false) { active.inputs = null; active.blocked = true; return; }
     }
     // Keep coordinates independent of the original event's modifier state.
     active.pointer = {clientX:event.clientX,clientY:event.clientY,altKey:event.altKey};
@@ -163,36 +163,76 @@ export function installDrag({canvas, state, pick, select, click, snapDrag, start
   return refreshDrag;
 }
 
-export function designKeys({state, status, save, saveAll, history, remove, moveExactly, help, search, add, source}) {
+export function designKeys({state, status, save, saveAll, history, remove, moveExactly, groupSelection,
+  ungroupSelection, help, search, add, source}) {
   // The clipboard belongs to this workspace, shared only by its same-origin design tabs.
   const host = window.frameElement ? window.parent : window;
   function copy() {
-    const {item,group} = state();
-    if (!item?.entry?.position) { status('Select a source or component first.',true); return null; }
-    const entry = structuredClone(item.entry);
-    if (item.stack) {
-      entry.mount = {};
-      for (const key of ['optic_mount','post','post_holder','base','adapter']) {
-        if (item.stack[key]) entry.mount[key] = item.stack[key];
+    const {data,names,drafts,groups} = state();
+    if (!names.length) return status('Select a source or component first.',true);
+    const items = [], surfaces = [];
+    for (const name of names) {
+      const source = data.sources.find(s => s.name === name);
+      const item = source || data.elements.find(el => el.name === name);
+      if (!Array.isArray(item?.entry?.position)) return status('Cannot copy '+name+' directly.',true);
+      const group = source ? 'sources' : 'elements';
+      const entry = structuredClone(item.entry);
+      const fields = drafts.get(JSON.stringify([group,name]));
+      for (const [prop,values] of Object.entries(fields || {})) {
+        if (values.some(v => v === '' || !Number.isFinite(+v))) return status('Check '+name+' '+prop+'.',true);
+        entry[prop] = values.length === 1 ? Number(values[0]) : values.map(Number);
       }
+      if (item.stack) {
+        entry.mount = {};
+        for (const key of ['optic_mount','post','post_holder','base','adapter']) {
+          if (item.stack[key]) entry.mount[key] = item.stack[key];
+        }
+      }
+      // Keep the original ownership on the clipboard. The destination design
+      // may not contain these optics, and unrelated names can share a prefix.
+      if (!source) {
+        for (const face of item.surfaces ?? [item]) surfaces.push([face.name,name]);
+      }
+      items.push({entry,group});
     }
-    return {entry,group};
+    return {items,surfaces,groups:groups.filter(unit => unit.length > 1).map(unit => [...unit])};
   }
   function paste(clip) {
-    if (!clip) { status('Copy a component first.',true); return; }
+    if (!clip?.items?.length || !clip.surfaces) return status('Copy a component first.',true);
     const {data, view} = state();
-    const names = [...data.sources,...data.elements].map(x => x.name);
-    const {entry,group} = clip;
-    let i = 1, name;
-    do { name = entry.name + '_copy' + (i === 1 ? '' : i); i++; } while (names.includes(name));
-    const position = entry.position.slice();
-    position[view === 'side' ? 2 : 1] += 10*(i-1);
-    save({op:'paste',entry,group,name,position},data.version);
+    const names = new Set([...data.sources,...data.elements].map(x => x.name));
+    for (const name of Object.keys(data.report?.mechanics?.cages || {})) names.add(name);
+    for (const name of data.report?.obstacles || []) names.add(name);
+    const occupied = new Set(data.elements.flatMap(item => (item.surfaces ?? [item]).map(face => face.name)));
+    // One suffix and one translation keep all parts of the copy together.
+    const {items,groups,surfaces} = structuredClone(clip);
+    let index = 0, suffix;
+    const copiedFace = ([face,owner]) => owner+suffix+face.slice(owner.length);
+    do { suffix = ++index === 1 ? '_copy' : '_copy'+index; }
+    while (items.some(({entry}) => names.has(entry.name+suffix)) ||
+      surfaces.some(pair => occupied.has(copiedFace(pair))));
+    const renamed = new Map(items.map(({entry}) => [entry.name,entry.name+suffix]));
+    const rename = name => renamed.get(name) ?? name;
+    const faces = new Map(surfaces.map(pair => [pair[0],copiedFace(pair)]));
+    const renameFace = name => faces.get(name) ?? name;
+    for (const item of items) {
+      const {entry} = item;
+      item.name = rename(entry.name);
+      item.position = entry.position.slice();
+      item.position[view === 'side' ? 2 : 1] += 10*index;
+      if (entry.aim) {
+        entry.aim.target = renameFace(entry.aim.target);
+        if (entry.aim.via) entry.aim.via = entry.aim.via.map(renameFace);
+      }
+    }
+    return save({op:'paste',items,groups:groups.map(unit => unit.map(rename))},data.version);
   }
   function action(key) {
-    const {enabled,dirty} = state();
+    const {enabled} = state();
     if (key === '?') { help(); return; }
     if (!enabled) return;
+    if (key === 'group') return groupSelection();
+    if (key === 'ungroup') return ungroupSelection();
     if (key === 'move') return moveExactly();
     if (key === 'delete') return remove();
     if (key === 's') return saveAll();
@@ -201,13 +241,12 @@ export function designKeys({state, status, save, saveAll, history, remove, moveE
     if (key === 'i') return add();
     if (key === 'j') return source();
     if (!['c','d','v'].includes(key)) return;
-    if (dirty) { status('Save or reset pending changes before copying or pasting.',true); return; }
     if (key === 'v') return paste(host.optomechClipboard);
     const clip = copy();
     if (!clip) return;
     if (key === 'd') return paste(clip);
     host.optomechClipboard = clip;
-    status('Copied ' + clip.entry.name);
+    status('Copied ' + (clip.items.length === 1 ? clip.items[0].entry.name : clip.items.length+' components'));
   }
   window.addEventListener('keydown',event => {
     if (document.querySelector('dialog:modal,#partDialog[open]') || event.target.closest?.('#mountPanel')) return;
@@ -222,6 +261,11 @@ export function designKeys({state, status, save, saveAll, history, remove, moveE
     if (key === '?' && !editing) { event.preventDefault(); action('?'); return; }
     if (!event.metaKey && !event.ctrlKey) return;
     if (editing && !['s','o','l','n'].includes(key)) return;
+    if (key === 'g' && !event.altKey && !event.isComposing) {
+      event.preventDefault();
+      if (!event.repeat) action(event.shiftKey ? 'ungroup' : 'group');
+      return;
+    }
     if (['o','l','n'].includes(key)) {
       if (!window.frameElement) return;
       event.preventDefault();

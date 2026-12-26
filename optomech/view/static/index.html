@@ -290,12 +290,20 @@
   #sourceFields input[type=checkbox] { width:auto; margin-right:6px; }
   #profileInfo { margin:8px 0 0; font-size:12px; }
   @media(max-width:900px) { #profileDialog { max-height:45vh; } }
-  #arrangeMenu { position:fixed; inset:auto; margin:0; width:min(310px,98vw); max-height:90vh; overflow:auto;
+  #arrangeMenu { position:fixed; inset:auto; margin:0; width:min(338px,98vw); max-height:90vh; overflow:auto;
     background:var(--panel); color:var(--text); border:1px solid #465265; padding:14px; border-radius:8px; box-shadow:0 6px 22px #0009; }
   #arrangeMenu fieldset { border:0; padding:0; margin:10px 0; min-width:0; }
   #arrangeMenu fieldset span { flex:1; }
   #arrangeMenu input,#arrangeMenu select { background:var(--bg); color:inherit; padding:5px; border-radius:4px; border:1px solid #445; }
   #turnValue { min-width:0; width:90px; flex:1; }
+  #arrangeMenu label { display:flex; align-items:center; justify-content:space-between; margin:7px 0; }
+  #arrangeMenu .arrangeSection { border-top:1px solid var(--line); margin-top:12px; padding-top:6px; }
+  #arrangeMenu .meta { line-height:1.45; margin:6px 0; }
+  #arrangeMenu .row { flex-wrap:nowrap; }
+  #arrangeMenu .arrangeActions { margin-top:10px; flex-wrap:wrap; }
+  #arrangeMenu .arrangeActions button { flex:auto; }
+  #arrangeNote { overflow-wrap:anywhere; }
+  #spacingValue { min-width:0; width:68px; }
   #arrangeMenu :disabled { opacity:.5; cursor:default; }
   #turnHandle { position:absolute; z-index:2; transform:translate(-50%,-50%); border:1px solid var(--sel);
     border-radius:18px; color:#cde9ff; background:#18364c; font-size:17px; min-width:28px; height:28px;
@@ -327,7 +335,7 @@
       <button class="dropdown" id="measureTools" popovertarget="measureMenu">Measure</button>
       <button data-mode="note" title="Pin a note (N)">Note</button>
     </span>
-    <button class="btn dropdown" id="arrange" hidden title="Rotate, align or distribute">Arrange</button>
+    <button class="btn dropdown" id="arrange" hidden title="Group, move, rotate or align components">Arrange</button>
   </div>
   <button class="btn" id="snapBtn" aria-pressed="true" aria-keyshortcuts="S" title="Snap to rays, centres, axes and table holes (S) Hold Alt to bypass">Snap</button>
   <button class="btn dropdown" id="viewTools" popovertarget="views">View</button>
@@ -362,8 +370,13 @@
 </div>
 <div id="arrangeMenu" popover>
   <strong id="arrangeNote"></strong>
-  <button id="moveExactly" class="btn" aria-keyshortcuts="Shift+M">Move exactly…</button>
-  <p class="meta">Ctrl/Cmd-click to select several parts. Align to the first or space centres evenly between extremes.</p>
+  <div class="row arrangeActions">
+    <button id="moveExactly" class="btn" aria-keyshortcuts="Shift+M">Move exactly…</button>
+    <button id="groupSelection" class="btn" title="Group selection (Ctrl/⌘ G)">Group</button>
+    <button id="ungroupSelection" class="btn" title="Ungroup selection (Ctrl/⌘ Shift G)">Ungroup</button>
+  </div>
+  <div class="arrangeSection">
+  <label>Rotate about <select id="turnPivot"><option value="each">Individual centres</option><option value="centre">Selection centre</option><option value="first">First selected</option></select></label>
   <form id="turnForm">
     <fieldset id="turnSet" class="row">
       <select id="turnPlane" aria-label="Rotation angle"><option value="0">Yaw (°)</option><option value="1">Pitch (°)</option></select>
@@ -372,9 +385,16 @@
     </fieldset>
   </form>
   <label>Rotation snap <select id="turnStep"><option value="1">1°</option><option value="5" selected>5°</option><option value="15">15°</option><option value="30">30°</option><option value="45">45°</option></select></label>
-  <p class="meta">Drag ↻ for yaw, or pitch in Side view. Hold Alt for fine steps. Each part turns about its own centre.</p>
+  <p class="meta">Shared pivots rotate positions and optical axes together. Drag ↻ for yaw, or pitch in Side view.</p>
+  </div>
+  <div class="arrangeSection" id="alignmentTools">
   <fieldset class="row" id="align"><span>Align centres</span></fieldset>
+  <button class="btn" id="matchHeight" title="Match the height of the first member of each group to the reference">Match height</button>
   <fieldset class="row" id="distribute"><span>Distribute evenly</span></fieldset>
+  <fieldset class="row" id="spacing"><span>Step (mm)</span><input id="spacingValue" type="number" value="25" step="any" required aria-label="Centre spacing (mm)"></fieldset>
+  <p class="meta">Align to the first selection. Step spaces centres in selection order.</p>
+  </div>
+  <p class="meta" id="arrangeHint">Ctrl/⌘-click another component to align or space selections.</p>
 </div>
 <dialog id="recoverFields" aria-labelledby="recoveryTitle">
   <h1 id="recoveryTitle"></h1>
@@ -400,6 +420,8 @@
   <button data-command="snap">Toggle snapping <kbd>S</kbd></button>
   <button data-command="move">Move exactly… <kbd>⇧ M</kbd></button>
   <button data-command="lock">Toggle selection lock <kbd>L</kbd></button>
+  <button data-command="group">Group selection <kbd>⌘ G</kbd></button>
+  <button data-command="ungroup">Ungroup selection <kbd>⌘ ⇧ G</kbd></button>
   <button data-command="delete">Delete selection <kbd>Delete</kbd></button>
   <button data-command="d">Duplicate & trace <kbd>⌘ D</kbd></button>
   <button data-command="i">Add component <kbd>⌘ I</kbd></button>
@@ -625,6 +647,7 @@ import { sceneTree } from './scene-tree.js';
 import { numericField } from './fields.js';
 import { fieldRecovery, captureFields } from './recovery.js';
 import { componentLocks, componentMenu, confirmRemoval } from './components.js';
+import { componentGroups } from './groups.js';
 import { installMovement } from './movement.js';
 import { designKeys, installDrag } from './interaction.js';
 import { diagramTriangles, schematicPaths } from './schematic.js';
@@ -1735,23 +1758,30 @@ async function saveEdit(request, base) {
     const result = await getJSON('./api/edit?version=' + encodeURIComponent(base), {
       method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(request)
     });
-    savedEdit = {version:result.version, keepHistory:false};
+    savedEdit = {version:result.version};
     if (request.op === 'delete') {
       recordDeletion(request.names);
-      savedEdit.keepHistory = true;
       select(null);
+    } else if (request.op === 'paste' && request.items) {
+      remember({saved:true, groupChange:groups.add(request.groups || [])});
+      pendingHistory.blockRedo = false;
     } else if (['undo','redo'].includes(request.op)) {
       const opposite = request.op === 'undo' ? 'redo' : 'undo';
-      pendingHistory[opposite].push(pendingHistory[request.op].pop() ?? {saved:true});
-      savedEdit.keepHistory = true;
+      const entry = pendingHistory[request.op].pop() ?? {saved:true};
+      if (entry.groupChange) entry.groupChange = groups.apply(entry.groupChange);
+      pendingHistory[opposite].push(entry);
+    } else {
+      if (request.op === 'save' || (request.op === 'mounts' && request.entries)) drafts.clear();
+      if (request.op === 'edit') drafts.delete(JSON.stringify([request.group, request.name]));
+      recordSave();
     }
-    if (request.op === 'save' || (request.op === 'mounts' && request.entries)) drafts.clear();
-    if (request.op === 'edit') drafts.delete(JSON.stringify([request.group, request.name]));
     await poll(true);
     if (shownVersion !== result.version) return;
     if (['add','mount','paste'].includes(request.op)) {
       $('partDialog').close();
-      select({kind:request.group === 'sources' ? 'source' : 'element', name:request.name});
+      const items = request.op === 'paste' ? request.items : null;
+      const first = items?.[0] || request;
+      select({kind:first.group === 'sources' ? 'source' : 'element', name:first.name},false,items?.map(item => item.name));
       fit();
       if (request.type === 'monitor') openProfile(selectedOptic());
     }
@@ -1863,6 +1893,14 @@ function remember(before) {
   if (pendingHistory.redo.some(entry => entry.saved)) pendingHistory.blockRedo = true;
   pendingHistory.redo.length = 0;
 }
+// Collapse field edits into one server undo step. Keep earlier saved entries
+// paired with their group changes, along with local lock and group operations.
+function recordSave() {
+  pendingHistory.undo = pendingHistory.undo.filter(entry => !entry.drafts);
+  remember({saved:true});
+  pendingHistory.blockRedo = false;
+  if (drafts.size) remember({drafts:new Map(), selection:selected, names:selectionNames});
+}
 // Deletion is saved immediately. Keep its place between local edits, dropping only
 // the discarded fields so undo restores deleted components at their saved values.
 function recordDeletion(names) {
@@ -1873,12 +1911,12 @@ function recordDeletion(names) {
   let next = drafts;
   for (let i = pendingHistory.undo.length - 1; i >= 0; i--) {
     const entry = pendingHistory.undo[i];
-    if (entry.saved || entry.lockChange) continue;
+    if (entry.saved || entry.lockChange || entry.groupChange) continue;
     discard(entry.drafts);
     if (JSON.stringify([...next]) === JSON.stringify([...entry.drafts])) pendingHistory.undo.splice(i,1);
     else next = entry.drafts;
   }
-  remember({saved:true});
+  remember({saved:true,groupChange:groups.remove(names)});
   pendingHistory.blockRedo = false;
 }
 function previewPosition(group,item) {
@@ -1923,6 +1961,11 @@ function history(op) {
     pendingHistory[op].pop();
     const opposite = pendingHistory[op === 'undo' ? 'redo' : 'undo'];
     statusText('');
+    if (state.groupChange) {
+      opposite.push({groupChange:groups.apply(state.groupChange)});
+      refreshGroups();
+      return;
+    }
     if (state.lockChange) {
       const {names,lock} = state.lockChange;
       opposite.push({lockChange:{names,lock:!lock}});
@@ -1979,13 +2022,21 @@ async function saveForClose() {
 }
 function pickSelection(hit,event) {
   if (!lastData.editor || !(event.metaKey || event.ctrlKey)) return select(hit);
-  const names = selectionNames.includes(hit.name) ? selectionNames.filter(n => n!==hit.name) : [...selectionNames,hit.name];
+  const names = groups.toggle(selectionNames,hit.name);
   const name = names.at(-1);
   const p = name ? {name,kind:lastData.sources.some(s => s.name === name) ? 'source' : 'element'} : null;
   select(p,true,names,true);
 }
 const selectionState = () => ({data:lastData,names:selectionNames,
   enabled:!!lastData?.editor && !$('partDialog').open && !saving && !drag && shownVersion === version});
+function refreshGroups() {
+  if (!lastData) return;
+  $('componentMenu').hidePopover();
+  $('arrangeMenu').hidePopover();
+  if (!drag && selected?.name) select(selected,true,selectionNames,true);
+  tree(lastData);
+}
+const groups = componentGroups({state:selectionState,remember,status:statusText,refresh:refreshGroups});
 const locks = componentLocks({h,state:selectionState,remember,status:statusText,
   refresh(selectionChanged) {
     if (!lastData) return;
@@ -1995,24 +2046,29 @@ const locks = componentLocks({h,state:selectionState,remember,status:statusText,
   }});
 const editState = () => {
   const state = selectionState();
-  return {...state,view,camera,place,snapping,isLocked:locks.isLocked,enabled:mode === 'select' && state.enabled};
+  return {...state,view,camera,place,snapping,members:groups.members,isLocked:locks.isLocked,enabled:mode === 'select' && state.enabled};
 };
-function finishTransform(cancel) {
-    const before = drag;
-    drag = null;
-    if (!before || !before.selection) return;
-    if (cancel || locks.blocked(before.names)) restorePending(before);
-    else if (JSON.stringify([...drafts]) !== JSON.stringify([...before.drafts])) remember(before);
-    renderInspect();
-    historyButtons();
-    rayPreview.update(false);
-    refreshLive();
-}
-const arrange = arrangement({$,h,state:editState,drafts,begin() {
+function beginTransform() {
   if (!editState().enabled) return false;
-  drag = snapshotDrafts();
+  drag = {...snapshotDrafts(), units:groups.units(selectionNames)};
   return true;
-}, finish:finishTransform,preview() { previewPositions(); historyButtons(); }});
+}
+function finishTransform(cancel) {
+  if (!drag) return;
+  const {units,...before} = drag;
+  drag = null;
+  if (!before.selection) return;
+  const changed = !groups.unchanged(before.names,units);
+  if (cancel || changed || locks.blocked(before.names)) restorePending(before);
+  else if (JSON.stringify([...drafts]) !== JSON.stringify([...before.drafts])) remember(before);
+  renderInspect();
+  historyButtons();
+  rayPreview.update(false);
+  refreshLive();
+  if (changed) statusText('Grouping changed in another window. Transform cancelled.',true);
+}
+const arrange = arrangement({$,h,state:editState,drafts,begin:beginTransform,
+  finish:finishTransform,preview() { previewPositions(); historyButtons(); }});
 const openDisplacement = installMovement({$,h,state:editState,arrange,status:statusText});
 function moveExactly() {
   if (mode !== 'select') setMode('select');
@@ -2023,26 +2079,36 @@ const refreshDrag = installDrag({
   canvas:renderer.domElement, pick:pickAt, click:pickSelection,
   select:hit => select(hit,true,selectionNames.includes(hit.name) ? selectionNames : undefined),
   state:editState, snapDrag:openPicker.snapDrag,
-  start() { drag = snapshotDrafts(); arrange.startGroup(); },
+  start:() => arrange.startGroup() && beginTransform(),
   move:arrange.moveGroup, end(cancel) { openPicker.clearCue(); finishTransform(cancel); }
 });
 const editAction = designKeys({
-  state:() => {
-    const el = selectedOptic();
-    return {data:lastData,view,enabled:lastData?.editor && !$('partDialog').open && !saving && !drag && shownVersion === version,
-      dirty:drafts.size > 0,group:el ? 'elements' : 'sources',
-      item:el || lastData?.sources.find(s => s.name === selected?.name)};
-  },
+  state:() => ({...selectionState(),view,drafts,groups:groups.units(selectionNames)}),
+  groupSelection:groups.group, ungroupSelection:groups.ungroup,
   save:saveEdit, saveAll, history, moveExactly, remove:removeSelection, status:statusText,
   help:() => showCommands(),
   search:() => { switchTab('scene'); $('search').focus(); $('search').select(); },
   add:() => $('add').click(), source:() => $('addSource').click()
 });
+for (const command of ['group','ungroup']) {
+  $(command+'Selection').onclick = () => {
+    $('arrangeMenu').hidePopover();
+    editAction(command);
+  };
+}
+$('arrangeMenu').addEventListener('beforetoggle', event => {
+  if (event.newState !== 'open') return;
+  const multiple = groups.canGroup(selectionNames);
+  $('groupSelection').hidden = !multiple;
+  $('ungroupSelection').hidden = !groups.canUngroup(selectionNames);
+  $('alignmentTools').hidden = !multiple;
+  $('arrangeHint').hidden = multiple;
+});
 function removeSelection() {
   if (!selectionNames.length) return statusText('Select a component first.');
   if (saving || drag || !lastData?.editor || version !== shownVersion || $('deleteDialog').open) return;
   if (locks.blocked(selectionNames)) return;
-  confirmRemoval({$,h,getJSON,data:lastData,names:[...selectionNames],notes,drafts,locks,save:saveEdit});
+  confirmRemoval({$,h,getJSON,data:lastData,names:[...selectionNames],notes,drafts,locks,groups,save:saveEdit});
 }
 function deleteButton(item) {
   return lastData.editor && item.entry ? h('button',{class:'btn danger removeComponent',
@@ -2050,7 +2116,7 @@ function deleteButton(item) {
     text:selectionNames.length > 1 ? 'Delete selection ('+selectionNames.length+')' : 'Delete component',
     onclick:removeSelection}) : null;
 }
-componentMenu({$,h,stage,canvas:renderer.domElement,pick:pickAt,select,editAction,locks,
+componentMenu({$,h,stage,canvas:renderer.domElement,pick:pickAt,select,editAction,locks,groups,
   state() {
     const state = selectionState();
     return {...state,enabled:state.enabled && !mountUI.isOpen()};
@@ -2099,7 +2165,7 @@ function workbench(data) {
 const switchTab = docks({$,h,changed:() => { if (lastData) refreshLive(); }});
 
 function select(p, keepAnalysis=false, names, keepTab=false) {
-  selectionNames = names || (p?.name && ['source','element'].includes(p.kind) ? [p.name] : []);
+  selectionNames = groups.expand(names || (p?.name && ['source','element'].includes(p.kind) ? [p.name] : []));
   $('mountSelected').hidden = mountSelection().length < 2;
   $('arrange').querySelector('span').textContent = selectionNames.length > 1 ? 'Arrange ('+selectionNames.length+')' : 'Arrange';
   selected = p ? (p.kind === 'ray' ? { kind: 'ray', id: p.id, bounce: p.bounce, branch: p.branch, t: p.t } : { kind: p.kind, name: p.name, role: p.role }) : null;
@@ -2409,7 +2475,17 @@ async function renderInspect() {
 }
 function componentHeading(item) {
   const title = h('h1',{text:item.name});
-  return lastData.editor && item.entry ? h('div',{class:'row componentHeading'},title,locks.actionButton()) : title;
+  if (!lastData.editor || !item.entry) return title;
+  const heading = h('div',{class:'row componentHeading'},title,locks.actionButton());
+  const members = groups.members(item.name);
+  if (members.length === 1) return heading;
+  const number = groups.list().indexOf(members)+1;
+  return h('div',{},heading,h('div',{class:'assemblyInfo'},
+    h('div',{class:'row'},h('strong',{text:'Group '+number+' '+members.length+' parts'}),
+      h('button',{class:'btn',text:'Move exactly…',onclick:moveExactly,
+        disabled:selectionNames.some(locks.isLocked) ? '' : null})),
+    h('div',{class:'meta',text:members.join(', ')}),
+    h('div',{class:'meta',text:'Fields below edit '+item.name+' only.'})));
 }
 function chiefBlock(chief) {
   if (!chief || !chief.length) return h('p', { class: 'meta', text: '—' });
@@ -2871,7 +2947,7 @@ function panel(data) {
 }
 
 $('sceneQuery').prepend(icon('search'));
-const buildTree = sceneTree({$,h,locks,hover:setHover,mount:name => mountUI.open([name]),
+const buildTree = sceneTree({$,h,locks,groups,hover:setHover,mount:name => mountUI.open([name]),
   sourceColor:source => css(sourceRGB(source)),
   choose:(hit,event) => {
     if (event) return pickSelection(hit,event);
@@ -3165,10 +3241,9 @@ async function poll(force = false) {
     const ownEdit = savedEdit?.version === data.version;
     const external = drafts.size && !ownEdit ? captureFields(lastData,drafts) : null;
     if (external) drafts.clear();
-    if (!ownEdit || !savedEdit?.keepHistory) {
+    if (!ownEdit) {
       pendingHistory.undo.length = pendingHistory.redo.length = 0;
       pendingHistory.blockRedo = false;
-      if (drafts.size) remember({drafts:new Map(), selection:selected});
     }
     savedEdit = null;
     showBench(data);

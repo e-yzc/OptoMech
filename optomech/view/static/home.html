@@ -196,20 +196,24 @@ const designBase = file => '/design/' + encodeURIComponent(file) + '/';
 // Keep the original editor keys, including the about:srcdoc path in the standalone app.
 const recoveryKey = file => 'optomech.fields.1:' + (window.bench ? 'srcdoc' : '') + designBase(file);
 const lockKey = file => 'optomech.locks.1:' + JSON.stringify([$('folder').textContent,file]);
+const groupKey = file => 'optomech.groups.1:' + JSON.stringify([$('folder').textContent,file]);
 function storedDraft(file) {
   try { return sessionStorage.getItem(recoveryKey(file)); } catch { return null; }
 }
 function updateRecovery(request, result) {
-  // Locks belong to this workspace and follow an existing design across a rename.
+  // A design copy inherits its assemblies, but not the original's locks.
   try {
-    const old = lockKey(request.file);
-    const locks = request.action === 'rename' && localStorage.getItem(old);
-    if (result.file) {
-      if (locks) localStorage.setItem(lockKey(result.file),locks);
-      else localStorage.removeItem(lockKey(result.file));
-    }
-    if (request.action === 'delete' || (request.action === 'rename' && request.file !== result.file)) {
-      localStorage.removeItem(old);
+    for (const key of [lockKey,groupKey]) {
+      const old = key(request.file);
+      const carry = request.action === 'rename' || (key === groupKey && request.action === 'duplicate');
+      const value = carry && localStorage.getItem(old);
+      if (result.file) {
+        if (value) localStorage.setItem(key(result.file),value);
+        else localStorage.removeItem(key(result.file));
+      }
+      if (request.action === 'delete' || (request.action === 'rename' && request.file !== result.file)) {
+        localStorage.removeItem(old);
+      }
     }
   } catch {} // Private browsing may disable local storage.
   // Only a successful rename carries edits. A new file must never inherit an old draft.
@@ -237,6 +241,7 @@ function openDesign(file) {
     const base = designBase(file);
     frame.dataset.recoveryKey = recoveryKey(file);
     frame.dataset.lockKey = lockKey(file);
+    frame.dataset.groupKey = groupKey(file);
     if (window.bench) {
       frame.dataset.base = base;
       frame.srcdoc = window.bench.editor;
@@ -551,9 +556,10 @@ window.addEventListener('keydown', event => {
     window.workspaceAction(key === 'o' && event.shiftKey ? 'l' : key);
   } else if (!$('home').hidden && key === 'f') {
     event.preventDefault(); $('filter').focus();
-  } else if ($('home').hidden && ['c','v','d','s','z','y','i','j','f'].includes(key)) {
+  } else if ($('home').hidden && ['c','v','d','s','z','y','i','j','f','g'].includes(key)) {
     event.preventDefault();
-    document.querySelector('iframe:not([inert])')?.contentWindow.__viewer?.editAction(key === 'z' && event.shiftKey ? 'y' : key);
+    const action = key === 'g' ? (event.shiftKey ? 'ungroup' : 'group') : key === 'z' && event.shiftKey ? 'y' : key;
+    if (!event.repeat) document.querySelector('iframe:not([inert])')?.contentWindow.__viewer?.editAction(action);
   }
 });
 window.addEventListener('focus', () => { if ($('home')?.hidden === false) refresh(); });

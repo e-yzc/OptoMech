@@ -381,12 +381,40 @@ Measurements use component centres with snapping on and picked surfaces with it 
 always use physical centres because the symbols have no physical surfaces.
 **Layers** controls ray and hardware visibility.
 
-Drag **↻** beside a selected component to rotate it. Side view changes pitch and other
-views change yaw. Hold Alt or turn snapping off for 0.01° steps. **Arrange** sets the snap interval or an
-exact angle. Ctrl-click (⌘-click on Mac) to select multiple components and drag them
-together. **Align centres** matches the chosen coordinate to the first selection.
-**Distribute evenly** spaces three or more centres between the two extremes on that
-axis. Rotating several components turns each about its own centre by the same angle.
+**Groups and assembly placement**
+
+Ctrl-click (⌘-click on Mac) to select multiple components. Choose **Arrange → Group**
+or press **Ctrl/⌘ G**. Matching G1, G2 and similar labels in Scene identify members.
+Click any member to select its whole group. **Ctrl/⌘ Shift G** ungroups the selection.
+Grouping several groups merges them into one. Undo restores the previous groups.
+Group membership stays in this browser's workspace and follows a design when you
+rename or duplicate it. Saving writes the resulting component positions and axes to YAML.
+
+Drag, nudge or use **Move exactly** to move an assembly. A locked member blocks
+the group movement. Numeric fields in **Properties** edit just the named member.
+Drag **↻** for yaw, or pitch in Side view. Hold Alt for 0.01° steps.
+In **Arrange**, a group rotates around its centre by default. Choose **First selected**
+to pivot around its first member. A shared pivot applies the entered angle as a change
+to positions and optical axes together. It leaves component-specific roll settings alone.
+For ungrouped parts, **Individual centres** sets the first part's angle and turns
+each other part by the same amount about its own centre.
+
+Select two or more parts or groups for the following tools. Each group moves as a unit.
+
+- **Align centres** matches X, Y or Z to the first selection's centre.
+- **Match height** matches Z using the first member of each group.
+- **Distribute evenly** spaces three or more centres between the two extremes on an axis.
+- **Step (mm)** applies a signed spacing between successive centres in selection order.
+
+**Copy** captures the current selection, including draft values. **Paste** and
+**Duplicate** save all copies together as one undoable edit. The original drafts
+remain unsaved. The copies retain their groups. If you copy an aimed source with
+its target, the new source aims at the corresponding face of the copied optic.
+References to optics outside the selection keep their original names.
+
+The editor chooses the first suffix available for the entire selection, including
+when an obstacle already uses a proposed name. Each suffix sets the offset along Y
+(Z in Side view). For example, `_copy` moves the assembly 10 mm and `_copy2` moves it 20 mm.
 
 Rays update in every view as you drag, rotate or edit a value. **Preview** uses a
 smaller ray sample and omits ghosts. When you pause, the sample grows, then **Live draft**
@@ -475,7 +503,8 @@ precedence, so the command menu also runs each action.
 
 | Keys | Action |
 | --- | --- |
-| C, V, D | Copy, paste or duplicate the selected saved entry. Copies move 10 mm along Y or along Z in Side view. |
+| C, V, D | Copy, paste or duplicate the selection |
+| G, Shift+G | Group or ungroup the selection |
 | S | Save all drafts and trace |
 | Z, Shift+Z or Y | Undo, redo |
 | O, Shift+O or L | Open the workspace library, import a YAML copy |

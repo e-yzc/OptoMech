@@ -24,7 +24,7 @@ function symbol(type, color) {
   return svg;
 }
 
-export function sceneTree({$,h,choose,hover,mount,sourceColor,locks}) {
+export function sceneTree({$,h,choose,hover,mount,sourceColor,locks,groups}) {
   const root = $('tree'), collapsed = new Set(), expanded = new Set();
   const notes = new Map();
   const empty = h('div',{class:'meta',text:'No matching components.',role:'status'});
@@ -74,6 +74,12 @@ export function sceneTree({$,h,choose,hover,mount,sourceColor,locks}) {
     const label = h('button',{class:'tree-i', 'data-name':name, 'data-group':kind === 'source' ? 'sources' : 'elements',
       onclick:event => choose({kind,name},event), onmouseenter:() => hover({name}), onmouseleave:() => hover(null)},
       symbol(type,color),h('span',{class:'tree-name',text:name}),h('small',{text:caption}));
+    const members = groups.members(name);
+    if (members.length > 1) {
+      const number = groups.list().indexOf(members)+1;
+      label.append(h('span',{class:'groupBadge',text:'G'+number,
+        title:'Group '+number+' '+members.join(', ')}));
+    }
     if (type !== 'cage' && locks.isLocked(name)) {
       label.append(symbol('locked'));
       label.title = 'Locked. Press L to unlock the selection.';

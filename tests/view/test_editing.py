@@ -108,6 +108,36 @@ def test_add_source_and_paste(tmp_path, kind, field):
     assert doc.current()["sources"][0]["entry"] == {**source, "name": "copy", "position": [0, 2, 0]}
 
 
+def test_paste_selection_is_atomic_and_one_history_step(tmp_path):
+    path = tmp_path / "assembly.yaml"
+    path.write_bytes(SCENE.encode())
+    doc = _SceneDoc(path, None, "cpu")
+    original = doc.current()
+    source = {"group": "sources", "name": "S_copy", "entry": original["sources"][0]["entry"],
+              "position": [0, 10, 0]}
+    camera = {"group": "elements", "name": "D_copy", "entry": original["elements"][0]["entry"],
+              "position": [50, 10, 0]}
+    screen = {**camera, "name": "M_copy", "position": [25, 10, 0],
+              "entry": {**camera["entry"], "type": "monitor"}}
+    for invalid in ([], [source, None], [source, {**camera, "group": "other"}],
+                    [source, {**camera, "name": "D"}], [source, {**camera, "position": [0, 1]}]):
+        with pytest.raises(SceneError):
+            doc.edit({"op": "paste", "items": invalid}, original["version"])
+        assert path.read_bytes() == SCENE.encode()
+        assert not doc.current()["editor"]["undo"]
+
+    version = doc.edit({"op": "paste", "items": [source, screen, camera]}, original["version"])
+    copied = path.read_bytes()
+    assert b"# sensor\r\n" in copied and b"\n" not in copied.replace(b"\r\n", b"")
+    assert [e["name"] for e in doc.current()["elements"]] == ["M_copy", "D_copy", "D"]
+    assert [s["name"] for s in doc.current()["sources"]] == ["S_copy", "S"]
+    assert doc.current()["elements"][1]["position"] == [50, 10, 0]
+    version = doc.edit({"op": "undo"}, version)
+    assert path.read_bytes() == SCENE.encode() and not doc.current()["editor"]["undo"]
+    doc.edit({"op": "redo"}, version)
+    assert path.read_bytes() == copied
+
+
 def test_mount_inserts_table_and_replaces_hardware(tmp_path):
     from optomech.view.workspace import Workspace
 

@@ -368,14 +368,35 @@ def change_structure(text: str, request: dict) -> str:
     group = request.get("group", "elements")
     if group not in ("sources", "elements"):
         raise SceneError("Choose sources or elements.")
+    return _insert_entries(text, root, group, [_new_entry(request)])
+
+
+def paste_components(text: str, request: dict) -> tuple[str, set[str]]:
+    """Prepare the entire selection before the document traces or publishes it."""
+    items = request.get("items", [request])  # Older clients send a single entry.
+    if not isinstance(items, list) or not items:
+        raise SceneError("Copy a component first.")
+    groups: dict[str, list[dict]] = {"sources": [], "elements": []}
+    for item in items:
+        if not isinstance(item, dict) or item.get("group", "elements") not in ("sources", "elements"):
+            raise SceneError("Choose sources or elements.")
+        groups[item.get("group", "elements")].append(_new_entry({**item, "op": "paste"}))
+    for group, entries in groups.items():
+        if entries:
+            text = _insert_entries(text, _root(text), group, entries)
+    return text, {entry["name"] for entry in groups["elements"]}
+
+
+def _insert_entries(text: str, root, group: str, entries: list[dict]) -> str:
     node = _mapping(root).get(group)
     if not isinstance(node, yaml.SequenceNode):
         raise SceneError(f"Expected a {group} list.")
-    line = _literal(_new_entry(request))
+    lines = [_literal(entry) for entry in entries]
     if node.flow_style:
         start = node.end_mark.index - 1
         separator = ", " if node.value and not text[:start].rstrip().endswith(",") else ""
-        return text[:start] + separator + line + text[start:]
+        return text[:start] + separator + ", ".join(lines) + text[start:]
     start = node.start_mark.index
     newline = "\r\n" if "\r\n" in text else "\n"
-    return text[:start] + "- " + line + newline + " " * node.start_mark.column + text[start:]
+    indent = " " * node.start_mark.column
+    return text[:start] + "".join("- " + line + newline + indent for line in lines) + text[start:]

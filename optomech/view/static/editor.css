@@ -17,7 +17,6 @@ button.btn.danger { color: var(--bad); }
 #moveForm button.primary { background:#85cbff; color:#102034; }
 #moveForm button.primary:hover { background:#b3dfff; }
 #moveSubject { margin:4px 0 16px; overflow-wrap:anywhere; }
-#moveExactly { display:block; margin-top:10px; }
 .componentHeading { justify-content:space-between; }
 .componentHeading h1 { overflow-wrap:anywhere; }
 #editor.locked .scrub { cursor:default; pointer-events:none; }

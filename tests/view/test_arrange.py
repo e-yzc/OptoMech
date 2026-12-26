@@ -70,6 +70,104 @@ assert.deepEqual(scene.sources[0].axis,[1,0,0]);
 
 
 @pytest.mark.skipif(not shutil.which("node"), reason="Node.js needed for the viewer's client-side tools")
+def test_rigid_turn_spacing_and_height_for_grouped_selections():
+    module = Path(__file__).parents[2] / "optomech/view/static/arrange.js"
+    script = module.read_text().replace("import * as THREE from 'three';", "") + """
+import assert from 'node:assert/strict';
+const buttons = {}, controls = {}, drafts = new Map();
+function $(id) {
+  return controls[id] ??= {append:b => buttons[b['aria-label']] = b.onclick,hidePopover() {},
+    options:[{},{}],setAttribute(){},reportValidity(){return true},style:{},matches(){return false},
+    getBoundingClientRect(){return {left:0,bottom:0}},showPopover(){}};
+}
+const innerWidth = 1280, innerHeight = 900;
+const data = {
+  sources:[{name:'A',entry:{name:'A',position:[0,0,75],axis:[1,0,0]}}],
+  elements:[
+    {name:'B',entry:{name:'B',position:[10,0,75],yaw_deg:90}},
+    {name:'C',entry:{name:'C',position:[30,20,90],axis:[0,1,0]}},
+    {name:'D',entry:{name:'D',position:[40,30,100],yaw_deg:0}},
+    {name:'E',entry:{name:'E',position:[105,10,60],yaw_deg:0}}
+  ]
+};
+let names = ['A','B'], locked = false, joined = true;
+const members = n => !joined ? [n] : n==='A'||n==='B' ? ['A','B'] : n==='C'||n==='D' ? ['C','D'] : [n];
+let begun = 0, finished = 0;
+const ops = arrangement({$,h:(_,attrs)=>attrs, drafts, state:()=>({data,names,enabled:true,members,
+  isLocked:n=>locked && n==='B'}),begin(){begun++;return true},finish(){finished++},preview(){}});
+const key = n=>JSON.stringify([n==='A'?'sources':'elements',n]);
+const changes = n=>drafts.get(key(n));
+const scene = () => placementScene(data,drafts);
+const position = n=>[...scene().elements,...scene().sources].find(r=>r.name===n).position;
+const turn = (plane,value)=>{
+  $('turnPlane').value = plane;
+  $('turnValue').valueAsNumber = value;
+  $('turnForm').onsubmit({preventDefault(){}});
+};
+$('arrange').onclick();
+assert.equal($('turnPivot').value,'centre');
+assert.ok($('turnPivot').options[0].disabled);
+assert.ok($('align').disabled && $('spacing').disabled);
+turn('0',90);
+assert.deepEqual(position('A'),[5,-5,75]);
+assert.deepEqual(position('B'),[5,5,75]);
+assert.deepEqual(changes('A').axis,['0','1','0']);
+assert.deepEqual(changes('B').yaw_deg,['180']);
+assert.equal(begun,1);
+assert.equal(finished,1);
+drafts.clear();
+// Shared pitch turns in XZ. The perpendicular axis on B stays on +Y.
+drafts.set(key('B'),{position:['20','0','75'],diameter:['25']});
+$('turnPivot').value='first';
+$('turnPivot').onchange();
+turn('1',90);
+assert.equal(changes('A').position,undefined);
+assert.deepEqual(changes('A').axis,['0','0','1']);
+assert.deepEqual(position('B'),[0,0,95]);
+assert.deepEqual(changes('B').diameter,['25']);
+assert.equal(changes('B').pitch_deg,undefined);
+assert.equal(changes('B').yaw_deg,undefined);
+drafts.clear();
+names = ['A','B','C','D','E'];
+$('arrange').onclick();
+assert.ok(!$('align').disabled && !$('distribute').disabled);
+buttons['align Y']();
+assert.deepEqual(position('C'),[30,-5,90]);
+assert.deepEqual(position('D'),[40,5,100]);
+$('matchHeight').onclick();
+assert.deepEqual(position('C'),[30,-5,75]);
+assert.deepEqual(position('D'),[40,5,85]);
+buttons['distribute X']();
+assert.deepEqual(position('C'),[50,-5,75]);
+assert.deepEqual(position('D'),[60,5,85]);
+$('spacingValue').valueAsNumber=-20;
+buttons['spacing X']();
+assert.deepEqual(position('C'),[-20,-5,75]);
+assert.deepEqual(position('D'),[-10,5,85]);
+assert.deepEqual(position('E'),[-35,0,75]);
+locked = true;
+assert.equal(ops.translate([1,2,3]),false);
+assert.equal(ops.startGroup(),false);
+turn('0',90);
+assert.deepEqual(position('D'),[-10,5,85]);
+locked = false;
+names = ['A'];
+assert.equal(ops.translate([1,2,3]),false);
+assert.equal(ops.startGroup(),false);
+// A shared pivot remains available for independent selections.
+joined = false;
+names = ['A','B'];
+drafts.clear();
+$('arrange').onclick();
+assert.equal($('turnPivot').options[0].disabled,false);
+turn('0',90);
+assert.deepEqual(position('B'),[0,10,75]);
+assert.equal(begun,finished);
+"""
+    subprocess.run(["node", "--input-type=module", "-"], input=script, text=True, check=True)
+
+
+@pytest.mark.skipif(not shutil.which("node"), reason="Node.js needed for the viewer's client-side tools")
 def test_draft_recovery_merges_axes_and_detects_conflicts():
     module = Path(__file__).parents[2] / "optomech/view/static/recovery.js"
     script = module.read_text() + """
