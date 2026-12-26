@@ -89,9 +89,10 @@ assert.equal($('coat').value,'');
 
 def test_only_successful_catalog_placements_enter_recent():
     picker = (STATIC / "picker.js").read_text()
-    submit = picker[picker.index("$('partForm').onsubmit"):picker.index("async function open(next,item)")]
+    submit = picker[picker.index("function partError(message)"):picker.index("async function open(next,item)")]
     run_catalog("""
 const nodes = {}, $ = id=>nodes[id] ??= {value:'name',querySelectorAll:()=>[]};
+const api = {setIssues() {}};
 let replacement = null, mode = 'optic', busy = false, selected = optics[0], successful;
 const save = async () => successful, version = 1, number = () => 0, position = () => [0,0,0];
 """ + submit + """
@@ -137,11 +138,11 @@ assert.equal(favourites.size+recent.size,0);
 
 def test_replacement_submits_opening_only_for_adjustable_iris():
     picker = (STATIC / "picker.js").read_text()
-    submit = picker[picker.index("$('partForm').onsubmit"):picker.index("async function open(next,item)")]
+    submit = picker[picker.index("function partError(message)"):picker.index("async function open(next,item)")]
     run_catalog("""
 const nodes = {}, $ = id=>nodes[id] ??= {};
 let busy=false, mode='optic', selected={part_number:'ID12/M'}, version=1;
-const replacement={name:'stop'}, api={canReplace:()=>true};
+const replacement={name:'stop'}, api={canReplace:()=>true,setIssues() {}};
 const sent=[], save=async req=>{sent.push(req);return true;};
 """ + submit + """
 const submit = () => $('partForm').onsubmit({preventDefault(){}});

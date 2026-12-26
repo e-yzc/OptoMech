@@ -46,7 +46,11 @@ h2 {font-size:18px;letter-spacing:-.35px;margin:0}
 #choices small {display:block;padding:0 18px 18px}
 small,#folder,#message,.date {font-size:13px;color:var(--muted)}
 .bar {justify-content:space-between;gap:12px;margin:42px 0 16px}
-#folder {margin-top:6px;overflow-wrap:anywhere}
+#folder {overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.folderLine {display:flex;gap:10px;align-items:center;margin-top:6px}
+#setHome {flex:none;padding:4px 8px;font-size:12px;color:var(--blue)}
+#homePath {width:100%;box-sizing:border-box;margin:6px 0}
+#homeError {color:#ffaf91;overflow-wrap:anywhere}
 input {background:#0e141d;min-width:0}
 #filter {width:36%;max-width:256px}
 #list {border-top:1px solid var(--line)}
@@ -130,7 +134,8 @@ button:disabled {opacity:.6;cursor:wait}
 </svg>
 <strong>Import YAML</strong><small>Choose or drop a file to open a copy</small></button>
 </div>
-<div class="bar"><div><h2>Designs</h2><div id="folder"></div></div>
+<div class="bar"><div style="min-width:0;flex:1"><h2>Designs</h2>
+<div class="folderLine"><button id="setHome" hidden>Set home…</button><div id="folder"></div></div></div>
 <input id="filter" type="search" aria-label="Search designs" placeholder="Search designs"></div>
 <div id="list"></div><div id="message" role="status">Loading designs…</div>
 </main>
@@ -142,8 +147,15 @@ button:disabled {opacity:.6;cursor:wait}
 <button data-operation="export">Export YAML</button>
 <button data-operation="delete">Delete</button>
 </div>
+<dialog id="homeDialog" aria-labelledby="homeTitle"><form id="homeForm">
+<h2 id="homeTitle">Set Designs home</h2>
+<p>Choose an existing folder for this server and future launches. Saved tabs close. Files stay where they are.</p>
+<label>Folder path<input id="homePath" required placeholder="~/OptoMech" autofocus></label>
+<p id="homeError" role="alert"></p>
+<div class="actions"><button type="button" id="homeCancel">Cancel</button><button class="primary" id="homeApply">Set home</button></div>
+</form></dialog>
 <dialog id="gallery" aria-labelledby="galleryTitle">
-<div class="intro"><h2 id="galleryTitle">Browse examples</h2><button id="closeGallery" aria-label="Close examples">×</button></div>
+<div class="intro"><h2 id="galleryTitle">Browse examples</h2><button id="closeGallery" title="Close examples" aria-label="Close examples">×</button></div>
 <p>Choose an experiment to open an editable copy.</p>
 <div id="examples"></div>
 </dialog>
@@ -163,8 +175,8 @@ button:disabled {opacity:.6;cursor:wait}
 <p id="description"></p>
 <div id="upload"><label for="file">Scene file</label><input type="file" id="file" accept=".yaml,.yml"></div>
 <div id="naming"><label for="name">Design name</label><input id="name" required maxlength="100" placeholder="Untitled bench" autocomplete="off"></div>
-<div id="laser"><label for="wavelength">Laser wavelength (nm)</label>
-<input type="number" id="wavelength" value="633" min="0.001" step="any" required></div>
+<div id="laser"><label for="wavelength">Laser wavelengths (nm)</label>
+<input type="text" id="wavelength" value="633" placeholder="488, 532, 640" required></div>
 <div id="error" role="alert"></div>
 <div class="actions"><button id="cancel" type="button">Cancel</button><button id="submit">Create design</button></div>
 </form>
@@ -193,8 +205,18 @@ function show(file) {
   if (!file) refresh();
 }
 const designBase = file => '/design/' + encodeURIComponent(file) + '/';
-// Keep the original editor keys, including the about:srcdoc path in the standalone app.
-const recoveryKey = file => 'optomech.fields.1:' + (window.bench ? 'srcdoc' : '') + designBase(file);
+// Preserve existing recovery keys in the initial workspace, and isolate same-named
+// designs in any other folder opened in this browser session.
+function recoveryKey(file) {
+  const key = 'optomech.fields.1:' + (window.bench ? 'srcdoc' : '') + designBase(file);
+  const folder = $('folder').textContent;
+  try {
+    const first = sessionStorage.getItem('optomech.initialFolder');
+    if (!first) sessionStorage.setItem('optomech.initialFolder',folder);
+    if (!first || first === folder) return key;
+  } catch { /* Private browsing can disable session storage. */ }
+  return key + encodeURIComponent(folder);
+}
 const lockKey = file => 'optomech.locks.1:' + JSON.stringify([$('folder').textContent,file]);
 const groupKey = file => 'optomech.groups.1:' + JSON.stringify([$('folder').textContent,file]);
 const measureKey = file => 'optomech.measures.1:' + JSON.stringify([$('folder').textContent,file]);
@@ -236,7 +258,8 @@ function openDesign(file) {
     const tab = element('div','tab','');
     const name = element('button','',file);
     const close = element('button','','×');
-    close.setAttribute('aria-label','Close ' + file);
+    close.title = 'Close ' + file;
+    close.setAttribute('aria-label',close.title);
     const frame = document.createElement('iframe');
     frame.title = file;
     const base = designBase(file);
@@ -301,6 +324,34 @@ function openDesign(file) {
   show(file);
 }
 $('library').onclick = () => show();
+$('setHome').hidden = !!window.bench;
+$('setHome').onclick = () => {
+  $('homePath').value = $('folder').textContent;
+  $('homeError').textContent = '';
+  $('homeDialog').showModal();
+  $('homePath').select();
+};
+$('homeCancel').onclick = () => $('homeDialog').close();
+$('homeForm').onsubmit = async event => {
+  event.preventDefault();
+  if ([...opened.keys()].some(file => !editor(file) || editor(file).dirty() || editor(file).saving())) {
+    $('homeError').textContent = 'Finish loading and save or close edited designs first.';
+    return;
+  }
+  $('homeApply').disabled = true;
+  try {
+    const response = await fetch('/api/home',{method:'POST',headers:{'Content-Type':'application/json'},
+      body:JSON.stringify({folder:$('homePath').value})});
+    const result = await response.json();
+    if (!response.ok) throw Error(result.error);
+    for (const {frame,tab} of opened.values()) { frame.remove(); tab.remove(); }
+    opened.clear();
+    $('filter').value = '';
+    $('homeDialog').close();
+    show();
+  } catch (error) { $('homeError').textContent = error.message; }
+  finally { $('homeApply').disabled = false; }
+};
 $('quit').onclick = async () => {
   const editors = [...opened.values()].map(({frame}) => frame.contentWindow?.__viewer);
   if (editors.some(editor => editor?.saving() || editor?.dirty())) {
@@ -392,7 +443,8 @@ function render() {
     row.append(date);
     row.onclick = () => openDesign(file);
     const more = element('button','more','⋯');
-    more.setAttribute('aria-label','Actions for '+file);
+    more.title = 'Actions for '+file;
+    more.setAttribute('aria-label',more.title);
     more.popoverTargetElement = $('manage');
     more.onclick = () => {
       target = design;
@@ -432,7 +484,8 @@ async function refresh() {
     const result = await (await fetch('/api/designs')).json();
     if (id !== generation) return;
     if (result.error) throw Error(result.error);
-    $('folder').textContent = result.folder;
+    $('folder').textContent = $('folder').title = result.folder;
+    recoveryKey('');
     designs = result.designs;
     examples(result.examples);
     render();
@@ -526,7 +579,13 @@ $('create').onsubmit = async event => {
       Object.assign(request,{action:template,file:target.file,version:target.version});
     } else if (template === 'example') request.example = target.id;
     else if (template === 'import') request.yaml = await $('file').files[0].text();
-    else request.wavelength = $('wavelength').valueAsNumber;
+    else {
+      const value = $('wavelength').value.trim();
+      const lines = (value.startsWith('[') && value.endsWith(']') ? value.slice(1,-1) : value).split(',').map(Number);
+      if (lines.some(v => !Number.isFinite(v) || v <= 0) || new Set(lines).size !== lines.length)
+        throw Error('Enter distinct positive wavelengths in nm, e.g. 488, 532, 640.');
+      request.wavelength = lines.length === 1 ? lines[0] : lines;
+    }
     const response = await fetch('/api/designs',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(request)});
     const result = await response.json();
     if (result.error) throw Error(result.error);

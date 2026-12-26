@@ -26,7 +26,8 @@ const window = {addEventListener(){}}, opened = new Map(), editor = () => undefi
 const controls = {}, $ = id => controls[id] ??= {close(){},replaceChildren(){},showModal(){this.open=true}};
 const refresh = () => {}, openDesign = () => {};
 let template, target, result;
-const fetch = async () => ({json:async()=>result});
+let posted;
+const fetch = async (_,options) => { posted = JSON.parse(options.body); return {json:async()=>result}; };
 async function submit(action,file,response) {
   template = action;
   target = {file};
@@ -68,6 +69,7 @@ for (const standalone of [false,true]) {
   $('folder').textContent = '/other';
   assert.equal(localStorage.getItem(measureKey(a)),null);
   assert.notEqual(lockKey(a),other);
+  assert.equal(storedDraft(a),null);
   $('folder').textContent = '/designs';
   const draft = storedDraft(a);
   assert.ok(draft);
@@ -108,7 +110,9 @@ for (const standalone of [false,true]) {
   sessionStorage.setItem(recoveryKey(b),draft); // A stale key from an externally removed file.
   localStorage.setItem(groupKey(b),groups);
   localStorage.setItem(measureKey(b),dimensions);
+  $('wavelength').value = '[488, 532, 640]';
   await submit('blank',null,{file:b});
+  assert.deepEqual(posted.wavelength,[488,532,640]);
   assert.equal(localStorage.getItem(measureKey(b)),null);
   assert.equal(localStorage.getItem(groupKey(b)),null);
   assert.equal(storedDraft(b),null);

@@ -22,6 +22,32 @@ export function planeAt(data, selection) {
 }
 
 const palette = [[8,10,23],[47,22,94],[115,31,128],[185,55,119],[238,104,84],[254,175,92],[252,250,174]];
+// A small halo should not force the main beam into a few pixels.
+const threshold = .01;
+export function beamWindow(values) {
+  const n = values.length;
+  let left=n, right=-1, bottom=n, top=-1, peak=-1, px=0, py=0;
+  values.forEach((row,y) => row.forEach((v,x) => {
+    if (v>peak) { peak=v; px=x; py=y; }
+    if (v<threshold) return;
+    left=Math.min(left,x); right=Math.max(right,x);
+    bottom=Math.min(bottom,y); top=Math.max(top,y);
+  }));
+  const size = right < 0 ? n : Math.min(n,Math.max(5,Math.ceil(1.2*Math.max(right-left+1,top-bottom+1))));
+  const offset = mid => Math.min(n-size,Math.max(0,Math.round(mid-(size-1)/2)));
+  return {x:offset((left+right)/2),y:offset((top+bottom)/2),size,px,py};
+}
+
+export function lineRange(values) {
+  const peak = Math.max(...values);
+  const limit = peak*threshold;
+  const first = values.findIndex(v => v>=limit);
+  let last = values.length-1;
+  while (last>first && values[last]<limit) last--;
+  const pad = Math.max(2,Math.ceil((last-first)*.1));
+  return {start:Math.max(0,first-pad),end:Math.min(values.length-1,last+pad),peak};
+}
+
 function heatmap(canvas, result) {
   const values = result.image, n = values.length;
   canvas.width = canvas.height = n;
@@ -51,44 +77,100 @@ function graph(canvas, values, color, start, end) {
   ctx.textAlign = 'right'; ctx.fillText(+end.toPrecision(4)+' mm',w,h-7);
 }
 
-export function profiles({$,h,num,refresh,data}) {
+export function profiles({$,h,num,refresh,data,switchTab,setIssues}) {
   const dialog = $('profileDialog'), source = $('profileSource'), mode = $('profileModel'), direction = $('profileDirection');
   const opt = (value,text) => h('option',{value,text});
   const restore = floatingProfile(dialog);
-  let current, cursor;
-  dialog.onclose = refresh;
+  let current, cursor, latest, fit = false;
+  const tab = $('tab-monitors'), body = $('profileBody'), target = $('profileTarget');
+  const visible = () => dialog.open || tab.classList.contains('on');
+  function dock() {
+    tab.append(body);
+    $('floatProfile').hidden = false;
+    $('monitorEmpty').hidden = !!current;
+    $('monitorEmpty').textContent = 'Add a monitor or detector to view its beam profile.';
+    refresh();
+  }
+  dialog.onclose = dock;
+  $('dockProfile').onclick = () => { dialog.close(); switchTab('monitors'); };
+  $('floatProfile').onclick = () => {
+    dialog.append(body);
+    $('floatProfile').hidden = true;
+    $('monitorEmpty').hidden = false;
+    $('monitorEmpty').textContent = 'Profile is floating. Choose Dock in its window to return it here.';
+    dialog.show();
+    restore();
+  };
+  target.onchange = () => open(data().elements.find(e=>e.name===target.value));
+  $('fitProfile').onclick = () => {
+    fit = !fit;
+    $('fitProfile').setAttribute('aria-pressed',String(fit));
+    $('fitProfile').textContent = fit ? 'Full map' : 'Fit beam';
+    cursor = null;
+    if (latest) draw(latest);
+  };
   function draw(result) {
+    latest = result;
     const map = $('profileMap'), values = result.image, n = values.length;
-    heatmap(map,result);
+    const beam = beamWindow(values);
+    const {x:x0,y:y0,size} = fit ? beam : {x:0,y:0,size:n};
+    heatmap(map,{image:values.slice(y0,y0+size).map(row => row.slice(x0,x0+size))});
     const bin = result.model === 'rays' ? .5 : 0;
     const coord = (i,axis) => result.center_mm[axis]+result.size_mm[axis]*((i+bin)/(n-1+2*bin)-.5);
-    const section = (x,y) => {
-      cursor = [x/(n-1),y/(n-1)];
-      $('crossX').style.left = 100*(x+.5)/n+'%';
-      $('crossY').style.bottom = 100*(y+.5)/n+'%';
+    function slice(axis,points,color) {
+      const {start,end,peak} = lineRange(points);
+      $(axis ? 'yRange' : 'xRange').textContent = peak ? '0–'+num(100*peak,4)+'% of peak' : 'No signal';
+      graph($(axis ? 'profileY' : 'profileX'),points.slice(start,end+1).map(v=>v/(peak || 1)),color,
+        coord(start,axis),coord(end,axis));
+    }
+    const section = (i,j) => {
+      const x = x0+i, y = y0+j;
+      cursor = [i/(size-1),j/(size-1)];
+      $('crossX').style.left = 100*(i+.5)/size+'%';
+      $('crossY').style.bottom = 100*(j+.5)/size+'%';
       $('profilePoint').textContent = 'X ' + num(coord(x,0),4)+' mm Y '+num(coord(y,1),4)+' mm '+(100*values[y][x]).toFixed(1)+'% of peak';
-      graph($('profileX'),values[y],'#ff935f',coord(0,0),coord(n-1,0));
-      graph($('profileY'),values.map(row => row[x]),'#70ceff',coord(0,1),coord(n-1,1));
+      slice(0,values[y],'#ff935f');
+      slice(1,values.map(row => row[x]),'#70ceff');
     };
     map.onpointermove = map.onclick = event => {
       const rect = map.getBoundingClientRect();
-      const pixel = f => Math.max(0,Math.min(n-1,Math.floor(f*n)));
+      const pixel = f => Math.max(0,Math.min(size-1,Math.floor(f*size)));
       section(pixel((event.clientX-rect.left)/rect.width),pixel(1-(event.clientY-rect.top)/rect.height));
     };
-    map.ondblclick = () => section(n>>1,n>>1);
-    section(...(cursor || [.5,.5]).map(f => Math.round(f*(n-1))));
+    map.ondblclick = () => section(size>>1,size>>1);
+    if (cursor) section(...cursor.map(f => Math.round(f*(size-1))));
+    else if (!fit && values[n>>1][n>>1] >= threshold) section(n>>1,n>>1);
+    else section(beam.px-x0,beam.py-y0);
   }
   function update() {
+    // A different plane or filter must never inherit the previous plot while
+    // waiting for a measurement, even if the dock is currently hidden.
+    clearProfile();
     const field = mode.value === 'field';
-    const sources = data().sources.filter(s => !field || s.wave);
+    const sources = (data().channels || data().sources).filter(s => !field || s.wave);
     const selected = source.value;
-    source.replaceChildren(...(field ? [] : [opt('','All sources')]),...sources.map(s => opt(s.name,s.name+' '+s.wavelength_nm+' nm')));
+    source.replaceChildren(...(field ? [] : [opt('','All sources')]),...sources.map(s => opt(s.name,(s.label || s.name)+' '+s.wavelength_nm+' nm')));
     if (sources.some(s => s.name === selected)) source.value = selected;
     refresh();
   }
   const info = $('profileInfo'), metrics = $('profileMetrics'), plane = $('profilePlane');
+  function clearProfile() {
+    latest = cursor = null;
+    $('profilePlots').hidden = true;
+    metrics.replaceChildren();
+    plane.textContent = '';
+    info.textContent = current ? 'Computing profile…' : '';
+    setIssues('Profiler',[]);
+  }
   function receive(result,draft,waiting) {
-    if (!dialog.open) return;
+    if (!visible() || !current) return;
+    const issues = (result.diagnostics || []).map(text=>({text}));
+    const message = result.error || result.message;
+    if (message) {
+      const dark = result.wave?.port_power != null && result.wave.port_power <= result.ray_power*1e-12;
+      issues.push({text:current.name+' — '+message,error:!!result.error || !dark,target:{element:current.name}});
+    }
+    setIssues('Profiler',issues);
     const field = mode.value === 'field';
     metrics.replaceChildren();
     plane.textContent = (draft ? 'Live draft' : 'Saved') + (result.position ? ' ['+result.position.map(v => num(v)).join(', ')+'] mm' : '') + (waiting ? ' Updating…' : '');
@@ -123,16 +205,13 @@ export function profiles({$,h,num,refresh,data}) {
   mode.onchange = direction.onchange = source.onchange = update;
   function open(el, settings, reload=false) {
     current = el;
+    target.value = el.name;
+    body.hidden = false;
+    if (!dialog.open) $('monitorEmpty').hidden = true;
 
     const d = data().report.detectors[el.name];
     const recorded = el.type === 'monitor' ? el.entry?.direction || 'both' : 'forward';
     $('profileTitle').textContent = el.name + ' Beam profile';
-    if (!reload) {
-      cursor = null;
-      $('profilePlots').hidden = true;
-      metrics.replaceChildren();
-      info.textContent = 'Computing profile…';
-    }
     direction.replaceChildren(...(recorded === 'both' ? [opt('both','Both'),opt('forward','Forward'),opt('backward','Backward')] : [opt(recorded,recorded === 'forward' ? 'Forward' : 'Backward')]));
     const hasWave = data().sources.some(s => s.wave);
     mode.options[0].disabled = !hasWave;
@@ -145,20 +224,31 @@ export function profiles({$,h,num,refresh,data}) {
       if (settings.source) source.append(opt(settings.source,settings.source));
     }
     if (!reload) {
-      if (!dialog.open) dialog.show();
-      restore();
+      if (dialog.open) restore();
+      else switchTab('monitors');
     }
     update();
   }
-  function query() {
-    if (!dialog.open) return null;
+  function selection() {
     return {detector:current.name,source:source.value,direction:direction.value,model:mode.value};
   }
+  function query() {
+    return current && visible() ? selection() : null;
+  }
   function load(scene) {
-    if (!dialog.open) return;
-    const el = scene?.elements.find(e => e.name === current.name && ['monitor','detector'].includes(e.type));
-    if (el) open(el,query(),true);
-    else dialog.close();
+    const items = (scene?.elements || []).filter(e => ['monitor','detector'].includes(e.type));
+    const prior = current && selection();
+    target.replaceChildren(...items.map(el=>opt(el.name,el.name)));
+    const el = items.find(e => e.name === current?.name);
+    if (!dialog.open) tab.append(body);
+    body.hidden = !items.length;
+    $('monitorEmpty').hidden = !!items.length && !dialog.open;
+    if (items.length) open(el || items.find(e=>e.type==='monitor') || items[0],el && prior,true);
+    else {
+      current = null;
+      clearProfile();
+      if (dialog.open) dialog.close();
+    }
   }
   return {open,load,query,receive,pending() { plane.textContent = 'Updating…'; }};
 }

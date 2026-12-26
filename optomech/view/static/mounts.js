@@ -13,7 +13,7 @@ const format = n => Number(n.toFixed(2)).toString();
 const signed = n => (n > 0 ? '+' : '') + format(n);
 
 // Keep the panel independent of the viewport so it can stay open during movement.
-export function mounting({h,getJSON,stepQ,data,entries,preview,apply,parts}) {
+export function mounting({h,setIssues,getJSON,stepQ,data,entries,preview,apply,parts}) {
   const button = (label, onclick, extra = {}) =>
     h('button',{type:'button',class:'btn',text:label,onclick,...extra});
   const option = (value,text) => h('option',{value,text});
@@ -70,6 +70,8 @@ export function mounting({h,getJSON,stepQ,data,entries,preview,apply,parts}) {
 
   function elm(name) { return data().elements.find(el => el.name === name); }
   function feedback(message,bad = false) {
+    setIssues('Mount editor',bad ? [{text:message,error:true}] :
+      message ? [] : (plan?.items || []).filter(item=>item.error).map(item=>({text:item.error,error:true})));
     info.textContent = message;
     info.hidden = !message;
     info.classList.toggle('error',bad);
@@ -152,6 +154,7 @@ export function mounting({h,getJSON,stepQ,data,entries,preview,apply,parts}) {
     if (panel.hidden) return;
     session++;
     panel.hidden = true;
+    setIssues('Mount editor',[]);
     plan = pending = accepted = undefined;
     key = null;
     saving = false;

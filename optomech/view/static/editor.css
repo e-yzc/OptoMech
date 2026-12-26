@@ -45,6 +45,7 @@ button:focus-visible { outline:2px solid var(--sel); outline-offset:-2px; }
   font:500 12px/1 system-ui,sans-serif; color:#cbd6e3; background:transparent;
   border:0; border-radius:4px; padding:0 8px; cursor:pointer;
 }
+#views kbd { margin-left:auto; font:11px system-ui; opacity:.75; padding:1px 3px; border:1px solid #788ba566; border-radius:3px; }
 #toolbar button:hover:not(:disabled) { color:white; background:#303e4f; }
 #toolbar button.on, #toolbar #addTools:hover { color:#b9e0ff; background:#29445f; }
 #toolbar button:disabled { opacity:.44; cursor:default; }

@@ -8,13 +8,13 @@ import pytest
 
 
 @pytest.mark.skipif(not shutil.which("node"), reason="Node.js needed for the viewer's client-side tools")
-def test_live_preview_shares_trace_and_coalesces_pointer_events():
+def test_live_measurements_defer_until_release_and_reject_stale_traces():
     module = Path(__file__).parents[2] / "optomech/view/static/live.js"
     script = module.read_text() + """
 import assert from 'node:assert/strict';
 const callbacks = [], requests = [], delivered = [];
 globalThis.setTimeout = fn => callbacks.push(fn);
-let x = 1, dragging = true;
+let x = 1, dragging = false;
 const panel = name => ({
   query: () => ({model:'rays'}), pending() {},
   receive: (result, draft, waiting) => delivered.push([name,result.x,draft,waiting])
@@ -32,25 +32,39 @@ const refresh = liveMeasurements({
   moving:() => dragging, entries:() => [{x}], stepQ:() => '&version=v1',
   panels:{profile:panel('profile'),throughput:panel('throughput')}
 });
+// A timer scheduled before pointer-down must not start a full trace.
 refresh();
+dragging = true;
+await callbacks.shift()();
+assert.equal(requests.length,0);
+dragging = false; refresh();
 const first = callbacks.shift()();
+dragging = true;
 x = 2; refresh();
-x = 3; refresh();
+x = 3; refresh(true);
 assert.equal(requests.length,1);
 requests[0].finish();
 await first;
-assert.deepEqual(delivered,[['profile',1,true,true],['throughput',1,true,true]]);
-const intermediate = callbacks.shift()();
+assert.deepEqual(delivered,[]);
+assert.equal(callbacks.length,0);
+x = 4; refresh();
+x = 3; refresh();
+assert.equal(callbacks.length,0);
+dragging = false; refresh();
+const second = callbacks.shift()();
 assert.equal(requests[1].position,3);
+// Subsequent drag and release supersede the unfinished measurement.
+dragging = true; x = 5; refresh();
 dragging = false; refresh();
 requests[1].finish();
-await intermediate;
-assert.equal(delivered.length,2); // no lower-resolution response after pointer-up
+await second;
+assert.deepEqual(delivered,[]);
 const final = callbacks.shift()();
-assert.equal(requests[2].moving,false);
+assert.ok(!requests[2].moving);
 requests[2].finish();
 await final;
-assert.deepEqual(delivered.slice(2),[['profile',3,true,false],['throughput',3,true,false]]);
+assert.deepEqual(delivered,[['profile',5,true,false],['throughput',5,true,false]]);
+refresh();
 assert.equal(callbacks.length,0);
 """
     subprocess.run(["node", "--input-type=module", "-"], input=script, text=True, check=True)
@@ -73,24 +87,27 @@ const preview = liveRays({
   entries:() => x ? [{x}] : [], stepQ:() => '&version=1', pending() {},
   receive: (drawing,quality) => received.push([drawing?.x,quality])
 });
-preview.update(true);
+preview.update(false);
+assert.ok(timers.has(150) && timers.has(400));
+preview.update(true); // drag starts at the same snapped position as the draft
+assert.ok(!timers.has(150) && !timers.has(400));
 x = 2; preview.update(true);
 const quick = timers.get(16)();
 requests[0][2](); await quick;
-const medium = timers.get(150)();
-requests[1][2](); await medium;
-const old = timers.get(400)();
+assert.ok(!timers.has(150) && !timers.has(400));
+preview.update(false);
+const old = timers.get(0)();
 x = 3; preview.update(true);
 const fresh = timers.get(16)();
-requests[3][2](); await fresh;
-requests[2][2](); await old;
+requests[2][2](); await fresh;
+requests[1][2](); await old;
 preview.update(false);
-const settled = timers.get(400)();
-requests[4][2](); await settled;
+const settled = timers.get(0)();
+requests[3][2](); await settled;
 x = 4; preview.update(true);
 const late = timers.get(16)();
 x = 0; preview.update(false);
-requests[5][2](); await late;
-assert.deepEqual(received,[[2,'quick'],[2,'medium'],[3,'quick'],[3,'full'],[undefined,'saved']]);
+requests[4][2](); await late;
+assert.deepEqual(received,[[2,'quick'],[3,'quick'],[3,'full'],[undefined,'saved']]);
 """
     subprocess.run(["node", "--input-type=module", "-"], input=script, text=True, check=True)

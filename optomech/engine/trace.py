@@ -153,6 +153,8 @@ def _launch(scene: Scene, launches: dict, role: int = 0, eps: tuple[float, float
         rr = np.sqrt(i / max(n - 1, 1))
         angle = i * _GOLDEN_ANGLE
         u, v = rr * np.cos(angle), rr * np.sin(angle)
+        if src.preview_pupil is not None:
+            u, v = src.preview_pupil.T
         frame = np.array(src.frame, dtype=np.float64)  # rows: the source's axes in world coordinates
         origin = np.array(src.position, dtype=np.float64)
         start = np.zeros(n)

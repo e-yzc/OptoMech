@@ -214,6 +214,8 @@ class Source:
     # (mm), its direction (unit) and its share of the source's power (summing to 1); the first is the chief ray.
     given: tuple[tuple[float, ...], ...] | np.ndarray | None = None
     bundle: RayBundle | None = field(default=None, repr=False, compare=False)
+    preview_pupil: np.ndarray | None = field(default=None, repr=False, compare=False)
+    spectral_parent: str | None = None  # physical source shared by the wavelength channels
     bundle_name: str | None = None
     bundle_rows: np.ndarray | None = field(default=None, repr=False, compare=False)
     aim: PupilAim | None = None

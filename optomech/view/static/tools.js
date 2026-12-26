@@ -1,5 +1,6 @@
 // Local 20-unit stroke icons keep the editor available in offline workspaces.
 const paths = {
+  designStudio:'M10 2a8 8 0 1 0 0 16c4 0-2-6 4-6 6 0 4-10-4-10ZM5.5 9h.2M8 6h.2M12 6h.2M14.5 9h.2',
   snapBtn:'M10 2v16M3.07 6l13.86 8M3.07 14l13.86-8',
   addTools:'M10 3v14M3 10h14',
   select:'M3 2l14 8-6 1-3 6z',
@@ -29,7 +30,7 @@ export function icon(name) {
 }
 
 export function toolbar($) {
-  const compact = matchMedia('(max-width: 820px)');
+  const compact = matchMedia('(max-width: 1020px)');
   function layout() {
     $('views').popover = compact.matches ? 'auto' : null;
     $('viewTools').hidden = !compact.matches;
@@ -50,20 +51,32 @@ export function toolbar($) {
     label.textContent = caption;
     button.replaceChildren(label);
     if (paths[name]) button.prepend(icon(name));
+    const key = {persp:'1',top:'2',side:'3',schematic:'4',iso:'5',fit:'F'}[button.dataset.view];
+    if (key) {
+      const kbd = document.createElement('kbd');
+      kbd.textContent = key;
+      button.append(kbd);
+      button.setAttribute('aria-keyshortcuts',key);
+    }
     const hint = button.title || caption;
     button.removeAttribute('title');
-    button.onpointerenter = () => {
+    button.onfocus = button.onpointerenter = () => {
       hide();
       timer = setTimeout(() => {
-        if (button.closest('[popover]') || document.querySelector(':popover-open,dialog[open]')) return;
+        if (button.title || button.closest('[popover]') || document.querySelector(':popover-open,dialog:modal')) return;
         const rect = button.getBoundingClientRect();
         tip.textContent = hint;
         tip.hidden = false;
         tip.style.left = Math.max(4,Math.min(innerWidth-tip.offsetWidth-4,rect.left))+'px';
         tip.style.top = rect.bottom+7+'px';
-      },550);
+      },300);
     };
-    button.onpointerleave = button.onpointerdown = hide;
+    button.onblur = button.onpointerleave = button.onpointerdown = hide;
+    if (button.dataset.view) {
+      const updateTitle = () => compact.matches ? button.title = hint : button.removeAttribute('title');
+      compact.addEventListener('change',updateTitle);
+      updateTitle();
+    }
     const menu = button.popoverTargetElement;
     if (!menu) continue;
     menu.addEventListener('beforetoggle', event => {
@@ -83,7 +96,7 @@ export function toolbar($) {
 export function commandPalette($, run) {
   const dialog = $('commands'), search = $('commandSearch'), list = $('commandList');
   const commands = [...list.querySelectorAll('[data-command]')];
-  for (const item of document.querySelectorAll('#views button, button[data-mode], #addMonitor, #arrange')) {
+  for (const item of document.querySelectorAll('#views button, button[data-mode], #addMonitor, #arrange, #designStudio')) {
     const button = document.createElement('button');
     const prefix = item.dataset.view ? 'View ' : item.dataset.mode ? 'Tool ' : '';
     button.textContent = prefix + (item.getAttribute('aria-label') || item.firstChild.textContent.trim());

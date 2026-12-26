@@ -514,6 +514,19 @@ def scene_from_dict(data: dict) -> Scene:
             from ..rays.bundle import expand_sources
 
             sources.extend(expand_sources(spec))
+        elif isinstance(spec, dict) and isinstance(spec.get("wavelength_nm"), list):
+            lines = spec["wavelength_nm"]
+            if not lines or not all(_is_number(w) and w > 0 for w in lines) or len(set(lines)) != len(lines):
+                raise SceneError("wavelength_nm requires distinct, positive finite wavelengths in nm.")
+            # Trace each line independently with the same pupil sampling. Only the first owns hardware.
+            for i, nm in enumerate(lines):
+                channel = _build_source({**spec, "wavelength_nm": nm})
+                channel.power /= len(lines)
+                channel.spectral_parent = channel.name
+                if i:
+                    channel.name += f" [{nm} nm]"
+                    channel.body = None
+                sources.append(channel)
         else:
             sources.append(_build_source(spec))
     elements = [_build_element(e) for e in data["elements"] or []]

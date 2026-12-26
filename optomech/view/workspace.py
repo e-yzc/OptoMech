@@ -3,6 +3,8 @@
 from __future__ import annotations
 
 import math
+import os
+import tempfile
 import threading
 from contextlib import nullcontext
 from functools import lru_cache
@@ -58,6 +60,20 @@ def _version(path: Path) -> str:
     return f"{path.stat().st_mtime_ns}:{sidecar.lstat().st_mtime_ns if sidecar.exists() else '-'}"
 
 
+def _home_file() -> Path:
+    return Path.home() / ".config" / "optomech" / "designs-home"
+
+
+def default_workspace() -> Path:
+    try:
+        saved = Path(_home_file().read_text(encoding="utf-8").strip())
+        if saved.is_absolute() and saved.is_dir():
+            return saved
+    except (OSError, UnicodeError):
+        pass
+    return Path.home() / "OptoMech"
+
+
 class Workspace:
     def __init__(self, root: Path, rays: int | None = None, device: str = "auto", allow_large: bool = False):
         self.root = root.expanduser().resolve()
@@ -66,6 +82,27 @@ class Workspace:
         self.lock = threading.Lock()
         self.docs: dict[Path, _SceneDoc] = {}
         self.recent: dict[Path, None] = {}
+
+    def set_home(self, folder: str) -> None:
+        """Switch the library without moving files. Remember the folder for future launches."""
+        if not isinstance(folder, str) or not folder.strip() or "\n" in folder or "\r" in folder:
+            raise SceneError("Enter an absolute folder path.")
+        path = Path(folder.strip()).expanduser()
+        if not path.is_absolute() or not path.is_dir() or not os.access(path, os.R_OK | os.W_OK | os.X_OK):
+            raise SceneError("Choose an existing, readable and writable folder using its full path.")
+        root = path.resolve()
+        pref = _home_file()
+        with self.lock:
+            pref.parent.mkdir(parents=True, exist_ok=True)
+            with tempfile.NamedTemporaryFile(dir=pref.parent, delete_on_close=False) as tmp:
+                tmp.write(str(root).encode())
+                tmp.close()
+                os.replace(tmp.name, pref)
+            if self.root == root:
+                return
+            self.root = root
+            self.docs.clear()
+            self.recent.clear()
 
     def _path(self, filename: str) -> Path:
         if not isinstance(filename, str):
@@ -94,8 +131,8 @@ class Workspace:
                              for key, (title, hint) in EXAMPLES.items()]}
 
     def document(self, filename: str) -> _SceneDoc:
-        path = self._path(filename)
         with self.lock:
+            path = self._path(filename)
             if path not in self.docs:
                 if not path.is_file():
                     raise SceneError("Design not found in this workspace.")
@@ -126,9 +163,9 @@ class Workspace:
         action = request.get("action")
         if action not in ("rename", "duplicate", "delete"):
             raise SceneError("Unknown design action.")
-        path = self._path(request.get("file", ""))
-        sidecar = notes.sidecar_path(path)
         with self.lock:
+            path = self._path(request.get("file", ""))
+            sidecar = notes.sidecar_path(path)
             doc = self.docs.get(path)
             with doc.lock if doc else nullcontext(), notes._exclusive(sidecar):
                 if not path.is_file() or request.get("version") != _version(path):
@@ -172,7 +209,8 @@ class Workspace:
                 return result
 
     def create(self, request: dict) -> dict:
-        name = self._destination(request.get("name", "")).stem
+        destination = self._destination(request.get("name", ""))
+        name = destination.stem
         if request.get("template") == "example":
             key = request.get("example")
             if key not in EXAMPLES:
@@ -202,6 +240,8 @@ class Workspace:
             set_rays(scene, self.rays)
         check_rays(scene, self.allow_large)
         with self.lock:
+            if destination.parent != self.root:
+                raise SceneError("The Designs folder changed. Refresh Home before trying again.")
             path = self._destination(name)
             with path.open("x", encoding="utf-8") as stream:
                 stream.write(text)

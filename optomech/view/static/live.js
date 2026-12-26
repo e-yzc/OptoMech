@@ -30,24 +30,25 @@ export function interfaceWatcher(reload) {
   };
 }
 
-// One trace at a time. While it runs, retain only the newest requested position.
-// Publish intermediate frames during a drag, but never cross a release, file or filter change.
+// Measurements require a full trace. Leave dragging to liveRays, then share
+// one measurement request across the visible panels on release.
 export function liveMeasurements({getJSON, stepQ, entries, moving, panels}) {
-  let pending, running = false, timer, previous;
+  let current, running = false, timer;
   async function run() {
     timer = null;
-    if (running || !pending) return;
-    const frame = pending;
-    pending = null;
+    if (running || !current) return;
+    // A transform can start between scheduling the timer and its first move.
+    if (moving()) { current = null; return; }
+    const frame = current;
     running = true;
-    const {version,queries,drafts,dragging} = frame;
+    const {version,queries,drafts} = frame;
     try {
       let results = {};
       if (frame.error) throw frame.error;
       if (drafts.length && Object.keys(queries).length) {
         results = await getJSON('./api/preview?'+version.slice(1),{
           method:'POST', headers:{'Content-Type':'application/json'},
-          body:JSON.stringify({entries:drafts,moving:dragging,...queries})
+          body:JSON.stringify({entries:drafts,...queries})
         });
       } else {
         await Promise.all(Object.entries(queries).map(async ([kind,params]) => {
@@ -60,12 +61,13 @@ export function liveMeasurements({getJSON, stepQ, entries, moving, panels}) {
       deliver({},e.message);
     } finally {
       running = false;
-      if (pending) timer = setTimeout(run,0);
+      if (current && current !== frame) timer = setTimeout(run,0);
     }
     function deliver(results,error) {
-      if (version !== stepQ() || (pending && !(dragging && pending.dragging && pending.key === frame.key))) return;
+      if (frame !== current || version !== stepQ()) return;
+      if (moving()) { current = null; return; }
       for (const kind of Object.keys(queries)) {
-        panels[kind].receive(results[kind] || {error}, drafts.length > 0, !!pending);
+        panels[kind].receive(results[kind] || {error}, drafts.length > 0, false);
       }
     }
   }
@@ -75,15 +77,19 @@ export function liveMeasurements({getJSON, stepQ, entries, moving, panels}) {
       const params = panel.query();
       if (params) queries[kind] = params;
     }
-    const key = JSON.stringify(queries), version = stepQ(), dragging = moving();
+    if (moving() || !Object.keys(queries).length) {
+      current = null;
+      for (const kind of Object.keys(queries)) panels[kind].pending();
+      return;
+    }
+    const version = stepQ();
     let drafts = [], error;
     try { drafts = entries(); } catch (e) { error = e; }
-    const signature = JSON.stringify([version,key,dragging,drafts,error?.message]);
-    if (!force && signature === previous) return;
-    previous = signature;
-    pending = {queries,key,version,dragging,drafts,error};
+    const signature = JSON.stringify([version,queries,drafts,error?.message]);
+    if (!force && signature === current?.signature) return;
+    current = {queries,version,drafts,error,signature};
     for (const kind of Object.keys(queries)) panels[kind].pending();
-    if (!running && !timer) timer = setTimeout(run,dragging ? 35 : 60);
+    if (!running && !timer) timer = setTimeout(run,60);
   };
 }
 
@@ -141,8 +147,13 @@ export function liveRays({entries, stepQ, getJSON, receive, pending}) {
       return;
     }
     const version = stepQ(), key = JSON.stringify(edits);
-    if (current?.key === key && current.version === version) {
-      if (!moving) current.motion = null;
+    // Starting a drag at the same snapped position still cancels refinement.
+    if (current?.key === key && current.version === version && (!moving || current.motion)) {
+      if (!moving && current.motion) {
+        const released = current;
+        released.motion = null;
+        fullTimer = setTimeout(() => request(full,released,'full'),0);
+      }
       return;
     }
     const motion = moving ? current?.motion || {} : null;
@@ -155,6 +166,7 @@ export function liveRays({entries, stepQ, getJSON, receive, pending}) {
     },16);
     clearTimeout(mediumTimer);
     clearTimeout(fullTimer);
+    if (moving) return;
     mediumTimer = setTimeout(() => request(fast,frame,'medium'),150);
     fullTimer = setTimeout(() => request(full,frame,'full'),400);
   }

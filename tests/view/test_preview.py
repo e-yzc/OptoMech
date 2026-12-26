@@ -119,3 +119,21 @@ def test_settled_drawing_matches_saved_ray_paths(tmp_path):
     assert settled.res.ghost_order == saved.ghost_order
     assert settled.res.seg_end == pytest.approx(saved.seg_end)
     assert settled.res.ghost_segments["end"] == pytest.approx(saved.ghost_segments["end"])
+
+
+@pytest.mark.parametrize("wave", [False, True])
+def test_quick_compass_preview_preserves_saved_trace(tmp_path, wave):
+    import numpy as np
+
+    path = tmp_path / "preview.yaml"
+    path.write_text(SCENE.replace("rays: 100", "rays: 300, diffraction: true" if wave else "rays: 300"))
+    document = _SceneDoc(path, None, "cpu")
+    version = document.current()["version"]
+    preview = document.preview({"op": "save", "entries": [MOVE]}, version, draw_rays=True, ray_budget=9)
+    assert preview.res.rays_launched == 9
+    starts = preview.res.seg_start[preview.res.seg_bounce == 0]
+    np.testing.assert_allclose(starts[0], [0, 0, 0])
+    angles = np.arange(8) * np.pi / 4
+    expected = np.column_stack((np.cos(angles), np.sin(angles))) / 2
+    np.testing.assert_allclose(starts[1:, 1:], expected, atol=1e-12)
+    assert document.traced_at().res.rays_launched == 300

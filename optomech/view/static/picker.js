@@ -620,7 +620,7 @@ export function picker(api) {
       $(key+'Tab').classList.toggle('on',next === key);
     }
     $('preview').hidden = source || mode === 'monitor';
-    $('partError').textContent = '';
+    partError('');
     $('partSubmit').disabled = false;
     $('partHeading').textContent = source ? 'Add a source' : 'Thorlabs catalog';
     absolute();
@@ -671,6 +671,7 @@ export function picker(api) {
   });
   const paused = [];
   dialog.addEventListener('close', () => {
+    partError('');
     pointer = null;
     clearCue();
     marker(null);
@@ -682,6 +683,10 @@ export function picker(api) {
     if (!reference.value) absolute();
     refresh();
   });
+  function partError(message) {
+    $('partError').textContent = message;
+    api.setIssues('Catalog',message ? [{text:message,error:true}] : []);
+  }
   $('partForm').onsubmit = async event => {
     event.preventDefault();
     if (busy) return;
@@ -689,7 +694,7 @@ export function picker(api) {
       {op:'add', name:$('partName').value.trim(), position:position(), yaw_deg:number('partYaw'), pitch_deg:number('partPitch')};
     if (replacement) {
       if (!selected || !api.canReplace(replacement)) {
-        $('partError').textContent = 'Check the selection and unlock the component before replacing it.';
+        partError('Check the selection and unlock the component before replacing it.');
         return;
       }
     } else if (mode === 'monitor') {
@@ -698,7 +703,9 @@ export function picker(api) {
       else request.diameter = number('planeWidth');
     } else if (mode === 'source') {
       const type = $('sourceType').value;
-      Object.assign(request,{group:'sources',type,diffraction:$('diffraction').checked,wavelength_nm:number('sourceNm'),rays:number('sourceRays'),
+      try { request.wavelength_nm = api.wavelengths($('sourceNm').value); }
+      catch (error) { partError(error.message); return; }
+      Object.assign(request,{group:'sources',type,diffraction:$('diffraction').checked,rays:number('sourceRays'),
         power:number('sourcePower'),[sourceField[type]]:number(sourceField[type])});
     } else {
       if (!selected) return;
@@ -709,7 +716,7 @@ export function picker(api) {
     }
     busy = $('partSubmit').disabled = true;
     $('partProgress').textContent = 'Tracing before save…';
-    $('partError').textContent = '';
+    partError('');
     try {
       const more = !replacement && $('repeatAdd').checked;
       if (!await save(request,version,more)) return;
@@ -790,7 +797,7 @@ export function picker(api) {
         }
         $('preview').hidden = false;
         $('partHeading').textContent = 'Replace '+item.name;
-        $('partError').textContent = '';
+        partError('');
         filter(false);
         $('partQuery').focus({preventScroll:true});
       } else switchMode(next);
@@ -820,10 +827,10 @@ export function picker(api) {
   open.place = event => {
     if (busy || replacement) return;
     const start = position();
-    if (!start.every(Number.isFinite)) { $('partError').textContent = 'Enter valid coordinates before placing.'; return; }
+    if (!start.every(Number.isFinite)) { partError('Enter valid coordinates before placing.'); return; }
     const result = benchPose(api,event,start);
-    if (!result) { $('partError').textContent = 'Switch to Top view to place at this height.'; return; }
-    $('partError').textContent = '';
+    if (!result) { partError('Switch to Top view to place at this height.'); return; }
+    partError('');
     if (result.segment) return placeOnRay(result);
     if (result.reference) {
       reference.value = String(references.findIndex(item => item.name === result.reference));

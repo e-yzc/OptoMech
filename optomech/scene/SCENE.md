@@ -129,6 +129,12 @@ from every source and element name.
   body: {size: [100, 40, 40]}     # optional generic laser box behind the beam exit: length, width, height
 ```
 
+For several independent spectral lines on one source use `wavelength_nm: [488, 532, 640]`.
+Each wavelength gets the same ray count and an equal share of the total power. For example,
+300 rays at each of three wavelengths launches 900 rays. The first line keeps the source name
+in reports and later lines add the wavelength in brackets, e.g. `lamp [532 nm]`. Use distinct,
+positive wavelengths. The lines share one body and position.
+
 A source is not a catalog part. Its `body` claims space for collisions but is not in the parts list. The box turns
 with the source's axis (yaw and pitch), so its front face is where the rays start; its stand stays upright.
 

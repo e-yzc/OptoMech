@@ -15,7 +15,7 @@ OPTIC_KINDS = {"lens", "mirror", "detector", "filter", "beamsplitter", "waveplat
 HARDWARE = {"optic_mount": "mount", "post": "post", "post_holder": "post_holder", "base": "base", "adapter": "adapter"}
 SOURCE_FIELDS = {"collimated": "diameter", "gaussian": "waist_diameter", "point": "half_angle_deg"}
 VECTORS = {"position", "axis", "size"}
-SCALARS = {"yaw_deg", "pitch_deg", "roll_deg", "diameter", "wavelength_nm", "power", "rays",
+SCALARS = {"yaw_deg", "pitch_deg", "roll_deg", "rotation_deg", "diameter", "wavelength_nm", "power", "rays",
            "order", "groove_deg", "fast_axis_deg", "transmission_axis_deg", "opening",
            "waist_position", "half_angle_deg", "waist_diameter", "divergence_deg", "na", "focal_length",
            "thickness", "clear_aperture"}
@@ -47,6 +47,13 @@ def patch_scene(text: str, request: dict) -> str:
     edits = []
     for key, value in changes.items():
         node = matches[0].get(key)
+        if group == "sources" and key == "wavelength_nm" and node is not None:
+            numbers = value if isinstance(value, list) else [value]
+            if not numbers or not all(type(n) in (int, float) and math.isfinite(n) and n > 0 for n in numbers):
+                raise SceneError("Enter positive wavelengths in nm.")
+            if yaml.safe_load(text[node.start_mark.index:_value_end(node)]) != value:
+                edits.append((node.start_mark.index, _value_end(node), _literal(value).removesuffix("\n...")))
+            continue
         implicit_angle = (key in {"yaw_deg", "pitch_deg"} and "axis" not in matches[0]
                           and {"yaw_deg", "pitch_deg"}.intersection(matches[0]))
         implicit_budget = (group == "sources" and key == "rays"

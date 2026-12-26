@@ -184,7 +184,7 @@ def _path_wavefronts(hits: dict[str, np.ndarray]) -> list[dict]:
 
 
 def detector_report(hits: dict[str, np.ndarray], fields: Fields | None = None, *, mixed_sources: bool = False,
-                    fiber_paths: list[dict] | None = None) -> dict:
+                    fiber_paths: list[dict] | None = None, interactive: bool = False) -> dict:
     """Keep geometric power and spot measures, fitting wavefronts only within a single source and path.
     At a multi-source detector summarize() also calls this separately for each source."""
     if not lit(hits):
@@ -201,7 +201,7 @@ def detector_report(hits: dict[str, np.ndarray], fields: Fields | None = None, *
     traced = "beam_source" in hits and bool((hits["beam_source"] != -1).any())
     wave_block = None
     if traced:
-        wave_block = out["wave"] = wave_report(hits, fields)
+        wave_block = out["wave"] = wave_report(hits, fields, interactive=interactive)
         if "port_power" in wave_block:
             out["power_basis"] = "ray_counted"
             key = "by_source" if mixed_sources else "wavefront_by_path"
@@ -482,7 +482,7 @@ def field_limit(groups: list[wave.Beamlets]) -> str | None:
     return None
 
 
-def wave_report(hits: dict[str, np.ndarray], fields: Fields | None = None) -> dict:
+def wave_report(hits: dict[str, np.ndarray], fields: Fields | None = None, *, interactive: bool = False) -> dict:
     """What the traced field says at a detector. For one Gaussian beam: its 4-sigma diameter here and its waist,
     Rayleigh range and M^2 (ISO 11146), along its principal axes (axes_deg from the detector's x, given where the
     beam is turned from the detector's x and y). With a fibre mode: the field's coupling (where the scene's coupling
@@ -523,7 +523,10 @@ def wave_report(hits: dict[str, np.ndarray], fields: Fields | None = None) -> di
         need = rays_needed(hits, gs)
         if need is not None:
             out["rays_needed"] = need
-    if len(gs) == 1 and not gs[0].flat:
+    # Grid integration for M² can dominate an entire edit. Let the viewer request it separately.
+    if interactive and len(gs) == 1 and not gs[0].flat and out["beamlets"] > 1000:
+        out["deferred_moments"] = True
+    elif len(gs) == 1 and not gs[0].flat:
         try:
             beam = measured_beam(hits, gs[0])
         except wave.FieldError as e:
@@ -830,7 +833,7 @@ def _point_segment_distance(p: np.ndarray, a: np.ndarray, b: np.ndarray) -> np.n
 
 def summarize(scene: Scene, res: TraceResult, use_vendor: bool = False, collisions: str = "cad",
               built: dict | None = None, prim: dict | None = None, *, reached: dict[str, set[str]] | None = None,
-              diagnostic_targets: dict[int, dict] | None = None) -> dict:
+              diagnostic_targets: dict[int, dict] | None = None, interactive: bool = False) -> dict:
     """The report of a trace. Collisions are checked against the models built from the catalog records, which
     are subject to the installed collision backend. use_vendor checks against vendor STEP bodies, and then needs
     every hardware body in the cache (CatalogError otherwise): it never mixes the two silently.
@@ -978,10 +981,11 @@ def summarize(scene: Scene, res: TraceResult, use_vendor: bool = False, collisio
                 m = ray_source == res.chief_ray_ids[src.name]
                 if bool(m.any()):
                     own = None if fiber_paths is None else [p for p in fiber_paths if p["source"] == index]
-                    by_source[src.name] = detector_report({k: v[m] for k, v in hits.items()}, fields(res), fiber_paths=own)
+                    by_source[src.name] = detector_report({k: v[m] for k, v in hits.items()}, fields(res),
+                                                          fiber_paths=own, interactive=interactive)
         mixed = sum(not src.get("dark", False) for src in by_source.values()) > 1
         entry = detectors[el.name] = (detector_report(hits, fields(res), mixed_sources=mixed,
-                                                      fiber_paths=fiber_paths)
+                                                      fiber_paths=fiber_paths, interactive=interactive)
                                       if hits is not None else {"rays": 0, "power": 0.0})
         if by_source:
             entry["by_source"] = by_source

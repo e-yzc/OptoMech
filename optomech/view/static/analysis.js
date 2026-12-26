@@ -17,7 +17,7 @@ function download(report, filename) {
   setTimeout(() => URL.revokeObjectURL(url), 1000);
 }
 
-export function analysisPanel({$,h,num,refresh,openProfile,select}) {
+export function analysisPanel({$,h,num,setIssues,refresh,openProfile,select}) {
   const source = $('powerSource'), ref = $('powerRef'), model = $('powerModel'), direction = $('powerDirection');
   const results = $('powerResults'), totals = $('powerTotals'), info = $('powerInfo'), save = $('exportPower');
   let data, planes;
@@ -46,8 +46,8 @@ export function analysisPanel({$,h,num,refresh,openProfile,select}) {
   function choices() {
     if (!data) return;
     const field = model.value === 'field';
-    options(source,[...(field ? [] : [['','All sources']]), ...data.sources.filter(s => !field || s.wave)
-      .map(s => [s.name,s.name+' '+s.wavelength_nm+' nm'])]);
+    options(source,[...(field ? [] : [['','All sources']]), ...(data.channels || data.sources).filter(s => !field || s.wave)
+      .map(s => [s.name,(s.label || s.name)+' '+s.wavelength_nm+' nm'])]);
     totals.replaceChildren();
     info.textContent = '';
     save.disabled = true;
@@ -66,6 +66,7 @@ export function analysisPanel({$,h,num,refresh,openProfile,select}) {
     $('powerDraft').hidden = !draft && !waiting;
     $('powerDraft').textContent = waiting ? 'Updating…' : 'Live draft Unsaved';
     if (report.error) {
+      setIssues('Analysis',[{text:report.error,error:true}]);
       results.textContent = report.error;
       save.disabled = true;
       return;
@@ -74,7 +75,15 @@ export function analysisPanel({$,h,num,refresh,openProfile,select}) {
     const line = (label,value) => h('div',{class:'row'},h('span',{class:'meta',text:label}),h('b',{text:fmt(value)}));
     totals.append(line('Launched power',report.launched_power));
     if (ref.value) totals.append(line('Reference power',report.reference_power));
-    if (!report.reference_power) totals.append(h('p',{class:'diag',text:'No reference signal. Choose another reference to calculate throughput.'}));
+    const issues = report.rows.filter(row => row.message).map(row => ({
+      text:row.name+' — '+row.message,error:row.power == null,target:{element:row.name}
+    }));
+    if (!report.reference_power) {
+      const text = 'No reference signal. Choose another reference to calculate throughput.';
+      totals.append(h('p',{class:'diag',text}));
+      issues.push({text});
+    }
+    setIssues('Analysis',issues);
     results.replaceChildren(...report.rows.map(card));
     info.textContent = 'Throughput is plane power divided by reference power. Power uses scene units. ' +
       (field ? 'Port power includes interference between paths from the selected source.' :

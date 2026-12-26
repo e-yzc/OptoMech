@@ -20,6 +20,7 @@ import yaml
 from ..engine.trace import TraceResult, ghost_orders, trace
 from ..parts import catalog
 from ..scene import WAVE_MIN_RAYS, Scene, SceneError, check_rays, scene_from_dict, set_rays
+from ..scene.values import _axis
 from ..scene.yaml_input import load_yaml
 from . import notes
 from .editing import change_structure, delete_components, paste_components, patch_scene
@@ -214,6 +215,31 @@ def _resolve_auto_mounts(text: str, moved: set[str]) -> tuple[str, dict | None]:
     return text, plan
 
 
+def _optimizer_changes(before: dict, after: dict, variables: list[dict]) -> list[dict]:
+    """Map solved numbers back into the editor's original pose representation."""
+    fields: dict[str, set[str]] = {}
+    for variable in variables:
+        names = variable["of"]
+        for name in names if isinstance(names, list) else [names]:
+            key = variable["vary"]
+            fields.setdefault(name, set()).add("position" if key in ("x", "y", "z", "along_axis") else key)
+    entries = []
+    for group in ("elements", "sources"):
+        for old, new in zip(before[group], after[group], strict=True):
+            name = old["name"]
+            keys = fields.get(name, set())
+            changes = {key: new[key] for key in keys if new[key] != old.get(key, 0)}
+            if "axis" in old and keys.intersection(("yaw_deg", "pitch_deg")):
+                changes.pop("yaw_deg", None)
+                changes.pop("pitch_deg", None)
+                direction = list(_axis(new, name))
+                if not np.allclose(direction, _axis(old, name), atol=1e-13, rtol=0):
+                    changes["axis"] = direction
+            if changes:
+                entries.append({"group": group, "name": name, "changes": changes})
+    return entries
+
+
 class SavedEdit(NamedTuple):
     text: str
     deletion: dict | None = None
@@ -315,7 +341,11 @@ class _SceneDoc:
             # Resample across each whole beam, preserving its chief ray. Explicit launch
             # rows carry their own weights and directions and must stay together.
             for src in scene.sources:
-                if src.given is None:
+                if src.given is None and ray_budget == 9:
+                    angles = np.arange(8) * (np.pi / 4)
+                    src.preview_pupil = np.vstack(([0, 0], np.column_stack((np.cos(angles), np.sin(angles)))))
+                    src.rays = 9
+                elif src.given is None:
                     limit = max(ray_budget, WAVE_MIN_RAYS) if src.wave else ray_budget
                     src.rays = min(src.rays, limit)
         # Settled drawings match save, including ghosts. Analysis alone needs only direct hits.
@@ -344,7 +374,7 @@ class _SceneDoc:
 
     def optimize(self, request: dict, version: str | None) -> dict:
         """Compute a preview outside the document lock. Only the server can supply solved YAML."""
-        from ..optimize.solver import optimize
+        from ..optimize.solver import as_angles, optimize
 
         iterations = request.get("iterations", 40)
         if type(iterations) is not int or not 1 <= iterations <= 200:
@@ -356,27 +386,35 @@ class _SceneDoc:
                 self._check_disk(self.path, version)
                 original = self.original
                 self.solution = None
-                configured = "optimization" in self.body
-            settings = None
-            if not configured:
-                distance = request.get("range")
-                if isinstance(distance, bool) or not isinstance(distance, (int, float)) or not 0 < distance < float("inf"):
-                    raise SceneError("Enter a positive travel range in mm.")
-                if request.get("vary") not in ("x", "y", "z", "along_axis"):
-                    raise SceneError("Choose a direction to move.")
-                settings = {
-                    "variables": [{"of": request["move"], "vary": request["vary"], "range": distance}],
-                    "targets": [{"at": request["detector"], "measure": "rms_radius_mm"}],
-                }
+            draft, moved_before = _mount_draft(original, request, allow_empty=True)
+            initial = _resolve_auto_mounts(draft, moved_before)[0] if moved_before else draft
+            before = load_yaml(initial)
+            settings = before.get("optimize") or {}
+            if not settings or request.get("quick"):
+                settings = {"targets": [{"at": request["detector"], "measure": "rms_radius_mm"}]}
+            variables = request.get("variables", settings.get("variables"))
+            if variables is None:
+                variables = [{"of": request["move"], "vary": request["vary"], "range": request["range"]}]
+            if not isinstance(variables, list) or not variables or not all(isinstance(v, dict) for v in variables):
+                raise SceneError("Choose at least one degree of freedom.")
+            settings = {**settings, "variables": variables}
+            # Solver angles must be explicit scalars. Work on a private copy so a
+            # vector axis remains a vector when the draft is eventually saved.
+            working = copy.deepcopy(before)
+            as_angles({"elements": [*working["elements"], *working["sources"]]}, variables)
+            source = initial if working == before else yaml.safe_dump(working, sort_keys=False)
             remounted = False
+            changes: list[dict] = []
 
             def finalize(text: str, moved: set[str]) -> str:
-                nonlocal remounted
-                resolved, _ = _resolve_auto_mounts(text, moved)
-                remounted = resolved != text
+                nonlocal remounted, changes
+                changes = _optimizer_changes(before, load_yaml(text), variables)
+                patched = _apply_drafts(draft, changes)
+                resolved, _ = _resolve_auto_mounts(patched, moved_before | moved)
+                remounted = resolved != patched
                 return resolved
 
-            result, candidate = optimize(original, max_iterations=iterations, allow_large=self.allow_large,
+            result, candidate = optimize(source, max_iterations=iterations, allow_large=self.allow_large,
                                          settings=settings, rays=self.rays, finalize=finalize)
             if remounted:
                 result["remounted"] = True
@@ -386,7 +424,9 @@ class _SceneDoc:
                     result["valid"] = False
             with self.lock:
                 self._check_disk(self.path, version)
-                if candidate != original and result.get("valid", True) and result.get("feasible", True):
+                if "entries" in request:
+                    result["entries"] = changes if result.get("valid", True) and result.get("feasible", True) else []
+                elif candidate != original and result.get("valid", True) and result.get("feasible", True):
                     token = hashlib.sha256(candidate.encode()).hexdigest()
                     self.solution = (self.version or "", token, candidate)
                     result["token"] = token

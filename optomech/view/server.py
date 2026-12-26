@@ -264,6 +264,13 @@ def _handler(library: Workspace | None, single: _SceneDoc | _SessionDoc | None,
                     if arg("have") == data["version"]:
                         data = {"version": data["version"], "unchanged": True}
                     self._json(data)
+                elif route == "/api/moments":
+                    from ..analysis.report import wave_report
+
+                    hits = doc.traced_at(step, version).res.detector_hits.get(arg("detector") or "")
+                    if hits is None or "beam_source" not in hits:
+                        raise SceneError("No field at this detector.")
+                    self._json(_clean(wave_report(hits)))
                 elif route == "/api/optics":
                     self._json(catalog_items())
                 elif route == "/api/mount-parts":
@@ -326,6 +333,10 @@ def _handler(library: Workspace | None, single: _SceneDoc | _SessionDoc | None,
                     self._json({"stopped": True})
                     self.server.shutdown()
                     return
+                if library is not None and url.path == "/api/home" and sys.platform != "emscripten":
+                    library.set_home(request.get("folder", ""))
+                    self._json({"folder": str(library.root)})
+                    return
                 if library is not None and url.path == "/api/designs":
                     if "action" in request:
                         self._json(library.manage(request))
@@ -350,7 +361,7 @@ def _handler(library: Workspace | None, single: _SceneDoc | _SessionDoc | None,
                     if "ray_quality" in request:
                         # The drawing has its own queue so a slow field measurement cannot stall a drag.
                         quality = request["ray_quality"]
-                        budgets = {"quick": 24, "medium": 120, "full": None}
+                        budgets = {"quick": 9, "medium": 120, "full": None}
                         if quality not in budgets:
                             raise SceneError("Unknown ray preview quality.")
                         budget = budgets[quality]

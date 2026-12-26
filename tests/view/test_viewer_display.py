@@ -139,7 +139,7 @@ def test_update_wavelength_with_open_picker_preserves_visibility_and_user_colour
     """)
 
 
-def test_webgl_failure_explained_after_imports_resolve():
+def test_viewer_startup_errors_explain_recovery():
     fallback = HTML[HTML.index("addEventListener('DOMContentLoaded'"):HTML.index('</script>', HTML.index("addEventListener('DOMContentLoaded'"))]
     startup = HTML[HTML.index('const stage = document.getElementById'):HTML.index('renderer.setPixelRatio')]
     _run("""
@@ -155,6 +155,10 @@ def test_webgl_failure_explained_after_imports_resolve():
     ready();
     assert.match(shown.textContent, /WebGL 2/);
     assert.match(shown.textContent, /hardware acceleration/);
+    window.location = {protocol:'file:'};
+    delete window.optomechViewerError;
+    ready();
+    assert.match(shown.textContent, /uv run optomech gui --no-browser/);
     """)
 
 
@@ -409,18 +413,44 @@ def test_selection_keeps_the_dock_until_properties_is_requested():
 def test_schematic_collision_warning_tracks_reported_pairs():
     _run(_function("showCollisions") + """
     let view='schematic';
-    const notice={querySelector:()=>({replaceChildren(){}})}, $=()=>notice, h=()=>({});
+    let issues;
+    const setIssues = (group,items) => {assert.equal(group,'Collisions'); issues=items};
     const flagged=new Set(), componentLabels={invalidate(){}};
     const byName=new Map(['L1','L2','L3'].map(name=>[name,[{isCSS2DObject:true,
       element:{classList:{toggle:(_,on)=>on ? flagged.add(name) : flagged.delete(name)}}}]]));
     const collisions=[{a:{element:'L1'},b:{element:'L2'},message:'overlap'}];
     showCollisions(collisions);
     assert.deepEqual([...flagged],['L1','L2']);
-    assert.equal(notice.hidden,false);
+    assert.equal(issues[0].error,true);
     showCollisions([]);
     assert.equal(flagged.size,0);
-    assert.equal(notice.hidden,true);
+    assert.equal(issues.length,0);
     view='persp';
     showCollisions(collisions);
-    assert.equal(notice.hidden,true);
+    assert.equal(issues.length,1); assert.equal(flagged.size,0);
     """)
+
+
+def test_interactive_large_beam_defers_only_grid_measurement(monkeypatch):
+    from optomech.analysis import report
+
+    scene = scene_from_dict({
+        "sources": [dict(name="laser", type="gaussian", waist_diameter=1, wavelength_nm=532,
+                         position=[0, 0, 0], axis=[1, 0, 0], rays=1200)],
+        "elements": [dict(name="screen", type="detector", diameter=25, position=[10, 0, 0], axis=[1, 0, 0])],
+    })
+    result = trace(scene)
+    hits = result.detector_hits["screen"]
+    calls = []
+
+    def measure(*args):
+        calls.append(True)
+        return dict.fromkeys(["beam_diameter_mm", "waist_diameter_mm", "waist_shift_mm",
+                             "rayleigh_range_mm", "m2"], [1, 1]) | {"axes_deg": 0}
+
+    monkeypatch.setattr(report, "measured_beam", measure)
+    screen = viewer.build_payload(scene, result)["report"]["detectors"]["screen"]
+    assert screen["wave"]["deferred_moments"] and screen["power"] > 0
+    assert not calls
+    assert report.wave_report(hits)["m2"] == [1, 1]
+    assert calls == [True]

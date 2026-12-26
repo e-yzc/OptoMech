@@ -61,3 +61,30 @@ def test_explicit_launch_counts_unchanged(tmp_path):
     doc = documents._SceneDoc(path, 37, "cpu")
     result = doc.optimize({"iterations": 3}, doc.current()["version"])
     assert result["rays_traced"] == 6 * result["evaluations"]
+
+
+def test_multiple_draft_variables_keep_vector_axis_and_yaml(tmp_path):
+    path = tmp_path / 'bench.yaml'
+    source = (EXAMPLES / "clipped_beam.yaml").read_text()
+    path.write_text(source)
+    doc = documents._SceneDoc(path, 37, "cpu")
+    version = doc.current()["version"]
+    pending = [{"group": "elements", "name": "L1", "changes": {"position": [78, 1, 75]}}]
+    request = dict(entries=pending, detector="screen", variables=[
+        {"of": "L1", "vary": "yaw_deg", "range": 2},
+        {"of": "L1", "vary": "pitch_deg", "range": 1},
+        {"of": "screen", "vary": "x", "range": 10}], iterations=4)
+    result = doc.optimize(request, version)
+    assert "token" not in result and path.read_text() == source
+    assert len(result["variables"]) == 3
+    changes = {e["name"]: e["changes"] for e in result["entries"]}
+    assert "axis" in changes["L1"] and "position" in changes["screen"]
+    assert "position" not in changes["L1"]
+    all_edits = pending + result["entries"]
+    saved = doc.edit({"op": "save", "entries": all_edits}, version)
+    assert "position: [78, 1, 75]" in path.read_text()
+    assert "optimize:" not in path.read_text()
+    assert doc.current()["report"]["detectors"]["screen"]["rms_radius_mm"] == pytest.approx(
+        result["targets"][0]["value"], abs=1e-6)
+    doc.edit({"op": "undo"}, saved)
+    assert path.read_text() == source

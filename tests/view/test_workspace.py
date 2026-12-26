@@ -138,7 +138,7 @@ def test_one_server_two_designs(tmp_path):
     assert miss["detectors"]["Camera"]["power"] == 0
     assert "centroid_mm" not in miss["detectors"]["Camera"]
     assert not miss["spots"].get("Camera", {}).get("x")
-    for quality, count in [("quick", 24), ("medium", 120), ("full", 300)]:
+    for quality, count in [("quick", 9), ("medium", 120), ("full", 300)]:
         body = {"entries": [{"group": "sources", "name": "Laser", "changes": {"position": [0, 1, 75]}}],
                 "ray_quality": quality}
         drawing = api(second + "preview?version=" + focus["version"], body)

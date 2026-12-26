@@ -1,0 +1,79 @@
+"""Measurement panel state independent of the renderer and network."""
+
+import shutil
+import subprocess
+
+import pytest
+
+from optomech.view import server as viewer
+
+pytestmark = pytest.mark.skipif(not shutil.which("node"), reason="Node.js needed for viewer tools")
+
+
+def run_panels(check):
+    static = viewer._PAGE.parent
+    script = (static / "analysis.js").read_text() + (static / "profile.js").read_text().replace(
+        "import { floatingProfile } from './floating.js';", "const floatingProfile = () => () => {};")
+    script += """
+import assert from 'node:assert/strict';
+const nodes = {}, issues = {};
+let visible = true;
+const $ = id => nodes[id] ??= {
+  options:[{},{}], value:'', children:[], classList:{contains:()=>visible},
+  replaceChildren(...items) { this.children=items; this.value=items[0]?.value ?? ''; },
+  append(item) { if (!this.children.length) this.value=item.value; this.children.push(item); }
+};
+const scene = {elements:[{name:'probe',type:'monitor'}, {name:'screen',type:'detector'}],
+  sources:[{name:'a',wave:true},{name:'b',wave:true}],report:{detectors:{}}};
+const api = {$,h:(_,attrs)=>attrs,num:String,refresh(){},data:()=>scene,
+  setIssues:(group,items)=>issues[group]=items};
+const profile = profiles(api);
+profile.load(scene);
+"""
+    subprocess.run(["node", "--input-type=module", "-"], input=script + check, text=True, check=True)
+
+
+def test_plane_failures_reach_errors_and_clear_on_recovery():
+    run_panels("""
+const analysis = analysisPanel(api);
+analysis.load(scene);
+const row = {name:'probe',power:null,message:'Choose a crossing direction.'};
+analysis.receive({rows:[row],reference_power:0});
+assert.equal(issues.Analysis.length,2);
+assert.ok(issues.Analysis.some(i=>i.error && i.target.element==='probe' && i.text.includes(row.message)));
+analysis.receive({rows:[{name:'probe',power:1}],reference_power:1});
+assert.deepEqual(issues.Analysis,[]);
+profile.receive({power:1,message:'Field unresolved.',diagnostics:['Limited sample']});
+assert.equal(issues.Profiler.length,2);
+assert.ok(issues.Profiler.some(i=>i.error && i.target.element==='probe' && i.text.includes('Field unresolved.')));
+profile.receive({power:0,ray_power:1,wave:{port_power:0},message:'Dark port.'});
+assert.equal(issues.Profiler[0].error,false);
+profile.receive({power:0});
+assert.deepEqual(issues.Profiler,[]);
+""")
+
+
+def test_hidden_profile_retains_filters_but_discards_removed_monitor_data():
+    run_panels("""
+$('profileModel').value='field';
+$('profileSource').value='b';
+$('profileDirection').value='backward';
+const before = profile.query();
+visible=false;
+profile.load(scene);
+assert.equal(profile.query(),null);
+visible=true;
+assert.deepEqual(profile.query(),before);
+profile.receive({power:1,position:[1,2,3],message:'Field unavailable.'});
+$('profilePlots').hidden=false;
+assert.ok($('profileMetrics').children.length);
+visible=false;
+scene.elements.shift();
+profile.load(scene);
+visible=true;
+assert.deepEqual(profile.query(),{detector:'screen',source:'',direction:'forward',model:'rays'});
+assert.equal($('profilePlots').hidden,true);
+assert.equal($('profileMetrics').children.length,0);
+assert.equal($('profilePlane').textContent,'');
+assert.deepEqual(issues.Profiler,[]);
+""")

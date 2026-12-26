@@ -245,7 +245,10 @@ optomech view --session DIR [--port 8765] [--rays N] [--allow-large]
 With no scene or session, `gui` and `view` open one workspace in your default browser.
 A second launch with the same workspace, port and trace settings reopens the running server.
 Use `--no-browser` to start the server without opening a window. The workspace lists the top-level
-YAML files in `~/OptoMech` or the folder specified by `--workspace`. Choose a folder of bench scenes.
+YAML files in the active folder. **Set home…** beside the path switches to an existing folder
+and remembers it for future launches. The initial default is `~/OptoMech`. An explicit
+`--workspace` overrides the saved choice for that launch. Switching closes saved tabs
+and leaves files in place.
 Edits to these files are saved in place. **Import YAML** makes a new copy in the workspace,
 without the original notes. The server accepts JSON requests up to 1 MB.
 
@@ -280,10 +283,16 @@ In **Schematic**, a warning identifies overlapping bodies reported by the mechan
 Expand it for the affected parts and overlap details. Cylindrical lenses have a hatched symbol.
 The lens outlines exaggerate curvature and show cemented interfaces.
 
-Open **Analysis → Optimizer** after saving edits. **Run optimizer** uses the scene’s `optimize`
-block when present. Otherwise choose a moving part, direction, travel range and detector for a
-quick focus using geometric RMS spot radius. Review the shifts and diagnostics. **Apply & save**
-writes one undoable change. Quick focus leaves the YAML free of optimizer settings.
+For a source with several wavelengths enter e.g. `488, 532, 640` in **Properties** or
+when adding the source. Power is shared equally and the ray count applies to each line.
+For large fields, use **Calculate M²** under detector results to run the beam measurement.
+
+Open **Optimizer** to use the scene’s `optimize` targets or minimize geometric RMS spot
+radius at a detector. Choose a component, motion and range for each variable. Use **+ Add variable**
+for more components or motions on the same component. Yaw turns about Z and pitch tilts
+toward +Z. Amber outlines identify the components in the optimizer.
+**Run optimizer** includes unsaved edits and applies an accepted placement to the draft.
+**Undo** reverses the run in one step. **Save** writes the placement to YAML.
 The optimizer respects the viewer's `--rays` override without writing it into the file.
 If the automatic mounts change, the preview reports the result with the new hardware.
 
@@ -367,10 +376,15 @@ written to `SCENE.notes.yaml` beside the scene (`beam_expander.notes.yaml` for `
 scene. Their format is in [the notes guide](../optomech/scene/guide/notes.md). `--session DIR` replays a recorded
 agent session step by step instead. The same memory check applies to live scenes and recorded steps.
 Use `--rays N` to reduce sampling or `--allow-large` to accept the estimated memory use.
-The **Scene** tab contains the searchable component tree. Expand the sections below it for
-hardware checks, diagnostics, detector results, clipping and the parts list. Drag a tab
-onto the bench to float it or to the left, right or bottom edge to dock it. Drag the
-divider to resize a dock. The **⋯** menu offers the same destinations and **Reset layout**.
+The **Scene** tab contains the searchable component tree, detector results, clipping and parts list.
+**Errors** turns bold yellow for warnings and bold red for errors. Expand a row to see details.
+Dismiss individual warnings or all warnings, then choose **Restore** to bring them back.
+Drag a tab onto the bench to float it. Each side accepts three stacked panels and the bottom
+accepts three side by side. Drag a divider to resize the panels.
+The **⋯** menu offers the same destinations and **Reset layout**.
+The palette icon opens **Color design studio**. Preview a preset or adjust the canvas,
+panels, highlights and source labels. Color preferences stay in your browser.
+The axis indicator shows the positive X, Y and Z directions in both 3D and schematic views.
 Layout and label offsets are local to this design in your browser. Drag a component
 label to reposition it in the current view. A line connects a moved label to the
 component's projected origin. Double-click to remove the line and restore automatic placement.
@@ -461,13 +475,14 @@ The editor chooses the first suffix available for the entire selection, includin
 when an obstacle already uses a proposed name. Each suffix sets the offset along Y
 (Z in Side view). For example, `_copy` moves the assembly 10 mm and `_copy2` moves it 20 mm.
 
-Rays update in every view as you drag, rotate or edit a value. **Preview** uses a
-smaller ray sample and omits ghosts. When you pause, the sample grows, then **Live draft**
-uses the configured ray count and ghost settings. As with saved designs, the schematic
+Rays update in every view as you drag, rotate or edit a value. During a drag,
+**Preview** draws a chief ray and eight compass rays per generated source and wavelength.
+Explicit ray lists stay intact. Releasing the pointer restores the configured ray count
+and ghost settings. As with saved designs, the schematic
 projects the chief and first-order marginal paths onto the table. If hardware blocks a chief ray,
 the amber marker shows where it stops. When the trace includes both margins along the same
 optical path, the diagram follows those rays independently past the obstruction.
-Click the warning to see the obstruction and sampled rays in 3D, where you can
+Expand the obstruction in **Errors** and choose **Locate in 3D**, where you can
 check which rays pass beneath an elevated optic. The 3D view draws up to 400 sampled launches.
 Select a ray in a physical view after the preview settles to inspect its draft path.
 
@@ -478,7 +493,7 @@ centroid and RMS radius describe geometric hits. A monitor can count multiple cr
 Use **Choose measurements** in **Analysis** to select throughput, RMS radius, power and centroid.
 The browser remembers your choices when local storage is available.
 
-**Analysis** and the floating **Beam profile** preview all pending numeric edits together
+**Analysis** and **Monitors** preview all pending numeric edits together
 at the configured ray count. The detailed Scene report describes the saved bench.
 
 Click the ray count at the bottom to set the budget for each source. **Apply** previews the
@@ -521,18 +536,20 @@ Select a ray and choose **+ Add → Monitor** to put a passive plane at the pick
 the ray. Selecting a camera starts 1 mm before its sensor. Enter a position in mm, yaw and
 pitch of the plane normal in degrees, aperture and crossing direction. Keep the plane separate
 from optical surfaces. **Add & trace** saves the monitor and opens **Beam profile**.
-Select the monitor or a detector to reopen the profile. Drag the profile's title bar to
-move the window or resize it from the lower right. Leave **Analysis** visible and drag
-an optic to watch both views update. The profile shows throughput relative to launched
-power, while the sidebar uses your chosen reference. During a drag, the field preview uses
-a 65 × 65 grid and defers beam fitting. Releasing the pointer restores the 181 × 181 grid
-and full analysis. Neither step writes the file. Move across the image to sample
-horizontal and vertical slices in local coordinates. Double-click to recenter.
+Choose a monitor or detector in **Monitors**. Use **Float** to move and resize the profile
+independently and **Dock** to return it to the tab. The profile shows throughput relative
+to launched power, while **Analysis** uses your chosen reference. During a drag, the
+canvas shows the quick ray preview. Releasing the pointer updates both panels together
+at the configured ray count, including the 181 × 181 field grid. This leaves the file
+unchanged. Move across the image to sample
+horizontal and vertical slices in local coordinates. Each cut automatically scales to its own
+peak and visible range. **Fit beam** frames pixels at or above 1% of the image peak with
+padding. **Full map** restores the original extent. Double-click to recenter.
 
 **Ray irradiance** bins geometric power and omits interference. For **Field intensity**,
 use a Gaussian source or select a collimated source and enable diffraction with at least
 200 rays. Select one source and one propagation direction for the field. Independent
-sources do not interfere. The image and cuts are scaled to the image peak. Check the
+sources do not interfere. The linecut headings give each maximum as a percentage of the image peak. Check the
 port power for absolute changes, especially near destructive interference. The visibility
 readout measures path overlap integrated across the beam, so tilted beams can show
 fringes even at low visibility. Increase the ray count to check convergence.

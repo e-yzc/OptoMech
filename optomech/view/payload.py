@@ -686,7 +686,9 @@ def ray_payload(scene: Scene, res: TraceResult, max_rays: int = 400, max_ghosts:
     segments = np.concatenate([res.seg_start[m], res.seg_end[m], res.seg_wavelength_nm[m, None]], 1)
     stops: dict[str, str] = {}
     seg_info = np.stack([res.seg_ray[m], res.seg_surface[m], res.seg_bounce[m]], 1).astype(np.int64).tolist()
-    source_index: dict[str | None, int] = {s.name: i for i, s in enumerate(scene.sources)}
+    physical = list(dict.fromkeys(s.spectral_parent or s.name for s in scene.sources))
+    index = {name: i for i, name in enumerate(physical)}
+    source_index: dict[str | None, int] = {s.name: index[s.spectral_parent or s.name] for s in scene.sources}
     rays = {r: [source_index.get(src, 0), status, diffracted]
             for r, (src, status, diffracted) in ray_status(scene, res, ids).items()}
     ghosts: list[list[float]] = []
@@ -712,6 +714,9 @@ def ray_payload(scene: Scene, res: TraceResult, max_rays: int = 400, max_ghosts:
     schematic_fates: list[list[str]] = []
     blocks: dict[int, dict] = {}
     diagram = schematic_rays(scene, res, stops, schematic_fates, blocks)
+    if len(physical) != len(scene.sources):
+        for row in diagram:
+            row[7] = source_index[scene.sources[int(row[7])].name]
     return {
         "segments": [[round(v, 4) for v in row] for row in segments.tolist()],
         "seg_info": seg_info,  # per segment: ray id, surface index (-1 escaped, -2 stopped by hardware), bounce
@@ -788,10 +793,14 @@ def build_payload(scene: Scene, res: TraceResult, max_rays: int = 400, max_spot:
     sent (`_ghost_sample`); `ghosts_drawn` says how many were left out, and /api/ghosts gives one ray's in full."""
     mech = mechanics.build(scene)
     targets: dict[int, dict] = {}
-    report = summarize(scene, res, built=mech, diagnostic_targets=targets)
+    report = summarize(scene, res, built=mech, diagnostic_targets=targets, interactive=True)
     raw = raw if isinstance(raw, dict) else {}
     entries = {e.get("name"): e for e in raw.get("elements") or [] if isinstance(e, dict)}
     source_entries = {e.get("name"): e for e in raw.get("sources") or [] if isinstance(e, dict)}
+    lines: dict[str, list] = {}
+    for src in scene.sources:
+        if src.spectral_parent:
+            lines.setdefault(src.spectral_parent, []).append(src)
     assemblies = (report.get("mechanics") or {}).get("assemblies") or {}
     # A report may switch a rough paraxial estimate to the field result. The optimizer
     # uses the model selected for the whole scene, even on a detector with that fallback.
@@ -845,12 +854,16 @@ def build_payload(scene: Scene, res: TraceResult, max_rays: int = 400, max_spot:
         "report": report,
         "diagnostic_targets": targets,
         "elements": elements,
-        "sources": [{"name": s.name, "position": list(s.position), "wavelength_nm": s.wavelength_nm, "type": s.type,
-                     "axis": list(s.frame[2]), "frame": [list(r) for r in s.frame], "rays": s.rays, "power": s.power,
+        "sources": [{"name": s.name, "position": list(s.position), "wavelength_nm": ([c.wavelength_nm for c in lines[s.name]]
+                                               if s.name in lines else s.wavelength_nm), "type": s.type,
+                     "axis": list(s.frame[2]), "frame": [list(r) for r in s.frame], "rays": s.rays,
+                     "power": sum(c.power for c in lines[s.name]) if s.name in lines else s.power,
                      "diameter": s.diameter, "wave": s.wave, "first_ray": res.chief_ray_ids.get(s.name),
                      "entry": _clean(source_entries.get(s.name)),
                      "diagnostics": [d for d in report["diagnostics"] if names_in(d, s.name)]}
-                    for s in scene.sources],
+                    for s in scene.sources if s.spectral_parent in (None, s.name)],
+        **({"channels": [{"name": c.name, "wavelength_nm": c.wavelength_nm, "wave": c.wave,
+                           "label": c.spectral_parent or c.name} for c in scene.sources]} if lines else {}),
         **ray_payload(scene, res, max_rays, max_ghosts),
         "spots": _spots(res, max_spot),
         "table": {**mech["table"], "vendor": _has_body(mech["table"]["part"])} if mech["table"] else None,

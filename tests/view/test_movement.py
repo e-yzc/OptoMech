@@ -238,3 +238,36 @@ assert.deepEqual(pasted.groups,[names.map(name=>name+'_copy3')]);
 assert.deepEqual(pasted.items[0].entry.aim,{target:'L.1_copy3.s2',via:['M_copy3','L.1.external']});
 assert.deepEqual(pasted.items[1].entry.aim,{target:'L.1.external',via:['M_copy3']});
 """)
+
+
+def test_cube_copy_avoids_ports_and_nearby_hardware():
+    run_js(["interaction.js"], """
+const data = {elements:[],sources:[],shapes:[
+  {center:[110,0,90],size:[32,32,32],owner:'BS_img'},
+  {center:[145,35,90],size:[35,35,35],owner:'neighbour'}]};
+const items = [{entry:{name:'BS_img',position:[110,0,90]},cubeSide:25.4}];
+const [x,y,z] = copyOffset(data,items,'schematic',1);
+assert.equal(z,0);
+assert.ok(Math.min(Math.abs(x),Math.abs(y)) > 25.4);
+assert.ok(Math.hypot(x-35,y-35) > 55);
+assert.deepEqual(wavelengths('[488,532, 640]'),[488,532,640]);
+assert.deepEqual(wavelengths('488, 532'),[488,532]);
+assert.equal(wavelengths('532'),532);
+assert.throws(()=>wavelengths('532,'));
+""")
+
+
+def test_profile_fit_and_independent_line_ranges():
+    script = (viewer._PAGE.parent / "profile.js").read_text()
+    functions = script[script.index("const threshold"):script.index("function heatmap")]
+    subprocess.run(["node", "--input-type=module", "-"], input=functions + """
+import assert from 'node:assert/strict';
+const grid = Array.from({length:31},()=>Array(31).fill(0));
+grid[6][21] = 1;
+grid[7][25] = .01;
+grid[30][0] = .009;
+const {x,y,size} = beamWindow(grid);
+assert.ok(x<=21 && x+size>25 && y<=6 && y+size>7 && size<10);
+assert.deepEqual(lineRange(grid[7]),{start:23,end:27,peak:.01});
+assert.deepEqual(lineRange(grid[0]),{start:0,end:30,peak:0});
+""", text=True, check=True)

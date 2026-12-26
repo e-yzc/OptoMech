@@ -196,7 +196,9 @@ def _cmd_view(args) -> None:
         except RecordingError as e:
             raise SceneError(str(e)) from None
     elif not args.scene:
-        folder = args.workspace or Path.home() / "OptoMech"
+        from .view.workspace import default_workspace
+
+        folder = args.workspace or default_workspace()
         if _reopen_workspace(args, folder):
             return
     else:
@@ -415,7 +417,7 @@ def main(argv: list[str] | None = None) -> int:
 
     v = sub.add_parser("view", aliases=["gui"], help="open the design workspace, a scene or a recorded session")
     v.set_defaults(func=_cmd_view)
-    v.add_argument("--workspace", type=Path, metavar="DIR", help="design library (default ~/OptoMech)")
+    v.add_argument("--workspace", type=Path, metavar="DIR", help="design library (default saved home or ~/OptoMech)")
     v.add_argument("--no-browser", action="store_true", help="serve the workspace without opening a browser")
     v.add_argument("scene", nargs="?", default=None)
     v.add_argument("--session", default=None, metavar="DIR",

@@ -5,7 +5,13 @@ export function docks({$, h, changed}) {
   const app = $('app'), storage = 'optomech.panels.1:' + location.pathname;
   const buttons = [...$('tabs').querySelectorAll('[data-tab]')];
   const id = b => b.dataset.tab, panel = b => $('tab-' + id(b));
-  const names = ['left','right','bottom'];
+  const rails = ['left','right','bottom'];
+  // Keep the original two slot IDs as the outer positions in saved layouts.
+  const slots = {left:'upper left',left3:'middle left',left2:'lower left',
+    right:'upper right',right3:'middle right',right2:'lower right',
+    bottom:'bottom left',bottom3:'bottom center',bottom2:'bottom right'};
+  const names = Object.keys(slots);
+  const edge = side => side.replace(/[23]$/,'');
   const narrow = matchMedia('(max-width: 900px)');
   const hosts = {}, widths = {};
   const clamp = (v,min,max) => Math.max(min,Math.min(max,v));
@@ -38,19 +44,28 @@ export function docks({$, h, changed}) {
     }
     if (host.dataset.side === 'float') raiseWindow(host);
   }
+  const region = side => [hosts[side],hosts[side+'3'],hosts[side+'2']];
   function size() {
-    for (const side of names) {
-      const host = hosts[side], bottom = side === 'bottom';
-      const visible = [...host.querySelectorAll('[data-tab]')].some(b => b.style.display !== 'none');
-      host.hidden = !visible;
+    for (const side of rails) {
+      const bottom = side === 'bottom', panels = region(side), rail = panels[0].parentElement;
+      let visible = false;
+      for (const host of panels) {
+        host.hidden = ![...host.querySelectorAll('[data-tab]')].some(b => b.style.display !== 'none');
+        if (host !== panels[0]) host.previousElementSibling.hidden = host.hidden || !visible;
+        if (!host.hidden) visible = true;
+        const ratio = widths[side+'Ratio'];
+        const prior = ratio == null || host === panels[1] ? 1 : 2*(host === panels[0] ? ratio : 1-ratio);
+        host.style.flex = String(widths[host.dataset.side+'Weight'] || prior);
+      }
+      rail.hidden = !visible;
       const extent = bottom ? clamp(widths.bottom || app.clientHeight*.36,110,app.clientHeight*.54)
-        : clamp(widths[side] || innerWidth*.27,Math.min(350,innerWidth*.34),innerWidth*.38);
+        : clamp(widths[side] || innerWidth*.27,Math.min(370,innerWidth*.32),innerWidth*.38);
       app.style.setProperty('--'+side,(visible ? extent : 0)+'px');
     }
     for (const win of app.querySelectorAll('.floatDock')) fit(win,win.offsetLeft,win.offsetTop);
   }
   function make(side, host = h('aside'), bar = h('div')) {
-    host.className = 'dock '+(side === 'float' ? 'floatDock' : side+'Dock');
+    host.className = 'dock '+(side === 'float' ? 'floatDock' : '');
     host.dataset.side = side;
     bar.className = 'dockTabs';
     host.prepend(bar);
@@ -66,10 +81,10 @@ export function docks({$, h, changed}) {
       host.append(handle);
       handle.onpointerdown = e => {
         handle.setPointerCapture(e.pointerId);
-        const {width,height} = host.getBoundingClientRect();
+        const {width,height} = host.parentElement.getBoundingClientRect(), rail = edge(side);
         handle.onpointermove = p => {
-          widths[side] = side === 'bottom' ? height + e.clientY-p.clientY
-            : width + (side === 'left' ? 1 : -1)*(p.clientX-e.clientX);
+          widths[rail] = rail === 'bottom' ? height + e.clientY-p.clientY
+            : width + (rail === 'left' ? 1 : -1)*(p.clientX-e.clientX);
           size();
         };
       };
@@ -104,8 +119,8 @@ export function docks({$, h, changed}) {
     const action = (text,fn) => h('button',{text,onclick:() => {menu.hidePopover(); fn();}});
     menu.replaceChildren(h('strong',{text:b.firstChild.textContent}),
       action('Float panel',() => move(b,'float',{left:windowLeft(355)})),
-      ...names.filter(side => !narrow.matches || side === 'bottom').map(side =>
-        action('Dock '+side,() => move(b,side))),
+      ...names.map(side =>
+        action('Dock '+slots[side],() => move(b,side))),
       action('Reset layout',() => { layout(); save(); changed(); }));
     const r = anchor.getBoundingClientRect();
     menu.showPopover();
@@ -120,17 +135,45 @@ export function docks({$, h, changed}) {
       const b = buttons.find(btn => id(btn) === row.tab);
       if (!b || seen.has(b) || id(b) === 'session' || ![...names,'float'].includes(row.side)) continue;
       seen.add(b);
-      place(b,narrow.matches && row.side !== 'float' ? 'bottom' : row.side,row);
+      place(b,row.side,row);
     }
     for (const b of buttons) if (!seen.has(b)) place(b,narrow.matches ? 'bottom' : 'right');
     for (const host of Object.values(hosts)) {
-      const first = host.querySelector('[data-tab]');
+      const first = [...host.querySelectorAll('[data-tab]')].find(b => b.style.display !== 'none');
       if (first) activate(first);
     }
     activate(buttons.find(b => id(b) === 'scene'));
     size();
   }
   for (const side of names) hosts[side] = side === 'right' ? make(side,$('rightDock'),$('tabs')) : make(side);
+  for (const side of rails) {
+    const rail = h('div',{class:'dockRail '+side+'Dock'});
+    for (const host of region(side)) {
+      if (!rail.childElementCount) { rail.append(host); continue; }
+      const divider = h('div',{class:'dockDivide',title:'Resize adjacent panels'});
+      rail.append(divider,host);
+      divider.onpointerdown = e => {
+        const visible = region(side).filter(panel => !panel.hidden);
+        const before = visible[visible.indexOf(host)-1];
+        if (!before) return;
+        const horizontal = side === 'bottom';
+        const length = panel => horizontal ? panel.offsetWidth : panel.offsetHeight;
+        const a = length(before), total = a + length(host);
+        const min = Math.min(horizontal ? 120 : 75,total/3);
+        for (const panel of region(side)) widths[panel.dataset.side+'Weight'] = panel.hidden ?
+          total/2 : length(panel);
+        divider.setPointerCapture(e.pointerId);
+        divider.onpointermove = p => {
+          const next = clamp(a+(horizontal ? p.clientX-e.clientX : p.clientY-e.clientY),min,total-min);
+          widths[before.dataset.side+'Weight'] = next;
+          widths[host.dataset.side+'Weight'] = total-next;
+          size();
+        };
+      };
+      divider.onlostpointercapture = () => { divider.onpointermove = null; save(); };
+    }
+    app.append(rail);
+  }
   function restore() {
     try { layout(JSON.parse(localStorage.getItem(storage)) || {}); } catch { layout(); }
   }
@@ -156,19 +199,35 @@ export function docks({$, h, changed}) {
       b.onpointermove = p => {
         if (!target && Math.hypot(p.clientX-e.clientX,p.clientY-e.clientY)<6) return;
         const x = p.clientX, y = p.clientY;
-        const under = document.elementFromPoint(x,y), dock = under?.closest('.dock:not(.floatDock)');
-        const r = app.getBoundingClientRect();
-        const side = dock?.dataset.side || (y > r.bottom-50 ? 'bottom' : !narrow.matches && x<55 ? 'left'
-          : !narrow.matches && x>r.right-55 ? 'right' : 'float');
+        const under = document.elementFromPoint(x,y), r = app.getBoundingClientRect();
+        const hit = under?.closest('.dock:not(.floatDock)');
+        const sideEdge = x < r.left+32 ? 'left' : x > r.right-32 ? 'right' : null;
+        const dock = hit && !(sideEdge && edge(hit.dataset.side) === 'bottom') ? hit : null;
+        const area = dock ? edge(dock.dataset.side) : sideEdge || (y > r.bottom-50 ? 'bottom'
+          : x < r.left+55 ? 'left' : x > r.right-55 ? 'right' : 'float');
+        const rail = dock?.parentElement.getBoundingClientRect() || r;
+        const horizontal = area === 'bottom';
+        const fraction = horizontal ? (x-rail.left)/rail.width : (y-rail.top)/rail.height;
+        const slot = area === 'float' ? area : area+(fraction < 1/3 ? '' : fraction < 2/3 ? '3' : '2');
+        const join = dock && (under.closest('.dockTabs') || !hosts[slot].hidden && hosts[slot] !== dock);
+        const side = join ? dock.dataset.side : slot;
         const pos = {left:clamp(x-e.clientX+rect.left,4,innerWidth-width-4),top:clamp(y-e.clientY+rect.top,4,innerHeight-height-4),width,height};
-        const before = dock && under.closest('[data-tab]');
+        const before = join ? under.closest('[data-tab]') : null;
         target = {side,pos,before};
         let box = pos;
-        if (dock) box = dock.getBoundingClientRect();
-        else if (side === 'bottom') box = {left:0,top:r.bottom-r.height*.36,width:r.width,height:r.height*.36};
-        else if (side !== 'float') box = {left:side==='left'?0:r.width-350,top:r.top,width:350,height:r.height};
+        if (join) box = dock.getBoundingClientRect();
+        else if (area !== 'float') {
+          const visible = region(area).filter(panel => !panel.hidden || panel === hosts[side]);
+          const part = visible.indexOf(hosts[side]);
+
+          const w = horizontal ? rail.width : dock ? rail.width : Math.min(370,r.width*.32);
+          const h = horizontal && !dock ? r.height*.36 : rail.height;
+          box = {left:area === 'right' ? rail.right-w : rail.left,top:horizontal ? rail.bottom-h : rail.top,width:w,height:h};
+          if (horizontal) { box.width /= visible.length; box.left += part*box.width; }
+          else { box.height /= visible.length; box.top += part*box.height; }
+        }
         for (const k of ['left','top','width','height']) ghost.style[k] = box[k]+'px';
-        ghost.textContent = (side === 'float' ? 'Float' : 'Dock '+side)+' '+b.firstChild.textContent;
+        ghost.textContent = (side === 'float' ? 'Float' : 'Dock '+slots[side])+' '+b.firstChild.textContent;
         ghost.hidden = false;
       };
       b.onlostpointercapture = () => { ghost.hidden = true; b.onpointermove = null; };

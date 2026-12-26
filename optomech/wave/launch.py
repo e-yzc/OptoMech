@@ -105,6 +105,10 @@ def launch(src, first_optic_mm: float) -> Launch:
     powers through later apertures miss the beam's growth (the beamlets, and so the field, do not; known-limits)."""
     n = src.rays
     s, area = sunflower(n), sunflower_area(n)
+    if src.preview_pupil is not None:
+        # The eight compass points sit on the 1/e² contour for a Gaussian.
+        s = src.preview_pupil / TRUNCATION if src.type == "gaussian" else src.preview_pupil
+        area = np.ones(n)
 
     def unit(p):
         return np.concatenate([p, np.sqrt(1 - (p * p).sum(-1, keepdims=True))], -1)

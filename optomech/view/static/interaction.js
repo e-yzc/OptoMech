@@ -1,5 +1,42 @@
 import * as THREE from 'three';
 
+export function wavelengths(text) {
+  const raw = text.trim();
+  const tokens = (raw.startsWith('[') && raw.endsWith(']') ? raw.slice(1,-1) : raw).split(',');
+  const values = tokens.map(Number);
+  if (tokens.some(t => !/^\s*\+?(?:\d+\.?\d*|\.\d+)(?:e[+-]?\d+)?\s*$/i.test(t)) ||
+      values.some(v => !Number.isFinite(v) || v <= 0) || new Set(values).size !== values.length)
+    throw Error('Enter distinct positive wavelengths in nm, e.g. 488, 532, 640.');
+  return values.length === 1 ? values[0] : values;
+}
+
+// A small axial offset can put a copied splitter in both its own beam and its
+// original mount. Search nearby diagonal positions using conservative XY footprints.
+export function copyOffset(data,items,view,index) {
+  const side = Math.max(0,...items.map(item => item.cubeSide || 0));
+  if (!side) return view === 'side' ? [0,0,10*index] : [0,10*index,0];
+  const disks = (data.shapes || []).map(s => ({p:s.center,r:Math.hypot(...s.size)/2,owner:s.owner}));
+  for (const e of [...data.elements,...data.sources]) {
+    if (e.position) disks.push({p:e.position,r:e.cube_side ? e.cube_side/Math.SQRT2 : (e.diameter || 0)/2,owner:e.name});
+  }
+  const moving = items.map(({entry,cubeSide}) => {
+    const p = entry.position;
+    let r = (cubeSide || 0)/Math.SQRT2;
+    for (const d of disks) if (d.owner === entry.name)
+      r = Math.max(r,d.r+Math.hypot(p[0]-d.p[0],p[1]-d.p[1]));
+    return {p,r};
+  });
+  const step = Math.ceil((side+5)/5)*5;
+  for (let i=1; i<=8; ++i) {
+    for (const [dx,dy] of [[1,1],[-1,1],[1,-1],[-1,-1]]) {
+      const x = dx*i*step, y = dy*i*step;
+      if (moving.every(m => disks.every(d => Math.hypot(m.p[0]+x-d.p[0],m.p[1]+y-d.p[1]) > m.r+d.r+2)))
+        return [x,y,0];
+    }
+  }
+  return [step*index,step*index,0];
+}
+
 // The schematic has a monotone, piecewise linear scale on each axis. Invert the
 // current projection, including its compressed gaps, while a drag is in progress.
 export function unprojectDiagram(place, origin, delta) {
@@ -179,6 +216,10 @@ export function designKeys({state, status, save, saveAll, history, remove, moveE
       const entry = structuredClone(item.entry);
       const fields = drafts.get(JSON.stringify([group,name]));
       for (const [prop,values] of Object.entries(fields || {})) {
+        if (prop === 'wavelength_nm') {
+          try { entry[prop] = wavelengths(values.join(',')); } catch (e) { return status(e.message,true); }
+          continue;
+        }
         if (values.some(v => v === '' || !Number.isFinite(+v))) return status('Check '+name+' '+prop+'.',true);
         entry[prop] = values.length === 1 ? Number(values[0]) : values.map(Number);
       }
@@ -193,7 +234,7 @@ export function designKeys({state, status, save, saveAll, history, remove, moveE
       if (!source) {
         for (const face of item.surfaces ?? [item]) surfaces.push([face.name,name]);
       }
-      items.push({entry,group});
+      items.push({entry,group,...(item.cube_side ? {cubeSide:item.cube_side} : {})});
     }
     return {items,surfaces,groups:groups.filter(unit => unit.length > 1).map(unit => [...unit])};
   }
@@ -215,11 +256,11 @@ export function designKeys({state, status, save, saveAll, history, remove, moveE
     const rename = name => renamed.get(name) ?? name;
     const faces = new Map(surfaces.map(pair => [pair[0],copiedFace(pair)]));
     const renameFace = name => faces.get(name) ?? name;
+    const offset = copyOffset(data,items,view,index);
     for (const item of items) {
       const {entry} = item;
       item.name = rename(entry.name);
-      item.position = entry.position.slice();
-      item.position[view === 'side' ? 2 : 1] += 10*index;
+      item.position = entry.position.map((v,i) => v+offset[i]);
       if (entry.aim) {
         entry.aim.target = renameFace(entry.aim.target);
         if (entry.aim.via) entry.aim.via = entry.aim.via.map(renameFace);

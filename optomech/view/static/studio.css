@@ -1,0 +1,61 @@
+#toolbar #designStudio { width:30px; padding:0; }
+#toolbar #designStudio span { display:none; }
+
+/* Keep the color picker legible even during very low-contrast previews. */
+#studioDialog {
+  --bg:#0d1014; --panel:#151a21; --line:#384455; --text:#e6e9ee; --sel:#85cbff;
+  inset:42px 10px auto auto; margin:0; width:min(320px,calc(100vw - 20px));
+  max-height:calc(100vh - 52px); overflow:auto; padding:16px; box-shadow:0 10px 30px #0008;
+}
+#studioDialog::backdrop { background:transparent; }
+#studioDialog h1 { margin:0 0 14px; font-size:15px; }
+.studioPresets { display:grid; grid-template-columns:repeat(4,minmax(0,1fr)); gap:6px; margin-bottom:14px; }
+.studioPresets button {
+  background:#202732; color:#d2deeb; border:1px solid #394453; border-radius:6px;
+  font:inherit; font-size:11px; cursor:pointer; padding:5px 4px;
+}
+.studioPresets button:hover { background:#293545; }
+.studioPresets button[aria-pressed=true] { border-color:var(--sel); color:white; background:#223b52; }
+.studioPresets span { display:flex; height:18px; border-radius:3px; overflow:hidden; margin:0 0 5px; }
+.studioPresets i { flex:1; }
+#studioDialog label {
+  display:grid; grid-template-columns:minmax(0,1fr) 36px 62px; gap:8px; align-items:center;
+  min-height:36px; color:#d2deeb; cursor:pointer; border-top:1px solid #27303b;
+}
+#studioDialog label span { font:12px ui-monospace,monospace; color:#a6b6c9; }
+#studioDialog input[type=color] { margin:0; height:24px; padding:2px; cursor:pointer; border:1px solid #526175; }
+#studioDialog input::-webkit-color-swatch-wrapper { padding:0; }
+#studioDialog input::-webkit-color-swatch { border:0; border-radius:2px; }
+#studioDialog p { margin:10px 0 14px; color:#a6b6c9; font-size:12px; line-height:1.4; }
+.studioActions { display:flex; gap:6px; }
+.studioActions button:first-child { margin-right:auto; }
+#studioDialog .primary { background:var(--sel); color:#102034; font-weight:600; }
+@media(max-height:410px) {
+  #studioDialog { top:4px; max-height:calc(100vh - 8px); padding:10px 14px; }
+  #studioDialog h1,.studioPresets,#studioDialog p { margin:0 0 6px; }
+  #studioDialog label { min-height:29px; }
+}
+
+/* Tint only interface surfaces. Keep controls dark enough for the editor's
+   light text, and leave the stock theme unchanged on reset. */
+:root.customPalette {
+  --panel:color-mix(in srgb,var(--studio-tint) 30%,black);
+  --panel2:color-mix(in srgb,var(--panel) 96%,white);
+  --line:color-mix(in srgb,var(--panel) 88%,white);
+  --sel:var(--studio-highlight); --accent:var(--studio-source);
+  --studio-active:color-mix(in srgb,var(--sel) 24%,var(--panel));
+  /* The renderer owns the canvas color. Controls inherit a dark surface. */
+  --bg:color-mix(in srgb,var(--panel) 70%,black);
+}
+.customPalette :is(.dockTabs,.floatDock .dockTabs,#toolbar,.dockMenu,.toolMenu,#views[popover],#toolTip) {
+  background:var(--panel2); border-color:var(--line);
+}
+.customPalette :is(header,#traceBar) { background:var(--panel); border-color:var(--line); }
+.customPalette :is(#powerFilters select,#optimizer input,#optimizer select,#sceneQuery #search,#editor input,
+  #partChoice,dialog:not(#studioDialog) input,dialog:not(#studioDialog) select) {
+  background:var(--bg); border-color:var(--line);
+}
+.customPalette :is(#toolbar button.on,#toolbar #snapBtn.on,#tree .tree-i.sel,#commands [data-command].chosen,
+  #toolbar #views[popover] button.on,.toolMenu button.on) { background:var(--studio-active); color:white; }
+.customPalette :is(#toolbar #addTools,#tree .tree-i svg,#tree .tree-edit) { color:var(--sel); }
+.customPalette :is(#toolbar #saveAll:not(:disabled),#moveForm button.primary) { background:var(--sel); }
