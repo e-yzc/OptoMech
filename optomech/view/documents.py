@@ -118,7 +118,7 @@ class Traced:
 
             hits = beam_hits(self.scene, self.res, detector)
             with tempfile.TemporaryDirectory() as tmp:
-                path = render_beam(self.scene, hits, detector, Path(tmp) / "beam.png")
+                path = render_beam(self.scene, hits, detector, Path(tmp) / "beam.png", result=self.res)
                 self.beams[detector] = Path(path).read_bytes()
         return self.beams[detector]
 

@@ -5,7 +5,9 @@ its principal axes (ISO 11146-2), through its caustic, and the beam's diameter, 
 from __future__ import annotations
 
 import math
+from copy import deepcopy
 from dataclasses import dataclass
+from dataclasses import field as member
 
 import numpy as np
 
@@ -31,15 +33,21 @@ class Moments:
     u: np.ndarray | None = None  # (2, 2) <theta_i theta_j>, rad^2
 
 
-@np.errstate(divide="ignore", invalid="ignore", over="ignore")
-def moments(b: Beamlets, final: int = 128, grad: bool = True) -> Moments:
-    """The beam's second moments in the detector plane, from its field on a grid fitted to it; without grad only
-    the power and the moments of position. Raises FieldError where the field sums to nothing. These are moments of
-    the whole field (its angular ones from the field's gradient): for a beam cut by a hard edge on its way they grow
-    with the rays (the angular second moment of a hard cut is not finite); beam() measures by ISO 11146 instead.
+@dataclass
+class _MomentCache:
+    """One fitted window, the standard grid summaries and one caustic. Never keep field arrays."""
+    window: tuple[float, float, float, float]
+    turned: tuple[np.ndarray, np.ndarray] | None
+    summaries: dict[int, Moments] = member(default_factory=dict)
+    caustic: Caustic | None = None
 
-    The first window comes from the rays: their spread, widened by the diffraction their spread of directions
-    allows. Then the window is fitted to +-5 standard deviations of the intensity until it settles."""
+
+def _fit_window(b: Beamlets) -> _MomentCache:
+    """Fit the field before choosing a final resolution or requesting gradients. Start from the rays' spread,
+    widened by the diffraction their spread of directions allows. Then fit to ±5 standard deviations of intensity."""
+    b._check_cache()
+    if b._moments is not None:
+        return b._moments
     if not float(b.weight.sum()) > MIN_FIELD_POWER:
         raise FieldError("the beamlets at this detector carry no power: the light arrives, but there is no field "
                          "to measure")
@@ -51,27 +59,55 @@ def moments(b: Beamlets, final: int = 128, grad: bool = True) -> Moments:
     sigma = np.sqrt(geo**2 + np.minimum(1 / (2 * b.k * spread), reach / 2) ** 2)
     cx, cy, hx, hy = float(centre[0]), float(centre[1]), 6 * float(sigma[0]), 6 * float(sigma[1])
     for n in (40, 56, 72):
-        pts, area = _grid(cx, cy, hx, hy, n)
+        pts, _ = _grid(cx, cy, hx, hy, n)
         I = field_at(b, pts)
         P = _field_power(I)
         c = (I[:, None] * pts).sum(0) / P
         s = np.maximum(np.sqrt((I[:, None] * (pts - c) ** 2).sum(0) / P), 1e-9)
         cx, cy, hx, hy = float(c[0]), float(c[1]), 5 * float(s[0]), 5 * float(s[1])
     W = np.einsum("p,pi,pj->ij", I, pts - c, pts - c) / P
+    turned = None
     if abs(float(W[0, 1])) > ALIGNED * math.sqrt(abs(float(W[0, 0] * W[1, 1]))):
         # a beam turned from x and y (an astigmatic one, a line focus at an angle): the grid along its own axes,
         # which a grid along x and y does not resolve; fitted until its widths settle, from either side
         for _ in range(40):
-            pts, area = _turned_grid(c, W, 5.0, 56)
+            pts, _ = _turned_grid(c, W, 5.0, 56)
             I = field_at(b, pts)
             P = _field_power(I)
             c = (I[:, None] * pts).sum(0) / P
             old, W = W, np.einsum("p,pi,pj->ij", I, pts - c, pts - c) / P
             if np.allclose(np.linalg.eigvalsh(W), np.linalg.eigvalsh(old), rtol=2e-3, atol=0):
                 break
-        pts, area = _turned_grid(c, W, 5.0, final)
+        turned = (c, W)
+    b._moments = _MomentCache((cx, cy, hx, hy), turned)
+    return b._moments
+
+
+@np.errstate(divide="ignore", invalid="ignore", over="ignore")
+def moments(b: Beamlets, final: int = 128, grad: bool = True) -> Moments:
+    """The beam's second moments in the detector plane, from its field on a grid fitted to it; without grad only
+    the power and the moments of position. Raises FieldError where the field sums to nothing. These are moments of
+    the whole field (its angular ones from the field's gradient): for a beam cut by a hard edge on its way they grow
+    with the rays (the angular second moment of a hard cut is not finite); beam() measures by ISO 11146 instead."""
+    fit = _fit_window(b)
+    saved = fit.summaries.get(final) if isinstance(final, (int, np.integer)) else None
+    if saved is not None and (not grad or saved.m is not None):
+        result = deepcopy(saved)
+        if not grad:
+            result.xt = result.t2 = result.tilt = np.full(2, math.nan, dtype=_F)
+            result.m = result.u = None
+        return result
+    result = _measure_grid(b, fit, final, grad)
+    if final in (32, 64, 128):
+        fit.summaries[final] = deepcopy(result)
+    return result
+
+
+def _measure_grid(b: Beamlets, fit: _MomentCache, final: int, grad: bool) -> Moments:
+    if fit.turned is not None:
+        pts, area = _turned_grid(*fit.turned, 5.0, final)
     else:
-        pts, area = _grid(cx, cy, hx, hy, final)
+        pts, area = _grid(*fit.window, final)
     E, dE = field(b, pts, grad=grad)
     I = irradiance(E)
     P = _field_power(I)
@@ -80,7 +116,7 @@ def moments(b: Beamlets, final: int = 128, grad: bool = True) -> Moments:
     W = np.einsum("p,pi,pj->ij", I, d, d) / P
     if not grad:
         nan = np.full(2, math.nan, dtype=_F)
-        return Moments(c, (I[:, None] * d * d).sum(0) / P, nan, nan, nan, P * area, (cx, cy, hx, hy), W)
+        return Moments(c, (I[:, None] * d * d).sum(0) / P, nan, nan, nan, P * area, fit.window, W)
     if E.ndim == 1:
         flow = (E.conj()[:, None] * dE).imag  # k |E|^2 times the local direction
         dE2 = (np.abs(dE) ** 2).sum(0)
@@ -97,7 +133,23 @@ def moments(b: Beamlets, final: int = 128, grad: bool = True) -> Moments:
     xt = (d * flow).sum(0) / (b.k * P)
     M = np.einsum("pi,pj->ij", d, flow) / (b.k * P)
     U = dEdE / (b.k * b.k * P) - np.outer(tilt, tilt)
-    return Moments(c, (I[:, None] * d * d).sum(0) / P, xt, t2, tilt, P * area, (cx, cy, hx, hy), W, M, U)
+    return Moments(c, (I[:, None] * d * d).sum(0) / P, xt, t2, tilt, P * area, fit.window, W, M, U)
+
+
+@np.errstate(divide="ignore", invalid="ignore", over="ignore")
+def _stokes_field(b: Beamlets, n: int) -> tuple[np.ndarray, float]:
+    """Sample the detector-aligned grid once for both the power check and polarization.
+
+    A rotated beam still needs the separate validity check along its principal axes.
+    """
+    fit = _fit_window(b)
+    if fit.turned is not None:
+        moments(b, final=n, grad=False)
+    pts, _ = _grid(*fit.window, n)
+    E = field(b, pts)[0]
+    intensity = irradiance(E)
+    power = _field_power(intensity) if fit.turned is None else intensity.sum()
+    return E, float(power)
 
 
 # ISO 11146-1: the second moments are taken over a rectangle about the centroid, along the beam's principal axes,
@@ -238,6 +290,9 @@ def caustic(b: Beamlets) -> Caustic:
     these are they; where it has wide wings (a hard cut's diffraction), they are its moments over three widths,
     which are finite. Raises FieldError where the field sums to nothing. The axes and the planes come from the moments
     of the whole field (moments), which need not be close for a cut beam."""
+    fit = _fit_window(b)
+    if fit.caustic is not None:
+        return deepcopy(fit.caustic)
     mo = moments(b, final=64)
     assert mo.w is not None and mo.m is not None and mo.u is not None  # moments with grad
     W, X, U = mo.w, 0.5 * (mo.m + mo.m.T), mo.u
@@ -270,7 +325,9 @@ def caustic(b: Beamlets) -> Caustic:
         xs[i] = (plus[0][i] - minus[0][i]) / (4 * far[i])
         # the directions' moments either side, less what the waist's own width adds to them at that distance
         us[i] = 0.5 * (plus[2][i] + minus[2][i]) - a[i] / (far[i] * far[i])
-    return Caustic(angle, here, shift, a, xs, us, power)
+    result = Caustic(angle, here, shift, a, xs, us, power)
+    fit.caustic = deepcopy(result)
+    return result
 
 
 @np.errstate(divide="ignore", invalid="ignore", over="ignore")

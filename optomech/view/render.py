@@ -260,9 +260,9 @@ def beam_hits(scene: Scene, res: TraceResult, detector: str, source: str | None 
 
 def beam_report(hits: dict, res: TraceResult, detector: str, source: str | None) -> dict:
     """The report shared by the CLI and MCP beam commands."""
-    from ..analysis.report import _power, fiber_block, field_diagnostics, wave_report
+    from ..analysis.report import _power, fiber_block, field_diagnostics, fields, wave_report
 
-    wave = wave_report(hits)
+    wave = wave_report(hits, fields(res))
     ray_power = _power(hits["power"].sum())
     direction = "forward" if (hits["dir"][hits["power"] > 0, 2] > 0).any() else "backward"
     power = None if "skipped" in wave else wave.get("port_power", ray_power)
@@ -273,14 +273,15 @@ def beam_report(hits: dict, res: TraceResult, detector: str, source: str | None)
     return out
 
 
-def render_beam(scene: Scene, hits: dict, detector: str, path: str | Path, *, report: dict | None = None) -> Path:
+def render_beam(scene: Scene, hits: dict, detector: str, path: str | Path, *, report: dict | None = None,
+                result: TraceResult | None = None) -> Path:
     """The traced field at a detector: its intensity in the detector plane with the fibre mode if it has one,
     the beam along the detector axis through its waist (in air, without the optics around it), and its profiles."""
     from .. import wave
-    from ..analysis.measures import measured_beam
+    from ..analysis.measures import fields, measured_beam
     from ..analysis.report import fiber_report, field_limit
 
-    groups = wave.groups(hits)
+    groups = fields(result).groups(hits) if result is not None else wave.groups(hits)
     reason = field_limit(groups)
     if reason:
         raise SceneError(f"cannot draw the field at '{detector}': {reason}")

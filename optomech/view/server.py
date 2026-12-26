@@ -314,12 +314,13 @@ def _handler(library: Workspace | None, single: _SceneDoc | _SessionDoc | None,
                                 **{group: {item["name"]: item["diagnostics"] for item in checked[group]}
                                    for group in ("elements", "sources")}})
                 elif route == "/api/moments":
-                    from ..analysis.report import wave_report
+                    from ..analysis.report import fields, wave_report
 
-                    hits = doc.traced_at(step, version).res.detector_hits.get(arg("detector") or "")
+                    result = doc.traced_at(step, version).res
+                    hits = result.detector_hits.get(arg("detector") or "")
                     if hits is None or "beam_source" not in hits:
                         raise SceneError("No field at this detector.")
-                    self._json(_clean(wave_report(hits)))
+                    self._json(_clean(wave_report(hits, fields(result))))
                 elif route == "/api/optics":
                     self._json(catalog_items())
                 elif route == "/api/mount-parts":

@@ -129,7 +129,7 @@ def _cmd_beam(args) -> dict:
     hits = beam_hits(scene, result, args.detector, args.source)
     out = beam_report(hits, result, args.detector, args.source)
     if png:
-        out["png"] = str(render_beam(scene, hits, args.detector, png, report=out))
+        out["png"] = str(render_beam(scene, hits, args.detector, png, report=out, result=result))
     return out
 
 

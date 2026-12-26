@@ -6,10 +6,11 @@ baseline and --compare DIR on a candidate to check the same optical outputs.
 
 import argparse
 import json
+from dataclasses import replace
 from functools import partial
 from pathlib import Path
 from statistics import median
-from time import perf_counter
+from time import perf_counter, process_time
 
 import numpy as np
 
@@ -19,14 +20,16 @@ from optomech.view import payload, server
 from optomech.view.documents import _SceneDoc
 from optomech.view.throughput import throughput
 
+clock = perf_counter
+
 
 def timed(fn, repeats):
     fn(0)
     times = []
     for i in range(1, repeats + 1):
-        start = perf_counter()
+        start = clock()
         result = fn(i)
-        times.append(1000 * (perf_counter() - start))
+        times.append(1000 * (clock() - start))
     return round(median(times), 3), result
 
 
@@ -49,6 +52,32 @@ def snapshot(path, arrays, compare):
                 np.testing.assert_array_equal(actual, expected, err_msg=key)
 
 
+def field_checks(saved, detector, repeats, timings, arrays):
+    from optomech import wave
+    from optomech.view.profiles import profile
+    from optomech.view.render import beam_hits
+    from optomech.wave.field import _grid, field
+
+    scene = saved.scene
+    source = scene.sources[0].name
+
+    def fresh(_):
+        # Share the read-only hit arrays, but start without any fitted fields.
+        return profile(scene, replace(saved.res), detector, source, 'both', 'field')
+
+    timings['fresh_profile'], result = timed(fresh, repeats)
+    for key in ('image', 'center_mm', 'size_mm', 'power'):
+        arrays['profile.' + key] = np.asarray(result[key])
+    beam = wave.groups(beam_hits(scene, saved.res, detector, source))[0]
+    mo = wave.moments(beam)
+    for key, value in vars(mo).items():
+        if value is not None:
+            arrays['moments.' + key] = np.asarray(value)
+    points, _ = _grid(*mo.window, 128)
+    timings['field_gradient'], (e, de) = timed(lambda _: field(beam, points, grad=True), repeats)
+    arrays['field'], arrays['gradient'] = e, de
+
+
 def benchmark(name, args):
     path = Path('examples', name + '.yaml')
     doc = _SceneDoc(path, None, 'cpu')
@@ -63,6 +92,9 @@ def benchmark(name, args):
         timings['field_throughput'], result = timed(measure, args.repeats)
         for row in result['rows']:
             arrays[row['name']] = np.array([row['power'], row['throughput'], row['loss_db']])
+        if args.fields:
+            detector = 'fiber_out' if name == 'fiber_to_fiber' else 'cam'
+            field_checks(saved, detector, args.repeats, timings, arrays)
     else:
         element = saved.scene.elements[0]
         modern = hasattr(doc, 'opening_drawing')
@@ -146,7 +178,12 @@ if __name__ == '__main__':
     mode.add_argument('--compare', type=Path)
     parser.add_argument('--repeats', type=int, default=5)
     parser.add_argument('--extended', action='store_true', help='Check schematic layers, ghost hits and trace notes')
+    parser.add_argument('--fields', action='store_true', help='Check fresh profiles, moments and complex gradients')
+    parser.add_argument('--cpu-time', action='store_true', help='Measure process CPU time across all threads')
     options = parser.parse_args()
+    if options.cpu_time:
+        clock = process_time
+        print('Measuring process CPU time (ms)')
     if options.write_reference:
         options.write_reference.mkdir(parents=True, exist_ok=True)
     for case in ('beam_expander', 'example_confocal', 'fiber_to_fiber', 'michelson'):

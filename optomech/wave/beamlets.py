@@ -8,11 +8,15 @@ import hashlib
 import math
 from dataclasses import dataclass
 from dataclasses import field as _member
+from typing import TYPE_CHECKING
 
 import numpy as np
 
 from .launch import MIN_FIELD_POWER, FieldError
 from .matrices import _eye, _free_space, _transfer
+
+if TYPE_CHECKING:
+    from .moments import _MomentCache
 
 
 @dataclass
@@ -53,12 +57,14 @@ class Beamlets:
     _products: tuple[list[int], np.ndarray] | None = _member(default=None, init=False, repr=False, compare=False)
 
     _cache_key: bytes | None = _member(default=None, init=False, repr=False, compare=False)
+    _moments: _MomentCache | None = _member(default=None, init=False, repr=False, compare=False)
 
     def _check_cache(self) -> None:
-        """Validate both overlap caches even after in-place changes to arrays or views. The digest
+        """Validate overlap and moment caches even after in-place changes to arrays or views. The digest
         costs one linear read and avoids retaining a second copy of the beamlets."""
         key = hashlib.blake2b(digest_size=16)
         key.update(np.float64(self.k).tobytes())
+        key.update(np.float64(self.axis_sign).tobytes())
         for a in (self.q, self.p, self.opl, self.Q, self.c, self.weight, self.path, self.ray, self.piece,
                   self.pol, self.copy, self.share, self.kept):
             if a is None:
@@ -71,6 +77,7 @@ class Beamlets:
             self._cache_key = digest
             self._power = None
             self._products = None
+            self._moments = None
 
     @np.errstate(divide="ignore", invalid="ignore", over="ignore")
     def propagate(self, dz: float) -> Beamlets:

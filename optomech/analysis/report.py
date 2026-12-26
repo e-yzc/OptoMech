@@ -15,6 +15,7 @@ from ..mechanics import cad
 from ..scene import CAD_MODULES, Scene
 from ..scene import POLARIZATION_MEASURES as POLARIZATION_MEASURES
 from ..wave.coupling import guided_power
+from ..wave.moments import _stokes_field
 
 # The beam measures and their sampling errors live in measures.py and uncertainty.py; every name is re-exported here.
 from .measures import (
@@ -119,13 +120,10 @@ def field_stokes(gs: list[wave.Beamlets], n: int = 64) -> np.ndarray | None:
                 total[1:] += port * (np.array([2 * intensity(x), intensity(x + y), intensity(x + 1j * y)]) / s0 - 1)
             continue
         try:
-            cx, cy, hx, hy = wave.moments(b, final=n, grad=False).window
+            E, power = _stokes_field(b, n)
         except wave.FieldError:
             return None
-        xs = np.linspace(-1, 1, n)
-        X, Y = np.meshgrid(cx + hx * xs, cy + hy * xs, indexing="xy")
-        E = wave.field(b, np.stack([X.ravel(), Y.ravel()], -1))[0]  # (m, 2 per copy)
-        scale = port / max(float(wave.irradiance(E).sum()), 1e-300)
+        scale = port / max(power, 1e-300)
         for t in range(E.shape[1] // 2):
             ex, ey = E[:, 2 * t], E[:, 2 * t + 1]
             ax, ay, cross = np.abs(ex) ** 2, np.abs(ey) ** 2, ex * np.conj(ey)
@@ -201,6 +199,8 @@ def detector_report(hits: dict[str, np.ndarray], fields: Fields | None = None, *
     traced = "beam_source" in hits and bool((hits["beam_source"] != -1).any())
     wave_block = None
     if traced:
+        if fields is None and "jones" in hits:
+            fields = Fields()  # share the fitted beam window with the field Stokes measurement
         wave_block = out["wave"] = wave_report(hits, fields, interactive=interactive)
         if "port_power" in wave_block:
             out["power_basis"] = "ray_counted"

@@ -6,15 +6,16 @@ import numpy as np
 
 from .. import wave
 from ..analysis.irradiance import irradiance
-from ..analysis.report import _power, field_limit
+from ..analysis.report import _power, field_limit, fields
 from ..engine.trace import TraceResult, trace
 from ..scene import Scene, SceneError
 from .render import beam_hits, beam_report
 
 
-def field_power_report(hits: dict, *, visibility: bool = False) -> dict:
+def field_power_report(hits: dict, *, visibility: bool = False, groups: list[wave.Beamlets] | None = None) -> dict:
     """Measure power as in beam_report without fitting a beam or computing diagnostics."""
-    groups = wave.groups(hits)
+    if groups is None:
+        groups = wave.groups(hits)
     direction = "forward" if (hits["dir"][hits["power"] > 0, 2] > 0).any() else "backward"
     ray_power = _power(hits["power"].sum())
     lit = [b for b in groups if b.power > 1e-300]
@@ -69,14 +70,16 @@ def profile(scene: Scene, result: TraceResult, detector: str, source: str | None
         result = trace(selected, wave=True)
     hits = beam_hits(selected, result, detector, source)
     moving = samples < 181
-    report = field_power_report(hits, visibility=True) if moving else beam_report(hits, result, detector, source)
+    groups = fields(result).groups(hits)
+    report = (field_power_report(hits, visibility=True, groups=groups) if moving
+              else beam_report(hits, result, detector, source))
     out = {"model": model, **report}
     info = report["wave"]
     if "skipped" in info:
         return {**out, "message": info["skipped"]}
     if info.get("port_power", 1) <= report.get("ray_power", 0) * 1e-12:
         return {**out, "message": "Dark port. The field is too weak to normalize a profile reliably."}
-    beam = wave.groups(hits)[0]
+    beam = groups[0]
     try:
         mo = wave.moments(beam, final=32 if moving else 128, grad=False)
         half = float(3.2 * np.sqrt(mo.x2).max())

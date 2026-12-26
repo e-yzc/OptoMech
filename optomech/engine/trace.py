@@ -768,7 +768,8 @@ def _trace_batch(scenes: list[Scene], max_bounces: int, max_rays: int, escape_le
             buf = clip_buf[:b - a]
             with K.PARALLEL:
                 K.nearest(pos[a:b], direc[a:b], geo[a:b], n_surf, nb_, eps, CULL, SF, SI, SA, SP, BF, XF, XI, XO,
-                          n_nodes, scratch, best_t[a:b], best_k[a:b], buf, hit_scratch, coincident)
+                          n_nodes, scratch, best_t[a:b], best_k[a:b], buf, hit_scratch, coincident,
+                          clip[1][a:b] if clip is not None else np.empty(0, dtype=np.int64))
             if monitors and coincident[:b - a].max() >= 0:
                 row = int(np.argmax(coincident[:b - a] >= 0))
                 g = int(geo[a + row])
@@ -1135,6 +1136,8 @@ def _trace_batch(scenes: list[Scene], max_bounces: int, max_rays: int, escape_le
                            + ((efield[r], pcopy[r]) if polarized else ()))
 
     fast = COMPILED_BOOKKEEPING
+    compact = fast and ghosting and not record_paths and not record_power and record_segments is True
+    ghost_segs: list[tuple] = []
     no_field, no_copy = np.zeros((0, 6)), np.zeros(0, dtype=np.int8)  # placeholders where nothing is polarized
     no_hit = np.zeros(0, dtype=np.bool_)  # the hit mask, where the compiled bookkeeping does not need it
     no_clip = np.zeros(0, dtype=np.int32)  # each row's first clipped surface, where no ray was clipped
@@ -1326,14 +1329,20 @@ def _trace_batch(scenes: list[Scene], max_bounces: int, max_rays: int, escape_le
         if counting:
             next_refl, next_carried, turns = _turns(n_refl, carried, direc, new_dir, status, best_k, geo, tir, SI, SF)
         if fast:  # the segments of the bounce in one compiled pass: stopped, escaped, then met (record's order)
-            if record_segments is True and every_recorded and bool(best_k.min() >= 0) and bool(best_k.max() < S):
+            if (record_segments is True and every_recorded and (not compact or prim is None)
+                    and bool(best_k.min() >= 0) and bool(best_k.max() < S)):
                 # every ray met a surface and every one is kept: the arrays as they are, no copy (a dense trace)
                 record(None, True, pos, new_pos, best_k, bounce, status, rejected=wrong)
             elif record_segments:
                 cols = K.segments(ent, ray_id, wl, gorder, pos, direc, best_t, best_k, new_pos, status, opl, n_med,
                                   power, first_clip, clipping, S, efield.view(np.float64) if polarized else no_field,
                                   polarized, recorded, record_segments == "chief", chief_keys, float(escape_length),
-                                  bounce, record_segments == "report")
+                                  bounce, record_segments == "report", compact)
+                if compact and cols[0].size > cols[9].size:
+                    # The direct rays have full history. Ghosts need only the drawing columns.
+                    direct = cols[9].size
+                    ghost_segs.append(tuple(c[direct:] for c in cols[:9]))
+                    cols = tuple(c[:direct] for c in cols[:9]) + cols[9:]
                 if record_segments == "report" and cols[0].size:
                     want = reported(cols[0], cols[3], cols[4], cols[8])
                     cols = tuple(c[want] for c in cols[:14]) + ((cols[14][want] if polarized else cols[14]),)
@@ -1559,21 +1568,26 @@ def _trace_batch(scenes: list[Scene], max_bounces: int, max_rays: int, escape_le
     seg_by: list[list[np.ndarray] | None] = [None] * E
     ghost_seg_by: list[list[np.ndarray] | None] = [None] * E
     link_names = ("id", "parent", "path", "wrong_medium")
-    if segs:
+    if segs or ghost_segs:
         # A column at a time, each bounce's pieces let go once joined (and the ghosts' split off a column at a time):
         # the segments are held about once, not two or three times over.
         by_col: list = [list(col) for col in zip(*segs, strict=True)]
         segs.clear()
-        seg_cols = []
-        for ci in range(len(by_col)):
-            col, by_col[ci] = by_col[ci], None
-            seg_cols.append(col[0] if len(col) == 1 else np.concatenate(col))
-            del col
+        ghost_by_col: list = [list(col) for col in zip(*ghost_segs, strict=True)]
+        ghost_segs.clear()
+        seg_cols: list[np.ndarray] = []
+        gcols: list[np.ndarray] = []
+        for ci in range(max(len(by_col), len(ghost_by_col))):
+            # Join both views of each shared column together to release its backing storage.
+            for chunks, dest in ((by_col, seg_cols), (ghost_by_col, gcols)):
+                if ci < len(chunks):
+                    col, chunks[ci] = chunks[ci], None
+                    dest.append(col[0] if len(col) == 1 else np.concatenate(col))
+                    del col
         if record_paths:
             seg_cols.extend(columns(link_columns))
             link_columns.clear()
-        ghostly = seg_cols[8] > 0
-        if ghostly.any():  # ghost rays' segments are kept apart, in the same order
+        if not compact and (ghostly := seg_cols[8] > 0).any():
             # Gather only published ghost columns. A full drawing can carry a million
             # ghosts but never uses their OPL, field or clipping history.
             selected = list(range(9))
@@ -1591,17 +1605,19 @@ def _trace_batch(scenes: list[Scene], max_bounces: int, max_rays: int, escape_le
                 seg_cols[ci] = column.take(primary, axis=0)
             gcols = [gathered[ci] for ci in selected]
             del ghosts, primary, gathered, column
+        if gcols:
             order, ordered = grouped(gcols[0])
             bounds = np.searchsorted(ordered, np.arange(E + 1))
             for e in range(E):
                 sel = pick(order, bounds[e], bounds[e + 1])
                 if bounds[e + 1] > bounds[e]:
                     ghost_seg_by[e] = [c[sel] for c in gcols[1:]]
-        order, ordered = grouped(seg_cols[0])
-        bounds = np.searchsorted(ordered, np.arange(E + 1))
-        for e in range(E):
-            sel = pick(order, bounds[e], bounds[e + 1])
-            seg_by[e] = [c[sel] for c in seg_cols[1:8] + seg_cols[9:]]
+        if seg_cols:
+            order, ordered = grouped(seg_cols[0])
+            bounds = np.searchsorted(ordered, np.arange(E + 1))
+            for e in range(E):
+                sel = pick(order, bounds[e], bounds[e + 1])
+                seg_by[e] = [c[sel] for c in seg_cols[1:8] + seg_cols[9:]]
 
     def hits_of(chunks: list[tuple], extra: tuple[str, ...] = ()) -> list[dict]:
         """Detector hits gathered per bounce, by entry and detector, in their order; `extra` names the columns past

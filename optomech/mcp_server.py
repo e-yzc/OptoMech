@@ -400,7 +400,7 @@ def beam_profile(detector: str, scene_yaml: str | None = None, scene_path: str |
             target.parent.mkdir(parents=True, exist_ok=True)
         except OSError as exc:
             raise SceneError(f"cannot create the PNG directory for '{target}': {exc}") from None
-        out["png"] = str(render_beam(scene, hits, detector, target, report=out).resolve())
+        out["png"] = str(render_beam(scene, hits, detector, target, report=out, result=result).resolve())
     return out
 
 

@@ -912,7 +912,7 @@ def _slab(lo, hi, p, d, inv, tn, tf):
 
 @nb.njit(cache=True, inline="always")
 def _nearest_indexed(px, py, pz, dx, dy, dz, n_surfaces, n_bodies, eps, sf, si, sa, sp, bf, xf, xi, xo, n_nodes,
-                     clip, hits=None):
+                     clip, hits=None, hint=-1, clipping=True):
     """_nearest_ray (with culling) through the scene's spatial index: the same (distance, index) and clip, bit for bit.
 
     A node is skipped only where the ray's segment up to the nearest hit so far misses its box. Every box holds the
@@ -922,9 +922,14 @@ def _nearest_indexed(px, py, pz, dx, dy, dz, n_surfaces, n_bodies, eps, sf, si, 
     plain loop, and _try keeps the nearer of two hits, the lower index on a tie, so the order objects come in does
     not change the result."""
     S = sf.shape[0]
-    for k in range(S):
-        clip[k] = _INF
+    if clipping:
+        for k in range(S):
+            clip[k] = _INF
     bt, bk = _INF, -1
+    # Adjacent launches often meet the same optic. Test that object first to
+    # bound the tree walk, always using this ray's own intersection and aperture.
+    if hint >= 0:
+        bt, bk = _try(hint, bt, bk, px, py, pz, dx, dy, dz, eps, True, sf, si, sa, sp, bf, clip, hits)
     ix = F(1) / dx if dx != F(0) else F(0)
     iy = F(1) / dy if dy != F(0) else F(0)
     iz = F(1) / dz if dz != F(0) else F(0)
@@ -939,10 +944,11 @@ def _nearest_indexed(px, py, pz, dx, dy, dz, n_surfaces, n_bodies, eps, sf, si, 
         first = xi[i, X_FIRST]
         for m in range(first, first + xi[i, X_COUNT]):
             o = xo[m]
-            if o < n_surfaces:
-                bt, bk = _try(o, bt, bk, px, py, pz, dx, dy, dz, eps, True, sf, si, sa, sp, bf, clip, hits)
-            elif o - n_surfaces < n_bodies:
-                bt, bk = _try(S + o - n_surfaces, bt, bk, px, py, pz, dx, dy, dz, eps, True, sf, si, sa, sp, bf, clip, hits)
+            if o >= n_surfaces + n_bodies:
+                continue
+            obj = o if o < n_surfaces else S + o - n_surfaces
+            if obj != hint:
+                bt, bk = _try(obj, bt, bk, px, py, pz, dx, dy, dz, eps, True, sf, si, sa, sp, bf, clip, hits)
         i += 1
     return bt, bk
 
@@ -1905,38 +1911,47 @@ PARALLEL = threading.RLock()
 
 @nb.njit(parallel=True, cache=True)
 def nearest(pos, dirs, geo, n_surfaces, n_bodies, eps, cull, SF, SI, SA, SP, BF, XF, XI, XO, n_nodes, scratch,
-            best_t, best_k, clipped, hit_scratch, coincident):
+            best_t, best_k, clipped, hit_scratch, coincident, gorder):
     """The nearest object each ray meets in its own scene (geo): best_t (inf for none), best_k (-1 for none, a
     surface index, or S + the body index, S being the padded surface count) and, per surface, whether the ray
     passes just outside its aperture before that hit. A scene with a spatial index (n_nodes > 0, pack_index) is
     searched through it when culling is on, else every object is tested in turn: the same result either way."""
     n, S = pos.shape[0], SF.shape[1]
-    for i in nb.prange(n):
-        g = geo[i]
-        clip = scratch[nb.get_thread_id()]
-        hits = hit_scratch[nb.get_thread_id()]
-        for k in range(hits.size):
-            hits[k] = _INF
-        if cull and n_nodes[g] > 0:
-            bt, bk = _nearest_indexed(pos[i, 0], pos[i, 1], pos[i, 2], dirs[i, 0], dirs[i, 1], dirs[i, 2],
-                                      n_surfaces[g], n_bodies[g], eps, SF[g], SI[g], SA[g], SP[g], BF[g], XF[g],
-                                      XI[g], XO[g], n_nodes[g], clip, hits)
-        else:
-            bt, bk = _nearest_ray(pos[i, 0], pos[i, 1], pos[i, 2], dirs[i, 0], dirs[i, 1], dirs[i, 2], n_surfaces[g],
-                                  n_bodies[g], eps, cull, SF[g], SI[g], SA[g], SP[g], BF[g], clip, hits)
-        # A monitor consumes a bounce. Another hit within the self-intersection tolerance would be skipped
-        # on the next bounce. Only a tie at the final nearest hit matters, regardless of traversal order.
-        if hits.size:
-            coincident[i] = -1
-            if bk >= 0:
-                monitor = bk < S and SI[g, bk, I_KIND] == _MONITOR
-                for k in range(hits.size):
-                    if k != bk and hits[k] <= bt + eps and (monitor or (k < S and SI[g, k, I_KIND] == _MONITOR)):
-                        coincident[i] = k
-                        break
-        for k in range(S):
-            clipped[i, k] = clip[k] < bt
-        best_t[i], best_k[i] = bt, bk
+    # Fixed runs preserve reproducibility across worker counts. Each run starts
+    # with an ordinary search. Small batches retain one work item per ray.
+    width = 32 if n >= 1024 else 1
+    for run in nb.prange((n + width - 1) // width):
+        hint, previous = -1, -1
+        start = np.int64(run) * width
+        for i in range(start, min(start + width, n)):
+            g = geo[i]
+            clipping = gorder.size > 0 and gorder[i] == 0
+            clip = scratch[nb.get_thread_id()]
+            hits = hit_scratch[nb.get_thread_id()]
+            for k in range(hits.size):
+                hits[k] = _INF
+            if cull and n_nodes[g] > 0:
+                bt, bk = _nearest_indexed(pos[i, 0], pos[i, 1], pos[i, 2], dirs[i, 0], dirs[i, 1], dirs[i, 2],
+                                          n_surfaces[g], n_bodies[g], eps, SF[g], SI[g], SA[g], SP[g], BF[g], XF[g],
+                                          XI[g], XO[g], n_nodes[g], clip, hits, hint if previous == g else -1, clipping)
+                hint, previous = bk, g
+            else:
+                bt, bk = _nearest_ray(pos[i, 0], pos[i, 1], pos[i, 2], dirs[i, 0], dirs[i, 1], dirs[i, 2], n_surfaces[g],
+                                      n_bodies[g], eps, cull, SF[g], SI[g], SA[g], SP[g], BF[g], clip, hits)
+            # A monitor consumes a bounce. Another hit within the self-intersection tolerance would be skipped
+            # on the next bounce. Only a tie at the final nearest hit matters, regardless of traversal order.
+            if hits.size:
+                coincident[i] = -1
+                if bk >= 0:
+                    monitor = bk < S and SI[g, bk, I_KIND] == _MONITOR
+                    for k in range(hits.size):
+                        if k != bk and hits[k] <= bt + eps and (monitor or (k < S and SI[g, k, I_KIND] == _MONITOR)):
+                            coincident[i] = k
+                            break
+            if clipping:
+                for k in range(S):
+                    clipped[i, k] = clip[k] < bt
+            best_t[i], best_k[i] = bt, bk
 
 
 @nb.njit(parallel=True, cache=True)
@@ -2218,16 +2233,17 @@ def tally(ent, best_k, power, status, gorder, ghosts, ent_role, wrong, tir,
 
 @nb.njit(cache=True)
 def segments(ent, ray_id, wl, gorder, pos, dirs, best_t, best_k, new_pos, status, opl, n_med, power, first_clip, clipping,
-             S, efield, pol, recorded, chief, chief_keys, escape_length, bounce, report):
+             S, efield, pol, recorded, chief, chief_keys, escape_length, bounce, report, compact):
     """The segments of a bounce, as trace's record gives them: of the rays stopped by a body, then those that
     escaped, then those that met a surface, each in row order, of the entries `recorded` (with `chief`, only rays whose
     entry * 2^32 + ray id is in the sorted chief_keys). Columns: entry, start, end, ray id, surface (-2 a body, -1
     none), wavelength, bounce, body (-1 none), ghost order, status at the end, optical path, index and power at the
     start, the first surface passed just outside of (first_clip per row, read where `clipping`; -1 none) and, with
-    `pol`, the field (efield as (n, 6) floats). S: the padded surface count."""
+    `pol`, the field (efield as (n, 6) floats). S: the padded surface count. With compact, ghosts follow
+    the direct rays in the first nine columns only, in the same three groups and row order."""
     n = ent.shape[0]
     group = np.empty(n, dtype=np.int8)
-    counts = np.zeros(3, dtype=np.int64)
+    counts = np.zeros(6, dtype=np.int64)
     for i in range(n):
         group[i] = -1
         if not recorded[ent[i]] or (report and gorder[i] != 0):
@@ -2239,10 +2255,13 @@ def segments(ent, ray_id, wl, gorder, pos, dirs, best_t, best_k, new_pos, status
                 continue
         k = best_k[i]
         g = 0 if k >= S else (1 if k < 0 else 2)
+        if compact and gorder[i] != 0:
+            g += 3
         group[i] = g
         counts[g] += 1
-    m = counts[0] + counts[1] + counts[2]
-    start = np.array([0, counts[0], counts[0] + counts[1]])
+    direct = counts[0] + counts[1] + counts[2]
+    m = direct + counts[3] + counts[4] + counts[5]
+    start = np.array([0, counts[0], counts[0] + counts[1], direct, direct + counts[3], direct + counts[3] + counts[4]])
     rows = np.empty(m, dtype=np.int64)
     for i in range(n):
         g = group[i]
@@ -2253,28 +2272,30 @@ def segments(ent, ray_id, wl, gorder, pos, dirs, best_t, best_k, new_pos, status
                                       np.empty(m, dtype=np.int64), np.empty(m, dtype=np.int64))
     s_body, s_order = np.empty(m, dtype=np.int64), np.empty(m, dtype=np.int64)
     s_start, s_end = np.empty((m, 3)), np.empty((m, 3))
-    s_wl, s_opl, s_n, s_power = np.empty(m), np.empty(m), np.empty(m), np.empty(m)
-    s_code, s_clip = np.empty(m, dtype=np.int8), np.empty(m, dtype=np.int32)
-    s_field = np.empty((m if pol else 0, 6))
+    s_wl, s_opl, s_n, s_power = np.empty(m), np.empty(direct), np.empty(direct), np.empty(direct)
+    s_code, s_clip = np.empty(direct, dtype=np.int8), np.empty(direct, dtype=np.int32)
+    s_field = np.empty((direct if pol else 0, 6))
     for r in range(m):
         i = rows[r]
         k = best_k[i]
         s_ent[r], s_ray[r], s_wl[r], s_bounce[r], s_order[r] = ent[i], ray_id[i], wl[i], bounce, gorder[i]
-        s_opl[r], s_n[r], s_power[r] = opl[i], n_med[i], power[i]
         for c in range(3):
             s_start[r, c] = pos[i, c]
         if k >= S:
             for c in range(3):
                 s_end[r, c] = pos[i, c] + best_t[i] * dirs[i, c]
-            s_surf[r], s_body[r], s_code[r] = -2, k - S, BLOCKED
+            s_surf[r], s_body[r], code = -2, k - S, BLOCKED
         elif k < 0:
             for c in range(3):
                 s_end[r, c] = pos[i, c] + dirs[i, c] * escape_length
-            s_surf[r], s_body[r], s_code[r] = -1, -1, ESCAPED
+            s_surf[r], s_body[r], code = -1, -1, ESCAPED
         else:
             for c in range(3):
                 s_end[r, c] = new_pos[i, c]
-            s_surf[r], s_body[r], s_code[r] = k, -1, status[i]
+            s_surf[r], s_body[r], code = k, -1, status[i]
+        if r >= direct:
+            continue
+        s_opl[r], s_n[r], s_power[r], s_code[r] = opl[i], n_med[i], power[i], code
         s_clip[r] = first_clip[i] if clipping else -1
         if pol:
             for c in range(6):
