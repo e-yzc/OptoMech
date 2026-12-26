@@ -19,6 +19,11 @@ from . import notes
 from .assets import STATIC
 from .documents import _SceneDoc
 
+# Capture the bundled Python build once. An in-place app update can replace
+# the HTML and stamp on disk while the old server is still running.
+BUILD_ID = ((Path(__file__).parents[2] / "kernel-build-id").read_text(encoding="ascii").strip()
+            if getattr(sys, "frozen", False) else "source")
+
 EXAMPLES = {
     "clipped_beam": ("Beam clipping", "Find the mount and post blocking the beam."),
     "beam_expander": ("Beam expander", "Follow a folded beam to two cameras."),
@@ -76,13 +81,17 @@ def default_workspace() -> Path:
 
 
 def _warm_kernels() -> None:
-    """Load native specializations while idle, without touching the user's designs."""
+    """Load native specializations during startup without reading the user's designs."""
     try:
         from ..engine.trace import ghost_orders, trace
 
         example = STATIC / "examples" / "michelson.yaml"
         scene = scene_from_dict(load_yaml(example.read_text(encoding="utf-8")))
         trace(scene, device="cpu", ghost_order=ghost_orders(scene))
+        # The first saved report checks solid collisions. Load OpenCascade
+        # while the user browses, after warming the first drawing's tracer.
+        if getattr(sys, "frozen", False):
+            import build123d  # noqa: F401
     except Exception as exc:
         print(f"Skipping background trace warmup: {exc}", file=sys.stderr)
 
@@ -93,9 +102,10 @@ class Workspace:
         self.root.mkdir(parents=True, exist_ok=True)
         self.rays, self.device, self.allow_large = rays, device, allow_large
         self.lock = threading.Lock()
-        self._warmup: threading.Timer | None = None
         self.docs: dict[Path, _SceneDoc] = {}
         self.recent: dict[Path, None] = {}
+        if getattr(sys, "frozen", False):
+            threading.Thread(target=_warm_kernels, name="OptoMech warmup", daemon=True).start()
 
     def set_home(self, folder: str) -> None:
         """Switch the library without moving files. Remember the folder for future launches."""
@@ -129,12 +139,6 @@ class Workspace:
         return path
 
     def listing(self) -> dict:
-        if getattr(sys, "frozen", False):
-            with self.lock:
-                if not self.docs and self._warmup is None:
-                    self._warmup = threading.Timer(1.5, _warm_kernels)
-                    self._warmup.daemon = True
-                    self._warmup.start()
         files = []
         for file in self.root.iterdir():
             try:
@@ -152,8 +156,6 @@ class Workspace:
 
     def document(self, filename: str) -> _SceneDoc:
         with self.lock:
-            if self._warmup is not None:
-                self._warmup.cancel()
             path = self._path(filename)
             if path not in self.docs:
                 if not path.is_file():

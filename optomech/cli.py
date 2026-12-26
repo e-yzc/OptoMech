@@ -157,26 +157,32 @@ def _cmd_optimize(args) -> dict:
     return result
 
 
-def _reopen_workspace(args, folder: Path) -> bool:
-    """A second launch can use the running workspace with the same trace options."""
+def _workspace_port(args, folder: Path) -> int | None:
+    """Return the port to bind, or None if we reopened a compatible workspace."""
     import urllib.request
     import webbrowser
 
+    from .view.workspace import BUILD_ID
+
     if not args.port or args.no_browser:
-        return False
+        return args.port
     address = f"http://localhost:{args.port}"
     client = urllib.request.build_opener(urllib.request.ProxyHandler({}))
     try:
         with client.open(address + "/api/workspace", timeout=1) as response:
             config = json.loads(response.read(8192))
     except (OSError, ValueError):
-        return False
+        return args.port
+    # Leave old sessions and their unsaved edits intact during app upgrades.
+    if (getattr(sys, "frozen", False) and args.port == 8765 and isinstance(config, dict)
+            and "optomech" in config and config.get("build") != BUILD_ID):
+        return 0
     if config != {"optomech": str(folder.expanduser().resolve()), "device": args.device,
-                  "rays": args.rays, "allow_large": args.allow_large}:
-        return False
+                  "rays": args.rays, "allow_large": args.allow_large, "build": BUILD_ID}:
+        return args.port
     print(f"OptoMech workspace: {address}", file=sys.stderr)
     webbrowser.open(address)
-    return True
+    return None
 
 
 def _cmd_view(args) -> None:
@@ -186,6 +192,7 @@ def _cmd_view(args) -> None:
     if args.workspace and (args.scene or args.session):
         raise SceneError("Choose a workspace folder, a scene file or a recording.")
     folder = None
+    port = args.port
     if args.session:
         from .view.recording import RecordingError, Session
 
@@ -199,12 +206,13 @@ def _cmd_view(args) -> None:
         from .view.workspace import default_workspace
 
         folder = args.workspace or default_workspace()
-        if _reopen_workspace(args, folder):
+        port = _workspace_port(args, folder)
+        if port is None:
             return
     else:
         _load_scene(args.scene, args.rays, args.allow_large)  # fail early with a clear message if the file is broken
     try:
-        serve(args.scene, port=args.port, rays=args.rays, device=args.device, session=args.session,
+        serve(args.scene, port=port, rays=args.rays, device=args.device, session=args.session,
               allow_large=args.allow_large, workspace=folder, open_browser=folder is not None and not args.no_browser,
               watch=args.standalone and source_checkout())
     except OSError as exc:

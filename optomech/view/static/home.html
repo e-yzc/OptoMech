@@ -484,6 +484,12 @@ async function refresh() {
     const result = await (await fetch('/api/designs')).json();
     if (id !== generation) return;
     if (result.error) throw Error(result.error);
+    if (!Array.isArray(result.examples)) {
+      $('setHome').disabled = true;
+      $('browse').disabled = true;
+      throw Error('An older OptoMech server is running. Save your work, quit OptoMech and reopen the app.');
+    }
+    $('setHome').disabled = $('browse').disabled = false;
     $('folder').textContent = $('folder').title = result.folder;
     recoveryKey('');
     designs = result.designs;

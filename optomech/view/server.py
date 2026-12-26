@@ -77,7 +77,7 @@ from .payload import (  # noqa: F401
     record_summary,
 )
 from .recording import RecordingError
-from .workspace import Workspace
+from .workspace import BUILD_ID, Workspace
 
 _PAGE = Path(__file__).parent / "static" / "index.html"
 RAY_FORMAT = "application/vnd.optomech.rays-v1"
@@ -272,7 +272,8 @@ def _handler(library: Workspace | None, single: _SceneDoc | _SessionDoc | None,
                         self._send(home, "text/html; charset=utf-8")
                         return
                     if url.path == "/api/workspace":
-                        self._json({"optomech": str(library.root), "device": device, "rays": rays, "allow_large": allow_large})
+                        self._json({"optomech": str(library.root), "device": device, "rays": rays,
+                                    "allow_large": allow_large, "build": BUILD_ID})
                         return
                     if url.path == "/api/designs":
                         self._json(library.listing())
@@ -295,10 +296,23 @@ def _handler(library: Workspace | None, single: _SceneDoc | _SessionDoc | None,
                         if sketch is not None:
                             self._json(sketch)
                             return
-                    data = doc.current(step, have=arg("have"))
+                    if isinstance(doc, _SceneDoc) and arg("defer_collisions") == "1" and sys.platform != "emscripten":
+                        data = doc.current(step, have=arg("have"), defer_collisions=True)
+                    else:
+                        data = doc.current(step, have=arg("have"))
                     if arg("have") == data["version"]:
                         data = {"version": data["version"], "unchanged": True}
                     self._json(data)
+                elif route == "/api/collisions" and isinstance(doc, _SceneDoc):
+                    if not version:
+                        raise SceneError("Request collisions for a specific scene version.")
+                    checked = doc.checked_payload(version)
+                    report = checked["report"]
+                    self._json({"version": version, "collisions": report["collisions"],
+                                "collision_bodies": report["mechanics"]["collision_bodies"],
+                                "diagnostics": report["diagnostics"], "diagnostic_targets": checked["diagnostic_targets"],
+                                **{group: {item["name"]: item["diagnostics"] for item in checked[group]}
+                                   for group in ("elements", "sources")}})
                 elif route == "/api/moments":
                     from ..analysis.report import wave_report
 
@@ -345,7 +359,7 @@ def _handler(library: Workspace | None, single: _SceneDoc | _SessionDoc | None,
             except StaleVersion as e:  # the page draws an older version: it loads the scene again
                 self._json({"error": str(e), "stale": True}, 409)
             except (SceneError, RecordingError, notes.NoteError, catalog.CatalogError, ValueError,
-                    TypeError, OSError) as e:
+                    TypeError, OSError, RuntimeError) as e:
                 self._json({"error": str(e)}, 400)
 
         def do_POST(self):
@@ -443,7 +457,8 @@ def _handler(library: Workspace | None, single: _SceneDoc | _SessionDoc | None,
                     self._json({"ok": True})
                     return
                 if route == "/api/edit" and isinstance(doc, _SceneDoc):
-                    self._json({"version": doc.edit(request, version)})
+                    defer = sys.platform != "emscripten" and q.get("defer_collisions") == ["1"]
+                    self._json({"version": doc.edit(request, version, defer_collisions=defer)})
                     return
                 if route != "/api/notes":
                     self.send_error(404)

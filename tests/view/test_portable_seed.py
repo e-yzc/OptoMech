@@ -2,13 +2,32 @@
 
 import runpy
 import subprocess
+import sys
 from pathlib import Path
+from unittest.mock import Mock
 
 import pytest
 
 
 def builder():
     return runpy.run_path(str(Path(__file__).resolve().parents[2] / "scripts/build_portable.py"))
+
+
+def test_frozen_build_traces_entire_gallery(tmp_path, monkeypatch):
+    from optomech.view import documents, workspace
+
+    fringe = tmp_path / "michelson_fringes.yaml"
+    doc = Mock()
+    doc.return_value.current.return_value = {}
+    monkeypatch.setattr(documents, "_SceneDoc", doc)
+    monkeypatch.setattr(Path, "home", lambda: tmp_path)
+    monkeypatch.setitem(sys.modules, "kernel_cache", Mock())
+    monkeypatch.setattr(sys, "argv", ["viewer", "--prepare-kernels", str(fringe)])
+    monkeypatch.setattr(sys, "stderr", Mock())
+    runpy.run_path(str(Path(__file__).resolve().parents[2] / "scripts/portable.py"))["start"]()
+    expected = {workspace.STATIC / "examples" / f"{key}.yaml" for key in workspace.EXAMPLES}
+    assert {call.args[0] for call in doc.call_args_list} == {fringe, *expected}
+    assert doc.return_value.current.call_count == len(expected) + 1
 
 
 def test_kernel_build_id_tracks_engine_and_dependency_changes(tmp_path):
@@ -40,7 +59,8 @@ def test_seed_only_contains_cache_from_isolated_frozen_runtime(tmp_path, monkeyp
         assert cwd == tmp_path / "home" == Path(env["HOME"]) == Path(env["USERPROFILE"])
         assert "NUMBA_CACHE_DIR" not in env and "OPTOMECH_UPDATE_KEY" not in env
         assert cmd[2].is_file() and check and timeout
-        for token, module in [(build, "optomech.engine.kernels"), (build, "other"), ("9" * 64, "optomech.wave")]:
+        for token, module in [(build, "optomech.engine.kernels"), (build, "optomech.wave.field"),
+                              (build, "other"), ("9" * 64, "optomech.wave")]:
             target = cwd / ".optomech/jit" / token / module
             target.mkdir(parents=True)
             for name in ("calc.nbi", "calc.1.nbc", "private.yaml"):
@@ -49,8 +69,22 @@ def test_seed_only_contains_cache_from_isolated_frozen_runtime(tmp_path, monkeyp
     monkeypatch.setattr(subprocess, "run", generate)
     seed = prepare(viewer, tmp_path, build)
     assert sorted(p.relative_to(seed).as_posix() for p in seed.rglob("*") if p.is_file()) == [
-        f"{build}/optomech.engine.kernels/calc.1.nbc", f"{build}/optomech.engine.kernels/calc.nbi"
+        f"{build}/optomech.engine.kernels/calc.1.nbc", f"{build}/optomech.engine.kernels/calc.nbi",
+        f"{build}/optomech.wave.field/calc.1.nbc", f"{build}/optomech.wave.field/calc.nbi",
     ]
+
+
+def test_packaging_rejects_trace_only_seed(tmp_path, monkeypatch):
+    build = "7" * 64
+
+    def generate(cmd, *, cwd, **kwargs):
+        target = cwd / ".optomech/jit" / build / "optomech.engine.kernels"
+        target.mkdir(parents=True)
+        (target / "nearest.1.nbc").touch()
+
+    monkeypatch.setattr(subprocess, "run", generate)
+    with pytest.raises(RuntimeError, match="wave field kernel"):
+        builder()["prepare_seed"](tmp_path / "OptoMech", tmp_path, build)
 
 
 def test_packaging_fails_if_no_matching_kernels(tmp_path, monkeypatch):

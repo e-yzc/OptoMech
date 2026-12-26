@@ -6,20 +6,20 @@ from unittest.mock import Mock
 from optomech.view import workspace
 
 
-def test_native_browsing_schedules_once_and_open_cancels(tmp_path, monkeypatch):
-    timer = Mock()
-    monkeypatch.setattr(workspace.threading, "Timer", timer)
-    library = workspace.Workspace(tmp_path)
-    library.listing()
-    timer.assert_not_called()
+def test_native_warmup_starts_once_before_browsing(tmp_path, monkeypatch):
+    thread = Mock()
+    monkeypatch.setattr(workspace.threading, "Thread", thread)
+    workspace.Workspace(tmp_path).listing()
+    thread.assert_not_called()
     monkeypatch.setattr(workspace, "sys", SimpleNamespace(frozen=True))
+    library = workspace.Workspace(tmp_path)
+    thread.assert_called_once_with(target=workspace._warm_kernels, name="OptoMech warmup", daemon=True)
+    thread.return_value.start.assert_called_once()
     library.listing()
     library.listing()
-    timer.assert_called_once_with(1.5, workspace._warm_kernels)
-    timer.return_value.start.assert_called_once()
     (tmp_path / "sample.yaml").write_text("{}")
     library.document("sample.yaml")
-    timer.return_value.cancel.assert_called_once()
+    thread.return_value.start.assert_called_once()
 
 
 def test_warmup_uses_bundled_scene_and_failure_is_nonfatal(tmp_path, monkeypatch, capsys):

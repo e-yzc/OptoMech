@@ -59,6 +59,8 @@ def prepare_seed(executable: Path, work: Path, build_id: str) -> Path:
         count += path.suffix == ".nbc"
     if not count:
         raise RuntimeError("The frozen viewer produced no compiled OptoMech kernels")
+    if not any((seed / build_id / "optomech.wave.field").glob("*.nbc")):
+        raise RuntimeError("The confocal report did not compile the wave field kernel")
     print(f"Bundling {count} compiled kernels", flush=True)
     return seed
 

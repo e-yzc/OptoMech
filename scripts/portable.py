@@ -17,11 +17,17 @@ def start():
 
     kernel_cache.configure(home / "jit")
     if len(sys.argv) == 3 and sys.argv[1] == "--prepare-kernels":
+        from optomech.view.assets import STATIC
         from optomech.view.documents import _SceneDoc
+        from optomech.view.workspace import EXAMPLES
 
-        scene = _SceneDoc(Path(sys.argv[2]), None, "cpu").current()
-        if scene.get("error"):
-            raise RuntimeError(scene["error"])
+        # The gallery Michelson and confocal reports use different field
+        # specializations. Exercise every gallery entry as the viewer does.
+        gallery = STATIC / "examples"
+        for path in [Path(sys.argv[2]), *(gallery / f"{key}.yaml" for key in EXAMPLES)]:
+            scene = _SceneDoc(path, None, "cpu").current()
+            if scene.get("error"):
+                raise RuntimeError(f"{path.name}: {scene['error']}")
         return
 
     from optomech import main

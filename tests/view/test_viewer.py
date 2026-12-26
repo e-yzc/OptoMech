@@ -491,7 +491,7 @@ def test_the_page_reports_a_malformed_edit_instead_of_the_old_scene(tmp_path, mo
     time.sleep(0.02)
     scene_file.write_text(text.replace("- 50", "- .nan"))
     assert "element 'D': 'position'" in doc.current()["error"]
-    monkeypatch.setattr(documents, "_trace_yaml", lambda *a: [][0])  # an IndexError from inside the engine
+    monkeypatch.setattr(documents, "_trace_yaml", lambda *a, **kw: [][0])  # an IndexError from inside the engine
     time.sleep(0.02)
     scene_file.write_text(text)
     assert "IndexError" in doc.current()["error"]

@@ -831,9 +831,48 @@ def _point_segment_distance(p: np.ndarray, a: np.ndarray, b: np.ndarray) -> np.n
     return np.linalg.norm(a + t[:, None] * ab - p, axis=-1)
 
 
+def collision_check(scene: Scene, mech: dict, diagnostics: list[str], diagnostic_targets: dict[int, dict] | None,
+                    *, use_vendor: bool = False, collisions: str = "cad", prim: dict | None = None) -> dict:
+    """Append collision diagnostics to a report, independently of the optical trace."""
+    hardware_start = len(diagnostics)
+    if collisions != "cad":
+        prim = mechanics.primitive_collisions(scene, mech) if prim is None else prim
+        clash = {"collisions": prim["collisions"], "bodies": {"mode": "primitives", "checked": prim["bodies"]}}
+    else:
+        try:
+            # The broad phase can clear every pair without importing the kernel. Select the
+            # backend before that shortcut so the report stays consistent when an optic moves.
+            if find_spec("build123d") is None:
+                raise ModuleNotFoundError("CAD solids require optomech[cad]", name="build123d")
+            clash = cad.scene_collisions(scene, use_vendor, strict=True, built=mech)
+            clash["bodies"]["mode"] = "vendor" if use_vendor else "cad"
+        except ModuleNotFoundError as e:  # the CAD kernel is the optional [cad] extra
+            if e.name not in CAD_MODULES or use_vendor:
+                raise
+            prim = mechanics.primitive_collisions(scene, mech)
+            clash = {"collisions": prim["collisions"],
+                     "bodies": {"mode": "primitives", "checked": prim["bodies"],
+                                "note": "Collision checks used approximate boxes and cylinders because CAD is unavailable. "
+                                        "Clearances can differ with solid models. Install optomech[cad] to check solids."}}
+            diagnostics.append(clash["bodies"]["note"])
+    # a stack out of reach is one cause, said in its reach note: its own parts' overlaps stay in "collisions" only
+    if diagnostic_targets is not None:
+        for index in range(hardware_start, len(diagnostics)):
+            diagnostic_targets[index] = {"hardware": True}
+    for collision in clash["collisions"]:
+        if mechanics.follows_from_reach(collision, mech):
+            continue
+        if diagnostic_targets is not None:
+            diagnostic_targets[len(diagnostics)] = dict(hardware=True, summary="Hardware collision",
+                                                         bodies=[collision["a"], collision["b"]])
+        diagnostics.append(collision["message"])
+    return clash
+
+
 def summarize(scene: Scene, res: TraceResult, use_vendor: bool = False, collisions: str = "cad",
               built: dict | None = None, prim: dict | None = None, *, reached: dict[str, set[str]] | None = None,
-              diagnostic_targets: dict[int, dict] | None = None, interactive: bool = False) -> dict:
+              diagnostic_targets: dict[int, dict] | None = None, interactive: bool = False,
+              defer_collisions: bool = False) -> dict:
     """The report of a trace. Collisions are checked against the models built from the catalog records, which
     are subject to the installed collision backend. use_vendor checks against vendor STEP bodies, and then needs
     every hardware body in the cache (CatalogError otherwise): it never mixes the two silently.
@@ -847,6 +886,8 @@ def summarize(scene: Scene, res: TraceResult, use_vendor: bool = False, collisio
     checks), taken as they are instead of computed again. Neither is changed.
     With reached, use those source arrivals for wavelength warnings without launching another trace.
     A viewer can supply diagnostic_targets to collect links by diagnostic index without parsing text."""
+    if defer_collisions and (not interactive or use_vendor or collisions != "cad"):
+        raise ValueError("Only interactive model checks may be deferred")
     if collisions not in ("cad", "primitives"):
         raise ValueError(f"collisions must be 'cad' or 'primitives', not {collisions!r}")
     if collisions == "primitives" and use_vendor:
@@ -1037,37 +1078,14 @@ def summarize(scene: Scene, res: TraceResult, use_vendor: bool = False, collisio
     mech = mechanics.build(scene) if built is None else built
     hardware_start = len(diagnostics)
     diagnostics += mech["diagnostics"]
-    if collisions != "cad":
-        prim = mechanics.primitive_collisions(scene, mech) if prim is None else prim
-        clash = {"collisions": prim["collisions"], "bodies": {"mode": "primitives", "checked": prim["bodies"]}}
-    else:
-        try:
-            # The broad phase can clear every pair without importing the kernel. Select the
-            # backend before that shortcut so the report stays consistent when an optic moves.
-            if find_spec("build123d") is None:
-                raise ModuleNotFoundError("CAD solids require optomech[cad]", name="build123d")
-            clash = cad.scene_collisions(scene, use_vendor, strict=True, built=mech)
-            clash["bodies"]["mode"] = "vendor" if use_vendor else "cad"
-        except ModuleNotFoundError as e:  # the CAD kernel is the optional [cad] extra
-            if e.name not in CAD_MODULES or use_vendor:
-                raise
-            prim = mechanics.primitive_collisions(scene, mech)
-            clash = {"collisions": prim["collisions"],
-                     "bodies": {"mode": "primitives", "checked": prim["bodies"],
-                                "note": "Collision checks used approximate boxes and cylinders because CAD is unavailable. "
-                                        "Clearances can differ with solid models. Install optomech[cad] to check solids."}}
-            diagnostics.append(clash["bodies"]["note"])
-    # a stack out of reach is one cause, said in its reach note: its own parts' overlaps stay in "collisions" only
     if diagnostic_targets is not None:
         for index in range(hardware_start, len(diagnostics)):
             diagnostic_targets[index] = {"hardware": True}
-    for collision in clash["collisions"]:
-        if mechanics.follows_from_reach(collision, mech):
-            continue
-        if diagnostic_targets is not None:
-            diagnostic_targets[len(diagnostics)] = dict(hardware=True, summary="Hardware collision",
-                                                         bodies=[collision["a"], collision["b"]])
-        diagnostics.append(collision["message"])
+    if defer_collisions:
+        clash = {"collisions": None, "bodies": {"mode": "pending"}}
+    else:
+        clash = collision_check(scene, mech, diagnostics, diagnostic_targets, use_vendor=use_vendor,
+                                collisions=collisions, prim=prim)
     chief_segments = [
         (a.tolist(), b.tolist(), surfaces[int(s)].element if int(s) >= 0 else None)
         for a, b, s in zip(chief_a, chief_b, res.seg_surface[chief_mask])

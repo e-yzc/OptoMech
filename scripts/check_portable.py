@@ -56,10 +56,21 @@ def check(executable, home=None, *, expect_update=False):
             else:
                 raise TimeoutError("Viewer did not start")
             assert b"Quit OptoMech" in document
+            listing = json.loads(request("/api/designs"))
+            assert listing["examples"] and listing["designs"] == []
+            if home is not None:  # Only change preferences in an isolated profile.
+                folder = Path(directory).resolve() / "New home"
+                folder.mkdir()
+                assert json.loads(request("/api/home", {"folder": str(folder)}))["folder"] == str(folder)
+                assert json.loads(request("/api/designs"))["folder"] == str(folder)
             file = json.loads(request("/api/designs", {"name": "Focus", "template": "focus"}))["file"]
             api = f"/design/{file}/api/"
-            scene = json.loads(request(api + "scene"))
+            scene = json.loads(request(api + "scene?defer_collisions=1"))
             assert scene["report"]["detectors"]["Camera"]["power"] > 0
+            assert scene["report"]["collisions"] is None
+            checked = json.loads(request(api + "collisions?version=" + scene["version"]))
+            assert checked["version"] == scene["version"] and checked["collision_bodies"]["mode"] == "cad"
+            assert json.loads(request(api + "scene"))["report"]["collisions"] == checked["collisions"]
             assert len(request(api + "model?part=LA1509-A")) > 100
             if expect_update:
                 for _ in range(120):

@@ -20,7 +20,7 @@ import numpy as np
 
 from .. import mechanics, wave
 from ..analysis import report as analysis
-from ..analysis.report import summarize
+from ..analysis.report import collision_check, summarize
 from ..engine import kernels as K
 from ..engine.trace import TraceResult
 from ..parts import catalog, materials, vendor
@@ -845,8 +845,26 @@ def mount_geometry(scene: Scene) -> dict:
             "collisions": primitive_collisions(scene, built)["collisions"]}
 
 
+def complete_collisions(scene: Scene, payload: dict) -> dict:
+    """Replace only collision-related fields. A response in flight still owns the original dictionaries."""
+    report = payload["report"]
+    diagnostics = list(report["diagnostics"])
+    targets = dict(payload["diagnostic_targets"])
+    clash = collision_check(scene, mechanics.build(scene), diagnostics, targets)
+    extra = diagnostics[len(report["diagnostics"]):]
+    result = {**payload, "diagnostic_targets": targets,
+              "report": {**report, "diagnostics": diagnostics, "collisions": clash["collisions"],
+                         "mechanics": {**report["mechanics"], "collision_bodies": clash["bodies"]}}}
+    if extra:
+        for group in ("elements", "sources"):
+            result[group] = [{**item, "diagnostics": item["diagnostics"] + [d for d in extra if names_in(d, item["name"])]}
+                             for item in payload[group]]
+    return result
+
+
 def build_payload(scene: Scene, res: TraceResult, max_rays: int = 400, max_spot: int = 3000,
-                  raw: dict | None = None, max_ghosts: int = 2000, *, drawing_only: bool = False) -> dict:
+                  raw: dict | None = None, max_ghosts: int = 2000, *, drawing_only: bool = False,
+                  defer_collisions: bool = False) -> dict:
     """What the page draws and inspects. `raw` is the scene as written (its YAML mapping): each element and source
     then carries its own entry, as the inspector shows it. Of the drawn rays' ghost segments at most `max_ghosts` are
     sent (`_ghost_sample`); `ghosts_drawn` says how many were left out, and /api/ghosts gives one ray's in full."""
@@ -854,7 +872,8 @@ def build_payload(scene: Scene, res: TraceResult, max_rays: int = 400, max_spot:
     targets: dict[int, dict] = {}
     # Opening sketch only. Never publish it as the saved trace or offer its measurements.
     report: dict = ({"pending": True, "diagnostics": [], "collisions": None} if drawing_only else
-                    summarize(scene, res, built=mech, diagnostic_targets=targets, interactive=True))
+                    summarize(scene, res, built=mech, diagnostic_targets=targets, interactive=True,
+                              defer_collisions=defer_collisions))
     raw = raw if isinstance(raw, dict) else {}
     entries = {e.get("name"): e for e in raw.get("elements") or [] if isinstance(e, dict)}
     source_entries = {e.get("name"): e for e in raw.get("sources") or [] if isinstance(e, dict)}

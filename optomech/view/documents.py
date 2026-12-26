@@ -28,7 +28,7 @@ from ..scene.values import _axis
 from ..scene.yaml_input import load_yaml
 from . import notes
 from .editing import can_patch_data, change_structure, delete_components, numeric_draft, paste_components, patch_scene
-from .payload import _clean, _source_of, build_payload, ray_point
+from .payload import _clean, _source_of, build_payload, complete_collisions, ray_point
 from .recording import Session
 
 # How far apart two launches are: the distance of their start points plus this lever (mm) times the distance of their
@@ -88,10 +88,10 @@ class StaleVersion(SceneError):
 class Traced:
     """One scene as shown: the scene, its trace, its payload, and the beam images drawn of it."""
 
-    def __init__(self, scene: Scene, res: TraceResult, raw: dict | None):
+    def __init__(self, scene: Scene, res: TraceResult, raw: dict | None, *, defer_collisions: bool = False):
         self.scene, self.res = scene, res
         self.draft_base: dict | None = None
-        self.payload = build_payload(scene, res, raw=raw)
+        self.payload = build_payload(scene, res, raw=raw, defer_collisions=defer_collisions)
         if raw and "optimize" in raw:
             self.payload["optimization"] = _clean(raw["optimize"])
         self.frames = notes.element_frames(scene)
@@ -135,13 +135,15 @@ def _build_scene(data: dict, rays: int | None, allow_large: bool, *, nominal: No
     return scene
 
 
-def trace_document(data: dict, rays: int | None, device: str, allow_large: bool = False) -> Traced:
+def trace_document(data: dict, rays: int | None, device: str, allow_large: bool = False, *,
+                   defer_collisions: bool = False) -> Traced:
     scene = _build_scene(copy.deepcopy(data), rays, allow_large)
-    return Traced(scene, trace(scene, device=device, ghost_order=ghost_orders(scene)), data)
+    return Traced(scene, trace(scene, device=device, ghost_order=ghost_orders(scene)), data,
+                  defer_collisions=defer_collisions)
 
 
 def _trace_yaml(text: str, label: str, mapping_error: str, rays: int | None, device: str,
-                allow_large: bool = False, *, drawing: _Drawing | None = None) -> Traced:
+                allow_large: bool = False, *, drawing: _Drawing | None = None, defer_collisions: bool = False) -> Traced:
     try:
         data = load_yaml(text)
     except yaml.YAMLError as e:
@@ -154,9 +156,9 @@ def _trace_yaml(text: str, label: str, mapping_error: str, rays: int | None, dev
             and drawing.preview.res.ghost_order == ghost_orders(drawing.preview.scene)
             and _same(data, drawing.data)):
         scene = _build_scene(copy.deepcopy(data), rays, allow_large)
-        traced = Traced(scene, drawing.preview.res, data)
+        traced = Traced(scene, drawing.preview.res, data, defer_collisions=defer_collisions)
     else:
-        traced = trace_document(data, rays, device, allow_large)
+        traced = trace_document(data, rays, device, allow_large, defer_collisions=defer_collisions)
     if can_patch_data(text):
         traced.draft_base = data
     return traced
@@ -320,6 +322,7 @@ class _SceneDoc:
     def __init__(self, scene_path: Path, rays: int | None, device: str, allow_large: bool = False):
         self.path, self.rays, self.device, self.allow_large = scene_path, rays, device, allow_large
         self.lock = threading.Lock()
+        self._collision_lock = threading.Lock()
         self.version: str | None = None
         self.body: dict = {}
         self.traced: Traced | None = None
@@ -364,7 +367,21 @@ class _SceneDoc:
             return None
         return None
 
-    def current(self, step: int | None = None, have: str | None = None) -> dict:
+    def checked_payload(self, version: str) -> dict:
+        """Serialize CAD requests per design without holding up edits, previews or optical reads."""
+        with self._collision_lock:
+            traced = self.traced_at(version=version)
+            if traced.payload["report"]["collisions"] is not None:
+                return traced.payload
+            checked = complete_collisions(traced.scene, traced.payload)
+            with self.lock:
+                if self.traced is not traced or self.version != version:
+                    raise StaleVersion("The design changed during the collision check.")
+                self._check_disk(self.path, version)
+                self.body = traced.payload = checked
+            return checked
+
+    def current(self, step: int | None = None, have: str | None = None, *, defer_collisions: bool = False) -> dict:
         with self.lock:
             try:
                 version = str(self.path.stat().st_mtime_ns)
@@ -381,7 +398,7 @@ class _SceneDoc:
                     traced = _trace_yaml(
                         self.original, str(self.path),
                         "scene file must be a mapping with 'sources' and 'elements'", self.rays, self.device,
-                        self.allow_large,
+                        self.allow_large, defer_collisions=defer_collisions,
                     )
                     self.traced, self.traced_version = traced, version
                     self.body = traced.payload
@@ -396,11 +413,14 @@ class _SceneDoc:
                     self.body = {"error": f"the engine failed on this version of the scene ({type(e).__name__}: {e}); "
                                           "this is a fault in OptoMech, not a mistake in the scene: please report "
                                           "it with the scene file"}
-            return {"version": version, "mode": "scene", "file": self.path.name, **self.body,
+            data = {"version": version, "mode": "scene", "file": self.path.name, **self.body,
                     "editor": {"undo": bool(self.undo), "redo": bool(self.redo), "rays": self.rays,
                                "design_id": self.design_id,
                                "deletions": [e.deletion for e in self.undo if e.deletion],
                                "restored": [e.deletion["id"] for e in self.redo if e.deletion]}}
+        if not defer_collisions and "report" in data and data["report"]["collisions"] is None:
+            data.update(self.checked_payload(version))
+        return data
 
     def _check_disk(self, path: Path, version: str | None) -> None:
         if (not version or version != self.traced_version or version != self.version
@@ -538,7 +558,7 @@ class _SceneDoc:
         finally:
             self.solving.release()
 
-    def edit(self, request: dict, version: str | None) -> str:
+    def edit(self, request: dict, version: str | None, *, defer_collisions: bool = False) -> str:
         """Trace first, then publish a single undoable change against the displayed file."""
         with self.lock:
             path = self.path.resolve(strict=True)
@@ -573,7 +593,8 @@ class _SceneDoc:
             else:
                 raise SceneError("No such edit available.")
             traced = _trace_yaml(candidate, str(path), "Expected a scene mapping.", self.rays, self.device,
-                                 self.allow_large, drawing=self._drawing if op in ("save", "mounts") else None)
+                                 self.allow_large, drawing=self._drawing if op in ("save", "mounts") else None,
+                                 defer_collisions=defer_collisions)
             with tempfile.NamedTemporaryFile(dir=path.parent, delete_on_close=False) as tmp:
                 tmp.write(candidate.encode())
                 tmp.close()

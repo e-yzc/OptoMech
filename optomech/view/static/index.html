@@ -692,6 +692,7 @@
     <div role="progressbar" aria-labelledby="traceTask" aria-describedby="traceTime"></div>
   </div>
   <span id="docState"></span><span id="status" role="status"></span>
+  <span id="collisionStatus" role="status" hidden>Checking collisions…</span>
   <button id="rayCount" aria-haspopup="dialog" title="Edit ray budget" hidden></button>
   <button id="reviewCounts" hidden></button>
 </footer>
@@ -1889,7 +1890,7 @@ async function saveEdit(request, base, keepOpen = false) {
   historyButtons();
   statusText('');
   try {
-    const result = await getJSON('./api/edit?version=' + encodeURIComponent(base), {
+    const result = await getJSON('./api/edit?defer_collisions=1&version=' + encodeURIComponent(base), {
       method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(request)
     });
     savedEdit = {version:result.version};
@@ -2635,7 +2636,7 @@ async function renderInspect() {
     h('details', {}, h('summary', {text:'Scene entry'}), entryBlock(src.entry)),
       ...section('As built', dl([['position', src.position], ['axis', src.axis], [Array.isArray(src.wavelength_nm) ? 'rays per wavelength' : 'rays', src.rays], ['ray ids', `${src.first_ray} – ${src.first_ray + src.rays*[src.wavelength_nm].flat().length - 1}`], ['power', src.power], ['diameter', src.diameter], ['field traced', src.wave]])),
       ...section('Chief ray', chiefBlock(r.chief_rays[src.name])),
-      ...section('Diagnostics', diagBlock(src.diagnostics)),
+      ...section('Diagnostics', h('div',{id:'itemDiagnostics'},diagBlock(src.diagnostics))),
       ...section('Notes', notesFor(n => n.anchor && n.anchor.element === src.name), addNote), deleteButton(src));
     return;
   }
@@ -2660,11 +2661,14 @@ async function renderInspect() {
       onclick: () => select({ kind: 'element', name: support[0] }) }) : stackBlock(el.stack)),
     ...section('Trace', dl([['rays hit', stat.rays_hit], ['rays clipped', stat.rays_clipped]]),
       blocked.length ? h('div', {}, blocked.map(b => h('div', { class: 'diag', text: `${b.what || b.role + ' ' + b.part}: stopped ${b.rays} rays, power ${num(b.power, 4)}` }))) : null,
-      coll.length ? h('div', {}, coll.map(c => h('div', { class: 'diag', text: `collision: ${c.a.element} ${c.a.role} × ${c.b.element} ${c.b.role}` + (c.depth_mm ? ` (${num(c.depth_mm)} mm)` : '') }))) : null),
+      h('div', {id:'itemCollisions'}, collisionRows(coll))),
     ...section('Surfaces', surfacesBlock(el.surfaces)),
     ...(el.type === 'detector' || el.type === 'monitor' ? section('Detector', detectorBlock(el.name, r.detectors[el.name], el)) : []),
-    ...section('Diagnostics', diagBlock(el.diagnostics)),
+    ...section('Diagnostics', h('div',{id:'itemDiagnostics'},diagBlock(el.diagnostics))),
     ...section('Notes', notesFor(n => n.anchor && n.anchor.element === el.name), addNote), deleteButton(el));
+}
+function collisionRows(collisions) {
+  return collisions.map(c => h('div', { class: 'diag', text: `collision: ${c.a.element} ${c.a.role} × ${c.b.element} ${c.b.role}` + (c.depth_mm ? ` (${num(c.depth_mm)} mm)` : '') }));
 }
 function componentHeading(item) {
   const title = h('h1',{text:item.name});
@@ -3100,7 +3104,9 @@ function renderIssues() {
       list.append(row);
     }
   }
-  if (!errors && !warnings) list.append(h('p',{class:'meta',text:hidden ? 'Warnings dismissed.' : 'No issues reported.'}));
+  if (lastData?.report?.mechanics?.collision_bodies?.mode === 'pending') {
+    list.append(h('p',{class:'meta',text:'Checking saved design for collisions…'}));
+  } else if (!errors && !warnings) list.append(h('p',{class:'meta',text:hidden ? 'Warnings dismissed.' : 'No issues reported.'}));
   $('dismissWarnings').hidden = !warnings;
   $('restoreWarnings').hidden = !hidden;
   const counts = [errors && errors+' error'+(errors===1?'':'s'),warnings && warnings+' warning'+(warnings===1?'':'s')].filter(Boolean).join(' ');
@@ -3500,6 +3506,47 @@ function resumeInterface() {
 const checkInterface = interfaceWatcher(() => {
   if (prepareReload()) location.reload();
 });
+async function checkCollisions(data) {
+  const status = $('collisionStatus');
+  status.hidden = data.report.mechanics?.collision_bodies?.mode !== 'pending';
+  if (status.hidden) return;
+  const active = () => lastData === data && version === data.version;
+  try {
+    const response = await fetch('./api/collisions?version=' + encodeURIComponent(data.version));
+    const result = await response.json();
+    if (!active()) return;
+    if (!response.ok || result.version !== data.version) throw Error(result.error || 'Unexpected scene version.');
+    const report = data.report;
+    report.collisions = result.collisions;
+    report.mechanics.collision_bodies = result.collision_bodies;
+    report.diagnostics = result.diagnostics;
+    data.diagnostic_targets = result.diagnostic_targets;
+    for (const group of ['elements','sources']) {
+      for (const item of data[group]) item.diagnostics = result[group][item.name];
+    }
+    // Replace only the diagnostic rows. Rebuilding the inspector would discard typed edits.
+    const item = [...data.elements,...data.sources].find(i => i.name === selected?.name);
+    if (item) {
+      $('itemDiagnostics')?.replaceChildren(diagBlock(item.diagnostics));
+      $('itemCollisions')?.replaceChildren(...collisionRows(report.collisions.filter(c =>
+        c.a.element === item.name || c.b.element === item.name)));
+    }
+    if (!proposal && !draftRays && !drag) {
+      showCollisions(report.collisions);
+      if (view !== 'schematic' && report.collisions.length) {
+        drawHardware(data,data.shapes,null,s => $('vendorBodies').checked && s.vendor && partGeometry.get(s.part));
+        refreshHighlights();
+      }
+    }
+    if (result.collision_bodies.note) setIssues('Collision check',[{text:result.collision_bodies.note}]);
+  } catch (error) {
+    if (!active()) return;
+    data.report.mechanics.collision_bodies = {mode:'failed'};
+    setIssues('Collision check',[{text:'Collision check failed. '+error.message,error:true}]);
+  } finally {
+    if (active()) { status.hidden = true; renderIssues(); }
+  }
+}
 async function poll(force = false) {
   if (($('deleteDialog').open && !force) || $('recoverFields').open || ((saving || polling || drag || pointerDown) && !force)) return;
   polling = true;
@@ -3510,7 +3557,7 @@ async function poll(force = false) {
   const current = () => seq === pollSeq;
   const finish = startTrace('Tracing scene',!lastData);
   try {
-    const q = new URLSearchParams({ have: version ?? '' });
+    const q = new URLSearchParams({ have: version ?? '', defer_collisions:'1' });
     if (want !== null) q.set('step', want);
     if (!lastData && !version) q.set('opening','1');
     let response = await fetch('./api/scene?' + q);
@@ -3538,6 +3585,7 @@ async function poll(force = false) {
     resetRayPreview();
     if (data.version !== version) dismissed.clear();
     issuesByGroup.clear();
+    $('collisionStatus').hidden = true;
     version = data.version;
     if (stepped(data)) shown = data;
     stepPanel(data);
@@ -3578,6 +3626,7 @@ async function poll(force = false) {
     loadBodies(data);
     rayToggles(data);
     draw(data); panel(data);
+    void checkCollisions(data);
     await loadNotes();
     if (!current()) return;  // a newer request is under way: it draws the rest
     tree(data);

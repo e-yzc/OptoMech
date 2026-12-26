@@ -1,6 +1,8 @@
 """A drawing can precede the report, but must never supply a sampled measurement."""
 
 import json
+import threading
+from concurrent.futures import ThreadPoolExecutor
 from pathlib import Path
 
 import numpy as np
@@ -32,6 +34,68 @@ def test_first_frame_cannot_publish_sampled_results(bench, monkeypatch):
     assert saved["version"] == first["version"]
     assert saved["report"]["rays_launched"] == 300 and saved["ghost_segments"]
     assert bench.opening_drawing() is None
+
+
+def test_edit_during_solid_check_drops_old_result(bench, monkeypatch):
+    started, release = threading.Event(), threading.Event()
+    check = payload.collision_check
+
+    def slow(*args):
+        started.set()
+        assert release.wait(15)
+        return check(*args)
+
+    monkeypatch.setattr(payload, "collision_check", slow)
+    saved = bench.current(defer_collisions=True)
+    assert saved["report"]["collisions"] is None
+    assert saved["report"]["mechanics"]["collision_bodies"]["mode"] == "pending"
+    assert saved["report"]["detectors"] and saved["editor"]
+    with ThreadPoolExecutor() as pool:
+        old = pool.submit(bench.checked_payload, saved["version"])
+        try:
+            assert started.wait(5)
+            version = bench.edit(MOVE, saved["version"], defer_collisions=True)
+            assert bench.current(defer_collisions=True)["version"] == version
+        finally:
+            release.set()
+        with pytest.raises(StaleVersion):
+            old.result()
+    pending = bench.current(defer_collisions=True)
+    assert pending["report"]["collisions"] is None
+    checked = bench.checked_payload(version)
+    assert checked["report"]["collisions"] is not None
+    assert pending["report"]["collisions"] is None  # previous response stays immutable
+    assert checked["report"]["detectors"] is pending["report"]["detectors"]
+    assert bench.checked_payload(version) is checked
+    assert bench.current()["report"] == checked["report"]
+
+
+def test_failed_check_does_not_lose_optics_and_can_retry(bench, monkeypatch):
+    def fail(*args):
+        raise RuntimeError("CAD unavailable")
+
+    saved = bench.current(defer_collisions=True)
+    with monkeypatch.context() as patch:
+        patch.setattr(payload, "collision_check", fail)
+        with pytest.raises(RuntimeError, match="CAD unavailable"):
+            bench.checked_payload(saved["version"])
+    assert bench.current(defer_collisions=True)["report"] is saved["report"]
+    assert bench.current()["report"]["collisions"] is not None
+
+
+def test_deferred_overlap_matches_synchronous_report_and_inspector(bench):
+    bench.path.write_text(bench.path.read_text().replace("[198.371, 0, 75]", "[58, 0, 75]"))
+    saved = bench.current(defer_collisions=True)
+    checked = bench.checked_payload(saved["version"])
+    direct = _SceneDoc(bench.path, None, "cpu").current()
+    assert checked["report"]["collisions"] == direct["report"]["collisions"]
+    assert checked["report"]["collisions"]
+    assert sorted(checked["report"]["diagnostics"]) == sorted(direct["report"]["diagnostics"])
+    for item, expected in zip(checked["elements"], direct["elements"]):
+        assert sorted(item["diagnostics"]) == sorted(expected["diagnostics"])
+    for index, target in checked["diagnostic_targets"].items():
+        if target.get("summary") == "Hardware collision":
+            assert checked["report"]["diagnostics"][index] in [c["message"] for c in checked["report"]["collisions"]]
 
 
 def test_preview_cache_distinguishes_visible_layers_and_never_supplies_stale_hits(bench):
