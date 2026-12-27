@@ -127,8 +127,14 @@ Start in **Schematic** view. Follow the beam through the
 two lenses that double its diameter. Mirror `M1` turns the beam towards a beamsplitter, which sends
 light to two cameras.
 
-In the **Scene** tab, expand **Detector results**. Both spots should be centred.
-Select `M1` on the canvas or under **Mirrors** in the same tab. In **Properties**, change **Yaw** from 135° to
+In the **Scene** tab, expand **Detector results**. Both spots should be near the centre.
+Switch to **Iso** and enable **Component labels** in **Layers**. Select `M1` on the canvas
+or under **Optics** in **Scene**. Open **Properties** and
+scroll to **Detector measurements** in **Analysis** to see both camera readings alongside the mirror angle.
+
+![Beam expander in Iso view with M1 at 135° yaw and both camera centroids visible](examples/showcase/images/beam_expander_3d.png)
+
+In **Properties**, change **Yaw** from 135° to
 135.1° and click **Save**. This updates `bench.yaml`. Watch the spot centroids move in opposite
 directions under **Detector measurements** in **Analysis**. Switch to **3D** to inspect the same mirror on the bench.
 **Undo** restores the previous file. You can also edit the YAML externally and the viewer will reload it.
