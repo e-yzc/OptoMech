@@ -12,7 +12,7 @@ export function docks({$, h, changed}) {
     bottom:'bottom left',bottom3:'bottom center',bottom2:'bottom right'};
   const names = Object.keys(slots);
   const edge = side => side.replace(/[23]$/,'');
-  const narrow = matchMedia('(max-width: 900px)');
+  const narrow = matchMedia('(max-width: 800px)');
   const hosts = {}, widths = {};
   const clamp = (v,min,max) => Math.max(min,Math.min(max,v));
   const menu = h('div',{class:'dockMenu',popover:'auto'});
@@ -58,8 +58,8 @@ export function docks({$, h, changed}) {
         host.style.flex = String(widths[host.dataset.side+'Weight'] || prior);
       }
       rail.hidden = !visible;
-      const extent = bottom ? clamp(widths.bottom || app.clientHeight*.36,110,app.clientHeight*.54)
-        : clamp(widths[side] || innerWidth*.27,Math.min(370,innerWidth*.32),innerWidth*.38);
+      const extent = bottom ? clamp(widths.bottom || app.clientHeight*.29,56,app.clientHeight*.54)
+        : clamp(widths[side] || app.clientWidth*.22,Math.min(145,app.clientWidth*.2),app.clientWidth*.45);
       app.style.setProperty('--'+side,(visible ? extent : 0)+'px');
     }
     for (const win of app.querySelectorAll('.floatDock')) fit(win,win.offsetLeft,win.offsetTop);
@@ -129,7 +129,7 @@ export function docks({$, h, changed}) {
   }
   function layout(state={}) {
     Object.keys(widths).forEach(k => delete widths[k]);
-    Object.assign(widths,state.widths);
+    Object.assign(widths,{bottomRatio:.59},state.widths);
     const seen = new Set();
     for (const row of state.layout || []) {
       const b = buttons.find(btn => id(btn) === row.tab);
@@ -137,7 +137,10 @@ export function docks({$, h, changed}) {
       seen.add(b);
       place(b,row.side,row);
     }
-    for (const b of buttons) if (!seen.has(b)) place(b,narrow.matches ? 'bottom' : 'right');
+    for (const b of buttons) if (!seen.has(b)) {
+      const results = ['analysis','monitors'].includes(id(b));
+      place(b,results && !narrow.matches ? 'bottom2' : 'bottom');
+    }
     for (const host of Object.values(hosts)) {
       const first = [...host.querySelectorAll('[data-tab]')].find(b => b.style.display !== 'none');
       if (first) activate(first);

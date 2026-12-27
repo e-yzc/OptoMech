@@ -376,6 +376,8 @@ written to `SCENE.notes.yaml` beside the scene (`beam_expander.notes.yaml` for `
 scene. Their format is in [the notes guide](../optomech/scene/guide/notes.md). `--session DIR` replays a recorded
 agent session step by step instead. The same memory check applies to live scenes and recorded steps.
 Use `--rays N` to reduce sampling or `--allow-large` to accept the estimated memory use.
+The viewer opens in **Iso**. Below the bench, **Analysis** and **Monitors** share the right panel.
+The other tabs sit on the left. Narrow windows group the tabs in a single panel.
 The **Scene** tab contains the searchable component tree, detector results, clipping and parts list.
 **Errors** turns bold yellow for warnings and bold red for errors. Expand a row to see details.
 Dismiss individual warnings or all warnings, then choose **Restore** to bring them back.
@@ -383,7 +385,8 @@ Drag a tab onto the bench to float it. Each side accepts three stacked panels an
 accepts three side by side. Drag a divider to resize the panels.
 The **⋯** menu offers the same destinations and **Reset layout**.
 The palette icon opens **Color design studio**. Preview a preset or adjust the canvas,
-panels, highlights and source labels. Color preferences stay in your browser.
+panels, highlights and logo accent. Reset returns to Carbon. Color preferences stay in your browser.
+Source labels match the rays. In **Layers**, toggle source and component labels independently.
 The axis indicator shows the positive X, Y and Z directions in both 3D and schematic views.
 Layout and label offsets are local to this design in your browser. Drag a component
 label to reposition it in the current view. A line connects a moved label to the
@@ -518,7 +521,7 @@ aliases, explicit ray lists and changing catalog numbers. Replay scenes are read
 ### Throughput and loss in the workbench
 
 Choose **+ Add → Monitor** to add a passive measurement plane.
-Open **Analysis** in the right sidebar to compare all monitors and detectors.
+Open **Analysis** to compare all monitors and detectors.
 For the transmission of one optic, place a forward monitor on each side and select the
 upstream one as **Reference**. The downstream percentage is the power ratio times 100.
 Loss is −10 log₁₀ of that ratio in dB. A dark reference makes both values undefined.

@@ -23,16 +23,16 @@ button.btn.danger { color: var(--bad); }
 #editor.locked button, .removeComponent:disabled { opacity:.45; cursor:default; }
 #editor.locked input { color:var(--muted); }
 header, header strong { display:flex; align-items:center; gap:10px; }
-header { background:#10151c; padding:9px 14px; min-height:46px; border-bottom:1px solid var(--line); }
-header strong { font-size:15px; letter-spacing:-.4px; }
-header svg { color:#ff875c; }
+header { background:var(--panel); padding:9px 14px; min-height:46px; border-bottom:1px solid var(--line); }
+header strong { font:600 16px ui-monospace,Menlo,monospace; letter-spacing:.035em; }
+header svg { color:var(--sel); }
 #filename { color:#bbc7d7; border-left:1px solid #36404d; padding-left:14px; margin-left:6px; overflow:hidden; white-space:nowrap; text-overflow:ellipsis; }
 
 input:focus-visible { outline:1px solid var(--sel); }
 button:focus-visible { outline:2px solid var(--sel); outline-offset:-2px; }
 #toolbar, .toolGroup, #traceBar { display:flex; align-items:center; }
 #toolbar {
-  flex:none; gap:10px; padding:5px 10px; background:#1c2531; border-bottom:1px solid #303b49;
+  flex:none; gap:10px; padding:5px 10px; background:var(--panel2); border-bottom:1px solid var(--line);
   white-space:nowrap; overflow-x:auto; scrollbar-width:thin;
 }
 #toolbar > *, #toolbar svg { flex:none; }
@@ -46,10 +46,8 @@ button:focus-visible { outline:2px solid var(--sel); outline-offset:-2px; }
   border:0; border-radius:4px; padding:0 8px; cursor:pointer;
 }
 #views kbd { margin-left:auto; font:11px system-ui; opacity:.75; padding:1px 3px; border:1px solid #788ba566; border-radius:3px; }
-#toolbar button:hover:not(:disabled) { color:white; background:#303e4f; }
-#toolbar button.on, #toolbar #addTools:hover { color:#b9e0ff; background:#29445f; }
 #toolbar button:disabled { opacity:.44; cursor:default; }
-#toolbar #addTools { color:#96d4ff; }
+#toolbar #addTools { color:var(--sel); }
 #toolbar #saveAll:not(:disabled) { background:#85cbff; color:#102034; }
 #toolbar #saveAll:not(:disabled):hover { background:#b3dfff; }
 #toolbar :is(#undo,#redo,#keys) { width:30px; padding:0; }
@@ -90,8 +88,8 @@ button:focus-visible { outline:2px solid var(--sel); outline-offset:-2px; }
 #measureOptions { position:absolute; z-index:2; top:12px; left:50%; transform:translateX(-50%); }
 
 #traceBar {
-  flex:none; gap:10px; min-height:36px; padding:0 10px; background:#151d27; color:#aab8ca;
-  border-top:1px solid #303b49; font-size:12px; font-variant-numeric:tabular-nums;
+  flex:none; gap:10px; min-height:36px; padding:0 10px; background:var(--panel2); color:#aab8ca;
+  border-top:1px solid var(--line); font-size:11px; font-variant-numeric:tabular-nums;
 }
 #busy {
   display:grid; grid-template-columns:minmax(0,1fr) auto; gap:5px 10px;
@@ -131,7 +129,6 @@ button:focus-visible { outline:2px solid var(--sel); outline-offset:-2px; }
 #reviewCounts { background:none; color:inherit; padding:4px 0 4px 10px; border:0; border-left:1px solid #374356; font:inherit; cursor:pointer; }
 #reviewCounts:hover { color:white; }
 #snapBtn svg { stroke-width:2.2; color:white; }
-#toolbar #snapBtn.on { background:#174551; }
 #snapBtn span { display:none; }
 @media(max-width:1100px) {
   #toolbar { gap:6px; padding-inline:6px; }
@@ -176,3 +173,16 @@ button:focus-visible { outline:2px solid var(--sel); outline-offset:-2px; }
 #snapCue { position:absolute; pointer-events:none; z-index:4; transform:translate(-50%,-50%); }
 #snapCue svg { display:block; width:20px; height:20px; stroke-width:2.6;
   color:white; filter:drop-shadow(0 0 1px #08121c); }
+
+/* Instrument controls and numerical readouts. */
+#toolbar button, .label, input, button.btn, .seg { border-radius:1px; }
+#filename, .label, #scalebar, #traceBar, input {
+  font-family:ui-monospace,Menlo,monospace; font-size:11px;
+}
+.dockTabs button[data-tab], #toolbar button span {
+  font:600 10px system-ui,sans-serif; letter-spacing:.08em; text-transform:uppercase;
+}
+#toolbar button.on, #toolbar button:hover:not(:disabled), #tree .tree-i.sel, .dockTabs button.on {
+  color:var(--sel); background:var(--active); box-shadow:inset 0 -2px var(--sel);
+}
+#hint, #scalebar { --muted:#d4e0ed; }

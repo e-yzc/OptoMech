@@ -23,8 +23,8 @@
 #sceneQuery { display:flex; align-items:center; position:relative; flex:1; min-width:0; }
 #sceneQuery svg { position:absolute; left:7px; width:14px; height:14px; color:#94a4b8; pointer-events:none; }
 #sceneQuery #search, #editor input {
-  background:#0e141b; border:1px solid #303b4a; color:inherit; border-radius:4px;
-  font:inherit; padding:4px 6px; min-width:0; width:100%; height:26px; margin:0;
+  background:var(--bg); border:1px solid var(--line); color:inherit; border-radius:4px;
+  font:11px ui-monospace,Menlo,monospace; padding:4px 6px; min-width:0; width:100%; height:26px; margin:0;
 }
 #sceneQuery #search { padding-left:26px; color-scheme:dark; }
 #search::placeholder { color:#8f9baa; }
@@ -54,7 +54,7 @@
   font-size:11px; color:#9caec1; margin-left:auto; white-space:nowrap;
   max-width:46%; overflow:hidden; text-overflow:ellipsis; font-variant-numeric:tabular-nums;
 }
-#tree .tree-i { padding-left:3px; }
+#tree .tree-i { padding-left:3px; border-radius:1px; font:11px ui-monospace,Menlo,monospace; }
 #tree .tree-i svg {
   flex:none; width:16px; height:16px; fill:none; stroke:currentColor;
   stroke-width:1.65; stroke-linejoin:round; stroke-linecap:round; color:#a4cbed;
@@ -69,7 +69,6 @@
 #tree .tree-part span::first-letter { text-transform:uppercase; }
 #tree .tree-edit { font-size:11.5px; color:#93caff; min-height:23px; }
 #tree button:hover, #tree .hover { background:#202a35; }
-#tree .tree-i.sel { background:#203e57; }
 #tree .tree-i.sel small { color:#bed8ef; }
 #tree .tree-i.dirty::after { content:""; width:5px; height:5px; border-radius:50%; background:var(--warn); }
 #tree .pill { color:var(--note); }

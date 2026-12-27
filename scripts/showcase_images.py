@@ -136,7 +136,7 @@ def shoot(name: str, cfg: dict, out: Path, port: int, models: bool) -> list[Path
 
         if not models:  # the two plain pictures: no panels, grid or labels
             page.evaluate("window.__viewer.select(null)")
-            for switch in ("#gridOn", "#labelsOn"):
+            for switch in ("#gridOn", "#labelsOn", "#sourcesOn"):
                 page.uncheck(switch)
                 settle(page)
             page.evaluate("document.body.classList.add('bare')")

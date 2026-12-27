@@ -20,6 +20,15 @@ def check(engine):
         page.locator("#name").fill("Focus")
         page.locator("#submit").click()
         viewer = page.frame_locator("iframe")
+        viewer.locator('.bottomDock [data-side="bottom"] [data-tab="scene"].on').wait_for()
+        viewer.locator('.bottomDock [data-side="bottom2"] [data-tab="analysis"].on').wait_for()
+        assert viewer.locator('.bottomDock [data-side="bottom2"] [data-tab="monitors"]').is_visible()
+        assert viewer.locator("#views .on").get_attribute("data-view") == "iso"
+        assert viewer.locator("#sourcesOn").is_checked() and not viewer.locator("#labelsOn").is_checked()
+        source = viewer.locator(".label.src").first
+        source.wait_for()
+        assert source.evaluate("""e => getComputedStyle(e).color === getComputedStyle(
+            document.querySelector('#tree [data-group="sources"] .tree-name')).color""")
         viewer.locator('[data-tab="analysis"]').click()
         viewer.locator("#readouts button").first.wait_for()
         assert "99%" in viewer.locator("#readouts").inner_text()
@@ -41,6 +50,7 @@ def check(engine):
         assert budget.inner_text() == original
         viewer.locator('[data-tab="scene"]').click()
         viewer.locator(".tree-i").filter(has_text="L1").first.click()
+        viewer.locator('[data-tab="inspect"]').click()
         x = viewer.locator('#editor input[data-prop="position"]').first
         page.keyboard.press("Shift+m")
         viewer.locator("#moveX").fill("2.5")
@@ -83,6 +93,7 @@ def check(engine):
         def check_lens(x):
             viewer.locator('[data-tab="scene"]').click()
             viewer.locator('.tree-i[data-name="L1"]').click()
+            viewer.locator('[data-tab="inspect"]').click()
             assert viewer.locator('#editor input[data-prop="position"]').first.input_value() == str(x)
 
         viewer.locator('[data-tab="scene"]').click()
@@ -123,7 +134,7 @@ def check(engine):
         search.fill("side")
         search.press("Enter")
         assert not viewer.locator("#commands").is_visible()
-        assert viewer.locator("#views .on").inner_text() == "Side"
+        assert viewer.locator("#views .on").get_attribute("data-view") == "side"
         result = page.evaluate("""async () => {
             const call = async (path, body) => {
                 const r = await fetch('/design/Focus.yaml/api/' + path,

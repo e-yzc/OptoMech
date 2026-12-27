@@ -74,6 +74,7 @@ export function sceneTree({$,h,choose,hover,mount,sourceColor,locks,groups}) {
     const label = h('button',{class:'tree-i', 'data-name':name, 'data-group':kind === 'source' ? 'sources' : 'elements',
       onclick:event => choose({kind,name},event), onmouseenter:() => hover({name}), onmouseleave:() => hover(null)},
       symbol(type,color),h('span',{class:'tree-name',text:name}),h('small',{text:caption}));
+    if (color) label.querySelector('.tree-name').style.color = color;
     const members = groups.members(name);
     if (members.length > 1) {
       const number = groups.list().indexOf(members)+1;

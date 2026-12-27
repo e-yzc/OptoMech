@@ -1,9 +1,9 @@
 // Editor colors are a local preference. Optical colors and diagnostic severity
 // are independent of this palette.
 const storageKey = 'optomech.colors.1';
-const fields = {canvas:'Canvas', tint:'Panel tint', highlight:'UI highlight', source:'Source labels'};
+const fields = {canvas:'Canvas', tint:'Panel tint', highlight:'UI highlight', source:'Logo accent'};
 const presets = {
-  Default:{canvas:'#0d1014',tint:'#46576e',highlight:'#4fb3ff',source:'#ff5a3c'},
+  Carbon:{canvas:'#1b1b22',tint:'#505a67',highlight:'#e2e9ed',source:'#6bd3ff'},
   Slate:{canvas:'#111316',tint:'#61666d',highlight:'#f4bd74',source:'#94dafb'},
   Moss:{canvas:'#0b1312',tint:'#365f55',highlight:'#78e4bb',source:'#ffd584'},
   Iris:{canvas:'#100e18',tint:'#584978',highlight:'#bdabff',source:'#ffa6bd'},
@@ -16,7 +16,7 @@ function readPalette() {
     const colors = JSON.parse(localStorage.getItem(storageKey));
     if (colors && Object.keys(fields).every(k => typeof colors[k] === 'string' && hex.test(colors[k]))) return colors;
   } catch { /* Storage can be unavailable in a private window. */ }
-  return presets.Default;
+  return presets.Carbon;
 }
 
 export function designStudio({$,h,background}) {
@@ -25,7 +25,7 @@ export function designStudio({$,h,background}) {
   let saved = readPalette(), draft, tabOnly;
   function paint(colors) {
     background.set(colors.canvas);
-    root.classList.toggle('customPalette',!same(colors,presets.Default));
+    root.classList.toggle('customPalette',!same(colors,presets.Carbon));
     for (const key of Object.keys(fields)) root.style.setProperty('--studio-'+key,colors[key]);
   }
   function preview(colors) {
@@ -54,7 +54,7 @@ export function designStudio({$,h,background}) {
   const apply = h('button',{class:'btn primary',text:'Apply',onclick:() => {
     if (!tabOnly) {
       try {
-        if (same(draft,presets.Default)) localStorage.removeItem(storageKey);
+        if (same(draft,presets.Carbon)) localStorage.removeItem(storageKey);
         else localStorage.setItem(storageKey,JSON.stringify(draft));
       } catch {
         tabOnly = true;
@@ -69,7 +69,7 @@ export function designStudio({$,h,background}) {
   const dialog = h('dialog',{id:'studioDialog','aria-labelledby':'studioTitle'},
     h('h1',{id:'studioTitle',text:'Color design studio'}),presetsRow,...rows,notice,
     h('div',{class:'studioActions'},
-      h('button',{class:'btn',text:'Reset',title:'Preview default colors',onclick:() => preview(presets.Default)}),
+      h('button',{class:'btn',text:'Reset',title:'Preview default colors',onclick:() => preview(presets.Carbon)}),
       h('button',{class:'btn',text:'Cancel',onclick:() => dialog.close()}),apply));
   document.body.append(dialog);
   dialog.onclose = () => paint(saved); // Escape and Cancel both restore the last applied palette.
