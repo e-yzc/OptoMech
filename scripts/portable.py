@@ -13,23 +13,8 @@ def start():
     if sys.stderr is None or sys.platform == "darwin" and not sys.stderr.isatty():
         sys.stdout = sys.stderr = (home / "viewer.log").open("a", encoding="utf-8", buffering=1)
 
-    import kernel_cache
-
-    kernel_cache.configure(home / "jit")
-    if len(sys.argv) == 3 and sys.argv[1] == "--prepare-kernels":
-        from optomech.view.assets import STATIC
-        from optomech.view.documents import _SceneDoc
-        from optomech.view.workspace import EXAMPLES
-
-        # The gallery Michelson and confocal reports use different field
-        # specializations. Exercise every gallery entry as the viewer does.
-        gallery = STATIC / "examples"
-        for path in [Path(sys.argv[2]), *(gallery / f"{key}.yaml" for key in EXAMPLES)]:
-            scene = _SceneDoc(path, None, "cpu").current()
-            if scene.get("error"):
-                raise RuntimeError(f"{path.name}: {scene['error']}")
-        return
-
+    # The viewer has a single, ahead-of-time compiled CPU backend.
+    os.environ["OPTOMECH_BACKEND"] = "cpp"
     from optomech import main
 
     raise SystemExit(main(["gui", *sys.argv[1:]]))

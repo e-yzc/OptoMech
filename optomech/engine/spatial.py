@@ -1,4 +1,4 @@
-"""Nearest neighbours and close pairs among points, compiled (Numba): what wave.py needs of a k-d tree.
+"""Nearest neighbours and close pairs among points for beamlet launch and power.
 
 Both are exact. `nearest` sorts the points of a plane into a grid of cells and searches the rings of cells around
 each point until no nearer point can be left; `close_pairs` sorts the points along the axis they are spread
@@ -9,8 +9,10 @@ from __future__ import annotations
 
 import math
 
-import numba as nb
 import numpy as np
+
+from .. import _jit as nb
+from .._native import backend
 
 
 @nb.njit(cache=True)
@@ -85,12 +87,18 @@ def _nearest(pts, k, out):
 def nearest(points: np.ndarray, k: int) -> np.ndarray:
     """(n, min(k, n - 1)): for each of n points of a plane (n, 2), the indices of its k nearest other points,
     nearest first; among points equally far, the lower index first."""
-    pts = np.ascontiguousarray(points, dtype=np.float64)
+    pts = np.require(points, dtype=np.float64, requirements=("C", "A"))
     n = pts.shape[0]
     k = max(min(k, n - 1), 0)
     out = np.empty((n, k), dtype=np.int64)
     if k:
-        _nearest(pts, k, out)
+        ext = backend()
+        if ext is None:
+            if pts.ndim != 2 or pts.shape[1] != 2 or not np.isfinite(pts).all():
+                raise ValueError("nearest needs finite points of shape (n, 2)")
+            _nearest(pts, k, out)
+        else:
+            ext.spatial_nearest(pts, k, out)
     return out
 
 
@@ -130,10 +138,13 @@ def close_pairs(points: np.ndarray, radius: float = 1.0, *, max_pairs: int | Non
     # Sweep the axis the points spread widest along: the fewest candidates.
     spread = np.argmax(pts.max(0) - pts.min(0))
     pts = np.ascontiguousarray(np.roll(pts, -int(spread), axis=1))
-    order = np.argsort(pts[:, 0], kind="stable")
-    count = _sweep(pts, order, float(radius), np.zeros((0, 2), dtype=np.int64))
+    order = np.argsort(pts[:, 0], kind="stable").astype(np.int64, copy=False)
+    ext = backend()
+    sweep = _sweep if ext is None else ext.spatial_sweep
+    count = sweep(pts, order, float(radius), np.zeros((0, 2), dtype=np.int64))
     if max_pairs is not None and count > max_pairs:
         raise OverflowError(f"{count} close pairs exceed the limit of {max_pairs}")
     out = np.empty((count, 2), dtype=np.int64)
-    _sweep(pts, order, float(radius), out)
+    if count:
+        sweep(pts, order, float(radius), out)
     return out

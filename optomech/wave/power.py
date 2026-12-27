@@ -9,9 +9,9 @@ import cmath
 import math
 from dataclasses import replace
 
-import numba as nb
 import numpy as np
 
+from .. import _jit as nb
 from .._native import backend
 from ..engine import spatial
 from ..engine.kernels import PARALLEL

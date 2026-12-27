@@ -1,9 +1,9 @@
 # Optional C++ kernels
 
-The CPU engine can run sixteen operations in C++17, including intersection
-search, surface response and ray bookkeeping at every bounce. Numba remains
-the reference for each migrated operation. The engine still imports Numba
-for worker settings, and the portable build includes both backends.
+The CPU engine can run 21 operations in C++17, including intersection
+search, surface response and ray bookkeeping at every bounce. The portable
+viewer uses C++ exclusively for these kernels. A source checkout retains
+Numba as the reference for tests and benchmarks.
 
 | Operation | C++ | Numba reference |
 | --- | --- | --- |
@@ -12,6 +12,8 @@ for worker settings, and the portable build includes both backends.
 | Hit counts, power totals and child selection | [bookkeeping.cpp](../native/bookkeeping.cpp) | [kernels.tally and offspring](../optomech/engine/kernels.py) |
 | Segment history and compact ghost segments | [segments.cpp](../native/segments.cpp) | [kernels.segments](../optomech/engine/kernels.py) |
 | Stable next-bounce ordering, fields and ghost routes | [regroup.cpp](../native/regroup.cpp) | [kernels.regroup](../optomech/engine/kernels.py) |
+| Nearest launch samples and overlapping beamlet pairs | [spatial.cpp](../native/spatial.cpp) | [spatial._nearest and _sweep](../optomech/engine/spatial.py) |
+| Plane probes, terminal and unresolved flux | [trace_power.cpp](../native/trace_power.cpp) | [trace_power._tally_planes, _flux_bounce and _flux_unresolved](../optomech/engine/trace_power.py) |
 | Gaussian field and spatial derivatives, including Jones vectors and incoherent copies | [field.cpp](../native/field.cpp) | [field._field_sum](../optomech/wave/field.py) |
 | Carried launch axes and reflection counts | [turn.cpp](../native/turn.cpp) | [kernels.turn and kernels.carry](../optomech/engine/kernels.py) |
 | Beamlet neighbour matching | [focus.cpp](../native/focus.cpp) | [kernels.focus_neighbours](../optomech/engine/kernels.py) |
@@ -36,10 +38,11 @@ the extension or `OPTOMECH_BACKEND=numba` to bypass it. Unsupported ray array
 layouts and dtypes retain the Numba path in both automatic and C++ modes.
 Errors from an installed extension propagate to the caller.
 
-To include C++ in a local portable build, run
-`uv run --with ./native --with pyinstaller==6.22.3 scripts/build_portable.py`.
-The build seeds the Numba cache explicitly so reference mode remains usable.
-Both implementations ship in this configuration.
+Build the portable viewer with
+`uv run --locked --with ./native --with pyinstaller==6.22.3 scripts/build_portable.py`.
+The build verifies the extension ABI and excludes Numba and llvmlite.
+The viewer sets the backend to C++ and uses the system CPU count for its
+worker limit. Select Numba in the checkout for reference measurements.
 
 ## Check a migration
 
@@ -50,6 +53,7 @@ uv run --with ./native python -m pytest -q --slow tests/engine/test_native_parit
 uv run --with ./native benchmarks/native/integrated.py
 uv run --with ./native benchmarks/native/trace_bench.py
 uv run --with ./native benchmarks/native/bookkeeping.py
+uv run benchmarks/native/portable.py /path/to/previous/OptoMech.app dist/OptoMech.app
 ```
 
 The [transport tests](../tests/engine/test_cpp_turn.py) require exact axes
@@ -204,3 +208,48 @@ Tally and child selection remained slower in isolation. Segment recording
 saved more time on the largest mixed packet. Regrouping gathers each column
 in a separate pass over the same ordered parent indices to limit concurrent
 memory streams. The selection and regrouping packets each had 53,624 children.
+
+## Standalone macOS viewer without Numba
+
+The previous distribution used Numba for CPU tracing. The new app includes
+the native extension and excludes Numba, llvmlite and the precompiled JIT
+cache. In the arm64 build on this M5, disk usage measured by `du -sk` went
+from 563.7 to 428.3 MiB (24.0% smaller). The ZIP went from 189.0 to
+145.0 MiB (23.3% smaller). The largest removed library was llvmlite.
+
+[The portable benchmark](../benchmarks/native/portable.py) launches the
+actual app executable in a fresh home directory per example and trial.
+Home measures process launch to the first successful design listing.
+Editable measures creating the design, loading its opening view and getting
+the optical report with deferred collisions. CAD measures the subsequent
+request for the same version's solid collision results. Repeat creates
+a second copy in the same process. The benchmark compares detector reports
+across both copies, trials and builds. It excludes browser rendering.
+
+The following measurements are medians of three trials in milliseconds.
+Each cell gives the previous app followed by the new app. Startup varies
+with OS file caching and scheduling. These are whole viewer API times.
+
+| Gallery design | Home | First editable | First CAD | Repeat editable | Repeat CAD |
+| --- | ---: | ---: | ---: | ---: | ---: |
+| Clipped beam | 309 → 184 | 542 → 215 | 1 → 1 | 329 → 18 | 1 → 1 |
+| Beam expander | 257 → 216 | 552 → 234 | 1536 → 1497 | 34 → 34 | 2 → 3 |
+| Fibre to fibre | 309 → 140 | 1340 → 332 | 2 → 1 | 251 → 130 | 3 → 1 |
+| Michelson | 350 → 223 | 1935 → 422 | 1435 → 2165 | 421 → 135 | 4 → 3 |
+| Confocal spectrometer | 448 → 221 | 2873 → 1036 | 39 → 2538 | 739 → 1003 | 35 → 52 |
+
+The previous app ran a Michelson trace on startup and preloaded CAD.
+The new app loads CAD on demand. This shortens the wait to edit a design
+but can increase the wait for the first collision result, particularly on
+the confocal example. Later checks reuse the loaded CAD library.
+
+A separate five-trial run with `--example confocal_spectrometer --runs 5`
+gave 348 → 169 ms to Home, 2511 → 718 ms to first edit, 38 → 1491 ms
+for the first CAD check and 754 → 517 ms to repeat edit. The repeat edit
+changed direction between runs, so a consistent improvement there is
+unconfirmed. Detector reports matched across all launches.
+
+In the checkout, the four-worker optical benchmark with segment history
+disabled measured 251.86 ms for Numba and 184.98 ms for C++ on the confocal
+scene (1.36×), 56.51 and 41.52 ms on mixed optics (1.36×), and 35.50 and
+28.26 ms on polarized optics (1.26×).

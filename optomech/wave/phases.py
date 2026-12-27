@@ -6,9 +6,9 @@ from __future__ import annotations
 
 import math
 
-import numba as nb
 import numpy as np
 
+from .. import _jit as nb
 from .._native import backend
 from .launch import Launch, _found
 from .matrices import _C, _F, sqrt_det

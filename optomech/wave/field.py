@@ -6,9 +6,9 @@ from __future__ import annotations
 import math
 from collections.abc import Sequence
 
-import numba as nb
 import numpy as np
 
+from .. import _jit as nb
 from .._native import backend
 from ..engine.kernels import PARALLEL
 from .beamlets import Beamlets, _copy_rows

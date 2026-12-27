@@ -12,15 +12,9 @@ long-lived. Removing it requires a fresh download. Designs remain in `~/OptoMech
 
 ## First trace
 
-The native viewer ships with CPU kernels compiled from the Michelson fringe
-scene and every example in the gallery. On first use it copies them to
-`~/.optomech/jit/<build-id>`. Numba
-checks compatibility with the local CPU and compiles missing specializations
-on demand. Launching from a different directory reuses the same cache.
-
-When the native workspace starts, a background thread traces the bundled
-Michelson example and loads the CAD library. Home can open during warmup.
-Warmup never traces a file from your library.
+The viewer ships with compiled C++ CPU kernels. Opening Home requires no
+warmup trace or local compilation. Older versions may have left a cache
+in `~/.optomech/jit`. The viewer leaves those files untouched.
 
 The editor becomes available after the full optical trace. The status bar
 shows **Checking collisions…** while the server checks solid models for that
@@ -54,7 +48,7 @@ for build tools, including the Go compiler. End users need none of these tools.
 
 ```sh
 uv run --locked scripts/build_docs.py
-uv run --locked --with pyinstaller==6.22.3 scripts/build_portable.py
+uv run --locked --with ./native --with pyinstaller==6.22.3 scripts/build_portable.py
 uv run --locked --with go-bin python scripts/build_bootstrap.py --test
 uv run --locked --with go-bin python scripts/build_bootstrap.py --local
 ```

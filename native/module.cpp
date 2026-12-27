@@ -11,9 +11,13 @@ void bind_interact(nanobind::module_ &m);
 void bind_bookkeeping(nanobind::module_ &m);
 void bind_segments(nanobind::module_ &m);
 void bind_regroup(nanobind::module_ &m);
+void bind_trace_power(nanobind::module_ &m);
+void bind_spatial(nanobind::module_ &m);
 
 NB_MODULE(_optomech_native, m) {
-    m.attr("ABI_VERSION") = 4;
+    m.attr("ABI_VERSION") = 5;
+    bind_trace_power(m);
+    bind_spatial(m);
     bind_field(m);
     bind_turn(m);
     bind_interact(m);

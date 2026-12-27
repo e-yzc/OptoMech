@@ -18,7 +18,7 @@ from typing import TYPE_CHECKING, Literal
 
 import numpy as np
 
-from .. import mechanics
+from .. import _jit, mechanics
 from .. import wave as wavemod
 from .._native import backend
 from ..parts import materials
@@ -540,7 +540,6 @@ def _carry(v: np.ndarray, d_in: np.ndarray, d_out: np.ndarray, reflected) -> np.
     """Unit vectors v (n, 3), square to rays of direction d_in, carried to their new direction d_out: mirrored in the
     plane of reflection where the ray reflected (its normal is along d_out - d_in), else made square to d_out (exact
     for a ray that goes on undeviated, close to parallel transport where it refracts)."""
-    import numba
 
     from . import kernels as K
 
@@ -550,7 +549,7 @@ def _carry(v: np.ndarray, d_in: np.ndarray, d_out: np.ndarray, reflected) -> np.
         reflected = np.full(v.shape[0], bool(reflected))
     ext = backend()
     if ext is not None and _native_inputs((v, d_in, d_out, reflected), (np.float64,) * 3 + (np.bool_,)):
-        ext.carry(v, d_in, d_out, reflected, out, numba.get_num_threads())
+        ext.carry(v, d_in, d_out, reflected, out, _jit.get_num_threads())
     else:
         with K.PARALLEL:
             K.carry(v, d_in, d_out, reflected, out)
@@ -561,7 +560,6 @@ def _turns(n_refl, carried, direc, new_dir, status, best_k, geo, tir, SI, SF):
     """What a bounce does to the rays' reflection counts and carried launch axes (where a field is traced): the
     counts and axes after it (a mirror that let the ray go on, or total internal reflection, reflected it), and a
     function giving the carried axis in the local x and y of the detector or monitor each ray of a mask met."""
-    import numba
 
     from . import kernels as K
 
@@ -570,7 +568,7 @@ def _turns(n_refl, carried, direc, new_dir, status, best_k, geo, tir, SI, SF):
     dtypes = (np.int64, np.float64, np.float64, np.float64, np.int8, np.int64, np.int64, np.bool_, np.int64)
     ext = backend()
     if ext is not None and _native_inputs(args, dtypes):
-        ext.turn(*args, count, out, numba.get_num_threads())
+        ext.turn(*args, count, out, _jit.get_num_threads())
     else:
         with K.PARALLEL:
             K.turn(*args, count, out)
@@ -714,7 +712,6 @@ def _trace_batch(scenes: list[Scene], max_bounces: int, max_rays: int, escape_le
     sources (wave.paraxial.chief_scene): their surfaces, blockers and packing are that scene's, not built again, and
     they are traced plain, without ghosts or segments. Each entry accumulates its launches in launch_counts for
     its scene as they are made, including if a later error prevents returning a result."""
-    import numba
 
     from . import kernels as K
 
@@ -750,7 +747,7 @@ def _trace_batch(scenes: list[Scene], max_bounces: int, max_rays: int, escape_le
     n_nodes = np.array([x[0].shape[0] for x in index] if INDEX else [0] * G, dtype=np.int64)
     XF, XI, XO = ((K.stack([x[i] for x in index]) for i in range(3)) if INDEX else
                   (np.zeros((G, 0, K.NX)), np.zeros((G, 0, K.NXI), dtype=np.int64), np.zeros((G, 0), dtype=np.int64)))
-    scratch = np.empty((numba.get_num_threads(), max(S, 1)))
+    scratch = np.empty((_jit.get_num_threads(), max(S, 1)))
     # Only batches containing monitors need simultaneous-hit checks. Reuse one distance row per worker.
     has_monitor = (SI[:, :, K.I_KIND] == K.KIND["monitor"]).any(axis=1)
     monitors = bool(has_monitor.any())
@@ -785,7 +782,7 @@ def _trace_batch(scenes: list[Scene], max_bounces: int, max_rays: int, escape_le
             with K.PARALLEL:
                 getattr(K, name)(*args)
         else:
-            getattr(ext, name)(*args, numba.get_num_threads())
+            getattr(ext, name)(*args, _jit.get_num_threads())
 
     def nearest(pos, direc, geo, bodies_too=True, clip=None):
         """best_t, best_k and, with clip = (ent, gorder, power), the clipping of the light itself: per entry and surface

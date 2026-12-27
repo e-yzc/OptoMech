@@ -4,7 +4,7 @@ find_package(Python 3.12 REQUIRED COMPONENTS Interpreter Development.Module)
 find_package(nanobind CONFIG REQUIRED)
 nanobind_add_module(_optomech_native NOMINSIZE
     module.cpp field.cpp turn.cpp interact.cpp nearest.cpp clip.cpp phases.cpp power.cpp focus.cpp
-    bookkeeping.cpp segments.cpp regroup.cpp owned.h
+    trace_power.cpp spatial.cpp bookkeeping.cpp segments.cpp regroup.cpp owned.h
     physics.h interaction.h intersection.h)
 target_compile_features(_optomech_native PRIVATE cxx_std_17)
 if(MSVC)

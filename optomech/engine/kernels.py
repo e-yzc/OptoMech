@@ -1,6 +1,6 @@
 """Compiled CPU kernels of the tracer (Numba): the nearest hit of every ray, and what the surface it meets does to it.
 
-These are the tracer's only engine (`trace.trace`, float64). The physics is written one ray at a time
+These are the tracer's reference kernels (`trace.trace`, float64). The physics is written one ray at a time
 (`_nearest_ray`, `_interact_ray` and the functions they call, listed in PHYSICS), as scalar code on the packed arrays
 with no allocation; the prange loops `nearest` and `interact` below are the entry points. That form is what the
 frozen GPU engines needed (the CUDA engine compiled this same source as device functions, the
@@ -29,8 +29,9 @@ from __future__ import annotations
 import math
 import threading
 
-import numba as nb
 import numpy as np
+
+from .. import _jit as nb
 
 KIND = {"refract": 0, "mirror": 1, "split": 2, "detector": 3, "monitor": 4, "ideal": 5, "absorber": 6, "edge": 7,
         "filter": 8, "phase": 9, "phase_mirror": 10, "polarizer": 11, "waveplate": 12, "faraday": 13, "pbs": 14}

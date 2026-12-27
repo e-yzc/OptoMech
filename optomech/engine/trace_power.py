@@ -2,9 +2,10 @@
 
 from dataclasses import dataclass
 
-import numba as nb
 import numpy as np
 
+from .. import _jit as nb
+from .._native import backend
 from ..scene.model import Vec
 from . import kernels as K
 
@@ -25,9 +26,20 @@ class PlaneProbe:
     direction: int  # both: 0; forward: 1; backward: -1
 
 
-@nb.njit(cache=True)
 def tally_planes(table, starts, roles, entry, ray, order, power, pos, direction, hit, distance, escape_length, out):
     """Count finite-plane crossings from actual launch rays without recording their segments."""
+    ext = backend()
+    if ext is None:
+        kernel = _tally_planes
+    else:
+        kernel = ext.tally_planes
+        # PlaneProbe coordinates and radii can all be supplied as integers.
+        table = np.ascontiguousarray(table, dtype=np.float64)
+    kernel(table, starts, roles, entry, ray, order, power, pos, direction, hit, distance, escape_length, out)
+
+
+@nb.njit(cache=True)
+def _tally_planes(table, starts, roles, entry, ray, order, power, pos, direction, hit, distance, escape_length, out):
     for i in range(entry.size):
         e = entry[i]
         if roles[e] != 0:
@@ -104,16 +116,22 @@ class PowerSummary:
     """Accumulate custody by source, order, destination and terminal approach in native loops."""
 
     def __init__(self, roles, starts, geometry, normal, targets, orders):
-        self.roles, self.starts, self.geometry, self.normal = roles, starts, geometry, normal
+        self.roles, self.starts, self.geometry = roles, starts, geometry
+        # Normals are a strided slice of the surface frames. Pack them once for all bounces.
+        self.normal = np.ascontiguousarray(normal)
         self.values = np.zeros((roles.size, starts.shape[1], orders, targets+1, _FLUX_COUNT), dtype=np.float64)
 
     def bounce(self, entry, ray, wavelength, order, status, surface, last, power, position, direction,
                keep, new_power, parent, child_power, child_order, made):
-        _flux_bounce(self.starts, self.roles, self.geometry, self.normal, entry, ray, order, status, surface, last, power,
-                     direction, keep, new_power, parent, child_power, child_order, made, self.values)
+        ext = backend()
+        kernel = _flux_bounce if ext is None else ext.flux_bounce
+        kernel(self.starts, self.roles, self.geometry, self.normal, entry, ray, order, status, surface, last, power,
+               direction, keep, new_power, parent, child_power, child_order, made, self.values)
 
     def unresolved(self, entry, ray, wavelength, order, last, power, position, direction):
-        _flux_unresolved(self.starts, self.roles, entry, ray, order, last, power, self.values)
+        ext = backend()
+        kernel = _flux_unresolved if ext is None else ext.flux_unresolved
+        kernel(self.starts, self.roles, entry, ray, order, last, power, self.values)
 
     def split(self, entries: int) -> list[dict[str, np.ndarray]]:
         output: list[dict[str, np.ndarray]] = [{} for _ in range(entries)]
