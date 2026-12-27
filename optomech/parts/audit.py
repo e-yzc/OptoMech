@@ -367,6 +367,10 @@ def serve(port: int = 8766) -> None:
             url = urlparse(self.path)
             if url.path == "/":
                 self._send(_PAGE.read_bytes(), "text/html; charset=utf-8")
+            elif url.path == "/instrument.css":
+                self._send(_PAGE.with_name("instrument.css").read_bytes(), "text/css; charset=utf-8")
+            elif url.path == "/lighting.js":
+                self._send(_PAGE.with_name("lighting.js").read_bytes(), "text/javascript; charset=utf-8")
             elif url.path in THREE_MODULES:
                 self._send(THREE_MODULES[url.path].read_bytes(), "text/javascript; charset=utf-8")
             elif url.path == "/api/parts":  # the stored verdicts: no vendor body is loaded for the list

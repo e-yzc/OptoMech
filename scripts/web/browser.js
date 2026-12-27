@@ -31,7 +31,7 @@ window.bench = (() => {
   bar.append(status,save,about);
   function showState() {
     status.textContent = persistent ? 'Browser workspace' : 'Temporary export before closing';
-    status.style.color = persistent ? '#92ceff' : '#ffbc66';
+    status.style.color = persistent ? 'var(--accent)' : 'var(--warn)';
   }
   function select(file) {
     save.hidden = !file;

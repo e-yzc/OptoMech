@@ -32,14 +32,19 @@ def project():
     return encoded(stream.getvalue())
 
 
+def styled_page(name):
+    page = (STATIC / name).read_text(encoding="utf8")
+    for stylesheet in STATIC.glob("*.css"):
+        css = stylesheet.read_text(encoding="utf8")
+        page = page.replace(f'<link rel="stylesheet" href="./{stylesheet.name}">', f"<style>{css}</style>")
+    return page
+
+
 def editor():
     def modules(text):
         return text.replace("from './", "from 'optomech/")
 
-    page = modules((STATIC / "index.html").read_text(encoding="utf8"))
-    for stylesheet in STATIC.glob("*.css"):
-        css = stylesheet.read_text(encoding="utf8")
-        page = page.replace(f'<link rel="stylesheet" href="./{stylesheet.name}">', f"<style>{css}</style>")
+    page = modules(styled_page("index.html"))
     page = page.replace("</head>", "<style>#preview{display:none}</style></head>")
     match = re.search('<script type="importmap">(.*?)</script>', page, re.S)
     paths = {key: STATIC / name for key, name in json.loads(match[1])["imports"].items()}
@@ -57,7 +62,7 @@ def build():
                 distribution("PyYAML").read_text("licenses/LICENSE")]
     payload = dict(runtime=assets(), project=project(), worker=(HERE / "worker.js").read_text(encoding="utf8"),
                    editor=editor(), notices="\n".join(licenses))
-    home = (STATIC / "home.html").read_text(encoding="utf8")
+    home = styled_page("home.html")
     data = json.dumps(payload).replace("<", r"\u003c")
     script = f'<script id="bundle" type="application/json">{data}</script>\n'
     script += "<script>\n" + (HERE / "browser.js").read_text(encoding="utf8") + "\n</script>"

@@ -16,11 +16,15 @@ def check(engine):
         page.route("http**://**", lambda route: route.abort())
         page.set_default_timeout(120_000)
         page.goto((Path(__file__).resolve().parents[2] / "dist/OptoMech.html").as_uri())
+        assert page.locator("#brand").evaluate("e => getComputedStyle(e).fontFamily.includes('monospace')")
+        panel_color = page.locator("nav").evaluate("e => getComputedStyle(e).backgroundColor")
+        assert panel_color == "rgb(24, 27, 31)"
         page.locator("#focus").click()
         page.locator("#name").fill("Focus")
         page.locator("#submit").click()
         viewer = page.frame_locator("iframe")
         viewer.locator('.bottomDock [data-side="bottom"] [data-tab="scene"].on').wait_for()
+        assert viewer.locator("#tab-scene").evaluate("e => getComputedStyle(e.parentNode).backgroundColor") == panel_color
         viewer.locator('.bottomDock [data-side="bottom2"] [data-tab="analysis"].on').wait_for()
         assert viewer.locator('.bottomDock [data-side="bottom2"] [data-tab="monitors"]').is_visible()
         assert viewer.locator("#views .on").get_attribute("data-view") == "iso"

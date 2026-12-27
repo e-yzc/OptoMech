@@ -266,6 +266,9 @@ def _handler(library: Workspace | None, single: _SceneDoc | _SessionDoc | None,
             version = arg("version") or None  # the version the page draws: what it asks about is answered from it
             try:
                 if library is not None:
+                    if url.path == "/instrument.css":
+                        self._send(_PAGE.with_name("instrument.css").read_bytes(), "text/css; charset=utf-8")
+                        return
                     if url.path == "/":
                         home = _PAGE.with_name("home.html").read_bytes()
                         if getattr(sys, "frozen", False):

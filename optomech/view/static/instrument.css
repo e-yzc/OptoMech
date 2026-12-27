@@ -1,0 +1,12 @@
+/* Carbon surfaces and Instrument typography shared by the workspace and both viewers. */
+:root {
+  --panel: #181b1f; --text: #f1f4f6; --muted: #b7c5d0;
+  --bg: color-mix(in srgb,var(--panel),black 30%); --panel2: color-mix(in srgb,var(--panel),white 6%);
+  --line: color-mix(in srgb,var(--panel),white 16%); --active: color-mix(in srgb,var(--sel) 19%,var(--panel));
+  --accent: #6bd3ff; --ok: #4cc38a; --warn: #f2b84b; --bad: #ff6b6b; --sel: #e2e9ed; --note: #ffd166;
+  --canvas: #1b1b22; --hardware: #38424c; --alloy: #8d96a0; --glass: #a8d7ff;
+  --mono: ui-monospace, Menlo, monospace;
+  color-scheme:dark; font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Inter, sans-serif;
+}
+.instrument-title { font:600 16px var(--mono); letter-spacing:.035em; }
+.instrument-label { font:600 10px system-ui,sans-serif; letter-spacing:.08em; text-transform:uppercase; }

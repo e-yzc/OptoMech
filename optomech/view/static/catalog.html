@@ -4,60 +4,71 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>OptoMech catalog audit</title>
+<link rel="icon" href="data:,">
+<link rel="stylesheet" href="./instrument.css">
 <style>
-  :root {
-    --bg: #0d1014; --panel: #151a21; --line: #262d38; --text: #e6e9ee; --muted: #8b95a5;
-    --accent: #ff5a3c; --ok: #4cc38a; --warn: #f2b84b; --bad: #ff6b6b;
-    font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Inter, sans-serif;
-  }
+  :root { accent-color:var(--accent); }
+  :focus-visible { outline:2px solid var(--accent); outline-offset:-2px; }
   * { box-sizing: border-box; }
   html, body { margin: 0; height: 100%; background: var(--bg); color: var(--text); font-size: 13px; }
-  #app { display: grid; grid-template-columns: 250px 1fr 370px; height: 100%; }
+  #app { display:grid; grid-template-columns:clamp(210px,20vw,260px) minmax(0,1fr) clamp(310px,29vw,390px);
+         grid-template-rows:minmax(0,1fr); height:100%; }
   nav, aside { background: var(--panel); overflow-y: auto; }
   nav { border-right: 1px solid var(--line); padding: 14px 0; }
   aside { border-left: 1px solid var(--line); padding: 16px; }
-  nav h1 { padding: 0 14px; }
+  nav h1 { padding: 0 14px 6px; }
   nav .meta { padding: 0 14px 8px; }
   nav h2 { padding: 0 14px; margin: 16px 0 4px; }
-  nav button { display: grid; grid-template-columns: 10px 1fr; gap: 8px; align-items: baseline; width: 100%; text-align: left;
+  nav button { display: grid; grid-template-columns: 10px minmax(0,1fr); gap: 8px; align-items: baseline; width: 100%; text-align: left;
                background: none; border: 0; border-left: 3px solid transparent; color: var(--text); font: inherit;
                padding: 6px 14px 6px 11px; cursor: pointer; }
-  nav button:hover { background: #1b212a; }
-  nav button[aria-current="true"] { background: #1f2630; border-left-color: var(--accent); }
-  nav button small { display: block; color: var(--muted); font-size: 11px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  nav button:hover { background:var(--panel2); }
+  nav button > span:last-child { min-width:0; font:12px var(--mono); overflow-wrap:anywhere; }
+  nav button[aria-current="true"] { background:var(--active); border-left-color:var(--sel); }
+  nav button small { display:block; color:var(--muted); font:11px system-ui,sans-serif; margin-top:3px;
+                     white-space:nowrap; overflow:hidden; text-overflow:ellipsis; }
   .mark { width: 8px; height: 8px; border-radius: 50%; background: var(--muted); display: inline-block; }
   .mark.ok { background: var(--ok); } .mark.bad { background: var(--bad); } .mark.none { background: none; border: 1px solid var(--muted); }
+  #viewer { display:grid; grid-template-rows:auto minmax(0,1fr) auto; background:var(--canvas); min-width:0; min-height:0; }
   #stage { position: relative; min-width: 0; overflow: hidden; }
   #stage canvas { display: block; }
   #labels { position: absolute; inset: 0; pointer-events: none; }
-  .label { font-size: 12px; font-weight: 600; padding: 0 4px; border-radius: 3px; background: rgba(13,16,20,.72); }
-  #toggles { position: absolute; left: 12px; top: 12px; display: flex; gap: 14px; padding: 8px 10px; border-radius: 6px;
-             background: rgba(21,26,33,.9); border: 1px solid var(--line); }
+  .label { font:600 11px var(--mono); padding:1px 4px; background:var(--panel); }
+  #toggles { display:flex; flex-wrap:wrap; gap:6px 14px; padding:10px 12px;
+             background:var(--panel2); border-bottom:1px solid var(--line); }
+  #toggles input { margin:0; }
   #toggles label { display: flex; gap: 6px; align-items: center; cursor: pointer; }
   .swatch { width: 10px; height: 10px; border-radius: 2px; display: inline-block; }
-  #note { position: absolute; left: 12px; right: 12px; top: 56px; padding: 8px 10px; border-radius: 6px; color: var(--muted);
-          background: rgba(21,26,33,.9); border: 1px solid var(--line); }
+  #note { font-size:12px; line-height:1.4; padding:8px 12px; color:var(--muted); background:var(--panel); }
   tr.none td { color: var(--warn); } tr.none td:first-child { color: var(--text); }
   .chip.warn { color: var(--warn); border-color: #6b5426; }
   .mark.warn { background: var(--warn); }
-  #hint { position: absolute; left: 12px; right: 12px; bottom: 10px; color: var(--muted); font-size: 11px; }
+  #hint { padding:10px 12px; color:var(--muted); background:var(--panel2); border-top:1px solid var(--line); font-size:11px; }
   #frame { color: var(--text); font-size: 12px; margin-bottom: 3px; }
-  h1 { font-size: 15px; margin: 0 0 2px; font-weight: 600; }
-  h2 { font-size: 11px; letter-spacing: .08em; text-transform: uppercase; color: var(--muted); margin: 22px 0 8px; font-weight: 600; }
-  .meta { color: var(--muted); font-size: 12px; }
+  h1 { font:600 16px var(--mono); letter-spacing:.035em; margin:0 0 4px; overflow-wrap:anywhere; }
+  h2 { font-size: 10px; letter-spacing: .08em; text-transform: uppercase; color: var(--muted); margin: 22px 0 8px; font-weight: 600; }
+  .meta { color:var(--muted); font-size:12px; line-height:1.5; }
   .chips { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 10px; }
-  .chip { border: 1px solid var(--line); border-radius: 999px; padding: 2px 9px; font-size: 11px; color: var(--muted); }
+  .chip { border: 1px solid var(--line); border-radius: 1px; padding: 2px 9px; font-size: 11px; color: var(--muted); }
   .chip.ok { color: var(--ok); border-color: #24543e; } .chip.bad { color: var(--bad); border-color: #6b2d2d; }
+  td,th { overflow-wrap:anywhere; }
+  td.n,td.v { font:11px var(--mono); }
   table { width: 100%; border-collapse: collapse; }
   td, th { padding: 4px 4px; text-align: left; border-bottom: 1px solid var(--line); vertical-align: top; }
   th { color: var(--muted); font-weight: 500; font-size: 11px; }
   td.n, th.n { text-align: right; font-variant-numeric: tabular-nums; }
   tr.bad td { color: var(--bad); } tr.bad td:first-child { color: var(--text); }
   td.k { color: var(--muted); } td.v { text-align: right; font-variant-numeric: tabular-nums; word-break: break-word; }
-  p { margin: 0 0 8px; line-height: 1.45; } a { color: #8fb8ff; word-break: break-all; }
-  code { font-family: ui-monospace, Menlo, monospace; font-size: 12px; }
+  p { margin: 0 0 8px; line-height: 1.45; } a { color: var(--accent); word-break: break-all; }
+  code { font-family: var(--mono); font-size: 12px; }
   .empty { color: var(--muted); }
-  @media (max-width: 900px) { #app { grid-template-columns: 1fr; grid-template-rows: 30% 40% 30%; } }
+  @media (max-width: 900px) {
+    #app { grid-template-columns:minmax(0,1fr); grid-template-rows:25% 45% 30%; }
+    #frame { display:none; }
+    #toggles { gap:6px 10px; padding:8px; }
+    #hint { padding:6px 10px; }
+    nav,aside { border:0; }
+  }
 </style>
 <script type="importmap">
 { "imports": {
@@ -74,14 +85,16 @@
     <div class="meta" id="summary">Loading the catalog…</div>
     <div id="list"></div>
   </nav>
-  <div id="stage">
-    <div id="labels"></div>
-    <div id="note" style="display:none"></div>
-    <div id="toggles">
-      <label><input type="checkbox" id="showVendor" checked><span class="swatch" style="background:#aab3c2"></span>Vendor body</label>
-      <label><input type="checkbox" id="showModel" checked><span class="swatch" style="background:#ff5a3c"></span>Engine model</label>
-      <label><input type="checkbox" id="showAxes" checked>Part frame</label>
+  <div id="viewer">
+    <div>
+      <div id="toggles" class="instrument-label">
+        <label><input type="checkbox" id="showVendor" checked><span class="swatch" style="background:var(--alloy)"></span>Vendor body</label>
+        <label><input type="checkbox" id="showModel" checked><span class="swatch" style="background:var(--accent)"></span>Engine model</label>
+        <label><input type="checkbox" id="showAxes" checked>Part frame</label>
+      </div>
+      <div id="note" style="display:none"></div>
     </div>
+    <div id="stage"><div id="labels"></div></div>
     <div id="hint"><div id="frame"></div>x red y green z blue drag to orbit right-drag to pan scroll to zoom lengths in mm</div>
   </div>
   <aside id="detail"><p class="empty">Pick a part on the left.</p></aside>
@@ -101,37 +114,36 @@ function note(text) { $('note').textContent = text || ''; $('note').style.displa
 
 let view = null;
 try {
-  const [THREE, controls, labels] = await Promise.all([import('three'), import('three/addons/controls/OrbitControls.js'),
-                                                      import('three/addons/renderers/CSS2DRenderer.js')]);
-  view = makeView(THREE, controls.OrbitControls, labels.CSS2DRenderer, labels.CSS2DObject);
+  const [THREE, controls, labels, lighting] = await Promise.all([import('three'), import('three/addons/controls/OrbitControls.js'),
+                                                      import('three/addons/renderers/CSS2DRenderer.js'), import('./lighting.js')]);
+  view = makeView(THREE, controls.OrbitControls, labels.CSS2DRenderer, labels.CSS2DObject, lighting.lightScene);
 } catch (e) {
   $('toggles').style.display = 'none'; $('hint').style.display = 'none';
   note('The 3D view failed to start. The parts list and audit are still available.');
   console.error(e);
 }
 
-function makeView(THREE, OrbitControls, CSS2DRenderer, CSS2DObject) {
+function makeView(THREE, OrbitControls, CSS2DRenderer, CSS2DObject, lightScene) {
   const renderer = new THREE.WebGLRenderer({ antialias: true });
   renderer.setPixelRatio(Math.min(devicePixelRatio, 2));
   stage.prepend(renderer.domElement);
   const labelRenderer = new CSS2DRenderer({ element: $('labels') });
   const scene = new THREE.Scene();
-  scene.background = new THREE.Color(0x0d1014);
+  lightScene(scene, THREE);
   const camera = new THREE.PerspectiveCamera(35, 1, 0.1, 50000);
   camera.up.set(0, 0, 1);
   const controls = new OrbitControls(camera, renderer.domElement);
   controls.enableDamping = true;
-  scene.add(new THREE.HemisphereLight(0xffffff, 0x1a2230, 1.7));
-  const sun = new THREE.DirectionalLight(0xffffff, 1.5);
-  sun.position.set(-200, -300, 500);
-  scene.add(sun);
   const groups = { vendor: new THREE.Group(), model: new THREE.Group(), axes: new THREE.Group() };
   scene.add(groups.vendor, groups.model, groups.axes);
 
   function resize() {
     const w = stage.clientWidth, h = stage.clientHeight;
+    if (!w || !h) return;
     renderer.setSize(w, h); labelRenderer.setSize(w, h);
-    camera.aspect = w / h; camera.updateProjectionMatrix();
+    camera.aspect = w / h;
+    camera.zoom = Math.min(1, camera.aspect);
+    camera.updateProjectionMatrix();
   }
   new ResizeObserver(resize).observe(stage);
   resize();
@@ -151,19 +163,21 @@ function makeView(THREE, OrbitControls, CSS2DRenderer, CSS2DObject) {
     group.add(new THREE.LineSegments(new THREE.EdgesGeometry(geometry, 28), edge));
   }
 
+  const colors = getComputedStyle(document.documentElement);
+  const modelColor = colors.getPropertyValue('--accent').trim();
   const FILL = {
-    vendor: new THREE.MeshStandardMaterial({ color: 0xaab3c2, metalness: 0.35, roughness: 0.6, side: THREE.DoubleSide,
+    vendor: new THREE.MeshStandardMaterial({ color: colors.getPropertyValue('--alloy').trim(), metalness: 0.12, roughness: 0.8, side: THREE.DoubleSide,
                                              polygonOffset: true, polygonOffsetFactor: 1, polygonOffsetUnits: 1 }),
-    model: new THREE.MeshBasicMaterial({ color: 0xff5a3c, transparent: true, opacity: 0.16, side: THREE.DoubleSide, depthWrite: false }),
+    model: new THREE.MeshBasicMaterial({ color: modelColor, transparent: true, opacity: 0.16, side: THREE.DoubleSide, depthWrite: false }),
   };
   const EDGE = {
-    vendor: new THREE.LineBasicMaterial({ color: 0x2a303a }),
-    model: new THREE.LineBasicMaterial({ color: 0xff5a3c }),
+    vendor: new THREE.LineBasicMaterial({ color: colors.getPropertyValue('--hardware').trim() }),
+    model: new THREE.LineBasicMaterial({ color: modelColor }),
   };
 
   function drawAxes(length) {
     clear(groups.axes);
-    for (const [dir, color, name] of [[[1, 0, 0], 0xff5c5c, 'x'], [[0, 1, 0], 0x4cc38a, 'y'], [[0, 0, 1], 0x5aa2ff, 'z']]) {
+    for (const [dir, color, name] of [[[1, 0, 0], 0xff8279, 'x'], [[0, 1, 0], 0x7adca4, 'y'], [[0, 0, 1], 0x78bdff, 'z']]) {
       const v = new THREE.Vector3(...dir);
       const arrow = new THREE.ArrowHelper(v, new THREE.Vector3(), length, color, length * 0.12, length * 0.05);
       arrow.traverse(o => { if (o.material) { o.material.depthTest = false; o.renderOrder = 5; } });
@@ -189,7 +203,7 @@ function makeView(THREE, OrbitControls, CSS2DRenderer, CSS2DObject) {
     const span = Math.max(size.x, size.y, size.z);
     drawAxes(Math.max(span * 0.45, 8));
     controls.target.copy(centre);
-    camera.position.copy(centre).add(new THREE.Vector3(1.3, -1.4, 0.9).multiplyScalar(span * 1.25));
+    camera.position.copy(centre).add(new THREE.Vector3(1.3, -1.4, 0.9).multiplyScalar(span * 1.45));
     camera.near = span / 500; camera.far = span * 100; camera.updateProjectionMatrix();
   }
 
