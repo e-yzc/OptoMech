@@ -780,6 +780,13 @@ def _trace_batch(scenes: list[Scene], max_bounces: int, max_rays: int, escape_le
     ext = backend()
     reduce_clip = K.clip_reduce if ext is None else ext.clip_reduce
 
+    def ray_kernel(name, *args):
+        if ext is None:
+            with K.PARALLEL:
+                getattr(K, name)(*args)
+        else:
+            getattr(ext, name)(*args, numba.get_num_threads())
+
     def nearest(pos, direc, geo, bodies_too=True, clip=None):
         """best_t, best_k and, with clip = (ent, gorder, power), the clipping of the light itself: per entry and surface
         the rays and power passing just outside its aperture, each row's first such surface (-1 none) and the count of
@@ -797,10 +804,9 @@ def _trace_batch(scenes: list[Scene], max_bounces: int, max_rays: int, escape_le
             if clip_buf.shape[0] < b - a:
                 clip_buf = np.empty((b - a, S), dtype=np.bool_)
             buf = clip_buf[:b - a]
-            with K.PARALLEL:
-                K.nearest(pos[a:b], direc[a:b], geo[a:b], n_surf, nb_, eps, CULL, SF, SI, SA, SP, BF, XF, XI, XO,
-                          n_nodes, scratch, best_t[a:b], best_k[a:b], buf, hit_scratch, coincident,
-                          clip[1][a:b] if clip is not None else np.empty(0, dtype=np.int64))
+            ray_kernel("nearest", pos[a:b], direc[a:b], geo[a:b], n_surf, nb_, eps, CULL, SF, SI, SA, SP, BF, XF, XI, XO,
+                       n_nodes, scratch, best_t[a:b], best_k[a:b], buf, hit_scratch, coincident,
+                       clip[1][a:b] if clip is not None else np.empty(0, dtype=np.int64))
             if monitors and coincident[:b - a].max() >= 0:
                 row = int(np.argmax(coincident[:b - a] >= 0))
                 g = int(geo[a + row])
@@ -1299,20 +1305,17 @@ def _trace_batch(scenes: list[Scene], max_bounces: int, max_rays: int, escape_le
         wrong, tir = np.empty(n, dtype=np.bool_), np.empty(n, dtype=np.bool_)
         lost = np.empty(n, dtype=np.int16)  # a bit per evanescent order of a phase surface (up to NORD_MAX)
         ghost = gorder < gmax[ent] if ghosting else np.zeros(n, dtype=np.bool_)
-        if polarized:  # each ray's field goes through _interact_ray
+        incident = (pos, direc, geo, best_t, best_k, n_med, power, opl, wi, path, ghost,
+                    wavemod.PATH_MULTIPLIER, wavemod.PATH_MODULUS, SF, SI, SA, NTAB, SS)
+        outgoing = (new_pos, new_dir, new_n, new_power, new_opl, new_path, status, child_dir,
+                    child_power, child_path, rec, wrong, tir, lost)
+        if polarized:
             new_field, child_field = np.empty_like(efield), np.empty_like(efield)
-            with K.PARALLEL:
-                K.interact_pol(pos, direc, geo, best_t, best_k, n_med, power, opl, wi, path, ghost,
-                               wavemod.PATH_MULTIPLIER, wavemod.PATH_MODULUS, SF, SI, SA, NTAB, SS,
-                               efield.view(np.float64), new_pos, new_dir, new_n, new_power, new_opl, new_path, status,
-                               child_dir, child_power, child_path, rec, wrong, tir, lost, new_field.view(np.float64),
-                               child_field.view(np.float64))
+            ray_kernel("interact_pol", *incident, efield.view(np.float64), *outgoing,
+                       new_field.view(np.float64), child_field.view(np.float64))
         else:
-            with K.PARALLEL:
-                K.interact(pos, direc, geo, best_t, best_k, n_med, power, opl, wi, path, ghost,
-                           wavemod.PATH_MULTIPLIER, wavemod.PATH_MODULUS, SF, SI, SA, NTAB, SS, new_pos, new_dir,
-                           new_n, new_power, new_opl, new_path, status, child_dir, child_power, child_path, rec, wrong,
-                           tir, lost)
+            ray_kernel("interact", *incident, *outgoing)
+        del incident, outgoing  # release references before regrouping a large batch
         if fast:  # the bounce's counts, in one compiled pass (the NumPy below, where not fast)
             out_rows, seen_rows, ghost_rows, n_stop = K.tally(
                 ent, best_k, power, status, gorder, prim is not None, ent_role, wrong, tir,
@@ -1343,11 +1346,10 @@ def _trace_batch(scenes: list[Scene], max_bounces: int, max_rays: int, escape_le
             odir, ofield = np.empty((m, K.NORD_MAX, 3)), np.empty((m, K.NORD_MAX, 6))
             opow, oopl = np.empty((m, K.NORD_MAX)), np.empty((m, K.NORD_MAX))
             opath = np.empty((m, K.NORD_MAX), dtype=np.int64)
-            with K.PARALLEL:
-                K.orders(drows, pos, direc, geo, best_t, best_k, n_med, power, opl, wi, path,
-                         wavemod.PATH_MULTIPLIER, wavemod.PATH_MODULUS, SF, SI, SA, NTAB,
-                         efield.view(np.float64) if polarized else np.zeros((1, 6)), polarized, oflag, odir, opow,
-                         oopl, opath, ofield)
+            ray_kernel("orders", drows, pos, direc, geo, best_t, best_k, n_med, power, opl, wi, path,
+                       wavemod.PATH_MULTIPLIER, wavemod.PATH_MODULUS, SF, SI, SA, NTAB,
+                       efield.view(np.float64) if polarized else np.zeros((1, 6)), polarized,
+                       oflag, odir, opow, oopl, opath, ofield)
             gone = oflag == 2
             if prim is not None:
                 gone &= prim[drows][:, None]

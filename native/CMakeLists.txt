@@ -2,7 +2,9 @@ cmake_minimum_required(VERSION 3.18)
 project(optomech_native LANGUAGES CXX)
 find_package(Python 3.12 REQUIRED COMPONENTS Interpreter Development.Module)
 find_package(nanobind CONFIG REQUIRED)
-nanobind_add_module(_optomech_native NOMINSIZE module.cpp field.cpp turn.cpp clip.cpp phases.cpp power.cpp focus.cpp)
+nanobind_add_module(_optomech_native NOMINSIZE
+    module.cpp field.cpp turn.cpp interact.cpp nearest.cpp clip.cpp phases.cpp power.cpp focus.cpp
+    physics.h interaction.h intersection.h)
 target_compile_features(_optomech_native PRIVATE cxx_std_17)
 if(MSVC)
     target_compile_options(_optomech_native PRIVATE /fp:strict)

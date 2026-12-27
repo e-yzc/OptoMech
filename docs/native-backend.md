@@ -1,12 +1,14 @@
 # Optional C++ kernels
 
-The CPU engine can run eight operations in C++17. The rest of the trace,
-including the general intersection search and surface interactions, still
-uses the existing engine. Numba remains required and provides an independent
-reference for each migrated operation.
+The CPU engine can run twelve operations in C++17, including the general
+intersection search and the surface response at every bounce. Numba remains
+the reference for each migrated operation. It is also required for bookkeeping
+such as ray tallies, segment recording, child selection and regrouping.
 
 | Operation | C++ | Numba reference |
 | --- | --- | --- |
+| Nearest surface or body, direct and indexed search | [nearest.cpp](../native/nearest.cpp) and [intersection.h](../native/intersection.h) | [kernels.nearest](../optomech/engine/kernels.py) |
+| Scalar and polarized surface response and additional diffraction orders | [interact.cpp](../native/interact.cpp) and [interaction.h](../native/interaction.h) | [kernels.interact, interact_pol and orders](../optomech/engine/kernels.py) |
 | Gaussian field and spatial derivatives, including Jones vectors and incoherent copies | [field.cpp](../native/field.cpp) | [field._field_sum](../optomech/wave/field.py) |
 | Carried launch axes and reflection counts | [turn.cpp](../native/turn.cpp) | [kernels.turn and kernels.carry](../optomech/engine/kernels.py) |
 | Beamlet neighbour matching | [focus.cpp](../native/focus.cpp) | [kernels.focus_neighbours](../optomech/engine/kernels.py) |
@@ -41,7 +43,9 @@ Both implementations ship in this configuration.
 ```sh
 uv run pytest -q
 OPTOMECH_BACKEND=cpp uv run --with ./native python -m pytest -q
+uv run --with ./native python -m pytest -q --slow tests/engine/test_native_parity.py
 uv run --with ./native benchmarks/native/integrated.py
+uv run --with ./native benchmarks/native/trace_bench.py
 ```
 
 The [transport tests](../tests/engine/test_cpp_turn.py) require exact axes
@@ -52,6 +56,19 @@ check native calls, compare the entire trace including ghost hits, and compare
 integrated power, sampled fields and gradients for each wave group at the detector.
 They require identical discrete data and
 allow absolute and relative errors of 1e-10 for floating-point results.
+The slow parity run includes all top-level YAML examples. The
+[nearest tests](../tests/engine/test_cpp_nearest.py) check exact distances,
+surface indices, clipping and coincident monitors. The
+[interaction tests](../tests/engine/test_cpp_interact.py) cover all fifteen
+surface kinds and compare active and untouched output slots.
+
+The native kernels use the same packed tables as Python. Update the constants
+in [physics.h](../native/physics.h) whenever the layout in
+[kernels.py](../optomech/engine/kernels.py) changes. The C++ bindings check
+dimensions, packed indices and output aliasing before the unchecked table
+accesses. The direct and indexed searches share the intersection routines.
+An indexed search reuses the previous object as a hint within fixed runs
+of 32 rays. A tie still goes to the lower object index.
 
 The integrated benchmark times warm Python calls including dispatch and
 output allocation. It alternates backends for 16 samples per implementation
@@ -104,3 +121,39 @@ cached total.
 Three additional runs of the large reflection case gave 1.66–1.67× at
 one worker and 1.09–1.22× at four. These are operation timings. They
 do not establish a whole-scene speedup or a gain on other architectures.
+
+## General intersections and interactions on Apple M5
+
+[The trace benchmark](../benchmarks/native/trace_bench.py) captures the packed
+inputs at every bounce and compares all defined outputs with Numba. It times
+the largest batch for each kernel over 16 alternating trials per backend.
+Full traces use six alternating trials per backend with the same loaded scenes.
+They include packing and ray bookkeeping with segment recording disabled.
+They exclude loading YAML, JIT compilation, report rendering and CAD.
+
+Warm median milliseconds with four workers are shown below.
+
+| Optical trace | Numba | C++ | Speedup |
+| --- | ---: | ---: | ---: |
+| Shaped apertures, clipped beam and spectrometer, with ghosts | 81.72 | 58.29 | 1.40× |
+| Gallery confocal spectrometer | 335.82 | 247.32 | 1.36× |
+| Polarization and a polarized grating | 53.36 | 42.23 | 1.26× |
+
+For the same traces with one worker the speedups were 1.71×, 1.59× and
+1.58× respectively. Absolute timings vary with machine load.
+
+| Four-worker operation | Rays or order rows | Numba (ms) | C++ (ms) | Speedup |
+| --- | ---: | ---: | ---: | ---: |
+| Mixed nearest search | 115,441 | 11.944 | 5.843 | 2.04× |
+| Mixed interaction | 115,441 | 1.262 | 0.978 | 1.29× |
+| Mixed diffraction orders | 32,768 | 0.980 | 0.775 | 1.26× |
+| Confocal indexed search | 54,000 | 11.306 | 6.166 | 1.83× |
+| Confocal interaction | 54,000 | 0.796 | 0.568 | 1.40× |
+| Polarized nearest search | 98,304 | 7.397 | 3.768 | 1.96× |
+| Polarized interaction | 98,304 | 1.336 | 1.124 | 1.19× |
+| Polarized diffraction orders | 32,768 | 1.277 | 1.069 | 1.19× |
+
+On this machine, all 27 top-level example files and five gallery files
+matched exactly across both modes for trace arrays, sampled complex fields,
+gradients and integrated power. The automated floating-point comparisons
+retain tolerances for differences between platforms.

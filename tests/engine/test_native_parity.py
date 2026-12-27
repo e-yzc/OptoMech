@@ -10,7 +10,11 @@ from optomech.engine.trace import ghost_orders
 from optomech.wave.field import field
 
 native = pytest.importorskip("_optomech_native")
-GALLERY = Path(__file__).resolve().parents[2] / "optomech/view/static/examples"
+ROOT = Path(__file__).resolve().parents[2]
+GALLERY = ROOT / "optomech/view/static/examples"
+# The gallery's confocal grating traces a single order. Exercise additional orders,
+# explicit polarization and monitor crossings on three more shipped designs.
+EXTRA = [ROOT / f"examples/{name}.yaml" for name in ("spectrometer", "polarization", "shaped_apertures")]
 
 
 def _run(path):
@@ -42,7 +46,7 @@ def _compare(actual, reference, path):
         np.testing.assert_array_equal(actual, reference, err_msg=path)
 
 
-@pytest.mark.parametrize("path", sorted(GALLERY.glob("*.yaml")), ids=lambda path: path.stem)
+@pytest.mark.parametrize("path", sorted(GALLERY.glob("*.yaml")) + EXTRA, ids=lambda path: path.stem)
 def test_native_gallery(monkeypatch, path):
     calls = set()
 
@@ -55,7 +59,8 @@ def test_native_gallery(monkeypatch, path):
 
         monkeypatch.setattr(native, name, record)
 
-    for name in ("turn", "carry", "field_sum", "clip_reduce", "pair_kernel", "focus_neighbours",
+    for name in ("nearest", "interact", "interact_pol", "orders",
+                 "turn", "carry", "field_sum", "clip_reduce", "pair_kernel", "focus_neighbours",
                  "count_foci", "flood_signs"):
         track(name)
 
@@ -65,7 +70,13 @@ def test_native_gallery(monkeypatch, path):
 
     monkeypatch.setenv("OPTOMECH_BACKEND", "cpp")
     actual, native_fields = _run(path)
-    assert "clip_reduce" in calls
+    assert {"nearest", "clip_reduce"} <= calls
+    if path.stem != "polarization":
+        assert "interact" in calls
+    if path.stem in ("polarization", "michelson"):
+        assert "interact_pol" in calls
+    if path.stem == "spectrometer":
+        assert "orders" in calls
     if fields:
         assert {"turn", "field_sum", "pair_kernel", "focus_neighbours", "count_foci", "flood_signs"} <= calls
     if path.stem == "michelson":
@@ -76,3 +87,37 @@ def test_native_gallery(monkeypatch, path):
 
     _compare(vars(actual), vars(reference), "trace")
     _compare(native_fields, fields, "field_and_gradient")
+
+
+@pytest.mark.slow
+@pytest.mark.parametrize("path", sorted((ROOT / "examples").glob("*.yaml")), ids=lambda path: path.stem)
+def test_native_example(monkeypatch, path):
+    """Compare unmodified examples including large confocal and fibre designs."""
+    monkeypatch.setenv("OPTOMECH_BACKEND", "numba")
+    reference, fields = _run(path)
+    monkeypatch.setenv("OPTOMECH_BACKEND", "cpp")
+    actual, native_fields = _run(path)
+    _compare(vars(actual), vars(reference), "trace")
+    _compare(native_fields, fields, "field_and_gradient")
+
+
+@pytest.mark.parametrize("radius", [51.5, [51.5, 82.0]])
+def test_aspheric_intersections_and_refraction(monkeypatch, radius):
+    """The two Newton solvers and their normals must agree through both faces."""
+    from optomech import scene_from_dict
+
+    scene = scene_from_dict({
+        "sources": [{"name": "src", "type": "collimated", "position": [0, 0, 0], "axis": [1, 0, 0],
+                     "diameter": 20., "wavelength_nm": 587.6, "rays": 2049}],
+        "elements": [
+            {"name": "L", "type": "lens", "axis": [1, 0, 0], "position": [50, 0, 0],
+             "diameter": 25.4, "thickness": 6., "material": "N-BK7",
+             "r1": radius, "r2": -80., "asphere1": [2e-6, -1e-8], "asphere2": [1e-6]},
+            {"name": "det", "type": "detector", "position": [90, 0, 0], "axis": [1, 0, 0], "size": [60, 60]},
+        ],
+    })
+    monkeypatch.setenv("OPTOMECH_BACKEND", "numba")
+    reference = trace(scene, device="cpu")
+    assert len(reference.detector_hits["det"]["ray"]) > 1000
+    monkeypatch.setenv("OPTOMECH_BACKEND", "cpp")
+    _compare(vars(trace(scene, device="cpu")), vars(reference), "trace")

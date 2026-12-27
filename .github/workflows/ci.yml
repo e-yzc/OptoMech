@@ -127,3 +127,4 @@ jobs:
       - run: uv sync --locked --python 3.12
       - run: uv run --locked --with ./native python -c "from optomech._native import backend; assert backend()"
       - run: uv run --locked --with ./native python -m pytest -q
+      - run: uv run --locked --with ./native python -m pytest -q --slow tests/engine/test_native_parity.py -k native_example

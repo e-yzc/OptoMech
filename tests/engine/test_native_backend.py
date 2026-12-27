@@ -26,3 +26,20 @@ def test_optional_extension(monkeypatch):
     monkeypatch.setenv("OPTOMECH_BACKEND", "c++")
     with pytest.raises(ValueError, match="OPTOMECH_BACKEND"):
         _native.backend()
+
+
+def test_packed_physics_constants_match_reference():
+    """Catch stale column indices or status codes even on the pure Python CI job."""
+    import re
+    from pathlib import Path
+
+    from optomech.engine import kernels
+
+    header = (Path(__file__).parents[2] / "native/physics.h").read_text()
+    constants = dict(re.findall(r"inline constexpr (?:I|double) (\w+) = ([^;]+);", header))
+    assert {"NF", "NI", "NB", "NORD_MAX", "NTAB_COLS", "CONTINUES", "KIND_REFRACT"} <= constants.keys()
+    aliases = {"Pi": "_PI", "TwoPi": "_TWO_PI", "Infinity": "_INF"}
+    for name, literal in constants.items():
+        key = aliases.get(name, name.replace("KIND_", "_"))
+        value = float("inf") if literal == "std::numeric_limits<double>::infinity()" else float(literal)
+        assert value == getattr(kernels, key), name
