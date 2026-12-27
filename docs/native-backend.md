@@ -1,14 +1,17 @@
 # Optional C++ kernels
 
-The CPU engine can run twelve operations in C++17, including the general
-intersection search and the surface response at every bounce. Numba remains
-the reference for each migrated operation. It is also required for bookkeeping
-such as ray tallies, segment recording, child selection and regrouping.
+The CPU engine can run sixteen operations in C++17, including intersection
+search, surface response and ray bookkeeping at every bounce. Numba remains
+the reference for each migrated operation. The engine still imports Numba
+for worker settings, and the portable build includes both backends.
 
 | Operation | C++ | Numba reference |
 | --- | --- | --- |
 | Nearest surface or body, direct and indexed search | [nearest.cpp](../native/nearest.cpp) and [intersection.h](../native/intersection.h) | [kernels.nearest](../optomech/engine/kernels.py) |
 | Scalar and polarized surface response and additional diffraction orders | [interact.cpp](../native/interact.cpp) and [interaction.h](../native/interaction.h) | [kernels.interact, interact_pol and orders](../optomech/engine/kernels.py) |
+| Hit counts, power totals and child selection | [bookkeeping.cpp](../native/bookkeeping.cpp) | [kernels.tally and offspring](../optomech/engine/kernels.py) |
+| Segment history and compact ghost segments | [segments.cpp](../native/segments.cpp) | [kernels.segments](../optomech/engine/kernels.py) |
+| Stable next-bounce ordering, fields and ghost routes | [regroup.cpp](../native/regroup.cpp) | [kernels.regroup](../optomech/engine/kernels.py) |
 | Gaussian field and spatial derivatives, including Jones vectors and incoherent copies | [field.cpp](../native/field.cpp) | [field._field_sum](../optomech/wave/field.py) |
 | Carried launch axes and reflection counts | [turn.cpp](../native/turn.cpp) | [kernels.turn and kernels.carry](../optomech/engine/kernels.py) |
 | Beamlet neighbour matching | [focus.cpp](../native/focus.cpp) | [kernels.focus_neighbours](../optomech/engine/kernels.py) |
@@ -46,6 +49,7 @@ OPTOMECH_BACKEND=cpp uv run --with ./native python -m pytest -q
 uv run --with ./native python -m pytest -q --slow tests/engine/test_native_parity.py
 uv run --with ./native benchmarks/native/integrated.py
 uv run --with ./native benchmarks/native/trace_bench.py
+uv run --with ./native benchmarks/native/bookkeeping.py
 ```
 
 The [transport tests](../tests/engine/test_cpp_turn.py) require exact axes
@@ -61,6 +65,11 @@ The slow parity run includes all top-level YAML examples. The
 surface indices, clipping and coincident monitors. The
 [interaction tests](../tests/engine/test_cpp_interact.py) cover all fifteen
 surface kinds and compare active and untouched output slots.
+The [bookkeeping tests](../tests/engine/test_cpp_bookkeeping.py) require
+exact counts, cumulative powers and proposed children, including those
+at the power cutoff. The [segment tests](../tests/engine/test_cpp_segments.py)
+check every recorded column. The [regroup tests](../tests/engine/test_cpp_regroup.py)
+compare all 18 outputs and independently verify child ordering.
 
 The native kernels use the same packed tables as Python. Update the constants
 in [physics.h](../native/physics.h) whenever the layout in
@@ -157,3 +166,41 @@ On this machine, all 27 top-level example files and five gallery files
 matched exactly across both modes for trace arrays, sampled complex fields,
 gradients and integrated power. The automated floating-point comparisons
 retain tolerances for differences between platforms.
+
+## Ray bookkeeping on Apple M5
+
+[The bookkeeping benchmark](../benchmarks/native/bookkeeping.py) records
+segments and compares every returned column and updated tally exactly with
+Numba at each bounce. It replays the largest ray batch for tallies and
+segments, and the batch with the most children for selection and regrouping.
+Each operation uses 16 timed trials per backend.
+
+The full trace comparison uses six warm trials per backend and rotates the
+execution order. The hybrid configuration runs the earlier twelve operations
+in C++ and the four bookkeeping operations in Numba. The difference between
+hybrid and C++ isolates this migration. Each trace includes packing and
+segment history and excludes YAML loading, compilation, report generation
+and CAD.
+
+Each cell below is the median of three run medians in milliseconds with
+four workers. The hybrid and C++ times were close. The confocal trace took
+up to 3% less time with C++ across the three paired runs. For mixed and
+polarized traces the difference was within 2% in either direction.
+
+| Trace with segment history | Numba | Hybrid | C++ | Speedup over Numba |
+| --- | ---: | ---: | ---: | ---: |
+| Mixed with ghosts | 70.90 | 56.62 | 55.85 | 1.27× |
+| Confocal spectrometer | 250.38 | 197.74 | 191.54 | 1.31× |
+| Polarized grating and splitter | 43.96 | 37.26 | 37.35 | 1.18× |
+
+| Mixed workload operation | Rays | Numba (ms) | C++ (ms) |
+| --- | ---: | ---: | ---: |
+| Tally | 115,441 | 0.223 | 0.296 |
+| Segment recording | 115,441 | 3.107 | 2.521 |
+| Child selection | 74,482 | 0.220 | 0.265 |
+| Regrouping | 74,482 | 1.149 | 1.146 |
+
+Tally and child selection remained slower in isolation. Segment recording
+saved more time on the largest mixed packet. Regrouping gathers each column
+in a separate pass over the same ordered parent indices to limit concurrent
+memory streams. The selection and regrouping packets each had 53,624 children.

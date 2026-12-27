@@ -8,9 +8,12 @@ void bind_phases(nanobind::module_ &m);
 void bind_clip(nanobind::module_ &m);
 void bind_nearest(nanobind::module_ &m);
 void bind_interact(nanobind::module_ &m);
+void bind_bookkeeping(nanobind::module_ &m);
+void bind_segments(nanobind::module_ &m);
+void bind_regroup(nanobind::module_ &m);
 
 NB_MODULE(_optomech_native, m) {
-    m.attr("ABI_VERSION") = 3;
+    m.attr("ABI_VERSION") = 4;
     bind_field(m);
     bind_turn(m);
     bind_interact(m);
@@ -19,4 +22,7 @@ NB_MODULE(_optomech_native, m) {
     bind_phases(m);
     bind_power(m);
     bind_focus(m);
+    bind_regroup(m);
+    bind_segments(m);
+    bind_bookkeeping(m);
 }

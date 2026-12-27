@@ -1172,6 +1172,7 @@ def _trace_batch(scenes: list[Scene], max_bounces: int, max_rays: int, escape_le
                            + ((n_phase[r],) if counting and phasing else ())
                            + ((efield[r], pcopy[r]) if polarized else ()))
 
+    bookkeeping = K if ext is None else ext
     fast = COMPILED_BOOKKEEPING
     compact = fast and ghosting and not record_paths and not record_power and record_segments is True
     ghost_segs: list[tuple] = []
@@ -1317,7 +1318,7 @@ def _trace_batch(scenes: list[Scene], max_bounces: int, max_rays: int, escape_le
             ray_kernel("interact", *incident, *outgoing)
         del incident, outgoing  # release references before regrouping a large batch
         if fast:  # the bounce's counts, in one compiled pass (the NumPy below, where not fast)
-            out_rows, seen_rows, ghost_rows, n_stop = K.tally(
+            out_rows, seen_rows, ghost_rows, n_stop = bookkeeping.tally(
                 ent, best_k, power, status, gorder, prim is not None, ent_role, wrong, tir,
                 count["hits"], count["wrong"], count["stopped"], count["behind"], weight["stopped"], weight["hit"],
                 weight["behind"], body_rays, body_power, escaped, tirs)
@@ -1367,10 +1368,11 @@ def _trace_batch(scenes: list[Scene], max_bounces: int, max_rays: int, escape_le
                 # every ray met a surface and every one is kept: the arrays as they are, no copy (a dense trace)
                 record(None, True, pos, new_pos, best_k, bounce, status, rejected=wrong)
             elif record_segments:
-                cols = K.segments(ent, ray_id, wl, gorder, pos, direc, best_t, best_k, new_pos, status, opl, n_med,
-                                  power, first_clip, clipping, S, efield.view(np.float64) if polarized else no_field,
-                                  polarized, recorded, record_segments == "chief", chief_keys, float(escape_length),
-                                  bounce, record_segments == "report", compact)
+                cols = bookkeeping.segments(
+                    ent, ray_id, wl, gorder, pos, direc, best_t, best_k, new_pos, status, opl, n_med,
+                    power, first_clip, clipping, S, efield.view(np.float64) if polarized else no_field,
+                    polarized, recorded, record_segments == "chief", chief_keys, float(escape_length),
+                    bounce, record_segments == "report", compact)
                 if compact and cols[0].size > cols[9].size:
                     # The direct rays have full history. Ghosts need only the drawing columns.
                     direct = cols[9].size
@@ -1434,7 +1436,7 @@ def _trace_batch(scenes: list[Scene], max_bounces: int, max_rays: int, escape_le
         # Children too weak to trace (of no power, by default) are not made.
         if fast:  # in compiled passes: offspring finds them, regroup below builds the next bounce's rays
             o = (drows, oflag, odir, opow, oopl, opath, ofield) if drows.size else no_orders
-            keep, n_keep, new_last, par, c_slot, c_src, c_path, made = K.offspring(
+            keep, n_keep, new_last, par, c_slot, c_src, c_path, made = bookkeeping.offspring(
                 status, phased, best_k, last, S, ent, power, cmin, child_power, child_path, o[0], o[1], o[3], o[5])
             if neighboured and par.size:
                 made = agree(made, par, c_path)
@@ -1502,7 +1504,7 @@ def _trace_batch(scenes: list[Scene], max_bounces: int, max_rays: int, escape_le
         else:
             # the rays kept, then the children in surface order, in their parents' order, then by order slot
             if fast:
-                state = K.regroup(
+                state = bookkeeping.regroup(
                     keep, n_keep, par, c_slot, c_src, made, best_k, status, 1 << VIA_BITS, polarized, E,
                     new_pos, new_dir, new_power, new_opl, new_n, new_path, new_last,
                     new_field.view(np.float64) if polarized else no_field, wl, wi, n_med, ray_id, ent, via, gorder,

@@ -13,7 +13,7 @@ def _load() -> ModuleType | None:
         if exc.name != "_optomech_native":
             raise
         return None
-    if getattr(_optomech_native, "ABI_VERSION", None) != 3:
+    if getattr(_optomech_native, "ABI_VERSION", None) != 4:
         raise RuntimeError("Incompatible optomech-native extension. Rebuild from ./native.")
     return _optomech_native
 

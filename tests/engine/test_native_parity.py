@@ -59,7 +59,7 @@ def test_native_gallery(monkeypatch, path):
 
         monkeypatch.setattr(native, name, record)
 
-    for name in ("nearest", "interact", "interact_pol", "orders",
+    for name in ("nearest", "interact", "interact_pol", "orders", "tally", "segments", "offspring", "regroup",
                  "turn", "carry", "field_sum", "clip_reduce", "pair_kernel", "focus_neighbours",
                  "count_foci", "flood_signs"):
         track(name)
@@ -70,9 +70,10 @@ def test_native_gallery(monkeypatch, path):
 
     monkeypatch.setenv("OPTOMECH_BACKEND", "cpp")
     actual, native_fields = _run(path)
-    assert {"nearest", "clip_reduce"} <= calls
+    assert {"nearest", "clip_reduce", "tally", "offspring", "regroup"} <= calls
     if path.stem != "polarization":
-        assert "interact" in calls
+        # A dense ray bundle that hits a surface on every bounce needs no segment packing.
+        assert {"interact", "segments"} <= calls
     if path.stem in ("polarization", "michelson"):
         assert "interact_pol" in calls
     if path.stem == "spectrometer":
