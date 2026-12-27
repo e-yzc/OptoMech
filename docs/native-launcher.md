@@ -32,6 +32,11 @@ The launcher checks an Ed25519 signature, the platform and the increasing releas
 sequence, then verifies the SHA-256 digest of the downloaded runtime. It installs
 the complete GUI, engine and CAD bundle together in a separate directory.
 
+On macOS the crosshair in the menu bar stays visible while the server runs.
+Choose **Open OptoMech** or double-click the app again to open another tab
+on the same server. **Quit OptoMech** stops the server for all its tabs.
+The CAD and optics-only editions each run their own server.
+
 When **Update ready** appears, save edits, choose **Quit OptoMech** and reopen
 the same launcher. Closing a browser tab alone leaves the server running. No
 update interrupts the active workspace. Quitting during a download cancels it.
@@ -40,6 +45,43 @@ within the first 30 seconds, a normal double-click launch tries earlier copies.
 Each version occupies additional disk space. The launcher retains older builds
 for recovery. Vendor STEP models that were never cached remain unavailable offline.
 The bundled CAD engine can still generate catalog models.
+
+## Bundled CAD
+
+The portable build includes OpenCascade, STEP import and export, solid
+collision checks and model previews. It stages a private copy of build123d
+and omits the eager imports for 2D export, DXF import, 3MF meshing and
+STL primitive detection. The installed build123d package stays unchanged.
+IPython supplies the pretty-printer used by CAD shapes, and Matplotlib
+renders beam PNGs.
+
+When updating build123d, check `UNUSED_CAD_IMPORTS` in
+[`build_portable.py`](../scripts/build_portable.py) against the new package
+entry point. The builder stops if an expected import or export changes.
+The [packaging tests](../tests/view/test_portable_native.py) round-trip
+a solid through STEP with the omitted dependencies blocked.
+
+## Optics-only viewer
+
+CAD is optional at build time. The default command keeps the solid modeller
+in the app. To build a second viewer without it, run
+
+```sh
+uv run --locked --with ./native --with pyinstaller==6.22.3 scripts/build_portable.py --without-cad
+```
+
+On macOS the second app and its ZIP go in `dist/optics/`. The separate
+build ID prevents a running viewer of the other edition from opening in
+its place. Both editions use the same design files. The optics-only app
+retains schematic editing, optical tracing, detector reports and simplified
+hardware geometry. It hides solid previews and vendor mesh controls. Collision
+reports use approximate boxes and cylinders. Open the same design in the
+CAD edition to check solid clearances.
+
+For a local comparison, run
+`uv run benchmarks/native/portable.py dist/OptoMech.app dist/optics/OptoMech.app`.
+The benchmark checks the detector reports for equality and verifies the
+collision mode for each build. Collision timings cover different geometry.
 
 ## Local release rehearsal
 

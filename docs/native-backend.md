@@ -253,3 +253,32 @@ In the checkout, the four-worker optical benchmark with segment history
 disabled measured 251.86 ms for Numba and 184.98 ms for C++ on the confocal
 scene (1.36×), 56.51 and 41.52 ms on mixed optics (1.36×), and 35.50 and
 28.26 ms on polarized optics (1.26×).
+
+## Smaller distribution with bundled CAD
+
+On the same Apple M5, trimming optional CAD imports and development tools
+reduced the arm64 app from 428.26 to 338.04 MiB on disk and the ZIP from
+144.99 to 115.72 MiB. Both builds use the same C++ optical kernels. The
+[packaging notes](native-launcher.md#bundled-cad) describe which components
+remain.
+
+The [portable benchmark](../benchmarks/native/portable.py) alternated the
+previous build (7a43d4f) and the smaller app for three fresh launches per
+design and two opens per launch. Each cell shows previous → smaller medians
+in milliseconds. Across 15 launches per build, time to Home was 212 → 203 ms.
+All detector reports matched. The report column times the optical scene API
+including JSON transfer. It is part of the time to edit. CAD runs afterward.
+
+| Design | First editable | First report | First CAD | Repeat editable | Repeat report | Repeat CAD |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: |
+| Clipped beam | 320 → 334 | 19 → 20 | 2 → 2 | 27 → 30 | 17 → 19 | 2 → 2 |
+| Beam expander | 339 → 462 | 37 → 41 | 2403 → 1668 | 53 → 54 | 38 → 37 | 4 → 5 |
+| Fibre to fibre | 327 → 347 | 126 → 129 | 1 → 2 | 134 → 146 | 126 → 135 | 1 → 2 |
+| Michelson | 250 → 249 | 80 → 78 | 1473 → 679 | 88 → 87 | 78 → 78 | 3 → 3 |
+| Confocal spectrometer | 712 → 718 | 482 → 491 | 1548 → 747 | 542 → 568 | 505 → 525 | 33 → 36 |
+
+A separate four-trial comparison gave identical beam expander time to edit
+(232 ms each) and first CAD times of 1502 → 680 ms. The confocal first report
+took 473 → 488 ms, repeat report 478 → 463 ms, and first CAD check
+1449 → 718 ms. The consistent improvement was in loading CAD. Small changes
+in optical report time varied with the workload and trial.

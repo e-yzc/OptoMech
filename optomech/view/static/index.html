@@ -653,7 +653,7 @@
     <div class="tab" id="tab-monitors"><div id="monitorEmpty" class="meta">Add a monitor or detector to view its beam profile.</div></div>
     <div class="tab" id="tab-layers">
     <div id="toggles">
-      <label><input type="checkbox" id="vendorBodies" checked>Vendor bodies</label>
+      <label id="vendorBodiesOption"><input type="checkbox" id="vendorBodies" checked>Vendor bodies</label>
       <label><input type="checkbox" id="gridOn" checked>Grid (25 mm)</label>
       <label><input type="checkbox" id="labelsOn" checked>Labels</label>
       <label><input type="checkbox" id="measuresOn" checked>Measurements</label>
@@ -693,6 +693,7 @@
   </div>
   <span id="docState"></span><span id="status" role="status"></span>
   <span id="collisionStatus" role="status" hidden>Checking collisions…</span>
+  <span id="approximate" title="Collision checks use boxes and cylinders. Use the CAD edition to verify solid clearances." hidden>Approximate collisions</span>
   <button id="rayCount" aria-haspopup="dialog" title="Edit ray budget" hidden></button>
   <button id="reviewCounts" hidden></button>
 </footer>
@@ -1413,7 +1414,7 @@ function draw(data) {
   const add = (name, obj) => { if (!byName.has(name)) byName.set(name, []); byName.get(name).push(obj); };
 
   if ($('rayPreview').dataset.quality !== 'error') drawRays(draftRays || data,box);
-  const vendorOn = $('vendorBodies').checked;
+  const vendorOn = data.cad_available !== false && $('vendorBodies').checked;
   const body = s => (vendorOn && s.vendor && partGeometry.get(s.part)) || null;
   const waiting = [...requested].filter(part => !partGeometry.has(part)).length;
   const shapes = data.shapes || [];
@@ -3422,6 +3423,10 @@ $('epFollow').addEventListener('change', e => { epFollow = e.target.checked; if 
 let version = null, shownVersion = null, polling = false, pollSeq = 0;
 const dot = $('dot');
 function showBench(data) {
+  const noCAD = data.cad_available === false;
+  $('preview').hidden = noCAD;
+  $('vendorBodiesOption').hidden = noCAD;
+  $('approximate').hidden = !noCAD;
   // The recording timeline may refresh while the same step still shows the same trace.
   if ((lastData?.bench_version ?? shownVersion) !== (data.bench_version ?? data.version)) {
     down = null;
@@ -3438,6 +3443,7 @@ function showBench(data) {
 // of the step before is shown as this one's: the 3D content and note pins, the measurements, the tree, the scene tab,
 // the inspector and the ray counts. Its notes are read again by the caller.
 function clearBench(data) {
+  $('approximate').hidden = true;
 
   resetContent();
   activeColour?.close();

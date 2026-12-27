@@ -42,6 +42,22 @@ def expander_payload(expander):
     return viewer.build_payload(scene, res, raw=raw)
 
 
+def test_schematic_without_cad(expander, expander_payload, monkeypatch):
+    from optomech.view import payload
+
+    monkeypatch.setattr(payload.analysis, "cad_available", lambda: False)
+    monkeypatch.setattr(payload, "_has_body", lambda _: pytest.fail("unexpected vendor body lookup"))
+    raw, scene, res = expander
+    drawing = viewer.build_payload(scene, res, raw=raw, defer_collisions=True)
+    assert not drawing["cad_available"]
+    assert not any(s["vendor"] for s in drawing["shapes"])
+    assert drawing["schematic_rays"] == expander_payload["schematic_rays"]
+    assert drawing["report"]["detectors"] == expander_payload["report"]["detectors"]
+    bodies = payload.complete_collisions(scene, drawing)["report"]["mechanics"]["collision_bodies"]
+    assert bodies["mode"] == "primitives"
+    assert "approximate" in bodies["note"]
+
+
 def test_payload_carries_what_the_inspector_shows(expander_payload):
     p = expander_payload
     json.dumps(p, allow_nan=False)
@@ -194,6 +210,13 @@ def expander_server(tmp_path):
                      daemon=True).start()
     assert ready.wait(10)
     return scene_file, port
+
+
+def test_loopback_server_never_needs_reverse_dns(monkeypatch):
+    monkeypatch.setattr(socket, "getfqdn", lambda *_: pytest.fail("unexpected reverse lookup"))
+    with viewer._LoopbackServer(("127.0.0.1", 0), viewer.BaseHTTPRequestHandler) as server:
+        assert server.server_name == "localhost"
+        assert server.server_port == server.socket.getsockname()[1] != 0
 
 
 def test_server_endpoints(expander_server):

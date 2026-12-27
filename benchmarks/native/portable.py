@@ -52,12 +52,17 @@ def measure(app, example):
                 file = request("/api/designs", dict(template="example", example=example, name=f"run{i}"))["file"]
                 api = f"/design/{file}/api/"
                 assert request(api + "scene?opening=1")["opening"]
+                trace_start = time.perf_counter()
                 scene = request(api + "scene?defer_collisions=1")
                 editable = time.perf_counter()
                 assert scene["editor"] and scene["report"]["collisions"] is None
                 checked = request(api + "collisions?version=" + scene["version"])
-                timings.extend([editable - before, time.perf_counter() - editable])
-                assert checked["version"] == scene["version"] and checked["collision_bodies"]["mode"] == "cad"
+                # Report time is a subset of time to edit. It includes JSON transfer.
+                timings.extend([editable - before, editable - trace_start, time.perf_counter() - editable])
+                expected_mode = "primitives" if scene.get("cad_available") is False else "cad"
+                assert checked["version"] == scene["version"] and checked["collision_bodies"]["mode"] == expected_mode
+                if expected_mode == "primitives":
+                    assert "approximate" in checked["collision_bodies"]["note"]
                 if i == 0:
                     detectors = scene["report"]["detectors"]
                 else:
@@ -79,7 +84,8 @@ def main():
     args = parser.parse_args()
     if args.runs < 1:
         parser.error("--runs must be positive")
-    print("Medians in ms: Home, first editable, first CAD, repeat editable, repeat CAD")
+    print("Medians in ms: Home, first editable, first report, first collisions, repeat editable, repeat report, repeat collisions")
+    startup = {app: [] for app in args.apps}
     for example in args.example or GALLERY:
         samples = {p: [] for p in args.apps}
         expected = None
@@ -90,8 +96,11 @@ def main():
                     expected = result
                 assert result == expected, (app, example)
                 samples[app].append(times)
+                startup[app].append(times[0])
         for app, trials in samples.items():
             print(example, app, *(round(median(column) * 1000) for column in zip(*trials)), flush=True)
+    for app, times in startup.items():
+        print(f"Home across {len(times)} launches of {app}: {median(times) * 1000:.0f} ms")
 
 
 if __name__ == "__main__":

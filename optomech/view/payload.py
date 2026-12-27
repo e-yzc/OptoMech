@@ -869,6 +869,7 @@ def build_payload(scene: Scene, res: TraceResult, max_rays: int = 400, max_spot:
     then carries its own entry, as the inspector shows it. Of the drawn rays' ghost segments at most `max_ghosts` are
     sent (`_ghost_sample`); `ghosts_drawn` says how many were left out, and /api/ghosts gives one ray's in full."""
     mech = mechanics.build(scene)
+    has_cad = analysis.cad_available()
     targets: dict[int, dict] = {}
     # Opening sketch only. Never publish it as the saved trace or offer its measurements.
     report: dict = ({"pending": True, "diagnostics": [], "collisions": None} if drawing_only else
@@ -932,6 +933,7 @@ def build_payload(scene: Scene, res: TraceResult, max_rays: int = 400, max_spot:
 
     return {
         "report": report,
+        "cad_available": has_cad,
         "diagnostic_targets": targets,
         "elements": elements,
         "sources": [{"name": s.name, "position": list(s.position), "wavelength_nm": ([c.wavelength_nm for c in lines[s.name]]
@@ -946,10 +948,10 @@ def build_payload(scene: Scene, res: TraceResult, max_rays: int = 400, max_spot:
                            "label": c.spectral_parent or c.name} for c in scene.sources]} if lines else {}),
         **ray_payload(scene, res, max_rays, max_ghosts),
         "spots": _spots(res, max_spot),
-        "table": {**mech["table"], "vendor": _has_body(mech["table"]["part"])} if mech["table"] else None,
+        "table": {**mech["table"], "vendor": has_cad and _has_body(mech["table"]["part"])} if mech["table"] else None,
         # `vendor` says a vendor body can be drawn in place of the simplified shape, at `anchor` turned by `yaw` (and
         # raised by `pitch`); a `piece` is the part of it on one side of part-frame x = `split`
-        "shapes": [_shape_payload(s, vendor=True) for s in mech["shapes"]],
+        "shapes": [_shape_payload(s, vendor=has_cad) for s in mech["shapes"]],
     }
 
 

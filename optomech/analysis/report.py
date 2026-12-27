@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import math
+import sys
 from dataclasses import replace
 from importlib.util import find_spec
 from typing import Any
@@ -831,6 +832,11 @@ def _point_segment_distance(p: np.ndarray, a: np.ndarray, b: np.ndarray) -> np.n
     return np.linalg.norm(a + t[:, None] * ab - p, axis=-1)
 
 
+def cad_available() -> bool:
+    """Check for the optional solid modeller without loading OpenCascade."""
+    return find_spec("build123d") is not None
+
+
 def collision_check(scene: Scene, mech: dict, diagnostics: list[str], diagnostic_targets: dict[int, dict] | None,
                     *, use_vendor: bool = False, collisions: str = "cad", prim: dict | None = None) -> dict:
     """Append collision diagnostics to a report, independently of the optical trace."""
@@ -842,7 +848,7 @@ def collision_check(scene: Scene, mech: dict, diagnostics: list[str], diagnostic
         try:
             # The broad phase can clear every pair without importing the kernel. Select the
             # backend before that shortcut so the report stays consistent when an optic moves.
-            if find_spec("build123d") is None:
+            if not cad_available():
                 raise ModuleNotFoundError("CAD solids require optomech[cad]", name="build123d")
             clash = cad.scene_collisions(scene, use_vendor, strict=True, built=mech)
             clash["bodies"]["mode"] = "vendor" if use_vendor else "cad"
@@ -850,10 +856,12 @@ def collision_check(scene: Scene, mech: dict, diagnostics: list[str], diagnostic
             if e.name not in CAD_MODULES or use_vendor:
                 raise
             prim = mechanics.primitive_collisions(scene, mech)
+            advice = ("Open this design in the CAD edition to check solids." if getattr(sys, "frozen", False)
+                      else "Install optomech[cad] to check solids.")
             clash = {"collisions": prim["collisions"],
                      "bodies": {"mode": "primitives", "checked": prim["bodies"],
                                 "note": "Collision checks used approximate boxes and cylinders because CAD is unavailable. "
-                                        "Clearances can differ with solid models. Install optomech[cad] to check solids."}}
+                                        "Clearances can differ with solid models. " + advice}}
             diagnostics.append(clash["bodies"]["note"])
     # a stack out of reach is one cause, said in its reach note: its own parts' overlaps stay in "collisions" only
     if diagnostic_targets is not None:

@@ -1,17 +1,17 @@
 """Run the packaged viewer with no Python or uv on PATH and a temporary workspace."""
 
+import argparse
 import json
 import os
 import socket
 import subprocess
-import sys
 import tempfile
 import time
 import urllib.request
 from pathlib import Path
 
 
-def check(executable, home=None, *, expect_update=False):
+def check(executable, home=None, *, expect_update=False, with_cad=True):
     with tempfile.TemporaryDirectory() as directory:
         with socket.socket() as sock:
             sock.bind(("127.0.0.1", 0))
@@ -69,9 +69,16 @@ def check(executable, home=None, *, expect_update=False):
             assert scene["report"]["detectors"]["Camera"]["power"] > 0
             assert scene["report"]["collisions"] is None
             checked = json.loads(request(api + "collisions?version=" + scene["version"]))
-            assert checked["version"] == scene["version"] and checked["collision_bodies"]["mode"] == "cad"
+            assert checked["version"] == scene["version"]
             assert json.loads(request(api + "scene"))["report"]["collisions"] == checked["collisions"]
-            assert len(request(api + "model?part=LA1509-A")) > 100
+            if with_cad:
+                assert checked["collision_bodies"]["mode"] == "cad"
+                assert len(request(api + "model?part=LA1509-A")) > 100
+            else:
+                assert scene["cad_available"] is False and scene["schematic_rays"]
+                assert checked["collision_bodies"]["mode"] == "primitives"
+                assert "approximate" in checked["collision_bodies"]["note"]
+                assert not any(shape["vendor"] for shape in scene["shapes"])
             if expect_update:
                 for _ in range(120):
                     if json.loads(request("/api/update"))["ready"]:
@@ -82,7 +89,8 @@ def check(executable, home=None, *, expect_update=False):
                     raise TimeoutError("No update notification")
             assert json.loads(request("/api/quit", {}))["stopped"]
             assert process.wait(timeout=30) == 0
-            print("Workspace, ray trace, detector, CAD preview and shutdown passed.")
+            mode = "CAD preview" if with_cad else "schematic and approximate collisions"
+            print(f"Workspace, ray trace, detector, {mode} and shutdown passed.")
         except Exception:
             if home is not None:
                 log = home / ".optomech/viewer.log"
@@ -99,4 +107,8 @@ def check(executable, home=None, *, expect_update=False):
 
 
 if __name__ == "__main__":
-    check(Path(sys.argv[1]))
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("executable", type=Path)
+    parser.add_argument("--without-cad", action="store_true")
+    args = parser.parse_args()
+    check(args.executable, with_cad=not args.without_cad)

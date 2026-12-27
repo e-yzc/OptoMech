@@ -186,6 +186,20 @@ def _workspace_port(args, folder: Path) -> int | None:
 
 
 def _cmd_view(args) -> None:
+    if (sys.platform == "darwin" and getattr(sys, "frozen", False)
+            and sys.argv[1:] in ([], ["--no-browser"])):
+        from .view.macos import instance
+        from .view.workspace import BUILD_ID
+
+        edition = "optics" if BUILD_ID.endswith("-optics") else "full"
+        with instance(Path.home() / ".optomech" / f"{edition}.port") as publish:
+            if publish is not None:
+                _start_view(args, publish)
+        return
+    _start_view(args)
+
+
+def _start_view(args, publish=None) -> None:
     from .view.reload import source_checkout
     from .view.server import serve
 
@@ -206,7 +220,7 @@ def _cmd_view(args) -> None:
         from .view.workspace import default_workspace
 
         folder = args.workspace or default_workspace()
-        port = _workspace_port(args, folder)
+        port = args.port if publish else _workspace_port(args, folder)
         if port is None:
             return
     else:
@@ -214,9 +228,13 @@ def _cmd_view(args) -> None:
     try:
         serve(args.scene, port=port, rays=args.rays, device=args.device, session=args.session,
               allow_large=args.allow_large, workspace=folder, open_browser=folder is not None and not args.no_browser,
-              watch=args.standalone and source_checkout())
+              watch=args.standalone and source_checkout(), on_port=publish)
     except OSError as exc:
         if exc.errno == errno.EADDRINUSE:
+            if publish and args.port:
+                # Another edition or an older app may still own the default port.
+                args.port = 0
+                return _start_view(args, publish)
             raise SceneError(f"Port {args.port} is in use. Use --port 0 to select a free port.") from None
         raise SceneError(f"Cannot open the viewer: {exc}") from None
 

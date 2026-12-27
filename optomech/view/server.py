@@ -35,6 +35,7 @@ import threading
 import webbrowser
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
+from socketserver import TCPServer
 from typing import cast
 from urllib.parse import parse_qs, unquote, urlparse
 
@@ -480,6 +481,15 @@ def _handler(library: Workspace | None, single: _SceneDoc | _SessionDoc | None,
     return Handler
 
 
+class _LoopbackServer(ThreadingHTTPServer):
+    def server_bind(self) -> None:
+        # HTTPServer calls getfqdn even for 127.0.0.1. Waiting for reverse DNS
+        # can block a local viewer before it starts accepting connections.
+        TCPServer.server_bind(self)
+        self.server_name = "localhost"
+        self.server_port = self.server_address[1]
+
+
 def serve(scene_path: str | None, port: int = 8765, rays: int | None = None, device: str = "auto", on_ready=None,
           session: str | None = None, allow_large: bool = False, on_port=None, workspace: Path | None = None,
           open_browser: bool = False, watch: bool = False, history: dict | None = None,
@@ -515,7 +525,7 @@ def serve(scene_path: str | None, port: int = 8765, rays: int | None = None, dev
 
         watcher = Watcher()
 
-        class ViewerServer(ThreadingHTTPServer):
+        class ViewerServer(_LoopbackServer):
             # Wait for saves before transferring history.
             daemon_threads = False
 
@@ -525,7 +535,7 @@ def serve(scene_path: str | None, port: int = 8765, rays: int | None = None, dev
 
         server: ThreadingHTTPServer = ViewerServer(("127.0.0.1", port), Handler, bind_and_activate=listener is None)
     else:
-        server = ThreadingHTTPServer(("127.0.0.1", port), Handler)
+        server = _LoopbackServer(("127.0.0.1", port), Handler)
     if listener is not None:
         server.socket.close()
         server.socket = socket.socket(fileno=listener)
@@ -541,7 +551,12 @@ def serve(scene_path: str | None, port: int = 8765, rays: int | None = None, dev
     if on_ready:
         on_ready()
     try:
-        server.serve_forever()
+        if sys.platform == "darwin" and getattr(sys, "frozen", False):
+            from . import macos
+
+            macos.run(server, address)
+        else:
+            server.serve_forever()
         server.server_close()
     except CodeChanged:
         from .reload import replace_process

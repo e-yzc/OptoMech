@@ -98,7 +98,7 @@ def test_replay_honours_the_explicit_memory_override(tmp_path, monkeypatch):
         return docs[-1]
 
     monkeypatch.setattr(viewer, "_SessionDoc", capture)
-    monkeypatch.setattr(viewer, "ThreadingHTTPServer", Mock(return_value=Mock(server_address=("127.0.0.1", 0))))
+    monkeypatch.setattr(viewer, "_LoopbackServer", Mock(return_value=Mock(server_address=("127.0.0.1", 0))))
     args = ["view", "--session", str(folder), "--rays", "20"]
     assert cli.main(args) == 0
     assert "--allow-large" in docs[-1].current()["error"]
