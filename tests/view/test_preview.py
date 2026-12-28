@@ -5,7 +5,7 @@ from pathlib import Path
 import pytest
 
 from optomech.scene import SceneError
-from optomech.view import documents
+from optomech.view import documents, server
 from optomech.view.documents import StaleVersion, _SceneDoc
 from optomech.view.payload import detector_readouts
 from optomech.view.profiles import profile
@@ -68,6 +68,8 @@ def test_moving_field_retains_coherent_interference(tmp_path):
     doc = _SceneDoc(path, None, "cpu")
     version = doc.current()["version"]
     move = {"group": "elements", "name": "M1", "changes": {"position": [200.0003165, 0, 75]}}
+    # During motion, defer the profile instead of resampling an interferometer.
+    assert doc.preview({"op": "save", "entries": [move]}, version, quick_field=True, moving=True) is None
     draft = doc.preview({"op": "save", "entries": [move]}, version)
     args = (draft.scene, draft.res, "cam", "HeNe", "forward", "field")
     moving = profile(*args, samples=65)
@@ -77,6 +79,30 @@ def test_moving_field_retains_coherent_interference(tmp_path):
     assert row["power"] == moving["power"] == settled["wave"]["port_power"]
     assert detector_readouts(draft.scene, draft.res)["detectors"]["cam"]["wave"]["port_power"] == moving["power"]
     assert moving["power"] > 1.9 * moving["ray_power"]
+
+
+def test_field_preview_isolated_from_saved_trace_and_full_profile(tmp_path):
+    path = tmp_path / "design.yaml"
+    path.write_text(SCENE.replace("collimated", "gaussian").replace("diameter: 1", "waist_diameter: 1")
+                    .replace("rays: 100", "rays: 1200"))
+    doc = _SceneDoc(path, None, "cpu")
+    version = doc.current()["version"]
+    saved = doc.traced_at()
+    query = {"detector": "D"}
+    full = server._measurement(saved, "profile", query)
+    fast = server._measurement(saved, "profile", {**query, "field_quality": "fast"})
+    assert len(fast["image"]) == 91 and fast["provisional"] and fast["ray_limit"] is None
+    assert len(full["image"]) == 181 and "provisional" not in full
+    assert server._measurement(saved, "profile", query) is full
+    request = {"op": "save", "entries": [{**MOVE, "changes": {"position": [51, 0, 0]}}]}
+    draft = doc.preview(request, version, quick_field=True, moving=True)
+    quick = server._measurement(draft, "profile", {**query, "field_quality": "quick"})
+    assert len(quick["image"]) == 65 and quick["provisional"]
+    assert quick["ray_limit"] == draft.scene.sources[0].rays == 900
+    assert saved.scene.sources[0].rays == 1200 and doc.current()["version"] == version
+    drawing = doc.preview(request, version, draw_rays=True)
+    assert drawing.scene.sources[0].rays == 1200
+    assert doc.preview(request, version, quick_field=True, moving=True) is drawing
 
 
 def test_draft_drawing_resamples_each_beam_and_preserves_explicit_launches(doc):

@@ -278,7 +278,10 @@ function openDesign(file) {
     if (window.bench) {
       frame.dataset.base = base;
       frame.srcdoc = window.bench.editor;
-    } else frame.src = base;
+    } else {
+      const quality = new URLSearchParams(location.search).get('field_quality');
+      frame.src = quality ? base + '?field_quality=' + encodeURIComponent(quality) : base;
+    }
     name.onclick = () => show(file);
     function removeTab() {
       const active = !frame.inert;

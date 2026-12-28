@@ -101,6 +101,7 @@ def drawing_bytes(drawing: dict) -> tuple[bytes, str]:
 
 
 def _measurement(traced, kind: str, params: dict, moving: bool = False) -> dict:
+    from ..analysis.field_quality import FIELD_QUALITIES
     from .profiles import profile
     from .throughput import relative_to, throughput
 
@@ -108,10 +109,22 @@ def _measurement(traced, kind: str, params: dict, moving: bool = False) -> dict:
     direction = params.get("direction") or "both"
     name = params.get("detector") or ""
     model = params.get("model") or ("rays" if kind == "throughput" else "field")
-    # One entry per panel on this exact trace. Requests may race, so publish the
-    # whole (key, result) together and never mutate a published reading.
-    key = (source, direction, model, name, moving if kind == "profile" else False)
-    cached = traced.measurements.get(kind)
+    quality = "full"
+    if kind == "profile" and model == "field":
+        quality = params.get("field_quality", "quick" if moving else "full")
+        if quality not in (*FIELD_QUALITIES, "quick"):
+            raise SceneError("Choose quick, fast, progressive or full for field_quality.")
+        if quality == "progressive":  # The viewer makes separate requests for each stage.
+            quality = "full"
+        if (moving and params.get("field_quality") == "quick"
+                and traced.scene.with_direction(name, direction) is not traced.scene):
+            # Selecting one crossing on a two-way monitor needs a separate trace.
+            return {"deferred": True}
+    # Keep one preview apart from the full profile. Publish (key, result)
+    # together because requests may race.
+    key = (source, direction, model, name, moving if kind == "profile" else False, quality)
+    slot = "profile_preview" if quality != "full" else kind
+    cached = traced.measurements.get(slot)
     if kind == "throughput":
         reference = params.get("reference") or None
         if cached and cached[0] == key:
@@ -121,10 +134,14 @@ def _measurement(traced, kind: str, params: dict, moving: bool = False) -> dict:
         return reading
     if cached and cached[0] == key:
         return cached[1]
-    out = profile(traced.scene, traced.res, name, source, direction, model, samples=65 if moving else 181)
+    samples = {"quick": 65, "fast": 91, "full": 181}[quality]
+    out = profile(traced.scene, traced.res, name, source, direction, model, samples=samples)
+    if quality != "full":
+        out.update(field_quality=quality, provisional=True, samples=samples,
+                   ray_limit=getattr(traced, "field_ray_limit", None))
     out["position"] = next(list(e.position) for e in traced.scene.elements if e.name == name)
     out["launched_power"] = sum(s.power for s in traced.scene.sources if not source or s.name == source)
-    traced.measurements[kind] = (key, out)
+    traced.measurements[slot] = (key, out)
     return out
 
 
@@ -437,6 +454,7 @@ def _handler(library: Workspace | None, single: _SceneDoc | _SessionDoc | None,
                             raise SceneError("ghosts must be true or false")
                         preview = doc.preview(edits, version, draw_rays=True, ray_budget=budget,
                                               include_ghosts=ghosts)
+                        assert preview is not None
                         if "ray_id" in request:
                             if budget is not None:
                                 raise SceneError("Pick a ray after the full trace settles.")
@@ -458,7 +476,16 @@ def _handler(library: Workspace | None, single: _SceneDoc | _SessionDoc | None,
                                 drawing["collisions"] = mount_geometry(preview.scene)["collisions"]
                             self._send(*drawing_bytes(drawing))
                         return
-                    traced = doc.preview(edits, version)
+                    moving = request.get("moving") is True
+                    panel = request.get("profile")
+                    # Throughput always needs a full launch. Only a standalone quick
+                    # profile may resample a draft, never a saved trace or ray drawing.
+                    quick = ("throughput" not in request and isinstance(panel, dict)
+                             and panel.get("model", "field") == "field" and panel.get("field_quality") == "quick")
+                    traced = doc.preview(edits, version, quick_field=quick, moving=moving)
+                    if traced is None:
+                        self._json({"profile": {"deferred": True}})
+                        return
                     readings = {}
                     for kind in ("profile", "throughput"):
                         if kind not in request:
@@ -467,7 +494,7 @@ def _handler(library: Workspace | None, single: _SceneDoc | _SessionDoc | None,
                         if not isinstance(params, dict) or not all(isinstance(v, str) for v in params.values()):
                             raise SceneError("Expected measurement settings.")
                         try:
-                            readings[kind] = _measurement(traced, kind, params, request.get("moving") is True)
+                            readings[kind] = _measurement(traced, kind, params, moving)
                         except SceneError as exc:
                             readings[kind] = {"error": str(exc)}
                     self._json(_clean(readings))
@@ -511,10 +538,13 @@ class _LoopbackServer(ThreadingHTTPServer):
 def serve(scene_path: str | None, port: int = 8765, rays: int | None = None, device: str = "auto", on_ready=None,
           session: str | None = None, allow_large: bool = False, on_port=None, workspace: Path | None = None,
           open_browser: bool = False, watch: bool = False, history: dict | None = None,
-          listener: int | None = None) -> None:
+          listener: int | None = None, field_quality: str | None = None) -> None:
     """Display a scene file or, with `session` (a folder written by optomech.view.recording), a recorded session.
     allow_large: trace a scene or replay step even where its rays would take more memory than check_rays allows.
     on_port: called with the port the server listens on (port 0 asks the system for a free one), then on_ready()."""
+    from . import field_query
+
+    query = field_query(field_quality)
     if sum(x is not None for x in (workspace, scene_path, session)) != 1:
         raise SceneError("Supply exactly one workspace, scene or session")
     library = Workspace(workspace, rays, device, allow_large) if workspace is not None else None
@@ -560,7 +590,7 @@ def serve(scene_path: str | None, port: int = 8765, rays: int | None = None, dev
         server.socket.set_inheritable(False)
     port = cast("tuple[str, int]", server.server_address)[1]  # port 0: the one the system chose
     what = library.root if library else scene_path or f"session {session}"
-    address = f"http://localhost:{port}"
+    address = f"http://localhost:{port}{query}"
     print(f"OptoMech viewer: {address}  (watching {what}; Ctrl+C to stop)", file=sys.stderr, flush=True)
     if open_browser:
         threading.Thread(target=webbrowser.open, args=(address,), daemon=True).start()
@@ -587,6 +617,6 @@ def serve(scene_path: str | None, port: int = 8765, rays: int | None = None, dev
             pending.set_inheritable(True)
             replace_process(dict(scene_path=scene_path, port=port, rays=rays, device=device, session=session,
                                  allow_large=allow_large, workspace=str(library.root) if library else None,
-                                 listener=pending.fileno()), documents)
+                                 listener=pending.fileno(), field_quality=field_quality), documents)
     except KeyboardInterrupt:
         server.server_close()

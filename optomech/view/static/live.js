@@ -63,15 +63,28 @@ export function interfaceWatcher(reload) {
   };
 }
 
-// Measurements require a full trace. Leave dragging to liveRays, then share
-// one measurement request across the visible panels on release.
+// Share the settled ray drawing across visible panels. A pause during edits
+// may request just a small field image, without launching a second full trace.
 export function liveMeasurements({getJSON, stepQ, entries, moving, panels, waiting = () => false}) {
-  let current, running = false, timer;
+  let current, running = false, timer, automatic;
+  const unsettled = () => moving() || waiting();
+  function schedule(delay) {
+    clearTimeout(timer);
+    if (!running && current) timer = setTimeout(run,delay);
+  }
+  function refine(frame) {
+    if (current !== frame || frame.version !== stepQ() || unsettled()) return;
+    clearTimeout(automatic);
+    const profile = {...frame.queries.profile,field_quality:'full'};
+    current = {...frame,queries:{profile},progressive:false,refining:true};
+    panels.profile.pending(true);
+    schedule(0);
+  }
   async function run() {
     timer = null;
     if (running || !current) return;
     // A transform can start between scheduling the timer and its first move.
-    if (moving() || waiting()) { current = null; return; }
+    if (unsettled() && !current.quick) { current = null; return; }
     const frame = current;
     running = true;
     const {version,queries,drafts} = frame;
@@ -81,7 +94,7 @@ export function liveMeasurements({getJSON, stepQ, entries, moving, panels, waiti
       if (drafts.length && Object.keys(queries).length) {
         results = await getJSON('./api/preview?'+version.slice(1),{
           method:'POST', headers:{'Content-Type':'application/json'},
-          body:JSON.stringify({entries:drafts,...queries})
+          body:JSON.stringify({entries:drafts,...queries,...(frame.quick && {moving:true})})
         });
       } else {
         await Promise.all(Object.entries(queries).map(async ([kind,params]) => {
@@ -94,14 +107,19 @@ export function liveMeasurements({getJSON, stepQ, entries, moving, panels, waiti
       deliver({},e.message);
     } finally {
       running = false;
-      if (current && current !== frame) timer = setTimeout(run,0);
+      if (current && current !== frame) schedule(current.quick ? 220 : 0);
     }
     function deliver(results,error) {
       if (frame !== current || version !== stepQ()) return;
-      if (moving()) { current = null; return; }
+      if (unsettled() && !frame.quick) { current = null; return; }
       for (const kind of Object.keys(queries)) {
-        panels[kind].receive(results[kind] || {error}, drafts.length > 0, false);
+        const result = results[kind] || {error};
+        if (frame.quick && (result.deferred || result.error)) return;
+        const canRefine = kind === 'profile' && !frame.quick && (result.provisional || result.error && frame.refining);
+        panels[kind].receive(result, drafts.length > 0, false, canRefine ? () => refine(frame) : null);
       }
+      if (frame.progressive && (results.profile?.provisional || results.profile?.error || error))
+        automatic = setTimeout(() => refine(frame),350);
     }
   }
   return function refresh(force = false) {
@@ -110,7 +128,9 @@ export function liveMeasurements({getJSON, stepQ, entries, moving, panels, waiti
       const params = panel.query();
       if (params) queries[kind] = params;
     }
-    if (moving() || waiting() || !Object.keys(queries).length) {
+    const quick = unsettled(), quality = queries.profile?.field_quality;
+    if (!Object.keys(queries).length || quick && (!quality || quality === 'full')) {
+      clearTimeout(automatic);
       current = null;
       for (const kind of Object.keys(queries)) panels[kind].pending();
       return;
@@ -118,11 +138,16 @@ export function liveMeasurements({getJSON, stepQ, entries, moving, panels, waiti
     const version = stepQ();
     let drafts = [], error;
     try { drafts = entries(); } catch (e) { error = e; }
-    const signature = JSON.stringify([version,queries,drafts,error?.message]);
+    const signature = JSON.stringify([version,queries,drafts,error?.message,quick]);
     if (!force && signature === current?.signature) return;
-    current = {queries,version,drafts,error,signature};
+    clearTimeout(automatic);
     for (const kind of Object.keys(queries)) panels[kind].pending();
-    if (!running && !timer) timer = setTimeout(run,60);
+    if (quick && !drafts.length) { current = null; return; }
+    const progressive = !quick && quality === 'progressive';
+    if (quick || progressive)
+      queries.profile = {...queries.profile,field_quality:quick ? 'quick' : 'fast'};
+    current = {queries:quick ? {profile:queries.profile} : queries,version,drafts,error,signature,quick,progressive};
+    schedule(quick ? 220 : 60);
   };
 }
 

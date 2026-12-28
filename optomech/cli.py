@@ -9,6 +9,7 @@ import sys
 from pathlib import Path
 
 from .analysis.convergence import READINGS, check_convergence
+from .analysis.field_quality import FIELD_QUALITIES
 from .analysis.report import summarize
 from .engine.trace import ghost_orders, trace
 from .parts import catalog
@@ -70,6 +71,10 @@ def _cmd_sequential(args) -> dict:
     return report
 
 
+def _preview(report: dict) -> None:
+    print(json.dumps(report), file=sys.stderr, flush=True)
+
+
 def _cmd_trace(args) -> dict:
     from .view.render import png_target, render_irradiance, render_png
 
@@ -83,7 +88,8 @@ def _cmd_trace(args) -> dict:
     result = trace(scene, device=args.device, dtype=args.dtype, max_bounces=args.max_bounces, block=not args.no_blocking,
                    ghost_order=ghosts, min_child_power=args.min_child_power,
                    record_segments=True if args.png else "report", record_power="summary" if args.power_balance else False)
-    report = summarize(scene, result, use_vendor=args.vendor_bodies)
+    report = summarize(scene, result, use_vendor=args.vendor_bodies,
+                       field_quality=args.field_quality, on_preview=_preview)
     if args.irradiance:
         from .analysis.irradiance import sensor_irradiance
 
@@ -133,7 +139,7 @@ def _cmd_beam(args) -> dict:
     png = png_target(args.png, args.scene) if args.png else None
     result = trace(scene, device=args.device, block=not args.no_blocking, wave=True)
     hits = beam_hits(scene, result, args.detector, args.source)
-    out = beam_report(hits, result, args.detector, args.source)
+    out = beam_report(hits, result, args.detector, args.source, field_quality=args.field_quality, on_preview=_preview)
     if png:
         out["png"] = str(render_beam(scene, hits, args.detector, png, report=out, result=result))
     return out
@@ -168,6 +174,7 @@ def _workspace_port(args, folder: Path) -> int | None:
     import urllib.request
     import webbrowser
 
+    from .view import field_query
     from .view.workspace import BUILD_ID
 
     if not args.port or args.no_browser:
@@ -186,6 +193,7 @@ def _workspace_port(args, folder: Path) -> int | None:
     if config != {"optomech": str(folder.expanduser().resolve()), "device": args.device,
                   "rays": args.rays, "allow_large": args.allow_large, "build": BUILD_ID}:
         return args.port
+    address += field_query(args.field_quality)
     print(f"OptoMech workspace: {address}", file=sys.stderr)
     webbrowser.open(address)
     return None
@@ -234,7 +242,7 @@ def _start_view(args, publish=None) -> None:
     try:
         serve(args.scene, port=port, rays=args.rays, device=args.device, session=args.session,
               allow_large=args.allow_large, workspace=folder, open_browser=folder is not None and not args.no_browser,
-              watch=args.standalone and source_checkout(), on_port=publish)
+              watch=args.standalone and source_checkout(), on_port=publish, field_quality=args.field_quality)
     except OSError as exc:
         if exc.errno == errno.EADDRINUSE:
             if publish and args.port:
@@ -367,6 +375,9 @@ def main(argv: list[str] | None = None) -> int:
 
     t = command("trace", _cmd_trace, help="trace a scene file and print a JSON report")
     t.add_argument("scene")
+    quality_help = ("full fits beam sizes, waist and M² (default). Fast defers these measurements. "
+                    "Progressive sends a fast JSON preview to stderr before the full report on stdout.")
+    t.add_argument("--field-quality", choices=FIELD_QUALITIES, default="full", help=quality_help)
     t.add_argument("--device", default="auto", help=_DEVICE)
     t.add_argument("--dtype", choices=["float32", "float64"], default=None,
                    help="float64 is the one float type; float32 traces in float64 and the diagnostics say so")
@@ -439,6 +450,8 @@ def main(argv: list[str] | None = None) -> int:
 
     w = command("beam", _cmd_beam, help="the traced field at one detector: beam size, waist, M^2, fibre coupling, and an image")
     w.add_argument("scene")
+    w.add_argument("--field-quality", choices=FIELD_QUALITIES, default="full",
+                   help=quality_help + " A requested PNG always uses full measurements.")
     w.add_argument("detector", help="name of the detector or monitor")
     w.add_argument("--direction", choices=("forward", "backward", "both"), default="both",
                    help="select one recorded crossing direction on a monitor before tracing the field")
@@ -465,6 +478,8 @@ def main(argv: list[str] | None = None) -> int:
     v.add_argument("--session", default=None, metavar="DIR",
                    help="replay an agent session recorded by optomech.view.recording, call by call")
     v.add_argument("--port", type=int, default=8765)
+    v.add_argument("--field-quality", choices=FIELD_QUALITIES,
+                   help="initial field profile quality (default: saved preference or progressive)")
     v.add_argument("--device", default="auto", help=_DEVICE)
     v.add_argument("--rays", type=int, default=None, help="override the ray count of every source")
     v.add_argument("--allow-large", action="store_true", help=_ALLOW_LARGE)

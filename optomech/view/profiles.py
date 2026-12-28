@@ -81,7 +81,10 @@ def profile(scene: Scene, result: TraceResult, detector: str, source: str | None
         return {**out, "message": "Dark port. The field is too weak to normalize a profile reliably."}
     beam = groups[0]
     try:
-        mo = wave.moments(beam, final=32 if moving else 128, grad=False)
+        # A preview only needs the image window. Keep its position moments
+        # distinct from the full measurement of the beam and its gradients.
+        final = 32 if samples <= 65 else 64 if moving else 128
+        mo = wave.moments(beam, final=final, grad=False)
         half = float(3.2 * np.sqrt(mo.x2).max())
         cx, cy = map(float, mo.centre)
         image = wave.intensity(beam, cx, cy, half, half, samples)

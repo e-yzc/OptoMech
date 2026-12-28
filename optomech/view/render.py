@@ -12,6 +12,7 @@ from typing import Any
 
 import numpy as np
 
+from ..analysis.field_quality import FieldReport, Preview
 from ..analysis.irradiance import Irradiance
 from ..engine.trace import TraceResult
 from ..scene import Scene, SceneError, surface_sag_xy
@@ -258,11 +259,13 @@ def beam_hits(scene: Scene, res: TraceResult, detector: str, source: str | None 
     return hits
 
 
-def beam_report(hits: dict, res: TraceResult, detector: str, source: str | None) -> dict:
-    """The report shared by the CLI and MCP beam commands."""
+def beam_report(hits: dict, res: TraceResult, detector: str, source: str | None, *,
+                field_quality: str = "full", on_preview: Preview | None = None) -> dict:
+    """Report a selected beam. Progressive sends the fast measurements to on_preview before fitting."""
     from ..analysis.report import _power, fiber_block, field_diagnostics, fields, wave_report
 
-    wave = wave_report(hits, fields(res))
+    quality = FieldReport(field_quality, on_preview)
+    wave = wave_report(hits, fields(res), quality=quality)
     ray_power = _power(hits["power"].sum())
     direction = "forward" if (hits["dir"][hits["power"] > 0, 2] > 0).any() else "backward"
     power = None if "skipped" in wave else wave.get("port_power", ray_power)
@@ -270,7 +273,7 @@ def beam_report(hits: dict, res: TraceResult, detector: str, source: str | None)
            "power": power, **({"ray_power": ray_power} if power is None or "port_power" in wave else {}),
            "wave": wave, **({"fiber": fiber_block(hits, wave)} if "chief_Q" in hits else {})}
     out["diagnostics"] = [*res.notes, *field_diagnostics(hits, res, detector, out)]
-    return out
+    return quality.finish(out)
 
 
 def render_beam(scene: Scene, hits: dict, detector: str, path: str | Path, *, report: dict | None = None,

@@ -82,6 +82,18 @@ export function profiles({$,h,num,refresh,data,switchTab,setIssues}) {
   const opt = (value,text) => h('option',{value,text});
   const restore = floatingProfile(dialog);
   let current, cursor, latest, fit = false;
+  const quality = $('fieldQuality'), state = $('profileQualityState'), refine = $('refineProfile');
+  const qualityKey = 'optomech.fieldQuality';
+  const valid = value => ['progressive','fast','full'].includes(value);
+  const search = globalThis.browserWorkspace ? parent.location.search : globalThis.location?.search;
+  const override = new URLSearchParams(search).get('field_quality');
+  let saved;
+  try { saved = localStorage.getItem(qualityKey); } catch {}
+  quality.value = valid(override) ? override : valid(saved) ? saved : 'progressive';
+  quality.onchange = () => {
+    try { localStorage.setItem(qualityKey,quality.value); } catch {}
+    refresh();
+  };
   const tab = $('tab-monitors'), body = $('profileBody'), target = $('profileTarget');
   const visible = () => dialog.open || tab.classList.contains('on');
   function dock() {
@@ -147,6 +159,7 @@ export function profiles({$,h,num,refresh,data,switchTab,setIssues}) {
     // waiting for a measurement, even if the dock is currently hidden.
     clearProfile();
     const field = mode.value === 'field';
+    $('fieldQualityControls').hidden = !field;
     const sources = (data().channels || data().sources).filter(s => !field || s.wave);
     const selected = source.value;
     source.replaceChildren(...(field ? [] : [opt('','All sources')]),...sources.map(s => opt(s.name,(s.label || s.name)+' '+s.wavelength_nm+' nm')));
@@ -159,10 +172,23 @@ export function profiles({$,h,num,refresh,data,switchTab,setIssues}) {
     $('profilePlots').hidden = true;
     metrics.replaceChildren();
     plane.textContent = '';
+    state.textContent = '';
+    refine.hidden = true;
     info.textContent = current ? 'Computing profile…' : '';
     setIssues('Profiler',[]);
   }
-  function receive(result,draft,waiting) {
+  function pending(refining = false) {
+    refine.hidden = true;
+    state.className = 'meta';
+    if (mode.value === 'field') {
+      const previous = latest || metrics.children.length;
+      const label = refining ? 'Provisional' : 'Previous';
+      state.textContent = (previous ? label+' image and values · ' : '') +
+        (refining ? 'Calculating full profile…' : 'Updating field…');
+    }
+    if (!refining) plane.textContent = 'Updating…';
+  }
+  function receive(result,draft,waiting,calculateFull) {
     if (!visible() || !current) return;
     const issues = (result.diagnostics || []).map(text=>({text}));
     const message = result.error || result.message;
@@ -172,6 +198,25 @@ export function profiles({$,h,num,refresh,data,switchTab,setIssues}) {
     }
     setIssues('Profiler',issues);
     const field = mode.value === 'field';
+    refine.hidden = !calculateFull;
+    refine.onclick = calculateFull;
+    state.className = 'meta';
+    if (field && result.error && latest) {
+      plane.textContent = 'Update failed';
+      state.textContent = (latest.provisional ? 'Previous provisional' : 'Previous') + ' image and values · ' + result.error;
+      return;
+    }
+    state.textContent = '';
+    if (field && !result.error) {
+      const n = result.samples || result.image?.length;
+      const labels = [result.provisional ? 'Provisional' : 'Full profile'];
+      if (n) labels.push(n+' × '+n);
+      if (result.ray_limit) labels.push('Ray limit '+result.ray_limit);
+      if (result.provisional && result.field_quality === 'fast' && quality.value === 'progressive')
+        labels.push('Full profile next');
+      state.textContent = labels.join(' · ');
+      if (!result.provisional) state.className = 'meta full';
+    }
     metrics.replaceChildren();
     plane.textContent = (draft ? 'Live draft' : 'Saved') + (result.position ? ' ['+result.position.map(v => num(v)).join(', ')+'] mm' : '') + (waiting ? ' Updating…' : '');
     if (result.error) {
@@ -184,11 +229,11 @@ export function profiles({$,h,num,refresh,data,switchTab,setIssues}) {
     if (field && wave.port_power != null) metric('Port power',num(wave.port_power,6));
     metric(field && result.ray_power == null ? 'Power' : 'Ray power',num(result.ray_power ?? result.power,6));
     if (result.power != null && result.launched_power > 0) metric('Throughput launch',num(100*result.power/result.launched_power,5)+'%');
-    if (field && result.image?.length === 65) metric('Preview','65 × 65');
     if (wave.paths != null) metric('Paths',wave.paths);
     if (wave.visibility != null) metric('Visibility',num(wave.visibility,4));
     if (wave.beam_diameter_mm) metric('D4σ diameter',wave.beam_diameter_mm.map(x => num(x,4)).join(' × ')+' mm');
     if (!result.image || !result.power) {
+      latest = null;
       $('profilePlots').hidden = true;
       info.textContent = result.message || 'No signal for this source and direction. Check the plane position and normal.';
       return;
@@ -230,7 +275,8 @@ export function profiles({$,h,num,refresh,data,switchTab,setIssues}) {
     update();
   }
   function selection() {
-    return {detector:current.name,source:source.value,direction:direction.value,model:mode.value};
+    return {detector:current.name,source:source.value,direction:direction.value,model:mode.value,
+      ...(mode.value === 'field' && {field_quality:quality.value})};
   }
   function query() {
     return current && visible() ? selection() : null;
@@ -250,5 +296,5 @@ export function profiles({$,h,num,refresh,data,switchTab,setIssues}) {
       if (dialog.open) dialog.close();
     }
   }
-  return {open,load,query,receive,pending() { plane.textContent = 'Updating…'; }};
+  return {open,load,query,receive,pending};
 }

@@ -108,6 +108,49 @@ assert.equal(callbacks.length,0);
 
 
 @pytest.mark.skipif(not shutil.which("node"), reason="Node.js needed for the viewer's client-side tools")
+def test_field_profile_refines_only_the_current_measurement():
+    module = Path(__file__).parents[2] / "optomech/view/static/live.js"
+    script = module.read_text() + """
+import assert from 'node:assert/strict';
+const timers = new Set(), requests = [], shown = [];
+globalThis.setTimeout = fn => { timers.add(fn); return fn; };
+globalThis.clearTimeout = fn => timers.delete(fn);
+function next() { const [fn] = timers; timers.delete(fn); return fn(); }
+let x=0, moving=false, quality='progressive', refine, release;
+const refresh = liveMeasurements({
+  moving:()=>moving, stepQ:()=>'&version=v1', entries:()=>x ? [{x}] : [],
+  panels:{
+    profile:{query:()=>({model:'field',field_quality:quality}),pending(){},
+      receive(result,draft,waiting,full) { shown.push(result.stage); refine=full; }},
+    throughput:{query:()=>x ? {model:'rays'} : null,pending(){},receive(){}}
+  },
+  async getJSON(url, opts) {
+    const body=opts && JSON.parse(opts.body);
+    const stage=body ? body.profile.field_quality : new URL(url,'http://local').searchParams.get('field_quality');
+    requests.push(stage);
+    if (body) assert.equal(!!body.throughput,stage==='fast');
+    if (stage==='full' && body) await new Promise(resolve=>release=resolve);
+    const profile={stage,provisional:stage!=='full'};
+    return body ? {profile,throughput:{}} : profile;
+  }
+});
+refresh(); await next();
+assert.deepEqual(shown,['fast']);
+next(); await next();
+assert.deepEqual(shown,['fast','full']);
+moving=true; x=1; refresh(); await next();
+moving=false; quality='fast'; refresh(); await next();
+assert.equal(timers.size,0);
+refine(); const old=next();
+x=2; refresh(); release(); await old;
+await next();
+assert.deepEqual(requests,['fast','full','quick','fast','full','fast']);
+assert.deepEqual(shown,['fast','full','quick','fast','fast']);
+"""
+    subprocess.run(["node", "--input-type=module", "-"], input=script, text=True, check=True)
+
+
+@pytest.mark.skipif(not shutil.which("node"), reason="Node.js needed for the viewer's client-side tools")
 def test_ray_preview_refines_without_delaying_new_motion_or_replacing_undo():
     module = Path(__file__).parents[2] / "optomech/view/static/live.js"
     script = module.read_text() + """

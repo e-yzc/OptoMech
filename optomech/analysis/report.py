@@ -17,6 +17,7 @@ from ..scene import CAD_MODULES, Scene
 from ..scene import POLARIZATION_MEASURES as POLARIZATION_MEASURES
 from ..wave.coupling import guided_power
 from ..wave.moments import _stokes_field
+from .field_quality import FieldReport, Preview
 
 # The beam measures and their sampling errors live in measures.py and uncertainty.py; every name is re-exported here.
 from .measures import (
@@ -183,7 +184,8 @@ def _path_wavefronts(hits: dict[str, np.ndarray]) -> list[dict]:
 
 
 def detector_report(hits: dict[str, np.ndarray], fields: Fields | None = None, *, mixed_sources: bool = False,
-                    fiber_paths: list[dict] | None = None, interactive: bool = False) -> dict:
+                    fiber_paths: list[dict] | None = None, interactive: bool = False,
+                    quality: FieldReport | None = None) -> dict:
     """Keep geometric power and spot measures, fitting wavefronts only within a single source and path.
     At a multi-source detector summarize() also calls this separately for each source."""
     if not lit(hits):
@@ -202,7 +204,7 @@ def detector_report(hits: dict[str, np.ndarray], fields: Fields | None = None, *
     if traced:
         if fields is None and "jones" in hits:
             fields = Fields()  # share the fitted beam window with the field Stokes measurement
-        wave_block = out["wave"] = wave_report(hits, fields, interactive=interactive)
+        wave_block = out["wave"] = wave_report(hits, fields, interactive=interactive, quality=quality)
         if "port_power" in wave_block:
             out["power_basis"] = "ray_counted"
             key = "by_source" if mixed_sources else "wavefront_by_path"
@@ -484,7 +486,22 @@ def field_limit(groups: list[wave.Beamlets]) -> str | None:
     return None
 
 
-def wave_report(hits: dict[str, np.ndarray], fields: Fields | None = None, *, interactive: bool = False) -> dict:
+def _moment_report(hits: dict, group: wave.Beamlets) -> dict:
+    try:
+        beam = measured_beam(hits, group)
+    except wave.FieldError as e:
+        return {"field_error": str(e)}
+    out: dict = {}
+    for key in ("beam_diameter_mm", "waist_diameter_mm", "waist_shift_mm", "rayleigh_range_mm"):
+        out[key] = [_r(v, 7) for v in beam[key]]
+    out["m2"] = [_r(v, 4) for v in beam["m2"]]
+    if round(beam["axes_deg"], 2):  # a beam turned from the detector's x and y: along its own axes
+        out["axes_deg"] = round(beam["axes_deg"], 2)
+    return out
+
+
+def wave_report(hits: dict[str, np.ndarray], fields: Fields | None = None, *, interactive: bool = False,
+                quality: FieldReport | None = None) -> dict:
     """What the traced field says at a detector. For one Gaussian beam: its 4-sigma diameter here and its waist,
     Rayleigh range and M^2 (ISO 11146), along its principal axes (axes_deg from the detector's x, given where the
     beam is turned from the detector's x and y). With a fibre mode: the field's coupling (where the scene's coupling
@@ -529,16 +546,10 @@ def wave_report(hits: dict[str, np.ndarray], fields: Fields | None = None, *, in
     if interactive and len(gs) == 1 and not gs[0].flat and out["beamlets"] > 1000:
         out["deferred_moments"] = True
     elif len(gs) == 1 and not gs[0].flat:
-        try:
-            beam = measured_beam(hits, gs[0])
-        except wave.FieldError as e:
-            out["field_error"] = str(e)
+        if quality is None:
+            out.update(_moment_report(hits, gs[0]))
         else:
-            for key in ("beam_diameter_mm", "waist_diameter_mm", "waist_shift_mm", "rayleigh_range_mm"):
-                out[key] = [_r(v, 7) for v in beam[key]]
-            out["m2"] = [_r(v, 4) for v in beam["m2"]]
-            if round(beam["axes_deg"], 2):  # a beam turned from the detector's x and y: along its own axes
-                out["axes_deg"] = round(beam["axes_deg"], 2)
+            quality.moments(out, lambda: _moment_report(hits, gs[0]))
     elif len(gs) > 1:
         out["sources"] = len(gs)
     if "mode_radius_mm" in hits:
@@ -911,7 +922,7 @@ def _power_balance(scene: Scene, res: TraceResult, diagnostics: list[str]) -> di
 def summarize(scene: Scene, res: TraceResult, use_vendor: bool = False, collisions: str = "cad",
               built: dict | None = None, prim: dict | None = None, *, reached: dict[str, set[str]] | None = None,
               diagnostic_targets: dict[int, dict] | None = None, interactive: bool = False,
-              defer_collisions: bool = False) -> dict:
+              defer_collisions: bool = False, field_quality: str = "full", on_preview: Preview | None = None) -> dict:
     """The report of a trace. Collisions are checked against the models built from the catalog records, which
     are subject to the installed collision backend. use_vendor checks against vendor STEP bodies, and then needs
     every hardware body in the cache (CatalogError otherwise): it never mixes the two silently.
@@ -924,7 +935,9 @@ def summarize(scene: Scene, res: TraceResult, use_vendor: bool = False, collisio
     this scene and `built`, without keep-outs): where the caller has them already (from its own hardware
     checks), taken as they are instead of computed again. Neither is changed.
     With reached, use those source arrivals for wavelength warnings without launching another trace.
-    A viewer can supply diagnostic_targets to collect links by diagnostic index without parsing text."""
+    A viewer can supply diagnostic_targets to collect links by diagnostic index without parsing text.
+    Fast reports defer beam fits. Progressive calls on_preview with that report before finishing the fits."""
+    quality = FieldReport(field_quality, on_preview)
     if defer_collisions and (not interactive or use_vendor or collisions != "cad"):
         raise ValueError("Only interactive model checks may be deferred")
     if collisions not in ("cad", "primitives"):
@@ -1062,10 +1075,10 @@ def summarize(scene: Scene, res: TraceResult, use_vendor: bool = False, collisio
                 if bool(m.any()):
                     own = None if fiber_paths is None else [p for p in fiber_paths if p["source"] == index]
                     by_source[src.name] = detector_report({k: v[m] for k, v in hits.items()}, fields(res),
-                                                          fiber_paths=own, interactive=interactive)
+                                                          fiber_paths=own, interactive=interactive, quality=quality)
         mixed = sum(not src.get("dark", False) for src in by_source.values()) > 1
         entry = detectors[el.name] = (detector_report(hits, fields(res), mixed_sources=mixed,
-                                                      fiber_paths=fiber_paths, interactive=interactive)
+                                                      fiber_paths=fiber_paths, interactive=interactive, quality=quality)
                                       if hits is not None else {"rays": 0, "power": 0.0})
         if by_source:
             entry["by_source"] = by_source
@@ -1164,7 +1177,7 @@ def summarize(scene: Scene, res: TraceResult, use_vendor: bool = False, collisio
                         "coherence_length_mm": _r(src.coherence_length_mm, 6)}
              for src in scene.sources if src.linewidth_mhz is not None}
 
-    return {
+    return quality.finish({
         "scene": scene.name,
         "device": res.device,
         "dtype": res.dtype,
@@ -1190,4 +1203,4 @@ def summarize(scene: Scene, res: TraceResult, use_vendor: bool = False, collisio
         **({"obstacles": [o["name"] for o in scene.obstacles]} if scene.obstacles else {}),
         **({"wavelength_mismatches": [{k: v for k, v in b.items() if k != "message"} for b in band]} if band else {}),
         "diagnostics": diagnostics,
-    }
+    })

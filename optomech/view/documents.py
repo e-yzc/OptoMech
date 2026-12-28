@@ -185,6 +185,7 @@ class Preview:
     res: TraceResult
     mount_updates: dict | None = None
     measurements: dict[str, tuple[tuple, dict]] = field(default_factory=dict)
+    field_ray_limit: int | None = None
 
 
 class _Drawing(NamedTuple):
@@ -226,6 +227,20 @@ def _sample_drawing(scene: Scene, ray_budget: int) -> None:
         elif src.given is None:
             limit = max(ray_budget, WAVE_MIN_RAYS) if src.wave else ray_budget
             src.rays = min(src.rays, limit)
+
+
+_QUICK_FIELD_RAYS = 900
+
+
+def _quick_field_allowed(scene: Scene) -> bool:
+    """Only resample a simple scalar Gaussian. Splits and fibre coupling need the full launch."""
+    if len(scene.sources) != 1 or scene.polarized:
+        return False
+    src = scene.sources[0]
+    return (src.type == "gaussian" and src.given is None and src.aim is None and src.bundle is None
+            and src.spectral_parent is None and src.linewidth_mhz is None and not src.diffraction
+            and all(el.type in ("lens", "mirror", "block", "detector", "monitor") and el.mode_field is None
+                    for el in scene.elements))
 
 
 def _draft_entries(request: dict, *, allow_empty: bool = False) -> list[dict]:
@@ -450,8 +465,9 @@ class _SceneDoc:
         _build_scene(load_yaml(candidate), self.rays, self.allow_large)
 
     def preview(self, request: dict, version: str | None, *, ray_budget: int | None = None,
-                draw_rays: bool = False, include_ghosts: bool | None = None) -> Preview:
-        """Reuse a settled drawing for compatible measurements and ray inspection."""
+                draw_rays: bool = False, include_ghosts: bool | None = None,
+                quick_field: bool = False, moving: bool = False) -> Preview | None:
+        """Reuse a settled drawing first. A moving quick profile may wait for that drawing."""
         if request.get("op") not in ("save", "mounts"):
             raise SceneError("Only pending property edits can be previewed.")
         # Preserve order, numeric types and the distinction between true and 1.
@@ -478,6 +494,14 @@ class _SceneDoc:
                 candidate, mount_updates = _resolve_auto_mounts(candidate, moved)
             data = load_yaml(candidate)
         scene = _build_scene(data, self.rays, self.allow_large, nominal=nominal)
+        field_ray_limit = None
+        if quick_field and not draw_rays:
+            allowed = _quick_field_allowed(scene)
+            if not allowed and moving:
+                return None
+            if allowed and scene.sources[0].rays > _QUICK_FIELD_RAYS:
+                field_ray_limit = _QUICK_FIELD_RAYS
+                scene = replace(scene, sources=[replace(scene.sources[0], rays=field_ray_limit)])
         if ray_budget is not None:
             if not draw_rays or type(ray_budget) is not int or ray_budget < 1:
                 raise SceneError("A drawing preview needs a positive integer ray budget.")
@@ -488,7 +512,7 @@ class _SceneDoc:
                        ghost_order=_drawing_order(scene, include_ghosts) if draw_rays and ray_budget is None else 0)
         if nominal is not None:
             _detach_draft(scene)
-        preview = Preview(scene, result, mount_updates)
+        preview = Preview(scene, result, mount_updates, field_ray_limit=field_ray_limit)
         with self.lock:
             self._check_disk(self.path, version)
             if draw_rays and key is not None:

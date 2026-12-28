@@ -297,6 +297,9 @@
   #profileDialog.minimized { resize:none; min-height:0; height:auto !important; width:min(330px,95vw) !important; min-width:0; }
   #profileDialog.minimized #profileBody { display:none; }
   #profilePlane { margin:0 0 7px; }
+  #profileQualityState { color:#efc37d; margin:0 0 8px; line-height:1.4; }
+  #profileQualityState:empty { display:none; }
+  #profileQualityState.full { color:#9cdabb; }
   #tab-monitors { padding:0; }
   #monitorEmpty { padding:12px; }
   #profileBody .row { flex-wrap:wrap; gap:8px; }
@@ -491,6 +494,15 @@
     <label>Source<select id="profileSource"></select></label>
     <label>Crossings<select id="profileDirection"></select></label>
   </div>
+  <div class="row" id="fieldQualityControls" hidden>
+    <label>Field quality<select id="fieldQuality">
+      <option value="progressive">Progressive</option>
+      <option value="fast">Fast</option>
+      <option value="full">Full</option>
+    </select></label>
+    <button class="btn" id="refineProfile" type="button" hidden>Calculate full</button>
+  </div>
+  <p class="meta" id="profileQualityState" role="status"></p>
   <div id="profileMetrics"></div>
   <div id="profilePlots" hidden>
     <div>

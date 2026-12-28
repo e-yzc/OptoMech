@@ -8,15 +8,18 @@ Most tools are a thin wrapper around a command of the command line and return th
 from __future__ import annotations
 
 import functools
+import json
 import threading
 from pathlib import Path
 from typing import Any
 
 import yaml
-from mcp.server.mcpserver import MCPServer
+from anyio import from_thread
+from mcp.server.mcpserver import Context, MCPServer
 from mcp.server.mcpserver.exceptions import ToolError
 
 from . import mechanics
+from .analysis.field_quality import Preview, check_field_quality
 from .analysis.report import summarize
 from .engine.trace import ghost_orders, trace
 from .parts import catalog, vendor
@@ -258,13 +261,28 @@ def sequential_design(scene_yaml: str | None = None, scene_path: str | None = No
     return report
 
 
+def _preview(ctx: Context | None) -> Preview | None:
+    # MCP runs synchronous tools in an AnyIO worker. Send previews only through
+    # the request's progress channel and leave the structured result unchanged.
+    if ctx is None:
+        return None
+
+    def send(report: dict) -> None:
+        from_thread.run(ctx.report_progress, 1., 2., json.dumps(report))
+
+    return send
+
+
 @_tool
 def trace_scene(scene_yaml: str | None = None, scene_path: str | None = None, rays: int | None = None,
                 blocking: bool = True, vendor_bodies: bool = False, ghosts: int | None = None,
-                min_child_power: float | None = None, allow_large: bool = False, power_balance: bool = False) -> dict[str, Any]:
+                min_child_power: float | None = None, allow_large: bool = False, power_balance: bool = False,
+                field_quality: str = "full", ctx: Context | None = None) -> dict[str, Any]:
     """Trace a scene and return the report.
 
     power_balance=True checks ray power by source, including traced ghosts and pruned children.
+    field_quality="fast" defers beam sizes, waist and M². "progressive" sends this provisional JSON
+    as a progress message to subscribed clients, then returns the same report as "full" (default).
     Review `diagnostics` and verify detector targets. Check mechanics.unmounted, cages, collision mode and
     parts_list separately before calling a bench buildable. Detector power is geometric. For interference read
     wave.port_power and for coupling check the model used.
@@ -288,6 +306,7 @@ def trace_scene(scene_yaml: str | None = None, scene_path: str | None = None, ra
     estimated from the ray counts); without it such a scene is refused, with the estimate, and nothing is traced.
     Give the scene as YAML text or as a file path, not both.
     """
+    check_field_quality(field_quality)
     scene = _traceable(scene_yaml, scene_path, rays, allow_large)
     if ghosts is not None and not 0 <= ghosts <= GHOST_ORDER_MAX:
         raise SceneError(f"ghosts must be 0 to {GHOST_ORDER_MAX}, not {ghosts}")
@@ -297,7 +316,7 @@ def trace_scene(scene_yaml: str | None = None, scene_path: str | None = None, ra
                          f"{min_child_power}")
     return summarize(scene, trace(scene, block=blocking, ghost_order=order, min_child_power=min_child_power,
                                   record_segments="report", record_power="summary" if power_balance else False),
-                     use_vendor=vendor_bodies)
+                     use_vendor=vendor_bodies, field_quality=field_quality, on_preview=_preview(ctx))
 
 
 @_tool
@@ -380,13 +399,16 @@ def detector_irradiance(detector: str, scene_yaml: str | None = None, scene_path
 @_tool
 def beam_profile(detector: str, scene_yaml: str | None = None, scene_path: str | None = None, source: str | None = None,
                  png_path: str | None = None, direction: str = "both", rays: int | None = None,
-                 allow_large: bool = False, blocking: bool = True) -> dict[str, Any]:
+                 allow_large: bool = False, blocking: bool = True, field_quality: str = "full",
+                 ctx: Context | None = None) -> dict[str, Any]:
     """The traced field at one detector or monitor, for a `gaussian` source (or a collimated one with diffraction: true).
 
     `wave` gives, per principal axis of the beam (the detector plane's x and y, or `axes_deg` from its x where the
     beam is turned from them), the 4-sigma beam diameter there, the waist diameter, where the waist is along the
     detector axis (`waist_shift_mm`, positive along that axis even for a backward beam), the Rayleigh range
     and M^2 (ISO 11146). On a fibre face (`fiber` or `mode_field_diameter`) it gives the coupling into its mode.
+    field_quality="fast" defers the beam fit. "progressive" sends this provisional JSON to progress
+    subscribers before returning the full result (default). PNGs always use full measurements.
     Give `source` when several sources contribute positive ray power, including sources without a traced field.
     Where paths interfere, `power` is the selected port power and `ray_power` is the sum before interference.
     If the field exceeds the beamlet or path limits, `power` is null, `ray_power` gives the ray sum and
@@ -401,6 +423,7 @@ def beam_profile(detector: str, scene_yaml: str | None = None, scene_path: str |
     """
     from .view.render import beam_hits, beam_report, png_target, render_beam
 
+    check_field_quality(field_quality)
     scene = _traceable(scene_yaml, scene_path, rays, allow_large).with_direction(detector, direction)
     target = None
     if png_path is not None:
@@ -409,7 +432,7 @@ def beam_profile(detector: str, scene_yaml: str | None = None, scene_path: str |
         target = png_target(_user_path(png_path), _user_path(scene_path) if scene_path else None)
     result = trace(scene, block=blocking, wave=True)
     hits = beam_hits(scene, result, detector, source)
-    out = beam_report(hits, result, detector, source)
+    out = beam_report(hits, result, detector, source, field_quality=field_quality, on_preview=_preview(ctx))
     if target is not None:
         try:
             target.parent.mkdir(parents=True, exist_ok=True)
@@ -509,14 +532,19 @@ def export_step(output_path: str, scene_yaml: str | None = None, scene_path: str
 
 
 @_tool
-def view_scene(scene_path: str, port: int = 8765, allow_large: bool = False) -> dict[str, Any]:
+def view_scene(scene_path: str, port: int = 8765, allow_large: bool = False,
+               field_quality: str | None = None) -> dict[str, Any]:
     """Open a live 3D page of a scene file for the person you are working with. The page redraws whenever the file
     is saved, so keep editing the same file. Returns the address to give them, with the port the page is served on
     (port=0: any free port, or the page already showing this file with the same allow_large setting).
+    field_quality sets the tab's initial beam profile mode (progressive, fast or full).
     allow_large=True traces even where the rays would take more memory than a trace takes without asking (about 4 GB,
     estimated from the ray counts); without it such a scene is refused, with the estimate, and nothing is traced.
     """
+    from .view import field_query
     from .view.server import serve
+
+    query = field_query(field_quality)
 
     if isinstance(port, bool) or not isinstance(port, int) or not 0 <= port <= 65535:
         raise SceneError(f"'port' must be a whole number from 1 to 65535 (or 0 for any free port), got {port!r}")
@@ -530,12 +558,13 @@ def view_scene(scene_path: str, port: int = 8765, allow_large: bool = False) -> 
             shown, large = _viewers[port]
             raise SceneError(f"port {port} already shows {shown} with allow_large={large}; "
                              f"pass another port or 0 for {path} with allow_large={allow_large}")
-        return {"url": f"http://localhost:{port}", "watching": path, "already_open": True}
+        return {"url": f"http://localhost:{port}{query}", "watching": path, "already_open": True}
     started, bound, failed = threading.Event(), list[int](), list[Exception]()
 
     def run():
         try:
-            serve(path, port=port, on_port=bound.append, on_ready=started.set, allow_large=allow_large)
+            serve(path, port=port, on_port=bound.append, on_ready=started.set, allow_large=allow_large,
+                  field_quality=field_quality)
         except Exception as e:  # noqa: BLE001 - reported to the caller below, whatever stopped the server
             failed.append(e)
         finally:
@@ -550,7 +579,7 @@ def view_scene(scene_path: str, port: int = 8765, allow_large: bool = False) -> 
         why = f"{type(failed[0]).__name__}: {failed[0]}" if failed else "it stopped before listening"
         raise SceneError(f"could not open the viewer on {where} ({why}); pass another port, or 0 for any free one")
     _viewers[bound[0]] = config
-    return {"url": f"http://localhost:{bound[0]}", "watching": path, "already_open": False}
+    return {"url": f"http://localhost:{bound[0]}{query}", "watching": path, "already_open": False}
 
 
 @_tool

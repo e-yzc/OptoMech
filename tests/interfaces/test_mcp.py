@@ -45,7 +45,8 @@ def test_mcp_server_offers_the_engine_as_tools():
                                            "two incoherent copies", "stokes_s1"))
     trace_tool = next(t for t in tools if t.name == "trace_scene")
     assert set(trace_tool.input_schema["properties"]) == {"scene_yaml", "scene_path", "rays", "blocking", "vendor_bodies",
-                                                                 "ghosts", "min_child_power", "allow_large", "power_balance"}
+                                                                 "ghosts", "min_child_power", "allow_large", "power_balance",
+                                                                 "field_quality"}
 
 
 def test_mcp_trace_matches_the_engine():
@@ -64,6 +65,55 @@ def test_mcp_trace_matches_the_engine():
     assert trace_report(scene) == summarize(scene, trace(scene, ghost_order=1))
     assert trace_report(scene, ghosts=2) == ghosted
     assert trace_report(scene, ghosts=0) == direct
+
+
+def test_progressive_field_previews(tmp_path, capsys, monkeypatch):
+    import asyncio
+
+    import yaml
+    from mcp import Client
+    from physics_bench import det, gaussian
+
+    from optomech import cli
+    from optomech.analysis import report
+    from optomech.mcp_server import server
+
+    path = tmp_path / "beam.yaml"
+    path.write_text(yaml.safe_dump({"sources": [gaussian(.5, rays=200)], "elements": [det(100)]}))
+    scene = load_scene_file(path)
+    full = trace_report(scene)
+
+    def unexpected_fit(*_):
+        raise AssertionError("Fast field reports must not compute beam fits.")
+
+    with monkeypatch.context() as patch:
+        patch.setattr(report, "measured_beam", unexpected_fit)
+        fast = trace_report(scene, field_quality="fast")
+    assert fast["provisional"] and fast["field_quality"] == "fast"
+    assert fast["detectors"]["det"]["wave"]["deferred_moments"]
+    assert "m2" in full["detectors"]["det"]["wave"]
+    previews = []
+    assert trace_report(scene, field_quality="progressive", on_preview=previews.append) == full
+    assert previews == [fast]  # completing the fit must not mutate a saved preview
+
+    async def compare(tool, args, **kwargs):
+        messages = []
+
+        async def receive(progress, total, message):
+            messages.append(json.loads(message))
+
+        assert cli.main([*args, "--field-quality", "progressive"]) == 0
+        output = capsys.readouterr()
+        async with Client(server) as client:
+            result = await client.call_tool(tool, dict(scene_path=str(path), field_quality="progressive", **kwargs),
+                                            progress_callback=receive)
+        assert messages == [json.loads(output.err)]
+        assert result.structured_content == json.loads(output.out)
+        return result.structured_content
+
+    assert asyncio.run(compare("trace_scene", ["trace", str(path)])) == json.loads(json.dumps(full))
+    beam = asyncio.run(compare("beam_profile", ["beam", str(path), "det"], detector="det"))
+    assert beam["wave"] == full["detectors"]["det"]["wave"]
 
 
 def test_mcp_errors_say_what_to_change():
@@ -150,6 +200,8 @@ def test_mcp_view_scene_serves_the_page(capsys):
     assert "OptoMech viewer" in page
     assert capsys.readouterr().out == ""  # stdout is the server's JSON-RPC channel: the viewer says nothing on it
     assert mcp_server.view_scene(str(EXAMPLE), port=port)["already_open"] is True
+    fast = mcp_server.view_scene(str(EXAMPLE), port=port, field_quality="fast")
+    assert fast == {**out, "already_open": True, "url": out["url"] + "/?field_quality=fast"}
 
 
 def test_mcp_view_scene_on_port_0_gives_the_port_bound_and_refuses_ports_it_cannot_open(tmp_path):

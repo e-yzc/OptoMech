@@ -1,4 +1,5 @@
 from .analysis.convergence import check_convergence
+from .analysis.field_quality import Preview, check_field_quality
 from .analysis.report import summarize
 from .cli import main
 from .design import (
@@ -26,12 +27,17 @@ __all__ = [
 ]
 
 
-def trace_report(scene: Scene, *, ghosts: int | None = None, allow_large: bool = False) -> dict:
+def trace_report(scene: Scene, *, ghosts: int | None = None, allow_large: bool = False,
+                 field_quality: str = "full", on_preview: Preview | None = None) -> dict:
     """Run the standard trace command in Python, including its memory guard and ghost settings.
 
     Use the scene's fresnel.ghost_order (default zero) unless ghosts overrides it.
+    Set field_quality="fast" to defer beam fits, or "progressive" to send the fast
+    report to on_preview before returning the full report from the same trace.
     For raw ray arrays use trace instead, passing ghost_order explicitly to include ghosts.
     """
+    check_field_quality(field_quality)
     check_rays(scene, allow_large)
     order = ghost_orders(scene) if ghosts is None else ghosts
-    return summarize(scene, trace(scene, ghost_order=order, record_segments="report"))
+    return summarize(scene, trace(scene, ghost_order=order, record_segments="report"),
+                     field_quality=field_quality, on_preview=on_preview)

@@ -1,5 +1,11 @@
 ## What comes back
 
+`trace_scene` and `beam_profile` default to `field_quality="full"`. Use `"fast"` for a
+provisional report at the configured ray count. Where `wave.deferred_moments` is true,
+the beam diameter, waist and M² still need a full calculation. With `"progressive"`,
+clients subscribed to MCP progress get the provisional JSON before the full result.
+The CLI accepts the same choices with `--field-quality` and sends the preview to stderr.
+
 The report has `diagnostics`: sentences that name an element and give a number, such as a beam height
 out of reach, two bodies overlapping, rays stopped by a mount, or an element no ray hits. An empty list
 means nothing was found. It also has, per detector, power, centroid, RMS radius, divergence, `tilt_mrad`

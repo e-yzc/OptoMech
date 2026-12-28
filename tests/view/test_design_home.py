@@ -16,7 +16,7 @@ from optomech.view.editing import patch_scene
 
 
 def test_packaged_workspace_reuse(tmp_path, monkeypatch):
-    args = SimpleNamespace(port=8765, device="auto", rays=None, allow_large=False, no_browser=False)
+    args = SimpleNamespace(port=8765, device="auto", rays=None, allow_large=False, no_browser=False, field_quality=None)
     config = dict(optomech=str(tmp_path.resolve()), device="auto", rays=None, allow_large=False)
     opened = []
     monkeypatch.setattr(cli, "sys", SimpleNamespace(frozen=True, stderr=io.StringIO()))
@@ -32,6 +32,9 @@ def test_packaged_workspace_reuse(tmp_path, monkeypatch):
     config["build"] = workspace.BUILD_ID
     assert cli._workspace_port(args, tmp_path) is None
     assert opened == ["http://localhost:9001"]
+    args.field_quality = "fast"
+    assert cli._workspace_port(args, tmp_path) is None
+    assert opened[-1] == "http://localhost:9001/?field_quality=fast"
 
 
 def test_change_home(tmp_path, monkeypatch):

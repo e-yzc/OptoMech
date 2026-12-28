@@ -23,6 +23,45 @@ to follow up to two reflections or `ghosts=0` to disable them for a run. For raw
 pass `trace(scene, ghost_order=2)` explicitly. The lower-level function defaults to zero
 even when the scene requests ghosts.
 
+## Field quality
+
+Use `--field-quality` with `trace`, `beam`, `view` or `gui`. In Python and MCP use
+`field_quality`. The viewer starts in **Progressive** unless you have saved another
+preference. Reports default to **Full**.
+
+| Mode | Viewer field profile | Trace or beam report |
+| --- | --- | --- |
+| `progressive` | Shows a 91 × 91 preview, then refines to 181 × 181 after a pause | Sends the fast report first and returns the full report |
+| `fast` | Keeps the 91 × 91 preview until you choose **Calculate full** | Returns a provisional report and defers beam fits |
+| `full` | Requests the 181 × 181 profile directly | Returns the complete report |
+
+For example, to see the power at a detector while the beam fit runs, use
+
+```bash
+uv run optomech beam examples/soft_aperture.yaml camera --field-quality progressive
+```
+
+The CLI writes the preview as one JSON line on stderr. The final JSON still goes to
+stdout. Fast reports have `provisional: true` and `field_quality: fast`. Where
+`wave.deferred_moments` is true, wait for the full result to read the beam diameter,
+waist, Rayleigh range and M². Both reports use the configured rays. Requesting a beam
+PNG still requires the full calculation for the plot.
+
+In Python, a callback receives an independent preview. Both stages use one trace.
+
+```python
+from optomech import load_scene, trace_report
+
+scene = load_scene("examples/soft_aperture.yaml")
+report = trace_report(scene, field_quality="progressive",
+                      on_preview=lambda p: print(p["detectors"]["camera"]["power"]))
+print(report["detectors"]["camera"]["wave"]["m2"])
+```
+
+MCP clients that subscribe to progress receive the preview JSON in a progress
+message. Without a progress subscription or Python callback, a progressive request
+returns the full result.
+
 ## Rules for every command
 
 - Define each YAML key once within a mapping. Errors identify the duplicate and original lines.
@@ -87,6 +126,7 @@ mistake the caller can fix comes back as a tool error with the same message the 
 ```
 optomech trace SCENE [--rays N] [--png FILE] [--irradiance DETECTOR FILE] [--ghosts N]
                        [--min-child-power X] [--no-blocking] [--vendor-bodies] [--max-bounces N]
+                       [--field-quality progressive|fast|full]
 ```
 
 Traces every source of the scene and prints the report.
@@ -133,7 +173,7 @@ Every key is explained in [the report guide](../optomech/scene/guide/report.md).
 uv run optomech trace examples/beam_expander.yaml --png out.png
 ```
 
-MCP: `trace_scene(scene_yaml | scene_path, rays, blocking, vendor_bodies, ghosts, min_child_power)`. `blocking=False`
+MCP: `trace_scene(scene_yaml | scene_path, rays, blocking, vendor_bodies, ghosts, min_child_power, field_quality)`. `blocking=False`
 is `--no-blocking`. Use `ghosts=2` to include reflected paths in the report. It writes no image.
 
 ### Checking ray power
@@ -170,7 +210,7 @@ Missing illumination breaks the sequence. Sampling stability alone cannot establ
 
 ```
 optomech beam SCENE DETECTOR [--source NAME] [--direction forward|backward|both] [--png FILE]
-                               [--rays N] [--no-blocking]
+                               [--rays N] [--no-blocking] [--field-quality progressive|fast|full]
 ```
 
 The traced field at one detector or monitor. It needs light from a `gaussian` source, or from a `collimated` source
@@ -199,7 +239,7 @@ On a fibre face, `wave.coupling` is the share of the light at the detector that 
 uv run optomech beam examples/fiber_to_fiber.yaml fiber_out --png beam.png
 ```
 
-MCP: `beam_profile(detector, scene_yaml | scene_path, source, png_path, direction, rays, blocking)`, the same
+MCP: `beam_profile(detector, scene_yaml | scene_path, source, png_path, direction, rays, blocking, field_quality)`, the same
 arguments (`blocking=False` is `--no-blocking`).
 
 ## irradiance
@@ -276,6 +316,7 @@ optomech view --session DIR [--port 8765] [--rays N] [--allow-large]
 ```
 
 With no scene or session, `gui` and `view` open one workspace in your default browser.
+Use `--field-quality progressive|fast|full` to override the initial setting for that tab.
 A second launch with the same workspace, port and trace settings reopens the running server.
 Use `--no-browser` to start the server without opening a window. The workspace lists the top-level
 YAML files in the active folder. **Set home…** beside the path switches to an existing folder
@@ -578,10 +619,16 @@ pitch of the plane normal in degrees, aperture and crossing direction. Keep the 
 from optical surfaces. **Add & trace** saves the monitor and opens **Beam profile**.
 Choose a monitor or detector in **Monitors**. Use **Float** to move and resize the profile
 independently and **Dock** to return it to the tab. The profile shows throughput relative
-to launched power, while **Analysis** uses your chosen reference. During a drag, the
-canvas shows the quick ray preview. Releasing the pointer updates both panels together
-at the configured ray count, including the 181 × 181 field grid. This leaves the file
-unchanged. Move across the image to sample
+to launched power, while **Analysis** uses your chosen reference.
+
+Choose **Field intensity** to see the [field quality](#field-quality) control.
+In **Progressive** and **Fast**, a pause while editing a simple Gaussian setup can
+show a provisional 65 × 65 image with up to 900 rays. The settled 91 × 91 preview
+uses the configured ray count. Fine fringes and clipped spots can change as the
+grid refines. Check the full profile before judging alignment. **Calculate full**
+refines the current view without changing the saved preference or the scene file.
+
+Move across the image to sample
 horizontal and vertical slices in local coordinates. Each cut automatically scales to its own
 peak and visible range. **Fit beam** frames pixels at or above 1% of the image peak with
 padding. **Full map** restores the original extent. Double-click to recenter.
@@ -623,7 +670,7 @@ uv run optomech view examples/beam_expander.yaml
 uv run optomech view --session examples/sessions/fiber_coupling --port 8766
 ```
 
-MCP: `view_scene(scene_path, port)` starts the page in the server's process and returns `url`. It needs a file:
+MCP: `view_scene(scene_path, port, allow_large, field_quality)` starts the page in the server's process and returns `url`. It needs a file:
 write one with `save_scene` first.
 
 ## bom
