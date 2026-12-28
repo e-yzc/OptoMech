@@ -51,7 +51,7 @@ nb::tuple segments(Indices ent, Indices ray_id, Scalar wl, Indices gorder, Vecto
             if (!keep[entry] || (report && gorder(i) != 0))
                 continue;
             if (chief) {
-                // Compute the same wrapping int64 key as Numba without signed overflow.
+                // Compute the wrapping int64 key without signed overflow.
                 const I key = static_cast<I>((std::uint64_t(entry) << 32) + std::uint64_t(ray_id(i)));
                 if (!chief_keys.size() || !std::binary_search(keys, keys + chief_keys.size(), key))
                     continue;

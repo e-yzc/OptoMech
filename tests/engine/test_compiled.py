@@ -1,4 +1,4 @@
-"""The compiled CPU path (kernels.py), the reference: its bounding-sphere culling against a plain search, a batch
+"""The native CPU tracer, its bounding-sphere culling against a plain search, a batch
 against each scene traced alone, the segment modes, and where a trace runs when the engine of the device asked for
 cannot (the GPU engines are frozen: optomech/engine/frozen)."""
 
@@ -181,60 +181,6 @@ def test_a_batch_traces_each_scene_as_if_alone(block):
                     assert np.array_equal(got.detector_hits[name][key], h[key]), f"{name}.{key}"
 
 
-def _identical(a, b, where="result"):
-    """Every field of two trace results the same, bit for bit: arrays by dtype, shape and bytes, floats by sign too."""
-    import dataclasses
-
-    if isinstance(a, np.ndarray):
-        assert isinstance(b, np.ndarray) and (a.dtype, a.shape) == (b.dtype, b.shape), where
-        assert a.tobytes() == b.tobytes(), where
-    elif dataclasses.is_dataclass(a):
-        for f in dataclasses.fields(a):
-            _identical(getattr(a, f.name), getattr(b, f.name), f"{where}.{f.name}")
-    elif isinstance(a, dict):
-        assert list(a) == list(b), where
-        for k in a:
-            _identical(a[k], b[k], f"{where}[{k!r}]")
-    elif isinstance(a, (list, tuple)):
-        assert len(a) == len(b), where
-        for i, (x, y) in enumerate(zip(a, b)):
-            _identical(x, y, f"{where}[{i}]")
-    elif isinstance(a, float):
-        assert np.float64(a).tobytes() == np.float64(b).tobytes(), where
-    else:
-        assert a == b, where
-
-
-# Scenes that take every branch of a bounce's bookkeeping: ghosts and their orders, max_rays, splits, diffraction
-# orders, polarizers and fields, a traced field's neighbour traces (with children agreed across them), clipping,
-# bodies that stop chief rays, the unpolarized retrace of an interferometer.
-BOOKKEEPING = [("beam_expander", 2, True), ("spectrometer", 1, True), ("slm_steering", 0, "chief"),
-               ("isolator", 2, True), ("michelson", 1, True), ("fiber_to_fiber", 1, "chief"),
-               ("clipped_beam", 0, "chief"), ("dichroic_confocal", 2, False)]
-
-
-@pytest.mark.parametrize("name, ghost_order, segments", BOOKKEEPING, ids=[c[0] for c in BOOKKEEPING])
-def test_the_compiled_bookkeeping_is_the_numpy_loop(name, ghost_order, segments, monkeypatch):
-    """A bounce's counts, segments, children and next rays in compiled passes (kernels.tally, segments, offspring,
-    regroup) against the NumPy they replace (COMPILED_BOOKKEEPING False): every field of the result bit for bit, alone,
-    with max_rays cutting a trace short, and in a batch with children kept above a share of their parent's power."""
-    from optomech.engine.trace import trace_many
-
-    scene = load_scene(Path(__file__).parents[2] / "examples" / f"{name}.yaml")
-    other = load_scene(EXAMPLES[0])
-    cut = 2 * sum(s.rays for s in scene.sources)
-
-    def run():
-        return (trace(scene, ghost_order=ghost_order, record_segments=segments),
-                trace(scene, ghost_order=ghost_order, record_segments=segments, max_rays=cut),
-                trace_many([scene, other, scene], ghost_order=ghost_order, record_segments=segments,
-                           min_child_power=0.01))
-
-    compiled = run()
-    monkeypatch.setattr(trace_module, "COMPILED_BOOKKEEPING", False)
-    _identical(compiled, run())
-
-
 def test_an_empty_batch_is_empty():
     from optomech.engine.trace import trace_many
 
@@ -295,8 +241,7 @@ def test_record_segments_takes_true_false_or_chief():
 
 
 def test_a_traced_field_needs_neither_torch_nor_scipy():
-    """The package's dependencies are numpy and numba: a fibre coupling (the field, its pair sum, the neighbour
-    search) and an optimize come out in a fresh process where torch, scipy and the CAD kernel cannot be imported."""
+    """Trace a fibre coupling and optimize without optional dependencies."""
     import subprocess
 
     code = ("import sys\n"
@@ -315,8 +260,7 @@ def test_a_traced_field_needs_neither_torch_nor_scipy():
 
 
 def test_threads_tracing_at_once_get_the_result_of_one():
-    """Parallel kernels are entered by one thread at a time (kernels.PARALLEL): Numba's workqueue layer ends the
-    process otherwise. A fibre coupling runs the ray kernels, the field sum and the pair sum."""
+    """Concurrent traces exercise ray tracing, the field sum and the pair sum."""
     import json
     import threading
 

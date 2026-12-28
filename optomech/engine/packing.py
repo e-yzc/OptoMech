@@ -1,13 +1,11 @@
-"""A scene as the flat arrays the compiled kernels (kernels.py) read: pure NumPy, nothing compiled here.
+"""Pack a scene as flat arrays for the native tracer.
 
 `pack_geometry` gives one scene's surface floats and ints, asphere and phase terms, polygon corners, hardware bodies
 and the samples of spectra that move with the angle of incidence (`pack_spectra`); `index_table` gives, per surface
 and wavelength, the indices on both sides, a coating's reflectance, the fractions a mirror, split or filter reflects
 and transmits, and a phase surface's order efficiencies; `stack` puts several scenes' arrays into one batch with a
 leading scene axis. The column layout these fill (O, R0, ..., NF; I_KIND, ..., NI; B_C, ..., NB; NT_REFL, ...) is
-defined in kernels.py, next to the physics that reads it: Numba freezes those constants into the compiled code and
-caches it against kernels.py alone, so they must stay in that file. kernels.py
-re-exports every name here.
+defined in kernels.py and native/physics.h.
 
 A copy made by scene.derive (the perturbed copies of a tolerance analysis) names the Nominal it was made from, in its
 traced surfaces (scene.DerivedSurfaces). Packing then starts from the nominal, with results equal bit for bit to
@@ -20,7 +18,7 @@ packing the copy from scratch:
 - `index_table` reads no pose: a copy's table is the nominal's at the same wavelengths, made once.
 - `pack_index` refits a tree made for an earlier copy of the same counts (`_refit`): the same nodes and object lists,
   each node's box the box around its objects' boxes, computed as pack_index computes them. The kernels' search
-  (kernels._nearest_indexed) is exact for any tree whose boxes hold their objects' boxes: it skips a node only where
+  (nearest_indexed in native/intersection.h) is exact for any tree enclosing its objects. It skips a node only where
   the ray up to its nearest hit so far misses the node's box, which then holds nothing that could be hit or passed
   just outside before that distance, and every object it does not skip goes through _try, which keeps the nearer
   hit, the lower index on a tie, whatever the order. A refitted tree holds that by construction (min and max are
@@ -68,7 +66,7 @@ def _near_extent(s) -> float:
 def _sag_bound(s, r: float) -> float:
     """An upper bound on |z| of the hittable part of the surface within distance r of its axis. It holds for a
     cylinder too: there the sag is that of the profile at |x| <= r. A toroid adds its sweep's circle at |y| <= r, as
-    kernels._sag_reach does."""
+    sag_reach in native/intersection.h does."""
     c, k1 = s.curvature, 1 + s.conic
     if c == 0:
         z = 0.0
@@ -186,7 +184,7 @@ def _pack_surfaces(surfaces):
         sf[k, R0:R0 + 9] = np.array(s.frame, dtype=float).T.ravel()
         sf[k, C], sf[k, K1] = s.curvature, 1 + s.conic
         sf[k, WY] = 0.0 if s.cylinder else 1.0
-        if s.curvature_y is not None:  # a toroid (kernels._toroid_terms): its profile swept on a circle
+        if s.curvature_y is not None:  # a toroid (toroid_terms): its profile swept on a circle
             si[k, I_TOR], sf[k, CY] = 1, s.curvature_y
         sf[k, APRAD], sf[k, STOPRAD] = s.aperture_radius, s.stop_radius
         if s.stop_size is not None:
@@ -217,7 +215,7 @@ def _pack_surfaces(surfaces):
                 si[k, I_BLAZE] = 1
                 sf[k, BL_TAN] = s.blaze_tan
                 sf[k, BL_S], sf[k, BL_P] = s.blaze_peaks
-            if s.bragg is not None:  # an acousto-optic cell (kernels._bragg)
+            if s.bragg is not None:  # an acousto-optic cell (bragg)
                 si[k, I_BLAZE] = BRAGG
                 sf[k, BR_L], sf[k, BR_ETA], sf[k, BR_N] = s.bragg
             sf[k, PH_WL0] = 0.0 if s.design_wavelength_nm is None else s.design_wavelength_nm * 1e-6
@@ -225,7 +223,7 @@ def _pack_surfaces(surfaces):
             sf[k, PH_AXICON] = s.phase_axicon
             si[k, I_NPHASE] = phase_degree(s) + 1 if s.phase_terms else 0
             sa[k, :len(phases[k])] = phases[k]
-        if s.profile is not None:  # a graded filter (kernels._profile): a table's samples where a phase's would be
+        if s.profile is not None:  # a graded filter (filter_profile): a table's samples where a phase's would be
             si[k, I_PROF] = PROFILE[s.profile.form]
             sf[k, PR_W], sf[k, PR_B] = s.profile.radius, s.profile.second
             si[k, I_NPROF] = len(s.profile.r_mm)

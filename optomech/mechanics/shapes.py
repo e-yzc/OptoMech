@@ -14,6 +14,7 @@ from typing import Protocol, cast
 import numpy as np
 from numpy.typing import ArrayLike
 
+from .._native import native
 from ..geometry import Frame, Vec
 from ..parts import catalog
 
@@ -288,11 +289,9 @@ def _collide(a: Shape, b: Shape) -> bool:
 
 def _segment_hits(s: Shape, p0, p1) -> bool:
     if isinstance(s, ConvexShape):
-        from ..engine.kernels import _convex_span
-
         px, py, pz = np.asarray(p0) - s.center
         dx, dy, dz = np.asarray(p1) - p0
-        lo, hi = _convex_span.py_func(px, py, pz, dx, dy, dz, np.asarray(s.planes).ravel(), 0, len(s.planes))
+        lo, hi = native.convex_span(px, py, pz, dx, dy, dz, np.asarray(s.planes, dtype=float))
         return max(lo, 0.0) < min(hi, 1.0)
 
     axes = frame(s)

@@ -2,15 +2,14 @@
 
 from pathlib import Path
 
-import numba
 import numpy as np
 import pytest
 
 from optomech import mechanics
+from optomech._native import native
 from optomech.engine import kernels as K
 from optomech.scene import load_scene
 
-native = pytest.importorskip("_optomech_native")
 EXAMPLES = Path(__file__).parents[2] / "examples"
 
 
@@ -52,7 +51,7 @@ def _inputs(packed, n, cull=True, monitors=True, clip=True):
     pos[1:2], dirs[1:2] = (0, 5, 1), (1, 0, 0)  # wedge face z = x - 5
     dirs /= np.linalg.norm(dirs, axis=1, keepdims=True)
     s, b = packed["SF"].shape[1], packed["BF"].shape[1]
-    workers = numba.get_num_threads()
+    workers = 3
     return dict(**packed, pos=pos, dirs=dirs, geo=geo, eps=1.e-7, cull=cull, scratch=np.empty((workers, s)),
                 best_t=np.empty(n), best_k=np.empty(n, dtype=np.int64), clipped=np.ones((n, s), dtype=bool),
                 hit_scratch=np.empty((workers, s + b if monitors else 0)),
@@ -64,7 +63,7 @@ def _inputs(packed, n, cull=True, monitors=True, clip=True):
     (0, True, False, False), (1, True, True, True), (75, False, True, True),
     (1023, True, False, False), (2051, True, True, True), (1075, False, False, True),
 ])
-def test_nearest_matches_numba(packed, n, cull, monitors, clip):
+def test_nearest_is_independent_of_worker_count(packed, n, cull, monitors, clip):
     args = _inputs(packed, n, cull, monitors, clip)
     if not clip:
         args["n_bodies"] = np.zeros_like(args["n_bodies"])  # index still lists all bodies
@@ -72,18 +71,16 @@ def test_nearest_matches_numba(packed, n, cull, monitors, clip):
         args["n_nodes"] = args["n_nodes"].copy()
         args["n_nodes"][2] = 0  # mix indexed searches with the direct loop within a run
     reference = {name: value.copy() if isinstance(value, np.ndarray) else value for name, value in args.items()}
-    with K.PARALLEL:
-        K.nearest(**reference)
+    native.nearest(**reference, workers=1)
     if monitors:
         assert reference["coincident"][0] == packed["n_surfaces"][0] - 1
     if n > 1000 and clip:
         assert reference["best_k"][1] >= packed["SF"].shape[1]
         assert reference["best_t"][1] == pytest.approx(6.)
         assert np.any(reference["clipped"][args["gorder"] == 0])
-    for workers in {1, min(3, numba.get_num_threads())}:
-        native.nearest(**args, workers=workers)
-        for name in ("best_k", "best_t", "coincident", "clipped"):
-            np.testing.assert_array_equal(args[name], reference[name], strict=True, err_msg=name)
+    native.nearest(**args, workers=3)
+    for name in ("best_k", "best_t", "coincident", "clipped"):
+        np.testing.assert_array_equal(args[name], reference[name], strict=True, err_msg=name)
 
 
 def test_no_objects(packed):

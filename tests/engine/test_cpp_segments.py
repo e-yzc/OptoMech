@@ -1,11 +1,10 @@
-"""Segment history preserves the Numba column order, shapes and values."""
+"""Segment history column layouts, ordering and storage ownership."""
 
 import numpy as np
 import pytest
 
+from optomech._native import native
 from optomech.engine import kernels as K
-
-native = pytest.importorskip("_optomech_native")
 
 
 def _inputs(n=513, *, pol=True, clipping=True, compact=False, chief=False, report=False):
@@ -27,19 +26,11 @@ def _inputs(n=513, *, pol=True, clipping=True, compact=False, chief=False, repor
                 escape_length=113.7, bounce=8, report=report, compact=compact)
 
 
-def _check(args):
-    reference = K.segments(**args)
-    actual = native.segments(**args)
-    for j, (a, b) in enumerate(zip(actual, reference, strict=True)):
-        np.testing.assert_array_equal(a, b, strict=True, err_msg=f"column {j}")
-    return actual
-
-
 @pytest.mark.parametrize("pol,clipping", [(False, False), (True, False), (False, True), (True, True)])
 @pytest.mark.parametrize("mode", ["full", "chief", "compact", "report"])
-def test_segments_match_numba(mode, pol, clipping):
+def test_segment_columns(mode, pol, clipping):
     args = _inputs(pol=pol, clipping=clipping, chief=mode == "chief", report=mode == "report", compact=mode == "compact")
-    cols = _check(args)
+    cols = native.segments(**args)
     assert len(cols[0]) > 0
     assert (len(cols[0]) > len(cols[9])) == (mode == "compact")
     if pol:
@@ -57,7 +48,7 @@ def test_empty_columns(case):
         args["recorded"][:] = False
     elif case == "all_ghosts":
         args["gorder"][:] = 1
-    cols = _check(args)
+    cols = native.segments(**args)
     assert cols[9].size == 0
     assert cols[14].shape == (0, 6)
 
@@ -70,7 +61,7 @@ def test_stable_history_order_and_owned_buffers():
     args["best_k"] = np.tile([1, -1, 4], 4)
     args["new_pos"][:] = 0.
     args["best_t"][:] = 1.
-    cols = _check(args)
+    cols = native.segments(**args)
     np.testing.assert_array_equal(cols[3], [5, 11, 1, 7, 3, 9, 2, 8, 4, 10, 0, 6])
     np.testing.assert_array_equal(cols[9][:4], [K.BLOCKED, K.BLOCKED, K.ESCAPED, K.ESCAPED])
     ghost_rays = cols[3][6:]

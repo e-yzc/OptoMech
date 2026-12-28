@@ -13,8 +13,6 @@ def start():
     if sys.stderr is None or sys.platform == "darwin" and not sys.stderr.isatty():
         sys.stdout = sys.stderr = (home / "viewer.log").open("a", encoding="utf-8", buffering=1)
 
-    # The viewer has a single, ahead-of-time compiled CPU backend.
-    os.environ["OPTOMECH_BACKEND"] = "cpp"
     from optomech import main
 
     raise SystemExit(main(["gui", *sys.argv[1:]]))

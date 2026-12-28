@@ -151,8 +151,7 @@ for specific defects and workarounds and [the report guide](../optomech/scene/gu
   pads each scene to the largest total column count among the scenes. Trace a scene with
   exceptionally large tables separately if the padding is costly.
 
-- The engine uses float64 on all CPU cores. The first trace can take a minute while the kernels compile.
-  Subsequent runs use the compiled kernels cached on disk. There is no GPU engine.
+- The CPU engine uses float64. Set `OPTOMECH_NUM_THREADS` to limit its worker count. There is no GPU engine.
 - A trace stops splitting rays (beamsplitters, ghosts, grating orders) at 5,000,000 rays and its report says so.
 - A trace whose rays are estimated to take more than 4 GB of memory (about 400,000 rays, or 73,000 of a source
   whose field is traced; half that in a scene of 64 optical surfaces or more) is refused unless the call confirms it

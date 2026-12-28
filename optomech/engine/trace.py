@@ -2,7 +2,7 @@
 
 Every ray is tested against every surface at each bounce and takes the nearest hit,
 so elements can sit at any pose and be met in any order. The bounces run in compiled
-kernels (Numba reference and optional C++ routines) on the CPU, in float64; the arrays around them are NumPy.
+C++ kernels on the CPU, in float64. The surrounding arrays are NumPy arrays.
 That is the only engine: the GPU engines are frozen (kept in frozen/, not part of the package), and a trace asked
 for on another device or in float32 runs here all the same and says so in its notes.
 
@@ -18,13 +18,14 @@ from typing import TYPE_CHECKING, Literal
 
 import numpy as np
 
-from .. import _jit, mechanics
+from .. import mechanics
 from .. import wave as wavemod
-from .._native import backend
+from .._native import native, workers
 from ..parts import materials
 from ..scene import GHOST_ORDER_MAX, Scene, SceneError
 from ..scene.aiming import UnreachableAim, resolve_aim
 from ..wave.masked import PupilHits, focal_pupil
+from . import kernels as K
 
 if TYPE_CHECKING:
     from .trace_power import PlaneProbe
@@ -283,10 +284,6 @@ CULL = True
 # The spatial index of a scene of many objects (packing.pack_index); off only to measure it or hold it to the plain
 # search (tests/engine/test_compiled.py): the results are the same bit for bit.
 INDEX = True
-# A bounce's bookkeeping (counts, segments, children, the next bounce's rays) in compiled passes (kernels.tally,
-# segments, offspring, regroup); off runs the NumPy it replaces, only to hold the two to each other bit for bit
-# (tests/engine/test_compiled.py) or to measure them.
-COMPILED_BOOKKEEPING = True
 # A wave source's neighbour traces make a child where their ray made one (by ray id and path key); off only to show
 # what that fixes (tests/engine/test_segments.py).
 AGREE_CHILDREN = True
@@ -399,51 +396,12 @@ def _foci(pos, direc, t, ray_id, path, ent, ent_geo, ent_role, curv, eps, gorder
     branch of each beamlet's sqrt det from it (_focus_signs)."""
     n = pos.shape[0]
     out = np.zeros(n, dtype=np.int64)
-    if COMPILED_BOOKKEEPING:
-        from . import kernels as K
-
-        args = (t, ray_id, path, ent, ent_geo, ent_role, gorder)
-        ext = backend()
-        if ext is not None and _native_inputs(args, (np.float64,) + (np.int64,) * 6):
-            main, nbr, found = ext.focus_neighbours(*args)
-        else:
-            main, nbr, found = K.focus_neighbours(*args)
-    else:
-        main, nbr, found = _focus_neighbours(t, ray_id, path, ent, ent_geo, ent_role)
+    main, nbr, found = native.focus_neighbours(t, ray_id, path, ent, ent_geo, ent_role, gorder)
     if main.size:
         crossed = np.zeros(main.size, dtype=np.int64)
         wavemod.count_foci(pos, direc, t, main, nbr, found, curv, float(eps[0]), float(eps[1]), _FOCUS_EPS, crossed)
         out[main] = crossed
     return out
-
-
-def _focus_neighbours(t, ray_id, path, ent, ent_geo, ent_role):
-    """Reference stable search for kernels.focus_neighbours, including the unused ghost rows."""
-    role = ent_role[ent]
-    main = np.nonzero((role == 0) & np.isfinite(t))[0]
-    key = ray_id * wavemod.PATH_MODULUS + path
-    g_of = ent_geo[ent]
-    mk, mg = key[main], g_of[main]
-    nbr = np.zeros((main.size, 4), dtype=np.int64)
-    found = np.ones(main.size, dtype=np.bool_)
-    for r in (1, 2, 3, 4):
-        theirs = np.nonzero(role == r)[0]
-        if theirs.size == 0:
-            found[:] = False
-            break
-        tg = g_of[theirs]
-        for g in np.unique(mg).tolist():  # by scene: ray ids and path keys are a scene's own
-            m = np.nonzero(mg == g)[0]
-            th = theirs if tg[0] == g and (tg == g).all() else theirs[tg == g]
-            if th.size == 0:
-                found[m] = False
-                continue
-            order = np.argsort(key[th], kind="stable")
-            sk = key[th][order]
-            j = np.minimum(np.searchsorted(sk, mk[m]), sk.size - 1)
-            found[m] &= sk[j] == mk[m]
-            nbr[m, r - 1] = th[order[j]]
-    return main, nbr, found
 
 
 def _jones(source):
@@ -520,13 +478,6 @@ def detector_jones(field: np.ndarray, direction: np.ndarray) -> np.ndarray:
 VIA_BITS = 10
 
 
-def ghost_via(order, via, k):
-    """A ghost child's packed reflection surfaces (via: the parent's) with surface k added, where its parent had
-    taken fewer than two reflections (order)."""
-    mark = (k + 1) * ((k + 1) < (1 << VIA_BITS))
-    return via + mark * (order < 2) * (1 << VIA_BITS) ** (order * (order < 2))
-
-
 def unpack_via(via) -> np.ndarray:
     """(n, 2) surface indices of the first two reflections from packed via values (-1: none)."""
     via = np.asarray(via, dtype=np.int64)
@@ -534,29 +485,17 @@ def unpack_via(via) -> np.ndarray:
     return np.stack([(via & m) - 1, ((via >> VIA_BITS) & m) - 1], 1)
 
 
-def _native_inputs(arrays, dtypes) -> bool:
-    """Keep unusual layouts and dtypes on the reference path without copying ray buffers."""
-    return all(a.flags.c_contiguous and a.flags.aligned and a.dtype == dt
-               for a, dt in zip(arrays, dtypes, strict=True))
-
-
 def _carry(v: np.ndarray, d_in: np.ndarray, d_out: np.ndarray, reflected) -> np.ndarray:
     """Unit vectors v (n, 3), square to rays of direction d_in, carried to their new direction d_out: mirrored in the
     plane of reflection where the ray reflected (its normal is along d_out - d_in), else made square to d_out (exact
     for a ray that goes on undeviated, close to parallel transport where it refracts)."""
 
-    from . import kernels as K
-
+    v, d_in, d_out = (np.require(a, dtype=np.float64, requirements=["C", "A"]) for a in (v, d_in, d_out))
     out = np.empty_like(v)
     reflected = np.asarray(reflected, dtype=np.bool_)
     if not reflected.ndim:
         reflected = np.full(v.shape[0], bool(reflected))
-    ext = backend()
-    if ext is not None and _native_inputs((v, d_in, d_out, reflected), (np.float64,) * 3 + (np.bool_,)):
-        ext.carry(v, d_in, d_out, reflected, out, _jit.get_num_threads())
-    else:
-        with K.PARALLEL:
-            K.carry(v, d_in, d_out, reflected, out)
+    native.carry(v, d_in, d_out, np.ascontiguousarray(reflected), out, workers())
     return out
 
 
@@ -565,17 +504,8 @@ def _turns(n_refl, carried, direc, new_dir, status, best_k, geo, tir, SI, SF):
     counts and axes after it (a mirror that let the ray go on, or total internal reflection, reflected it), and a
     function giving the carried axis in the local x and y of the detector or monitor each ray of a mask met."""
 
-    from . import kernels as K
-
     count, out = np.empty_like(n_refl), np.empty_like(carried)
-    args = (n_refl, carried, direc, new_dir, status, best_k, geo, tir, SI)
-    dtypes = (np.int64, np.float64, np.float64, np.float64, np.int8, np.int64, np.int64, np.bool_, np.int64)
-    ext = backend()
-    if ext is not None and _native_inputs(args, dtypes):
-        ext.turn(*args, count, out, _jit.get_num_threads())
-    else:
-        with K.PARALLEL:
-            K.turn(*args, count, out)
+    native.turn(n_refl, carried, direc, new_dir, status, best_k, geo, tir, SI, count, out, workers())
 
     def local(mask):  # local = world @ R: x and y are the first two columns of R
         R = SF[geo[mask], best_k[mask], K.R0:K.R0 + 9]
@@ -705,7 +635,7 @@ def _trace_batch(scenes: list[Scene], max_bounces: int, max_rays: int, escape_le
                  follows: dict[int, int] | None = None, record_power: bool | Literal["summary"] = False,
                  power_planes: tuple[PlaneProbe, ...] = (), *, selective: bool = False,
                  record_paths: bool = False, launch_counts: list[int]) -> list[TraceResult]:
-    """Scenes traced with the bounces in the compiled kernels (kernels.py), in float64. Each result is that scene's
+    """Scenes traced with the bounces in the native kernels, in float64. Each result is that scene's
     trace alone, with its rays, segments and detector hits in the same order: rays in launch order, then the light
     split from them, by surface.
 
@@ -716,8 +646,6 @@ def _trace_batch(scenes: list[Scene], max_bounces: int, max_rays: int, escape_le
     sources (wave.paraxial.chief_scene): their surfaces, blockers and packing are that scene's, not built again, and
     they are traced plain, without ghosts or segments. Each entry accumulates its launches in launch_counts for
     its scene as they are made, including if a later error prevents returning a result."""
-
-    from . import kernels as K
 
     eps = 1e-9
     G = len(scenes)
@@ -751,7 +679,8 @@ def _trace_batch(scenes: list[Scene], max_bounces: int, max_rays: int, escape_le
     n_nodes = np.array([x[0].shape[0] for x in index] if INDEX else [0] * G, dtype=np.int64)
     XF, XI, XO = ((K.stack([x[i] for x in index]) for i in range(3)) if INDEX else
                   (np.zeros((G, 0, K.NX)), np.zeros((G, 0, K.NXI), dtype=np.int64), np.zeros((G, 0), dtype=np.int64)))
-    scratch = np.empty((_jit.get_num_threads(), max(S, 1)))
+    threads = workers()
+    scratch = np.empty((threads, max(S, 1)))
     # Only batches containing monitors need simultaneous-hit checks. Reuse one distance row per worker.
     has_monitor = (SI[:, :, K.I_KIND] == K.KIND["monitor"]).any(axis=1)
     monitors = bool(has_monitor.any())
@@ -771,27 +700,17 @@ def _trace_batch(scenes: list[Scene], max_bounces: int, max_rays: int, escape_le
                     solid[g, k] = prisms.index(face.element)
 
     # A bounce's rays go through the kernel's rays x surfaces clipping matrix CLIP_CHUNK_BYTES at a time, and each
-    # piece is reduced at once to what the trace keeps of it (kernels.clip_reduce: per entry and surface tallies, each
+    # piece is reduced at once to what the trace keeps of it (native.clip_reduce: per entry and surface tallies, each
     # row's first surface passed just outside of). Neither the matrix (400 MB at 400 000 rays and 1 000 surfaces) nor
     # its events (up to rays x surfaces of them, 16 bytes each, where rays pass just outside many apertures) is held.
     chunk = max(1, CLIP_CHUNK_BYTES // max(S, 1))
     clip_buf = np.empty((0, S), dtype=np.bool_)
     solid_ = np.full((1, 1), -1, dtype=np.int64) if solid is None else solid
 
-    ext = backend()
-    reduce_clip = K.clip_reduce if ext is None else ext.clip_reduce
-
-    def ray_kernel(name, *args):
-        if ext is None:
-            with K.PARALLEL:
-                getattr(K, name)(*args)
-        else:
-            getattr(ext, name)(*args, _jit.get_num_threads())
-
     def nearest(pos, direc, geo, bodies_too=True, clip=None):
         """best_t, best_k and, with clip = (ent, gorder, power), the clipping of the light itself: per entry and surface
         the rays and power passing just outside its aperture, each row's first such surface (-1 none) and the count of
-        such events (kernels.clip_reduce)."""
+        such events (native.clip_reduce)."""
         nonlocal clip_buf
         n = pos.shape[0]
         best_t, best_k = np.empty(n), np.empty(n, dtype=np.int64)
@@ -805,9 +724,9 @@ def _trace_batch(scenes: list[Scene], max_bounces: int, max_rays: int, escape_le
             if clip_buf.shape[0] < b - a:
                 clip_buf = np.empty((b - a, S), dtype=np.bool_)
             buf = clip_buf[:b - a]
-            ray_kernel("nearest", pos[a:b], direc[a:b], geo[a:b], n_surf, nb_, eps, CULL, SF, SI, SA, SP, BF, XF, XI, XO,
-                       n_nodes, scratch, best_t[a:b], best_k[a:b], buf, hit_scratch, coincident,
-                       clip[1][a:b] if clip is not None else np.empty(0, dtype=np.int64))
+            native.nearest(pos[a:b], direc[a:b], geo[a:b], n_surf, nb_, eps, CULL, SF, SI, SA, SP, BF, XF, XI, XO,
+                           n_nodes, scratch, best_t[a:b], best_k[a:b], buf, hit_scratch, coincident,
+                           clip[1][a:b] if clip is not None else np.empty(0, dtype=np.int64), threads)
             if monitors and coincident[:b - a].max() >= 0:
                 row = int(np.argmax(coincident[:b - a] >= 0))
                 g = int(geo[a + row])
@@ -819,8 +738,8 @@ def _trace_batch(scenes: list[Scene], max_bounces: int, max_rays: int, escape_le
                     f"Monitor '{surfaces[g][k].name}' and {what} have coincident hits within "
                     f"{eps:g} mm along a ray. Move the monitor slightly before or after the surface.")
             if clip is not None and S:
-                kept += reduce_clip(buf, a, clip[0], clip[1], clip[2], geo, best_k, solid is not None, solid_,
-                                      n_clip, w_clip, first)
+                kept += native.clip_reduce(buf, a, clip[0], clip[1], clip[2], geo, best_k, solid is not None, solid_,
+                                           n_clip, w_clip, first)
         if clip is None:
             return best_t, best_k, None
         return best_t, best_k, (n_clip, w_clip, first, kept)
@@ -908,7 +827,7 @@ def _trace_batch(scenes: list[Scene], max_bounces: int, max_rays: int, escape_le
     pos, direc, wl, power, ray_id, opl = (np.concatenate([p[i] for p in parts]) for i in range(6))
     pos, direc = np.ascontiguousarray(pos), np.ascontiguousarray(direc)
     ent = np.concatenate([np.full(p[0].shape[0], e, dtype=np.int64) for e, p in enumerate(parts)])
-    wi = np.concatenate([np.searchsorted(wavelengths[g], parts[e][2]) for e, (g, _) in enumerate(entries)])
+    wi = np.concatenate([np.searchsorted(wavelengths[g], parts[e][2]) for e, (g, _) in enumerate(entries)], dtype=np.int64)
     path = np.zeros(pos.shape[0], dtype=np.int64)
     if polarized:
         efield = np.ascontiguousarray(np.concatenate([p[6] for p in parts]))
@@ -931,7 +850,7 @@ def _trace_batch(scenes: list[Scene], max_bounces: int, max_rays: int, escape_le
             mediums.append(n_src[np.searchsorted(starts, parts[e][4], side="right") - 1])
         n_med = np.concatenate(mediums)
     gorder = np.zeros(pos.shape[0], dtype=np.int64)  # each ray's ghost order: its Fresnel reflections
-    via = np.zeros(pos.shape[0], dtype=np.int64)  # and the surfaces of its first two (ghost_via)
+    via = np.zeros(pos.shape[0], dtype=np.int64)  # and the surfaces of its first two reflections
     last = np.full(pos.shape[0], -1, dtype=np.int64)  # the surface each ray met last (-1: none yet)
     # Where a field is traced, each ray's reflections, splitter reflections among them, and its source's launch x axis
     # carried along (_turns): counted here from what the kernels return, so a trace without a field pays nothing.
@@ -987,7 +906,7 @@ def _trace_batch(scenes: list[Scene], max_bounces: int, max_rays: int, escape_le
     escape_chunks: list[tuple] = []  # the light itself leaving the scene: entry, ray, last surface met, power
     seen_chunks: list[tuple] = []
     ghost_chunks: list[tuple] = []  # the detector hits of ghost rays, as seen_chunks with the ghost order
-    # Phase surfaces (gratings, phase plates): their further orders are children (kernels.orders), and the orders that
+    # Phase surfaces (gratings, phase plates): their further orders are children (native.orders), and the orders that
     # do not propagate are gathered (entry, surface, which traced order j, wavelength, the power it would have carried).
     phased = bool(np.isin(SI[:, :, K.I_KIND], (K.KIND["phase"], K.KIND["phase_mirror"])).any())
     evanescent: list[tuple] = []
@@ -1113,43 +1032,6 @@ def _trace_batch(scenes: list[Scene], max_bounces: int, max_rays: int, escape_le
             next_parent[rows] = ids
             link_columns.append((ids, parent[rows], path[rows], rejected[rows]))
 
-    def record(m, every, start, end, surf, bounce, st, body=None, rejected=None):
-        """Segments of the rays in mask m (`every`: all of them); start, end and an array surf or body are cut to m;
-        st, the status at the segment's end, is a code or an array over all rays. With them, what the ray carried
-        along the segment: its optical path at the start, the medium's index, its power, the first surface it passed
-        just outside of (-1: none) and, where a scene is polarized, its field: gathered for the rows kept only."""
-        if not record_segments:
-            return
-        keep = recorded[ent] if every else recorded[ent[m]]
-        if record_segments == "chief" and keep.any():  # only the chief rays, and what splits from them
-            key = (ent if every else ent[m]) * (1 << 32) + (ray_id if every else ray_id[m])
-            keep = keep & np.isin(key, chief_keys)
-        elif record_segments == "report" and keep.any():
-            e_m = ent if every else ent[m]
-            keep = keep & reported(e_m, ray_id if every else ray_id[m],
-                                   surf if isinstance(surf, np.ndarray) else np.full(e_m.shape[0], surf),
-                                   gorder if every else gorder[m])
-        if not keep.any():
-            return
-        n, whole = keep.shape[0], bool(keep.all())
-        parts = (ent if every else ent[m], start, end, ray_id if every else ray_id[m],
-                 surf if isinstance(surf, np.ndarray) else np.full(n, surf), wl if every else wl[m],
-                 np.full(n, bounce), np.full(n, -1) if body is None else body, gorder if every else gorder[m])
-        if not whole:
-            parts = tuple(x[keep] for x in parts)
-        # The carried state, gathered once for the rows kept (the chief rays alone pay for theirs only).
-        rows = (None if whole else keep) if every else (np.nonzero(m)[0] if whole else np.nonzero(m)[0][keep])
-        sub = [a if rows is None else a[rows] for a in (opl, n_med, power)]
-        if clipping:  # the first surface passed just outside of, -1 for none
-            sub.append(first_clip if rows is None else first_clip[rows])
-        else:
-            sub.append(np.full(sub[0].shape[0], -1, dtype=np.int32))
-        code = (st if rows is None else st[rows]) if isinstance(st, np.ndarray) else np.full(sub[0].shape[0], st,
-                                                                                            dtype=np.int8)
-        segs.append(parts + (code, *sub) + (((efield if rows is None else efield[rows]),) if polarized else ()))
-        if record_paths:
-            link(rows, np.zeros(len(pos), dtype=bool) if rejected is None else rejected)
-
     def chief_stops(stopped):
         """The chief rays among the rows of mask `stopped` (rays of the light itself a body stopped), by entry, body,
         then ray order: added to chief_of."""
@@ -1175,12 +1057,9 @@ def _trace_batch(scenes: list[Scene], max_bounces: int, max_rays: int, escape_le
                            + ((n_phase[r],) if counting and phasing else ())
                            + ((efield[r], pcopy[r]) if polarized else ()))
 
-    bookkeeping = K if ext is None else ext
-    fast = COMPILED_BOOKKEEPING
-    compact = fast and ghosting and not record_paths and not record_power and record_segments is True
+    compact = ghosting and not record_paths and not record_power and record_segments is True
     ghost_segs: list[tuple] = []
     no_field, no_copy = np.zeros((0, 6)), np.zeros(0, dtype=np.int8)  # placeholders where nothing is polarized
-    no_hit = np.zeros(0, dtype=np.bool_)  # the hit mask, where the compiled bookkeeping does not need it
     no_clip = np.zeros(0, dtype=np.int32)  # each row's first clipped surface, where no ray was clipped
     every_recorded = bool(recorded.all())  # no neighbour traces, and segments asked for
     no_orders = (np.zeros(0, dtype=np.int64), np.zeros((0, K.NORD_MAX), dtype=np.int8),
@@ -1286,29 +1165,6 @@ def _trace_batch(scenes: list[Scene], max_bounces: int, max_rays: int, escape_le
                 if inside.any():
                     count["through"][:, k] += np.bincount(ent[idx[inside]], minlength=E)
                     weight["through"][:, k] += np.bincount(ent[idx[inside]], power[idx[inside]], minlength=E)
-        hit = (best_k >= 0) & (best_k < S) if not fast or pol_track else no_hit
-        # fast: counted and recorded after interact (kernels.tally, kernels.segments)
-
-        all_hit = False if fast else bool(hit.all())
-        if not fast and not all_hit:
-            miss, stopped = best_k < 0, best_k >= S
-            if stopped.any() and record_segments:
-                record(stopped, False, pos[stopped], pos[stopped] + best_t[stopped, None] * direc[stopped], -2,
-                       bounce, K.BLOCKED, best_k[stopped] - S)
-            if record_segments:
-                record(miss, False, pos[miss], pos[miss] + direc[miss] * escape_length, -1, bounce, K.ESCAPED)
-            if prim is not None:
-                miss, stopped = miss & prim, stopped & prim
-            if stopped.any():
-                sb, se = best_k[stopped] - S, ent[stopped]
-                body_rays += by_entry(se, sb, width=max(B, 1))
-                body_power += by_entry(se, sb, power[stopped], width=max(B, 1))
-                if chief_keys.size:
-                    chief_stops(stopped)
-            escaped += np.bincount(ent[miss], minlength=E)
-            out_rows = np.nonzero(miss & (ent_role[ent] == 0))[0]
-            if out_rows.size:
-                escape_chunks.append((ent[out_rows], ray_id[out_rows], last[out_rows], power[out_rows]))
 
         new_pos, new_dir = np.empty_like(pos), np.empty_like(direc)
         new_n, new_power, new_opl = np.empty_like(n_med), np.empty_like(power), np.empty_like(opl)
@@ -1324,21 +1180,21 @@ def _trace_batch(scenes: list[Scene], max_bounces: int, max_rays: int, escape_le
                     child_power, child_path, rec, wrong, tir, lost)
         if polarized:
             new_field, child_field = np.empty_like(efield), np.empty_like(efield)
-            ray_kernel("interact_pol", *incident, efield.view(np.float64), *outgoing,
-                       new_field.view(np.float64), child_field.view(np.float64))
+            native.interact_pol(*incident, efield.view(np.float64), *outgoing,
+                                new_field.view(np.float64), child_field.view(np.float64), threads)
         else:
-            ray_kernel("interact", *incident, *outgoing)
+            native.interact(*incident, *outgoing, threads)
         del incident, outgoing  # release references before regrouping a large batch
-        if fast:  # the bounce's counts, in one compiled pass (the NumPy below, where not fast)
-            out_rows, seen_rows, ghost_rows, n_stop = bookkeeping.tally(
-                ent, best_k, power, status, gorder, prim is not None, ent_role, wrong, tir,
-                count["hits"], count["wrong"], count["stopped"], count["behind"], weight["stopped"], weight["hit"],
-                weight["behind"], body_rays, body_power, escaped, tirs)
-            if n_stop and chief_keys.size:
-                chief_stops((best_k >= S) if prim is None else (best_k >= S) & prim)
-            if out_rows.size:
-                escape_chunks.append((ent[out_rows], ray_id[out_rows], last[out_rows], power[out_rows]))
+        out_rows, seen_rows, ghost_rows, n_stop = native.tally(
+            ent, best_k, power, status, gorder, prim is not None, ent_role, wrong, tir,
+            count["hits"], count["wrong"], count["stopped"], count["behind"], weight["stopped"], weight["hit"],
+            weight["behind"], body_rays, body_power, escaped, tirs)
+        if n_stop and chief_keys.size:
+            chief_stops((best_k >= S) if prim is None else (best_k >= S) & prim)
+        if out_rows.size:
+            escape_chunks.append((ent[out_rows], ray_id[out_rows], last[out_rows], power[out_rows]))
         if pol_track:  # light meeting a polarizer for the first time along its ray, and what of it passes
+            hit = (best_k >= 0) & (best_k < S)
             b = pbit[geo, np.clip(best_k, 0, S - 1)]
             met = hit & (b >= 0) if prim is None else hit & (b >= 0) & prim
             if met.any():
@@ -1352,17 +1208,17 @@ def _trace_batch(scenes: list[Scene], max_bounces: int, max_rays: int, escape_le
         # one that does not (lost): children (flag 1) and evanescent orders (flag 2, of the light itself).
         drows = np.zeros(0, dtype=np.int64)
         if phased:
-            drows = np.nonzero((status == K.DIFFRACTED) | (lost != 0))[0]
+            drows = np.nonzero((status == K.DIFFRACTED) | (lost != 0))[0].astype(np.int64, copy=False)
         if drows.size:
             m = drows.size
             oflag = np.empty((m, K.NORD_MAX), dtype=np.int8)
             odir, ofield = np.empty((m, K.NORD_MAX, 3)), np.empty((m, K.NORD_MAX, 6))
             opow, oopl = np.empty((m, K.NORD_MAX)), np.empty((m, K.NORD_MAX))
             opath = np.empty((m, K.NORD_MAX), dtype=np.int64)
-            ray_kernel("orders", drows, pos, direc, geo, best_t, best_k, n_med, power, opl, wi, path,
-                       wavemod.PATH_MULTIPLIER, wavemod.PATH_MODULUS, SF, SI, SA, NTAB,
-                       efield.view(np.float64) if polarized else np.zeros((1, 6)), polarized,
-                       oflag, odir, opow, oopl, opath, ofield)
+            native.orders(drows, pos, direc, geo, best_t, best_k, n_med, power, opl, wi, path,
+                          wavemod.PATH_MULTIPLIER, wavemod.PATH_MODULUS, SF, SI, SA, NTAB,
+                          efield.view(np.float64) if polarized else np.zeros((1, 6)), polarized,
+                          oflag, odir, opow, oopl, opath, ofield, threads)
             gone = oflag == 2
             if prim is not None:
                 gone &= prim[drows][:, None]
@@ -1370,128 +1226,60 @@ def _trace_batch(scenes: list[Scene], max_bounces: int, max_rays: int, escape_le
                 r, j = np.nonzero(gone)
                 i = drows[r]
                 evanescent.append((ent[i], best_k[i], j, wl[i], opow[r, j]))
-        if not fast:
-            new_last = np.where(hit, best_k, last)
         if counting:
             next_refl, next_carried, turns = _turns(n_refl, carried, direc, new_dir, status, best_k, geo, tir, SI, SF)
-        if fast:  # the segments of the bounce in one compiled pass: stopped, escaped, then met (record's order)
-            if (record_segments is True and every_recorded and (not compact or prim is None)
-                    and bool(best_k.min() >= 0) and bool(best_k.max() < S)):
-                # every ray met a surface and every one is kept: the arrays as they are, no copy (a dense trace)
-                record(None, True, pos, new_pos, best_k, bounce, status, rejected=wrong)
-            elif record_segments:
-                cols = bookkeeping.segments(
-                    ent, ray_id, wl, gorder, pos, direc, best_t, best_k, new_pos, status, opl, n_med,
-                    power, first_clip, clipping, S, efield.view(np.float64) if polarized else no_field,
-                    polarized, recorded, record_segments == "chief", chief_keys, float(escape_length),
-                    bounce, record_segments == "report", compact)
-                if compact and cols[0].size > cols[9].size:
-                    # The direct rays have full history. Ghosts need only the drawing columns.
-                    direct = cols[9].size
-                    ghost_segs.append(tuple(c[direct:] for c in cols[:9]))
-                    cols = tuple(c[:direct] for c in cols[:9]) + cols[9:]
-                if record_segments == "report" and cols[0].size:
-                    want = reported(cols[0], cols[3], cols[4], cols[8])
-                    cols = tuple(c[want] for c in cols[:14]) + ((cols[14][want] if polarized else cols[14]),)
-                if cols[0].size:
-                    segs.append(cols[:14] + ((cols[14].view(np.complex128),) if polarized else ()))
-                    if record_paths:
-                        keep_segment = recorded[ent]
-                        # Same stable region order as kernels.segments.
-                        rows = np.concatenate(tuple(np.flatnonzero(keep_segment & condition)
-                                                    for condition in (best_k >= S, best_k < 0,
-                                                                      (best_k >= 0) & (best_k < S))))
-                        link(rows, wrong)
-            if ghost_rows.size:
-                ghost_chunk(ghost_rows)
-            if seen_rows.size:
-                seen_chunk(seen_rows, turns if counting else None)
-        else:
-            if not record_segments:
-                pass
-            elif all_hit:
-                record(hit, True, pos, new_pos, best_k, bounce, status, rejected=wrong)
-            else:
-                record(hit, False, pos[hit], new_pos[hit], best_k[hit], bounce, status, rejected=wrong)
-            if prim is not None:
-                seen = (status == K.DETECTED) | (status == K.MONITORED)
-                gs = seen & ~prim
-                if gs.any():
-                    ghost_chunk(gs)
-                hit, all_hit, wrong, tir = hit & prim, False, wrong & prim, tir & prim
-            if all_hit or hit.any():
-                eh, kh = (ent, best_k) if all_hit else (ent[hit], best_k[hit])
-                ph, sh = (power, status) if all_hit else (power[hit], status[hit])
-                ring = sh == K.RING
-                if ring.any():
-                    count["stopped"] += by_entry(eh[ring], kh[ring])
-                    weight["stopped"] += by_entry(eh[ring], kh[ring], ph[ring])
-                    eh, kh, ph, sh = eh[~ring], kh[~ring], ph[~ring], sh[~ring]
-                count["hits"] += by_entry(eh, kh)
-                weight["hit"] += by_entry(eh, kh, ph)
-                behind = sh == K.FROM_BEHIND
-                if behind.any():
-                    count["behind"] += by_entry(eh[behind], kh[behind])
-                    weight["behind"] += by_entry(eh[behind], kh[behind], ph[behind])
-                if wrong.any():
-                    count["wrong"] += by_entry(ent[wrong], best_k[wrong])
-                if tir.any():
-                    tirs += np.bincount(ent[tir], minlength=E)
-                seen = (status == K.DETECTED) | (status == K.MONITORED)
-                if prim is not None:
-                    seen &= prim
-                if seen.any():
-                    seen_chunk(seen, turns if counting else None)
+        if (record_segments is True and every_recorded and (not compact or prim is None)
+                and bool(best_k.min() >= 0) and bool(best_k.max() < S)):
+            # every ray met a surface and every one is kept: the arrays as they are, no copy (a dense trace)
+            segs.append((ent, pos, new_pos, ray_id, best_k, wl, np.full(n, bounce), np.full(n, -1), gorder,
+                         status, opl, n_med, power, first_clip if clipping else np.full(n, -1, dtype=np.int32))
+                        + ((efield,) if polarized else ()))
+            if record_paths:
+                link(None, wrong)
+        elif record_segments:
+            cols = native.segments(
+                ent, ray_id, wl, gorder, pos, direc, best_t, best_k, new_pos, status, opl, n_med,
+                power, first_clip, clipping, S, efield.view(np.float64) if polarized else no_field,
+                polarized, recorded, record_segments == "chief", chief_keys, float(escape_length),
+                bounce, record_segments == "report", compact)
+            if compact and cols[0].size > cols[9].size:
+                # The direct rays have full history. Ghosts need only the drawing columns.
+                direct = cols[9].size
+                ghost_segs.append(tuple(c[direct:] for c in cols[:9]))
+                cols = tuple(c[:direct] for c in cols[:9]) + cols[9:]
+            if record_segments == "report" and cols[0].size:
+                want = reported(cols[0], cols[3], cols[4], cols[8])
+                cols = tuple(c[want] for c in cols[:14]) + ((cols[14][want] if polarized else cols[14]),)
+            if cols[0].size:
+                segs.append(cols[:14] + ((cols[14].view(np.complex128),) if polarized else ()))
+                if record_paths:
+                    keep_segment = recorded[ent]
+                    # Same stable region order as native.segments.
+                    rows = np.concatenate(tuple(np.flatnonzero(keep_segment & condition)
+                                                for condition in (best_k >= S, best_k < 0,
+                                                                  (best_k >= 0) & (best_k < S))))
+                    link(rows, wrong)
+        if ghost_rows.size:
+            ghost_chunk(ghost_rows)
+        if seen_rows.size:
+            seen_chunk(seen_rows, turns if counting else None)
 
         # The children: a split's or a ghost's (one per ray, from interact), then a phase surface's further orders
         # (from orders): each with its parent row, direction, power, optical path, path key, status and order slot.
         # Children too weak to trace (of no power, by default) are not made.
-        if fast:  # in compiled passes: offspring finds them, regroup below builds the next bounce's rays
-            o = (drows, oflag, odir, opow, oopl, opath, ofield) if drows.size else no_orders
-            keep, n_keep, new_last, par, c_slot, c_src, c_path, made = bookkeeping.offspring(
-                status, phased, best_k, last, S, ent, power, cmin, child_power, child_path, o[0], o[1], o[3], o[5])
-            if neighboured and par.size:
-                made = agree(made, par, c_path)
-            if power_events is not None:
-                primary = c_src < 0
-                proposed = np.empty(par.size, dtype=np.float64)
-                proposed[primary] = child_power[par[primary]]
-                proposed[~primary] = o[3].reshape(-1)[c_src[~primary]]
-                power_events.bounce(ent, ray_id, wl, gorder, status, best_k, last, power, new_pos, direc,
-                                    keep, new_power, par, proposed, gorder[par]+(primary & (status[par] == K.GHOST)), made)
-            settled = n_keep == n and not made.any()
-        else:
-            keep = (status == K.CONTINUES) | (status == K.MONITORED) | (status == K.SPLIT) | (status == K.GHOST)
-            if phased:
-                keep |= status == K.DIFFRACTED
-            par = np.nonzero((status == K.SPLIT) | (status == K.GHOST))[0]
-            c_dir, c_power, c_opl, c_path = child_dir[par], child_power[par], new_opl[par], child_path[par]
-            c_status, c_slot = status[par], np.zeros(par.size, dtype=np.int64)
-            if polarized:
-                c_field = child_field[par]
-            if drows.size:
-                r, j = np.nonzero(oflag == 1)
-                if r.size:
-                    par = np.concatenate([par, drows[r]])
-                    c_dir, c_power = np.concatenate([c_dir, odir[r, j]]), np.concatenate([c_power, opow[r, j]])
-                    c_opl, c_path = np.concatenate([c_opl, oopl[r, j]]), np.concatenate([c_path, opath[r, j]])
-                    c_status = np.concatenate([c_status, np.full(r.size, K.DIFFRACTED, dtype=c_status.dtype)])
-                    c_slot = np.concatenate([c_slot, j])
-                    if polarized:
-                        c_field = np.concatenate([c_field, np.ascontiguousarray(ofield[r, j]).view(np.complex128)])
-            if par.size or power_events is not None:
-                made = c_power > cmin[ent[par]] * power[par]
-                if neighboured:
-                    made = agree(made, par, c_path)
-                if power_events is not None:
-                    power_events.bounce(ent, ray_id, wl, gorder, status, best_k, last, power, new_pos, direc,
-                                        keep, new_power, par, c_power, gorder[par]+(c_status == K.GHOST), made)
-                if not made.all():
-                    par, c_dir, c_power, c_opl, c_path, c_status, c_slot = (
-                        x[made] for x in (par, c_dir, c_power, c_opl, c_path, c_status, c_slot))
-                    if polarized:
-                        c_field = c_field[made]
-            settled = par.size == 0 and bool(keep.all())
+        o = (drows, oflag, odir, opow, oopl, opath, ofield) if drows.size else no_orders
+        keep, n_keep, new_last, par, c_slot, c_src, c_path, made = native.offspring(
+            status, phased, best_k, last, S, ent, power, cmin, child_power, child_path, o[0], o[1], o[3], o[5])
+        if neighboured and par.size:
+            made = agree(made, par, c_path)
+        if power_events is not None:
+            primary = c_src < 0
+            proposed = np.empty(par.size, dtype=np.float64)
+            proposed[primary] = child_power[par[primary]]
+            proposed[~primary] = o[3].reshape(-1)[c_src[~primary]]
+            power_events.bounce(ent, ray_id, wl, gorder, status, best_k, last, power, new_pos, direc,
+                                keep, new_power, par, proposed, gorder[par]+(primary & (status[par] == K.GHOST)), made)
+        settled = n_keep == n and not made.any()
         if path_bias is not None:
             # Each real surface appends a digit in base multiplier. At a monitor, cancel the
             # entire change in path so the optical key is unchanged. A non-first diffraction
@@ -1515,18 +1303,13 @@ def _trace_batch(scenes: list[Scene], max_bounces: int, max_rays: int, escape_le
                 efield = new_field
         else:
             # the rays kept, then the children in surface order, in their parents' order, then by order slot
-            if fast:
-                state = bookkeeping.regroup(
-                    keep, n_keep, par, c_slot, c_src, made, best_k, status, 1 << VIA_BITS, polarized, E,
-                    new_pos, new_dir, new_power, new_opl, new_n, new_path, new_last,
-                    new_field.view(np.float64) if polarized else no_field, wl, wi, n_med, ray_id, ent, via, gorder,
-                    pcopy if polarized else no_copy, child_dir, child_power, child_path,
-                    child_field.view(np.float64) if polarized else no_field, o[2], o[3], o[4], o[5], o[6])
-                par, c_status, c_dir = state[16], state[17], state[1][n_keep:]
-            else:
-                order = np.lexsort((c_slot, par, best_k[par]))
-                par, c_path, c_status = par[order], c_path[order], c_status[order]
-                c_dir, c_power, c_opl = c_dir[order], c_power[order], c_opl[order]
+            state = native.regroup(
+                keep, n_keep, par, c_slot, c_src, made, best_k, status, 1 << VIA_BITS, polarized, E,
+                new_pos, new_dir, new_power, new_opl, new_n, new_path, new_last,
+                new_field.view(np.float64) if polarized else no_field, wl, wi, n_med, ray_id, ent, via, gorder,
+                pcopy if polarized else no_copy, child_dir, child_power, child_path,
+                child_field.view(np.float64) if polarized else no_field, o[2], o[3], o[4], o[5], o[6])
+            par, c_status, c_dir = state[16], state[17], state[1][n_keep:]
             if next_parent is not None:
                 parent = np.concatenate([next_parent[keep], next_parent[par]])
             if path_bias is not None:
@@ -1545,30 +1328,10 @@ def _trace_batch(scenes: list[Scene], max_bounces: int, max_rays: int, escape_le
                 carried = np.concatenate([next_carried[keep], _carry(carried[par], direc[par], c_dir, bounced)])
             if pol_track:
                 visited = np.concatenate([visited[keep], visited[par]])
-            if fast:
-                (pos, direc, wl, wi, power, opl, n_med, ray_id, path, ent, via, gorder, last, field_, copy_,
-                 per_entry) = state[:16]
-                if polarized:
-                    efield, pcopy = field_.view(np.complex128), copy_
-            else:
-                pos = np.concatenate([new_pos[keep], new_pos[par]])
-                direc = np.concatenate([new_dir[keep], c_dir])
-                wl, wi = np.concatenate([wl[keep], wl[par]]), np.concatenate([wi[keep], wi[par]])
-                power = np.concatenate([new_power[keep], c_power])
-                opl = np.concatenate([new_opl[keep], c_opl])
-                n_med = np.concatenate([new_n[keep], n_med[par]])
-                ray_id = np.concatenate([ray_id[keep], ray_id[par]])
-                path = np.concatenate([new_path[keep], c_path])
-                ent = np.concatenate([ent[keep], ent[par]])
-                born = c_status == K.GHOST
-                via = np.concatenate([via[keep], np.where(born, ghost_via(gorder[par], via[par], best_k[par]),
-                                                          via[par])])
-                gorder = np.concatenate([gorder[keep], gorder[par] + born])
-                last = np.concatenate([new_last[keep], new_last[par]])
-                if polarized:
-                    efield = np.concatenate([new_field[keep], c_field[order]])
-                    pcopy = np.concatenate([pcopy[keep], pcopy[par]])
-                per_entry = np.bincount(ent, minlength=E)
+            (pos, direc, wl, wi, power, opl, n_med, ray_id, path, ent, via, gorder, last, field_, copy_,
+             per_entry) = state[:16]
+            if polarized:
+                efield, pcopy = field_.view(np.complex128), copy_
             over = per_entry > max_rays
             if over.any():  # ghost rays go first (the last ones past the limit); a trace whose light alone passes
                 # the limit stops here. Either way the rays are dropped at the top of the next bounce.

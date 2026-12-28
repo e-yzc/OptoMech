@@ -5,7 +5,7 @@ written from the repository root.
 
 ## Lightweight installation and Python
 
-For the core package in a checkout, run `uv sync --locked --no-dev` and use
+A checkout requires a [C++17 compiler](native-backend.md). For the core package, run `uv sync --locked --no-dev` and use
 `uv run --no-dev optomech trace examples/beam_expander.yaml`. A wheel installed without extras
 also omits CAD. A regular development sync includes CAD. Use `uv sync --locked --no-dev --extra cad`
 and `uv run --no-dev --extra cad optomech ...` for solid collision checks and STEP export.
@@ -869,8 +869,7 @@ optimize and verify the resulting bench. `scene_guide()` returns the core format
 
 Choose one local stdio command. The [agent guide](https://e-yzc.github.io/OptoMech/agents.html)
 includes a scene you can trace without a checkout. For `trace_scene`, pass the YAML text as
-`scene_yaml` or the absolute file path as `scene_path`. Allow two minutes for the first trace
-while the engine compiles.
+`scene_yaml` or the absolute file path as `scene_path`.
 
 | Installation | Command | Arguments |
 | --- | --- | --- |

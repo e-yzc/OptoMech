@@ -1,12 +1,16 @@
-// Ray runs, monitor ties and aperture clipping mirror kernels.nearest.
+// Ray runs, monitor ties and aperture clipping.
 #include "buffers.h"
 #include "parallel.h"
 #include "intersection.h"
+#include "interaction.h"
+
+#include <nanobind/stl/tuple.h>
 
 #include <atomic>
 #include <cmath>
 #include <limits>
 #include <stdexcept>
+#include <utility>
 
 namespace nb = nanobind;
 namespace {
@@ -19,6 +23,33 @@ using Scratch = Array<double, -1, -1>;
 template <typename... Arrays> void aligned(const Arrays &...arrays) {
     if (((reinterpret_cast<std::uintptr_t>(arrays.data()) % alignof(decltype(*arrays.data())) != 0) || ...))
         throw nb::value_error("Expected aligned nearest buffers");
+}
+
+// The scalar geometry queries use the same packed rows and functions as a batch trace.
+using Floats = Array<const double, -1, NF>;
+using Integers = Array<const I, -1, NI>;
+using Coefficients = Array<const double, -1, -1>;
+using Polygon = Array<const double, -1, -1, 2>;
+
+void check_surface(I k, Floats sf, Integers si, Coefficients sa) {
+    aligned(sf, si, sa);
+    if (size_t(k) >= sf.shape(0) || size_t(k) >= si.shape(0) || size_t(k) >= sa.shape(0) ||
+        size_t(si(k, I_NASPH)) > sa.shape(1))
+        throw nb::value_error("Invalid surface index or asphere count");
+}
+
+template <class A> auto table(A a) {
+    using T = std::remove_pointer_t<decltype(a.data())>;
+    return View<T, 2>{a.data(), {I(a.shape(0)), I(a.shape(1))}};
+}
+
+// Each query takes a surface index, a fixed number of doubles, and the three surface tables.
+template <size_t> using Scalar = double;
+template <size_t... N, class F> auto query(F fn, std::index_sequence<N...>) {
+    return [fn](I k, Scalar<N>... values, Floats sf, Integers si, Coefficients sa) {
+        check_surface(k, sf, si, sa);
+        return fn(k, values..., table(sf), table(si), table(sa));
+    };
 }
 
 void nearest(Rays pos, Rays dirs, Indices geo, Indices ns, Indices nbodies, double eps, bool cull,
@@ -145,6 +176,27 @@ void nearest(Rays pos, Rays dirs, Indices geo, Indices ns, Indices nbodies, doub
 
 void bind_nearest(nb::module_ &m) {
     using namespace nb::literals;
+    m.def("_asphere_terms", query(asphere_terms, std::make_index_sequence<1>{}));
+    m.def("_normal_world", query(normal_world, std::make_index_sequence<3>{}));
+    m.def("_asphere_span", query(asphere_span, std::make_index_sequence<7>{}));
+    m.def("_asphere_slope", query(asphere_slope, std::make_index_sequence<8>{}));
+    m.def("_asphere_bracket", query(asphere_bracket, std::make_index_sequence<8>{}));
+    m.def("_asphere_root", query(asphere_root, std::make_index_sequence<9>{}));
+    m.def("_tir", &physics::tir);
+    m.def("_surface", [](I k, double x, double y, double z, double dx, double dy, double dz, double eps,
+                         Floats sf, Integers si, Coefficients sa, Polygon sp) {
+        check_surface(k, sf, si, sa);
+        aligned(sp);
+        if (size_t(k) >= sp.shape(0) || size_t(si(k, I_NPOLY)) > sp.shape(1))
+            throw nb::value_error("Invalid polygon count");
+        return surface(k, x, y, z, dx, dy, dz, eps, table(sf), table(si), table(sa),
+                       {sp.data(), {I(sp.shape(0)), I(sp.shape(1)), 2}});
+    });
+    m.def("convex_span", [](double x, double y, double z, double dx, double dy, double dz,
+                            Array<const double, -1, 4> planes) {
+        aligned(planes);
+        return convex_span(x, y, z, dx, dy, dz, {planes.data(), {I(planes.size())}}, 0, I(planes.shape(0)));
+    });
     m.def("nearest", &nearest, "pos"_a.noconvert(), "dirs"_a.noconvert(), "geo"_a.noconvert(),
           "n_surfaces"_a.noconvert(), "n_bodies"_a.noconvert(), "eps"_a, "cull"_a, "SF"_a.noconvert(),
           "SI"_a.noconvert(), "SA"_a.noconvert(), "SP"_a.noconvert(), "BF"_a.noconvert(), "XF"_a.noconvert(),

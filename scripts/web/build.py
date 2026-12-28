@@ -4,12 +4,15 @@ import base64
 import io
 import json
 import re
+import shutil
+import subprocess
+import tempfile
 import zipfile
 from importlib.metadata import distribution
 from pathlib import Path
 
 import yaml
-from runtime import assets, notices
+from runtime import VERSION, assets, notices
 
 HERE = Path(__file__).resolve().parent
 ROOT = HERE.parents[1]
@@ -20,9 +23,29 @@ def encoded(data):
     return base64.b64encode(data).decode("ascii")
 
 
+def add_engine(archive):
+    """Cross-compile the same extension as the desktop wheel for the bundled Python runtime."""
+    pyodide = ["uv", "run", "--no-project", "--python", "3.14", "--with", "pyodide-build==0.39.4", "pyodide"]
+    with tempfile.TemporaryDirectory() as build:
+        # Give the cross builder just the sources for the extension. The Python
+        # package and catalog go into the worker archive separately below.
+        src = Path(build) / "src"
+        (src / "docs").mkdir(parents=True)
+        for name in ("pyproject.toml", "LICENSE", "docs/pypi.md"):
+            shutil.copy(ROOT / name, src / name)
+        shutil.copytree(ROOT / "native", src / "native")
+        subprocess.run([*pyodide, "xbuildenv", "install", VERSION], check=True)
+        subprocess.run([*pyodide, "build", str(src), "-o", build, "-Cwheel.py-api="], check=True)
+        wheel, = Path(build).glob("*wasm32.whl")
+        with zipfile.ZipFile(wheel) as package:
+            module, = [p for p in package.namelist() if p.startswith("_optomech_native.") and p.endswith(".so")]
+            archive.writestr(module, package.read(module))
+
+
 def project():
     stream = io.BytesIO()
     with zipfile.ZipFile(stream, "w", compression=zipfile.ZIP_DEFLATED) as archive:
+        add_engine(archive)
         for path in sorted((ROOT / "optomech").rglob("*")):
             if path.suffix in (".yaml", ".py") and "frozen" not in path.parts:
                 archive.write(path, path.relative_to(ROOT))
@@ -58,6 +81,7 @@ def editor():
 
 def build():
     licenses = [notices(), (ROOT / "LICENSE").read_text(encoding="utf8"),
+                (ROOT / "native/LICENSE.nanobind").read_text(encoding="utf8"),
                 (STATIC / "three/LICENSE").read_text(encoding="utf8"),
                 distribution("PyYAML").read_text("licenses/LICENSE")]
     payload = dict(runtime=assets(), project=project(), worker=(HERE / "worker.js").read_text(encoding="utf8"),

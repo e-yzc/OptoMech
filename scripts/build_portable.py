@@ -1,4 +1,4 @@
-"""Build on the target platform with uv run --with ./native --with pyinstaller==6.22.3 scripts/build_portable.py."""
+"""Build on the target platform with uv run --with pyinstaller==6.22.3 scripts/build_portable.py."""
 
 import argparse
 import hashlib
@@ -70,8 +70,7 @@ def build(*, with_cad=True):
     if sys.platform == "win32":
         flags.append("--windowed")
     # Fail before replacing an existing distribution if the extension is missing or stale.
-    subprocess.run([sys.executable, "-c", "from optomech._native import backend; backend()"],
-                   cwd=ROOT, env=dict(os.environ, OPTOMECH_BACKEND="cpp"), check=True)
+    subprocess.run([sys.executable, "-c", "import optomech._native"], cwd=ROOT, check=True)
     stamp = work / "viewer-build-id"
     work.mkdir(parents=True, exist_ok=True)
     stamp.write_text(viewer_build_id(ROOT) + ("" if with_cad else "-optics"), encoding="ascii")
@@ -84,6 +83,7 @@ def build(*, with_cad=True):
         "--add-data", f"{stamp}:.",
         "--hidden-import", "_optomech_native",
         "--add-data", f"{ROOT / 'LICENSE'}:.",
+        "--add-data", f"{ROOT / 'native/LICENSE.nanobind'}:.",
         "--icon", str(ROOT / "scripts/optic.png"), *flags,
     ]
     for module in EXCLUDED:

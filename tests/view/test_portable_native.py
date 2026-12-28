@@ -1,4 +1,4 @@
-"""The portable viewer must trace without the reference compiler or a writable JIT cache."""
+"""Packaging and launch checks for the portable viewer."""
 
 import importlib.util
 import runpy
@@ -70,19 +70,14 @@ assert abs(bd.import_step("box.step").volume - 24) < 1e-8
 """], cwd=tmp_path, check=True)
 
 
-def test_viewer_kernels_without_jit():
-    pytest.importorskip("_optomech_native")
-    # A separate process prevents previously imported Numba modules masking a dependency.
+def test_frozen_viewer_traces_without_optional_compilers():
     subprocess.run([sys.executable, "-c", """
-import os, sys
+import sys
 sys.frozen = True
 sys.modules["numba"] = sys.modules["llvmlite"] = None
-os.environ["OPTOMECH_BACKEND"] = "cpp"
 from optomech import load_scene, trace_report
-from optomech.engine import kernels
-assert kernels._convex_span.py_func is kernels._convex_span
 report = trace_report(load_scene("examples/fiber_to_fiber.yaml"))
-assert report["detectors"]
+assert report["detectors"]["fiber_out"]["wave"]["coupling"] > 0
 """], cwd=ROOT, check=True)
 
 

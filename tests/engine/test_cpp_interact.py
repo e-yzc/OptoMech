@@ -3,10 +3,9 @@
 import numpy as np
 import pytest
 
+from optomech._native import native
 from optomech.engine import kernels as K
 from optomech.wave.launch import PATH_MODULUS, PATH_MULTIPLIER
-
-native = pytest.importorskip("_optomech_native")
 
 
 def _inputs(n):
@@ -76,19 +75,15 @@ def _outputs(n, pol):
 
 def _compare(name, inputs, expected):
     actual = tuple(a.copy() for a in expected)
-    with K.PARALLEL:
-        getattr(K, name)(*inputs, *expected)
+    getattr(native, name)(*inputs, *expected, 1)
     getattr(native, name)(*inputs, *actual, 3)
-    for a, b in zip(actual, expected):
-        if a.dtype.kind == "f":
-            np.testing.assert_allclose(a, b, rtol=2e-14, atol=2e-14)
-        else:
-            np.testing.assert_array_equal(a, b)
+    for a, b in zip(actual, expected, strict=True):
+        np.testing.assert_array_equal(a, b)
 
 
 @pytest.mark.parametrize("pol", [False, True])
 @pytest.mark.parametrize("n", [0, 5561])
-def test_cpp_interactions(n, pol):
+def test_interactions_are_independent_of_worker_count(n, pol):
     rays, tables, ss, e = _inputs(n)
     args = (*rays, np.ones(n, bool), *tables, ss)
     _compare("interact_pol" if pol else "interact", args + ((e,) if pol else ()), _outputs(n, pol))

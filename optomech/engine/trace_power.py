@@ -4,8 +4,7 @@ from dataclasses import dataclass
 
 import numpy as np
 
-from .. import _jit as nb
-from .._native import backend
+from .._native import native
 from ..scene.model import Vec
 from . import kernels as K
 
@@ -28,88 +27,8 @@ class PlaneProbe:
 
 def tally_planes(table, starts, roles, entry, ray, order, power, pos, direction, hit, distance, escape_length, out):
     """Count finite-plane crossings from actual launch rays without recording their segments."""
-    ext = backend()
-    if ext is None:
-        kernel = _tally_planes
-    else:
-        kernel = ext.tally_planes
-        # PlaneProbe coordinates and radii can all be supplied as integers.
-        table = np.ascontiguousarray(table, dtype=np.float64)
-    kernel(table, starts, roles, entry, ray, order, power, pos, direction, hit, distance, escape_length, out)
-
-
-@nb.njit(cache=True)
-def _tally_planes(table, starts, roles, entry, ray, order, power, pos, direction, hit, distance, escape_length, out):
-    for i in range(entry.size):
-        e = entry[i]
-        if roles[e] != 0:
-            continue
-        horizon = distance[i] if hit[i] >= 0 else escape_length
-        for j in range(table.shape[0]):
-            x, y, z, nx, ny, nz, radius, extent, side = table[j]
-            px, py, pz = pos[i, 0]-x, pos[i, 1]-y, pos[i, 2]-z
-            dx, dy, dz = direction[i]
-            start = px*nx+py*ny+pz*nz
-            rate = dx*nx+dy*ny+dz*nz
-            end = start+rate*horizon
-            if not ((start < -1e-9 and end >= -1e-9) or (start > 1e-9 and end <= 1e-9)):
-                continue
-            t = -start/rate
-            rx, ry, rz = px+t*dx, py+t*dy, pz+t*dz
-            radial_sq = rx*rx+ry*ry+rz*rz
-            if radial_sq > extent*extent:
-                continue
-            s = np.searchsorted(starts[e], ray[i], side="right")-1
-            allowed = radial_sq <= radius*radius and (side == 0 or side*rate > 0)
-            out[e, s, j, order[i], 0 if allowed else 1] += power[i]
-
-
-@nb.njit(cache=True)
-def _flux_bounce(starts, roles, geometry, normal, entry, ray, order, status, surface, last, power, direction,
-                 keep, new_power, parent, child_power, child_order, made, out):
-    child_sum = np.bincount(parent, child_power, power.size)
-    for row in range(entry.size):
-        e = entry[row]
-        if roles[e] != 0:
-            continue
-        terminal = not keep[row]
-        amount = power[row] if terminal else power[row]-new_power[row]-child_sum[row]
-        if abs(amount) <= abs(power[row])*1e-12:
-            continue
-        k = surface[row]
-        j = status[row]
-        if terminal:
-            if j == K.ESCAPED:
-                k = last[row]
-            elif j == K.ABSORBED:
-                nx, ny, nz = normal[geometry[e], k]
-                dx, dy, dz = direction[row]
-                facing = nx*dx+ny*dy+nz*dz
-                if facing > 0:
-                    j = _ABS_FORWARD
-                elif facing < 0:
-                    j = _ABS_BACKWARD
-        else:
-            j = _LOSS_POSITIVE if amount > 0 else _LOSS_NEGATIVE
-        s = np.searchsorted(starts[e], ray[row], side="right")-1
-        out[e, s, order[row], k+1, j] += amount
-    for kid in range(parent.size):
-        if made[kid] or child_power[kid] <= 0:
-            continue
-        row = parent[kid]
-        e = entry[row]
-        if roles[e] == 0:
-            s = np.searchsorted(starts[e], ray[row], side="right")-1
-            out[e, s, child_order[kid], surface[row]+1, _PRUNED_FLUX] += child_power[kid]
-
-
-@nb.njit(cache=True)
-def _flux_unresolved(starts, roles, entry, ray, order, last, power, out):
-    for row in range(entry.size):
-        e = entry[row]
-        if roles[e] == 0:
-            s = np.searchsorted(starts[e], ray[row], side="right")-1
-            out[e, s, order[row], last[row]+1, _PRUNED_FLUX] += power[row]
+    table = np.ascontiguousarray(table, dtype=np.float64)
+    native.tally_planes(table, starts, roles, entry, ray, order, power, pos, direction, hit, distance, escape_length, out)
 
 
 class PowerSummary:
@@ -123,15 +42,11 @@ class PowerSummary:
 
     def bounce(self, entry, ray, wavelength, order, status, surface, last, power, position, direction,
                keep, new_power, parent, child_power, child_order, made):
-        ext = backend()
-        kernel = _flux_bounce if ext is None else ext.flux_bounce
-        kernel(self.starts, self.roles, self.geometry, self.normal, entry, ray, order, status, surface, last, power,
+        native.flux_bounce(self.starts, self.roles, self.geometry, self.normal, entry, ray, order, status, surface, last, power,
                direction, keep, new_power, parent, child_power, child_order, made, self.values)
 
     def unresolved(self, entry, ray, wavelength, order, last, power, position, direction):
-        ext = backend()
-        kernel = _flux_unresolved if ext is None else ext.flux_unresolved
-        kernel(self.starts, self.roles, entry, ray, order, last, power, self.values)
+        native.flux_unresolved(self.starts, self.roles, entry, ray, order, last, power, self.values)
 
     def split(self, entries: int) -> list[dict[str, np.ndarray]]:
         output: list[dict[str, np.ndarray]] = [{} for _ in range(entries)]

@@ -1,4 +1,4 @@
-// Overlap integrals and deterministic pair reduction, matching wave.power._pair_kernel.
+// Overlap integrals and deterministic pair reduction.
 #include "buffers.h"
 #include "complex_math.h"
 #include "parallel.h"

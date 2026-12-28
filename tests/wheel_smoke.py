@@ -3,7 +3,6 @@ scene traces. Not collected by pytest."""
 
 import asyncio
 import json
-import os
 import re
 import subprocess
 import sys
@@ -13,6 +12,7 @@ from importlib.util import find_spec
 from pathlib import Path
 from tempfile import TemporaryDirectory
 
+import _optomech_native
 import yaml
 from mcp import Client, StdioServerParameters
 
@@ -22,6 +22,9 @@ from optomech.parts import catalog
 
 root = files("optomech")
 assert "site-packages" in str(root), f"not an installed package: {root}"
+assert Path(_optomech_native.__file__).parent == Path(str(root)).parent
+assert all(find_spec(package) is None for package in ("numba", "llvmlite"))
+assert not root.joinpath("engine/frozen").is_dir()
 for name in ("scene/SCENE.md", "scene/guide/polarization.md", "view/static/index.html", "view/static/catalog.html",
              "view/static/three/three.module.min.js", "view/static/three/LICENSE",
              "view/static/three/OrbitControls.js", "view/static/three/CSS2DRenderer.js",
@@ -62,15 +65,16 @@ manifest = json.loads((checkout / "server.json").read_text())
 package, = manifest["packages"]
 installed = metadata("optomech")
 assert installed["Version"] == manifest["version"] == package["version"]
+description = installed["Description"] or installed.get_payload()
 # The tagged skill and tutorials should launch the version being tested.
 for doc in [checkout / "skills/optomech/SKILL.md", checkout / "docs/commands.md", *(checkout / "docs/site").glob("*.md")]:
     for pin in re.findall(r"optomech(?:\[cad\])?==([\w.+-]+)", doc.read_text(encoding="utf-8")):
         assert pin == installed["Version"], f"{doc} pins OptoMech {pin}"
-assert f"<!-- mcp-name: {manifest['name']} -->" in installed.get_payload()
-assert f"/v{manifest['version']}/examples/beam_expander.yaml" in installed.get_payload()
+assert f"<!-- mcp-name: {manifest['name']} -->" in description
+assert f"/v{manifest['version']}/examples/beam_expander.yaml" in description
 assert package["registryType"] == "pypi" and package["transport"]["type"] == "stdio"
 assert package["identifier"] == "optomech"
-executable = str(Path(sys.executable).with_name(package["identifier"]))
+executable = str(Path(sys.executable).with_name(package["identifier"] + (".exe" if sys.platform == "win32" else "")))
 
 
 async def check_stdio(directory):
@@ -85,12 +89,11 @@ async def check_stdio(directory):
             source = example
             if name == "clipped_beam":
                 source = checkout / "skills/optomech/assets" / path.name
-                assert yaml.safe_load(source.read_text()) == yaml.safe_load(example.read_text())
+                assert yaml.safe_load(source.read_text(encoding="utf-8")) == yaml.safe_load(example.read_text(encoding="utf-8"))
             path.write_bytes(source.read_bytes())
             command = [executable, "trace", path.name]
-            env = dict(os.environ, NUMBA_DISABLE_JIT="0")
-            cli = json.loads(subprocess.check_output(command, cwd=directory, env=env, timeout=120))
-            result = await client.call_tool("trace_scene", {"scene_yaml": path.read_text()})
+            cli = json.loads(subprocess.check_output(command, cwd=directory, timeout=120))
+            result = await client.call_tool("trace_scene", {"scene_yaml": path.read_text(encoding="utf-8")})
             assert not result.is_error, result.content
             assert result.structured_content["detectors"] == cli["detectors"]
             if name == "beam_expander":
@@ -101,11 +104,6 @@ async def check_stdio(directory):
                     ("L1", "LMR1/M"), ("high_mirror", "TR75/M")
                 }
                 assert result.structured_content["blocked"] == cli["blocked"]
-                # The skill offers a one-off trace that skips compilation for this small scene.
-                env["NUMBA_DISABLE_JIT"] = "1"
-                quick = json.loads(subprocess.check_output(command, cwd=directory, env=env, timeout=120))
-                assert quick["detectors"] == cli["detectors"]
-                assert quick["blocked"] == cli["blocked"]
 
 
 with TemporaryDirectory() as directory:

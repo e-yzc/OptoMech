@@ -3,13 +3,11 @@
 import numpy as np
 import pytest
 
-from optomech.engine import kernels as K
-
-native = pytest.importorskip("_optomech_native")
+from optomech._native import native
 
 
 @pytest.mark.parametrize("prisms", [False, True])
-def test_clipping_matches_numba(prisms):
+def test_clipping_is_independent_of_chunk_size(prisms):
     rng = np.random.default_rng(477)
     n, surfaces = 1003, 17
     clipped = rng.random((n, surfaces)) < .15
@@ -20,16 +18,16 @@ def test_clipping_matches_numba(prisms):
     best = rng.integers(-1, surfaces + 3, n)
     solid = rng.integers(-1, 4, (3, surfaces)) if prisms else np.full((1, 1), -1)
 
-    def run(kernel):
+    def run(chunk):
         counts = np.zeros((5, surfaces), dtype=np.int64)
         weights = np.zeros_like(counts, dtype=float)
         first = np.full(n, -1, dtype=np.int32)
         first[::11] = 7
-        kept = sum(kernel(clipped[a:a+93], a, ent, ghost, power, geo, best, prisms, solid,
-                          counts, weights, first) for a in range(0, n, 93))
+        kept = sum(native.clip_reduce(clipped[a:a+chunk], a, ent, ghost, power, geo, best, prisms, solid,
+                                      counts, weights, first) for a in range(0, n, chunk))
         return counts, weights, first, kept
 
-    for actual, expected in zip(run(native.clip_reduce), run(K.clip_reduce), strict=True):
+    for actual, expected in zip(run(93), run(n), strict=True):
         np.testing.assert_array_equal(actual, expected)
 
 

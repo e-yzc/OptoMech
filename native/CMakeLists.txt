@@ -1,8 +1,8 @@
 cmake_minimum_required(VERSION 3.18)
 project(optomech_native LANGUAGES CXX)
-find_package(Python 3.12 REQUIRED COMPONENTS Interpreter Development.Module)
+find_package(Python 3.12 REQUIRED COMPONENTS Interpreter Development.Module ${SKBUILD_SABI_COMPONENT})
 find_package(nanobind CONFIG REQUIRED)
-nanobind_add_module(_optomech_native NOMINSIZE
+nanobind_add_module(_optomech_native STABLE_ABI NOMINSIZE
     module.cpp field.cpp turn.cpp interact.cpp nearest.cpp clip.cpp phases.cpp power.cpp focus.cpp
     trace_power.cpp spatial.cpp bookkeeping.cpp segments.cpp regroup.cpp owned.h
     physics.h interaction.h intersection.h)
@@ -12,7 +12,7 @@ if(MSVC)
 else()
     target_compile_options(_optomech_native PRIVATE -ffp-contract=off)
 endif()
-if(NOT APPLE)
+if(NOT APPLE AND NOT MSVC AND NOT EMSCRIPTEN)
     find_package(OpenMP REQUIRED)
     target_link_libraries(_optomech_native PRIVATE OpenMP::OpenMP_CXX)
 endif()

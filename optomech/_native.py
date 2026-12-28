@@ -1,30 +1,19 @@
-"""Select the optional native kernels. Numba remains available as a reference."""
+"""The CPU kernels shipped in the OptoMech wheel."""
 
 import os
-from functools import cache
-from types import ModuleType
+
+import _optomech_native as native
+
+if getattr(native, "ABI_VERSION", None) != 7:
+    raise ImportError("Incompatible OptoMech extension. Reinstall OptoMech or run uv sync --reinstall-package optomech.")
 
 
-@cache
-def _load() -> ModuleType | None:
-    try:
-        import _optomech_native
-    except ModuleNotFoundError as exc:
-        if exc.name != "_optomech_native":
-            raise
-        return None
-    if getattr(_optomech_native, "ABI_VERSION", None) != 6:
-        raise RuntimeError("Incompatible optomech-native extension. Rebuild from ./native.")
-    return _optomech_native
-
-
-def backend() -> ModuleType | None:
-    mode = os.environ.get("OPTOMECH_BACKEND", "auto")
-    if mode == "numba":
-        return None
-    if mode not in ("auto", "cpp"):
-        raise ValueError("OPTOMECH_BACKEND must be auto, numba or cpp")
-    extension = _load()
-    if mode == "cpp" and extension is None:
-        raise RuntimeError("C++ kernels unavailable. Run with uv run --with ./native from the repo root.")
-    return extension
+def workers() -> int:
+    """Upper bound for native parallel loops. The extension also caps this at hardware concurrency."""
+    cores = os.cpu_count() or 1
+    limit = os.environ.get("OPTOMECH_NUM_THREADS")
+    if limit is None:
+        return cores
+    if not limit.isdecimal() or int(limit) < 1:
+        raise RuntimeError("OPTOMECH_NUM_THREADS must be a positive integer")
+    return min(int(limit), cores)

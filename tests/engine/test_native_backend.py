@@ -1,35 +1,25 @@
-"""Selection of the optional extension and the Numba reference."""
+"""Thread limits and the packed table layout passed to the native extension."""
 
 import pytest
 
 from optomech import _native
 
 
-def test_reference_bypasses_extension(monkeypatch):
-    monkeypatch.setenv("OPTOMECH_BACKEND", "numba")
-    monkeypatch.setattr(_native, "_load", lambda: pytest.fail("unexpected extension load"))
-    assert _native.backend() is None
-
-
-def test_optional_extension(monkeypatch):
-    monkeypatch.delenv("OPTOMECH_BACKEND", raising=False)
-    monkeypatch.setattr(_native, "_load", lambda: None)
-    assert _native.backend() is None
-    monkeypatch.setenv("OPTOMECH_BACKEND", "cpp")
-    with pytest.raises(RuntimeError, match="uv run --with"):
-        _native.backend()
-    extension = object()
-    monkeypatch.setattr(_native, "_load", lambda: extension)
-    assert _native.backend() is extension
-    monkeypatch.setenv("OPTOMECH_BACKEND", "auto")
-    assert _native.backend() is extension
-    monkeypatch.setenv("OPTOMECH_BACKEND", "c++")
-    with pytest.raises(ValueError, match="OPTOMECH_BACKEND"):
-        _native.backend()
+def test_worker_limit(monkeypatch):
+    monkeypatch.setattr(_native.os, "cpu_count", lambda: 4)
+    monkeypatch.delenv("OPTOMECH_NUM_THREADS", raising=False)
+    assert _native.workers() == 4
+    monkeypatch.setenv("OPTOMECH_NUM_THREADS", "2")
+    assert _native.workers() == 2
+    monkeypatch.setenv("OPTOMECH_NUM_THREADS", "8")
+    assert _native.workers() == 4
+    monkeypatch.setenv("OPTOMECH_NUM_THREADS", "0")
+    with pytest.raises(RuntimeError, match="OPTOMECH_NUM_THREADS"):
+        _native.workers()
 
 
 def test_packed_physics_constants_match_reference():
-    """Catch stale column indices or status codes even on the pure Python CI job."""
+    """Catch stale column indices or status codes between Python and C++."""
     import re
     from pathlib import Path
 

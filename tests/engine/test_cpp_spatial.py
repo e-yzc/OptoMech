@@ -1,46 +1,18 @@
-"""Beamlet neighbour and overlap candidates must preserve the exact Numba order."""
+"""The close-pair allocation cap and spatial buffer checks."""
 
 import numpy as np
 import pytest
 
+from optomech._native import native
 from optomech.engine import spatial
 
-native = pytest.importorskip("_optomech_native")
 
-
-@pytest.mark.parametrize("k", [1, 7, 130])
-@pytest.mark.parametrize("mode", ["random", "ties", "line", "flat", "duplicate"])
-def test_neighbours_match_numba(monkeypatch, k, mode):
-    rng = np.random.default_rng(912)
-    points = rng.normal(size=(119, 4))[:, ::2]
-    if mode == "ties":
-        points = np.rint(points * 4)
-    if mode == "line":
-        points[:, 1] = 0
-    if mode == "flat":
-        points[:, 0] *= 1e-12
-    if mode == "duplicate":
-        points[:] = 0
-    monkeypatch.setenv("OPTOMECH_BACKEND", "numba")
-    expected = spatial.nearest(points, k)
-    monkeypatch.setenv("OPTOMECH_BACKEND", "cpp")
-    np.testing.assert_array_equal(spatial.nearest(points, k), expected, strict=True)
-
-
-@pytest.mark.parametrize("dim", [1, 2, 4, 6])
-@pytest.mark.parametrize("radius", [0., 1., 20.])
-def test_pairs_match_numba(monkeypatch, dim, radius):
-    rng = np.random.default_rng(456)
-    points = rng.integers(-2, 3, (211, dim))
-    points[:, -1] *= 3
-    points[1] = points[0]
-    monkeypatch.setenv("OPTOMECH_BACKEND", "numba")
-    expected = spatial.close_pairs(points, radius)
-    monkeypatch.setenv("OPTOMECH_BACKEND", "cpp")
-    actual = spatial.close_pairs(points, radius, max_pairs=len(expected))
-    np.testing.assert_array_equal(actual, expected, strict=True)
-    with pytest.raises(OverflowError, match=f"{len(expected)} close pairs"):
-        spatial.close_pairs(points, radius, max_pairs=len(expected) - 1)
+def test_pairs_enforce_the_cap_including_coincident_points():
+    points = np.array([[1., 0.], [3., 1.], [1., 0.], [1., 0.]])
+    pairs = spatial.close_pairs(points, 0., max_pairs=3)
+    assert {tuple(sorted(pair)) for pair in pairs} == {(0, 2), (0, 3), (2, 3)}
+    with pytest.raises(OverflowError, match="3 close pairs"):
+        spatial.close_pairs(points, 0., max_pairs=2)
 
 
 def test_spatial_checks_buffers():

@@ -8,117 +8,19 @@ import math
 
 import numpy as np
 
-from .. import _jit as nb
-from .._native import backend
+from .._native import native
 from .launch import Launch, _found
 from .matrices import _C, _F, sqrt_det
 
 
 def _flood_signs(start, nbr, c, order):
-    ext = backend()
-    if ext is None:
-        return _numba_flood_signs(start, nbr, c, order)
     sign = np.empty(c.shape[0], dtype=np.int8)
-    ext.flood_signs(start, nbr, c, order, sign)
+    native.flood_signs(start.astype(np.int64, copy=False), nbr.astype(np.int64, copy=False), c,
+                       order.astype(np.int64, copy=False), sign)
     return sign
 
 
-@nb.njit(cache=True)
-def _numba_flood_signs(start, nbr, c, order):
-    """_branch_signs, compiled: from each beamlet not yet reached (in `order`), a breadth-first walk over the
-    neighbour graph (CSR: start, nbr) that gives each beamlet it reaches the sign that keeps its amplitude within a
-    quarter turn of the one it was reached from. Beamlets of no amplitude are neither changed nor walked through."""
-    m = c.shape[0]
-    sign = np.zeros(m, dtype=np.int8)
-    for i in range(m):
-        if c[i] == 0:
-            sign[i] = 1
-    queue = np.empty(m, dtype=np.int64)
-    for r in order:
-        if sign[r] != 0:
-            continue
-        sign[r] = 1
-        head, tail = 0, 1
-        queue[0] = r
-        while head < tail:
-            i = queue[head]
-            head += 1
-            ci = c[i] * sign[i]
-            for e in range(start[i], start[i + 1]):
-                j = nbr[e]
-                if sign[j] != 0:
-                    continue
-                sign[j] = 1 if (c[j] * ci.conjugate()).real >= 0 else -1
-                queue[tail] = j
-                tail += 1
-    return sign
-
-
-def count_foci(pos, direc, t, main, nbr, found, curv, eps_p, eps_d, feps, out):
-    ext = backend()
-    kernel = _numba_count_foci if ext is None else ext.count_foci
-    kernel(pos, direc, t, main, nbr, found, curv, eps_p, eps_d, feps, out)
-
-
-@nb.njit(cache=True)
-def _numba_count_foci(pos, direc, t, main, nbr, found, curv, eps_p, eps_d, feps, out):
-    """trace._foci's count, compiled: for each ray main[i] (found[i]: its four neighbour rays nbr[i] are on its path),
-    the line foci it crosses within distance t along its direction. Its transfer across the ray at pos (from the
-    neighbours offset by eps_p in launch x, y and eps_d in direction x, y): X, Y (positions and directions by launch
-    position), Xd, Yd (by launch direction), in a basis e1, e2 across the ray. M0 = X + c Xd + i feps Xd and
-    N = Y + c Yd + i feps Yd (c = curv, the launch's wavefront curvature); out[i] counts the eigenvalues mu of
-    M0^-1 N with Re(1 + t mu) < 0."""
-    for i in range(main.shape[0]):
-        out[i] = 0
-        if not found[i]:
-            continue
-        r0 = main[i]
-        dx, dy, dz = direc[r0, 0], direc[r0, 1], direc[r0, 2]
-        # e1 across the ray, e2 = d x e1
-        if abs(dx) < 0.9:
-            ax, ay, az = 1.0, 0.0, 0.0
-        else:
-            ax, ay, az = 0.0, 1.0, 0.0
-        dot = ax * dx + ay * dy + az * dz
-        ax, ay, az = ax - dot * dx, ay - dot * dy, az - dot * dz
-        nn = math.sqrt(ax * ax + ay * ay + az * az)
-        ax, ay, az = ax / nn, ay / nn, az / nn
-        bx, by, bz = dy * az - dz * ay, dz * ax - dx * az, dx * ay - dy * ax
-        P = np.empty((2, 4))  # transverse positions by the four launch offsets
-        D = np.empty((2, 4))  # and directions
-        for r in range(4):
-            j = nbr[i, r]
-            e = eps_p if r < 2 else eps_d
-            px, py, pz = (pos[j, 0] - pos[r0, 0]) / e, (pos[j, 1] - pos[r0, 1]) / e, (pos[j, 2] - pos[r0, 2]) / e
-            qx, qy, qz = ((direc[j, 0] - dx) / e, (direc[j, 1] - dy) / e, (direc[j, 2] - dz) / e)
-            along = px * dx + py * dy + pz * dz  # back across the ray at its start, to first order in the offset
-            px, py, pz = px - along * dx, py - along * dy, pz - along * dz
-            P[0, r], P[1, r] = px * ax + py * ay + pz * az, px * bx + py * by + pz * bz
-            D[0, r], D[1, r] = qx * ax + qy * ay + qz * az, qx * bx + qy * by + qz * bz
-        c = curv[r0]
-        m00 = complex(P[0, 0] + c * P[0, 2], feps * P[0, 2])
-        m01 = complex(P[0, 1] + c * P[0, 3], feps * P[0, 3])
-        m10 = complex(P[1, 0] + c * P[1, 2], feps * P[1, 2])
-        m11 = complex(P[1, 1] + c * P[1, 3], feps * P[1, 3])
-        n00 = complex(D[0, 0] + c * D[0, 2], feps * D[0, 2])
-        n01 = complex(D[0, 1] + c * D[0, 3], feps * D[0, 3])
-        n10 = complex(D[1, 0] + c * D[1, 2], feps * D[1, 2])
-        n11 = complex(D[1, 1] + c * D[1, 3], feps * D[1, 3])
-        det = m00 * m11 - m01 * m10
-        if not (abs(det) > 0.0) or not math.isfinite(abs(det)):
-            continue
-        # K = M0^-1 N
-        k00 = (m11 * n00 - m01 * n10) / det
-        k01 = (m11 * n01 - m01 * n11) / det
-        k10 = (m00 * n10 - m10 * n00) / det
-        k11 = (m00 * n11 - m10 * n01) / det
-        tr = (k00 + k11) / 2
-        root = np.sqrt(tr * tr - (k00 * k11 - k01 * k10))
-        tt = t[r0]
-        if (1.0 + tt * (tr + root)).real < 0:
-            out[i] += 1
-        if (1.0 + tt * (tr - root)).real < 0:
-            out[i] += 1
+count_foci = native.count_foci
 
 
 def _branch_signs(L: Launch, local: np.ndarray, keys: np.ndarray, first: int, c: np.ndarray,

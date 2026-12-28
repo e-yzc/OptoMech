@@ -1,12 +1,11 @@
-"""Verify carried axes and reflection counts against the Numba kernels."""
+"""Verify carried axes and reflection counts."""
 
 import numpy as np
 import pytest
 
+from optomech._native import native
 from optomech.engine import kernels as K
 from optomech.engine.trace import _carry
-
-native = pytest.importorskip("_optomech_native")
 
 
 def _inputs(n):
@@ -26,32 +25,26 @@ def _inputs(n):
 
 
 @pytest.mark.parametrize("n", [0, 1, 173, 32771])
-def test_turn_and_carry_match_numba(n):
+def test_turn_counts_reflections_and_transports_the_axes(n):
     args = _inputs(n)
-    counts, v, incoming, outgoing, _, _, _, tir, _ = args
-    expected_counts, expected = np.empty_like(counts), np.empty_like(v)
-    actual_counts, actual = np.empty_like(counts), np.empty_like(v)
-    with K.PARALLEL:
-        K.turn(*args, expected_counts, expected)
-    native.turn(*args, actual_counts, actual, 3)
-    np.testing.assert_array_equal(actual_counts, expected_counts)
-    np.testing.assert_array_equal(actual, expected)
-
-    with K.PARALLEL:
-        K.carry(v, incoming, outgoing, tir, expected)
-    native.carry(v, incoming, outgoing, tir, actual, 3)
-    np.testing.assert_array_equal(actual, expected)
+    counts, v, incoming, outgoing, status, best, geo, tir, si = args
+    hit = (best >= 0) & (best < si.shape[1])
+    kinds = si[geo, np.where(hit, best, 0), K.I_KIND]
+    reflected = tir | (hit & np.isin(status, [K.CONTINUES, K.DIFFRACTED])
+                       & np.isin(kinds, [K.KIND["mirror"], K.KIND["phase_mirror"]]))
+    new_counts, axes = np.empty_like(counts), np.empty_like(v)
+    native.turn(*args, new_counts, axes, 3)
+    np.testing.assert_array_equal(new_counts, counts + reflected)
+    expected = np.empty_like(v)
+    native.carry(v, incoming, outgoing, reflected, expected, 1)
+    np.testing.assert_array_equal(axes, expected)
 
 
-def test_degenerate_reflection_and_projection(monkeypatch):
+def test_degenerate_reflection_and_projection():
     v = np.array([[0., 1., 0.], [1., 0., 0.], [0., 0., 0.]])
     directions = np.array([[1., 0., 0.]] * 3)
     reflected = np.array([True, False, False])
-    monkeypatch.setenv("OPTOMECH_BACKEND", "numba")
-    expected = _carry(v, directions, directions, reflected)
-    monkeypatch.setenv("OPTOMECH_BACKEND", "cpp")
-    np.testing.assert_array_equal(_carry(v, directions, directions, reflected), expected)
-    np.testing.assert_array_equal(expected, v)
+    np.testing.assert_array_equal(_carry(v, directions, directions, reflected), v)
     np.testing.assert_array_equal(_carry(v[::-1], directions, directions, False), v[::-1])
 
 
@@ -104,10 +97,7 @@ def test_turn_with_no_surfaces_and_degenerate_pairs():
     incoming[0] = outgoing[0]
     v[1] = outgoing[1] = [1., 0., 0.]
     v[3] = 0.
-    expected = np.empty_like(counts), np.empty_like(v)
     actual = np.empty_like(counts), np.empty_like(v)
-    with K.PARALLEL:
-        K.turn(*args, *expected)
     native.turn(*args, *actual, 1)
-    for result, reference in zip(actual, expected, strict=True):
-        np.testing.assert_array_equal(result, reference)
+    np.testing.assert_array_equal(actual[0], counts + tir)
+    np.testing.assert_allclose(actual[1][[0, 1, 3]], v[[0, 1, 3]], rtol=1e-15)

@@ -1,25 +1,14 @@
-"""Run the existing scene API in one browser worker, with no socket or native JIT."""
+"""Run the scene API and WebAssembly extension in one offline browser worker."""
 
 import io
 import json
-import sys
 import tempfile
 from pathlib import Path
 from types import SimpleNamespace
 from urllib.parse import urlparse
 
-
-def _serial(function):
-    # Run the same kernel bodies directly. Some geometry code also calls .py_func.
-    function.py_func = function
-    return function
-
-
-sys.modules["numba"] = SimpleNamespace(njit=lambda **kwargs: _serial, prange=range,
-                                      get_num_threads=lambda: 1, get_thread_id=lambda: 0)
-
-from optomech.view.server import _handler  # noqa: E402
-from optomech.view.workspace import Workspace  # noqa: E402
+from optomech.view.server import _handler
+from optomech.view.workspace import Workspace
 
 _workspace = Workspace(Path(tempfile.mkdtemp()))
 _handler_type = _handler(_workspace, None, "auto", None, False)

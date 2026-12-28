@@ -13,12 +13,11 @@ authors = [
     { name = "F. Emre Yazici", email = "eyazici@phys.ethz.ch" }
 ]
 license = "MIT"
-license-files = ["LICENSE"]
+license-files = ["LICENSE", "native/LICENSE.nanobind"]
 requires-python = ">=3.12"
 dependencies = [
     "matplotlib>=3.11.2",
     "mcp>=2.3.0",
-    "numba>=0.68.1",
     "numpy>=2.0",
     "pyyaml>=6.0.3",
 ]
@@ -47,14 +46,26 @@ testpaths = ["tests"]
 cache_dir = ".cache/pytest"
 
 [build-system]
-requires = ["uv_build>=0.11.1,<0.12.0"]
-build-backend = "uv_build"
+requires = ["scikit-build-core==1.2.1", "nanobind==3.1.0"]
+build-backend = "scikit_build_core.build"
 
-[tool.uv.build-backend]
-# The package sits at the top of the repository (optomech/), not under src/.
-module-root = ""
-source-exclude = ["optomech/engine/frozen"]
-wheel-exclude = ["optomech/engine/frozen"]
+[tool.scikit-build]
+cmake.source-dir = "native"
+wheel.packages = ["optomech"]
+wheel.py-api = "cp312"
+sdist.inclusion-mode = "explicit"
+sdist.include = [
+    "/pyproject.toml", "/LICENSE", "/docs/pypi.md",
+    "/native/LICENSE.nanobind", "/native/CMakeLists.txt", "/native/*.cpp", "/native/*.h",
+    "/optomech/**/*.py", "/optomech/**/*.yaml", "/optomech/**/*.md", "/optomech/view/static/",
+]
+sdist.exclude = ["optomech/engine/frozen/", "__pycache__/", ".DS_Store"]
+
+[tool.uv]
+cache-keys = [
+    {file = "pyproject.toml"}, {file = "native/CMakeLists.txt"},
+    {file = "native/*.cpp"}, {file = "native/*.h"},
+]
 
 [dependency-groups]
 dev = [

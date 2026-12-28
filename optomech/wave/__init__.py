@@ -26,7 +26,7 @@ optomech.wave is the one entry point: it re-exports every name of its modules, e
 - launch: a wave source cut into rays and beamlets (Launch), beamlet widths and starts, path-key constants
 - beamlets: Beamlets at a detector, groups, subsets, paths and copies, tilt and expansion errors
 - field: the field on points of the plane (compiled sums), irradiance, grids, intensity
-- power: the exact field power from pair overlaps (compiled _pair_kernel, PAIR_SLICES), shares, launch shares,
+- power: the exact field power from pair overlaps (native.pair_kernel, PAIR_SLICES), shares, launch shares,
   and the products of paths a port sees, weighed by a linewidth's degree of coherence (port_products)
 - edge: what a cut beam's field lacks (edge_power, edge_share) and held_power
 - moments: second moments, ISO 11146 windows, principal axes, caustic, beam()
@@ -89,7 +89,6 @@ from .edge import edge_share as edge_share
 from .edge import held_power as held_power
 from .edge import mode_power as mode_power
 from .field import _field_power as _field_power
-from .field import _field_sum as _field_sum
 from .field import _grid as _grid
 from .field import field as field
 from .field import field_at as field_at
@@ -151,19 +150,13 @@ from .power import _KEPT_SHARES as _KEPT_SHARES
 from .power import _LAUNCH_SHARES as _LAUNCH_SHARES
 from .power import PAIR_SLICES as PAIR_SLICES
 from .power import POWER_CUT as POWER_CUT
-from .power import _add as _add
 from .power import _candidates as _candidates
 from .power import _copy_sum as _copy_sum
-from .power import _gouy_root as _gouy_root
 from .power import _launch_key as _launch_key
 from .power import _launch_shares as _launch_shares
-from .power import _near as _near
-from .power import _overlap_one as _overlap_one
-from .power import _pair_kernel as _pair_kernel
 from .power import _pair_overlaps as _pair_overlaps
 from .power import _pair_sum as _pair_sum
 from .power import _pair_terms as _pair_terms
-from .power import _pol_dot as _pol_dot
 from .power import _power_or_zero as _power_or_zero
 from .power import beamlet_shares as beamlet_shares
 from .power import degree_of_coherence as degree_of_coherence

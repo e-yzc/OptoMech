@@ -1,5 +1,7 @@
 # Native optical kernel prototypes on Apple M5
 
+Archived measurements from the [dual-engine checkout](https://github.com/e-yzc/OptoMech/tree/8735c9757f7ce420ff5c878dfdcb82abccedb1ce). Run the commands below in that checkout.
+
 C++ is the strongest candidate for a first integration experiment on this Mac.
 The scalar fibre field and both derivatives took 46.49 ms with four workers,
 down from 60.67 ms in production Numba. That saves 14.17 ms per evaluation.
@@ -24,7 +26,7 @@ include individual trials, maximum errors, compiler versions and platform detail
   mirror faces. All implementations reuse the previous hit within 32-ray runs.
   The native prototypes specialize the plane equation and omit the general
   surface dispatcher, body tests, clipping reports and monitor handling.
-  [Numba with the same specialization](control.py) took **12.11 / 3.68 ms**.
+  [Numba with the same specialization](https://github.com/e-yzc/OptoMech/blob/8735c9757f7ce420ff5c878dfdcb82abccedb1ce/benchmarks/native/control.py) took **12.11 / 3.68 ms**.
   Four-worker interquartile ranges overlapped across these four specialized
   implementations. The small differences don't justify ranking them.
 - **Turn** updates reflection counts and transports a unit launch axis using
@@ -41,8 +43,8 @@ include individual trials, maximum errors, compiler versions and platform detail
   establish why their times differ.
 
 The production references are nearest and turn in
-[engine/kernels.py](../../optomech/engine/kernels.py) and the scalar path of
-[field.py](../../optomech/wave/field.py). All backends use the same inputs
+[engine/kernels.py](https://github.com/e-yzc/OptoMech/blob/8735c9757f7ce420ff5c878dfdcb82abccedb1ce/optomech/engine/kernels.py) and the scalar path of
+[field.py](https://github.com/e-yzc/OptoMech/blob/8735c9757f7ce420ff5c878dfdcb82abccedb1ce/optomech/wave/field.py). All backends use the same inputs
 and preallocated NumPy outputs. Each library exports the same pointer/length
 interface. Python ctypes calls release the GIL. At four workers a persistent
 Python thread pool submits four disjoint chunks for each native call. Numba
@@ -102,7 +104,7 @@ Results default to build/native/results.json. The harness also writes
 build/native/{cpp,rust,blood}.dylib and the Blood ABI header there.
 The [C++](kernels.cpp), [Rust](kernels.rs) and [Blood](blood/kernels.blood)
 entry points are private to the benchmark. They assume the exact shapes,
-types, valid indices and non-overlapping buffers prepared by [workloads.py](workloads.py).
+types, valid indices and non-overlapping buffers prepared by [workloads.py](https://github.com/e-yzc/OptoMech/blob/8735c9757f7ce420ff5c878dfdcb82abccedb1ce/benchmarks/native/workloads.py).
 Do not expose them directly to arbitrary callers. A production integration
 would need validated array bindings, cancellation, error handling and tests
 across platforms and scene types.

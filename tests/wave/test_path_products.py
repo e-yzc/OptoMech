@@ -27,15 +27,13 @@ def test_path_workspace_is_bounded_and_shared(monkeypatch):
     # Enough space for two slices of the path matrix.
     monkeypatch.setattr(power, "PAIR_BUDGET", 2 * n * n * 16)
     sizes = []
-    ext = power.backend()
-    module, name = (power, "_pair_kernel") if ext is None else (ext, "pair_kernel")
-    kernel = getattr(module, name)
+    kernel = power.native.pair_kernel
 
     def counted(*args):
         sizes.append(args[19].nbytes)
         kernel(*args)
 
-    monkeypatch.setattr(module, name, counted)
+    monkeypatch.setattr(power.native, "pair_kernel", counted)
     _, M = wave.port_products(b)
     np.testing.assert_allclose(M, np.pi)
     assert wave._port(b) == pytest.approx(n**2)

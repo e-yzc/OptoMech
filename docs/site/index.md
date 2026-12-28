@@ -8,7 +8,7 @@ You can work this one out on paper. It's also a useful first experiment in OptoM
 
 ## Run a scene
 
-OptoMech is an open-source Python simulator for free-space optics. A scene is a YAML file describing the light sources, the optics and the hardware holding them up. The example above comes with the repository. With Git and [uv](https://docs.astral.sh/uv/) installed, run
+OptoMech is an open-source Python simulator for free-space optics. A scene is a YAML file describing the light sources, the optics and the hardware holding them up. The example above comes with the repository. With Git, [uv](https://docs.astral.sh/uv/) and a [C++17 compiler](https://github.com/e-yzc/OptoMech/blob/main/docs/native-backend.md) installed, run
 
 ```sh
 git clone https://github.com/e-yzc/OptoMech.git

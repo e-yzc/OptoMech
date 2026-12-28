@@ -5,7 +5,7 @@ from pathlib import Path
 import numpy as np
 import pytest
 
-from optomech.engine import kernels
+from optomech._native import native
 from optomech.engine.trace import trace
 from optomech.scene import load_scene
 
@@ -22,10 +22,10 @@ def test_focus_neighbours_are_local_to_a_scene_and_use_the_first_match():
     order[3] = 1
     t = np.ones(len(ent))
     t[-1] = np.inf
-    main, nbr, found = kernels.focus_neighbours(t, np.zeros_like(path), path, ent, ent_geo, ent_role, order)
+    main, nbr, found = native.focus_neighbours(t, np.zeros_like(path), path, ent, ent_geo, ent_role, order)
     assert main.tolist() == [0, 1, 2, 4]
     assert found.tolist() == [True, True, False, True]
-    assert nbr[found].tolist() == [[5, 7, 8, 9], [5, 7, 8, 9], [10, 11, 12, 13]]
+    assert nbr.tolist() == [[5, 7, 8, 9], [5, 7, 8, 9], [14, 15, 16, -1], [10, 11, 12, 13]]
 
 
 @pytest.mark.parametrize("paths,power", [(False, False), (False, True), (True, False), (True, True)])

@@ -201,7 +201,7 @@ only within this run.
 For a new comparison, copy the current script into the Track 2 checkout.
 Use the commands above with a fresh reference directory and add
 `--extended --fields` on both revisions. For single-worker measurements,
-set `NUMBA_NUM_THREADS=1`, `OPENBLAS_NUM_THREADS=1` and
+set `OPTOMECH_NUM_THREADS=1`, `OPENBLAS_NUM_THREADS=1` and
 `VECLIB_MAXIMUM_THREADS=1` on each command and add `--cpu-time`.
 
 All 492 comparisons passed across four scenes. These include the complex

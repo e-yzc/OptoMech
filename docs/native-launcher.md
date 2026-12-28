@@ -67,7 +67,7 @@ CAD is optional at build time. The default command keeps the solid modeller
 in the app. To build a second viewer without it, run
 
 ```sh
-uv run --locked --with ./native --with pyinstaller==6.22.3 scripts/build_portable.py --without-cad
+uv run --locked --with pyinstaller==6.22.3 scripts/build_portable.py --without-cad
 ```
 
 On macOS the second app and its ZIP go in `dist/optics/`. The separate
@@ -90,7 +90,7 @@ for build tools, including the Go compiler. End users need none of these tools.
 
 ```sh
 uv run --locked scripts/build_docs.py
-uv run --locked --with ./native --with pyinstaller==6.22.3 scripts/build_portable.py
+uv run --locked --with pyinstaller==6.22.3 scripts/build_portable.py
 uv run --locked --with go-bin python scripts/build_bootstrap.py --test
 uv run --locked --with go-bin python scripts/build_bootstrap.py --local
 ```

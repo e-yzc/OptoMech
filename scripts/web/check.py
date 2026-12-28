@@ -129,6 +129,10 @@ def check(engine):
         viewer.locator("#deleteCancel").click()
         for width in (1440, 1024, 898, 650):
             page.set_viewport_size({"width": width, "height": 800})
+            # Let the editor iframe process its media query and resize observers before measuring the docks.
+            viewer.locator("#toolbar").evaluate(
+                "el => new Promise(resolve => requestAnimationFrame(() => requestAnimationFrame(() => resolve())))"
+            )
             for selector in ("#toolbar", "#traceBar", ".dockTabs:visible"):
                 bar = viewer.locator(selector).first
                 assert bar.evaluate("e => e.scrollWidth <= e.clientWidth && e.clientHeight < 44")

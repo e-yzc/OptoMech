@@ -175,7 +175,7 @@ inline constexpr I ASPHERE_SAMPLES = 64;
 inline constexpr I ASPHERE_BISECTIONS = 60;
 
 inline double larger(double a, double b) {
-    // max(a, b) as Python and Numba's CPU target take it (b where b > a, else a), whatever the target's own max.
+    // max(a, b) as Python takes it (b where b > a, else a), whatever the target's own max.
     return b > a ? b : a;
 }
 

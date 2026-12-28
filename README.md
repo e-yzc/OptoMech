@@ -43,7 +43,7 @@ Python runtime and CAD tools. Subsequent launches use the installed copy offline
 and check for updates in the background. When **Update ready** appears, save your
 edits, quit OptoMech and reopen the same launcher to use the new build.
 Your designs live in `~/OptoMech`. Use **Quit OptoMech** in the browser to stop
-the workspace server. The first trace may take a minute.
+the workspace server.
 
 The [release instructions](docs/native-launcher.md) include a local preview.
 The public download page and signed releases are pending.
@@ -56,12 +56,12 @@ WebAssembly runtime. No installation or local server is needed.
 
 **Save** keeps designs in browser storage when available. Use **Export YAML** to
 keep a durable copy before moving the HTML file, switching browsers or clearing
-site data. Use **Import YAML** to reopen that copy. The browser runs the tracing
-kernels without native acceleration. Large scenes are slower, hardware uses
+site data. Use **Import YAML** to reopen that copy. The browser runs the C++ tracing
+kernels in a single WebAssembly worker. Large scenes are slower, hardware uses
 approximate shapes, and solid CAD checks and PNG beam rendering require the native viewer.
 
 Developers can build the file with `uv run scripts/web/build.py`. The first build
-fetches and verifies the runtime. Share only `dist/OptoMech.html`.
+downloads the runtime and cross-compilation tools. Share only `dist/OptoMech.html`.
 
 ### Install from source
 
@@ -69,7 +69,9 @@ The [OptoMech tutorials](https://e-yzc.github.io/OptoMech/) include downloadable
 beam clipping, mirror tilt, fibre coupling and Michelson alignment.
 
 Download or clone this repository and install [uv](https://docs.astral.sh/uv/).
-From the repository root, run the following command to set up Python and the project dependencies.
+A checkout also needs a C++17 compiler. Use Xcode Command Line Tools on macOS,
+Visual Studio Build Tools with Desktop development with C++ on Windows, or GCC with OpenMP
+on Linux. From the repository root, run
 
 ```bash
 uv sync --locked
@@ -244,7 +246,7 @@ Generic prices are illustrative.
 - [Command reference](docs/commands.md) and [detector readings](optomech/scene/guide/report.md)
 - [Model limits](docs/known-limits.md) and [known issues](docs/known-issues.md)
 - [Numerical validation](docs/validation.md), [physics tests](tests/physics) and [comparisons with Optiland](tests/verification)
-- [Optional C++ kernels and Numba parity checks](docs/native-backend.md)
+- [Building and testing the C++ engine](docs/native-backend.md)
 - [Working with an agent](AGENTS.md) and [MCP setup](docs/commands.md#mcp)
 
 Please report bugs and feature requests in the repository's issue tracker.

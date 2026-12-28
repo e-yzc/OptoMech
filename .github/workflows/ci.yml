@@ -28,7 +28,7 @@ jobs:
   test:
     runs-on: ubuntu-latest
     env:
-      NUMBA_NUM_THREADS: "4"
+      OPTOMECH_NUM_THREADS: "4"
     steps:
       - uses: actions/checkout@v7
       - uses: astral-sh/setup-uv@v10.4.2
@@ -50,7 +50,7 @@ jobs:
   extras:
     runs-on: ubuntu-latest
     env:
-      NUMBA_NUM_THREADS: "4"
+      OPTOMECH_NUM_THREADS: "4"
     steps:
       - uses: actions/checkout@v7
       - uses: astral-sh/setup-uv@v10.4.2
@@ -72,59 +72,81 @@ jobs:
         env:
           OPTOMECH_REQUIRE_TORCH: "1"
 
-  # The wheel as a stranger installs it: outside the checkout, it must carry the catalog, the scene guide and the
-  # viewer's pages, and trace a scene.
-  wheel:
-    name: Installed distributions and MCP
+  sdist:
+    name: Install the source archive with CAD
     runs-on: ubuntu-latest
-    timeout-minutes: 20
     steps:
       - uses: actions/checkout@v7
       - uses: astral-sh/setup-uv@v10.4.2
         with:
           version: "0.11.1"
-          enable-cache: true
-      # Build the wheel from the source archive, then test both outside the checkout.
-      - run: uv build
-      - run: uv venv --python 3.12 /tmp/wheel-env
-      - run: uv pip install --python /tmp/wheel-env dist/*.whl
-      - run: |
-          cd /tmp
-          /tmp/wheel-env/bin/python -c "from importlib.util import find_spec; assert find_spec('build123d') is None"
-          /tmp/wheel-env/bin/python "$GITHUB_WORKSPACE/tests/wheel_smoke.py"
+      - run: uv build --sdist
       - run: |
           uv venv --python 3.12 /tmp/source-env
           uv pip install --python /tmp/source-env "$(echo dist/*.tar.gz)[cad]"
           cd /tmp
           /tmp/source-env/bin/python -c "import build123d"
           /tmp/source-env/bin/python "$GITHUB_WORKSPACE/tests/wheel_smoke.py"
-      - name: Check release tag against tested artifacts
+      - name: Check release tag against tested source
         if: github.ref_type == 'tag'
         run: |
-          version=$(/tmp/wheel-env/bin/python -c 'from importlib.metadata import version; print(version("optomech"))')
+          version=$(/tmp/source-env/bin/python -c 'from importlib.metadata import version; print(version("optomech"))')
           test "$GITHUB_REF_NAME" = "v$version"
           test -f "dist/optomech-$version.tar.gz"
-          test -f "dist/optomech-$version-py3-none-any.whl"
       - uses: actions/upload-artifact@v7
         if: github.ref_type == 'tag'
         with:
-          name: distributions
-          path: |
-            dist/*.whl
-            dist/*.tar.gz
+          name: distributions-source
+          path: dist/*.tar.gz
+          if-no-files-found: error
 
-  native:
-    runs-on: ubuntu-latest
-    env:
-      NUMBA_NUM_THREADS: "4"
-      OPTOMECH_BACKEND: cpp
+  wheels:
+    name: Native wheel on ${{ matrix.os }}
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [ubuntu-latest, ubuntu-24.04-arm, macos-15, macos-15-intel, windows-latest]
+    runs-on: ${{ matrix.os }}
     steps:
       - uses: actions/checkout@v7
       - uses: astral-sh/setup-uv@v10.4.2
         with:
           version: "0.11.1"
-          enable-cache: true
-      - run: uv sync --locked --python 3.12
-      - run: uv run --locked --with ./native python -c "from optomech._native import backend; assert backend()"
-      - run: uv run --locked --with ./native python -m pytest -q
-      - run: uv run --locked --with ./native python -m pytest -q --slow tests/engine/test_native_parity.py -k native_example
+      # Build once per native architecture. The repaired wheel includes the
+      # Linux OpenMP runtime. Smoke tests run outside the source tree.
+      - run: uvx --python 3.12 cibuildwheel@3.4.1
+        env:
+          CIBW_BUILD: "cp312-manylinux_* cp312-macosx_* cp312-win_amd64"
+          CIBW_ARCHS: native
+          CIBW_TEST_COMMAND: 'python "{project}/tests/wheel_smoke.py"'
+      - uses: actions/upload-artifact@v7
+        if: github.ref_type == 'tag' || matrix.os == 'ubuntu-latest'
+        with:
+          name: distributions-${{ matrix.os }}
+          path: wheelhouse/optomech-*-cp312-abi3-*.whl
+          if-no-files-found: error
+
+  compatibility:
+    name: Install the same stable ABI wheel on Python ${{ matrix.python }}
+    needs: wheels
+    runs-on: ubuntu-latest
+    strategy:
+      matrix:
+        python: ["3.13", "3.14", "3.15"]
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/download-artifact@v8
+        with:
+          name: distributions-ubuntu-latest
+          path: wheelhouse
+      - uses: actions/setup-python@v6
+        with:
+          python-version: ${{ matrix.python }}
+      - uses: astral-sh/setup-uv@v10.4.2
+        with:
+          version: "0.11.1"
+      - run: |
+          uv venv --python "$(which python)" /tmp/wheel-env
+          uv pip install --python /tmp/wheel-env wheelhouse/*.whl
+          cd /tmp
+          /tmp/wheel-env/bin/python "$GITHUB_WORKSPACE/tests/wheel_smoke.py"

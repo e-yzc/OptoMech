@@ -16,15 +16,11 @@ For every CLI command below, replace the leading `optomech` with
 `uvx --python 3.12 --from optomech==0.1.0 optomech` if you use this method.
 For example, run `uvx --python 3.12 --from optomech==0.1.0 optomech parts --vendor Thorlabs`.
 
-Allow two minutes for the first trace. For a single run of this small example in Bash or zsh,
-prefix the command with `NUMBA_DISABLE_JIT=1` to skip compilation. Leave compilation enabled for
-the MCP server, repeated traces and optimization.
-
 For local MCP over stdio use command `uvx` with arguments
 `["--python", "3.12", "--from", "optomech==0.1.0", "optomech", "mcp"]`.
 The base package checks collisions with simplified shapes. For solid models and STEP export,
 use `"optomech[cad]==0.1.0"` after `--from`. In a [checkout](https://github.com/e-yzc/OptoMech),
-run `uv sync --locked` at the root and prefix CLI commands with `uv run`.
+install a C++17 compiler, run `uv sync --locked` at the root and prefix CLI commands with `uv run`.
 
 ## Diagnose an existing bench
 

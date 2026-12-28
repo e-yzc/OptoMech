@@ -31,7 +31,7 @@ Portability: the hashes are of the writing machine's arithmetic. The compiled ke
 (correctly rounded everywhere) and math.hypot (libm, not required to be correctly rounded), but what feeds them is
 not: element frames take math.sin/math.cos of their angles (scene.py), the sources' launch pattern np.sin/np.cos
 (numpy's own SIMD code, chosen by the CPU's features), the refractive indices `**` (pow, materials.py), and the
-field numbers np.exp (wave.py). These differ in the last bit between operating systems, CPUs, or numpy and numba
+field numbers np.exp (wave.py). These differ in the last bit between operating systems, CPUs, or NumPy and compiler
 versions (the file written on Windows failed on the Mac in 8 of 9 cases), so `--bit-exact` holds on the machine that
 wrote the file only. To use it on another: check out the commit before the change, regenerate (--write), return to
 the change and run with --bit-exact. The tolerances above are what a platform moves; a regression usually moves an

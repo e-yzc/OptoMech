@@ -1,11 +1,10 @@
-"""Compare stable next-bounce assembly, ghost routing and diffraction fields to Numba."""
+"""Stable ordering of next-bounce rays and valid buffer layouts."""
 
 import numpy as np
 import pytest
 
+from optomech._native import native
 from optomech.engine import kernels as K
-
-native = pytest.importorskip("_optomech_native")
 
 
 def _inputs(pol, mode):
@@ -53,14 +52,10 @@ def _inputs(pol, mode):
 
 @pytest.mark.parametrize("pol", [False, True])
 @pytest.mark.parametrize("mode", ["empty", "stopped", "no_orders", "mixed", "filtered", "dropped", "sparse"])
-def test_regroup_matches_numba(pol, mode):
+def test_regroup_preserves_child_order(pol, mode):
     args = _inputs(pol, mode)
-    expected = K.regroup(*args.values())
     actual = native.regroup(**args)
-    assert len(expected) == len(actual) == 18
-    for a, b in zip(actual, expected):
-        np.testing.assert_array_equal(a, b, strict=True)
-        assert a.flags.c_contiguous
+    assert len(actual) == 18 and all(a.flags.c_contiguous for a in actual)
     made = args["made"]
     par = args["par"][made]
     order = np.lexsort((args["slot"][made], par, args["best_k"][par]))

@@ -7,7 +7,8 @@ import urllib.request
 from pathlib import Path
 
 CACHE = Path(__file__).resolve().parents[2] / ".cache/web"
-CDN = "https://cdn.jsdelivr.net/pyodide/v314.0.7/full/"
+VERSION = "314.0.7"
+CDN = f"https://cdn.jsdelivr.net/pyodide/v{VERSION}/full/"
 HASHES = {
     "numpy-2.4.6-cp314-cp314-pyemscripten_2026_0_wasm32.whl":
         "a292c1f5d7d8a2208cd5e94fc467604c131cabcd2fc14fed6eefde121e7fabdf",

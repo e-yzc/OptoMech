@@ -261,19 +261,13 @@ def test_the_summed_field_keeps_the_phase_of_total_internal_reflection():
                                                                      abs=1e-3)
 
 
-def test_the_pair_sums_of_a_polarized_field_do_not_depend_on_the_threads():
-    # PAIR_SLICES: the same field power bit for bit on one thread and on all, for the two copies of unpolarized light.
-    import numba
-
+def test_the_pair_sums_of_a_polarized_field_do_not_depend_on_the_threads(monkeypatch):
     hits = trace(example("fiber_to_fiber.yaml", "unpolarized")).detector_hits["fiber_out"]
     powers = []
-    for threads in (1, numba.config.NUMBA_NUM_THREADS):
-        numba.set_num_threads(threads)
-        try:
-            (b,) = wave.groups(hits)
-            powers.append(float(wave.field_power(b)))
-        finally:
-            numba.set_num_threads(numba.config.NUMBA_NUM_THREADS)
+    for threads in (1, 3):
+        monkeypatch.setenv("OPTOMECH_NUM_THREADS", str(threads))
+        (b,) = wave.groups(hits)
+        powers.append(float(wave.field_power(b)))
     assert powers[0] == powers[1]
     # and the copies add: the field power of both is the sum of each one's
     (b,) = wave.groups(hits)

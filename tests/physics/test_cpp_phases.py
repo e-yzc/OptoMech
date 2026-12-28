@@ -1,39 +1,21 @@
-"""Branch continuity and line foci in both wave phase implementations."""
+"""Branch continuity and line foci."""
 
 import numpy as np
 import pytest
 
+from optomech._native import native
 from optomech.wave import phases
 
-native = pytest.importorskip("_optomech_native")
 
-
-def test_branch_walk(monkeypatch):
+def test_branch_walk():
     # Two chains separated by a zero-amplitude beamlet. The brightest root
     # in each keeps its sign, including where adjacent phases differ by pi/2.
     c = np.array([1j, -2j, 0, -1, 2, 1j], dtype=complex)
     start = np.array([0, 1, 3, 5, 7, 9, 10])
     nbr = np.array([1, 0, 2, 1, 3, 2, 4, 3, 5, 4])
     order = np.argsort(-abs(c), kind="stable")
-    for mode in ("numba", "cpp"):
-        monkeypatch.setenv("OPTOMECH_BACKEND", mode)
-        signs = phases._flood_signs(start, nbr, c, order)
-        np.testing.assert_array_equal(signs, np.array([-1, 1, 1, -1, 1, 1], dtype=np.int8), strict=True)
-
-
-@pytest.mark.parametrize("n", [0, 1000])
-def test_branch_order(monkeypatch, n):
-    # Cycles give multiple routes to each ray. The first one visited wins.
-    rng = np.random.default_rng(5)
-    c = rng.normal(size=n) + 1j * rng.normal(size=n)
-    c[::7] = 0
-    start = np.arange(n + 1) * 5
-    nbr = rng.integers(max(1, n), size=n * 5)
-    order = np.argsort(-abs(c), kind="stable")
-    monkeypatch.setenv("OPTOMECH_BACKEND", "numba")
-    reference = phases._flood_signs(start, nbr, c, order)
-    monkeypatch.setenv("OPTOMECH_BACKEND", "cpp")
-    np.testing.assert_array_equal(phases._flood_signs(start, nbr, c, order), reference, strict=True)
+    signs = phases._flood_signs(start, nbr, c, order)
+    np.testing.assert_array_equal(signs, np.array([-1, 1, 1, -1, 1, 1], dtype=np.int8), strict=True)
 
 
 def test_branch_csr_validation():
@@ -54,19 +36,13 @@ def _rays(n):
             np.ones(n, dtype=bool), np.zeros(5*n))
 
 
-def _counts(monkeypatch, args):
-    def run(mode):
-        monkeypatch.setenv("OPTOMECH_BACKEND", mode)
-        out = np.full(len(args[3]), -1)
-        phases.count_foci(*args, 1e-6, 1e-6, 1e-9, out)
-        return out
-
-    result = run("cpp")
-    np.testing.assert_array_equal(result, run("numba"))
-    return result
+def _counts(args):
+    out = np.full(len(args[3]), -1)
+    phases.count_foci(*args, 1e-6, 1e-6, 1e-9, out)
+    return out
 
 
-def test_line_foci(monkeypatch):
+def test_line_foci():
     # Parallel z rays with transverse derivatives -1/2 and -1/4 have
     # line foci at 2 and 4 mm. The ray must pass the focus to count it.
     args = _rays(7)
@@ -78,10 +54,10 @@ def test_line_foci(monkeypatch):
     direction[nbr[:, 1], 1] = -0.25e-6
     found[-2], nbr[-2] = False, -1
     pos[nbr[-1]] = 0  # singular initial transfer
-    np.testing.assert_array_equal(_counts(monkeypatch, args), [0, 0, 1, 1, 2, 0, 0])
+    np.testing.assert_array_equal(_counts(args), [0, 0, 1, 1, 2, 0, 0])
 
 
-def test_oblique_foci(monkeypatch):
+def test_oblique_foci():
     rng = np.random.default_rng(24)
     args = _rays(500)
     pos, direction, t, main, nbr, _, curv = args
@@ -91,7 +67,7 @@ def test_oblique_foci(monkeypatch):
     direction /= np.linalg.norm(direction, axis=1, keepdims=True)
     curv[main] = rng.normal(size=len(main))
     t[main] = rng.uniform(1, 50, size=len(main))
-    assert set(_counts(monkeypatch, args)) == {0, 1, 2}
+    assert set(_counts(args)) == {0, 1, 2}
 
 
 def test_focus_validation():

@@ -10,8 +10,6 @@ With [uv](https://docs.astral.sh/uv/) installed, an agent with shell access can 
 uvx --python 3.12 --from optomech==0.1.0 optomech trace clipped_beam.yaml
 ```
 
-The first trace can take a minute while the engine compiles. To try just this small example in Bash or zsh, put `NUMBA_DISABLE_JIT=1` before `uvx` on the same line. That skips compilation for this run. Omit it for repeated traces or optimization.
-
 With the original 600 rays, `detectors.screen.power` should be about 0.422. The clear aperture of the lens mount alone leaves nearly a third of the launched power unaccounted for. Which other part shows up under `blocked`? The [worked example](clipped_beam.html) shows how to check the estimate by hand and locate the obstruction in the drawing.
 
 ## Connecting an agent
@@ -23,8 +21,6 @@ For a local MCP server over stdio, set the command to `uvx` and use these argume
 ```json
 ["--python", "3.12", "--from", "optomech==0.1.0", "optomech", "mcp"]
 ```
-
-Allow two minutes for the first `trace_scene` call. If your client times out sooner, run `uvx --python 3.12 --from optomech==0.1.0 optomech trace clipped_beam.yaml` in a terminal with compilation enabled. When the client uses the same Python environment and cache, it can reuse the compiled code.
 
 Pass the YAML text as `scene_yaml` or the absolute filename as `scene_path`. The agent can read the scene format with `scene_guide` and look up components with `list_parts`.
 

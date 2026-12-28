@@ -1,20 +1,17 @@
 """The field power, exactly: the overlap integrals of every pair of beamlets that overlap at all, found by
-_candidates and summed compiled (_pair_kernel, in up to PAIR_SLICES slices so the sum is the same on any number of
+_candidates and summed compiled (native.pair_kernel, in up to PAIR_SLICES slices so the sum is the same on any number of
 threads); each beamlet's share of it, the products of paths, and the launch-plane shares of a source's
 beamlets (launch_shares, kept_shares) that edge power is measured against."""
 
 from __future__ import annotations
 
-import cmath
 import math
 from dataclasses import replace
 
 import numpy as np
 
-from .. import _jit as nb
-from .._native import backend
+from .._native import native, workers
 from ..engine import spatial
-from ..engine.kernels import PARALLEL
 from .beamlets import Beamlets, _beamlet_radius, _copy_rows, launch_support, paths, subset
 from .launch import MIN_FIELD_POWER, FieldError, Launch, beamlet_start
 from .matrices import _C, _F, _inverse, _sqrt_gouy
@@ -242,111 +239,23 @@ def _copy_sum(b: Beamlets, label: np.ndarray, m: int, of: np.ndarray | None,
     pol = None if b.pol is None else np.ascontiguousarray(b.pol)
     if support is None:
         support = np.zeros(n, dtype=np.int64)
-    ext = backend()
     inputs = (b.q, b.p, b.Q, b.c, lin, const, rq, rp)
-    if ext is None:
-        with PARALLEL:
-            _pair_kernel(*(np.ascontiguousarray(x) for x in inputs), float(b.k),  # type: ignore[call-arg]
-                         I, J, wide, narrow, mask, of is not None, label, m, support, float(POWER_CUT), acc, pol)
-    else:
-        # Candidate indices and the narrow mask are contiguous arrays created by _candidates.
-        def buffer(x, dtype):
-            return np.require(x, dtype=dtype, requirements=("C", "A"))
 
-        dtypes = (_F, _F, _C, _C, _C, _C, _F, _F)
-        workers = 1 if len(I) + n * (len(wide) + 1) < 2048 else nb.get_num_threads()
-        ext.pair_kernel(*(buffer(x, dtype) for x, dtype in zip(inputs, dtypes)), float(b.k),
-                        I, J, wide, narrow, buffer(mask, np.bool_), of is not None, buffer(label, np.int64),
-                        m, buffer(support, np.int64), float(POWER_CUT), acc,
-                        None if pol is None else buffer(pol, _C), workers)
+    # Candidate indices and the narrow mask are contiguous arrays created by _candidates.
+    def buffer(x, dtype):
+        return np.require(x, dtype=dtype, requirements=("C", "A"))
+
+    dtypes = (_F, _F, _C, _C, _C, _C, _F, _F)
+    count = 1 if len(I) + n * (len(wide) + 1) < 2048 else workers()
+    native.pair_kernel(*(buffer(x, dtype) for x, dtype in zip(inputs, dtypes)), float(b.k),
+                    I, J, wide, narrow, buffer(mask, np.bool_), of is not None, buffer(label, np.int64),
+                    m, buffer(support, np.int64), float(POWER_CUT), acc,
+                    None if pol is None else buffer(pol, _C), count)
     return acc.sum(0)
 
 
-@nb.njit(cache=True, inline="always")
-def _gouy_root(z):
-    """_sqrt_gouy of one number."""
-    phase = math.atan2(z.imag, z.real)
-    if phase < -math.pi / 2:
-        phase += 2 * math.pi
-    return math.sqrt(abs(z)) * cmath.exp(0.5j * phase)
-
-
-@nb.njit(cache=True, inline="always")
-def _overlap_one(Q, c, lin, const, k, i, j, pol=None):
-    """_pair_overlaps of one pair: 0 where it is not finite."""
-    a = -1j * k * (Q[i, 0, 0] - Q[j, 0, 0].conjugate())
-    cc = -1j * k * (Q[i, 0, 1] - Q[j, 0, 1].conjugate())
-    d = -1j * k * (Q[i, 1, 1] - Q[j, 1, 1].conjugate())
-    v0 = 1j * k * (lin[i, 0] - lin[j, 0].conjugate())
-    v1 = 1j * k * (lin[i, 1] - lin[j, 1].conjugate())
-    e = 1j * k * (const[i] - const[j].conjugate())
-    det = a * d - cc * cc
-    vSv = (d * v0 * v0 - 2 * cc * v0 * v1 + a * v1 * v1) / det
-    half = (a + d) / 2
-    root = cmath.sqrt(half * half - det)
-    out = c[i] * c[j].conjugate() * (2 * math.pi) / (_gouy_root(half + root) * _gouy_root(half - root)) \
-        * cmath.exp(0.5 * vSv + e)
-    if not (math.isfinite(out.real) and math.isfinite(out.imag)):
-        out = 0j
-    return out if pol is None else out * _pol_dot(pol, i, j)
-
-
-@nb.njit(cache=True, inline="always")
-def _near(q, p, rq, rp, cut, i, j):
-    """Whether two beamlets may overlap by more than e^-POWER_CUT: close in position and in direction."""
-    dq = (q[i, 0] - q[j, 0]) ** 2 + (q[i, 1] - q[j, 1]) ** 2
-    dp = (p[i, 0] - p[j, 0]) ** 2 + (p[i, 1] - p[j, 1]) ** 2
-    return dq <= cut * (rq[i] * rq[i] + rq[j] * rq[j]) and dp <= cut * (rp[i] * rp[i] + rp[j] * rp[j])
-
-
-@nb.njit(cache=True, inline="always")
-def _add(acc, label, m, i, j, o):
-    if m == 0:
-        acc[i] += o.real
-        acc[j] += o.real
-    else:
-        acc[label[i] * m + label[j]] += o
-        acc[label[j] * m + label[i]] += o.conjugate()
-
-
-@nb.njit(parallel=True, cache=True)
-def _pair_kernel(q, p, Q, c, lin, const, rq, rp, k, I, J, wide, narrow, of, has_of, label, m, support, cut, acc, pol=None):
-    """_pair_sum, compiled: slice s of the candidate pairs (I, J), of the wide beamlets (each with every other) and of
-    the beamlets themselves goes into acc[s]."""
-    n, slices = q.shape[0], acc.shape[0]
-    for s in nb.prange(slices):
-        row = acc[s]
-        for t in range(s * len(I) // slices, (s + 1) * len(I) // slices):
-            i, j = I[t], J[t]
-            if support[i] == support[j] and _near(q, p, rq, rp, cut, i, j):
-                _add(row, label, m, i, j, _overlap_one(Q, c, lin, const, k, i, j, pol))
-        for w in range(s * len(wide) // slices, (s + 1) * len(wide) // slices):
-            i = wide[w]
-            for j in range(n):
-                if j == i or not (narrow[j] or j > i):  # each pair once
-                    continue
-                if has_of and not (of[i] or of[j]):
-                    continue
-                if support[i] == support[j] and _near(q, p, rq, rp, cut, i, j):
-                    _add(row, label, m, i, j, _overlap_one(Q, c, lin, const, k, i, j, pol))
-        for i in range(s * n // slices, (s + 1) * n // slices):
-            if not has_of or of[i]:
-                o = _overlap_one(Q, c, lin, const, k, i, i, pol)
-                if m == 0:
-                    row[i] += o.real
-                else:
-                    row[label[i] * m + label[i]] += o.real
-
-
-@nb.njit(cache=True, inline="always")
-def _pol_dot(pol, i, j):
-    """pol_i . pol_j*: how much of two beamlets' fields share a polarization."""
-    return pol[i, 0] * pol[j, 0].conjugate() + pol[i, 1] * pol[j, 1].conjugate()
-
-
-@np.errstate(divide="ignore", invalid="ignore", over="ignore")
 def _candidates(b: Beamlets, of: np.ndarray | None = None):
-    """The candidates for the pairs of beamlets that overlap at all (POWER_CUT), as _pair_kernel tests them: pairs
+    """The candidates for the pairs of beamlets that overlap at all (POWER_CUT), as native.pair_kernel tests them: pairs
     (I, J) of the usual beamlets within cut times the widest usual radius on every axis (a box around each beamlet
     in phase space), and the few beamlets wider than that (`wide`), each to be paired with every other; with `of`,
     only the pairs that may hold one of those. Also `narrow` (not wide) and each beamlet's 1/e field radii in

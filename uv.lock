@@ -1753,7 +1753,6 @@ source = { editable = "." }
 dependencies = [
     { name = "matplotlib" },
     { name = "mcp" },
-    { name = "numba" },
     { name = "numpy", version = "2.4.6", source = { registry = "https://pypi.org/simple" }, marker = "sys_platform != 'emscripten' and sys_platform != 'win32'" },
     { name = "numpy", version = "2.5.5", source = { registry = "https://pypi.org/simple" }, marker = "sys_platform == 'emscripten' or sys_platform == 'win32'" },
     { name = "pyyaml" },
@@ -1791,7 +1790,6 @@ requires-dist = [
     { name = "hcipy", marker = "extra == 'wave'", specifier = ">=0.7.1" },
     { name = "matplotlib", specifier = ">=3.11.2" },
     { name = "mcp", specifier = ">=2.3.0" },
-    { name = "numba", specifier = ">=0.68.1" },
     { name = "numpy", specifier = ">=2.0" },
     { name = "optiland", marker = "extra == 'design'", specifier = ">=0.6.3" },
     { name = "pyyaml", specifier = ">=6.0.3" },

@@ -15,7 +15,7 @@ CASES = (("clipped_beam", "screen", "power"), ("michelson", "cam", "port_power")
 def measure(name, detector, reading):
     scene = load_scene(f"examples/{name}.yaml")
     times = []
-    for _ in range(8):  # discard the first trace series, including compilation
+    for _ in range(8):  # discard the first trace series
         start = perf_counter()
         report = check_convergence(scene, detector, reading, rays=500, max_rays=2000)
         times.append(1000 * (perf_counter() - start))
