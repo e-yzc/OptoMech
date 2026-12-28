@@ -1,6 +1,6 @@
 ---
 name: optomech
-description: Design, trace and optimize free-space optical benches with OptoMech. Use for laser alignment, single-mode fibre coupling, interferometers or beam clipping by mounts and posts. Full-wave electromagnetic, thermal and structural calculations need separate solvers.
+description: Design, simulate and optimize free-space optical systems with OptoMech. Use for non-sequential 3D ray tracing, Gaussian beams, polarization, PSF and MTF analysis, single-mode fibre coupling, interferometers and optomechanical CAD. Full-wave electromagnetic, thermal and structural calculations need separate solvers.
 ---
 
 # OptoMech

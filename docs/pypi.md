@@ -1,6 +1,13 @@
 # OptoMech
 
-OptoMech is an open-source Python simulator for free-space optical experiments. You can put a lens, its mount and the post holding it up in the same YAML file. When you trace the beam in 3D, the report tells you which of those parts the light actually hits.
+OptoMech is open-source, AI-native software for optical system design, simulation and optimization.
+It combines non-sequential 3D ray tracing, Gaussian beam propagation, PSF and MTF analysis,
+polarization tracking and optomechanical CAD.
+
+Use the Python API, command line or MCP server to run the C++ ray tracer. Put a lens, its mount
+and the post holding it up in the same YAML file. The trace report tells you which of those parts
+the light actually hits. For image quality, the [sequential design tools](https://github.com/e-yzc/OptoMech/blob/main/optomech/scene/guide/sequential.md)
+calculate on-axis PSF and MTF for centred spherical lens trains with the `design` extra.
 
 ## Try it with two cameras
 
