@@ -81,6 +81,27 @@ def test_moving_field_retains_coherent_interference(tmp_path):
     assert moving["power"] > 1.9 * moving["ray_power"]
 
 
+def test_physical_profile_uses_output_window_and_keeps_preview_separate():
+    doc = _SceneDoc(Path(__file__).parents[2] / "examples" / "fiber_to_fiber.yaml", None, "cpu")
+    version = doc.current()["version"]
+    saved = doc.traced_at()
+    query = dict(detector="fiber_out", source="fiber_in", model="physical")
+    quick = {**query, "field_quality": "fast"}
+    saved.scene.physical_field = dict(source="fiber_in", detector="fiber_out", width_mm=12,
+                                      output_width_mm=.06, samples=256)
+    fast = server._measurement(saved, "profile", quick)
+    full = server._measurement(saved, "profile", query)
+    assert fast["provisional"] and fast["samples"] == 128
+    assert not full.get("provisional") and full["samples"] == 256
+    assert full["size_mm"] == [.06, .06] and full["wave"]["coupling"] > 0
+    assert server._measurement(saved, "profile", quick) is fast
+    assert server._measurement(saved, "profile", {**query, "model": "rays"})["model"] == "rays"
+    move = dict(group="elements", name="fiber_out", changes=dict(position=[149.384, .002, 75.002]))
+    draft = doc.preview(dict(op="save", entries=[move]), version, draw_rays=True)
+    assert server._measurement(draft, "profile", quick)["wave"]["coupling"] < fast["wave"]["coupling"]
+    assert server._measurement(saved, "profile", query) is full
+
+
 def test_field_preview_isolated_from_saved_trace_and_full_profile(tmp_path):
     path = tmp_path / "design.yaml"
     path.write_text(SCENE.replace("collimated", "gaussian").replace("diameter: 1", "waist_diameter: 1")

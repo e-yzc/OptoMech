@@ -127,7 +127,7 @@ export function profiles({$,h,num,refresh,data,switchTab,setIssues}) {
     const beam = beamWindow(values);
     const {x:x0,y:y0,size} = fit ? beam : {x:0,y:0,size:n};
     heatmap(map,{image:values.slice(y0,y0+size).map(row => row.slice(x0,x0+size))});
-    const bin = result.model === 'rays' ? .5 : 0;
+    const bin = result.model === 'field' ? 0 : .5;
     const coord = (i,axis) => result.center_mm[axis]+result.size_mm[axis]*((i+bin)/(n-1+2*bin)-.5);
     function slice(axis,points,color) {
       const {start,end,peak} = lineRange(points);
@@ -154,13 +154,18 @@ export function profiles({$,h,num,refresh,data,switchTab,setIssues}) {
     else if (!fit && values[n>>1][n>>1] >= threshold) section(n>>1,n>>1);
     else section(beam.px-x0,beam.py-y0);
   }
+  function physicalSources() {
+    return data().sources.filter(s => ['gaussian','collimated'].includes(s.type) && !Array.isArray(s.wavelength_nm));
+  }
   function update() {
     // A different plane or filter must never inherit the previous plot while
     // waiting for a measurement, even if the dock is currently hidden.
     clearProfile();
-    const field = mode.value === 'field';
+    const field = mode.value !== 'rays', physical = mode.value === 'physical';
+    direction.disabled = physical;
+    if (physical) direction.value = 'forward';
     $('fieldQualityControls').hidden = !field;
-    const sources = (data().channels || data().sources).filter(s => !field || s.wave);
+    const sources = physical ? physicalSources() : (data().channels || data().sources).filter(s => !field || s.wave);
     const selected = source.value;
     source.replaceChildren(...(field ? [] : [opt('','All sources')]),...sources.map(s => opt(s.name,(s.label || s.name)+' '+s.wavelength_nm+' nm')));
     if (sources.some(s => s.name === selected)) source.value = selected;
@@ -180,7 +185,7 @@ export function profiles({$,h,num,refresh,data,switchTab,setIssues}) {
   function pending(refining = false) {
     refine.hidden = true;
     state.className = 'meta';
-    if (mode.value === 'field') {
+    if (mode.value !== 'rays') {
       const previous = latest || metrics.children.length;
       const label = refining ? 'Provisional' : 'Previous';
       state.textContent = (previous ? label+' image and values · ' : '') +
@@ -193,11 +198,11 @@ export function profiles({$,h,num,refresh,data,switchTab,setIssues}) {
     const issues = (result.diagnostics || []).map(text=>({text}));
     const message = result.error || result.message;
     if (message) {
-      const dark = result.wave?.port_power != null && result.wave.port_power <= result.ray_power*1e-12;
+      const dark = result.dark || result.wave?.port_power != null && result.wave.port_power <= result.ray_power*1e-12;
       issues.push({text:current.name+' — '+message,error:!!result.error || !dark,target:{element:current.name}});
     }
     setIssues('Profiler',issues);
-    const field = mode.value === 'field';
+    const field = mode.value !== 'rays';
     refine.hidden = !calculateFull;
     refine.onclick = calculateFull;
     state.className = 'meta';
@@ -230,6 +235,8 @@ export function profiles({$,h,num,refresh,data,switchTab,setIssues}) {
     metric(field && result.ray_power == null ? 'Power' : 'Ray power',num(result.ray_power ?? result.power,6));
     if (result.power != null && result.launched_power > 0) metric('Throughput launch',num(100*result.power/result.launched_power,5)+'%');
     if (wave.paths != null) metric('Paths',wave.paths);
+    if (wave.coupling != null) metric('Fibre coupling',num(100*wave.coupling,5)+'%');
+    if (wave.coupled_power != null) metric('Coupled power',num(wave.coupled_power,6));
     if (wave.visibility != null) metric('Visibility',num(wave.visibility,4));
     if (wave.beam_diameter_mm) metric('D4σ diameter',wave.beam_diameter_mm.map(x => num(x,4)).join(' × ')+' mm');
     if (!result.image || !result.power) {
@@ -238,10 +245,13 @@ export function profiles({$,h,num,refresh,data,switchTab,setIssues}) {
       info.textContent = result.message || 'No signal for this source and direction. Check the plane position and normal.';
       return;
     }
-    const notes = [field ? 'Traced field. Paths of this source interfere. Different sources are independent.' :
+    const notes = [result.model === 'physical' ?
+      'Physical optics ('+result.solver.replaceAll('_',' ')+'). Coordinates follow the beam through each fold.' :
+      field ? 'Traced field. Paths of this source interfere. Different sources are independent.' :
       'Geometric irradiance from weighted ray hits. This view omits diffraction and interference.'];
+    if (result.samples > result.image.length) notes.push('The display averages pixels. Metrics use the full calculation grid.');
     if (!field && !data().sources.some(s => s.wave)) notes.push('For fringes, choose a Gaussian source or enable diffraction on a collimated source.');
-    if (wave.paths) notes.push('Visibility measures integrated path overlap. Local fringes can be sharp even when this value is low.');
+    if (wave.visibility != null) notes.push('Visibility measures integrated path overlap. Local fringes can be sharp even when this value is low.');
     notes.push(...(result.diagnostics || []));
     info.textContent = notes.join(' ');
     $('profilePlots').hidden = false;
@@ -260,11 +270,14 @@ export function profiles({$,h,num,refresh,data,switchTab,setIssues}) {
     direction.replaceChildren(...(recorded === 'both' ? [opt('both','Both'),opt('forward','Forward'),opt('backward','Backward')] : [opt(recorded,recorded === 'forward' ? 'Forward' : 'Backward')]));
     const hasWave = data().sources.some(s => s.wave);
     mode.options[0].disabled = !hasWave;
+    $('physicalOption').disabled = recorded === 'backward' || !physicalSources().length;
     mode.value = hasWave && d?.wave ? 'field' : 'rays';
     if (recorded === 'both' && mode.value === 'field' && d.wave?.skipped?.includes('both directions')) direction.value = 'forward';
     source.replaceChildren();
     if (settings) {
-      mode.value = hasWave ? settings.model : 'rays';
+      if (settings.model === 'physical') {
+        if (!$('physicalOption').disabled) mode.value = 'physical';
+      } else mode.value = hasWave ? settings.model : 'rays';
       if (recorded === 'both') direction.value = settings.direction;
       if (settings.source) source.append(opt(settings.source,settings.source));
     }
@@ -276,7 +289,7 @@ export function profiles({$,h,num,refresh,data,switchTab,setIssues}) {
   }
   function selection() {
     return {detector:current.name,source:source.value,direction:direction.value,model:mode.value,
-      ...(mode.value === 'field' && {field_quality:quality.value})};
+      ...(mode.value !== 'rays' && {field_quality:quality.value})};
   }
   function query() {
     return current && visible() ? selection() : null;

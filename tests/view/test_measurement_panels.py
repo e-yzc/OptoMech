@@ -53,6 +53,21 @@ assert.deepEqual(issues.Profiler,[]);
 """)
 
 
+def test_physical_model_selects_one_source_and_forward_crossings():
+    run_panels("""
+scene.sources = [{name:'a',type:'collimated',wave:false,wavelength_nm:633}];
+profile.load(scene);
+assert.equal(profile.query().model,'rays');
+$('profileModel').value='physical';
+$('profileModel').onchange();
+profile.load(scene);
+assert.deepEqual(profile.query(),{detector:'probe',source:'a',direction:'forward',
+  model:'physical',field_quality:'progressive'});
+assert.equal($('profileDirection').disabled,true);
+assert.equal($('fieldQualityControls').hidden,false);
+""")
+
+
 def test_hidden_profile_retains_filters_but_discards_removed_monitor_data():
     run_panels("""
 $('profileModel').value='field';

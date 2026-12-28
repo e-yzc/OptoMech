@@ -32,8 +32,9 @@ __all__ = [
 ]
 
 
-def physical_optics(scene: Scene, detector: str, *, source: str, width_mm: float, samples: int = 512,
-                    padding: int = 2, result: TraceResult | None = None, allow_large: bool = False) -> "PhysicalResult":
+def physical_optics(scene: Scene, detector: str, *, source: str, width_mm: float | None = None, samples: int = 512,
+                    padding: int = 2, result: TraceResult | None = None, allow_large: bool = False,
+                    solver: str = "auto", output_width_mm: float | None = None) -> "PhysicalResult":
     """Propagate a Gaussian or collimated source along traced routes to a detector or monitor.
 
     Return the complex field, transverse coordinates in mm and a JSON-ready report.
@@ -45,7 +46,8 @@ def physical_optics(scene: Scene, detector: str, *, source: str, width_mm: float
 
     if result is None:
         check_rays(scene, allow_large)
-    return propagate(scene, detector, source=source, width_mm=width_mm, samples=samples, padding=padding, result=result)
+    return propagate(scene, detector, source=source, width_mm=width_mm, samples=samples, padding=padding, result=result,
+                     solver=solver, output_width_mm=output_width_mm)
 
 
 def trace_report(scene: Scene, *, ghosts: int | None = None, allow_large: bool = False,

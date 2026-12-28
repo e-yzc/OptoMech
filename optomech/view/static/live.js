@@ -115,7 +115,8 @@ export function liveMeasurements({getJSON, stepQ, entries, moving, panels, waiti
       for (const kind of Object.keys(queries)) {
         const result = results[kind] || {error};
         if (frame.quick && (result.deferred || result.error)) return;
-        const canRefine = kind === 'profile' && !frame.quick && (result.provisional || result.error && frame.refining);
+        const canRefine = kind === 'profile' && !frame.quick && (result.provisional ||
+          result.error && (frame.refining || queries.profile.field_quality === 'fast'));
         panels[kind].receive(result, drafts.length > 0, false, canRefine ? () => refine(frame) : null);
       }
       if (frame.progressive && (results.profile?.provisional || results.profile?.error || error))
@@ -129,7 +130,7 @@ export function liveMeasurements({getJSON, stepQ, entries, moving, panels, waiti
       if (params) queries[kind] = params;
     }
     const quick = unsettled(), quality = queries.profile?.field_quality;
-    if (!Object.keys(queries).length || quick && (!quality || quality === 'full')) {
+    if (!Object.keys(queries).length || quick && (!quality || quality === 'full' || queries.profile.model === 'physical')) {
       clearTimeout(automatic);
       current = null;
       for (const kind of Object.keys(queries)) panels[kind].pending();

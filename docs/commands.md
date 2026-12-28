@@ -876,6 +876,19 @@ For mixed orientations it stacks the grids along the first axis. `out.irradiance
 sums their intensities. To reuse a trace, pass `result=trace(scene, record_paths=True)`
 from the same unchanged scene with full segments and hardware blocking.
 
+For a fibre relay, let the solver choose the pupil and detector widths.
+
+```bash
+uv run optomech physical examples/fiber_to_fiber.yaml fiber_out --source fiber_in --samples 512
+```
+
+Use `--solver auto` (default), `angular_spectrum`, `scaled` or `surface`. Set
+`--width-mm` for the common grid or pupil and `--output-width-mm` for a separate
+detector window with `scaled` or `surface`. Python, MCP and YAML use `solver`,
+`width_mm` and `output_width_mm`. The returned `width_mm` describes the image.
+In the viewer choose **Physical optics** in the monitor panel. Fast uses up to
+128 samples per side. Progressive refines to the same grid as Full.
+
 To see the two returns at the Michelson output, run
 
 ```bash

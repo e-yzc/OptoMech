@@ -117,7 +117,8 @@ def _cmd_physical(args) -> dict:
     from .view.irradiance import physical_image
 
     return physical_image(_load_scene(args.scene, None, args.allow_large), args.detector, source=args.source,
-                          width_mm=args.width_mm, samples=args.samples, padding=args.padding, png_path=args.png)
+                          width_mm=args.width_mm, samples=args.samples, padding=args.padding, png_path=args.png,
+                          solver=args.solver, output_width_mm=args.output_width_mm)
 
 
 def _cmd_diffraction(args) -> dict:
@@ -426,7 +427,9 @@ def main(argv: list[str] | None = None) -> int:
     physical.add_argument("scene")
     physical.add_argument("detector", help="name of the detector or monitor at the end of the path")
     physical.add_argument("--source", required=True, help="name of the Gaussian or collimated source")
-    physical.add_argument("--width-mm", required=True, type=float, help="side of the square field window in mm")
+    physical.add_argument("--solver", choices=["auto", "angular_spectrum", "scaled", "surface"], default="auto")
+    physical.add_argument("--width-mm", type=float, help="side of the input or pupil window in mm")
+    physical.add_argument("--output-width-mm", type=float, help="independent detector window for scaled or surface")
     physical.add_argument("--samples", type=int, default=512, help="samples per side before padding (512)")
     physical.add_argument("--padding", type=int, default=2, help="FFT grid side as a multiple of samples (2)")
     physical.add_argument("--png", help="also draw the detector irradiance in a new PNG")

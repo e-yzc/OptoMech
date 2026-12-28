@@ -177,7 +177,8 @@ def _screens(scene: Scene, start: np.ndarray, axis: np.ndarray, length: float, r
     return sorted(screens, key=lambda item: item[0])
 
 
-def physical_paths(scene: Scene, result: TraceResult, source: str, detector: str, *, width_mm: float) -> list[list[PathStep]]:
+def physical_paths(scene: Scene, result: TraceResult, source: str, detector: str, *, width_mm: float,
+                   bores: dict[str, float] | None = None) -> list[list[PathStep]]:
     """Recover forward routes through centred optics, one step per surface vertex plane."""
     target, _ = scene.detector_direction(detector, "forward")
     src = next((s for s in scene.sources if s.name == source), None)
@@ -199,9 +200,15 @@ def physical_paths(scene: Scene, result: TraceResult, source: str, detector: str
         unfinished = np.isin(result.seg_status, (K.CONTINUES, K.MONITORED, K.SPLIT, K.GHOST, K.DIFFRACTED))
         if np.any(selected & unfinished & (result.seg_bounce == result.seg_bounce.max())):
             raise SceneError("A split path is incomplete. Retrace with a larger max_bounces")
-    blocked = result.seg_end[selected & (result.seg_surface == -2)]
     routes = _routes(scene, result, src, target, selected)
     surfaces = scene.traced_surfaces
+    stopped = selected & (result.seg_surface == -2)
+    if bores and len(routes) == 1:
+        owners = {surfaces[k].element for k, _ in routes[0]}
+        for i, blocker in enumerate(result.blockers):
+            if blocker["role"] == "mount" and blocker["element"] in bores and blocker["element"] in owners:
+                stopped &= result.seg_blocker != i
+    blocked = result.seg_end[stopped]
     elements = {el.name: el for el in scene.elements}
     return [_steps(scene, src, [(elements[surfaces[k].element], surfaces[k], reflected) for k, reflected in route],
                    blocked, width_mm) for route in routes]

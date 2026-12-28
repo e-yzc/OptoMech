@@ -22,7 +22,7 @@ crossings determine spot size, focus and wavefront fits. A source that contribut
 crossings remains visible under `by_source` as `dark` and does not suppress the other source's wavefront.
 
 At a focus, every geometric ray can pass through a pinhole smaller than the diffraction spot.
-Request [angular spectrum propagation](diffraction.md) to check the transmitted power.
+Request [physical optics](diffraction.md) to check the transmitted power.
 Find the pinhole by name in `physical.path` or, for several branches, in `physical.paths`.
 Compare `incident_power` with `power` just after the stop on each route.
 The final `physical.power` includes interference and the detector aperture.

@@ -102,28 +102,34 @@ def drawing_bytes(drawing: dict) -> tuple[bytes, str]:
 
 def _measurement(traced, kind: str, params: dict, moving: bool = False) -> dict:
     from ..analysis.field_quality import FIELD_QUALITIES
-    from .profiles import profile
+    from .profiles import physical_profile, profile
     from .throughput import relative_to, throughput
 
     source = params.get("source") or None
-    direction = params.get("direction") or "both"
     name = params.get("detector") or ""
     model = params.get("model") or ("rays" if kind == "throughput" else "field")
+    direction = params.get("direction") or ("forward" if model == "physical" else "both")
     quality = "full"
-    if kind == "profile" and model == "field":
+    if kind == "profile" and model in ("field", "physical"):
         quality = params.get("field_quality", "quick" if moving else "full")
         if quality not in (*FIELD_QUALITIES, "quick"):
             raise SceneError("Choose quick, fast, progressive or full for field_quality.")
         if quality == "progressive":  # The viewer makes separate requests for each stage.
             quality = "full"
+        if moving and model == "physical":
+            return {"deferred": True}
         if (moving and params.get("field_quality") == "quick"
                 and traced.scene.with_direction(name, direction) is not traced.scene):
             # Selecting one crossing on a two-way monitor needs a separate trace.
             return {"deferred": True}
     # Keep one preview apart from the full profile. Publish (key, result)
     # together because requests may race.
-    key = (source, direction, model, name, moving if kind == "profile" else False, quality)
+    key: tuple = (source, direction, model, name, moving if kind == "profile" else False, quality)
     slot = "profile_preview" if quality != "full" else kind
+    if kind == "profile" and model == "physical":
+        # Preserve both grids when comparing with the ray or beamlet profile.
+        slot = "physical_" + slot
+        key = (*key, tuple((traced.scene.physical_field or {}).items()))
     cached = traced.measurements.get(slot)
     if kind == "throughput":
         reference = params.get("reference") or None
@@ -134,11 +140,15 @@ def _measurement(traced, kind: str, params: dict, moving: bool = False) -> dict:
         return reading
     if cached and cached[0] == key:
         return cached[1]
-    samples = {"quick": 65, "fast": 91, "full": 181}[quality]
-    out = profile(traced.scene, traced.res, name, source, direction, model, samples=samples)
+    if model == "physical":
+        out = physical_profile(traced.scene, name, source, direction, preview=quality != "full")
+    else:
+        samples = {"quick": 65, "fast": 91, "full": 181}[quality]
+        out = profile(traced.scene, traced.res, name, source, direction, model, samples=samples)
+        if quality != "full":
+            out.update(samples=samples, ray_limit=getattr(traced, "field_ray_limit", None))
     if quality != "full":
-        out.update(field_quality=quality, provisional=True, samples=samples,
-                   ray_limit=getattr(traced, "field_ray_limit", None))
+        out.update(field_quality=quality, provisional=True)
     out["position"] = next(list(e.position) for e in traced.scene.elements if e.name == name)
     out["launched_power"] = sum(s.power for s in traced.scene.sources if not source or s.name == source)
     traced.measurements[slot] = (key, out)

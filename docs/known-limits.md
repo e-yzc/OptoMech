@@ -56,11 +56,12 @@ for specific defects and workarounds and [the report guide](../optomech/scene/gu
 
 ## The field, beams and fibres
 
-- **Scalar angular spectrum propagation** requires a surviving ray along each route from
-  one monochromatic source. Curved faces use phase screens at the vertices and normal-incidence
-  power coefficients. Steep or strongly curved beams can exceed that approximation.
-  One fixed grid must resolve both the smallest waist and the widest beam. A micrometre
-  fibre and a millimetre pupil can require more samples than the grid allows.
+- **Scalar physical optics** requires a surviving ray on each route from one monochromatic source.
+  Angular spectrum propagation uses one grid and vertex phase screens on curved faces.
+  Large deflections can make those screens inaccurate. Scaled propagation changes the final
+  window using a paraxial Fresnel integral. Surface propagation follows the actual sag for
+  a centred objective near focus or a two-lens fibre relay. It requires a single-valued
+  pupil map and represents a coaxial mount bore as a circular stop at the optic.
   Check the [path and sampling limits](../optomech/scene/guide/diffraction.md) before
   using a spot size or coupling. The optimizer uses its own coupling objective.
 

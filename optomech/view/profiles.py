@@ -34,6 +34,48 @@ def field_power_report(hits: dict, *, visibility: bool = False, groups: list[wav
     return {"power": power, "ray_power": ray_power, "direction": direction, "wave": info}
 
 
+def physical_profile(scene: Scene, detector: str, source: str | None, direction: str, *, preview: bool) -> dict:
+    """Use the selected plane's physical grid, keeping solver metrics at native resolution."""
+    from ..analysis.physical import physical_optics
+
+    if not source:
+        raise SceneError("Choose one Gaussian or collimated source for physical optics.")
+    if direction != "forward":
+        raise SceneError("Physical optics requires forward crossings.")
+    selected = scene.with_direction(detector, direction, configure=True)
+    spec = scene.physical_field or {}
+    if spec.get("source") != source or spec.get("detector") != detector:
+        spec = {}
+    samples = spec.get("samples", 512)
+    # The drawing trace may be capped or missing path links. Let the solver
+    # record complete histories for the selected monitor crossing.
+    result = physical_optics(selected, detector, source=source, width_mm=spec.get("width_mm"),
+                             output_width_mm=spec.get("output_width_mm"), solver=spec.get("solver", "auto"),
+                             samples=min(128, samples) if preview else samples, padding=spec.get("padding", 2))
+    report = result.report
+    power = report["power"]
+    out = dict(model="physical", direction=direction, solver=report["model"], samples=report["samples"],
+               power=power, peak_per_mm2=report["peak_irradiance"], diagnostics=report["diagnostics"],
+               wave=dict(paths=len(report["paths"]) if "paths" in report else 1, beam_diameter_mm=report.get("d4sigma_mm"),
+                         coupling=report.get("coupling"), coupled_power=report.get("coupled_power")))
+    if power <= 1e-12 * report.get("incoherent_power", 0):
+        return {**out, "dark": True, "message": "Too little light to normalize a physical profile reliably."}
+    image = result.irradiance
+    n = len(image)
+    width = report["width_mm"]
+    center = 0.
+    # Bound the JSON payload and cached display even on a 2048² solver grid.
+    block = (n + 511) // 512
+    if block > 1:
+        side = (n + block - 1) // block
+        extra = side * block - n
+        image = np.pad(image, (extra // 2, extra - extra // 2)).reshape(side, block, side, block).mean((1, 3))
+        center = extra % 2 * width / (2 * n)
+        width *= side * block / n
+    return {**out, "size_mm": [width, width], "center_mm": [center, center],
+            "image": (image / image.max()).round(7).tolist()}
+
+
 def profile(scene: Scene, result: TraceResult, detector: str, source: str | None,
             direction: str, model: str, *, samples: int = 181) -> dict:
     """Return a peak-normalized grid with local coordinates and independent power measurements."""

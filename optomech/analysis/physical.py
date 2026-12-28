@@ -14,7 +14,7 @@ import numpy as np
 from ..engine.packing import split_phase
 from ..engine.trace import TraceResult, trace
 from ..scene import Scene, SceneError
-from ..scene.model import Aperture, Source, Spectrum, Surface
+from ..scene.model import Aperture, Element, Source, Spectrum, Surface
 from ..wave.angular import AngularGrid
 from ..wave.interfaces import surface_transfer
 from ..wave.launch import gaussian_beam
@@ -160,7 +160,7 @@ def _coordinates(step: PathStep, basis: np.ndarray, grid: AngularGrid) -> tuple[
 
 
 def _follow(steps: list[PathStep], initial: np.ndarray, grid: AngularGrid,
-            src: Source) -> tuple[np.ndarray, np.ndarray, list[dict]]:
+            src: Source, output: AngularGrid | None = None) -> tuple[np.ndarray, np.ndarray, list[dict]]:
     # propagate() returns a fresh grid even for zero distance. The shared launch is immutable.
     field = initial
     basis = np.array(src.frame[:2], dtype=float)
@@ -168,7 +168,14 @@ def _follow(steps: list[PathStep], initial: np.ndarray, grid: AngularGrid,
     path: list[dict] = []
     for step in steps:
         s = step.surface
-        field = grid.propagate(field, step.distance_mm, index=index)
+        if output is not None and step is steps[-1]:
+            from ..wave.scaled import scaled_fresnel
+
+            output.diagnostics.extend(grid.diagnostics)
+            field = scaled_fresnel(field, grid, output, step.distance_mm, index=index)
+            grid = output
+        else:
+            field = grid.propagate(field, step.distance_mm, index=index)
         incident = grid.power(field)
         normal = np.asarray(s.frame[2])
         cosine = float(step.axis @ normal)
@@ -218,26 +225,124 @@ def _register(field: np.ndarray, basis: np.ndarray, reference: np.ndarray) -> tu
     return 2 * int(swap) + int(flip_x != flip_y), field.T if swap else field
 
 
-def physical_optics(scene: Scene, detector: str, *, source: str, width_mm: float, samples: int = 512,
-                    padding: int = 2, result: TraceResult | None = None) -> PhysicalResult:
+def _relay_candidate(scene: Scene, src: Source, target: Element) -> bool:
+    """Keep automatic selection independent of the preview sample count."""
+    if src.type != "gaussian" or target.mode_field is None:
+        return False
+    lenses = [el for el in scene.elements if el.type == "lens"]
+    if len(lenses) not in (1, 2) or any(el.type not in ("lens", "monitor", "detector") for el in scene.elements):
+        return False
+    axis = np.asarray(src.frame[2])
+    stop = np.dot(np.asarray(target.position) - src.position, axis)
+    _, _, rayleigh, radius, _ = gaussian_beam(src)
+    for el in lenses:
+        delta = np.asarray(el.position) - src.position
+        if (np.linalg.norm(np.cross(delta, axis)) > 1e-8 or abs(np.dot(el.axis, axis)) < 1 - 1e-12
+                or not any(s.curvature for s in el.surfaces)
+                or not 0 < delta @ axis < stop):
+            return False
+    # Fewer than eight samples per mode on a default 512-point pupil.
+    if len(lenses) == 1:
+        mfd = target.mode_field.diameter_mm(src.wavelength_nm)[0]
+        return bool(2 * radius > 64 * mfd and 4 * radius < lenses[0].diameter)
+    nearest = min(np.dot(np.asarray(s.origin) - src.position, axis) for el in lenses for s in el.surfaces)
+    return bool(not src.waist_position and nearest >= 10 * rayleigh
+                and max(el.diameter for el in lenses) > 64 * src.waist_diameter)
+
+
+def _gaussian_windows(src: Source, routes: list[list[PathStep]]) -> tuple[float, float] | None:
+    """Estimate four beam diameters at the widest upstream plane and at the port."""
+    if src.type != "gaussian" or len(routes) != 1:
+        return None
+    lam, _, zr, radius, _ = gaussian_beam(src)
+    q = complex(-src.waist_position, zr)
+    widths = [8 * radius]
+    for step in routes[0]:
+        face = step.surface
+        if face.curvature or face.kind not in ("ideal", "mirror", "filter", "absorber", "detector", "monitor"):
+            return None
+        q += step.distance_mm
+        widths.append(8 * math.sqrt(-lam / (math.pi * (1 / q).imag)))
+        if face.kind == "ideal":
+            q = 1 / (1 / q - 1 / face.focal_length)
+    return max(widths[:-1]), widths[-1]
+
+
+def physical_optics(scene: Scene, detector: str, *, source: str, width_mm: float | None = None, samples: int = 512,
+                    padding: int = 2, result: TraceResult | None = None, solver: str = "auto",
+                    output_width_mm: float | None = None) -> PhysicalResult:
     """Sample the analytic source and combine the transmitted and reflected fields at the selected port."""
     src = next((s for s in scene.sources if s.name == source), None)
     if src is None:
         raise SceneError(f"Unknown physical source '{source}'")
+    if solver not in ("auto", "angular_spectrum", "scaled", "surface"):
+        raise SceneError("Choose auto, angular_spectrum, scaled or surface for solver")
+    target, _ = scene.detector_direction(detector, "forward")
+    automatic = solver == "auto" and width_mm is None and output_width_mm is None
+    if solver == "auto":
+        solver = "scaled" if output_width_mm is not None else "angular_spectrum"
+        if (width_mm is None or output_width_mm is not None) and _relay_candidate(scene, src, target):
+            solver = "surface"
+    if solver == "angular_spectrum" and output_width_mm is not None:
+        raise SceneError("Use scaled or surface for an independent output_width_mm")
+    infer_width = width_mm is None
+    if width_mm is None:
+        if solver == "surface":
+            width_mm = 1.1 * max((e.diameter for e in scene.elements if e.type in ("lens", "mirror")), default=0.)
+        elif src.type == "gaussian":
+            width_mm = 8 * gaussian_beam(src)[3]
+        else:
+            width_mm = 2 * src.diameter
     grid = AngularGrid(width_mm, samples, src.wavelength_nm, padding)
+    if output_width_mm is not None:
+        AngularGrid(output_width_mm, samples, src.wavelength_nm, padding)
     if result is None:
         result = trace(scene, wave=False, record_paths=True)
+    if solver == "surface":
+        from ..wave.relay import mount_bores, surface_relay
+
+        bores = mount_bores(scene)
+        routes = physical_paths(scene, result, source, detector, width_mm=width_mm, bores=bores)
+        if len(routes) != 1:
+            raise SceneError("Surface propagation requires a single centred relay")
+        steps = routes[0]
+        basis = np.asarray(src.frame[:2])
+        initial = None if len({s.element.name for s in steps[:-1]}) == 2 else _launch(src, grid)
+        out, focus, metadata = surface_relay(steps, src, grid, bores, output_width_mm, initial)
+        end = steps[-1]
+        x, y = _coordinates(end, basis, out)
+        _apply(focus, out, end.surface, end.element.aperture, x, y, 1., False)
+        received = out.power(focus)
+        metadata["path"].append(dict(element=detector, kind=end.surface.kind, distance_mm=end.distance_mm,
+                                     incident_power=metadata.pop("focus_power"), power=received))
+        return _finish(src, end, out, (focus,), basis, metadata.pop("sampled_power"), received,
+                       received, metadata, solver)
     routes = physical_paths(scene, result, source, detector, width_mm=width_mm)
+    widths = _gaussian_windows(src, routes) if infer_width or solver == "scaled" else None
+    if widths and automatic and max(widths) > 4 * min(widths) and src.waist_diameter > 50 * src.wavelength_nm * 1e-6:
+        solver = "scaled"
+    if widths and infer_width:
+        width_mm = widths[0] if solver == "scaled" else max(widths)
+        if width_mm > grid.width_mm:
+            routes = physical_paths(scene, result, source, detector, width_mm=width_mm)
+            grid = AngularGrid(width_mm, samples, src.wavelength_nm, padding)
     initial = _launch(src, grid)
+    output = None
+    if solver == "scaled":
+        if output_width_mm is None:
+            if not widths:
+                raise SceneError("Give output_width_mm for this scaled propagation")
+            output_width_mm = widths[1]
+        output = AngularGrid(output_width_mm, samples, src.wavelength_nm, padding)
     launch = grid.power(initial)
-    field, basis, path = _follow(routes[0], initial, grid, src)
+    field, basis, path = _follow(routes[0], initial, grid, src, output)
     end = routes[0][-1]
     paths = [path]
     channels = {0: field}
     for route in routes[1:]:
         if np.linalg.norm(route[-1].offset_mm - end.offset_mm) > 1e-9:
             raise SceneError("Coherent path grids must share a common centre at the detector")
-        contribution, frame, branch = _follow(route, initial, grid, src)
+        contribution, frame, branch = _follow(route, initial, grid, src, output)
         channel, aligned = _register(contribution, frame, basis)
         if channel in channels:
             channels[channel] += aligned
@@ -246,17 +351,37 @@ def physical_optics(scene: Scene, detector: str, *, source: str, width_mm: float
         paths.append(branch)
     reference = math.fsum(p[-1]["power"] for p in paths)
     components = tuple(channels.values())
+    if output is not None:
+        grid = output
     power = math.fsum(grid.power(c) for c in components)
     if len(paths) > 1 and power > launch * (1 + 1e-6):
         raise SceneError("Coherent port power exceeds the sampled launch. Check path geometry and sampling.")
-    details = (dict(path=path) if len(paths) == 1 else
-               dict(paths=paths, incoherent_power=reference, interference_power=power - reference,
-                    field_components=len(components)))
+    details: dict = dict(path=path)
+    if len(paths) > 1:
+        details = dict(paths=paths, incoherent_power=reference, interference_power=power - reference,
+                       field_components=len(components))
+    if output is not None:
+        details["input_width_mm"] = width_mm
+    return _finish(src, end, grid, components, basis, launch, power, reference, details, solver)
+
+
+def _finish(src: Source, end: PathStep, grid: AngularGrid, components: tuple[np.ndarray, ...], basis: np.ndarray,
+            launch: float, power: float, reference: float, details: dict, solver: str) -> PhysicalResult:
     if np.linalg.norm(end.offset_mm) > 1e-9:
         details["detector_center_mm"] = (-basis @ end.offset_mm).tolist()
     if end.element.mode_field is not None:
         x, y = _coordinates(end, basis, grid)
         details.update(fiber_overlap(components, grid, end.element, x, y, reference_power=reference))
+    if "reciprocal_power" in details and "coupled_power" in details:
+        difference = abs(details["reciprocal_power"] - details["coupled_power"])
+        details["overlap_disagreement"] = difference
+        if difference > max(1e-4 * power, .005 * details["coupled_power"]):
+            grid.diagnostics.append("Pupil and focal overlaps disagree. Refine both grids.")
+            details["coupling_error"] = grid.diagnostics[-1]
+            details.pop("coupling", None)
+            details.pop("coupled_power")
+    if "coupling_error" in details:
+        details.pop("reciprocal_power", None)
     intensity = _irradiance(components)
     total = float(intensity.sum())
     metrics = {}
@@ -267,8 +392,8 @@ def physical_optics(scene: Scene, detector: str, *, source: str, width_mm: float
         metrics = dict(centroid_mm=centroid.tolist(), d4sigma_mm=widths.tolist())
         if min(widths) < 6 * grid.pitch_mm:
             grid.diagnostics.append("Spot spans fewer than six pixels. Increase samples and check convergence.")
-    report = dict(model="angular_spectrum", source=source, detector=detector, wavelength_nm=src.wavelength_nm,
-                  width_mm=width_mm, samples=samples, pitch_mm=grid.pitch_mm, padding=padding,
+    report = dict(model=solver, solver=solver, source=src.name, detector=end.element.name, wavelength_nm=src.wavelength_nm,
+                  width_mm=grid.width_mm, samples=grid.samples, pitch_mm=grid.pitch_mm, padding=grid.padding,
                   x_axis_world=basis[0].tolist(), y_axis_world=basis[1].tolist(),
                   input_power=src.power, sampled_power=launch, power=power,
                   peak_irradiance=float(intensity.max()), **metrics, **details,

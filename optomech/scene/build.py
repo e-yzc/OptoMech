@@ -493,19 +493,26 @@ def _coupling_model(spec) -> str:
 
 def _physical_field(scene: Scene, spec: dict) -> dict:
     if not isinstance(spec, dict) or spec.get("model") != "physical":
-        raise SceneError("field needs model: physical, source, detector and width_mm")
-    required = {"model", "source", "detector", "width_mm"}
-    _check_keys(spec, required | {"propagation", "samples", "padding"}, required, "field")
-    if spec.get("propagation", "angular_spectrum") != "angular_spectrum":
-        raise SceneError("field propagation must be angular_spectrum")
+        raise SceneError("field needs model: physical, source and detector")
+    required = {"model", "source", "detector"}
+    options = {"solver", "propagation", "samples", "padding", "width_mm", "output_width_mm"}
+    _check_keys(spec, required | options, required, "field")
+    if "propagation" in spec and "solver" in spec:
+        raise SceneError("Choose either solver or propagation in field")
+    solver = spec.get("solver", spec.get("propagation", "auto"))
+    if solver not in ("auto", "angular_spectrum", "scaled", "surface"):
+        raise SceneError("field propagation must be angular_spectrum, auto, scaled or surface")
     src = next((s for s in scene.sources if s.name == spec["source"]), None)
     if src is None:
         raise SceneError(f"field: unknown source {spec['source']!r}")
     scene.detector_direction(spec["detector"], "forward")
     from ..wave.angular import AngularGrid
 
-    grid = AngularGrid(spec["width_mm"], spec.get("samples", 512), src.wavelength_nm, spec.get("padding", 2))
-    return dict(source=src.name, detector=spec["detector"], width_mm=grid.width_mm,
+    grid = AngularGrid(spec.get("width_mm", 1.), spec.get("samples", 512), src.wavelength_nm, spec.get("padding", 2))
+    if "output_width_mm" in spec:
+        AngularGrid(spec["output_width_mm"], grid.samples, src.wavelength_nm, grid.padding)
+    return dict(source=src.name, detector=spec["detector"], width_mm=spec.get("width_mm"),
+                solver=solver, output_width_mm=spec.get("output_width_mm"),
                 samples=grid.samples, padding=grid.padding)
 
 

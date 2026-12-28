@@ -20,6 +20,7 @@ The [examples](https://github.com/e-yzc/OptoMech/tree/main/examples) include sin
 The base package includes [physical optics](https://github.com/e-yzc/OptoMech/blob/main/docs/commands.md#physical)
 for monochromatic sources. It propagates scalar fields through stops and centred lenses,
 combines beams at a detector and calculates overlap with a Gaussian fibre mode.
+For a centred fibre relay it follows the lens surfaces and samples the pupil and focus separately.
 
 For an MCP client, launch `optomech mcp` over stdio. The [command reference](https://github.com/e-yzc/OptoMech/blob/main/docs/commands.md) pairs each command with its MCP tool.
 

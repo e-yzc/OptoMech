@@ -229,6 +229,14 @@ In this example a Gaussian filter transmits 60.31% of the incident power. The be
 is 1.585 mm across. Read `path` for the power at each optic and `d4sigma_mm` for the two beam diameters.
 Repeat with `--samples 1024` to check the grid resolution.
 
+For a fibre relay, the solver can sample the lens pupils and the receiving mode on separate grids.
+In the viewer, select **Physical optics** in the monitor panel and check the full profile before
+judging alignment. To run the [mounted asphere example](docs/validation.md#fibre-relay) from the shell, use
+
+```sh
+uv run optomech physical examples/fiber_to_fiber.yaml fiber_out --source fiber_in
+```
+
 ### Check your results
 
 Read the diagnostics in the trace report. Repeat the trace with more rays (for example,

@@ -350,14 +350,16 @@ def fiber_scan(detector: str, source: str, scene_yaml: str | None = None, scene_
 
 
 @_tool
-def physical_optics(detector: str, source: str, width_mm: float,
+def physical_optics(detector: str, source: str, width_mm: float | None = None,
                     scene_yaml: str | None = None, scene_path: str | None = None,
                     samples: int = 512, padding: int = 2, png_path: str | None = None,
-                    allow_large: bool = False) -> dict[str, Any]:
+                    allow_large: bool = False, solver: str = "auto",
+                    output_width_mm: float | None = None) -> dict[str, Any]:
     """Propagate a Gaussian or collimated source and combine the fields at a detector, fibre or monitor.
 
-    Supports centred refractive optics, flat splitters and Gaussian mode overlap. Curved faces use
-    vertex-plane phase screens. Set width_mm to the square window side, samples to
+    Choose auto, angular_spectrum (common grid), scaled (Fresnel final step) or surface
+    (centred objective or fibre relay). Set width_mm for the input or pupil and output_width_mm
+    for a separate detector window with scaled or surface. Set samples to
     the number of points per side and padding to the FFT side multiplier. Inspect diagnostics and
     repeat at finer sampling and larger windows to check convergence. png_path writes a new
     irradiance image in the transported source frame. allow_large overrides the ray memory guard.
@@ -365,7 +367,8 @@ def physical_optics(detector: str, source: str, width_mm: float,
     from .view.irradiance import physical_image
 
     return physical_image(_traceable(scene_yaml, scene_path, None, allow_large), detector, source=source,
-                          width_mm=width_mm, samples=samples, padding=padding, png_path=png_path)
+                          width_mm=width_mm, samples=samples, padding=padding, png_path=png_path,
+                          solver=solver, output_width_mm=output_width_mm)
 
 
 @_tool

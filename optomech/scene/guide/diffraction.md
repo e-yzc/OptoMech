@@ -16,7 +16,7 @@ The MCP tool is `physical_optics`. To include the same measurement in a full
 ```yaml
 field:
   model: physical
-  propagation: angular_spectrum
+  solver: angular_spectrum
   source: laser
   detector: camera
   width_mm: 8
@@ -24,21 +24,55 @@ field:
   padding: 2
 ```
 
-Read the `physical` block in the final report. Fast previews and interactive
-viewer measurements skip this calculation. The existing `wave` block and
-optimizer still use their usual models.
+Read `physical` in the full report. In the viewer choose **Physical optics**
+and select the source. Progressive shows a provisional image before the full
+calculation. The `wave` block and optimizer use their own models.
 
 The trace must find an illuminated ray on each route to the selected port.
 A surviving off-axis ray can establish a route when a stop blocks the chief.
 Use one monochromatic Gaussian source or a collimated disc. The disc launches
-a coherent uniform field. Each spatial frequency propagates with the scalar
-Helmholtz phase in the local medium. The phase is zero on axis at launch.
+a coherent uniform field.
+
+### Choosing the propagation method
+
+Leave both widths out for automatic selection. Check `solver` in the report.
+
+- `angular_spectrum` propagates each spatial frequency with the scalar Helmholtz
+  phase on a common grid. Giving only `width_mm` selects this method in auto.
+- `scaled` uses a Fresnel integral for the last span. Set `output_width_mm` to
+  sample a small focus or a wide beam. For a Gaussian and ideal lenses the
+  solver can estimate both windows from the Gaussian beam parameter. Auto
+  can select this method when the predicted widths differ by more than a
+  factor of four. Check the phase warning at high angles.
+- `surface` traces a meridian through the actual sag, uses local incidence
+  angles for refraction and maps power between annuli. It supports one centred
+  rotationally symmetric objective or axial focusing mirror, or two transmitting
+  lenses with a Gaussian waist at launch. For the pair, the first face must be
+  at least ten Rayleigh ranges from the waist. The pupil map must be single-valued.
+  The receiver must be near focus. A small lateral offset of the receiver is supported.
+
+For a narrow fibre mode and centred lenses, auto can select `surface`.
+To set both windows explicitly, run
+
+```bash
+uv run optomech physical examples/fiber_to_fiber.yaml fiber_out --source fiber_in --solver surface --width-mm 13.75 --output-width-mm 0.055
+```
+
+Here `pupil_width_mm` spans the lenses. The returned `width_mm` spans the focus.
+Each `surface_group` gives the power through one objective. A coaxial mount bore
+acts as a circular pupil stop. Check `mount_bore_radius_mm` and `focus_power_error`,
+the fractional power difference between the pupil and focal grids before the detector.
+For an unclipped Gaussian mode, `reciprocal_power` checks the guided power by
+projecting the receiving mode back into the pupil. `overlap_disagreement` gives
+the absolute difference in power. A failed sampling or overlap check can withhold coupling.
 
 ### Reading the optical path
 
 For one route, read `path`. For several routes, each entry in `paths` lists
 the surfaces on one route, including any shared sections. Each step gives
 `incident_power` and outgoing `power` for that route in isolation.
+
+For angular spectrum and scaled propagation, the following rules apply.
 
 - Centred lenses transmit through each face in traversal order. Read
   `index_in` and `index_out` for the indices at the source wavelength.
@@ -64,7 +98,7 @@ to zero to retain weak reflections. The output grids must share a centre and
 align up to flips and quarter turns. Read `x_axis_world` and `y_axis_world`
 for the final frame. For mixed orientations, `field_components` counts the
 independent contributions to the unpolarized intensity. Explicit polarization,
-finite linewidth, custom obstacles and hardware clipping are unsupported.
+finite linewidth, custom obstacles and hardware clipping beyond the modelled bores are unsupported.
 The trace can miss hardware that intercepts only the diffracted tails.
 
 At a port with several routes, `incoherent_power` sums their individual powers.
@@ -89,7 +123,7 @@ to window size.
    must reproduce the launched power to within 1%.
 2. Increase `samples` at fixed width to resolve narrow stops, spots and phase
    gradients. Then increase width and samples together to check the window.
-3. Increase `padding` to check for FFT wraparound. Padding extends each propagation
+3. Increase `padding` to check for FFT wraparound. Padding extends each angular spectrum step
    with zeros and the result is cropped back to the same width at every step.
    Defaults are 512 samples per side and padding 2. Use at least 8 samples and
    keep `samples × padding` at or below 2048. Check convergence even when

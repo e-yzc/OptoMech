@@ -28,7 +28,7 @@ def fiber_overlap(field: np.ndarray | tuple[np.ndarray, ...], grid: AngularGrid,
 
     if diameter < 4 * grid.pitch_mm:
         return unavailable(f"The {diameter:g} mm mode diameter spans fewer than four samples. "
-                           "Increase samples at fixed width_mm.")
+                           "Increase samples at fixed detector window size.")
     if grid.unresolved:
         return unavailable("The field is unresolved along the path. Check grid width, pitch and padding.")
     radius = diameter / 2
@@ -37,7 +37,7 @@ def fiber_overlap(field: np.ndarray | tuple[np.ndarray, ...], grid: AngularGrid,
     # Check the integral against the infinite plane before using the sampled norm.
     # A shifted or truncated mode must not be renormalized into a perfect match.
     if abs(norm / (math.pi * radius**2 / 2) - 1) > 2e-8:
-        return unavailable("The fibre mode reaches outside the grid. Increase width_mm and samples together.")
+        return unavailable("The fibre mode reaches outside the grid. Increase the detector window and samples together.")
     components = field if isinstance(field, tuple) else (field,)
     power = math.fsum(grid.power(c) for c in components)
     scale = grid.pitch_mm**2 / math.sqrt(norm)

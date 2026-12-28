@@ -61,6 +61,24 @@ The circular boundary cuts through the grid cells. At 256 and 1024 samples per s
 the results are 65.98% and 66.61%. The error can change sign as the edge moves relative
 to the pixel centres. Compare several resolutions and check the [sampling diagnostics](../optomech/scene/guide/diffraction.md).
 
+## Fibre relay
+
+The [relay test](../tests/physics/test_relay.py) uses two mounted AL1225-B aspheres at
+780 nm. The receiving mode is displaced by 1 and 2 µm across the beam and 30 µm along it.
+For equal Gaussian waists of radius `w = 2.5 µm`, the paraxial estimate is
+`exp(−(1² + 2²)/(w² s)) / s`, with `s = 1 + (30/(2 zR))²` and
+`zR = π w² / 0.78` in µm. This gives 40.892%. The surface calculation includes
+the lens prescriptions, finite pupils and the angular distribution of the waist.
+
+| Samples per side | Detector power / launch | Guided power / detector |
+| ---: | ---: | ---: |
+| 256 | 97.9938% | 40.8613% |
+| 512 | 98.0054% | 40.8631% |
+| 1024 | 98.0083% | 40.8636% |
+
+At 512 samples, the pupil and focal projections differ by 0.0022% of launch power.
+These checks measure numerical agreement. They do not establish the tolerances of a built relay.
+
 ## Remapped pupils
 
 Two coherent fields with identical Gaussian profiles and unit power each contribute
