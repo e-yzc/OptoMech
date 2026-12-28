@@ -275,14 +275,21 @@ def _corners(s: Shape):
 
 def _collide(a: Shape, b: Shape) -> bool:
     """Whether two upright boxes overlap. Used as the first pass of the collision check."""
-    if not (a.center[2] - a.size[2] / 2 < b.center[2] + b.size[2] / 2 - _TOL and b.center[2] - b.size[2] / 2 < a.center[2] + a.size[2] / 2 - _TOL):
+    # An optic's box can end exactly at the face. Even a sub-tolerance penetration
+    # across that face can exceed the CAD volume threshold. Keep it for the solid check.
+    tol = 0.0 if a.role == "optic" or b.role == "optic" else _TOL
+    if not (a.center[2] - a.size[2] / 2 < b.center[2] + b.size[2] / 2 - tol
+            and b.center[2] - b.size[2] / 2 < a.center[2] + a.size[2] / 2 - tol):
         return False
     ca, cb = _corners(a), _corners(b)
     for yaw in (a.yaw, a.yaw + math.pi / 2, b.yaw, b.yaw + math.pi / 2):
         ax = (math.cos(yaw), math.sin(yaw))
         pa = [p[0] * ax[0] + p[1] * ax[1] for p in ca]
         pb = [p[0] * ax[0] + p[1] * ax[1] for p in cb]
-        if max(pa) < min(pb) + _TOL or max(pb) < min(pa) + _TOL:
+        if tol == 0.0:
+            if max(pa) <= min(pb) or max(pb) <= min(pa):
+                return False
+        elif max(pa) < min(pb) + tol or max(pb) < min(pa) + tol:
             return False
     return True
 

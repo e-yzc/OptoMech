@@ -9,8 +9,9 @@ payload.py and pins notes to points, elements, and rays. Notes live in a sidecar
 Hardware is drawn from the vendor STEP bodies when they are cached (`optomech fetch`). The page
 asks for each part's triangles once, at /api/mesh, so a scene edit does not resend them.
 
-Endpoints (JSON unless said): GET /api/scene[?step=k&have=version], /api/ray?id=N[&step=k&version=v] (one ray's
-path), /api/ghosts?id=N[&step=k&version=v] (all of one ray's ghost segments; the scene payload sends at most
+Endpoints (JSON unless said): GET /api/scene[?step=k&have=version], /api/ray?id=N[&step=k&version=v&ghosts=1]
+(one ray's path with optional view-only ghosts), /api/ghosts?layer=1[&step=k&version=v] (sampled ghost overlay),
+/api/ghosts?id=N[&step=k&version=v] (all of one ray's saved ghost segments; the scene payload sends at most
 `max_ghosts`), /api/beam?detector=NAME[&step=k&version=v] (PNG: the traced field, as the `beam` command draws it),
 /api/notes[?step=k&version=v], /api/mesh?part=PN; POST /api/notes[?step=k&version=v] with
 {"op": "create" | "update" | "delete", "note": {...}}. Updates and deletes must echo the note's id and revision.
@@ -69,6 +70,7 @@ from .payload import (  # noqa: F401
     clean_drawing,
     detector_readouts,
     ghost_path,
+    ghost_payload,
     mount_geometry,
     names_in,
     ray_path,
@@ -349,9 +351,20 @@ def _handler(library: Workspace | None, single: _SceneDoc | _SessionDoc | None,
                     self._send(part_mesh(arg("part") or ""), "application/json")
                 elif route == "/api/ray":
                     t = doc.traced_at(step, version)
-                    self._json(ray_path(t.scene, t.res, int(arg("id"))))
+                    ray = int(arg("id"))
+                    layer = arg("ghosts") == "1"
+                    result = t.ghost_drawing if layer else t.res
+                    path = ray_path(t.scene, result, ray)
+                    if layer:
+                        path["ghosts"] = ghost_path(result, ray)["segments"]
+                    self._json(path)
                 elif route == "/api/ghosts":
-                    self._json(ghost_path(doc.traced_at(step, version).res, int(arg("id"))))
+                    t = doc.traced_at(step, version)
+                    if arg("layer") == "1":
+                        ids = np.fromiter(t.payload["rays"], dtype=np.int64)
+                        self._json(clean_drawing(ghost_payload(t.ghost_drawing, ids)))
+                    else:
+                        self._json(ghost_path(t.res, int(arg("id"))))
                 elif route in ("/api/throughput", "/api/profile"):
                     traced = doc.traced_at(step, version)
                     self._json(_clean(_measurement(traced, route.split("/")[-1], {k: arg(k) for k in q})))
@@ -419,7 +432,9 @@ def _handler(library: Workspace | None, single: _SceneDoc | _SessionDoc | None,
                         if quality not in budgets:
                             raise SceneError("Unknown ray preview quality.")
                         budget = budgets[quality]
-                        ghosts = request.get("ghosts") is not False
+                        ghosts = request.get("ghosts")
+                        if ghosts is not None and not isinstance(ghosts, bool):
+                            raise SceneError("ghosts must be true or false")
                         preview = doc.preview(edits, version, draw_rays=True, ray_budget=budget,
                                               include_ghosts=ghosts)
                         if "ray_id" in request:
@@ -433,7 +448,7 @@ def _handler(library: Workspace | None, single: _SceneDoc | _SessionDoc | None,
                         else:
                             drawing = ray_payload(preview.scene, preview.res, packed=self.headers.get("Accept") == RAY_FORMAT,
                                                   schematic=budget is None or request.get("schematic") is not False)
-                            drawing["ghosts_deferred"] = budget is None and not ghosts
+                            drawing["ghosts_deferred"] = budget is None and ghosts is False
                             drawing["readouts"] = detector_readouts(preview.scene, preview.res)
                             drawing["rays_launched"] = preview.res.rays_launched
                             if any(el.mount for el in preview.scene.elements):

@@ -30,6 +30,14 @@ Set `OPTOMECH_NUM_THREADS` to a positive integer to limit parallel work.
 The engine uses system dispatch queues on macOS, the Windows thread pool on Windows
 and OpenMP on Linux. It caps the worker count at the available hardware concurrency.
 
+## Catalog loading
+
+Wheels and standalone viewers include a snapshot built from the validated YAML records.
+In a checkout the first catalog lookup creates a local cache in `.cache/`. On the next
+launch, the loader checks the names and contents of the YAML files before using it.
+Changing a record or deleting the cache triggers a fresh load. A read-only checkout
+can always load the YAML directly.
+
 ## Kernel map
 
 | Operation | Implementation |

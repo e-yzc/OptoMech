@@ -73,8 +73,8 @@ Both examples use the same six rays. Run them from the repository root.
   estimates the beam size, waist, M² and fibre coupling.
 - A scene that names no polarization is traced as unpolarized light. Say so when a result depends on polarization,
   or turn it on.
-- Reflections at lens faces are traced as ghost rays and reported apart, per detector under `ghosts`. The optimizer
-  and every other number ignore them.
+- Fresnel losses always apply. Ghost tracing is off by default. Set `fresnel: {ghost_order: 2}` or pass
+  `--ghosts 2` to follow reflections and read each detector's `ghosts`. The optimizer ignores ghost rays.
 - Parts of vendor Generic are generated and cannot be bought. Use Thorlabs parts for a setup someone will build, and
   do not mix the two vendors in one.
 - The catalog is not guaranteed to be accurate. Tell the person to check critical numbers against the vendor's

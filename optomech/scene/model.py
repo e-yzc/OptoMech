@@ -322,7 +322,7 @@ class Scene:
     # Keep-outs and opaque fixtures: boxes {name, center, size, yaw_deg or axes} or built convex solids.
     obstacles: list[dict] = field(default_factory=list)
     # `fresnel: {ghost_order: N}`: the Fresnel reflections a ray may take and be traced as a ghost ray, where the
-    # commands trace the scene (trace, view, the MCP trace); None: not set (they trace 2).
+    # commands trace the scene (trace, view, the MCP trace). None leaves ghost tracing off.
     ghost_order: int | None = None
     # `children: {min_power: X}`: a split, a ghost reflection or a second diffraction order makes a new ray only where
     # it carries more than X times the power of the ray it comes from; None: not set (only rays of no power are not

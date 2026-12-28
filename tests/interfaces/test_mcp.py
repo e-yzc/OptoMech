@@ -50,7 +50,7 @@ def test_mcp_server_offers_the_engine_as_tools():
 
 def test_mcp_trace_matches_the_engine():
     scene = load_scene_file(EXAMPLE)
-    direct = summarize(scene, trace(scene, ghost_order=2))  # the scene sets none: the commands trace 2
+    direct = summarize(scene, trace(scene))
     expected = json.loads(json.dumps(direct))
     assert trace_report(scene) == direct
     for arguments in ({"scene_yaml": EXAMPLE.read_text()}, SCENE_PATH):
@@ -58,13 +58,12 @@ def test_mcp_trace_matches_the_engine():
         assert not got.is_error and got.structured_content == expected
     fewer = call("trace_scene", {**SCENE_PATH, "rays": 20}).structured_content
     assert fewer["rays_launched"] == 20
-    none = call("trace_scene", {**SCENE_PATH, "ghosts": 0}).structured_content
-    assert none == json.loads(json.dumps(summarize(scene, trace(scene))))
+    ghosted = summarize(scene, trace(scene, ghost_order=2))
+    assert call("trace_scene", {**SCENE_PATH, "ghosts": 2}).structured_content == json.loads(json.dumps(ghosted))
     scene.ghost_order = 1
     assert trace_report(scene) == summarize(scene, trace(scene, ghost_order=1))
-    assert trace_report(scene, ghosts=2) == direct
-    scene.ghost_order = 0
-    assert json.loads(json.dumps(trace_report(scene))) == none
+    assert trace_report(scene, ghosts=2) == ghosted
+    assert trace_report(scene, ghosts=0) == direct
 
 
 def test_mcp_errors_say_what_to_change():

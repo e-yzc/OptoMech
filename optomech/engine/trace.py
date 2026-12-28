@@ -291,7 +291,7 @@ AGREE_CHILDREN = True
 # detector (trace_many); off only to show the scalar field's s-light fringe that this replaces (tests).
 UNPOLARIZED_INTERFERENCE = True
 # Ghost rays: how many reflections a command traces where the scene does not say (its `fresnel: {ghost_order}`).
-GHOST_ORDER_DEFAULT = 2
+GHOST_ORDER_DEFAULT = 0
 # The most ghost ray-bounces a trace of one scene takes (trace's ghost_budget): two 3-order gratings among lenses
 # multiply each ghost by 9 a crossing (millions of segments, gigabytes, from a few hundred rays).
 GHOST_BUDGET = 1_000_000

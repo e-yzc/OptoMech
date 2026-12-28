@@ -105,7 +105,7 @@ elements:"""))
 
 def test_settled_drawing_matches_saved_ray_paths(tmp_path):
     path = tmp_path / "drawing.yaml"
-    path.write_text(SCENE.replace("rays: 100", "rays: 300, diffraction: true").replace(
+    path.write_text("fresnel: {ghost_order: 2}\n" + SCENE.replace("rays: 100", "rays: 300, diffraction: true").replace(
         "elements:", "elements:\n  - {name: L, part: LA1509-A, position: [20, 0, 0], yaw_deg: 0}"))
     doc = _SceneDoc(path, None, "cpu")
     version = doc.current()["version"]

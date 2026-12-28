@@ -64,3 +64,18 @@ def test_a_rectangular_plate_with_the_same_diagonal_is_still_a_plate():
     el = _scene(spec).elements[0]
     assert mechanics.cube_side(el) is None
     assert mechanics.optic_envelope(el).size[0] == pytest.approx(1.0)
+
+
+def test_cube_shortlist_skips_clearance_but_keeps_a_shallow_collision():
+    pytest.importorskip("build123d")
+    # Along +x the cube ends at 62.7 mm. A 20 µm overlap across 10 × 10 mm
+    # exceeds the CAD volume threshold despite being below the primitive depth tolerance.
+    for gap in (0.5, -0.02):
+        scene = scene_from_dict({"sources": [CHIEF_ONLY], "elements": [CUBE], "obstacles": [
+            {"name": "block", "center": [63.7 + gap, 0, 0], "size": [2, 10, 10]}]})
+        built = {}
+        hits = cad.scene_collisions(scene, use_vendor=False, solids=built)["collisions"]
+        if gap > 0:
+            assert not hits and not built
+        else:
+            assert [hit["overlap_mm3"] for hit in hits] == [2.0]

@@ -665,7 +665,7 @@
       <label><input type="checkbox" data-status="escaped" checked>Escaped<span class="n" id="n-escaped"></span></label>
       <label id="unfinishedRow" hidden><input type="checkbox" data-status="unfinished" checked>Unfinished<span class="n" id="n-unfinished"></span></label>
       <label><input type="checkbox" id="diffractedOn" checked>Diffracted<span class="n" id="n-diffracted"></span></label>
-      <label><input type="checkbox" id="ghostRays" checked>Ghost rays<span class="n" id="n-ghost"></span></label>
+      <label title="Show the scene’s ghost rays or trace up to two reflections for this view only. The saved scene and report stay unchanged."><input type="checkbox" id="ghostRays">Ghost rays<span class="n" id="n-ghost"></span></label>
       <div class="grp">Schematic</div>
       <label title="each source's chief ray, along every branch it takes"><input type="checkbox" id="chiefOn" checked>Chief rays</label>
       <label title="Beam margins on either side of the chief ray."><input type="checkbox" id="edgeOn" checked>Edge rays</label>
@@ -850,7 +850,7 @@ function dl(rows) {
 const fmt = (v, d = 3) => v === null || v === undefined ? '—' : Number(v).toFixed(d);
 const startTrace = traceProgress($);
 const traceTasks = {edit:'Tracing changes',preview:'Tracing draft',profile:'Computing profile',
-  throughput:'Measuring power',moments:'Computing beam moments',optimize:'Optimizing'};
+  throughput:'Measuring power',moments:'Computing beam moments',optimize:'Optimizing',ghosts:'Tracing ghost rays'};
 async function getJSON(url, opts) {
   const task = traceTasks[url.split('?')[0].split('/').pop()];
   const finish = task && startTrace(task);
@@ -1557,6 +1557,7 @@ function setView(v) {
   $('scalebar').hidden = view === 'schematic';
   updatePickTools();
   if (redraw && lastData) {
+    rayToggles(draftRays || lastData);
     draw(lastData); drawNotes();
     if (selected?.kind === 'ray') renderInspect();
   }
@@ -2096,6 +2097,7 @@ function previewPositions() {
   componentLabels.invalidate?.();
   mountUI.refresh();
   rayPreview.update(!!drag);
+  if (!drafts.size) void loadGhostLayer(lastData);
   refreshLive();
   for (const group of ['elements','sources']) for (const item of lastData[group]) {
     const next = previewPosition(group,item);
@@ -2696,35 +2698,33 @@ function chiefBlock(chief) {
   for (const c of chief) t.append(h('tr', {}, h('td', { text: c.bounce }), h('td', { text: c.hits || c.stopped_by || 'escapes' }), h('td', { class: 'n', text: num(c.length_mm) })));
   return t;
 }
+let rayRequest = 0;
 async function renderRay(box, sel) {
   box.append(h('h1', { text: `Ray ${sel.id}` }), h('div', { class: 'meta', text: 'loading its path…' }));
   // What is fetched here is of the scene version shown now: a reply that comes back after the scene or step changed is
   // dropped (the redraw for the new version asks again), and the ghost segments are kept per version. The version is
   // the one drawn (a scene error keeps the last good one drawn), which the server answers from or refuses.
   const v = shownVersion;
-  if (selected.ghostsFor !== v) {
-    const had = !!selected.ghosts;
-    selected.ghosts = null; selected.ghostsFor = v;
-    if (had) refreshHighlights();
-  }
+  sel.ghosts = null;
+  refreshHighlights();
   let p;
   const draft = draftRays;
+  const request = ++rayRequest;
+  const current = () => request === rayRequest && selected === sel && v === shownVersion && draft === draftRays;
+  const ghosts = $('ghostRays').checked && view !== 'schematic' &&
+    (draft ? !draft.ghosts_deferred : !!lastData.report.ghost_order || lastData.ghostLayer === 'ready');
   try {
     if (draft) {
       p = await getJSON('./api/preview?'+stepQ().slice(1), {method:'POST', headers:{'Content-Type':'application/json'},
-        body:JSON.stringify({entries:draftEntries(),ray_quality:'full',ray_id:sel.id,ghosts:!draft.ghosts_deferred})});
-      if (selected !== sel || draft !== draftRays) return;
-      sel.ghosts = p.ghosts || [];
-      refreshHighlights();
-    } else p = await getJSON(`./api/ray?id=${sel.id}${stepQ()}`);
+        body:JSON.stringify({entries:draftEntries(),ray_quality:'full',ray_id:sel.id,ghosts})});
+    } else p = await getJSON(`./api/ray?id=${sel.id}${stepQ()}${ghosts ? '&ghosts=1' : ''}`);
   } catch (e) {
-    if (v === shownVersion && selected === sel) box.replaceChildren(h('p', { class:'miss', text:e.message }));
+    if (current()) box.replaceChildren(h('p', { class:'miss', text:e.message }));
     return;
   }
-  if (selected !== sel || v !== shownVersion) return;
-  if (p.ghost_segments && !selected.ghosts) getJSON(`./api/ghosts?id=${sel.id}${stepQ()}`).then(g => {
-    if (selected && selected.kind === 'ray' && selected.id === sel.id && selected.ghostsFor === v && v === shownVersion) { selected.ghosts = g.segments; refreshHighlights(); }
-  }).catch(() => {});
+  if (!current()) return;
+  sel.ghosts = p.ghosts || [];
+  refreshHighlights();
   box.replaceChildren(h('h1', { text: `Ray ${p.ray}${p.chief ? ' (chief)' : ''}` }),
     h('div', { class: 'row' }, h('span', { class: 'pill', text: p.source }), h('span', { class: 'pill ' + (p.status === 'arriving' ? 'ok' : p.status === 'stopped' || p.status === 'clipped' ? 'bad' : ''), text: p.status === 'mixed' ? p.fates.join(' + ') : p.status }),
       p.diffracted ? h('span', { class: 'pill', text: 'diffracted' }) : null, p.ghost_segments ? h('span', { class: 'pill', text: `${p.ghost_segments} ghost segments` }) : null));
@@ -3312,6 +3312,29 @@ function recolour() {  // a source's colour changed: its swatches, marker and ra
   if (!lastData) return;
   rayToggles(draftRays || lastData); tree(lastData); draw(lastData);
 }
+let ghostPreference;
+async function loadGhostLayer(data) {
+  if (!$('ghostRays').checked || view === 'schematic' || data.report.ghost_order || data.ghostLayer) return;
+  data.ghostLayer = 'loading';
+  $('n-ghost').textContent = 'tracing…';
+  try {
+    const drawing = await getJSON('./api/ghosts?layer=1'+stepQ());
+    if (data !== lastData) return;
+    Object.assign(data,drawing,{ghostLayer:'ready'});
+    if (!drafts.size && !draftRays) {
+      drawRays(data);
+      rayToggles(data);
+      if (selected?.kind === 'ray') renderInspect();
+      refreshHighlights();
+    }
+  } catch (err) {
+    if (data !== lastData) return;
+    delete data.ghostLayer;
+    $('ghostRays').checked = ghostPreference = false;
+    rayToggles(draftRays || data);
+    setIssues('Ghost rays',[{text:err.message,error:true}]);
+  }
+}
 function rayToggles(data) {
   const box = $('srcToggles');
   const key = JSON.stringify(data.sources.map(s => [s.name, s.wavelength_nm, srcColor.get(s.name)]));
@@ -3348,6 +3371,11 @@ function rayToggles(data) {
   $('n-diffracted').textContent = launches.filter(r => r[2]).length;
   $('raySample').textContent = `${launches.length} of ${data.rays_launched ?? data.report?.rays_launched ?? launches.length} launches sampled. Counts overlap for splits and clips.`;
   const gd = data.ghosts_drawn;
+  if (!$('ghostRays').checked || view === 'schematic') {
+    $('n-ghost').textContent = view === 'schematic' ? '3D only' : 'off';
+    $('n-ghost').title = '';
+    return;
+  }
   if (data.ghosts_deferred) {
     $('n-ghost').textContent = 'deferred';
     $('n-ghost').title = 'Enable ghost rays in a physical view to trace reflections for this draft.';
@@ -3356,7 +3384,15 @@ function rayToggles(data) {
   $('n-ghost').textContent = !gd ? '0' : gd.left_out ? `${gd.segments} of ${gd.of} seg` : `${gd.segments} seg`;
   $('n-ghost').title = !gd ? '' : gd.left_out ? `The page was sent the ghost segments of ${gd.rays[0]} of the ${gd.rays[1]} drawn rays (at most ${gd.cap}); ${gd.left_out} left out. Select a ray to draw all of its own.` : '';
 }
-for (const id of ['vendorBodies', 'ghostRays', 'diffractedOn', 'gridOn', 'labelsOn', 'sourcesOn', 'chiefOn', 'edgeOn', 'realSizes']) $(id).addEventListener('change', () => { if (lastData) draw(lastData); });
+$('ghostRays').onchange = () => {
+  ghostPreference = $('ghostRays').checked;
+  setIssues('Ghost rays',[]);
+  if (!lastData) return;
+  rayToggles(draftRays || lastData);
+  draw(lastData);
+  if (selected?.kind === 'ray') renderInspect();
+};
+for (const id of ['vendorBodies', 'diffractedOn', 'gridOn', 'labelsOn', 'sourcesOn', 'chiefOn', 'edgeOn', 'realSizes']) $(id).addEventListener('change', () => { if (lastData) draw(lastData); });
 document.querySelectorAll('[data-status]').forEach(cb => cb.addEventListener('change', () => { if (lastData) draw(lastData); }));
 
 // ------------------------------------------------------------------ recorded sessions
@@ -3428,6 +3464,7 @@ $('epFollow').addEventListener('change', e => { epFollow = e.target.checked; if 
 let version = null, shownVersion = null, polling = false, pollSeq = 0;
 const dot = $('dot');
 function showBench(data) {
+  $('ghostRays').checked = ghostPreference ?? !!data.report.ghost_order;
   const noCAD = data.cad_available === false;
   $('preview').hidden = noCAD;
   $('vendorBodiesOption').hidden = noCAD;

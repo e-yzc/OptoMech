@@ -23,7 +23,7 @@ def move(x=51):
 @pytest.fixture
 def doc(tmp_path):
     path = tmp_path / "bench.yaml"
-    path.write_bytes((ROOT / "examples/beam_expander.yaml").read_bytes())
+    path.write_text("fresnel: {ghost_order: 2}\n" + (ROOT / "examples/beam_expander.yaml").read_text())
     return _SceneDoc(path, None, "cpu")
 
 

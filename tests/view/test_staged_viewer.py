@@ -32,7 +32,7 @@ def test_first_frame_cannot_publish_sampled_results(bench, monkeypatch):
     assert bench.traced is None and bench.version is None
     saved = bench.current()
     assert saved["version"] == first["version"]
-    assert saved["report"]["rays_launched"] == 300 and saved["ghost_segments"]
+    assert saved["report"]["rays_launched"] == 300 and not saved["ghost_segments"]
     assert bench.opening_drawing() is None
 
 
@@ -106,9 +106,9 @@ def test_preview_cache_distinguishes_visible_layers_and_never_supplies_stale_hit
     assert direct.res.ghost_order == 0 and not direct.res.ghost_segments
     assert bench.preview(MOVE, version) is direct
     assert bench.preview(MOVE, version, draw_rays=True, include_ghosts=False) is direct
-    ghosts = bench.preview(MOVE, version, draw_rays=True)
+    ghosts = bench.preview(MOVE, version, draw_rays=True, include_ghosts=True)
     assert ghosts.res.ghost_segments and ghosts.res.ghost_order > 0
-    assert bench.preview(MOVE, version, draw_rays=True) is ghosts
+    assert bench.preview(MOVE, version, draw_rays=True, include_ghosts=True) is ghosts
     np.testing.assert_allclose(direct.res.seg_end, ghosts.res.seg_end, rtol=1e-9, atol=1e-10)
     for detector, hits in direct.res.detector_hits.items():
         for key in ("x", "y", "power"):

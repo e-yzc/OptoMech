@@ -46,7 +46,7 @@ testpaths = ["tests"]
 cache_dir = ".cache/pytest"
 
 [build-system]
-requires = ["scikit-build-core==1.2.1", "nanobind==3.1.0"]
+requires = ["scikit-build-core==1.2.1", "nanobind==3.1.0", "pyyaml>=6.0.3"]
 build-backend = "scikit_build_core.build"
 
 [tool.scikit-build]

@@ -16,6 +16,7 @@ from pathlib import Path
 from typing import Any, cast
 
 from .. import mechanics
+from ..geometry import Frame
 from ..parts import catalog, vendor
 from ..scene import Element, Scene, SceneError, Surface, _build_element, sag, surface_sag
 from .primitives import _MIRROR_THICKNESS, _THIN
@@ -343,6 +344,30 @@ def _optic_reach(el: Element) -> float:
     return a + mechanics.optic_thickness(el, _THIN[el.type])
 
 
+def _optic_bounds(el: Element) -> mechanics.Shape:
+    """An upright box enclosing the complete solid, before importing the CAD kernel."""
+    first, last = el.surfaces[0], el.surfaces[-1]
+    if el.type == "detector" and first.aperture is not None:
+        # A rectangular chip rests on its edges. Its circumscribed circle would enter the cage jaws.
+        ap = first.aperture
+        w, h = ap.size if ap.shape in ("rectangle", "ellipse") else (ap.radius, ap.radius)
+        return mechanics.upright(mechanics.rear_box(el.name, Frame.from_surface(first), (2 * w, 2 * h),
+                                                    _THIN["detector"], side=1, role="optic"))
+
+    # A spherical cap reaches its axial extrema at the vertex and rim. The primitive
+    # envelope includes both, but a sampled rim cannot bound a spline between samples.
+    if (el.type not in ("prism", "lens", "mirror", "beamsplitter", "detector")
+            or (el.edge is not None and any(el.edge.edge_slope))
+            or (el.type == "lens" and el.edge is None)
+            or any(s.cylinder or s.curvature_y is not None or s.conic or s.asphere for s in (first, last))):
+        size = 2 * _optic_reach(el)
+        return mechanics.Shape(el.name, "optic", el.part, el.position, (size, size, size), 0.0)
+
+    bounds = mechanics.optic_envelope(el)
+    assert bounds is not None  # monitors have no solid
+    return bounds
+
+
 _FAR = 1000.0  # half the size of the box that keeps one side of a cut
 # The pieces of an adjustable mount (mechanics.xy, and the axial rail and carriage in mechanics.build): each has its own
 # centre, size and bore, so each is built as its box with that bore, never cut from the mount's whole body.
@@ -426,8 +451,7 @@ def _items(scene: Scene, table_holes: bool = True, use_vendor: bool = True, buil
     for el in scene.elements:
         if el.type == "monitor":  # a plane in the beam, not a thing on the table
             continue
-        reach = 2 * _optic_reach(el)
-        bounds = mechanics.Shape(el.name, "optic", el.part, el.position, (reach, reach, reach), 0.0)
+        bounds = _optic_bounds(el)
         items.append(_Item(el.name, "optic", el.part, el.type, "model", bounds, lambda el=el: optic_solid(el)))
     for s in mech["shapes"]:
         if s.part is None:  # generic placeholder, such as a laser box: the shape is the body (turned with its source

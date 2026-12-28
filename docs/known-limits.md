@@ -16,8 +16,8 @@ for specific defects and workarounds and [the report guide](../optomech/scene/gu
   the engine averages s and p power at each face. It automatically retraces a wave source with two
   polarization states if multiple optical paths from that source reach a detector or monitor. Other
   sources stay scalar. Set `polarization: unpolarized` to track polarization even on a single path.
-- **Ghosts are kept apart.** Reflections at lens faces are traced as ghost rays and reported only under each
-  detector's `ghosts`. Every other number, and the optimizer, ignores them.
+- **Ghosts are optional.** Fresnel losses apply even when the reflected rays are not followed.
+  Set `fresnel: {ghost_order: 2}` to report them under each detector's `ghosts`. The optimizer ignores them.
 - **No diagnostic does not mean no problem.** An element without a mount is listed in `mechanics.unmounted` and
   gives no diagnostic. Check that list before calling a bench buildable.
 - **The catalog is not guaranteed.** Records are read from vendor pages, drawings and lens files. Check a number a
@@ -111,8 +111,8 @@ for specific defects and workarounds and [the report guide](../optomech/scene/gu
   it is refused.
 - **Polarization elements** (polarizer, waveplate, Faraday rotator, polarizing cube) are ideal thin planes with no
   angle dependence. Gratings, phase plates and ideal lenses turn the field with the ray, with no s and p difference.
-- **Ghosts** are incoherent rays, traced two reflections deep by default. Edges, mirrors, beamsplitters, gratings
-  and detectors make none. A trace takes at most 1,000,000 ghost ray-bounces; past that the reported ghosts are
+- **Ghosts** are incoherent rays. Tracing them is off by default. Intentional beamsplitter paths are still traced.
+  A trace takes at most 1,000,000 ghost ray-bounces. Past that the reported ghosts are
   incomplete and a diagnostic says so.
 
 ## Hardware

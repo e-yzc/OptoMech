@@ -146,8 +146,8 @@ def test_fresnel_block_sets_the_ghost_order_commands_trace():
     from optomech.engine.trace import GHOST_ORDER_DEFAULT, ghost_orders
 
     base = {"sources": [CHIEF_ONLY], "elements": [window(1.5), det(100)]}
-    assert ghost_orders(scene_from_dict(base)) == GHOST_ORDER_DEFAULT == 2
-    assert ghost_orders(scene_from_dict({**base, "fresnel": {"ghost_order": 0}})) == 0
+    assert ghost_orders(scene_from_dict(base)) == GHOST_ORDER_DEFAULT == 0
+    assert ghost_orders(scene_from_dict({**base, "fresnel": {"ghost_order": 2}})) == 2
     for bad in ({"ghost_order": 9}, {"ghost_order": 1.5}, {"order": 2}, 2):
         with pytest.raises(SceneError, match="fresnel"):
             scene_from_dict({**base, "fresnel": bad})

@@ -65,7 +65,7 @@ cages:                            # optional, with a table
 obstacles:                        # optional keep-out boxes or convex solids
   - {name: wall, center: [150, 40, 60], size: [20, 80, 120], yaw_deg: 0}
 fresnel:                          # optional
-  ghost_order: 2                  # reflections a ghost ray may take and be traced (0 to 8; trace and view: 2)
+  ghost_order: 2                  # follow up to two Fresnel reflections (0 to 8, default 0)
 children:                         # optional
   min_power: 0.001                # a new ray (a split's reflection, a ghost, a second order) must carry more than
                                   # this share of its parent's power to be traced (default 0: drop only rays of no power)
@@ -452,10 +452,10 @@ is stopped there and the report says how many. A ray that misses the glass entir
 Each lens face reflects part of the light (Fresnel reflection), and the light that goes on loses that part: bare
 glass reflects as the Fresnel equations give for unpolarized light at the ray's angle (4% per face for an index of
 1.5 at normal incidence, so a bare singlet passes about 92%); a coated face (`ar_reflectance`, set by a catalog
-part's coating) reflects its residual at any angle, inside its band. `trace` (the `trace_scene` tool) and `view`
-trace that reflected light as ghost rays, up to `fresnel: {ghost_order}` reflections (default 2: the first ghosts
-that travel on with the beam; `--ghosts N` on the command line). Ghost light is kept apart from the light itself:
-no count, power, spot or optimizer target includes it, and the optimizer does not trace it.
+part's coating) reflects its residual at any angle, inside its band. The default trace accounts for that loss
+and stops following the reflected light. To see where the first forward ghosts land after two reflections,
+set `fresnel: {ghost_order: 2}` in the scene, pass `--ghosts 2` to `trace` or set `ghosts=2` in `trace_scene`.
+Each detector reports ghosts separately. They do not contribute to signal power, spot size or optimizer targets.
 
 ## Materials
 

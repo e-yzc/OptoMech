@@ -225,7 +225,7 @@ def test_boxes_only_shortlist_and_solids_decide():
     # as solids they clear each other.
     built = {}
     low = lens("low", 50, z=75.0)
-    high = {**lens("high", 62, y=27.0, z=101.0, post="TR50/M"), "axis": [1, 0, 0]}
+    high = lens("high", 50, y=27.0, z=101.0, post="TR50/M")
     out = scene_collisions(mounted_scene([low, high]), use_vendor=False, solids=built)
     assert ("low", "mount", None) in built and ("high", "mount", None) in built  # (element, role, plate)
     assert not [c for c in out["collisions"] if (c["a"]["role"], c["b"]["role"]) == ("mount", "mount")]

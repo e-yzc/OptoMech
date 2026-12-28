@@ -54,6 +54,7 @@ def viewer_build_id(root: Path) -> str:
     digest = hashlib.sha256(sys.version.encode())
     files = [root / "uv.lock", root / "scripts/portable.py", root / "scripts/build_portable.py", root / "scripts/macos.m"]
     files.extend(sorted((root / "optomech").rglob("*.py")))
+    files.extend(sorted((root / "optomech/parts/catalog").glob("*/*.yaml")))
     files.extend(sorted(p for p in (root / "native").iterdir() if p.suffix in {".cpp", ".h", ".toml", ".txt"}))
     for path in files:
         digest.update(path.relative_to(root).as_posix().encode() + b"\0")
@@ -89,6 +90,9 @@ def build(*, with_cad=True):
     for module in EXCLUDED:
         args.extend(["--exclude-module", module])
     with tempfile.TemporaryDirectory(prefix="viewer-cad-") as stage:
+        snapshot = Path(stage) / "snapshot.json"
+        subprocess.run([sys.executable, str(ROOT / "optomech/parts/catalog.py"), str(snapshot)], check=True)
+        args.extend(["--add-data", f"{snapshot}:optomech/parts/catalog"])
         env = os.environ.copy()
         if mac:
             library = Path(stage) / "viewer.dylib"

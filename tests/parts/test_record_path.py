@@ -1,5 +1,6 @@
 """catalog.record_path: the file a record was read from, out of the index the catalog's cached load keeps."""
 import builtins
+import datetime
 import shutil
 from pathlib import Path
 
@@ -36,9 +37,53 @@ def test_a_lookup_opens_no_file(small_catalog, monkeypatch):
 
 def test_a_moved_record_is_found_where_it_went(small_catalog):
     root, numbers = small_catalog
+    (root / "snapshot.json").write_bytes(catalog.snapshot_bytes())
     old = catalog.record_path(numbers[0])
     (root / "other").mkdir()
     new = old.rename(root / "other" / old.name)
     assert catalog.record_path(numbers[0]) == new
     with pytest.raises(catalog.CatalogError, match="unknown part"):
         catalog.record_path("NO-SUCH-PART")
+
+
+def test_packaged_snapshot_round_trip_and_source_edits(small_catalog, monkeypatch):
+    root, _ = small_catalog
+    path = root / "generic" / "fixture.yaml"
+    path.write_text("""part_number: fixture
+vendor: test
+description: snapshot fixture
+kind: post
+mechanical: {length: 12, diameter: 1}
+source: {checked: 2025-01-01, bound: .inf}
+""")
+    (root / "snapshot.json").write_bytes(catalog.snapshot_bytes())
+    with monkeypatch.context() as m:
+        m.setattr(yaml, "load", lambda *a, **kw: pytest.fail("parsed YAML on snapshot hit"))
+        assert catalog.load_part("fixture")["source"] == {"checked": datetime.date(2025, 1, 1), "bound": float("inf")}
+        assert catalog.record_path("fixture") == path
+    path.write_text(path.read_text().replace("length: 12", "length: 13"))
+    catalog._records.cache_clear()
+    assert catalog.load_part("fixture")["mechanical"]["length"] == 13
+    shutil.copy(path, path.with_name("duplicate.yaml"))
+    with pytest.raises(catalog.CatalogError, match="already used"):
+        catalog.snapshot_bytes()
+
+
+def test_checkout_recovers_from_a_corrupt_or_unwritable_cache(small_catalog, monkeypatch):
+    root, numbers = small_catalog
+    checkout = root / "checkout"
+    directory = checkout / "optomech" / "parts" / "catalog"
+    shutil.copytree(root / "generic", directory / "generic")
+    monkeypatch.setattr(catalog, "__file__", str(directory.parent / "catalog.py"))
+    monkeypatch.setattr(catalog, "CATALOG_DIR", directory)
+    (checkout / "pyproject.toml").touch()
+    original = catalog.load_part(numbers[0])
+    cache, = (checkout / ".cache").iterdir()
+    cache.write_bytes(b"corrupt")
+    catalog._records.cache_clear()
+    assert catalog.load_part(numbers[0]) == original
+    assert cache.read_bytes() != b"corrupt"
+    (checkout / ".cache").rename(checkout / "old")
+    (checkout / ".cache").touch()
+    catalog._records.cache_clear()
+    assert catalog.load_part(numbers[0]) == original

@@ -10,6 +10,7 @@ is one fresh process per workspace example including startup and JSON output.
 Compare on the same machine with the same extras. CLI startup can vary widely.
 """
 
+import argparse
 import csv
 import json
 import subprocess
@@ -26,7 +27,7 @@ from optomech.sequential.bench import to_bench
 WORKSPACE = Path("optomech/view/static/examples")
 
 
-def measure(path):
+def measure(path, baseline_ghosts):
     trace = optomech.trace
     elapsed = 0.0
 
@@ -44,7 +45,8 @@ def measure(path):
         else:
             scene = optomech.load_scene(path)
         loaded = perf_counter()
-        report = optomech.trace_report(scene)
+        ghosts = 2 if baseline_ghosts and scene.ghost_order is None else None
+        report = optomech.trace_report(scene, ghosts=ghosts)
         end = perf_counter()
     mode = report["mechanics"]["collision_bodies"]["mode"]
     if mode != "cad":
@@ -53,6 +55,10 @@ def measure(path):
 
 
 def main():
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("--baseline-ghosts", action="store_true",
+                        help="Reproduce the original default of two reflections for scenes without a ghost order")
+    args = parser.parse_args()
     groups = {}
     for root in (Path("examples"), WORKSPACE):
         for path in sorted(root.rglob("*.yaml")):
@@ -60,8 +66,8 @@ def main():
 
     rows = {}
     for path, *_ in groups.values():
-        measure(path)
-        samples = [measure(path) for _ in range(3)]
+        measure(path, args.baseline_ghosts)
+        samples = [measure(path, args.baseline_ghosts) for _ in range(3)]
         rows[path] = [round(1000 * median(column), 4) for column in zip(*samples)]
 
     # Run fresh processes after the in-process series to avoid warming caches midway.
@@ -72,8 +78,11 @@ def main():
         cli = ""
         example = next((p for p in [path, *copies] if p.parent == WORKSPACE), None)
         if example:
+            cmd = [executable, "trace", example]
+            if args.baseline_ghosts and optomech.load_scene(example).ghost_order is None:
+                cmd.extend(["--ghosts", "2"])
             start = perf_counter()
-            output = subprocess.check_output([executable, "trace", example])
+            output = subprocess.check_output(cmd)
             cli = round(1000 * (perf_counter() - start), 4)
             if json.loads(output)["mechanics"]["collision_bodies"]["mode"] != "cad":
                 raise RuntimeError(f"CLI did not use CAD for {example}")

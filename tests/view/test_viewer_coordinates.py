@@ -118,7 +118,8 @@ const drawMeasures = () => { measures = rulers.list().map(reading); };
 const rulers = dimensions({remember:noop,refresh:drawMeasures,status:noop});
 const h = () => ({focus: noop}), $ = () => ({replaceChildren: noop});
 let view = 'schematic', mode = 'distance', pending = [], measures = [], snapping = false;
-let lastData, shownVersion, down, draft, shown;
+let lastData, shownVersion, down, draft, shown, ghostPreference;
+bench.report = {};
 showBench({...bench, version: 'v1'});
 const place = schematicPlace(bench);
 const picks = bench.elements.slice(0, 2).map(e => ({

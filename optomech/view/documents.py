@@ -12,7 +12,7 @@ import tempfile
 import threading
 import traceback
 from collections import deque
-from dataclasses import dataclass, field
+from dataclasses import dataclass, field, replace
 from functools import cached_property
 from pathlib import Path
 from typing import NamedTuple, Protocol
@@ -85,6 +85,13 @@ class StaleVersion(SceneError):
     sent it shows an older bench and must load the scene again before it asks about rays, ghosts, beams or notes."""
 
 
+def _drawing_order(scene: Scene, show: bool | None) -> int:
+    """Follow the scene unless the viewer explicitly requests or hides the ghost layer."""
+    if show is None:
+        return ghost_orders(scene)
+    return (ghost_orders(scene) or 2) if show else 0
+
+
 class Traced:
     """One scene as shown: the scene, its trace, its payload, and the beam images drawn of it."""
 
@@ -98,6 +105,14 @@ class Traced:
         self.beams: dict[str, bytes] = {}
         self.measurements: dict[str, tuple[tuple, dict]] = {}
         self._launches: _Launches | None = None
+
+    @cached_property
+    def ghost_drawing(self) -> TraceResult:
+        """Keep only the extra drawing segments for this version, leaving the report and scene untouched."""
+        if self.res.ghost_order:
+            return self.res
+        reflected = trace(self.scene, device=self.res.device, ghost_order=_drawing_order(self.scene, True))
+        return replace(self.res, ghost_order=reflected.ghost_order, ghost_segments=reflected.ghost_segments)
 
     @cached_property
     def draft_nominal(self) -> Nominal:
@@ -174,7 +189,7 @@ class Preview:
 
 class _Drawing(NamedTuple):
     key: str
-    ghosts: bool
+    ghosts: bool | None
     preview: Preview
     data: dict
     rays: int | None
@@ -435,7 +450,7 @@ class _SceneDoc:
         _build_scene(load_yaml(candidate), self.rays, self.allow_large)
 
     def preview(self, request: dict, version: str | None, *, ray_budget: int | None = None,
-                draw_rays: bool = False, include_ghosts: bool = True) -> Preview:
+                draw_rays: bool = False, include_ghosts: bool | None = None) -> Preview:
         """Reuse a settled drawing for compatible measurements and ray inspection."""
         if request.get("op") not in ("save", "mounts"):
             raise SceneError("Only pending property edits can be previewed.")
@@ -470,7 +485,7 @@ class _SceneDoc:
         # Only a settled drawing can request ghost paths.
         result = trace(scene, device=self.device, record_segments=draw_rays,
                        wave=False if ray_budget is not None else None,
-                       ghost_order=ghost_orders(scene) if include_ghosts and draw_rays and ray_budget is None else 0)
+                       ghost_order=_drawing_order(scene, include_ghosts) if draw_rays and ray_budget is None else 0)
         if nominal is not None:
             _detach_draft(scene)
         preview = Preview(scene, result, mount_updates)

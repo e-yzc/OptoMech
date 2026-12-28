@@ -25,6 +25,7 @@ assert "site-packages" in str(root), f"not an installed package: {root}"
 assert Path(_optomech_native.__file__).parent == Path(str(root)).parent
 assert all(find_spec(package) is None for package in ("numba", "llvmlite"))
 assert not root.joinpath("engine/frozen").is_dir()
+assert root.joinpath("parts/catalog/snapshot.json").is_file()
 for name in ("scene/SCENE.md", "scene/guide/polarization.md", "view/static/index.html", "view/static/catalog.html",
              "view/static/three/three.module.min.js", "view/static/three/LICENSE",
              "view/static/three/OrbitControls.js", "view/static/three/CSS2DRenderer.js",
@@ -39,7 +40,7 @@ data = {
                  {"name": "screen", "type": "detector", "position": [150, 0, 0], "axis": [1, 0, 0], "diameter": 10}]}
 scene = scene_from_dict(data)
 report = trace_report(scene)
-assert report["ghost_order"] == 2
+assert "ghost_order" not in report and "ghosts" not in report["detectors"]["screen"]
 if find_spec("build123d") is None:
     assert report["mechanics"]["collision_bodies"]["mode"] == "primitives"
     assert any("CAD is unavailable" in msg for msg in report["diagnostics"])

@@ -18,9 +18,10 @@ report = trace_report(scene)
 ```
 
 `trace_report` uses the same memory guard and Fresnel settings as the trace command.
-It honors `fresnel.ghost_order` and defaults to two reflections. Use `trace_report(scene, ghosts=0)`
-to disable ghosts. For raw arrays, the lower-level `trace(scene)` defaults to zero reflections even
-when the scene requests ghosts. Pass `ghost_order` explicitly to that function.
+It honors `fresnel.ghost_order` and defaults to zero. Use `trace_report(scene, ghosts=2)`
+to follow up to two reflections or `ghosts=0` to disable them for a run. For raw arrays,
+pass `trace(scene, ghost_order=2)` explicitly. The lower-level function defaults to zero
+even when the scene requests ghosts.
 
 ## Rules for every command
 
@@ -99,8 +100,8 @@ Traces every source of the scene and prints the report.
 - `--png FILE`: also write a top view and a side view of the rays and parts.
 - `--irradiance DETECTOR FILE`: also write a PNG of the geometric irradiance on a detector that has `pixel_um`, one
   image pixel per sensor pixel, and add an `irradiance` block to that detector.
-- `--ghosts N`: how many Fresnel reflections at lens faces a ghost ray may take, 0 to 8. 0 traces no ghosts. Default:
-  the scene's `fresnel: {ghost_order}`, else 2.
+- `--ghosts N` overrides the scene's `fresnel.ghost_order` for this trace (0 to 8, default 0).
+  Fresnel losses still apply at zero. Use `--ghosts 2` to follow light reflected back and then forward again.
 - `--min-child-power X`: trace a split's reflection, a ghost or a second diffraction order only where it carries more
   than the share X (0 <= X < 1) of its parent ray's power. The light dropped is lost. Default: the scene's
   `children: {min_power}`, else 0.
@@ -111,14 +112,15 @@ Traces every source of the scene and prints the report.
 - `--device` and `--dtype` are accepted but change nothing: every trace runs on the CPU in float64. Asking for
   another device or float32 adds a line to `diagnostics` that says so. Leave both out.
 
-Top-level keys of the report: `scene`, `device`, `dtype`, `rays_launched`, `ghost_order`, `rays_escaped`,
+Top-level keys of the report: `scene`, `device`, `dtype`, `rays_launched`, `rays_escaped`,
 `rays_blocked`, `blocked`, `detectors`, `elements`, `chief_rays`, `mechanics`, `collisions`, `parts_list`,
 `diagnostics`, and `png` when one was written.
 
 - Review `diagnostics` for warnings, then verify optical targets and mechanical readiness separately.
   Check `mechanics.collision_bodies.mode` before comparing results across installations.
+- With ghost tracing enabled, the report adds `ghost_order` and each detector adds `ghosts`.
 - `detectors.NAME`: `rays`, `power`, `centroid_mm`, `rms_radius_mm`, `max_radius_mm`, `divergence_rms_mrad`,
-  `tilt_mrad`, `wavefront_rms_waves`, `collimated`, `best_focus_shift_mm`, `ghosts`, and more. A detector with
+  `tilt_mrad`, `wavefront_rms_waves`, `collimated`, `best_focus_shift_mm`, and more. A detector with
   `pixel_um` adds `centroid_px` and `rms_radius_px`. A `gaussian` source adds a `wave` block (field beam size,
   waist, M²), and a fibre face adds a `fiber` block (coupling).
 - `power` counts rays geometrically. At an interferometer use `wave.port_power`. Read `fiber.model`
@@ -132,7 +134,7 @@ uv run optomech trace examples/beam_expander.yaml --png out.png
 ```
 
 MCP: `trace_scene(scene_yaml | scene_path, rays, blocking, vendor_bodies, ghosts, min_child_power)`. `blocking=False`
-is `--no-blocking`. It writes no image.
+is `--no-blocking`. Use `ghosts=2` to include reflected paths in the report. It writes no image.
 
 ### Checking ray power
 
@@ -519,6 +521,10 @@ optical path, the diagram follows those rays independently past the obstruction.
 Expand the obstruction in **Errors** and choose **Locate in 3D**, where you can
 check which rays pass beneath an elevated optic. The 3D view draws up to 400 sampled launches.
 Select a ray in a physical view after the preview settles to inspect its draft path.
+
+Turn on **Ghost rays** in **Layers** to follow reflected rays in the viewer. When the
+scene has ghost tracing off, this shows up to two reflections for this view only.
+To include ghost measurements in saved scene reports, set `fresnel: {ghost_order: 2}` in YAML.
 
 In **Analysis**, **Detector measurements** shows results from the same trace as the rays. Each percentage compares
 received power with total launched power. **Preview** shows geometric power. Once the

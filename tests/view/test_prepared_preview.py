@@ -20,7 +20,7 @@ def move(name, **changes):
 
 def test_prepared_poses_match_full_build_and_do_not_share_mutable_geometry(tmp_path, monkeypatch):
     path = tmp_path / "test.yaml"
-    path.write_bytes((EXAMPLES / "beam_expander.yaml").read_bytes())
+    path.write_text("fresnel: {ghost_order: 1}\n" + (EXAMPLES / "beam_expander.yaml").read_text())
     doc = _SceneDoc(path, 50, "cpu")
     version = doc.current()["version"]
     saved = doc.traced_at()

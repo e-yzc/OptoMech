@@ -73,9 +73,9 @@ Python PreparedDesignGroup example with pupil sampling, signed margins and physi
 MCP accepts declarative scenes and does not execute Python callbacks.
 
 Positions are where the optics are, not where the posts are: the engine places the mount stack and tells you if it does not fit.
-Lens faces lose their Fresnel reflection (coated parts their coating's residual). `trace_scene` traces
-that reflected light as ghost rays (two reflections deep by default) and reports it apart, per detector under
-`ghosts`; the optimizer and every other number ignore it.
+Lens faces lose their Fresnel reflection (coated parts their coating's residual). To follow that reflected
+light for up to two reflections, call `trace_scene` with `ghosts=2`. Each detector reports this light
+separately under `ghosts`. The optimizer and other measurements ignore it.
 Polarization is traced where the scene asks for it: give a source a `polarization` (`{linear_deg: 0}`,
 `{circular: right}`, `{jones: [...]}`, or `unpolarized`), or use a `polarizer`, `waveplate`, `faraday_rotator` or a
 beamsplitter with `polarizing: true`, or a mirror, beamsplitter or filter coated for s and p apart (`reflectance:
@@ -277,8 +277,8 @@ def trace_scene(scene_yaml: str | None = None, scene_path: str | None = None, ra
     through mounts and posts, to see what the optics alone would do. Check mechanics.collision_bodies.mode.
     With CAD the default checks catalog solids, otherwise it uses approximate boxes and cylinders.
     vendor_bodies=True needs CAD and all vendor hardware bodies cached (fetch_vendor_files).
-    ghosts: how many Fresnel reflections at lens faces a ghost ray may take and still be traced (default: the scene's
-    `fresnel: {ghost_order}`, else 2; 0 traces none). Each detector then has `ghosts`: the ghost light's power and its
+    ghosts: maximum Fresnel reflections to follow at lens faces. Defaults to the scene's `fresnel.ghost_order`
+    or 0 (off). With ghost tracing enabled, each detector reports the ghost light's power and its
     brightest paths, named by the surfaces that reflected it, with their irradiance against the signal's. Ghost
     light is kept apart: every other number in the report is the same at any value.
     min_child_power: a split's reflected light, a ghost or a second diffraction order is traced as a new ray only

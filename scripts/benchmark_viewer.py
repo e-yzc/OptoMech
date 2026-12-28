@@ -15,7 +15,7 @@ from time import perf_counter, process_time
 import numpy as np
 
 from optomech.engine import kernels
-from optomech.engine.trace import ghost_orders, trace
+from optomech.engine.trace import trace
 from optomech.view import payload, server
 from optomech.view.documents import _SceneDoc
 from optomech.view.throughput import throughput
@@ -163,7 +163,7 @@ def benchmark(name, args):
                         lambda _: payload.schematic_rays(scene, res, {}, [], {}), args.repeats)
                 if label == 'full_with_ghosts':
                     timings['trace_with_ghosts'], _ = timed(
-                        lambda _: trace(scene, device='cpu', ghost_order=ghost_orders(scene)), args.repeats)
+                        lambda _: trace(scene, device='cpu', ghost_order=res.ghost_order), args.repeats)
 
     directory = args.compare or args.write_reference
     if directory:

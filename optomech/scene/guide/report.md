@@ -24,7 +24,8 @@ For catalog parts with a specified wavelength range, `wavelength_mismatches` lis
 out-of-band sources aimed at each part. The check traces all explicit `launch` entries and
 samples up to 19 rays per generated beam, including the chief ray, without hardware blocking them.
 
-With ghosts traced (`ghost_order` in the report), each detector has `ghosts`: their `rays` and `power`,
+Ghost tracing is off by default. Set `fresnel: {ghost_order: 2}` to trace up to two reflections.
+With a positive `ghost_order` in the report, each detector has `ghosts`, giving their `rays` and `power`,
 `share_of_signal` (against the light itself there), and the brightest `paths`, each named by the surfaces of its
 first two `reflections` (such as `["L1.s2", "L1.s1"]`: reflected back at L1's second face, then forward again at its
 first), with its power, centroid, `rms_radius_mm` and `irradiance_vs_signal` (its mean irradiance over its RMS

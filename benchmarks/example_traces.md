@@ -11,12 +11,15 @@ Run from the repository root with the default development dependencies, includin
 ```sh
 uv sync --locked
 uv run --locked python benchmarks/example_traces.py > timings.csv
+uv run --locked python benchmarks/example_traces.py --baseline-ghosts > with-ghosts.csv
 ```
 
 The [baseline](example_traces_m5.csv) covers 48 distinct setups at revision `c333a44`
 on macOS 26.5.2, CPython 3.12.13, with ten workers. The [script](example_traces.py)
 groups byte-identical files and converts the two sequential prescriptions to benches.
 Each setup runs once before three timed repetitions in the same process.
+The first command uses the current ghost settings. The second restores the baseline's
+two reflections wherever a scene omits `fresnel.ghost_order`. Both respect explicit orders.
 
 - `load_ms` includes reading YAML and constructing the scene.
 - `trace_ms` measures the engine with the report's ghost and segment settings.

@@ -90,10 +90,10 @@ def test_empty_diagnostics_do_not_claim_ready_to_build():
 
 def test_update_wavelength_with_open_picker_preserves_visibility_and_user_colour():
     # Exercise the actual controls across an edit without a WebGL dependency.
-    palette = HTML[HTML.index("const PALETTE"):HTML.index("for (const id of ['vendorBodies'")]
+    palette = HTML[HTML.index("const PALETTE"):HTML.index("$('ghostRays').onchange")]
     colours = HTML[HTML.index("const srcOn"):HTML.index("function rayVisible(")]
     _run(_function("wavelengthRGB") + "\n" + colours + palette + """
-    const css = rgbHex;
+    const css = rgbHex, view = 'iso';
     const boxes = new Map(), listeners = new Map();
     const h = (tag, attrs, ...kids) => ({
       ...attrs, tag, kids, dataset: {}, events: {},

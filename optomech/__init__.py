@@ -29,7 +29,7 @@ __all__ = [
 def trace_report(scene: Scene, *, ghosts: int | None = None, allow_large: bool = False) -> dict:
     """Run the standard trace command in Python, including its memory guard and ghost settings.
 
-    Use the scene's fresnel.ghost_order (default two) unless ghosts overrides it.
+    Use the scene's fresnel.ghost_order (default zero) unless ghosts overrides it.
     For raw ray arrays use trace instead, passing ghost_order explicitly to include ghosts.
     """
     check_rays(scene, allow_large)

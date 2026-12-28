@@ -232,6 +232,11 @@ def test_server_endpoints(expander_server):
     assert data["mode"] == "scene" and data["elements"][0]["entry"]["name"] == "L1"
     assert get(f"/api/scene?have={data['version']}") == {"version": data["version"], "unchanged": True}
     assert get("/api/ray?id=0")["chief"] is True
+    assert not data["ghost_segments"] and "ghost_order" not in data["report"]
+    layer = get(f"/api/ghosts?layer=1&version={data['version']}")
+    assert layer["ghosts_drawn"]["in_trace"] == 9989
+    assert get("/api/ray?id=7&ghosts=1")["ghosts"]
+    assert get("/api/scene") == data
     req = urllib.request.Request(base + "/api/notes", method="POST", headers={"Content-Type": "application/json"},
                                  data=json.dumps({"op": "create", "note": {"text": "pin", "anchor": {
                                      "element": "M1", "at_mm": [300, 0, 95]}}}).encode())
@@ -298,12 +303,13 @@ def test_the_server_takes_notes_from_its_own_page_only(expander_server):
     assert status(**{"Content-Type": "application/json; charset=utf-8", "Origin": f"http://127.0.0.1:{port}"}) == 200
 
 
-def test_ghost_segments_are_capped_and_counted(expander, expander_payload):
+def test_ghost_segments_are_capped_and_counted(expander):
     """The payload sends at most max_ghosts ghost segments, whole ghost trees of every k-th ray, and says how many it
     left out; /api/ghosts (ghost_path) gives one ray's in full. beam_expander at ghost order 2: 949 kB before."""
-    raw, scene, res = expander
+    raw, scene, _ = expander
+    res = trace(scene, ghost_order=2)
     g = res.ghost_segments
-    p = expander_payload
+    p = viewer.build_payload(scene, res, raw=raw)
     d = p["ghosts_drawn"]
     assert len(p["ghost_segments"]) == len(p["ghost_info"]) == d["segments"] <= d["cap"] == 2000
     assert d["of"] == d["in_trace"] == g["ray"].size == 9989  # all 300 rays are drawn: their ghosts are all there

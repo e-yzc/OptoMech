@@ -3,6 +3,7 @@
 import base64
 import io
 import json
+import os
 import re
 import shutil
 import subprocess
@@ -34,8 +35,12 @@ def add_engine(archive):
         for name in ("pyproject.toml", "LICENSE", "docs/pypi.md"):
             shutil.copy(ROOT / name, src / name)
         shutil.copytree(ROOT / "native", src / "native")
-        subprocess.run([*pyodide, "xbuildenv", "install", VERSION], check=True)
-        subprocess.run([*pyodide, "build", str(src), "-o", build, "-Cwheel.py-api="], check=True)
+        # The two uv invocations can resolve to different temporary interpreters.
+        # Share the pinned cross-build environment instead of selecting the latest SDK.
+        env = os.environ.copy()
+        env.setdefault("PYODIDE_XBUILDENV_PATH", str(ROOT / ".cache/web/xbuildenv"))
+        subprocess.run([*pyodide, "xbuildenv", "install", VERSION], env=env, check=True)
+        subprocess.run([*pyodide, "build", str(src), "-o", build, "-Cwheel.py-api="], env=env, check=True)
         wheel, = Path(build).glob("*wasm32.whl")
         with zipfile.ZipFile(wheel) as package:
             module, = [p for p in package.namelist() if p.startswith("_optomech_native.") and p.endswith(".so")]
@@ -43,9 +48,12 @@ def add_engine(archive):
 
 
 def project():
+    from optomech.parts.catalog import snapshot_bytes
+
     stream = io.BytesIO()
     with zipfile.ZipFile(stream, "w", compression=zipfile.ZIP_DEFLATED) as archive:
         add_engine(archive)
+        archive.writestr("optomech/parts/catalog/snapshot.json", snapshot_bytes())
         for path in sorted((ROOT / "optomech").rglob("*")):
             if path.suffix in (".yaml", ".py") and "frozen" not in path.parts:
                 archive.write(path, path.relative_to(ROOT))

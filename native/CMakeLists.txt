@@ -17,3 +17,13 @@ if(NOT APPLE AND NOT MSVC AND NOT EMSCRIPTEN)
     target_link_libraries(_optomech_native PRIVATE OpenMP::OpenMP_CXX)
 endif()
 install(TARGETS _optomech_native LIBRARY DESTINATION . RUNTIME DESTINATION .)
+
+# Editable installs read the checkout. The browser builder packages its own data.
+if(SKBUILD_STATE STREQUAL "wheel" AND NOT EMSCRIPTEN)
+    set(catalog "${CMAKE_CURRENT_SOURCE_DIR}/../optomech/parts/catalog.py")
+    set(snapshot "${CMAKE_CURRENT_BINARY_DIR}/snapshot.json")
+    add_custom_target(catalog_snapshot ALL
+        COMMAND "${Python_EXECUTABLE}" "${catalog}" "${snapshot}"
+        VERBATIM)
+    install(FILES "${snapshot}" DESTINATION optomech/parts/catalog)
+endif()

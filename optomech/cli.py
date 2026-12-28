@@ -380,8 +380,8 @@ def main(argv: list[str] | None = None) -> int:
     t.add_argument("--no-blocking", action="store_true", help="let rays pass through mounts, posts and other hardware")
     t.add_argument("--vendor-bodies", action="store_true", help=_VENDOR_BODIES)
     t.add_argument("--ghosts", type=int, default=None,
-                   help="Fresnel reflections a ghost ray may take and be traced (0: none); default: the scene's "
-                        "fresnel.ghost_order, else 2")
+                   help="trace ghost rays up to this many Fresnel reflections (0 disables). "
+                        "Defaults to the scene's fresnel.ghost_order or 0.")
     t.add_argument("--min-child-power", type=float, default=None,
                    help="a split's reflected light, a ghost or a second diffraction order is traced only where it "
                         "carries more than this share of its parent ray's power; default: the scene's "

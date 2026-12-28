@@ -7,9 +7,15 @@ and the parts list need). Part frames: audit.FRAMES.
 
 from __future__ import annotations
 
+import datetime
+import hashlib
+import json
 import math
+import sys
+import tempfile
+import zlib
 from collections.abc import Iterator
-from contextlib import contextmanager
+from contextlib import contextmanager, suppress
 from contextvars import ContextVar
 from functools import cache
 from pathlib import Path
@@ -176,13 +182,11 @@ def _check_fiber(record: dict, path: Path) -> None:
 _paths: dict[str, Path] = {}
 
 
-@cache
-def _records() -> dict[str, dict]:
-    global _paths
+def _index(records: dict[str, dict]) -> tuple[dict[str, dict], dict[str, Path]]:
     out: dict[str, dict] = {}
     paths: dict[str, Path] = {}
-    for path in sorted(CATALOG_DIR.glob("*/*.yaml")):
-        record = yaml.load(path.read_text(encoding="utf-8"), Loader=_LOADER)
+    for name, record in records.items():
+        path = CATALOG_DIR / name
         _check(record, path)
         key = str(record["part_number"]).upper()
         if key in out:  # two vendors, one name: a scene could not say which it means
@@ -190,7 +194,96 @@ def _records() -> dict[str, dict]:
                                f"used by a {out[key]['vendor']} record; rename one of them")
         out[key] = record
         paths[key] = path
-    _paths = paths
+    return out, paths
+
+
+def _encode(value):
+    """YAML includes dates and infinite optical radii, neither a JSON scalar."""
+    if isinstance(value, dict):
+        if any(not isinstance(k, str) or k in ("$date", "$float") for k in value):
+            raise ValueError("Unrepresentable catalog key")
+        return {k: _encode(v) for k, v in value.items()}
+    if isinstance(value, list):
+        return [_encode(v) for v in value]
+    if type(value) is datetime.date:
+        return {"$date": value.isoformat()}
+    if isinstance(value, float) and not math.isfinite(value):
+        return {"$float": str(value)}
+    return value
+
+
+def _decode(obj: dict):
+    if "$date" in obj:
+        return datetime.date.fromisoformat(obj["$date"])
+    if "$float" in obj:
+        return float(obj["$float"])
+    return obj
+
+
+def _sources() -> dict[str, bytes]:
+    return {p.relative_to(CATALOG_DIR).as_posix(): p.read_bytes() for p in sorted(CATALOG_DIR.glob("*/*.yaml"))}
+
+
+def _parse(files: dict[str, bytes]) -> dict[str, dict]:
+    return {name: yaml.load(data, Loader=_LOADER) for name, data in files.items()}
+
+
+def _fingerprint(files: dict[str, bytes]) -> str:
+    digest = hashlib.sha256()
+    for name, data in files.items():
+        digest.update(name.encode() + b"\0")
+        digest.update(hashlib.sha256(data).digest())
+    return digest.hexdigest()
+
+
+def _pack(files: dict[str, bytes], records: dict[str, dict]) -> bytes:
+    return json.dumps([_fingerprint(files), _encode(records)], ensure_ascii=False, allow_nan=False,
+                      separators=(",", ":")).encode()
+
+
+def snapshot_bytes() -> bytes:
+    """Build the packaged snapshot directly from validated YAML, ignoring any developer cache."""
+    files = _sources()
+    records = _parse(files)
+    _index(records)
+    return _pack(files, records)
+
+
+def _write_cache(path: Path, files: dict[str, bytes], records: dict[str, dict]) -> None:
+    # Competing CLI processes can each publish a complete file. A read-only checkout still works.
+    with suppress(OSError, TypeError, ValueError):
+        path.parent.mkdir(parents=True, exist_ok=True)
+        with tempfile.TemporaryDirectory(dir=path.parent) as directory:
+            tmp = Path(directory) / path.name
+            # The compressed stream checksums the local cache, including the decoded part data.
+            tmp.write_bytes(zlib.compress(_pack(files, records), level=1))
+            tmp.replace(path)
+
+
+@cache
+def _records() -> dict[str, dict]:
+    global _paths
+    root = Path(__file__).resolve().parents[2]
+    checkout = CATALOG_DIR == root / "optomech/parts/catalog" and (root / "pyproject.toml").is_file()
+    snapshot = root / ".cache/catalog-v1.zlib" if checkout else CATALOG_DIR / "snapshot.json"
+    # Frozen apps and the offline viewer ship immutable catalogs. A checkout or regular
+    # wheel can be edited, so verify all file names and contents even on a cache hit.
+    fixed = getattr(sys, "frozen", False) or sys.platform == "emscripten"
+    files = None if fixed else _sources()
+    try:
+        raw = snapshot.read_bytes()
+        digest, records = json.loads(zlib.decompress(raw) if checkout else raw, object_hook=_decode)
+        if files is None or (digest == _fingerprint(files) and list(records) == list(files)):
+            out, _paths = _index(records)
+            return out
+    except (OSError, zlib.error, ValueError, TypeError, KeyError, AttributeError):
+        pass
+    if files is None:
+        files = _sources()
+    records = _parse(files)
+    out, _paths = _index(records)
+    if checkout:
+        _write_cache(snapshot, files, records)
     return out
 
 
@@ -311,3 +404,7 @@ def wavelength_range_nm(part_number: str) -> tuple[float, float] | None:
 def cache_token() -> object:
     """An opaque identity for caches holding derived part measurements."""
     return _records()
+
+
+if __name__ == "__main__":
+    Path(sys.argv[1]).write_bytes(snapshot_bytes())

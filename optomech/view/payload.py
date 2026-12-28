@@ -729,6 +729,34 @@ def _branches(res: TraceResult, rows: np.ndarray, scene: Scene | None = None) ->
     return keys
 
 
+def ghost_payload(res: TraceResult, ids: np.ndarray, max_ghosts: int = 2000, *, packed: bool = False) -> dict:
+    """Sample complete ghost trees for the displayed launch IDs."""
+    ghosts: np.ndarray | list[list[float]] = np.empty((0, 7)) if packed else []
+    ghost_info: list[list[int]] = []
+    ghosts_drawn = None
+    if res.ghost_segments:  # ghost rays of the same rays, drawn apart, up to max_ghosts segments
+        g = res.ghost_segments
+        gm = np.nonzero(np.isin(g["ray"], ids))[0]
+        keep = _ghost_sample(g["ray"][gm], max_ghosts)
+        sel = gm[keep]
+        ghosts = _display_rows(_ghost_rows(g, sel), packed)
+        ghost_info = np.stack([g["ray"][sel], g["surface"][sel]], 1).astype(np.int64).tolist()
+        orders = sorted(set(g["order"][gm].tolist()))
+        ghosts_drawn = {
+            "segments": int(sel.size), "of": int(gm.size), "left_out": int(gm.size - sel.size), "cap": max_ghosts,
+            "rays": [int(np.unique(g["ray"][sel]).size), int(np.unique(g["ray"][gm]).size)],  # drawn, of
+            "in_trace": int(g["ray"].size),  # every ghost segment traced, of all rays (drawn or not)
+            # per ghost order: [segments drawn, segments of the drawn rays]
+            "by_order": {str(o): [int((g["order"][sel] == o).sum()), int((g["order"][gm] == o).sum())]
+                         for o in orders},
+        }
+    return {
+        "ghost_segments": ghosts,  # start (3), end (3), ghost order
+        "ghost_info": ghost_info,  # per ghost segment: ray id, surface index
+        "ghosts_drawn": ghosts_drawn,  # None without ghosts; else segments sent, of how many, left out, by order
+    }
+
+
 def ray_payload(scene: Scene, res: TraceResult, max_rays: int = 400, max_ghosts: int = 2000,
                 *, schematic: bool = True, packed: bool = False) -> dict:
     """Ray layers without building the bench or report. Physical-only previews leave diagram layers empty."""
@@ -750,26 +778,6 @@ def ray_payload(scene: Scene, res: TraceResult, max_rays: int = 400, max_ghosts:
     source_index: dict[str | None, int] = {s.name: index[s.spectral_parent or s.name] for s in scene.sources}
     rays = {r: [source_index.get(src, 0), status, diffracted]
             for r, (src, status, diffracted) in ray_status(scene, res, ids).items()}
-    ghosts: np.ndarray | list[list[float]] = np.empty((0, 7)) if packed else []
-    ghost_info: list[list[int]] = []
-    ghosts_drawn = None
-    if res.ghost_segments:  # ghost rays of the same rays, drawn apart, up to max_ghosts segments
-        g = res.ghost_segments
-        gm = np.nonzero(np.isin(g["ray"], ids))[0]
-        keep = _ghost_sample(g["ray"][gm], max_ghosts)
-        sel = gm[keep]
-        ghosts = _display_rows(_ghost_rows(g, sel), packed)
-        ghost_info = np.stack([g["ray"][sel], g["surface"][sel]], 1).astype(np.int64).tolist()
-        orders = sorted(set(g["order"][gm].tolist()))
-        ghosts_drawn = {
-            "segments": int(sel.size), "of": int(gm.size), "left_out": int(gm.size - sel.size), "cap": max_ghosts,
-            "rays": [int(np.unique(g["ray"][sel]).size), int(np.unique(g["ray"][gm]).size)],  # drawn, of
-            "in_trace": int(g["ray"].size),  # every ghost segment traced, of all rays (drawn or not)
-            # per ghost order: [segments drawn, segments of the drawn rays]
-            "by_order": {str(o): [int((g["order"][sel] == o).sum()), int((g["order"][gm] == o).sum())]
-                         for o in orders},
-        }
-
     schematic_fates: list[list[str]] = []
     blocks: dict[int, dict] = {}
     diagram = schematic_rays(scene, res, stops, schematic_fates, blocks) if schematic else []
@@ -787,9 +795,7 @@ def ray_payload(scene: Scene, res: TraceResult, max_rays: int = 400, max_ghosts:
         "schematic_stops": stops,  # source -> the element whose aperture limits its beam (schematic_rays)
         "rays": rays,  # per drawn launch id: source index, summary status, met a phase surface
         "surface_elements": [s.element for s in scene.traced_surfaces],
-        "ghost_segments": ghosts,  # start (3), end (3), ghost order
-        "ghost_info": ghost_info,  # per ghost segment: ray id, surface index
-        "ghosts_drawn": ghosts_drawn,  # None without ghosts; else segments sent, of how many, left out, by order
+        **ghost_payload(res, ids, max_ghosts, packed=packed),
     }
 
 
