@@ -422,7 +422,7 @@ def main(argv: list[str] | None = None) -> int:
     scan.add_argument("--allow-large", action="store_true", help=_ALLOW_LARGE)
     scan.add_argument("--offsets-mm", type=float, nargs="+", default=[0.], help="axial fibre displacements")
 
-    physical = command("physical", _cmd_physical, help="propagate a scalar field along one traced optical path")
+    physical = command("physical", _cmd_physical, help="propagate and combine scalar fields at a detector or fibre")
     physical.add_argument("scene")
     physical.add_argument("detector", help="name of the detector or monitor at the end of the path")
     physical.add_argument("--source", required=True, help="name of the Gaussian or collimated source")

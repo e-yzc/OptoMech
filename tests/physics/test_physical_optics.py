@@ -4,9 +4,36 @@ import math
 
 import numpy as np
 import pytest
-from physics_bench import CHIEF_ONLY, det, gaussian, ideal
+from physics_bench import CHIEF_ONLY, LAM, _mach_zehnder, _michelson_data, det, gaussian, ideal
 
 from optomech import physical_optics, scene_from_dict, trace_report
+
+
+def test_michelson_projects_the_recombined_field_into_the_fibre():
+    # Both paths put the waist at the output. A mirror shift d adds 2d to the path.
+    for fraction, expected in [(0, 1.), (.125, .5), (.25, 0.)]:
+        data = _michelson_data(d1=fraction * LAM, waist_position=200, back=False)
+        data["elements"][-1]["mode_field_diameter"] = 1.
+        data["field"] = dict(model="physical", detector="out", source="src", width_mm=4, samples=96)
+        report = trace_report(scene_from_dict(data))["physical"]
+        assert len(report["paths"]) == 2
+        assert report["incoherent_power"] == pytest.approx(.5)
+        assert report["power"] == pytest.approx(expected, abs=1e-7)
+        assert report["coupled_power"] == pytest.approx(expected, abs=1e-7)
+        if expected:
+            assert report["coupling"] == pytest.approx(1.)
+        else:
+            assert "coupling" not in report and "coupling_error" in report
+
+
+def test_opposite_image_parities_cancel_unpolarized_fringe():
+    # One arm has one extra reflection. The two input polarizations give
+    # complementary fringes at each port of the final 50:50 splitter.
+    scene = _mach_zehnder()
+    out = physical_optics(scene, "out1", source="src", width_mm=5, samples=96)
+    assert len(out.components) == 2
+    assert out.report["power"] == pytest.approx(.5)
+    assert out.irradiance.sum() * (5 / 96)**2 == pytest.approx(.5)
 
 
 def test_pinhole_at_gaussian_focus_counts_diffracted_light():

@@ -1,4 +1,4 @@
-"""Scalar angular spectrum propagation through air on a fixed, pixel-centred grid."""
+"""Scalar angular spectrum propagation in homogeneous media on a fixed, pixel-centred grid."""
 
 from __future__ import annotations
 
@@ -38,6 +38,8 @@ class AngularGrid:
             raise SceneError("Field pitch or wavelength is too small to represent in mm")
         self.x = (np.arange(samples) - (samples - 1) / 2) * self.pitch_mm
         self.diagnostics: list[str] = []
+        # Severe wrap or clipping can produce a plausible but false mode match.
+        self.unresolved = False
         if padding == 1:
             self.diagnostics.append("Without padding the field is periodic. Use padding of at least 2 to check for wrap.")
 
@@ -57,10 +59,10 @@ class AngularGrid:
             raise SceneError("Field power exceeds the numerical range")
         return power
 
-    def _transfer(self, spectrum: np.ndarray, z: float, energy: float) -> None:
+    def _transfer(self, spectrum: np.ndarray, z: float, energy: float, index: float) -> None:
         """Apply the Helmholtz transfer function in strips to bound temporary memory."""
         size = len(spectrum)
-        wavelength = self.wavelength_nm * 1e-6
+        wavelength = self.wavelength_nm * 1e-6 / index
         phase = math.tau * z / wavelength
         if not math.isfinite(phase):
             raise SceneError("Propagation phase exceeds the numerical range")
@@ -89,6 +91,8 @@ class AngularGrid:
             block *= factor
 
         threshold = 1e-4 * energy * size**2  # Parseval for the unscaled forward FFT
+        if max(high, aliased) > .01 * energy * size**2:
+            self.unresolved = True
         if high > threshold:
             self.diagnostics.append("Field spectrum approaches Nyquist. Increase samples at fixed width_mm.")
         if aliased > threshold:
@@ -97,8 +101,10 @@ class AngularGrid:
         if evanescent > threshold:
             self.diagnostics.append("Evanescent components decay with distance. Check sampling and scalar validity.")
 
-    def propagate(self, field: np.ndarray, distance_mm: float) -> np.ndarray:
-        """Advance a field by a nonnegative distance without renormalizing it."""
+    def propagate(self, field: np.ndarray, distance_mm: float, *, index: float = 1.) -> np.ndarray:
+        """Advance in a homogeneous medium. Both carrier and diffraction use the in-medium wavelength."""
+        if not _is_number(index) or index <= 0:
+            raise SceneError("Refractive index must be finite and positive")
         if not _is_number(distance_mm) or distance_mm < 0:
             raise SceneError("distance_mm must be finite and nonnegative")
         a = self._field(field)
@@ -115,13 +121,15 @@ class AngularGrid:
         work[:n, :n] = a
         for axis in (1, 0):
             np.fft.fft(work, axis=axis, out=work)
-        self._transfer(work, distance_mm, energy)
+        self._transfer(work, distance_mm, energy, index)
         for axis in (0, 1):
             np.fft.ifft(work, axis=axis, out=work)
         result = work[:n, :n].copy() if self.padding > 1 else work
         rim = max(1, n // 32)
-        if (energy - _norm2(a[rim:-rim, rim:-rim]) > 1e-4 * energy
-                or _norm2(work) - _norm2(result[rim:-rim, rim:-rim]) > 1e-4 * energy):
+        edge = max(energy - _norm2(a[rim:-rim, rim:-rim]), _norm2(work) - _norm2(result[rim:-rim, rim:-rim]))
+        if edge > .01 * energy:
+            self.unresolved = True
+        if edge > 1e-4 * energy:
             self.diagnostics.append(f"Field power reaches or leaves the grid edge over {distance_mm:g} mm. "
                                     "Increase width_mm and samples together.")
         return result

@@ -107,7 +107,7 @@ returns the full result.
 | `lens-audit` | `audit_lens_file` | Compare a lens record with a Zemax or CODE V file |
 | `lens-import` | `import_lens_file` | Draft a lens record from a Zemax or CODE V file |
 | `sequential` | `sequential_design` | Analyse an ordered lens prescription (`design` extra), export it as a scene |
-| `physical` | `physical_optics` | Propagate a scalar field along one traced path |
+| `physical` | `physical_optics` | Propagate scalar fields, combine paths and measure fibre overlap |
 | `diffraction` | `pupil_diffraction` | Propagate a sampled pupil field (`wave` extra) |
 | `fiber-scan` | `fiber_scan` | Axial fibre coupling scan after one lens (`wave` extra) |
 | `catalog` | none | Catalog page in the browser |
@@ -867,12 +867,25 @@ from optomech import load_scene, physical_optics
 scene = load_scene("examples/soft_aperture.yaml")
 out = physical_optics(scene, "camera", source="laser", width_mm=8, samples=512, padding=2)
 print(out.report["power"], out.report["diagnostics"])
-intensity = abs(out.field)**2
+intensity = out.irradiance
 ```
 
 `out.x_mm` gives the pixel centres on both axes, with x increasing along columns
-and y along rows. To reuse a trace, pass `result=trace(scene)` from the same
-unchanged scene with full segments and hardware blocking. The [propagation
+and y along rows. `out.field` is a complex grid for one coherent component.
+For mixed orientations it stacks the grids along the first axis. `out.irradiance`
+sums their intensities. To reuse a trace, pass `result=trace(scene, record_paths=True)`
+from the same unchanged scene with full segments and hardware blocking.
+
+To see the two returns at the Michelson output, run
+
+```bash
+uv run optomech physical examples/michelson.yaml cam --source HeNe --width-mm 4 --samples 256
+```
+
+Each arm contributes 0.218691 in isolation. The power sum is 0.437382 and
+constructive interference adds another 0.437382 at this port. Read `power`
+for the combined 0.874764. At a fibre, `coupled_power` measures the part in
+the receiving mode and `coupling` is its fraction of the port power. The [propagation
 guide](../optomech/scene/guide/diffraction.md) covers supported optics, sampling
 limits and how to request the calculation from YAML.
 

@@ -217,8 +217,9 @@ At the same image plane, the lens preserves much less contrast in fine detail un
 ### Follow diffraction through a bench
 
 All the rays at an ideal focus can fit through a pinhole that clips the diffraction spot.
-For a single scalar path, use [physical optics](docs/commands.md#physical) to calculate how much
-light gets through each stop and where it lands. The standard installation includes this solver.
+Use [physical optics](docs/commands.md#physical) to calculate how much light gets through each
+stop, how the fields combine at an interferometer port and how much power enters a single-mode
+fibre. The standard installation includes this solver.
 
 ```sh
 uv run optomech physical examples/soft_aperture.yaml camera --source laser --width-mm 8 --png spot.png

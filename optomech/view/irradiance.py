@@ -48,7 +48,7 @@ def physical_image(scene: Scene, detector: str, *, source: str, width_mm: float,
     image = physical_optics(scene, detector, source=source, width_mm=width_mm, samples=samples, padding=padding)
     report = image.report
     if target is not None:
-        intensity = abs(image.field)**2
+        intensity = image.irradiance
         center = float((image.x_mm[0] + image.x_mm[-1]) / 2)
         pixels = dict(detector=detector, source=source, bins=[samples, samples], wavelength_nm=report["wavelength_nm"],
                       center_mm=[center, center], size_mm=[width_mm, width_mm], effective_direction="transported source axes",

@@ -1,14 +1,16 @@
-"""Recover a single scalar optical path from the non-sequential trace."""
+"""Recover illuminated scalar optical paths from the non-sequential trace."""
 
 from __future__ import annotations
 
 import math
+from collections.abc import Iterator
 from dataclasses import dataclass
 from typing import TYPE_CHECKING
 
 import numpy as np
 
-from ..scene import Element, Scene, SceneError, Source
+from ..engine import kernels as K
+from ..scene import Element, Scene, SceneError, Source, Spectrum, Surface
 
 if TYPE_CHECKING:
     from ..engine.trace import TraceResult
@@ -17,56 +19,124 @@ if TYPE_CHECKING:
 @dataclass(frozen=True)
 class PathStep:
     element: Element
+    surface: Surface
     distance_mm: float
     axis: np.ndarray  # incoming grid normal
-    offset_mm: np.ndarray  # grid centre minus element centre, in world coordinates
+    offset_mm: np.ndarray  # grid centre minus surface vertex, in world coordinates
+    reflected: bool = False
 
 
-def _route(scene: Scene, result: TraceResult, src: Source, detector: str) -> list[Element]:
-    """Use a surviving ray, since a stop can absorb the chief. Splits cannot precede the target."""
-    hits = result.detector_hits.get(detector)
+def _chains(result: TraceResult, src: Source, target: Element, target_index: int,
+            selected: np.ndarray) -> Iterator[list[int]]:
+    """Follow a surviving ray for each incoming path. The chief may have hit a stop."""
+    hits = result.detector_hits.get(target.name)
     first = result.chief_ray_ids[src.name]
     if hits is not None:
         lit = (hits["ray"] >= first) & (hits["ray"] < first + src.rays) & (hits["power"] > 0)
     if hits is None or not lit.any():
-        raise SceneError(f"No illuminated ray from '{src.name}' reaches '{detector}' to define a physical path")
+        raise SceneError(f"No illuminated ray from '{src.name}' reaches '{target.name}' to define a physical path")
     if (hits["dir"][lit, 2] <= 0).any():
-        raise SceneError(f"'{detector}' needs only forward crossings. Set direction: forward on the monitor")
-    keys = hits.get("optical_path", hits["path"])[lit]
-    if (keys != keys[0]).any():
-        raise SceneError(f"'{detector}' receives multiple optical paths from '{src.name}'. Choose a single path")
+        raise SceneError(f"'{target.name}' needs only forward crossings. Set direction: forward on the monitor")
 
+    rows = np.flatnonzero(selected & (result.seg_surface == target_index) &
+                          ((result.seg_status == K.DETECTED) | (result.seg_status == K.MONITORED)))
+    rows = rows[(result.seg_end[rows] - result.seg_start[rows]) @ target.axis > 0]
+    if len(rows) != lit.sum():
+        raise SceneError(f"Inconsistent ray history to '{target.name}'. Retrace the scene")
+    links = result.segment_links
+    if not links:
+        if np.any(selected & ((result.seg_status == K.SPLIT) | (result.seg_status == K.DIFFRACTED))):
+            raise SceneError("Physical propagation through a split needs trace(scene, record_paths=True)")
+        keys = hits.get("optical_path", hits["path"])[lit]
+        if (keys != keys[0]).any():
+            raise SceneError(f"'{target.name}' receives multiple optical paths. Retrace with record_paths=True")
+        i = rows[0]
+        yield np.flatnonzero(result.seg_ray[:i + 1] == result.seg_ray[i]).tolist()
+        return
+
+    # Segment IDs are ordered but can have gaps from ghosts and other scenes in a batch.
+    _, indices = np.unique(links["path"][rows], return_index=True)
+    for row in rows[indices]:
+        chain = [row]
+        while (parent := links["parent"][row]) >= 0:
+            row = np.searchsorted(links["id"], parent)
+            if row >= chain[-1] or links["id"][row] != parent:
+                raise SceneError("Incomplete optical path. Retrace with record_paths=True")
+            chain.append(row)
+        if links["wrong_medium"][chain].any():
+            raise SceneError("A ray crossed an unexpected medium on the physical path")
+        yield chain[::-1]
+
+
+def _routes(scene: Scene, result: TraceResult, src: Source, target: Element,
+            selected: np.ndarray) -> list[tuple[tuple[int, bool], ...]]:
+    """Identify branches by their actual faces and reflection choices, ignoring passive monitors
+    and the two automatic polarization copies used by the ray tracer at interference ports.
+    """
     elements = {el.name: el for el in scene.elements}
     surfaces = scene.traced_surfaces
-    route: list[Element] = []
-    rows = np.flatnonzero(result.seg_ray == hits["ray"][lit].min())
-    for i in rows:
-        k = result.seg_surface[i]
-        if k < 0:
-            break
-        if k >= len(surfaces) or result.seg_wavelength_nm[i] != src.wavelength_nm:
-            raise SceneError("Trace does not match this scene. Retrace before physical propagation")
-        el = elements[surfaces[k].element]
-        if not surfaces[k].curvature and not surfaces[k].asphere and abs(
-            (result.seg_end[i] - surfaces[k].origin) @ surfaces[k].frame[2]
-        ) > 1e-7:
-            raise SceneError(f"Trace does not match the plane of '{el.name}'. Retrace the scene")
-        if el.name == detector:
-            if np.dot(result.seg_end[i] - result.seg_start[i], el.axis) > 0:
-                return [*route, el]
+    target_index = next(i for i, s in enumerate(surfaces) if s.element == target.name)
+    routes: dict[tuple[tuple[int, bool], ...], None] = {}
+    parents = None
+    for chain in _chains(result, src, target, target_index, selected):
+        route: list[tuple[int, bool]] = []
+        for j, i in enumerate(chain):
+            k = result.seg_surface[i]
+            if k < 0 or k >= len(surfaces) or result.seg_wavelength_nm[i] != src.wavelength_nm:
+                raise SceneError("Trace does not match this scene. Retrace before physical propagation")
+            face = surfaces[k]
+            el = elements[face.element]
+            normal = face.frame[2]
+            if not face.curvature and not face.asphere and not face.curvature_y and abs(
+                (result.seg_end[i] - face.origin) @ normal
+            ) > 1e-7:
+                raise SceneError(f"Trace does not match the plane of '{el.name}'. Retrace the scene")
+            if j == len(chain) - 1:
+                route.append((k, False))
+                break
+            if el.type == "monitor":
+                continue
+            reflected = face.kind == "mirror"
+            if len(el.surfaces) == 1 and face.kind == "split" and not face.curvature and face.film is None:
+                # The primary and its child share a ray ID. Distinguish them by which side
+                # of the splitter the next segment enters, even on a return crossing.
+                nxt = chain[j + 1]
+                inc = result.seg_end[i] - result.seg_start[i]
+                reflected = bool((inc @ normal) * ((result.seg_end[nxt] - result.seg_start[nxt]) @ normal) < 0)
+                if not result.segment_links or result.seg_status[i] != K.SPLIT:
+                    raise SceneError(f"Missing split history at '{el.name}'. Retrace with record_paths=True")
+                if parents is None:
+                    # IDs may be sparse across a batch. Bound memory by this scene's segment count.
+                    parents = np.sort(result.segment_links["parent"])
+                event = result.segment_links["id"][i]
+                if parents.searchsorted(event, "right") - parents.searchsorted(event) < 2:
+                    refl = face.reflectance
+                    if isinstance(refl, Spectrum):
+                        angle = math.degrees(math.acos(min(1., abs(inc @ normal) / np.linalg.norm(inc))))
+                        refl = float(refl.at_angle(src.wavelength_nm, angle)[0])
+                    if refl > 0:
+                        raise SceneError(f"Missing reflection at '{el.name}'. Retrace with min_child_power=0")
+            elif not (el.type == "lens" and face.kind == "refract" or
+                      len(el.surfaces) == 1 and (el.type in ("ideal_lens", "mirror")
+                      or el.type == "phase_plate" and face.kind == "phase" and len(face.orders) == 1
+                      or el.type == "filter" and face.kind == "filter")):
+                raise SceneError(f"Physical propagation does not support '{el.name}' ({el.type}, {face.kind}) on this path")
+            route.append((k, reflected))
+        key = tuple(route)
+        if key in routes:
             continue
-        if el.type == "monitor":  # passive readouts must not introduce extra grid cropping
-            continue
-        face = surfaces[k]
-        if not (len(el.surfaces) == 1 and (
-            el.type == "ideal_lens"
-            or el.type == "mirror" and not face.curvature and not face.asphere
-            or el.type == "phase_plate" and face.kind == "phase" and len(face.orders) == 1
-            or el.type == "filter" and face.kind == "filter"
-        )):
-            raise SceneError(f"Physical propagation does not support '{el.name}' ({el.type}, {face.kind}) on this path")
-        route.append(el)
-    raise SceneError(f"No continuous ray history to '{detector}'. Trace with full segments")
+        # The first difference must be two outputs of the same splitter. A partial
+        # optic bypass cannot be treated as a second copy of the whole launch.
+        for other in routes:
+            for a, b in zip(key, other):
+                if a != b:
+                    if a[0] != b[0] or surfaces[a[0]].kind != "split":
+                        raise SceneError(f"'{target.name}' receives multiple optical paths without a common splitter")
+                    break
+        if len(routes) >= 32:
+            raise SceneError("Physical propagation supports at most 32 coherent paths to a detector")
+        routes[key] = None
+    return list(routes)
 
 
 def _screens(scene: Scene, start: np.ndarray, axis: np.ndarray, length: float, radius: float,
@@ -107,9 +177,9 @@ def _screens(scene: Scene, start: np.ndarray, axis: np.ndarray, length: float, r
     return sorted(screens, key=lambda item: item[0])
 
 
-def physical_path(scene: Scene, result: TraceResult, source: str, detector: str, *, width_mm: float) -> list[PathStep]:
-    """A traced path in air, keeping the grid normal along the source axis and folding it at flat mirrors."""
-    scene.detector_direction(detector, "forward")
+def physical_paths(scene: Scene, result: TraceResult, source: str, detector: str, *, width_mm: float) -> list[list[PathStep]]:
+    """Recover forward routes through centred optics, one step per surface vertex plane."""
+    target, _ = scene.detector_direction(detector, "forward")
     src = next((s for s in scene.sources if s.name == source), None)
     if (src is None or src.type not in ("gaussian", "collimated") or src.medium not in (None, "air", 1.0)
             or src.given is not None or src.bundle is not None or src.preview_pupil is not None or src.aim is not None):
@@ -123,36 +193,62 @@ def physical_path(scene: Scene, result: TraceResult, source: str, detector: str,
         raise SceneError("Trace does not match this scene. Retrace before physical propagation")
     if scene.obstacles or scene.extra_blockers or scene.trace_blockers is not None:
         raise SceneError("Physical propagation cannot model custom hardware blockers or obstacles. Use planar blocks")
-    route = _route(scene, result, src, detector)
     first = result.chief_ray_ids[source]
-    blocked = result.seg_end[(result.seg_surface == -2) & (result.seg_ray >= first)
-                             & (result.seg_ray < first + src.rays) & (result.seg_power > 0)]
+    selected = (result.seg_ray >= first) & (result.seg_ray < first + src.rays) & (result.seg_power > 0)
+    if result.stopped_at_bounce_limit and np.any(selected & (result.seg_status == K.SPLIT)):
+        unfinished = np.isin(result.seg_status, (K.CONTINUES, K.MONITORED, K.SPLIT, K.GHOST, K.DIFFRACTED))
+        if np.any(selected & unfinished & (result.seg_bounce == result.seg_bounce.max())):
+            raise SceneError("A split path is incomplete. Retrace with a larger max_bounces")
+    blocked = result.seg_end[selected & (result.seg_surface == -2)]
+    routes = _routes(scene, result, src, target, selected)
+    surfaces = scene.traced_surfaces
+    elements = {el.name: el for el in scene.elements}
+    return [_steps(scene, src, [(elements[surfaces[k].element], surfaces[k], reflected) for k, reflected in route],
+                   blocked, width_mm) for route in routes]
+
+
+def _steps(scene: Scene, src: Source, route: list[tuple[Element, Surface, bool]],
+           blocked: np.ndarray, width_mm: float) -> list[PathStep]:
     start, axis = np.asarray(src.position), np.asarray(src.frame[2])
     radius = width_mm / math.sqrt(2)
     steps: list[PathStep] = []
     previous = None
-    for el in route:
-        delta = np.asarray(el.position) - start
+    for i, (el, face, reflected) in enumerate(route):
+        delta = np.asarray(face.origin) - start
         length = float(delta @ axis)
-        normal = np.asarray(el.axis)
-        if length <= 0 or np.linalg.norm(length * axis - delta) > 1e-8:
-            raise SceneError(f"'{el.name}' must be centred on the forward physical path")
-        if el.type == "mirror" and abs(normal @ axis) < 1e-9:
-            raise SceneError(f"'{el.name}' cannot fold the physical grid at grazing incidence")
-        if el.type != "mirror" and np.linalg.norm(np.cross(normal, axis)) > 1e-9:
-            raise SceneError(f"'{el.name}' must be perpendicular to the physical path")
+        offset = length * axis - delta
+        normal = np.asarray(face.frame[2])
+        if length <= 0 or (el.type not in ("detector", "monitor") and np.linalg.norm(offset) > 1e-8):
+            raise SceneError(f"'{face.name}' must be centred on the forward physical path")
+        if abs(normal @ axis) < 1e-9:
+            raise SceneError(f"'{face.name}' cannot bend the physical grid at grazing incidence")
+        folded = face.kind == "split" or (face.kind == "mirror" and not face.curvature and not face.asphere)
+        if not folded and np.linalg.norm(np.cross(normal, axis)) > 1e-9:
+            raise SceneError(f"'{face.name}' must be perpendicular to the physical path")
+        if face.kind == "refract" and el is not previous:
+            faces = el.surfaces if normal @ axis > 0 else el.surfaces[::-1]
+            if any(i + j >= len(route) or route[i + j][1] is not f for j, f in enumerate(faces)):
+                raise SceneError(f"Physical propagation needs all faces of '{el.name}' in transmission order")
         if blocked.size:
             # Hardware met only beyond a selected monitor does not clip its incoming field.
             z = (blocked - start) @ axis
             near = np.linalg.norm(blocked - start - z[:, None] * axis, axis=1) <= radius
             if (near & (z >= 0) & (z <= length)).any():
-                raise SceneError(f"Hardware blocks rays ahead of '{el.name}'. Physical propagation needs a clear path")
+                raise SceneError(f"Hardware blocks rays ahead of '{face.name}'. Physical propagation needs a clear path")
         prev_z = 0.
-        for z, stop, offset in _screens(scene, start, axis, length, radius, previous, el):
-            steps.append(PathStep(stop, z - prev_z, axis, offset))
+        for z, stop, shift in _screens(scene, start, axis, length, radius, previous, el):
+            steps.append(PathStep(stop, stop.surfaces[0], z - prev_z, axis, shift))
             prev_z = z
-        steps.append(PathStep(el, length - prev_z, axis, np.zeros(3)))
-        start, previous = np.asarray(el.position), el
-        if el.type == "mirror":
+        steps.append(PathStep(el, face, length - prev_z, axis, offset, reflected))
+        start, previous = np.asarray(face.origin), el
+        if reflected:
             axis = axis - 2 * (axis @ normal) * normal
     return steps
+
+
+def physical_path(scene: Scene, result: TraceResult, source: str, detector: str, *, width_mm: float) -> list[PathStep]:
+    """Select an unambiguous single path."""
+    paths = physical_paths(scene, result, source, detector, width_mm=width_mm)
+    if len(paths) != 1:
+        raise SceneError(f"'{detector}' receives multiple optical paths")
+    return paths[0]

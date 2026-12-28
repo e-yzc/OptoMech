@@ -2,7 +2,7 @@
 
 import numpy as np
 import pytest
-from physics_bench import CHIEF_ONLY, det, monitor
+from physics_bench import CHIEF_ONLY, det, monitor, window
 
 from optomech import SceneError, scene_from_dict, trace
 from optomech.wave.physical_path import physical_path
@@ -37,3 +37,19 @@ def test_cannot_silently_skip_an_optic_in_the_grid_outside_the_ray_bundle():
     partial = dict(monitor(20, diameter=.2), type="filter", transmittance=.5, position=[20, 1.7, 0])
     with pytest.raises(SceneError, match="may intercept"):
         _path(partial, det(40))
+
+
+def test_split_needs_ancestry_and_unpruned_children():
+    split = dict(name="BS", type="beamsplitter", position=[20, 0, 0], yaw_deg=135, diameter=8, reflectance=.2)
+    scene = scene_from_dict(dict(sources=[CHIEF_ONLY], elements=[split, det(50)]))
+    with pytest.raises(SceneError, match="record_paths=True"):
+        physical_path(scene, trace(scene), "src", "det", width_mm=2)
+    with pytest.raises(SceneError, match="min_child_power=0"):
+        physical_path(scene, trace(scene, record_paths=True, min_child_power=.3), "src", "det", width_mm=2)
+
+
+def test_reverse_lens_orders_faces_and_retains_detector_offset():
+    path = _path(window(1.5, yaw=180), det(100, y=.01))
+    assert [s.surface.name for s in path] == ["W.s2", "W.s1", "det"]
+    assert [s.distance_mm for s in path] == pytest.approx([45., 10., 45.])
+    np.testing.assert_allclose(path[-1].offset_mm, [0., -.01, 0.], atol=1e-12)

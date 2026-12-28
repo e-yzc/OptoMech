@@ -354,9 +354,10 @@ def physical_optics(detector: str, source: str, width_mm: float,
                     scene_yaml: str | None = None, scene_path: str | None = None,
                     samples: int = 512, padding: int = 2, png_path: str | None = None,
                     allow_large: bool = False) -> dict[str, Any]:
-    """Propagate a Gaussian or collimated scalar field along one traced path to a detector or monitor.
+    """Propagate a Gaussian or collimated source and combine the fields at a detector, fibre or monitor.
 
-    Use the angular spectrum method in air. Set width_mm to the square window side, samples to
+    Supports centred refractive optics, flat splitters and Gaussian mode overlap. Curved faces use
+    vertex-plane phase screens. Set width_mm to the square window side, samples to
     the number of points per side and padding to the FFT side multiplier. Inspect diagnostics and
     repeat at finer sampling and larger windows to check convergence. png_path writes a new
     irradiance image in the transported source frame. allow_large overrides the ray memory guard.

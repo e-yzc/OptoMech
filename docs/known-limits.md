@@ -56,11 +56,13 @@ for specific defects and workarounds and [the report guide](../optomech/scene/gu
 
 ## The field, beams and fibres
 
-- **Scalar angular spectrum propagation** follows one monochromatic path in air. It requires
-  a surviving ray and supports thin optics, flat folds and perpendicular stops. Thick lenses,
-  coherent recombination and vector fields fall outside this model. The grid must resolve
-  the smallest feature and contain the beam at every plane. Check the [sampling guidance](../optomech/scene/guide/diffraction.md)
-  before using a spot size or power. Fibre coupling and optimization use separate calculations.
+- **Scalar angular spectrum propagation** requires a surviving ray along each route from
+  one monochromatic source. Curved faces use phase screens at the vertices and normal-incidence
+  power coefficients. Steep or strongly curved beams can exceed that approximation.
+  One fixed grid must resolve both the smallest waist and the widest beam. A micrometre
+  fibre and a millimetre pupil can require more samples than the grid allows.
+  Check the [path and sampling limits](../optomech/scene/guide/diffraction.md) before
+  using a spot size or coupling. The optimizer uses its own coupling objective.
 
 - **Sharp pupil edges.** Finite beamlets smooth a cut. When clipped beams overlap, check
   `wave.port_power` and `wave.coupling` at increasing ray counts, especially near cancellation.

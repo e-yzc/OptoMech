@@ -28,27 +28,59 @@ Read the `physical` block in the final report. Fast previews and interactive
 viewer measurements skip this calculation. The existing `wave` block and
 optimizer still use their usual models.
 
-The non-sequential trace must find one illuminated route. A surviving off-axis
-ray can establish the route when a stop blocks the chief. The solver samples
-the Gaussian source at its launch plane, or treats a collimated disc as a
-coherent uniform field. It propagates each spatial frequency through air with
-the scalar Helmholtz phase, including decay above the propagating band.
-The phase reference is zero on axis at launch. Each mirror adds π and reflects
-the transverse axes. Read `x_axis_world` and `y_axis_world` for their final orientation.
+The trace must find an illuminated ray on each route to the selected port.
+A surviving off-axis ray can establish a route when a stop blocks the chief.
+Use one monochromatic Gaussian source or a collimated disc. The disc launches
+a coherent uniform field. Each spatial frequency propagates with the scalar
+Helmholtz phase in the local medium. The phase is zero on axis at launch.
 
-Use a monochromatic scalar source and centred optics perpendicular to the
-beam. Flat folding mirrors can be oblique. The solver projects their openings
-onto the transverse plane. It handles ideal thin lenses, transmitting filters
-including graded profiles, single-order transmitting phase plates, and finite
-opaque blocks such as irises. Blocks can be displaced across the beam.
-Coefficients use the axis angle of incidence. Only the selected aperture and
-optical branch continue at each optic. Passive monitors leave propagation unchanged.
-Use a clear path without hardware clipping. Custom obstacles, thick lenses,
-split paths and polarization are unsupported. A geometric trace can miss
-hardware that would intercept only the diffracted tails.
+### Reading the optical path
 
-Check `path` for each element's `incident_power` and outgoing `power`. A drop
-between elements can mean light left the numerical window. No power is restored.
+For one route, read `path`. For several routes, each entry in `paths` lists
+the surfaces on one route, including any shared sections. Each step gives
+`incident_power` and outgoing `power` for that route in isolation.
+
+- Centred lenses transmit through each face in traversal order. Read
+  `index_in` and `index_out` for the indices at the source wavelength.
+  The solver uses the glass thickness between vertices and the surface sag
+  as a phase screen at each vertex. It applies the specified AR reflectance
+  in band and the normal-incidence Fresnel loss elsewhere. Ghosts are excluded.
+- A mirror adds π and reflects the transverse axes. Curved mirrors require
+  normal incidence on axis and apply twice the sag to the path. With large
+  deflections the phase screen can be inaccurate even on a fine grid.
+- Flat mirrors and thin splitters can be oblique. Their footprints are
+  projected onto the transverse grid. A splitter applies the specified
+  reflection phase and the power fractions at the axis angle. Follow
+  `branch` to distinguish reflection and transmission at each encounter.
+- Ideal thin lenses, filters including graded profiles, single-order transmitting
+  phase plates, stops and detector planes must be perpendicular to the axis.
+  Stops and receivers may be displaced across the beam. Passive monitors
+  leave propagation unchanged.
+
+### Interference and fibre coupling
+
+The solver combines up to 32 routes from one source. Set `children.min_power`
+to zero to retain weak reflections. The output grids must share a centre and
+align up to flips and quarter turns. Read `x_axis_world` and `y_axis_world`
+for the final frame. For mixed orientations, `field_components` counts the
+independent contributions to the unpolarized intensity. Explicit polarization,
+finite linewidth, custom obstacles and hardware clipping are unsupported.
+The trace can miss hardware that intercepts only the diffracted tails.
+
+At a port with several routes, `incoherent_power` sums their individual powers.
+Add `interference_power` to get the final `power`. The latter includes the
+detector aperture. The solver projects the combined field onto the Gaussian
+mode centred on the receiving fibre, using its mode field diameter at the source
+wavelength. `coupled_power` is the guided power. Its fraction of the port power
+is `coupling`. A dark port makes that ratio unreliable. Check `coupling_error`
+for cancellation, a truncated mode, fewer than four samples across its diameter
+or an unresolved field. When the receiver is offset, `detector_center_mm` gives
+its centre in the transported frame.
+
+### Checking the grid
+
+A power drop between elements can mean light left the numerical window.
+No power is restored.
 The final `centroid_mm` and `d4sigma_mm` describe the light inside the selected
 aperture and window. Hard edges can make second moments especially sensitive
 to window size.

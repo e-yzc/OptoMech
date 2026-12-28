@@ -60,8 +60,9 @@ the user would need to reproduce your conclusion.
 - For fibre coupling give `fiber.model`. Distinguish the fraction coupled from the power in the
   guided mode. With clipping and mode mismatch, compare field estimates at increasing ray counts.
   For [remapped pupils](https://github.com/e-yzc/OptoMech/blob/main/docs/validation.md#remapped-pupils), check convergence of port power and coupling together.
-- For diffraction through a stop on a single scalar path, use `physical_optics` or
-  `optomech physical`. Check the power at the stop and detector as you refine the grid.
+- For scalar diffraction and coherent recombination use `physical_optics` or `optomech physical`.
+  Check convergence in window width, samples and padding. On a fibre, distinguish
+  `physical.coupled_power` from the fraction `physical.coupling`. Check `coupling_error`.
 - For a clearance question report `mechanics.collision_bodies.mode`. Check hardware overlap in
   `collisions` separately from beam obstruction. Before recommending a build, inspect solid models,
   unmounted parts, assemblies, cages, source supports and clearances.

@@ -71,7 +71,7 @@ children:                         # optional
                                   # this share of its parent's power to be traced (default 0: drop only rays of no power)
 coupling:                         # optional
   model: paraxial                 # how a coupling into a single-mode fibre is computed: paraxial (default) or field
-field:                            # optional scalar propagation along one path in a full trace report
+field:                            # optional scalar propagation to one port in a full trace report
   model: physical
   source: laser
   detector: camera
@@ -82,8 +82,9 @@ materials: {...}                  # optional; glasses of the scene's own (see Ma
 ```
 
 Read `physical.power` for the diffracted power inside the selected detector aperture.
-Check [the path and grid limits](guide/diffraction.md) before using it. This additional
-measurement leaves detector ray counts and fibre coupling unchanged.
+For a receiving fibre, read `physical.coupled_power` and `physical.coupling`.
+Check [the path and grid limits](guide/diffraction.md) before using them. The
+`coupling` setting above selects the optimizer objective independently.
 
 For a convex support give `name`, world `vertices` and indexed `faces` under `obstacles`.
 See [the tetrahedron example](guide/aiming.md#trace-a-convex-support-and-export-it-to-step).

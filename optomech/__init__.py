@@ -34,11 +34,12 @@ __all__ = [
 
 def physical_optics(scene: Scene, detector: str, *, source: str, width_mm: float, samples: int = 512,
                     padding: int = 2, result: TraceResult | None = None, allow_large: bool = False) -> "PhysicalResult":
-    """Propagate a Gaussian or collimated scalar field along one traced path to a detector or monitor.
+    """Propagate a Gaussian or collimated source along traced routes to a detector or monitor.
 
     Return the complex field, transverse coordinates in mm and a JSON-ready report.
     Inspect report["diagnostics"] and check convergence in width_mm, samples and padding.
-    Supply a matching trace with full history to reuse the path.
+    For split routes reuse trace(scene, record_paths=True). Read .irradiance for the intensity
+    summed across independent components, and report["coupled_power"] for a resolved fibre.
     """
     from .analysis.physical import physical_optics as propagate
 
