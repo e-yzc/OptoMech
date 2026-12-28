@@ -48,13 +48,13 @@ nb::tuple tally(Indices ent, Indices best_k, Reals power, Codes status, Indices 
     // Inputs may share storage. Totals must be independent of every other column.
     auto outputs = std::tie(hits, incorrect, stopped, behind, w_stopped, w_hit, w_behind, body_rays, body_power,
                             escaped, tirs);
-    auto check = [&](const auto &out) {
+    auto check = [&](const auto &out, const auto &...totals) {
         auto overlaps = [&](const auto &...a) { return (om::overlaps(out, a) || ...); };
         if (overlaps(ent, best_k, power, status, gorder, role, wrong, tir) ||
-            std::apply([&](const auto &...a) { return (0 + ... + int(om::overlaps(out, a))); }, outputs) > 1)
+            (0 + ... + int(om::overlaps(out, totals))) > 1)
             throw nb::value_error("Expected disjoint tally outputs");
     };
-    std::apply([&](const auto &...a) { (check(a), ...); }, outputs);
+    std::apply([&](const auto &...a) { (check(a, a...), ...); }, outputs);
 
     Owned<I> escape(n), seen(n), ghost_seen(n);
     size_t n_escape = 0, n_seen = 0, n_ghost = 0, n_stop = 0;
