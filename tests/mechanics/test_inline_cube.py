@@ -66,13 +66,17 @@ def test_a_rectangular_plate_with_the_same_diagonal_is_still_a_plate():
     assert mechanics.optic_envelope(el).size[0] == pytest.approx(1.0)
 
 
-def test_cube_shortlist_skips_clearance_but_keeps_a_shallow_collision():
+@pytest.mark.parametrize(("optic", "end"), [
+    (CUBE, 62.7),
+    ({**POSE, "type": "block", "axis": [1, 0, 0], "diameter": SIDE}, 53.0),
+])
+def test_shortlist_skips_clearance_but_keeps_a_shallow_collision(optic, end):
     pytest.importorskip("build123d")
-    # Along +x the cube ends at 62.7 mm. A 20 µm overlap across 10 × 10 mm
+    # At the +x face a 20 µm overlap across 10 × 10 mm
     # exceeds the CAD volume threshold despite being below the primitive depth tolerance.
     for gap in (0.5, -0.02):
-        scene = scene_from_dict({"sources": [CHIEF_ONLY], "elements": [CUBE], "obstacles": [
-            {"name": "block", "center": [63.7 + gap, 0, 0], "size": [2, 10, 10]}]})
+        scene = scene_from_dict({"sources": [CHIEF_ONLY], "elements": [optic], "obstacles": [
+            {"name": "block", "center": [end + 1 + gap, 0, 0], "size": [2, 10, 10]}]})
         built = {}
         hits = cad.scene_collisions(scene, use_vendor=False, solids=built)["collisions"]
         if gap > 0:

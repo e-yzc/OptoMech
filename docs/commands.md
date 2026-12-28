@@ -126,7 +126,8 @@ mistake the caller can fix comes back as a tool error with the same message the 
 
 ```
 optomech trace SCENE [--rays N] [--png FILE] [--irradiance DETECTOR FILE] [--ghosts N]
-                       [--min-child-power X] [--no-blocking] [--vendor-bodies] [--max-bounces N]
+                       [--min-child-power X] [--no-blocking] [--max-bounces N]
+                       [--vendor-bodies | --no-cad | --no-collisions]
                        [--field-quality progressive|fast|full]
 ```
 
@@ -147,6 +148,9 @@ Traces every source of the scene and prints the report.
   than the share X (0 <= X < 1) of its parent ray's power. The light dropped is lost. Default: the scene's
   `children: {min_power}`, else 0.
 - `--no-blocking`: mounts, posts and other hardware stop no light. Use it to see what the optics alone do.
+- `--no-cad` checks collisions with approximate boxes and cylinders even when CAD is installed.
+- `--no-collisions` skips collision checks. The report sets `collisions` to `null` and
+  `mechanics.collision_bodies.mode` to `skipped`. Hardware still blocks rays with either option.
 - `--vendor-bodies`: check collisions against the vendor STEP bodies instead of the models built from the catalog
   records. Every body must be in the cache (`fetch`).
 - `--max-bounces N`: most interactions a ray may have (default 64).
@@ -274,7 +278,8 @@ direction, rays, pixel_roi, blocking, png_path)`.
 ## optimize
 
 ```
-optomech optimize SCENE [-o SOLVED.yaml] [--png FILE] [--max-iterations N] [--vendor-bodies]
+optomech optimize SCENE [-o SOLVED.yaml] [--png FILE] [--max-iterations N]
+                          [--vendor-bodies | --no-cad | --no-collisions]
 ```
 
 Solves the scene's `optimize` block: moves and turns the elements it names, within their ranges, until the detector
@@ -285,6 +290,9 @@ targets are met. Parts are never changed. The block's format is in
   `-o` the solved scene is not written or printed anywhere.
 - `--png FILE`: a before and after image of the target detectors.
 - `--max-iterations N`: default 40.
+- `--vendor-bodies`, `--no-cad` and `--no-collisions` apply to the solved scene as in `trace`.
+  The solver still enforces `avoid_collisions` during the search. The last two options add
+  `collision_mode` to the result with the value `primitives` or `skipped`, respectively.
 
 Output keys: `converged`, `status`, `all_targets_met`, `iterations`, `merit`, `variables` (each one's `change`,
 `allowed` range and `at_limit`), `targets` (each one's `start`, `value`, `tolerance` and `met`), `sensitivity`,

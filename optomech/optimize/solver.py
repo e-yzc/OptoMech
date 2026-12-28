@@ -718,12 +718,13 @@ def _result(problem: _Problem, solution, values: dict, end, max_iterations: int,
 
 def optimize(text: str, max_iterations: int = 40, use_vendor: bool = False, png: str | None = None,
              gain_stop: float | None = None, allow_large: bool = False, *, settings: dict | None = None,
-             rays: int | None = None, finalize: Callable[[str, set[str]], str] | None = None) -> tuple[dict, str]:
+             collision_mode: str = "cad", rays: int | None = None, finalize: Callable[[str, set[str]], str] | None = None) -> tuple[dict, str]:
     """Solve the `optimize` block of a scene given as YAML text. Returns the result and the solved scene text,
     which is the input with only the varied numbers changed. gain_stop: the relative-gain stop, GAIN_STOP if None.
     A scene whose rays would take too much memory to trace is refused before anything is traced unless allow_large
     (check_rays). Editor settings and ray overrides apply only to this run. The optional finalizer resolves
-    automatic hardware on the rounded placement before its verification trace."""
+    automatic hardware on the rounded placement before its verification trace. collision_mode only controls
+    the final report. The solver always honors avoid_collisions."""
     problem = _Problem(text if settings is None else {**load_yaml(text), "optimize": settings})
     if rays is not None:
         set_rays(problem.scene, rays)
@@ -751,7 +752,8 @@ def optimize(text: str, max_iterations: int = 40, use_vendor: bool = False, png:
 
         if png or gain_stop is not None:
             raise SceneError("optimization PNG and gain_stop require least-squares targets")
-        result, _, _ = solve_placement(problem, max_iterations, use_vendor=use_vendor, verify_scene=verify_scene)
+        result, _, _ = solve_placement(problem, max_iterations, use_vendor=use_vendor,
+                                       collision_mode=collision_mode, verify_scene=verify_scene)
         return result, solved_text
     solution = _solve(problem, max_iterations, gain_stop=gain_stop)
     x, start, history = solution[:3]
@@ -764,7 +766,7 @@ def optimize(text: str, max_iterations: int = 40, use_vendor: bool = False, png:
             raise SceneError("Final placement has a collision. " + collisions[0]["message"])
     end = (solved, trace(solved, device="cpu", dtype="float64", wave=problem.wave))
     problem.rays += end[1].rays_traced
-    report = analysis.summarize(*end, use_vendor=use_vendor)
+    report = analysis.summarize(*end, use_vendor=use_vendor, collisions=collision_mode)
     result = _result(problem, solution, values, end, max_iterations, report)
     if png:
         from ..view.render import render_optimization

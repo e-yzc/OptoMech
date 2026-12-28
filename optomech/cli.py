@@ -75,6 +75,16 @@ def _preview(report: dict) -> None:
     print(json.dumps(report), file=sys.stderr, flush=True)
 
 
+def _collision_options(parser: argparse.ArgumentParser) -> None:
+    group = parser.add_mutually_exclusive_group()
+    group.add_argument("--vendor-bodies", action="store_true", help=_VENDOR_BODIES)
+    group.add_argument("--no-cad", dest="collision_mode", action="store_const", const="primitives",
+                       help="Check final collisions with approximate boxes and cylinders.")
+    group.add_argument("--no-collisions", dest="collision_mode", action="store_const", const="skipped",
+                       help="Skip the final collision check. Hardware still blocks rays.")
+    parser.set_defaults(collision_mode="cad")
+
+
 def _cmd_trace(args) -> dict:
     from .view.render import png_target, render_irradiance, render_png
 
@@ -88,7 +98,7 @@ def _cmd_trace(args) -> dict:
     result = trace(scene, device=args.device, dtype=args.dtype, max_bounces=args.max_bounces, block=not args.no_blocking,
                    ghost_order=ghosts, min_child_power=args.min_child_power,
                    record_segments=True if args.png else "report", record_power="summary" if args.power_balance else False)
-    report = summarize(scene, result, use_vendor=args.vendor_bodies,
+    report = summarize(scene, result, use_vendor=args.vendor_bodies, collisions=args.collision_mode,
                        field_quality=args.field_quality, on_preview=_preview)
     if args.irradiance:
         from .analysis.irradiance import sensor_irradiance
@@ -168,7 +178,10 @@ def _cmd_optimize(args) -> dict:
     output = Path(args.output) if args.output is not None else None
     with scene_output(output, kind="solved scene", png=png) as (staged, image):
         result, solved = optimize(text, max_iterations=args.max_iterations, png=str(image) if image else None,
-                                  use_vendor=args.vendor_bodies, allow_large=args.allow_large)
+                                  use_vendor=args.vendor_bodies, allow_large=args.allow_large,
+                                  collision_mode=args.collision_mode)
+        if args.collision_mode != "cad":
+            result["collision_mode"] = args.collision_mode
         if staged is not None:
             staged.write_text(solved, encoding="utf-8")
             result["solved_scene"] = args.output
@@ -397,7 +410,7 @@ def main(argv: list[str] | None = None) -> int:
     t.add_argument("--irradiance", nargs=2, metavar=("DETECTOR", "PNG"),
                    help="write a geometric irradiance image at a detector with pixel_um")
     t.add_argument("--no-blocking", action="store_true", help="let rays pass through mounts, posts and other hardware")
-    t.add_argument("--vendor-bodies", action="store_true", help=_VENDOR_BODIES)
+    _collision_options(t)
     t.add_argument("--ghosts", type=int, default=None,
                    help="trace ghost rays up to this many Fresnel reflections (0 disables). "
                         "Defaults to the scene's fresnel.ghost_order or 0.")
@@ -487,7 +500,7 @@ def main(argv: list[str] | None = None) -> int:
     o.add_argument("-o", "--output", default=None, help="write the solved scene here (the input with only the varied numbers changed)")
     o.add_argument("--png", default=None, help="also write a before/after image of the target detectors to this path")
     o.add_argument("--max-iterations", type=int, default=40)
-    o.add_argument("--vendor-bodies", action="store_true", help=_VENDOR_BODIES)
+    _collision_options(o)
     o.add_argument("--allow-large", action="store_true", help=_ALLOW_LARGE)
 
     v = sub.add_parser("view", aliases=["gui"], help="open the design workspace, a scene or a recorded session")

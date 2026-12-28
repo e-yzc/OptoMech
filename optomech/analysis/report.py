@@ -930,6 +930,7 @@ def summarize(scene: Scene, res: TraceResult, use_vendor: bool = False, collisio
     collisions="primitives" checks them as upright boxes and cylinders instead (mechanics.primitive_collisions),
     without the CAD kernel: what a search that judges many designs runs. "cad" (the default) compares solids, and falls back to
     the primitives where the CAD kernel (the optional [cad] extra) is not installed; collision_bodies says so.
+    "skipped" leaves collisions null while retaining the assembly and ray blocking diagnostics.
 
     built (mechanics.build of this scene) and prim (with collisions="primitives": mechanics.primitive_collisions of
     this scene and `built`, without keep-outs): where the caller has them already (from its own hardware
@@ -940,9 +941,9 @@ def summarize(scene: Scene, res: TraceResult, use_vendor: bool = False, collisio
     quality = FieldReport(field_quality, on_preview)
     if defer_collisions and (not interactive or use_vendor or collisions != "cad"):
         raise ValueError("Only interactive model checks may be deferred")
-    if collisions not in ("cad", "primitives"):
-        raise ValueError(f"collisions must be 'cad' or 'primitives', not {collisions!r}")
-    if collisions == "primitives" and use_vendor:
+    if collisions not in ("cad", "primitives", "skipped"):
+        raise ValueError(f"collisions must be 'cad', 'primitives' or 'skipped', not {collisions!r}")
+    if collisions != "cad" and use_vendor:
         raise ValueError("vendor bodies are solids: use_vendor needs collisions='cad'")
     surfaces = scene.traced_surfaces
     launched = res.rays_launched
@@ -1133,8 +1134,8 @@ def summarize(scene: Scene, res: TraceResult, use_vendor: bool = False, collisio
     if diagnostic_targets is not None:
         for index in range(hardware_start, len(diagnostics)):
             diagnostic_targets[index] = {"hardware": True}
-    if defer_collisions:
-        clash = {"collisions": None, "bodies": {"mode": "pending"}}
+    if defer_collisions or collisions == "skipped":
+        clash = {"collisions": None, "bodies": {"mode": "pending" if defer_collisions else "skipped"}}
     else:
         clash = collision_check(scene, mech, diagnostics, diagnostic_targets, use_vendor=use_vendor,
                                 collisions=collisions, prim=prim)

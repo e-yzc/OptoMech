@@ -243,7 +243,10 @@ This selection cannot recover crossings already excluded by the scene.
 
 Check `mechanics.collision_bodies.mode` when comparing clearances. The `cad` mode checks model
 solids, `vendor` uses cached vendor bodies for hardware and `primitives` checks approximate
-boxes and cylinders. The fallback to primitives without CAD adds a diagnostic. Check
+boxes and cylinders. The fallback to primitives without CAD adds a diagnostic.
+The CLI option `--no-cad` selects primitives explicitly. With `--no-collisions`, the mode is
+`skipped` and `collisions` is null. Only an empty list indicates that a check found no collisions.
+Hardware can still block rays in either mode. Check
 `mechanics.unmounted`, cages and any placeholder holders separately. The parts list reports a
 `priced_subtotal_usd` and a null `total_cost_usd` if prices or custom items are missing.
 

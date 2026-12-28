@@ -12,6 +12,7 @@ import logging
 import math
 from collections.abc import Callable
 from dataclasses import dataclass
+from functools import cached_property
 from pathlib import Path
 from typing import Any, cast
 
@@ -54,6 +55,79 @@ class Body:
 # ---------------------------------------------------------------- optics (part frame: z is the axis)
 
 
+def _cap_points(a: float, z0: float, surface: Surface, outward: bool):
+    radii = (a * i / 16 for i in (range(17) if outward else range(16, -1, -1)))
+    return [(r, 0.0, z0 + surface_sag(surface, r)) for r in radii]
+
+
+def _cap_curve(points):
+    """Use the same non-periodic interpolation as build123d.Spline for both bounds and solid."""
+    try:
+        from OCP.collections import HArray1_gp_Pnt
+        from OCP.GeomAPI import GeomAPI_Interpolate
+        from OCP.gp import gp_Pnt
+
+        array = HArray1_gp_Pnt(1, len(points))
+        for i, point in enumerate(points, 1):
+            array.SetValue(i, gp_Pnt(*point))
+        fit = GeomAPI_Interpolate(array, False, 1e-6)
+        fit.Perform()
+        return fit.Curve() if fit.IsDone() else None
+    except Exception:  # Optional kernel or interpolation unavailable. Defer to build123d.
+        return None
+
+
+def _spline_bounds(el: Element) -> mechanics.Shape | None:
+    """Enclose the revolved cap profiles, including overshoot between interpolation points."""
+    if (el.type not in ("lens", "mirror") or el.footprint is not None or el.cube_side is not None
+            or (el.edge is not None and any(el.edge.edge_slope))
+            or any(s.cylinder or s.curvature_y is not None for s in el.surfaces)):
+        return None
+    first, last = el.surfaces[0], el.surfaces[-1]
+    if not (first.conic or first.asphere or (el.type == "lens" and (last.conic or last.asphere))):
+        return None
+    caps: tuple[tuple[float, Surface | None], ...]
+    if el.type == "lens":
+        half = math.dist(first.origin, last.origin) / 2
+        caps = ((-half, first), (half, last))
+    else:
+        caps = ((-mechanics.optic_thickness(el, _MIRROR_THICKNESS), None), (0.0, first))
+
+    a = radius = el.outer_radius
+    heights = [z for z, _ in caps]
+    for i, (z, s) in enumerate(caps):
+        if s is None:
+            continue
+        if not (s.conic or s.asphere):  # a spherical cap is monotone from axis to rim
+            if abs(s.curvature) * a > 1:
+                return None
+            heights.append(z + surface_sag(s, a))
+            continue
+        curve = _cap_curve(_cap_points(a, z, s, outward=i == 0))
+        # A polynomial B-spline lies in the convex hull of its control points.
+        try:
+            if curve is None or curve.IsRational():
+                return None
+            for j in range(1, curve.NbPoles() + 1):
+                p = curve.Pole(j)
+                r = math.hypot(p.X(), p.Y())
+                if not math.isfinite(r):
+                    return None
+                radius = max(radius, r)
+                heights.append(p.Z())
+        except (AttributeError, TypeError, RuntimeError):
+            return None  # Kernel cannot expose the control polygon.
+    if not all(map(math.isfinite, heights)):
+        return None
+    lo, hi = min(heights), max(heights)
+    x, y, axis = first.frame
+    # Project the enclosing cylinder onto each world axis with 5 µm clearance per side.
+    centre = cast(tuple[float, float, float], tuple(v + (lo + hi) / 2 * u for v, u in zip(el.position, axis)))
+    size = cast(tuple[float, float, float], tuple(abs(u) * (hi - lo) + 2 * math.hypot(v, w) * radius + 0.01
+                                                  for v, w, u in zip(x, y, axis)))
+    return mechanics.Shape(el.name, "optic", el.part, centre, size, 0.0)
+
+
 def _revolved(a: float, z_back: float, c_back, z_front: float, c_front):
     """Solid of revolution about z, radius a, between two caps. A cap is a curvature (sphere or flat)
     or a Surface, whose conic and aspheric terms are then followed with a spline."""
@@ -66,8 +140,16 @@ def _revolved(a: float, z_back: float, c_back, z_front: float, c_front):
         ends = (p_axis, p_rim) if outward else (p_rim, p_axis)
         # a toroid's cap follows its larger sag at each radius (surface_sag): the body of revolution around it
         if surface is not None and (surface.conic or surface.asphere or surface.curvature_y is not None):
-            pts = [(a * i / 16, 0, z0 + profile(a * i / 16)) for i in range(17)]
-            return bd.Spline(*(pts if outward else pts[::-1]))
+            pts = _cap_points(a, z0, surface, outward)
+            curve = _cap_curve(pts)
+            if curve is not None:
+                try:
+                    from OCP.BRepBuilderAPI import BRepBuilderAPI_MakeEdge
+
+                    return bd.Edge(BRepBuilderAPI_MakeEdge(curve).Edge())
+                except (ImportError, AttributeError, TypeError):
+                    pass  # Let build123d select the binding for this version of OCP.
+            return bd.Spline(*pts)
         curvature = surface.curvature if surface else c
         if curvature == 0 or abs(profile(a)) < 1e-6:  # a sag under 1 nm at the rim: no arc the kernel can make
             return bd.Line(*ends)
@@ -321,6 +403,24 @@ class _Item:
     make: Callable[..., Any]  # called without arguments; the lambdas bind theirs as defaults
     piece: str | None = None
     number: int = 0  # see Body
+    optic: Element | None = None
+
+    @cached_property
+    def refined_bounds(self) -> mechanics.Shape | None:
+        return _spline_bounds(self.optic) if self.optic is not None else None
+
+
+def _may_overlap(a: _Item, b: _Item | mechanics.Shape) -> bool:
+    """Only fit spline profiles for pairs that pass the inexpensive envelope check."""
+    first = cast(mechanics.Shape, a.bounds)
+    second = cast(mechanics.Shape, b.bounds) if isinstance(b, _Item) else b
+    if not mechanics._collide(first, second):
+        return False
+    left = a.refined_bounds
+    right = b.refined_bounds if isinstance(b, _Item) else None
+    if left is None and right is None:
+        return True
+    return mechanics._collide(left or first, right or second)
 
 
 def _optic_reach(el: Element) -> float:
@@ -354,9 +454,17 @@ def _optic_bounds(el: Element) -> mechanics.Shape:
         return mechanics.upright(mechanics.rear_box(el.name, Frame.from_surface(first), (2 * w, 2 * h),
                                                     _THIN["detector"], side=1, role="optic"))
 
+    # Flat bodies use the same axial span as optic_solid. Aperture cuts only
+    # shrink the cylinder. Keep the loose bound where optic_envelope rounds
+    # a nearly vertical axis's yaw to zero.
+    if el.type in ("ideal_lens", "block", *mechanics.PLATES, *mechanics.CENTRED):
+        use_envelope = not (0 < math.hypot(*el.axis[:2]) <= 1e-9) and not any(s.curvature for s in el.surfaces)
+    else:
+        use_envelope = el.type in ("prism", "lens", "mirror", "beamsplitter", "detector")
+
     # A spherical cap reaches its axial extrema at the vertex and rim. The primitive
     # envelope includes both, but a sampled rim cannot bound a spline between samples.
-    if (el.type not in ("prism", "lens", "mirror", "beamsplitter", "detector")
+    if (not use_envelope
             or (el.edge is not None and any(el.edge.edge_slope))
             or (el.type == "lens" and el.edge is None)
             or any(s.cylinder or s.curvature_y is not None or s.conic or s.asphere for s in (first, last))):
@@ -452,7 +560,7 @@ def _items(scene: Scene, table_holes: bool = True, use_vendor: bool = True, buil
         if el.type == "monitor":  # a plane in the beam, not a thing on the table
             continue
         bounds = _optic_bounds(el)
-        items.append(_Item(el.name, "optic", el.part, el.type, "model", bounds, lambda el=el: optic_solid(el)))
+        items.append(_Item(el.name, "optic", el.part, el.type, "model", bounds, lambda el=el: optic_solid(el), optic=el))
     for s in mech["shapes"]:
         if s.part is None:  # generic placeholder, such as a laser box: the shape is the body (turned with its source
             # where it is pitched: the first pass takes the upright box around it)
@@ -621,7 +729,7 @@ def scene_collisions(scene: Scene, use_vendor: bool = True, items: list[_Item] |
     found = []
     for n, a in enumerate(items):
         for b in items[n + 1:]:
-            if _checked(a, b) and mechanics._collide(cast(mechanics.Shape, a.bounds), cast(mechanics.Shape, b.bounds)):  # items without bounds left out above
+            if _checked(a, b) and _may_overlap(a, b):
                 hit = _collision(a, b, solid(a), solid(b))
                 if hit:
                     found.append(hit)
@@ -639,7 +747,7 @@ def _table_collisions(scene: Scene, items: list[_Item], solid) -> list[dict]:
         return []
     found = []
     for i in items:
-        if not mechanics._collide(cast(mechanics.Shape, i.bounds), slab):  # items come with bounds
+        if not _may_overlap(i, slab):
             continue
         import build123d as bd  # only reached when a box reaches below the table top
 

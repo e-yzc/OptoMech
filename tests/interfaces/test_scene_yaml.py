@@ -339,3 +339,19 @@ def test_concurrent_scene_edit_during_plot_publication_survives(tmp_path, monkey
             staged.write_text("new")
             image.write_bytes(b"new")
     assert scene.read_text() == "concurrent edit" and plot.read_bytes() == b"original"
+
+
+def test_cli_collision_modes_keep_hardware_blocking(monkeypatch, capsys):
+    args = ["trace", str(EXAMPLE.parent / "clipped_beam.yaml")]
+    monkeypatch.setattr("optomech.analysis.report.cad_available", lambda: pytest.fail("unexpected CAD probe"))
+    assert cli.main([*args, "--no-cad"]) == 0
+    approximate = json.loads(capsys.readouterr().out)
+    assert approximate["mechanics"]["collision_bodies"]["mode"] == "primitives"
+    assert isinstance(approximate["collisions"], list)
+
+    monkeypatch.setattr("optomech.analysis.report.collision_check", lambda *a, **kw: pytest.fail("unexpected check"))
+    assert cli.main([*args, "--no-collisions"]) == 0
+    skipped = json.loads(capsys.readouterr().out)
+    assert skipped["mechanics"]["collision_bodies"]["mode"] == "skipped"
+    assert skipped["collisions"] is None
+    assert skipped["blocked"] and skipped["blocked"] == approximate["blocked"]
