@@ -12,7 +12,7 @@ from dataclasses import field as member
 import numpy as np
 
 from .beamlets import Beamlets, _beamlet_radius
-from .field import _field_power, _grid, field, field_at, irradiance
+from .field import _field_power, _grid, _tiles, field, field_at, irradiance
 from .launch import MIN_FIELD_POWER, FieldError
 from .matrices import _F
 
@@ -104,36 +104,59 @@ def moments(b: Beamlets, final: int = 128, grad: bool = True) -> Moments:
 
 
 def _measure_grid(b: Beamlets, fit: _MomentCache, final: int, grad: bool) -> Moments:
-    if fit.turned is not None:
-        pts, area = _turned_grid(*fit.turned, 5.0, final)
-    else:
-        pts, area = _grid(*fit.window, final)
-    E, dE = field(b, pts, grad=grad)
-    I = irradiance(E)
-    P = _field_power(I)
-    c = (I[:, None] * pts).sum(0) / P
-    d = pts - c
-    W = np.einsum("p,pi,pj->ij", I, d, d) / P
+    if final < 0:
+        raise ValueError("The grid size cannot be negative")
+    # Centre at the fitted window while accumulating large grids in one pass. Once the
+    # centroid is known, translate the moments from that nearby origin to the centroid.
+    origin = np.array(fit.window[:2]) if fit.turned is None else fit.turned[0]
+    power = area = 0.0
+    first, x2, flow_sum, xt, dE2 = np.zeros((5, 2), dtype=_F)
+    W, M, U = np.zeros((3, 2, 2), dtype=_F)
+    for tile in _tiles(final):
+        if fit.turned is not None:
+            pts, area = _turned_grid(*fit.turned, 5.0, final, tile)
+        else:
+            pts, area = _grid(*fit.window, final, tile)
+        E, dE = field(b, pts, grad=grad)
+        I = irradiance(E)
+        power += I.sum()
+        single = len(pts) == final * final
+        if single:  # Preserve the single-grid reduction about its measured centre.
+            origin = (I[:, None] * pts).sum(0) / power
+        d = pts - origin
+        if not single:
+            first += (I[:, None] * d).sum(0)
+        W += np.einsum("p,pi,pj->ij", I, d, d)
+        x2 += (I[:, None] * d * d).sum(0)
+        if grad:
+            if E.ndim == 1:
+                flow = (E.conj()[:, None] * dE).imag  # k |E|^2 times the local direction
+                dE2 += (np.abs(dE) ** 2).sum(0)
+                U += np.einsum("pi,pj->ij", dE.conj(), dE).real
+            else:  # the components summed: each is a field of its own, and the moments add
+                flow = (E.conj()[:, :, None] * dE).imag.sum(1)
+                dE2 += (np.abs(dE) ** 2).sum((0, 1))
+                U += np.einsum("pki,pkj->ij", dE.conj(), dE).real
+            # Slopes refer to increasing detector z even for a return crossing.
+            flow *= b.axis_sign
+            flow_sum += flow.sum(0)
+            xt += (d * flow).sum(0)
+            M += np.einsum("pi,pj->ij", d, flow)
+        del E, dE
+    P = _field_power(np.asarray(power))
+    offset = first / P
+    c = origin + offset
+    W = W / P - np.outer(offset, offset)
+    x2 = x2 / P - offset**2
     if not grad:
         nan = np.full(2, math.nan, dtype=_F)
-        return Moments(c, (I[:, None] * d * d).sum(0) / P, nan, nan, nan, P * area, fit.window, W)
-    if E.ndim == 1:
-        flow = (E.conj()[:, None] * dE).imag  # k |E|^2 times the local direction
-        dE2 = (np.abs(dE) ** 2).sum(0)
-        dEdE = np.einsum("pi,pj->ij", dE.conj(), dE).real
-    else:  # the components summed: each is a field of its own, and the moments add
-        flow = (E.conj()[:, :, None] * dE).imag.sum(1)
-        dE2 = (np.abs(dE) ** 2).sum((0, 1))
-        dEdE = np.einsum("pki,pkj->ij", dE.conj(), dE).real
-    # The transverse phase gradient points along propagation. Mixed moments and tilt are
-    # slopes with respect to increasing detector z, also for a return crossing.
-    flow *= b.axis_sign
-    tilt = flow.sum(0) / (b.k * P)
+        return Moments(c, x2, nan, nan, nan, P * area, fit.window, W)
+    tilt = flow_sum / (b.k * P)
     t2 = dE2 / (b.k * b.k * P) - tilt**2
-    xt = (d * flow).sum(0) / (b.k * P)
-    M = np.einsum("pi,pj->ij", d, flow) / (b.k * P)
-    U = dEdE / (b.k * b.k * P) - np.outer(tilt, tilt)
-    return Moments(c, (I[:, None] * d * d).sum(0) / P, xt, t2, tilt, P * area, fit.window, W, M, U)
+    xt = xt / (b.k * P) - offset * tilt
+    M = M / (b.k * P) - np.outer(offset, tilt)
+    U = U / (b.k * b.k * P) - np.outer(tilt, tilt)
+    return Moments(c, x2, xt, t2, tilt, P * area, fit.window, W, M, U)
 
 
 @np.errstate(divide="ignore", invalid="ignore", over="ignore")
@@ -166,16 +189,18 @@ ALIGNED = 1e-4
 ROUND = 1e-2
 
 
-def _turned_grid(c: np.ndarray, W: np.ndarray, sigmas: float, n: int) -> tuple[np.ndarray, float]:
+def _turned_grid(c: np.ndarray, W: np.ndarray, sigmas: float, n: int,
+                 tile=(slice(None), slice(None))) -> tuple[np.ndarray, float]:
     """An n x n grid about c along the principal axes of W, sigmas standard deviations (sqrt of W's eigenvalues) on
     each side, and the area of a cell."""
     lam, vec = np.linalg.eigh(W)
     lam = np.maximum(lam, max(float(lam.max()) * 1e-12, 1e-30))
     half = sigmas * np.sqrt(lam)
     s = np.linspace(-1, 1, n, dtype=_F)
-    U, V = np.meshgrid(half[0] * s, half[1] * s, indexing="xy")
-    pts = c + U.ravel()[:, None] * vec[:, 0] + V.ravel()[:, None] * vec[:, 1]
-    return pts, float((2 * half[0] / (n - 1)) * (2 * half[1] / (n - 1)))
+    u = (half[0] * s[tile[1]])[:, None] * vec[:, 0]
+    v = (half[1] * s[tile[0]])[:, None] * vec[:, 1]
+    pts = c + u + v[:, None, :]
+    return pts.reshape(-1, 2), float((2 * half[0] / (n - 1)) * (2 * half[1] / (n - 1)))
 
 
 def _iso_window(b: Beamlets, c: np.ndarray, W: np.ndarray, n: int, far: float | None = None):

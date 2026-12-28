@@ -5,6 +5,7 @@ import pytest
 from physics_bench import det, gaussian
 
 from optomech import scene_from_dict, trace, wave
+from optomech._native import native
 
 
 def analytic_sum(b, points):
@@ -67,3 +68,35 @@ def test_clipped_scalar_field_and_gradient():
     b, = wave.groups(trace(scene, wave=True).detector_hits["det"])
     assert 0 < len(b.q) < 200
     check_sum(b)
+
+
+@pytest.mark.parametrize("case", ["rotated", "irregular", "high_phase", "near_dark"])
+def test_scalar_grid_matches_direct_field(case):
+    # A tilted astigmatic field on a translated, rotated grid. Odd width exercises partial rows.
+    pts, _ = wave._turned_grid(np.array([.2, -.1]), np.array([[.02, .004], [.004, .01]]), 5., 65)
+    t = np.repeat(np.linspace(-1, 1, 32), 2)
+    q = np.column_stack((.2 + .3*t, -.1 + .2*t**2))
+    p = np.column_stack((.02*t, -.01*t))
+    Q = np.tile([[.08 + .04j, -.02 + .01j], [-.02 + .01j, .03 + .06j]], (len(t), 1, 1))
+    b = wave.Beamlets(q, p, .1*t, Q, np.exp(1j*t), 11810., np.ones_like(t))
+    if case == "irregular":
+        pts[len(pts)//2, 1] += 1e-6
+    elif case == "high_phase":
+        b.opl += 1000.
+    elif case == "near_dark":
+        # A large common phase followed by near cancellation magnifies recurrence drift.
+        b.opl += 4.
+        b.opl[1::2] += (np.pi + 1e-4) / b.k
+
+    E = np.empty((len(pts), 1), complex)
+    dE = np.empty((len(pts), 1, 2), complex)
+    used_grid = native.field_sum(q, p, b.opl, Q, b.c, b.k, pts, True, E, dE, None, None, 0, 2)
+    assert used_grid == (case == "rotated")
+
+    # Appending one point forces direct evaluation at the same coordinates.
+    direct, gradient = wave.field(b, np.vstack((pts, pts[:1])), grad=True)
+    for actual, expected in ((E[:, 0], direct[:-1]), (dE[:, 0], gradient[:-1])):
+        if used_grid:
+            np.testing.assert_allclose(actual, expected, rtol=0, atol=1e-10 * np.max(np.abs(expected)))
+        else:
+            np.testing.assert_array_equal(actual, expected)

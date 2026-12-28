@@ -51,10 +51,22 @@ def field_at(b: Beamlets, pts: np.ndarray) -> np.ndarray:
     return irradiance(field(b, pts)[0])
 
 
-def _grid(cx, cy, hx, hy, n):
-    xs = np.linspace(-1, 1, n, dtype=_F)
-    X, Y = np.meshgrid(cx + hx * xs, cy + hy * xs, indexing="xy")
-    return np.stack([X.ravel(), Y.ravel()], -1), (2 * hx / (n - 1)) * (2 * hy / (n - 1))
+# Bound temporary field and gradient arrays. Standard grids fit in one native call.
+_TILE = 256
+
+
+def _tiles(n: int):
+    for y in range(0, n, _TILE):
+        for x in range(0, n, _TILE):
+            yield slice(y, y + _TILE), slice(x, x + _TILE)
+
+
+def _grid(cx, cy, hx, hy, n, tile=(slice(None), slice(None))):
+    s = np.linspace(-1, 1, n, dtype=_F)
+    x, y = cx + hx * s[tile[1]], cy + hy * s[tile[0]]
+    pts = np.empty((len(y), len(x), 2), dtype=_F)
+    pts[:, :, 0], pts[:, :, 1] = x, y[:, None]
+    return pts.reshape(-1, 2), (2 * hx / (n - 1)) * (2 * hy / (n - 1))
 
 
 def _field_power(I: np.ndarray) -> np.ndarray:
@@ -68,6 +80,13 @@ def _field_power(I: np.ndarray) -> np.ndarray:
 @np.errstate(divide="ignore", invalid="ignore", over="ignore")
 def intensity(b: Beamlets, cx: float, cy: float, hx: float, hy: float, n: int = 160) -> np.ndarray:
     """|E|^2 on an n x n grid of the plane (rows along y), normalised to its peak."""
-    pts, _ = _grid(cx, cy, hx, hy, n)
-    I = field_at(b, pts)
-    return (I / max(float(I.max()), MIN_FIELD_POWER)).reshape(n, n)
+    if n <= _TILE:
+        pts, _ = _grid(cx, cy, hx, hy, n)
+        image = field_at(b, pts).reshape(n, n)
+    else:
+        image = np.empty((n, n), dtype=_F)
+        for tile in _tiles(n):
+            pts, _ = _grid(cx, cy, hx, hy, n, tile)
+            image[tile] = field_at(b, pts).reshape(image[tile].shape)
+    image /= max(float(image.max()), MIN_FIELD_POWER)
+    return image

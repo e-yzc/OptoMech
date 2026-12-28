@@ -38,6 +38,25 @@ launch, the loader checks the names and contents of the YAML files before using 
 Changing a record or deleting the cache triggers a fresh load. A read-only checkout
 can always load the YAML directly.
 
+## Gaussian field grids
+
+Along a row of equally spaced samples, a Gaussian beamlet's complex phase is quadratic
+in the sample index. The [grid evaluator](../native/field_grid.h) uses this to step
+from one sample to the next by complex multiplication. It starts again from the
+actual coordinates at least every 24 samples to limit drift. It skips the tails where
+the amplitude has fallen below `exp(-96)` of that beamlet's peak.
+
+The engine checks the spacing, phase and curvature before using this method on a
+scalar field. It uses the [direct sum](../native/field.cpp) for irregular samples,
+Jones fields and grids outside the numerical limits. If the field is weak across
+the grid relative to the sum of the beamlet amplitudes, the engine recomputes it
+directly. This matters near a dark port where small phase errors can dominate
+the remaining light.
+
+Intensity images and beam moments use tiles of up to 256 × 256 samples to limit
+temporary memory. The sample locations and grid resolution stay the same.
+Calling `wave.field` directly still returns the full arrays requested.
+
 ## Kernel map
 
 | Operation | Implementation |

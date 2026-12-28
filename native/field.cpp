@@ -1,5 +1,6 @@
-// Gaussian field superposition. Keep the operation order of wave.field._field_sum.
+// Gaussian field superposition. Both evaluators accumulate beamlets in launch order.
 #include "buffers.h"
+#include "field_grid.h"
 #include "parallel.h"
 #include <nanobind/stl/optional.h>
 
@@ -79,7 +80,8 @@ struct Field {
     }
 };
 
-void field_sum(XY q, XY p, Array<const double, -1> opl, Array<const Complex, -1, 2, 2> Q,
+// Return the selected evaluator for numerical regression tests.
+bool field_sum(XY q, XY p, Array<const double, -1> opl, Array<const Complex, -1, 2, 2> Q,
                Array<const Complex, -1> c, double k, XY pts, bool grad,
                Array<Complex, -1, -1> E, Array<Complex, -1, -1, 2> dE,
                std::optional<Jones> pol, std::optional<Jones> paired, size_t offset, size_t workers) {
@@ -113,12 +115,19 @@ void field_sum(XY q, XY p, Array<const double, -1> opl, Array<const Complex, -1,
                 pol ? pol->data() : nullptr, paired ? paired->data() : nullptr,
                 E.data(), dE.data(), n, stride, offset};
     nb::gil_scoped_release release;
+    if (!pol && stride == 1 && n >= 32 && m >= 32*32) {
+        auto grid = grad ? om::field_grid<true> : om::field_grid<false>;
+        if (grid(field.q, field.p, field.opl, field.Q, field.c, k, field.pts,
+                 field.E, field.dE, n, m, workers))
+            return true;
+    }
     if (paired)
         field.run<4>(m, workers, grad);
     else if (pol)
         field.run<2>(m, workers, grad);
     else
         field.run<1>(m, workers, grad);
+    return false;
 }
 } // namespace
 

@@ -51,6 +51,20 @@ def test_caustic_reuse_keeps_outputs_detached(monkeypatch):
     assert wave.caustic(b).power == pytest.approx(4 * first.power)
 
 
+def test_tiles_preserve_off_axis_image_and_moments(monkeypatch):
+    # Two incoherent copies on a rotated grid. The outer tiles can carry almost no light.
+    b = wave.Beamlets(np.array([[5., -3.], [5.13, -2.9]]), np.array([[.015, -.014], [.02, .015]]),
+                      np.zeros(2), np.tile([[.1 + .5j, .02 + .12j], [.02 + .12j, .1 + .9j]], (2, 1, 1)),
+                      np.array([.7, .9j]), 50., np.ones(2), pol=np.eye(2, dtype=complex), copy=np.arange(2))
+    expected = wave.moments(b, final=47)
+    image = wave.intensity(b, 5., -3., 1., 1., 47)
+    monkeypatch.setattr(import_module("optomech.wave.field"), "_TILE", 19)
+    actual = wave.moments(b, final=47)
+    np.testing.assert_array_equal(wave.intensity(b, 5., -3., 1., 1., 47), image)
+    for key in ("centre", "power", "tilt", "x2", "xt", "t2", "w", "m", "u"):
+        np.testing.assert_allclose(getattr(actual, key), getattr(expected, key), rtol=1e-11, atol=1e-14)
+
+
 def test_profile_and_report_share_the_trace_fit(monkeypatch):
     scene = scene_from_dict({
         "sources": [dict(name="laser", type="gaussian", position=[0, 0, 0], axis=[1, 0, 0],
