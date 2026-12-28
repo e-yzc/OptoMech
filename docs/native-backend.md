@@ -38,6 +38,12 @@ the extension or `OPTOMECH_BACKEND=numba` to bypass it. Unsupported ray array
 layouts and dtypes retain the Numba path in both automatic and C++ modes.
 Errors from an installed extension propagate to the caller.
 
+The compact coating tables require extension ABI 6. Rebuild older installations
+from `./native`. Each surface stores an offset into eight shared rows of samples.
+For 100 filters with one 10,000-sample spectrum and 99 constant transmissions,
+the sample array takes 640,000 bytes, down from 64,000,000 bytes with one
+full-width table per surface.
+
 Build the portable viewer with
 `uv run --locked --with ./native --with pyinstaller==6.22.3 scripts/build_portable.py`.
 The build verifies the extension ABI and excludes Numba and llvmlite.

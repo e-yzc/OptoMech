@@ -333,6 +333,19 @@ def attach(hits: dict, launches: dict, sources: list, firsts: dict, launch_power
                                    None if turns is None else np.stack([turns["reflections"][rows],
                                                                         turns["splitter_reflections"][rows]], -1),
                                    hits["pol_copy"][rows].astype(np.int64) if polar else None, w / launch_power[ids])
+        if polar and seam.any():
+            # A partial waveplate can change a Jones vector (including its phase) without
+            # changing the ray, optical path or power. Both copies share a piece, so an
+            # unchanged fast-axis copy cannot join a seam the slow-axis copy resolves.
+            left, slot = np.nonzero(seam)
+            right = j[left, slot]
+            pol = hits["beam_pol"][rows]
+            changed = np.linalg.norm(pol[left] - pol[right], axis=1) > SEAM_PHASE
+            if changed.any():
+                a, b = piece[rows][left], piece[rows][right]
+                pair = np.minimum(a, b) * PATH_MODULUS + np.maximum(a, b)
+                cut = np.isin(pair, pair[changed])
+                found[left[cut], slot[cut]] = seam[left[cut], slot[cut]] = False
         unit = _expansion_residuals(L, local, key[rows], state[rows], J[rows], first, (found, j))
         # From the narrowest footprint up: the first whose tilt error is within TILT_TARGET, else the one whose larger
         # error is the smallest. A narrower beamlet resolves the optics better (aberrations, and the edge of an

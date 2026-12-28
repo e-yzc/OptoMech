@@ -148,11 +148,11 @@ inline I order_path(I p, I j, I multiplier, I modulus) {
     return (p * multiplier + multiplier - 2 - j) % modulus;
 }
 
-inline std::tuple<double, double, double> film_factor(I k, I j, I i, double t, View<const double, 3> ss) {
+inline std::tuple<double, double, double> film_factor(I j, I i, double t, View<const double, 2> ss) {
     double ar, ai, br, bi, u, power, x, y, norm, f;
     // Power interpolates linearly. Interpolate phase as a complex direction to avoid angle wraps.
-    std::tie(ar, ai) = std::make_tuple(ss(k, j, i), ss(k, j + 1, i));
-    std::tie(br, bi) = std::make_tuple(ss(k, j, i + 1), ss(k, j + 1, i + 1));
+    std::tie(ar, ai) = std::make_tuple(ss(j, i), ss(j + 1, i));
+    std::tie(br, bi) = std::make_tuple(ss(j, i + 1), ss(j + 1, i + 1));
     u = 1.0 - t;
     power = u * (ar * ar + ai * ai) + t * (br * br + bi * bi);
     std::tie(x, y) = std::make_tuple(u * ar + t * br, u * ai + t * bi);
@@ -165,7 +165,7 @@ inline std::tuple<double, double, double> film_factor(I k, I j, I i, double t, V
 }
 
 inline double spectral(I k, I j, double lam, double sin2, View<const double, 2> sf, View<const I, 2> si,
-                       View<const double, 3> ss) {
+                       View<const double, 2> ss) {
     I c, n, r, lo, hi, mid;
     double s, w, a, b, va, vb;
     // A coating's power fraction j (0: reflectance, 1: transmittance) for light of vacuum wavelength lam (mm)
@@ -181,23 +181,24 @@ inline double spectral(I k, I j, double lam, double sin2, View<const double, 2> 
     w = lam / larger(s, 1e-12);
     n = j < 2 ? si(k, I_NSPEC + j) : si(k, I_NSPEC_P + j - 2);
     r = 2 * j;
-    if (w <= ss(k, r, 0)) {
-        return ss(k, r + 1, 0);
+    lo = si(k, I_SPEC_OFFSET);
+    hi = lo + n - 1;
+    if (w <= ss(r, lo)) {
+        return ss(r + 1, lo);
     }
-    if (w >= ss(k, r, n - 1)) {
-        return ss(k, r + 1, n - 1);
+    if (w >= ss(r, hi)) {
+        return ss(r + 1, hi);
     }
-    std::tie(lo, hi) = std::make_tuple(0, n - 1);
     while (hi - lo > 1) {
         mid = (lo + hi) / 2;
-        if (ss(k, r, mid) <= w) {
+        if (ss(r, mid) <= w) {
             lo = mid;
         } else {
             hi = mid;
         }
     }
-    std::tie(a, b) = std::make_tuple(ss(k, r, lo), ss(k, r, hi));
-    std::tie(va, vb) = std::make_tuple(ss(k, r + 1, lo), ss(k, r + 1, hi));
+    std::tie(a, b) = std::make_tuple(ss(r, lo), ss(r, hi));
+    std::tie(va, vb) = std::make_tuple(ss(r + 1, lo), ss(r + 1, hi));
     if (b > a) {
         return va + (vb - va) * ((w - a) / (b - a));
     }
@@ -457,9 +458,9 @@ pol_refract(double mx, double my, double mz, double dx, double dy, double dz, do
 }
 
 inline std::tuple<double, double, RayField, RayField>
-film_response(I k, I intervals, double base, double cos, double mu, bool tir, double dx, double dy, double dz,
+film_response(I offset, I intervals, double base, double cos, double mu, bool tir, double dx, double dy, double dz,
               double nx, double ny, double nz, double tx, double ty, double tz, double e0, double e1, double e2,
-              double e3, double e4, double e5, View<const double, 3> ss) {
+              double e3, double e4, double e5, View<const double, 2> ss) {
     double a, t, rs, ar, ai, rp, br, bi, ts, cr, ci, tp, dr, di, sx, sy, sz, px, py, pz, esr, esi, epr, epi, es2,
         ep2, h, qx, qy, qz;
     I j, i;
@@ -469,17 +470,17 @@ film_response(I k, I intervals, double base, double cos, double mu, bool tir, do
     a = std::acos(smaller(1.0, std::abs(cos))) * 2.0 / (Pi)*intervals;
     j = std::min(I(std::isfinite(a) ? a : 0.), intervals - 1);
     // Splitter normal points out of the coated face. Positive cos approaches it from glass.
-    i = I(base) + j + (cos > 0.0 ? intervals + 1 : 0);
+    i = offset + I(base) + j + (cos > 0.0 ? intervals + 1 : 0);
     t = a - j;
     // Above critical incidence no transmitted mode propagates. If this cell straddles
     // critical, use its glass-side overcritical endpoint rather than discard interpolated T.
     if (tir && mu * std::sin((Pi)*j / (2.0 * intervals)) < 1.0) {
         t = 1.0;
     }
-    std::tie(rs, ar, ai) = film_factor(k, 0, i, t, ss);
-    std::tie(rp, br, bi) = film_factor(k, 2, i, t, ss);
-    std::tie(ts, cr, ci) = film_factor(k, 4, i, t, ss);
-    std::tie(tp, dr, di) = film_factor(k, 6, i, t, ss);
+    std::tie(rs, ar, ai) = film_factor(0, i, t, ss);
+    std::tie(rp, br, bi) = film_factor(2, i, t, ss);
+    std::tie(ts, cr, ci) = film_factor(4, i, t, ss);
+    std::tie(tp, dr, di) = film_factor(6, i, t, ss);
     std::tie(sx, sy, sz) = s_axis(dx, dy, dz, nx, ny, nz);
     std::tie(px, py, pz) = std::make_tuple(dy * sz - dz * sy, dz * sx - dx * sz, dx * sy - dy * sx);
     std::tie(esr, esi) = e_dot(e0, e1, e2, e3, e4, e5, sx, sy, sz);
@@ -835,7 +836,7 @@ inline Interaction interact_ray(I k, double t, double px, double py, double pz, 
                                 double n_med, double power, double opl, I wi, I path, bool ghost, bool pol,
                                 double e0, double e1, double e2, double e3, double e4, double e5, I multiplier,
                                 I modulus, View<const double, 2> sf, View<const I, 2> si, View<const double, 2> sa,
-                                View<const double, 3> ntab, View<const double, 3> ss) {
+                                View<const double, 3> ntab, View<const double, 2> ss) {
     I S, p, kind;
     double z, hx, hy, hz, o, lx, ly, nx, ny, nz, cos, ux, uy, uz, f, tx, ty, tz, norm, wx, wy, wz, refl, trans,
         sin2, shade, nt, n1, mu, cosi, sign, g, rx, ry, rz, refl_p, trans_p, f0, f1, f2, f3, f4, f5, g0, g1, g2, g3,
@@ -980,8 +981,8 @@ inline Interaction interact_ray(I k, double t, double px, double py, double pz, 
             }
             if (film) {
                 std::tie(trans, refl, passed, reflected) =
-                    film_response(k, si(k, I_SP), ntab(k, wi, NT_FILM), cos, mu, tir, dx, dy, dz, nx, ny, nz, tx,
-                                  ty, tz, e0, e1, e2, e3, e4, e5, ss);
+                    film_response(si(k, I_SPEC_OFFSET), si(k, I_SP), ntab(k, wi, NT_FILM), cos, mu, tir,
+                                  dx, dy, dz, nx, ny, nz, tx, ty, tz, e0, e1, e2, e3, e4, e5, ss);
                 std::tie(rx, ry, rz) =
                     std::make_tuple(dx - 2.0 * cos * nx, dy - 2.0 * cos * ny, dz - 2.0 * cos * nz);
                 if (tir) {

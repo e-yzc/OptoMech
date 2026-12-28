@@ -45,6 +45,20 @@ def test_the_sampling_error_of_a_cut_beams_power_bounds_its_closed_form(offset, 
         assert u < 0.3 * power_uncertainty(sparse, trace(sparse), "d")
 
 
+def test_convergence_requires_three_resolved_samples_and_leaves_the_scene_alone():
+    from optomech import check_convergence
+
+    scene = scene_from_dict(_cut_beam(150, 0.0))
+    result = check_convergence(scene, "d", "power", rays=500, max_rays=2000)
+    assert result["converged"]
+    assert [row["value"] for row in result["samples"]] == pytest.approx([0.36] * 3)
+    assert scene.sources[0].rays == 150
+    short = check_convergence(scene, "d", "power", rays=500, max_rays=750)
+    assert short["status"] == "max_rays" and short["samples"][-1]["rays"] == 750
+    missed = check_convergence(scene_from_dict(_cut_beam(150, 10)), "d", "power", rays=100, max_rays=400)
+    assert missed["status"] == "unresolved" and not missed["converged"]
+
+
 def test_an_uncut_beam_has_no_sampling_error():
     from optomech.analysis.report import power_uncertainty
     data = _cut_beam(300, 0.0)

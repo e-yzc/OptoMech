@@ -234,7 +234,7 @@ def _monomials(rho: np.ndarray, degree: int) -> tuple[np.ndarray, int]:
     return xp[:, a] * yp[:, b], 6
 
 
-def aberration(hits: dict, m: np.ndarray) -> tuple[float, float]:
+def aberration(hits: dict, m: np.ndarray) -> tuple[float | None, float]:
     """The wavefront error of a path's illuminated rays (rows m) beyond what its chief beam holds: (its power-weighted rms in
     waves, the share of the coupling it leaves). The share is |<exp(i 2 pi W)>|^2 over the rays, weighed by their
     power: the overlap of the beam with itself less the error W, which is the coupling exactly where the beam is the
@@ -249,11 +249,11 @@ def aberration(hits: dict, m: np.ndarray) -> tuple[float, float]:
     quadratic terms on their own would take with them the focus shift that a higher term brings (a beam with
     spherical aberration focuses short of its paraxial focus), which costs coupling the chief beam does not see: for
     a pupil phase alpha t^2 (t = 2 r^2 / w^2) the coupling is 1 - 20 alpha^2, and the best-fit focus's residual says
-    1 - 4 alpha^2. (0, 1) for fewer than MIN_FIT_RAYS rays."""
+    1 - 4 alpha^2. (None, 1) if the illuminated pupil cannot support a quadratic fit."""
     w = hits["power"][m]
     count = w.size
     if count < MIN_FIT_RAYS or not float(w.sum()) > 0:
-        return 0.0, 1.0
+        return None, 1.0
     i = int(np.argmax(m) if m.dtype == np.bool_ else m[0])
     lam = float(hits["wavelength_nm"][i]) * 1e-6
     q0 = hits["chief_q"][i]
@@ -262,12 +262,22 @@ def aberration(hits: dict, m: np.ndarray) -> tuple[float, float]:
     pts = np.stack([hits["x"][m], hits["y"][m], np.zeros(count)], -1)
     path = hits["opl"][m] + (d * (centre - pts)).sum(-1)
     path = (path - float(path[np.argmax(w)])) / lam
-    degree = next((g for g in (FIT_DEGREE, 4, 3) if (g + 1) * (g + 2) // 2 + 2 <= count), 2)
+    degrees = [(g, (g + 1) * (g + 2) // 2) for g in (FIT_DEGREE, 4, 3, 2)]
+    degree = next(g for g, n in degrees if n + 2 <= count)
     basis, low = _monomials(hits["chief_rho"][m], degree)
     root = np.sqrt(w / w.sum())
     # Least squares by QR (the launch coordinates lie in the unit disk, so the basis is well enough conditioned):
     # several times quicker than lstsq's SVD, which the optimizer pays on every trial.
     qm, rm = np.linalg.qr(root[:, None] * basis)
+    # An apodizer can leave many nonzero samples but almost no weight off a
+    # line or a point. The constant column has unit norm. Keep complete degrees
+    # only, reusing the leading QR block when a higher term is unresolved.
+    weak = np.flatnonzero(np.abs(rm.diagonal()) <= np.finfo(_F).eps * count)
+    if weak.size:
+        if weak[0] < low:
+            return None, 1.0
+        terms = next(n for _, n in degrees if n <= weak[0])
+        qm, rm = qm[:, :terms], rm[:terms, :terms]
     fit = np.linalg.solve(rm, qm.T @ (root * path))
     error = path - basis[:, :low] @ fit[:low]
     share = w / w.sum()
@@ -298,7 +308,7 @@ def path_couplings(hits: dict) -> list[dict]:
         sigma, kept = aberration(hits, lit)
         passed = float(hits["chief_passed"][m][0])
         out.append({"source": src, "mask": m, "power": b.power, "overlaps": c, "paraxial": eta,
-                    "aberration_waves": sigma if lit.size >= MIN_FIT_RAYS else None, "aberration_share": kept,
+                    "aberration_waves": sigma, "aberration_share": kept,
                     "fit_rays": lit.size, "passed": passed, "coupling": eta * kept * passed})
     return out
 
@@ -329,8 +339,11 @@ def fit_quality(paths: list[dict]) -> dict:
         if path["power"] <= 0:
             continue
         if path["aberration_waves"] is None:
-            fewest = flags.get("insufficient_fit_rays", MIN_FIT_RAYS)
-            flags["insufficient_fit_rays"] = min(path["fit_rays"], fewest)
+            if path["fit_rays"] < MIN_FIT_RAYS:
+                fewest = flags.get("insufficient_fit_rays", MIN_FIT_RAYS)
+                flags["insufficient_fit_rays"] = min(path["fit_rays"], fewest)
+            else:
+                flags["rank_deficient_fit"] = True
         elif path["aberration_waves"] > ROUGH_WAVES:
             flags["rough"] = True
     return flags

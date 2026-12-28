@@ -4,7 +4,7 @@ unused port carries exactly its reflectance, a beam aimed at nothing all of its 
 import pytest
 from physics_bench import CHIEF_ONLY, det, fold, window
 
-from optomech import scene_from_dict, trace
+from optomech import scene_from_dict, summarize, trace
 
 SRC = {**CHIEF_ONLY, "diameter": 4.0, "rays": 200, "power": 2.0}
 
@@ -23,6 +23,15 @@ def test_the_unused_port_of_a_splitter_carries_its_reflectance(reflectance):
     both = _traced([fold("BS", "beamsplitter", reflectance=reflectance, transmittance=1 - reflectance), det(200),
                     det(100, 100, axis=(0, 1, 0), name="R")])
     assert both.escaped_power == 0.0 and both.escaped_light == []
+
+
+def test_pruned_splitter_port_is_accounted_separately_from_absorption():
+    scene = scene_from_dict({"sources": [SRC], "elements": [
+        fold("BS", "beamsplitter", reflectance=0.1, transmittance=0.7), det(200)]})
+    report = summarize(scene, trace(scene, record_power="summary", min_child_power=0.15))
+    balance = report["power_balance"]["src"]
+    assert balance["balanced"]
+    assert [balance[k] for k in ("terminal", "net_loss", "pruned")] == pytest.approx([1.4, 0.4, 0.2])
 
 
 def test_a_beam_aimed_at_nothing_leaves_whole():

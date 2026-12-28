@@ -351,6 +351,22 @@ def test_a_phase_step_across_half_the_beam_couples_as_its_closed_form():
     assert shares[math.pi / 3] == pytest.approx(shares[math.pi / 2], rel=1e-3)
 
 
+@pytest.mark.usefixtures("field_coupling")
+def test_half_waveplate_over_half_the_pupil():
+    # The fast component is unchanged. The slow component changes sign across
+    # the pupil and has zero overlap with a centred Gaussian mode.
+    plate = {"name": "P", "type": "waveplate", "position": [1, 0, 0], "axis": [1, 0, 0],
+             "aperture": {"polygon": [[0, -5], [5, -5], [5, 5], [0, 5]]},
+             "retardance": "half", "fast_axis_deg": 0}
+    face = {"name": "fibre", "type": "detector", "position": [2, 0, 0], "axis": [1, 0, 0],
+            "diameter": 10, "mode_field_diameter": 1}
+    for pol, eta in (({"linear_deg": 0}, 1), ({"linear_deg": 45}, 0.5), ("unpolarized", 0.5)):
+        src = gaussian(0.5, polarization=pol)
+        hits = trace(scene_from_dict({"sources": [src], "elements": [plate, face]})).detector_hits["fibre"]
+        assert len(np.unique(hits["beam_piece"])) == (1 if eta == 1 else 2)
+        assert float(wave.total_coupling(hits)[0]) == pytest.approx(eta, abs=1e-4)
+
+
 def test_half_a_beam_folded_onto_the_other_is_two_pieces():
     # Lloyd's mirror: a mirror at grazing incidence folds part of a beam (tilted 1 mrad onto it) back across the
     # part that passes its end, and both reach the detector, ray-disjoint. The fold turns the light 2 mrad at the

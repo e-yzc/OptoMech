@@ -150,11 +150,11 @@ inline std::tuple<double, double, double, double, bool> profile_range(I k, doubl
 }
 
 inline std::tuple<double, double> aperture_chord(I k, double px, double py, double dx, double dy, double t0,
-                                                 double t1, View<const double, 2> sf, View<const I, 2> si) {
+                                                 double t1, View<const double, 2> sf, View<const I, 2> si, double scale) {
     double ra, a, b, cc, disc, sq;
     // The part (t0, t1) of a stretch of the ray within the cylinder about the local z axis that holds the opening
     // (its aperture or stop radius; a tilted back's ellipse reaches APRAD / AP_COS), or an empty one (t1 <= t0).
-    ra = larger(sf(k, APRAD), sf(k, STOPRAD)) * (1 + 1e-09);
+    ra = larger(sf(k, APRAD), sf(k, STOPRAD)) * (1 + 1e-09) * scale;
     if (si(k, I_SHAPE) < 0 && sf(k, AP_COS) > 0.0) {
         ra = ra / sf(k, AP_COS);
     }
@@ -239,7 +239,8 @@ inline std::tuple<double, double> asphere_span(I k, double px, double py, double
     double b, cc, disc, sq, ta, tb, za, zb, ra2, rb2, bound, margin;
     // The stretch (ta, tb) of the ray beyond eps where it can meet the asphere, or (inf, -inf).
     //
-    // A root that counts (a hit inside the opening, or a near miss) lies within the surface's bounding sphere, and
+    // A hit or near miss lies within both the bounding sphere and twice the aperture radius. An extrapolated
+    // high-order sag can inflate the sphere so much that the bracket steps over the entire optic. On the chord
     // there |sag| <= _sag_reach(r) for the largest r on that stretch (r^2 is convex in t, so it is largest at an
     // end). Where z stays above that bound, or below minus it, along the whole stretch, the ray cannot meet the
     // surface: neither Newton's method nor the bracket is run for it. Exact: it only saves work. (On a cylinder the
@@ -252,6 +253,7 @@ inline std::tuple<double, double> asphere_span(I k, double px, double py, double
     }
     sq = std::sqrt(disc);
     std::tie(ta, tb) = std::make_tuple(larger(-b - sq, eps), -b + sq);
+    std::tie(ta, tb) = aperture_chord(k, px, py, dx, dy, ta, tb, sf, si, 2.0);
     if (!(tb > ta)) {
         return std::make_tuple(Infinity, -Infinity);
     }
@@ -575,7 +577,7 @@ inline double asphere_first(I k, double px, double py, double pz, double dx, dou
     // lens. Otherwise _asphere_bracket looks for a crossing before it (one within 1e-6 of the stretch before t is t
     // itself).
     te = smaller(t, tb);
-    std::tie(ca, cb) = aperture_chord(k, px, py, dx, dy, ta, te, sf, si);
+    std::tie(ca, cb) = aperture_chord(k, px, py, dx, dy, ta, te, sf, si, 1.0);
     if (!(cb > ca)) {
         return t;
     }
@@ -605,7 +607,7 @@ inline double asphere_after(I k, double px, double py, double pz, double dx, dou
     // later. Only the ray's chord through the cylinder of the aperture radius about the local z axis is searched
     // (the opening lies within it); _asphere_bracket settles one where the residual is provably monotone there from
     // its ends.
-    std::tie(ca, cb) = aperture_chord(k, px, py, dx, dy, t, Infinity, sf, si);
+    std::tie(ca, cb) = aperture_chord(k, px, py, dx, dy, t, Infinity, sf, si, 1.0);
     if (!(cb > ca)) {
         return Infinity;
     }

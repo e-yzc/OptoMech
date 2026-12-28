@@ -54,6 +54,7 @@ when the scene requests ghosts. Pass `ghost_order` explicitly to that function.
 | Command | MCP tool | Purpose |
 |---|---|---|
 | `trace` | `trace_scene` | Trace a scene and return the full report |
+| `converge` | `check_convergence` | Check a detector reading at increasing ray counts |
 | `beam` | `beam_profile` | The traced field at one detector: beam size, waist, M², fibre coupling |
 | `irradiance` | `detector_irradiance` | Geometric power per mm² on a detector or monitor |
 | `optimize` | `optimize_scene` | Solve the scene's `optimize` block |
@@ -132,6 +133,36 @@ uv run optomech trace examples/beam_expander.yaml --png out.png
 
 MCP: `trace_scene(scene_yaml | scene_path, rays, blocking, vendor_bodies, ghosts, min_child_power)`. `blocking=False`
 is `--no-blocking`. It writes no image.
+
+### Checking ray power
+
+Run `uv run optomech trace examples/spectrometer.yaml --power-balance` to check each
+source separately. In Python use `summarize(scene, trace(scene, record_power="summary"))`.
+The MCP option is `power_balance=True`.
+
+`power_balance` includes all traced ghost orders. Subtract `terminal` (rays that ended,
+including escapes), `net_loss` at interactions and `pruned` (untraced branches or unfinished
+rays) from `launched` to get `residual`. Either an absolute residual or accumulated interaction
+gain above one billionth of launch power triggers a diagnostic. A balanced trace can still
+have substantial pruned power. For interference use the detector's `wave.port_power`.
+
+## converge
+
+```sh
+uv run optomech converge examples/fiber_to_fiber.yaml fiber_out coupling --atol 0.001
+uv run optomech converge examples/michelson.yaml cam port_power --rays 500 --max-rays 4000
+```
+
+Use `power` for geometric power, `port_power` for interference or `coupling` for **field**
+coupling even if the optimizer uses the paraxial model. In Python call
+`optomech.check_convergence(scene, "fiber_out", "coupling")`.
+
+The count doubles from `--rays` (500) to at most `--max-rays` (32000) per sampled source.
+Explicit ray lists stay fixed. Each trace uses the same placement and checks its memory
+estimate unless you give `--allow-large`. The last three consecutive valid readings must
+span at most `--atol` in absolute units (0.001 by default, or 0.1 percentage point for
+coupling). Inspect `samples` when `status` is `max_rays` or the final reading is `unresolved`.
+Missing illumination breaks the sequence. Sampling stability alone cannot establish model accuracy.
 
 ## beam
 

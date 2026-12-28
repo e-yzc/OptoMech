@@ -24,7 +24,7 @@ using SF = Array<const double, -1, -1, physics::NF>;
 using SI = Array<const I, -1, -1, physics::NI>;
 using SA = Array<const double, -1, -1, -1>;
 using NT = Array<const double, -1, -1, -1, physics::NTAB_COLS>;
-using SS = Array<const double, -1, -1, 8, -1>;
+using SS = Array<const double, -1, 8, -1>;
 using Out = Array<double, -1>;
 using Path = Array<I, -1>;
 using VecOut = Array<double, -1, 3>;
@@ -66,8 +66,7 @@ void check_tables(Buffers &buffers, const SF &sf, const SI &si, const SA &sa, co
     buffers.inputs(groups, sf, si, sa, nt);
     if (ss)
         buffers.inputs(groups, *ss);
-    if (si.shape(1) != surfaces || sa.shape(1) != surfaces || nt.shape(1) != surfaces ||
-        (ss && ss->shape(1) != surfaces))
+    if (si.shape(1) != surfaces || sa.shape(1) != surfaces || nt.shape(1) != surfaces)
         throw nb::value_error("Mismatched packed surface tables");
     for (size_t g = 0; g < groups; ++g) {
         for (size_t k = 0; k < surfaces; ++k) {
@@ -80,7 +79,10 @@ void check_tables(Buffers &buffers, const SF &sf, const SI &si, const SA &sa, co
             const size_t profile = si(g, k, I_NPROF);
             if (size_t(si(g, k, I_PROF)) > 4 || profile > terms / 2 || (si(g, k, I_PROF) == 4 && !profile))
                 throw nb::value_error("Invalid packed filter profile");
-            const size_t samples = ss->shape(3);
+            const size_t offset = si(g, k, I_SPEC_OFFSET);
+            if (offset > ss->shape(2))
+                throw nb::value_error("Invalid packed spectrum offset");
+            const size_t samples = ss->shape(2) - offset;
             for (auto col : {I_NSPEC, I_NSPEC + 1, I_NSPEC_P, I_NSPEC_P + 1})
                 if (size_t(si(g, k, col)) > samples)
                     throw nb::value_error("Invalid packed spectrum");

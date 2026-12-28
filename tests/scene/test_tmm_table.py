@@ -5,6 +5,7 @@ import pytest
 from physics_bench import CHIEF_ONLY, det
 
 from optomech import SceneError, scene_from_dict, trace
+from optomech.engine.kernels import pack_geometry
 from optomech.engine.trace import trace_many
 
 
@@ -20,7 +21,13 @@ def _data(wavelengths=(500, 600)):
 
 
 def test_batch_uses_each_table_wavelength_and_both_polarizations():
-    scenes = [scene_from_dict(_data()), scene_from_dict(_data((450,)))]
+    data = _data()
+    # The other scene's 450 nm source lies outside this scene's coating spectrum.
+    data["elements"].insert(0, dict(det(10), type="filter", name="F",
+                                   transmittance=dict(wavelengths_nm=[500, 600], values=[1., 1.])))
+    scenes = [scene_from_dict(data), scene_from_dict(_data((450,)))]
+    # Two filter samples and 3 angles per side per wavelength. Bare surfaces take no columns.
+    assert pack_geometry(scenes[0].traced_surfaces, [])[-1].shape == (8, 2 + 3 * 2 * 2)
     for scene, result in zip(scenes, trace_many(scenes)):
         hits = result.detector_hits["det"]
         alone = trace(scene).detector_hits["det"]

@@ -15,7 +15,7 @@ def _inputs(n):
     si = np.zeros((2, s, K.NI), np.int64)
     sa = np.zeros((2, s, 4))
     nt = np.ones((2, s, 2, K.NTAB_COLS))
-    ss = np.zeros((2, s, 8, 6))
+    ss = np.zeros((2, 8, 8))
     si[:, :, K.I_KIND] = np.arange(s)
     sf[:, :, K.R0:K.R0 + 9] = np.eye(3).ravel()
     sf[:, :, K.WY] = 1.
@@ -29,11 +29,12 @@ def _inputs(n):
     si[1, k, K.I_SP] = 2
     nt[1, k, :, 1] = 1.5
     nt[1, k, :, K.NT_FILM] = 0.
-    ss[1, k, ::2] = np.sqrt(.5)
+    si[1, k, K.I_SPEC_OFFSET] = 2
+    ss[1, ::2, 2:] = np.sqrt(.5)
     k = K.KIND["mirror"]
     si[1, k, K.I_NSPEC] = 2
     sf[1, k, K.SPEC:K.SPEC + 2] = [.25, 1.]
-    ss[1, k, :2, :2] = [[.0005, .0007], [.65, .93]]
+    ss[1, :2, :2] = [[.0005, .0007], [.65, .93]]
     k = K.KIND["filter"]
     si[1, k, K.I_PROF:K.I_NPROF + 1] = [K.PROFILE["table"], 2]
     sa[1, k] = [0., 1., .8, .3]
@@ -110,7 +111,8 @@ def test_cpp_interact_checks_buffers():
     with pytest.raises(TypeError):
         native.interact(*args[:18], np.zeros((n, 6))[:, ::2], *args[19:])
     si, nt = tables[3], tables[5]
-    for col, count in [(K.I_NORD, 9), (K.I_NPHASE, 3), (K.I_NASPH, 5), (K.I_NSPEC, 7), (K.I_PROF, 4)]:
+    for col, count in [(K.I_NORD, 9), (K.I_NPHASE, 3), (K.I_NASPH, 5), (K.I_NSPEC, 9),
+                       (K.I_SPEC_OFFSET, -1), (K.I_PROF, 4)]:
         si[0, 0, col] = count
         with pytest.raises(ValueError):
             native.interact(*args)

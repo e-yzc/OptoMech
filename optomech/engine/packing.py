@@ -478,8 +478,7 @@ def index_table(surfaces, wavelengths_nm: np.ndarray) -> np.ndarray:
                     _fraction(s.transmittance_p, wl, s)
         # The coated face of a physical plate splits or absorbs and refracts at the same hit.
         if s.film is not None and W:
-            # trace_many shares a wavelength axis. Only wavelengths launched in this scene
-            # are used here, and the scene builder has checked that each is in the table.
+            # The scene builder has checked that each launched wavelength is in the table.
             offsets = {nm: i * 2 * (s.film.intervals + 1) for i, nm in enumerate(s.film.wavelengths)}
             ntab[k, :W, NT_FILM] = [offsets.get(nm, 0) for nm in wl]
         if W and (s.kind == "refract" or (s.kind in ("split", "filter") and
@@ -495,9 +494,10 @@ def index_table(surfaces, wavelengths_nm: np.ndarray) -> np.ndarray:
 
 def pack_spectra(surfaces, si: np.ndarray) -> tuple[np.ndarray, np.ndarray]:
     """The spectra of mirrors, splits and filters that move with the angle of incidence (scene.Spectrum with an
-    n_eff), for _spectral: their samples (S, 8, M): per fraction j (0 reflectance, 1 transmittance; 2 and 3 those of
+    n_eff), for _spectral: their samples (8, M): per fraction j (0 reflectance, 1 transmittance; 2 and 3 those of
     p light where the coating treats s and p apart, Surface.sp_coated, 0 and 1 then being of s light) the wavelengths
     in mm (row 2 j, increasing) and the values (row 2 j + 1), linear between them and held beyond (Spectrum.samples).
+    Each coated surface starts at I_SPEC_OFFSET and takes only the width of its longest curve.
     Sets I_NSPEC + j (I_NSPEC_P + j - 2) in si and returns the float columns from SPEC on (S, 4), then those from
     SPEC_P on (S, 4), as (S, 8). A split without a transmittance passes one minus its reflectance, at the same shifted
     wavelength. Every other fraction stays in the index table."""
@@ -523,19 +523,26 @@ def pack_spectra(surfaces, si: np.ndarray) -> tuple[np.ndarray, np.ndarray]:
     cols = np.zeros((len(surfaces), 8))
     samples = [(k, j, x, *x.samples()) for k, j, x, _ in rows]
     films = [(k, s.film) for k, s in enumerate(surfaces) if s.film is not None]
-    m = max([len(nodes) for *_, nodes, _ in samples] + [len(f.coefficients) // 8 for _, f in films] + [1])
-    ss = np.zeros((len(surfaces), 8, m))
+    widths = np.zeros(len(surfaces), dtype=np.int64)
+    for k, _, _, nodes, _ in samples:
+        widths[k] = max(widths[k], len(nodes))
+    for k, film in films:
+        widths[k] = len(film.coefficients) // 8
+    si[:, I_SPEC_OFFSET] = np.cumsum(widths) - widths
+    ss = np.zeros((8, max(1, int(widths.sum()))))
     for (k, j, x, nodes, values), (_, _, _, complement) in zip(samples, rows):
         assert x.n_eff is not None  # rows above keep only spectra with an n_eff
         n2 = x.n_eff ** 2
         cols[k, 2 * j] = 1.0 / n2
         cols[k, 2 * j + 1] = math.sqrt(1.0 - math.sin(math.radians(x.aoi_deg)) ** 2 / n2)
-        ss[k, 2 * j, :len(nodes)] = nodes * 1e-6
-        ss[k, 2 * j + 1, :len(nodes)] = 1.0 - values if complement else values
+        start = si[k, I_SPEC_OFFSET]
+        ss[2 * j, start:start + len(nodes)] = nodes * 1e-6
+        ss[2 * j + 1, start:start + len(nodes)] = 1.0 - values if complement else values
         si[k, I_NSPEC + j if j < 2 else I_NSPEC_P + j - 2] = len(nodes)
     for k, film in films:
         data = np.asarray(film.coefficients).reshape(-1, 8)
-        ss[k, :, :len(data)] = data.T
+        start = si[k, I_SPEC_OFFSET]
+        ss[:, start:start + len(data)] = data.T
     return cols, ss
 
 
@@ -592,6 +599,7 @@ from .kernels import (  # noqa: E402
     I_PROF,
     I_SHAPE,
     I_SP,
+    I_SPEC_OFFSET,
     I_TOR,
     K1,
     KIND,

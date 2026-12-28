@@ -103,6 +103,12 @@ A path with fewer than eight illuminated rays gets no aberration correction. In 
 estimate stabilizes. Coupling targets carry the final quality flags, including `rough` and
 `insufficient_fit_rays`, even when the Python solver runs with `summarize=False`.
 Diagnostics identify warnings at either the initial or the final settings.
+If the illuminated samples cannot constrain a quadratic fit even with eight or more rays,
+`rank_deficient_fit` indicates that the path has no aberration correction.
+
+When the field projection requires more power than is available, `wave.coupling_error`
+replaces `wave.coupling` and `wave.coupled_power`. Verify the overlap independently for
+remapped pupils even when this check passes.
 
 The paraxial calculation scales the uncut overlap by the fraction of the beam that passed.
 This assumes a mode match. Clipping can change the beam shape and even improve the match.

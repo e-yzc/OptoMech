@@ -71,6 +71,7 @@ from .beamlets import paths as paths
 from .beamlets import subset as subset
 from .coupling import HIGHER_MODES as HIGHER_MODES
 from .coupling import RESIDUALS_PER_SOURCE as RESIDUALS_PER_SOURCE
+from .coupling import ProjectionError as ProjectionError
 from .coupling import _port as _port
 from .coupling import coupling as coupling
 from .coupling import coupling_residuals as coupling_residuals

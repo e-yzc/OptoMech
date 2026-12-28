@@ -99,7 +99,8 @@ I_PROF, I_NPROF = 12, 13
 PROFILE = {"gaussian": 1, "super_gaussian": 2, "inverse_gaussian": 3, "table": 4}
 # I_TOR: 1 for a toroidal face (CY; its sag is _toroid_terms', solved by Newton's method as an asphere's), else 0.
 I_TOR = 14
-NI = 15
+I_SPEC_OFFSET = 15  # first column of this coating in the scene's eight spectral rows
+NI = 16
 # Body float columns: centre (3), the local axes in world coordinates (9, component j of axis i at B_AX + 3 i + j),
 # half sizes (3), round, bore radius, bore offset along local z from the centre, bore end (nan: open), bounding radius
 # squared, coincident front optical surface index + 1 (0: none). If a scene has convex blockers, rows also have a
@@ -351,7 +352,8 @@ def _sag_reach(k, r2, sf, si, sa):
 def _asphere_span(k, px, py, pz, dx, dy, dz, eps, sf, si, sa):
     """The stretch (ta, tb) of the ray beyond eps where it can meet the asphere, or (inf, -inf).
 
-    A root that counts (a hit inside the opening, or a near miss) lies within the surface's bounding sphere, and
+    A hit or near miss lies within both the bounding sphere and twice the aperture radius. An extrapolated
+    high-order sag can inflate the sphere so much that the bracket steps over the entire optic. On the chord
     there |sag| <= _sag_reach(r) for the largest r on that stretch (r^2 is convex in t, so it is largest at an
     end). Where z stays above that bound, or below minus it, along the whole stretch, the ray cannot meet the
     surface: neither Newton's method nor the bracket is run for it. Exact: it only saves work. (On a cylinder the
@@ -363,6 +365,7 @@ def _asphere_span(k, px, py, pz, dx, dy, dz, eps, sf, si, sa):
         return _INF, -_INF
     sq = math.sqrt(disc)
     ta, tb = _max(-b - sq, eps), -b + sq
+    ta, tb = _aperture_chord(k, px, py, dx, dy, ta, tb, sf, si, F(2))
     if not tb > ta:
         return _INF, -_INF
     za, zb = pz + ta * dz, pz + tb * dz
@@ -534,10 +537,10 @@ def _asphere_on(k, px, py, pz, dx, dy, dz, t, sf, si, sa):
 
 
 @nb.njit(cache=True)
-def _aperture_chord(k, px, py, dx, dy, t0, t1, sf, si):
+def _aperture_chord(k, px, py, dx, dy, t0, t1, sf, si, scale):
     """The part (t0, t1) of a stretch of the ray within the cylinder about the local z axis that holds the opening
     (its aperture or stop radius; a tilted back's ellipse reaches APRAD / AP_COS), or an empty one (t1 <= t0)."""
-    ra = _max(sf[k, APRAD], sf[k, STOPRAD]) * F(1 + 1e-9)
+    ra = _max(sf[k, APRAD], sf[k, STOPRAD]) * F(1 + 1e-9) * scale
     if si[k, I_SHAPE] < 0 and sf[k, AP_COS] > F(0):
         ra = ra / sf[k, AP_COS]
     a = dx * dx + dy * dy
@@ -562,7 +565,7 @@ def _asphere_first(k, px, py, pz, dx, dy, dz, ta, tb, t, sf, si, sa):
     residual monotone on the chord up to t (it is then the only crossing there): an ordinary ray through a lens.
     Otherwise _asphere_bracket looks for a crossing before it (one within 1e-6 of the stretch before t is t itself)."""
     te = _min(t, tb)
-    ca, cb = _aperture_chord(k, px, py, dx, dy, ta, te, sf, si)
+    ca, cb = _aperture_chord(k, px, py, dx, dy, ta, te, sf, si, F(1))
     if not cb > ca:
         return t
     lo, hi = _asphere_slope(k, px, py, pz, dx, dy, dz, ca, cb, sf, si, sa)
@@ -585,7 +588,7 @@ def _asphere_after(k, px, py, pz, dx, dy, dz, t, eps, sf, si, sa):
     sphere, or inf: a ray that meets the sag's continuation outside the opening first and the surface itself later.
     Only the ray's chord through the cylinder of the aperture radius about the local z axis is searched (the opening
     lies within it); _asphere_bracket settles one where the residual is provably monotone there from its ends."""
-    ca, cb = _aperture_chord(k, px, py, dx, dy, t, _INF, sf, si)
+    ca, cb = _aperture_chord(k, px, py, dx, dy, t, _INF, sf, si, F(1))
     if not cb > ca:  # the ray leaves the opening's cylinder for good before t
         return _INF
     ta, tb = _asphere_span(k, px, py, pz, dx, dy, dz, eps, sf, si, sa)
@@ -1013,19 +1016,20 @@ def _spectral(k, j, lam, sin2, sf, si, ss):
     w = lam / _max(s, F(1e-12))
     n = si[k, I_NSPEC + j] if j < 2 else si[k, I_NSPEC_P + j - 2]
     r = 2 * j
-    if w <= ss[k, r, 0]:
-        return ss[k, r + 1, 0]
-    if w >= ss[k, r, n - 1]:
-        return ss[k, r + 1, n - 1]
-    lo, hi = 0, n - 1
+    lo = si[k, I_SPEC_OFFSET]
+    hi = lo + n - 1
+    if w <= ss[r, lo]:
+        return ss[r + 1, lo]
+    if w >= ss[r, hi]:
+        return ss[r + 1, hi]
     while hi - lo > 1:
         mid = (lo + hi) // 2
-        if ss[k, r, mid] <= w:
+        if ss[r, mid] <= w:
             lo = mid
         else:
             hi = mid
-    a, b = ss[k, r, lo], ss[k, r, hi]
-    va, vb = ss[k, r + 1, lo], ss[k, r + 1, hi]
+    a, b = ss[r, lo], ss[r, hi]
+    va, vb = ss[r + 1, lo], ss[r + 1, hi]
     if b > a:
         return va + (vb - va) * ((w - a) / (b - a))
     return vb
@@ -1578,10 +1582,10 @@ def _pol_coating(k, kind, dx, dy, dz, nx, ny, nz, rs, ts, rp, tp, e0, e1, e2, e3
 
 
 @nb.njit(cache=True)
-def _film_factor(k, j, i, t, ss):
+def _film_factor(j, i, t, ss):
     """Power interpolates linearly. Interpolate phase as a complex direction to avoid angle wraps."""
-    ar, ai = ss[k, j, i], ss[k, j + 1, i]
-    br, bi = ss[k, j, i + 1], ss[k, j + 1, i + 1]
+    ar, ai = ss[j, i], ss[j + 1, i]
+    br, bi = ss[j, i + 1], ss[j + 1, i + 1]
     u = F(1) - t
     power = u * (ar * ar + ai * ai) + t * (br * br + bi * bi)
     x, y = u * ar + t * br, u * ai + t * bi
@@ -1593,22 +1597,22 @@ def _film_factor(k, j, i, t, ss):
 
 
 @nb.njit(cache=True)
-def _film(k, intervals, base, cos, mu, tir, dx, dy, dz, nx, ny, nz, tx, ty, tz, e0, e1, e2, e3, e4, e5, ss):
+def _film(offset, intervals, base, cos, mu, tir, dx, dy, dz, nx, ny, nz, tx, ty, tz, e0, e1, e2, e3, e4, e5, ss):
     """Two-sided plate stack in flux-normalized tangential convention. H(p) on reflection
     keeps the tangential sign; the transmitted p follows the refracted direction."""
     a = math.acos(_min(F(1), abs(cos))) * F(2) / F(math.pi) * intervals
     j = min(int(a), intervals - 1)
     # Splitter normal points out of the coated face. Positive cos approaches it from glass.
-    i = int(base) + j + (intervals + 1 if cos > F(0) else 0)
+    i = offset + int(base) + j + (intervals + 1 if cos > F(0) else 0)
     t = a - j
     # Above critical incidence no transmitted mode propagates. If this cell straddles
     # critical, use its glass-side overcritical endpoint rather than discard interpolated T.
     if tir and mu * math.sin(F(math.pi) * j / (F(2) * intervals)) < F(1):
         t = F(1)
-    rs, ar, ai = _film_factor(k, 0, i, t, ss)
-    rp, br, bi = _film_factor(k, 2, i, t, ss)
-    ts, cr, ci = _film_factor(k, 4, i, t, ss)
-    tp, dr, di = _film_factor(k, 6, i, t, ss)
+    rs, ar, ai = _film_factor(0, i, t, ss)
+    rp, br, bi = _film_factor(2, i, t, ss)
+    ts, cr, ci = _film_factor(4, i, t, ss)
+    tp, dr, di = _film_factor(6, i, t, ss)
     sx, sy, sz = _s_axis(dx, dy, dz, nx, ny, nz)
     px, py, pz = dy * sz - dz * sy, dz * sx - dx * sz, dx * sy - dy * sx
     esr, esi = _e_dot(e0, e1, e2, e3, e4, e5, sx, sy, sz)
@@ -1751,7 +1755,7 @@ def _interact_ray(k, t, px, py, pz, dx, dy, dz, n_med, power, opl, wi, path, gho
                 tx, ty, tz = tx / norm, ty / norm, tz / norm
             if film:
                 trans, refl, passed, reflected = _film(
-                    k, si[k, I_SP], ntab[k, wi, NT_FILM], cos, mu, tir, dx, dy, dz, nx, ny, nz,
+                    si[k, I_SPEC_OFFSET], si[k, I_SP], ntab[k, wi, NT_FILM], cos, mu, tir, dx, dy, dz, nx, ny, nz,
                     tx, ty, tz, e0, e1, e2, e3, e4, e5, ss)
                 rx, ry, rz = dx - F(2) * cos * nx, dy - F(2) * cos * ny, dz - F(2) * cos * nz
                 if tir:
@@ -1891,9 +1895,9 @@ def _interact_ray(k, t, px, py, pz, dx, dy, dz, n_med, power, opl, wi, path, gho
 # The per-ray physics, in an order where each function comes after those it calls: the frozen cuda.py compiled these from this
 # same source for the GPU.
 PHYSICS = ("_max", "_min", "_local", "_local_point", "_world", "_touches", "_inside", "_asphere_terms", "_toroid_terms",
-           "_asphere_f", "_sag_reach",
+           "_asphere_f", "_sag_reach", "_aperture_chord",
            "_asphere_span", "_profile_range", "_asphere_slope", "_asphere_bisect", "_asphere_fine", "_asphere_bracket",
-           "_asphere_on", "_aperture_chord", "_asphere_first", "_asphere_after", "_toroid_root", "_asphere_root", "_surface",
+           "_asphere_on", "_asphere_first", "_asphere_after", "_toroid_root", "_asphere_root", "_surface",
            "_disc_span", "_span", "_edge", "_body_local", "_convex_span", "_block",
            "_try", "_nearest_ray", "_slab", "_nearest_indexed", "_normal_world", "_sign", "_reflectance", "_spectral", "_phase",
            "_e_dot", "_e_out", "_s_axis", "_fresnel", "_tir", "_pol_refract", "_pol_tir", "_pol_reflect", "_pol_turn",

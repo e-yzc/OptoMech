@@ -171,7 +171,7 @@ def test_a_cut_leaving_too_few_rays_skips_the_fit_with_a_warning():
         assert any("aberration" in msg and "8 illuminated rays" in msg for msg in out["diagnostics"])
 
 
-def test_zero_power_rows_do_not_support_an_aberration_fit():
+def test_only_illuminated_rows_constrain_the_aberration_fit():
     from optomech.analysis.report import fiber_report
 
     data = _fibre_problem(*spherically_aberrated_fibre(1.0, 250))
@@ -182,3 +182,8 @@ def test_zero_power_rows_do_not_support_an_aberration_fit():
     hits["power"][7] = 0.01
     got = fiber_report(hits)
     assert "insufficient_fit_rays" not in got and got["aberration_waves"] is not None
+    # A steep apodizer leaves many nonzero tails but just one resolved sample.
+    hits["power"][1:] = 1e-100
+    got = fiber_report(hits)
+    assert got["rank_deficient_fit"] and got["aberration_waves"] is None
+    assert got["coupling"] == pytest.approx(got["beam_coupling"] * got["passed"], abs=2e-6)

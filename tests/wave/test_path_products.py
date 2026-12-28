@@ -121,16 +121,37 @@ def test_intact_and_split_arms_share_the_same_launch_partition(keep):
     assert guided_power(hits, [b])[0] == pytest.approx(0.8 * port)
 
 
-@pytest.mark.xfail(strict=True, raises=AssertionError,
-                   reason="Independently remapped disjoint pupils can project more power than the port carries")
 def test_independently_remapped_pupils_cannot_exceed_unity_coupling():
-    # Two separate launch regions are remapped onto the same normalized Gaussian mode.
-    # Each alone has power pi. The integrated power excludes their cross term (2 pi),
-    # while the two in-phase mode projections add before squaring (4 pi).
+    from optomech.analysis.report import wave_report
+    from optomech.wave.coupling import guided_power
+
+    # Two separate launch regions are remapped onto the same Gaussian mode.
+    # Omitting their cross term from the port alone used to give 200% coupling.
     b = _paths(2)
     b.ray = np.arange(2)
     b.piece = b.path.copy()
     b.share = np.full(2, np.pi)
     b.kept = b.share.copy()
-    eta = float(wave.coupling(b, np.sqrt(2)))
-    assert eta <= 1 + 1e-12
+    hits = {"power": b.weight, "wavelength_nm": np.full(2, 2 * np.pi * 1e6), "mode_radius_mm": np.full(2, np.sqrt(2)),
+            "beam_source": np.zeros(2, int), "beam_owner": np.zeros(2, int), "beam_piece": b.piece,
+            "beam_edge": np.ones(2, bool), "beam_share": b.share, "beam_kept": b.kept, "beam_Q": b.Q,
+            "beam_c": b.c, "beam_flat": np.ones(2, bool), "opl": b.opl, "x": b.q[:, 0], "y": b.q[:, 1],
+            "dir": np.tile([0., 0., 1.], (2, 1)), "ray": b.ray, "path": b.path}
+    # Two unit-power paths in one output mode give |1 + exp(i phi)|² at this
+    # port. A fibre waist three times as wide takes (2 * 3 / (1 + 3²))².
+    for ratio, eta in ((1, 1.), (3, 0.36)):
+        hits["mode_radius_mm"][:] = ratio * np.sqrt(2)
+        for phase in (0, 2 * np.pi / 3, np.pi):
+            b.c[1] = np.exp(1j * phase)
+            port = 2 * (1 + np.cos(phase))
+            report = wave_report(hits)
+            assert report["port_power"] == pytest.approx(port)
+            assert report["coupled_power"] == pytest.approx(port * eta)
+            if phase != np.pi:
+                assert report["coupling"] == pytest.approx(eta)
+                assert np.sum(wave.coupling_residuals(hits) ** 2) == pytest.approx(1 - eta)
+    b.c[1] = 1
+    b.opl[1] = 2 * np.pi
+    b.coherence = (2 * np.pi**2 / np.log(2), True)  # Lorentzian, gamma = 1/2
+    assert wave.port_power(hits, [b])[0] == pytest.approx(3)
+    assert guided_power(hits, [b])[0] == pytest.approx(3 * 0.36)

@@ -428,7 +428,8 @@ def fiber_report(hits: dict[str, np.ndarray], paths: list[dict] | None = None) -
     that brings the most light: 'beam_coupling' (its chief beam's, before aberration and cuts), 'aberration_waves'
     (its rms higher-order wavefront error) and 'passed' (the share of its beam that passed the cuts on its way).
     'rough' indicates strong aberration. 'insufficient_fit_rays' gives the fewest illuminated rays on any
-    contributing path where the fit was skipped. 'clipped_mismatch' warns that the cut changes the mode overlap."""
+    undersampled path. 'rank_deficient_fit' indicates a pupil that cannot constrain a quadratic fit.
+    'clipped_mismatch' warns that the cut changes the mode overlap."""
     if paths is None:
         paths = wave.paraxial.path_couplings(hits)
     arrived = wave.paraxial.arrived(hits)
@@ -544,11 +545,15 @@ def wave_report(hits: dict[str, np.ndarray], fields: Fields | None = None, *, in
         # The field's own coupling, also where the scene's coupling is paraxial (the fiber block, fiber_report):
         # without the chief beams, which would make total_coupling the paraxial one.
         field_only = {k: v for k, v in hits.items() if not k.startswith("chief_")}
-        eta = float(wave.total_coupling(field_only, every)[0])
-        out["coupling"] = _r(eta)
-        # The power the mode takes, on port_power's scale: where light of one source arrives along several paths, of
-        # the port's power, not the rays' (eta times the rays' power is that only where there is one path).
-        out["coupled_power"] = _power(guided_power(field_only, every)[0])
+        try:
+            eta = float(wave.total_coupling(field_only, every)[0])
+            coupled = guided_power(field_only, every)[0]
+        except wave.ProjectionError as exc:
+            out["coupling_error"] = str(exc)
+            out.pop("edge_coupling_error", None)
+        else:
+            out["coupling"] = _r(eta)
+            out["coupled_power"] = _power(coupled)
     paths = max(wave.path_count(b) for b in gs)
     if paths > 1:  # light of one source along several paths: an interferometer's port
         out["paths"] = paths
@@ -587,7 +592,7 @@ def fiber_diagnostics(detector: str, fiber: dict, *, source: str | None = None, 
     who = f" for source '{source}'" if source else ""
     label = f"Paraxial fibre coupling at '{detector}'{who}"
     diagnostics = []
-    for key in ("rough", "insufficient_fit_rays", "clipped_mismatch"):
+    for key in ("rough", "insufficient_fit_rays", "rank_deficient_fit", "clipped_mismatch"):
         initial = start is not None and key in start
         final = key in fiber
         if not (initial or final):
@@ -609,6 +614,9 @@ def fiber_diagnostics(detector: str, fiber: dict, *, source: str | None = None, 
             diagnostics.append(f"{label} skips the aberration correction on an undersampled path{stage}. "
                                f"The fit needs {wave.paraxial.MIN_FIT_RAYS} illuminated rays per path and one path "
                                f"has only {fewest}. Increase the ray count and check convergence.")
+        elif key == "rank_deficient_fit":
+            diagnostics.append(f"{label} skips the aberration correction on a path{stage}. The illuminated pupil "
+                               "does not constrain a quadratic fit. Increase the ray count and check convergence.")
         else:
             diagnostics.append(f"{label} may be inaccurate{stage}. Clipping and mode mismatch occur on the same path, "
                                "so the cut can change the mode overlap. Check with coupling: {model: field} and "
@@ -628,6 +636,8 @@ def field_diagnostics(hits: dict[str, np.ndarray], res: TraceResult, detector: s
         names = sorted(sources[i] for i in np.unique(hits["beam_source"]).tolist() if i >= 0)
     if "skipped" in wave_out:
         diagnostics.append(f"Field skipped at '{detector}' ({hits['power'].size} crossings). {wave_out['skipped']}.")
+    if "coupling_error" in wave_out:
+        diagnostics.append(f"Field coupling unavailable at '{detector}'. {wave_out['coupling_error']}")
     if "beamlet_phase_error_rad" in wave_out:
         if "rays_needed" in wave_out:
             diagnostics.append(
@@ -875,6 +885,27 @@ def collision_check(scene: Scene, mech: dict, diagnostics: list[str], diagnostic
                                                          bodies=[collision["a"], collision["b"]])
         diagnostics.append(collision["message"])
     return clash
+
+
+def _power_balance(scene: Scene, res: TraceResult, diagnostics: list[str]) -> dict:
+    """Ray bookkeeping across all orders. A negative interaction loss means a branch gained power."""
+    from ..engine.trace_power import LOSS, PRUNED, TERMINAL
+
+    events = res.power_events
+    balance = {}
+    for i, src in enumerate(scene.sources):
+        own = events["source_slot"] == i
+        power, mode = events["power"][own], events["mode"][own]
+        terminal, loss, pruned = (float(power[mode == k].sum()) for k in (TERMINAL, LOSS, PRUNED))
+        gain = abs(float(power[(mode == LOSS) & (power < 0)].sum()))
+        residual = src.power - (terminal + loss + pruned)
+        valid = abs(residual) <= 1e-9 * src.power and gain <= 1e-9 * src.power
+        balance[src.name] = dict(launched=src.power, terminal=terminal, net_loss=loss, pruned=pruned,
+                                 gain=gain, residual=residual, balanced=valid)
+        if not valid:
+            diagnostics.append(f"Ray power imbalance for '{src.name}': residual {residual:g}, "
+                               f"gain {gain:g} on {src.power:g} launched.")
+    return balance
 
 
 def summarize(scene: Scene, res: TraceResult, use_vendor: bool = False, collisions: str = "cad",
@@ -1138,6 +1169,7 @@ def summarize(scene: Scene, res: TraceResult, use_vendor: bool = False, collisio
         "device": res.device,
         "dtype": res.dtype,
         "rays_launched": launched,
+        **({"power_balance": _power_balance(scene, res, diagnostics)} if "source_slot" in res.power_events else {}),
         **({"ghost_order": res.ghost_order} if res.ghost_order else {}),
         # a scene that names no polarization, traced as unpolarized light where a source's paths meet at a detector
         **({"unpolarized_interference": res.unpolarized_interference} if res.unpolarized_interference else {}),

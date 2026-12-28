@@ -45,3 +45,49 @@ OPTOMECH_VERIFY_REPORT=build-reference.json uv run --group verify pytest -q -rs 
 ```
 
 You should see 120 passes and no skips. The JSON file includes the individual ray comparisons, so you can inspect the case that produced a particular error. For limitations outside these tests, including fibre coupling with remapped pupils and missed mechanical overlaps, see [model limits](known-limits.md) and [known issues](known-issues.md).
+
+## Remapped pupils
+
+Two coherent fields with identical Gaussian profiles and unit power each contribute
+`2 + 2 cos(φ)` at a selected output port. The cross term belongs in both the port power
+and the power projected into the fibre. At zero relative phase the port carries four
+units and a matched mode takes all four. A mode three times as wide takes
+`(2 × 3 / (1 + 3²))² = 0.36` of that power. At opposite phase the port is dark.
+These are [synthetic fields at one port](../tests/wave/test_path_products.py).
+The unit powers describe each path reaching that port in isolation.
+
+For a cut pupil, the solver compares the matrix of detector field overlaps with the
+estimate obtained by integrating separate launch regions and restoring edge losses.
+Their difference represents unresolved edge power. Its smallest eigenvalue must be
+nonnegative within 0.01% of the estimated edge loss, allowing for beamlet integration
+error. Otherwise the solver retains the detector overlaps and applies the common-aperture
+correction. With zero edge loss it uses the detector overlaps directly. The check is
+independent of fibre radius, polarization basis and relative path phase.
+
+The [offset Gaussian test](../tests/physics/test_coupled_port_power.py) gives the two
+fields a mutual overlap of 0.5 and a common unresolved power fraction of 0.2.
+It checks visibility, fibre coupling and the residual port power at opposite phase.
+The [half-pupil phase step](../tests/physics/test_wave_cut_beams.py) checks the other
+case, where the overlap comes from smoothing an edge.
+
+## Checking sampling and runtime
+
+A half-wave plate covering half a Gaussian pupil gives a useful phase check. The slow
+component changes sign halfway across the beam, so its overlap with a centred Gaussian
+mode cancels. With linear input at 45° the fast component carries half the power.
+[The split-pupil test](../tests/physics/test_wave_cut_beams.py) checks field coupling
+against 0.5 to within 0.0001. [The splitter test](../tests/physics/test_free_power.py)
+checks that a 2-unit input with 70% transmission and 10% reflection accounts for
+1.4 transmitted, 0.2 pruned and 0.4 lost when the reflected branch is below threshold.
+
+For a local performance comparison run the first command before a change and the second
+afterwards on the same machine with the same backend and thread count.
+
+```sh
+uv run python benchmarks/convergence.py > /tmp/optomech-times.json
+uv run python benchmarks/convergence.py --baseline /tmp/optomech-times.json
+```
+
+Each timing covers 500, 1000 and 2000 rays per source for one [convergence check](commands.md#converge).
+The script discards the warm-up and reports the median of seven runs in milliseconds.
+A ratio above 1.25 fails the comparison. Use `--max-ratio` to change that threshold.

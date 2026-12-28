@@ -377,7 +377,13 @@ def render_beam(scene: Scene, hits: dict, detector: str, path: str | Path, *, re
             fit = fiber_report(hits) if "chief_Q" in hits else {}
             if not fit or fit.get("rough"):
                 field_only = {k: v for k, v in hits.items() if not k.startswith("chief_")}
-                fit = {"coupling": float(wave.total_coupling(field_only, [b])[0])}
-        title += f"   {fit.get('model', 'field')} coupling {fit['coupling']:.4f}"
+                try:
+                    fit = {"coupling": float(wave.total_coupling(field_only, [b])[0])}
+                except wave.ProjectionError:
+                    fit = {}
+        if "coupling" in fit:
+            title += f"   {fit.get('model', 'field')} coupling {fit['coupling']:.4f}"
+        else:
+            title += "   coupling unavailable"
     fig.suptitle(title, fontsize=10)
     return _save_figure(plt, fig, path)

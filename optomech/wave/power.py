@@ -99,6 +99,7 @@ def path_products(b: Beamlets) -> tuple[list[int], np.ndarray]:
 
 
 def _path_products(b: Beamlets, *, integrated: bool) -> tuple[list[int], np.ndarray]:
+    original = b
     parts = paths(b)
     n, m = b.q.shape[0], len(parts)
     label = np.zeros(n, dtype=np.int64)
@@ -121,7 +122,42 @@ def _path_products(b: Beamlets, *, integrated: bool) -> tuple[list[int], np.ndar
                 factor *= kept.sum() / (factor @ kept)
                 b = replace(b, c=b.c * np.sqrt(factor[support]))
     M = _pair_sum(b, label, m, support=support).reshape(m, m)
+    if support is not None and support.max() > 0:
+        # Launch supports can be remapped onto the same detector-plane modes. Compare
+        # the sharp-pupil estimate with the field actually used for mode projection.
+        assert original.share is not None
+        passed = np.array([original.share[mask].sum() for _, mask in parts])
+        kept = M.diagonal().real if original.kept is None else np.array(
+            [original.kept[mask].sum() for _, mask in parts])
+        lost = float(np.maximum(passed - kept, 0).sum())
+        resolved = _pair_sum(original, label, m).reshape(m, m)
+        M = _complete_products(M, resolved, lost)
     return [k for k, _ in parts], M
+
+
+def _complete_products(held: np.ndarray, resolved: np.ndarray, lost: float) -> np.ndarray:
+    """Complete the resolved detector Gram matrix with unresolved edge power.
+
+    mode_power restores the factor (D + L)/D. On this scale the difference between
+    the sharp-pupil estimate and the resolved field must itself be a Gram matrix:
+    no linear combination of paths can have negative unresolved power. This also
+    holds after applying the mutual coherence matrix for a finite linewidth.
+    """
+    if not lost:
+        return resolved
+    each = float(held.trace().real)
+    if each <= 0:
+        return resolved
+    scale = 1 + lost / each
+    remainder = held * scale - resolved
+    # The launch-plane estimate and propagated beamlets differ slightly even for
+    # an ideal phase step. Allow 0.01% of the estimated edge loss for this error.
+    if np.linalg.eigvalsh(remainder)[0] >= -1e-4 * lost:
+        return held
+    # The edge cannot explain this overlap. Keep the full detector field, with
+    # the same fractional edge correction as a common aperture (mode_power).
+    # This preserves nulls: identical remapped fields cancel at opposite phase.
+    return resolved
 
 
 def degree_of_coherence(difference_mm: np.ndarray | float, coherence: tuple[float, bool]) -> np.ndarray:
@@ -150,7 +186,7 @@ def path_delays(b: Beamlets, masks: list[np.ndarray] | None = None) -> tuple[np.
 
 
 def port_products(b: Beamlets, *, coherent: bool = False) -> tuple[list[int], np.ndarray]:
-    """Integrated path products, excluding overlap of blurred edges of disjoint pieces. Each pair of paths
+    """Integrated path products with cut-edge and remapped-pupil corrections. Each pair of paths
     is weighted by its degree of coherence at the path delay, except for coherent mode overlaps. Cache only
     the unweighted products, so coupling, power, visibility and residuals can share the same pair sum."""
     b._check_cache()

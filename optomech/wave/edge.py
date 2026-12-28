@@ -69,11 +69,13 @@ def _copies(b: Beamlets) -> list[np.ndarray]:
 def held_power(b: Beamlets) -> float:
     """The power of the light the beamlets' field holds: field_power, less the cross terms 2 Re <E_a|E_c> between
     pieces of one beam that an edge cut apart (paths whose rays are disjoint: a phase step over half the beam, half of
-    it folded onto the other). Such pieces are disjoint at launch, so the light's own cross term integrates to 0 over
+    it folded onto the other). Where the propagation preserves orthogonality the cross term integrates to 0 over
     the plane; the beamlets' is their blurred edges overlapping (2 Re <E1|E2> at launch, which is their edge_power),
     turned by the phase between the pieces: a phase step c over half a beam made it edge_power cos c, and a coupling
     of 0.690 at c = pi / 3 against cos^2(c / 2) = 0.75 (1000 rays). Every arm is split into those same
-    pieces for the integral, including an arm with no edge. Copies of each piece still interfere. A beam that
+    pieces for the integral, including an arm with no edge. Copies of each piece still interfere.
+    Where the overlap exceeds what blurred edges can explain, port_products retains the
+    detector-plane cross terms, including those of independently remapped pieces. A beam that
     was not cut, or arrives as one piece, has field_power. Raises FieldError where the field sums to nothing."""
     if path_count(b) < 2:
         return float(field_power(b))

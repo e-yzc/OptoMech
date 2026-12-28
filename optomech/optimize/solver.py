@@ -23,7 +23,7 @@ import yaml
 from .. import mechanics, wave
 from ..analysis import report as analysis
 from ..analysis.measures import uses_masked_beam
-from ..engine.trace import chief_launch_count, rays_traced, trace, trace_many
+from ..engine.trace import CoincidentMonitor, chief_launch_count, rays_traced, trace, trace_many
 from ..scene import (
     BEAM_MEASURES,
     MEASURES,
@@ -109,6 +109,8 @@ class _Problem:
         # A slope across a switch between pupil integration and beamlets is not a physical derivative.
         self.beam_switches: set[str] = set()
         self.unstable_slopes = False
+        self.monitor_conflicts = 0
+        self.missing_probe = False
         # The most rays the search may launch (max_rays of optimize_dict); None for no cap.
         self.max_rays: int | None = None
         self.rays = 0  # rays launched by every trace of the search, neighbour traces of the field included
@@ -237,6 +239,11 @@ class _Problem:
 
     def _trace_scenes(self, scenes, chief_only: bool):
         built = [sc for sc in scenes if sc is not None]
+        # A monitor conflict can occur after the entire batch has launched. Under a hard ray cap
+        # keep probes independent so no successful probe has to be paid for twice.
+        if self.max_rays is not None and len(built) > 1 and (
+                any(e.type == "monitor" for e in self.scene.elements) or any(s.aim for s in self.scene.sources)):
+            return [self._trace_scenes([sc], chief_only)[0] for sc in scenes]
         if chief_only:
             # Prealignment steers the chief rays without hardware or a sampled field.
             for sc in built:
@@ -247,12 +254,16 @@ class _Problem:
         try:
             traced = trace_many(built, device="cpu", dtype="float64", wave=self.wave and not chief_only,
                                 block=not chief_only, record_segments=chief_only)
-        except UnreachableAim:
-            # Launch planning fails before propagation. Keep valid derivative probes in the same batch.
-            if len(scenes) > 1:
-                return [self._trace_scenes([sc], chief_only)[0] for sc in scenes]
+        except (UnreachableAim, CoincidentMonitor) as error:
             if not self.traces:
                 raise
+            self.rays += error.rays_traced
+            # Recover valid derivative probes from a failed batch.
+            if len(scenes) > 1:
+                self.traces += len(built)
+                return [self._trace_scenes([sc], chief_only)[0] for sc in scenes]
+            if isinstance(error, CoincidentMonitor):
+                self.monitor_conflicts += 1
             self.traces += 1
             return [None]
         self.traces += len(scenes)
@@ -313,13 +324,25 @@ def _jacobian(problem: _Problem, x: list[float], run0, blocks0) -> np.ndarray:
     from ..scene.build import TRACE_BYTES_MAX, trace_bytes
 
     problem.unstable_slopes = False
+    problem.missing_probe = False
     steps, probes = _probes(x, problem.hi)
     # Keep room for the base trace. Reduce each batch to columns before launching the next one.
     # Even a scene explicitly allowed over the estimate still needs one probe at a time.
     batch = max(1, int(TRACE_BYTES_MAX / max(1, trace_bytes(problem.scene))) - 1)
     result = np.empty((sum(block.size for block in blocks0), len(probes)), dtype=np.float64)
     for start in range(0, len(probes), batch):
+        before = problem.monitor_conflicts
         runs = problem.run_many(probes[start:start + batch])
+        if problem.monitor_conflicts > before:
+            # Shorten a conflicting step, keeping enough rays for the remaining columns and verification.
+            reserve = len(probes) - start - len(runs) + 1
+            for i, run in enumerate(runs):
+                if run is None and problem.affords(1, reserve):
+                    j = start + i
+                    steps[j] *= 0.5
+                    probes[j][j] = x[j] + steps[j]
+                    runs[i] = problem.run(probes[j])
+            problem.missing_probe |= any(run is None for run in runs)
         _fill_columns(problem, run0, blocks0, steps[start:start + batch], runs, result[:, start:start + batch])
         del runs
     return result
@@ -581,6 +604,11 @@ def _result(problem: _Problem, solution, values: dict, end, max_iterations: int,
                            "act on its diagnostics, or narrow the variables' ranges.")
     elif status == "no_slope":
         diagnostics += _blind_diagnostics(problem, _blind(problem, J, blocks), end)
+    if problem.monitor_conflicts:
+        diagnostics.append(f"Rejected {problem.monitor_conflicts} placements with coincident monitor hits.")
+        if problem.missing_probe and J is not None:
+            diagnostics.append("Sensitivity is unavailable because a final probe could not be traced.")
+            J = None
     if problem.beam_switches:
         names = ", ".join(sorted(problem.beam_switches))
         diagnostics.append(f"Beam size at {names} switched between masked-pupil propagation and beamlets during "

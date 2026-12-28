@@ -60,7 +60,10 @@ def test_only_reachable_hits_within_both_openings_can_conflict():
     annulus = {k: v for k, v in MIRROR.items() if k != "diameter"}
     annulus["aperture"] = {"annulus": [2, 4]}
     clear = scene_from_dict({"sources": [CHIEF_ONLY], "elements": [MONITOR, annulus, SCREEN]})
-    assert trace(clear).surface_hits == [1, 0, 1]
+    result = trace(clear)
+    assert result.surface_hits == [1, 0, 1]
+    assert result.surface_through == [0, 1, 0]
+    assert result.through_power == [0, 1, 0]
 
 
 def test_the_confocal_monitor_0_1_um_before_the_sample_leaves_the_mirror_active():

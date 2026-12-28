@@ -23,7 +23,7 @@ def test_mcp_server_offers_the_engine_as_tools():
             return client.instructions, (await client.list_tools()).tools, await client.read_resource("optomech://scene-guide")
 
     instructions, tools, guide = asyncio.run(go())
-    assert {t.name for t in tools} == {"scene_guide", "list_parts", "get_part", "check_scene", "trace_scene", "beam_profile", "parts_list",
+    assert {t.name for t in tools} == {"scene_guide", "list_parts", "get_part", "check_scene", "check_convergence", "trace_scene", "beam_profile", "parts_list",
                                        "suggest_mounts", "save_scene", "export_step", "view_scene", "fetch_vendor_files", "audit_parts",
                                        "optimize_scene", "sequential_design", "detector_irradiance", "pupil_diffraction", "fiber_scan", "audit_lens_file", "import_lens_file"}
     assert all(t.description and len(t.description) > 40 for t in tools)  # an agent chooses tools by these
@@ -45,7 +45,7 @@ def test_mcp_server_offers_the_engine_as_tools():
                                            "two incoherent copies", "stokes_s1"))
     trace_tool = next(t for t in tools if t.name == "trace_scene")
     assert set(trace_tool.input_schema["properties"]) == {"scene_yaml", "scene_path", "rays", "blocking", "vendor_bodies",
-                                                                 "ghosts", "min_child_power", "allow_large"}
+                                                                 "ghosts", "min_child_power", "allow_large", "power_balance"}
 
 
 def test_mcp_trace_matches_the_engine():

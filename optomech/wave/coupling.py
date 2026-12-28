@@ -20,6 +20,17 @@ from .power import port_products
 HIGHER_MODES = ((1, 0), (0, 1), (2, 0), (1, 1), (0, 2))
 
 
+class ProjectionError(FieldError):
+    """An inconsistent projection must not be counted as a dark port."""
+
+
+def _check_projection(projected: float, available: float) -> None:
+    # Independent postcondition on the mode integrals, including the higher modes.
+    if not math.isfinite(projected) or not math.isfinite(available) or projected > available * (1 + 1e-9):
+        raise ProjectionError("The fibre mode projection exceeds the available field power. "
+                              "Check for remapped pupil regions and verify the overlap independently.")
+
+
 @np.errstate(divide="ignore", invalid="ignore", over="ignore")
 def mode_overlaps(b: Beamlets, mode_radius: float, power: float | None = None) -> np.ndarray:
     """The overlaps of the normalised field with the fibre's normalised Hermite-Gauss modes, the fundamental first
@@ -45,15 +56,19 @@ def mode_overlaps(b: Beamlets, mode_radius: float, power: float | None = None) -
     r2 = math.sqrt(2)
     poly = np.stack([np.ones_like(x), 2 * x / w, 2 * y / w, (4 * xx / w**2 - 1) / r2, 4 * xy / w**2,
                      (4 * yy / w**2 - 1) / r2])
-    if power is None:
-        power = mode_power(b)
+    norm = mode_power(b) if power is None else power
     if b.pol is not None:
         parts = components(b)
         weights = np.zeros((n, len(parts)), dtype=_C)
         for t, (rows, _) in enumerate(parts):  # each part's beamlets with their component of pol (components)
             weights[rows, t] = b.pol[rows, t % 2]
-        return (poly * I0) @ weights * (math.sqrt(2 / math.pi) / w) / np.sqrt(power)
-    return (poly * I0).sum(-1) * (math.sqrt(2 / math.pi) / w) / np.sqrt(power)
+        amplitudes = (poly * I0) @ weights
+    else:
+        amplitudes = (poly * I0).sum(-1)
+    overlaps = amplitudes * (math.sqrt(2 / math.pi) / w) / np.sqrt(norm)
+    if power is None and b.share is not None and path_count(b) > 1:
+        _check_projection(float((np.abs(overlaps) ** 2).sum()), 1.0)
+    return overlaps
 
 
 def mode_share(c: np.ndarray, mode: int = 0) -> float:
@@ -142,7 +157,7 @@ def total_coupling(hits: dict, every: list[Beamlets] | None = None) -> np.ndarra
             continue
         try:
             total += mode_share(mode_overlaps(b, mode_radius(hits, b))) * carried
-        except PathBudgetError:
+        except (PathBudgetError, ProjectionError):
             raise
         except FieldError:
             pass  # no field to couple: this light adds nothing
@@ -291,7 +306,7 @@ def coupling_residuals(hits: dict, sources: list[int] | None = None, with_coupli
                     rest = max(1 - carried * float((np.abs(c) ** 2).sum()), 0.0)
                 block = np.concatenate([np.stack([higher.real, higher.imag], -1).ravel(), [math.sqrt(rest)]])
                 coupled += mode_share(c) * carried * powers[i] / total
-            except PathBudgetError:
+            except (PathBudgetError, ProjectionError):
                 raise
             except FieldError:
                 pass
@@ -315,7 +330,7 @@ def guided_power(hits: dict, every: list[Beamlets] | None = None) -> np.ndarray:
             carried = _port(b)
             try:
                 total += mode_share(mode_overlaps(b, w)) * carried
-            except PathBudgetError:
+            except (PathBudgetError, ProjectionError):
                 raise
             except FieldError:
                 pass  # no field to couple
@@ -339,5 +354,6 @@ def guided_power(hits: dict, every: list[Beamlets] | None = None) -> np.ndarray:
             lost = 0.0
         guided = max(float((G * (o @ o.conj().T)).real.sum()), 0.0) / (each + lost)
         port = max(float(M.real.sum()), 0.0) / each
+        _check_projection(guided, port)
         total += b.power * min(guided, port)
     return np.array([total], dtype=_F)

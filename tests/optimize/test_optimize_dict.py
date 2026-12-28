@@ -324,6 +324,24 @@ def test_budget_does_not_pay_for_an_extra_wavelength_trace(launch_sizes):
     assert any("1064" in d for d in result["scene_diagnostics"])
 
 
+@pytest.mark.parametrize("budget", [None, 4])
+def test_coincident_monitor_probe_preserves_other_slopes_and_counts_launches(launch_sizes, budget):
+    from physics_bench import monitor
+
+    from optomech.optimize.solver import _STEP
+
+    data = fold(135.1)
+    data["elements"].append(monitor(100 - _STEP))
+    data["optimize"]["variables"].append(dict(of="back", vary="x", range=1))
+    result, _ = optimize_dict(data, max_rays=budget)
+    assert sum(launch_sizes) == result["rays_traced"]
+    assert any("coincident monitor" in d for d in result["diagnostics"])
+    if budget is None:
+        assert result["all_targets_met"] and result["sensitivity"] is not None
+    else:
+        assert result["rays_traced"] == budget and result["sensitivity"] is None
+
+
 def test_budget_protects_chief_ray_prealignment(launch_sizes):
     from optomech.optimize.solver import least_rays
 

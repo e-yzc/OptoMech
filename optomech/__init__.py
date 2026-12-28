@@ -1,3 +1,4 @@
+from .analysis.convergence import check_convergence
 from .analysis.report import summarize
 from .cli import main
 from .design import (
@@ -21,7 +22,7 @@ __all__ = [
     "CaseEvaluation", "DesignCase", "GroupEvaluation", "GroupMeasure", "PreparedDesignGroup",
     "Evaluation", "Frame", "HitResult", "PathResult", "PreparedDesign", "PupilAim", "RayBundle", "Scene", "SceneError", "TraceResult",
     "aimed_grid", "audit_aim", "box_from_frame", "check_path", "convex_blocker", "hits", "load_scene", "main", "optimize_design", "prepare_scene", "rear_box", "resolve_aim",
-    "scene_from_dict", "score_design", "summarize", "trace", "trace_many", "trace_report",
+    "check_convergence", "scene_from_dict", "score_design", "summarize", "trace", "trace_many", "trace_report",
 ]
 
 

@@ -261,9 +261,10 @@ def sequential_design(scene_yaml: str | None = None, scene_path: str | None = No
 @_tool
 def trace_scene(scene_yaml: str | None = None, scene_path: str | None = None, rays: int | None = None,
                 blocking: bool = True, vendor_bodies: bool = False, ghosts: int | None = None,
-                min_child_power: float | None = None, allow_large: bool = False) -> dict[str, Any]:
+                min_child_power: float | None = None, allow_large: bool = False, power_balance: bool = False) -> dict[str, Any]:
     """Trace a scene and return the report.
 
+    power_balance=True checks ray power by source, including traced ghosts and pruned children.
     Review `diagnostics` and verify detector targets. Check mechanics.unmounted, cages, collision mode and
     parts_list separately before calling a bench buildable. Detector power is geometric. For interference read
     wave.port_power and for coupling check the model used.
@@ -295,7 +296,21 @@ def trace_scene(scene_yaml: str | None = None, scene_path: str | None = None, ra
         raise SceneError(f"min_child_power must be from 0 to below 1 (a share of the parent ray's power), not "
                          f"{min_child_power}")
     return summarize(scene, trace(scene, block=blocking, ghost_order=order, min_child_power=min_child_power,
-                                  record_segments="report"), use_vendor=vendor_bodies)
+                                  record_segments="report", record_power="summary" if power_balance else False),
+                     use_vendor=vendor_bodies)
+
+
+@_tool
+def check_convergence(detector: str, measure: str, scene_yaml: str | None = None, scene_path: str | None = None,
+                      rays: int = 500, max_rays: int = 32000, atol: float = 0.001,
+                      allow_large: bool = False) -> dict[str, Any]:
+    """Double rays per sampled source until three readings span at most atol in absolute units.
+    Choose power (geometric), port_power (interference) or coupling (always field). Check status and samples.
+    """
+    from .analysis.convergence import check_convergence as check
+
+    return check(_scene(scene_yaml, scene_path), detector, measure, rays=rays, max_rays=max_rays,
+                 atol=atol, allow_large=allow_large)
 
 
 @_tool

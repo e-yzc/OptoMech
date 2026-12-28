@@ -22,6 +22,26 @@ def _fibre_port(frac=0.0, block=None, iris=False):
     return summarize(scene, trace(scene))["detectors"]["out"]
 
 
+def test_remapped_gaussians_with_partial_overlap_and_a_common_edge_loss():
+    import numpy as np
+
+    from optomech import wave
+
+    # E± = exp(-((x ± d)² + y²)/2). Mutual overlap exp(-d²) = 1/2,
+    # overlap with the centred mode exp(-d²/4). The resolved field holds
+    # 80% of the power after the common cut. Its fringe remains unchanged.
+    d = math.sqrt(math.log(2))
+    b = wave.Beamlets(np.array([[-d, 0], [d, 0]]), np.zeros((2, 2)), np.zeros(2),
+                      np.tile(1j * np.eye(2), (2, 1, 1)), np.ones(2, complex), 1., np.ones(2),
+                      ray=np.arange(2), path=np.arange(2), piece=np.arange(2),
+                      share=np.full(2, math.pi / 0.8), kept=np.full(2, math.pi))
+    assert wave.visibility({}, [b])[0] == pytest.approx(0.5)
+    assert wave.coupling(b, math.sqrt(2)) == pytest.approx(0.8 * 4 * math.exp(-d*d / 2) / 3)
+    b.c[1] = -1
+    assert wave.held_power(b) == pytest.approx(math.pi)
+    assert wave.coupling(b, math.sqrt(2)) == pytest.approx(0, abs=1e-14)
+
+
 def test_coupled_power_follows_the_fringe_at_a_port():
     # A lossless 50:50 splitter: the port carries (1 + cos(4 pi d / lambda)) / 2 of the input, in one beam shape at
     # every phase, so the mode takes the same share of it (coupling) and coupled_power is that share of the port.

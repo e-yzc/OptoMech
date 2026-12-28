@@ -4,10 +4,6 @@ What the model assumes and what it leaves out, and what each limit means for a n
 that depends on one of these needs another tool or a measurement. See [known issues](known-issues.md)
 for specific defects and workarounds and [the report guide](../optomech/scene/guide/report.md) for report keys.
 
-**Remapped pupils can give invalid fibre coupling.** When disjoint parts of a pupil are independently
-transformed and recombined, the field model can predict more guided power than the port carries.
-See the [200% coupling counterexample](known-issues.md#fibre-coupling-with-remapped-pupils).
-
 ## Reading a result
 
 - **Ray spot sizes are geometric.** `rms_radius_mm` and `max_radius_mm` contain no diffraction. A ray spot far
@@ -31,6 +27,9 @@ See the [200% coupling counterexample](known-issues.md#fibre-coupling-with-remap
   emission or a measured radiation pattern, especially at wide angles.
 
 ## Optical elements
+
+- **Nearly tangent rays.** The asphere intersection search brackets crossings inside a bounded
+  aperture region. Two crossings closer than the final subdivision can still go unresolved.
 
 - **Surfaces.** Plane, sphere, conic and even asphere, each rotationally symmetric or as a cylinder, and toroids on
   a singlet. A cemented lens has spheres and planes only, with no cement layer. A curved mirror is on axis only:
@@ -57,6 +56,12 @@ See the [200% coupling counterexample](known-issues.md#fibre-coupling-with-remap
   material's data band is refused; a formula is never extrapolated.
 
 ## The field, beams and fibres
+
+- **Remapped pupils.** When different parts of a pupil are brought into overlap, finite beamlets
+  can blur a cut edge enough to conceal weak interference. If the estimated edge loss cannot
+  explain the overlap, the solver keeps the detector-plane interference and assumes that the
+  unresolved edge power follows the same fringe. Check `port_power` and field `coupling`
+  at increasing ray counts, especially near cancellation. See [validation](validation.md#remapped-pupils).
 
 - **The field is paraxial** about each detector's axis. Each beamlet follows its ray to first order. Where that
   blurs the field, the `wave` block gives `beamlet_phase_error_rad` and `rays_needed`, and the diagnostics say how
@@ -141,6 +146,10 @@ See the [200% coupling counterexample](known-issues.md#fibre-coupling-with-remap
   withheld. See [optimization limits](../optomech/scene/guide/optimize.md).
 
 ## Performance
+
+- **Coating tables.** Each coated surface takes space for its longest spectral curve. A batch
+  pads each scene to the largest total column count among the scenes. Trace a scene with
+  exceptionally large tables separately if the padding is costly.
 
 - The engine uses float64 on all CPU cores. The first trace can take a minute while the kernels compile.
   Subsequent runs use the compiled kernels cached on disk. There is no GPU engine.

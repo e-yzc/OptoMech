@@ -2,29 +2,12 @@
 
 ## Fibre coupling with remapped pupils
 
-**A field coupling above 100% is invalid.** If two disjoint regions of the launch pupil travel
-through different optics and are brought into the same fibre mode, the calculation can combine
-their mode amplitudes coherently while counting their integrated powers separately. In a constructed
-two-beamlet test, each region contributes power π. The port then carries 2π, but the mode projection
-gives 4π, or 200% coupling. This example uses synthetic beamlets. It has not been demonstrated
-on an ordinary Michelson bench.
-
-Independently check power conservation and the mode overlap for such pupil remapping before
-relying on `coupling`, `coupled_power` or a coupling optimization. An answer below 100% alone
-does not establish accuracy. The [regression test](../tests/wave/test_path_products.py) records
-the counterexample.
-
-## Other optical calculations
-
-| Condition | Effect | Workaround |
-| --- | --- | --- |
-| A waveplate covers only part of the pupil | Seam detection can join regions across a polarization change. | Check the two polarizations independently. For a purely scalar phase step, use a phase plate. |
-| An apodizer transmits very few sampled rays | The paraxial aberration fit can become singular. | Increase source sampling or use `coupling: {model: field}`. |
-| A nearly transverse ray meets a high-order asphere | Extreme polynomial extrapolation can cause the intersection search to miss a crossing. | Check the first physical crossing independently over the actual aperture. |
-| A large custom coating table is used in a scene with many surfaces | Memory use can grow with the surface count and the largest table. | Reduce the table resolution and check convergence over the wavelengths and angles in use. |
-| A monitor sits exactly in the plane of an iris opening | Reported throughput through the opening can be zero. | Put the monitor slightly upstream or downstream. |
-| An optimizer probe moves a monitor onto another surface | The coincidence check can stop the search even if the initial scene was valid. | Leave room for a finite-difference step throughout the search range. |
-| Scenes passed to Python `trace_many` have disjoint wavelengths and coating bands | Validation can use wavelengths belonging to another scene. | Trace each scene separately or batch scenes with compatible bands. |
+The [two-beamlet regression](../tests/wave/test_path_products.py) that once gave 200% coupling
+now gives 100% into the matched mode and 36% into a mode three times as wide. Both the
+port and the mode projection include the coherent overlap. For a clipped pupil, the
+remaining uncertainty is how much overlap comes from smoothing the edge.
+See [model limits](known-limits.md#the-field-beams-and-fibres) and
+[the calculation](validation.md#remapped-pupils).
 
 ## Geometry and clearance
 

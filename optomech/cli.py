@@ -8,6 +8,7 @@ import json
 import sys
 from pathlib import Path
 
+from .analysis.convergence import READINGS, check_convergence
 from .analysis.report import summarize
 from .engine.trace import ghost_orders, trace
 from .parts import catalog
@@ -81,7 +82,7 @@ def _cmd_trace(args) -> dict:
     # Every ray's segments only for the drawing; the report reads a few of them (trace's record_segments="report").
     result = trace(scene, device=args.device, dtype=args.dtype, max_bounces=args.max_bounces, block=not args.no_blocking,
                    ghost_order=ghosts, min_child_power=args.min_child_power,
-                   record_segments=True if args.png else "report")
+                   record_segments=True if args.png else "report", record_power="summary" if args.power_balance else False)
     report = summarize(scene, result, use_vendor=args.vendor_bodies)
     if args.irradiance:
         from .analysis.irradiance import sensor_irradiance
@@ -93,6 +94,11 @@ def _cmd_trace(args) -> dict:
     if png:
         report["png"] = str(render_png(scene, result, png))
     return report
+
+
+def _cmd_converge(args) -> dict:
+    return check_convergence(load_scene(args.scene), args.detector, args.measure, rays=args.rays,
+                             max_rays=args.max_rays, atol=args.atol, allow_large=args.allow_large)
 
 
 def _cmd_fiber_scan(args) -> dict:
@@ -365,6 +371,7 @@ def main(argv: list[str] | None = None) -> int:
     t.add_argument("--dtype", choices=["float32", "float64"], default=None,
                    help="float64 is the one float type; float32 traces in float64 and the diagnostics say so")
     t.add_argument("--rays", type=int, default=None, help="override the ray count of every source")
+    t.add_argument("--power-balance", action="store_true", help="account for terminal, lost and pruned ray power")
     t.add_argument("--max-bounces", type=int, default=64)
     t.add_argument("--allow-large", action="store_true", help=_ALLOW_LARGE)
     t.add_argument("--png", default=None, help="also write a top/side view image to this path")
@@ -379,6 +386,15 @@ def main(argv: list[str] | None = None) -> int:
                    help="a split's reflected light, a ghost or a second diffraction order is traced only where it "
                         "carries more than this share of its parent ray's power; default: the scene's "
                         "children.min_power, else 0 (only rays of no power are dropped)")
+
+    c = command("converge", _cmd_converge, help="check detector sampling by doubling rays per source")
+    c.add_argument("scene")
+    c.add_argument("detector")
+    c.add_argument("measure", choices=READINGS, help="coupling always uses the field model")
+    c.add_argument("--rays", type=int, default=500, help="initial samples per source (500)")
+    c.add_argument("--max-rays", type=int, default=32000, help="last samples per source (32000)")
+    c.add_argument("--atol", type=float, default=0.001, help="absolute span of three readings (0.001)")
+    c.add_argument("--allow-large", action="store_true", help=_ALLOW_LARGE)
 
     scan = command("fiber-scan", _cmd_fiber_scan, help="experimental axial overlap scan of a centred round lens")
     scan.add_argument("scene")

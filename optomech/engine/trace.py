@@ -32,6 +32,10 @@ if TYPE_CHECKING:
 _GOLDEN_ANGLE = math.pi * (3 - math.sqrt(5))
 
 
+class CoincidentMonitor(SceneError):
+    """A monitor and another surface meet a ray at the same distance."""
+
+
 @dataclass
 class TraceResult:
     device: str
@@ -811,8 +815,9 @@ def _trace_batch(scenes: list[Scene], max_bounces: int, max_rays: int, escape_le
                 if k >= S or surfaces[g][k].kind != "monitor":
                     k, other = other, k
                 what = repr(surfaces[g][other].name) if other < S else mechanics.describe(bodies[g][other - S])
-                raise SceneError(f"Monitor '{surfaces[g][k].name}' and {what} have coincident hits within "
-                                 f"{eps:g} mm along a ray. Move the monitor slightly before or after the surface.")
+                raise CoincidentMonitor(
+                    f"Monitor '{surfaces[g][k].name}' and {what} have coincident hits within "
+                    f"{eps:g} mm along a ray. Move the monitor slightly before or after the surface.")
             if clip is not None and S:
                 kept += reduce_clip(buf, a, clip[0], clip[1], clip[2], geo, best_k, solid is not None, solid_,
                                       n_clip, w_clip, first)
@@ -897,12 +902,13 @@ def _trace_batch(scenes: list[Scene], max_bounces: int, max_rays: int, escape_le
     # Neighbour traces keep only their detector hits; without record_segments no trace keeps segments.
     recorded = np.array([role == 0 and bool(record_segments) and g not in follows for g, role in entries],
                         dtype=np.bool_)
-    wavelengths = np.unique(np.array([s.wavelength_nm for ss in launched for s in ss], dtype=float))
-    NTAB = K.stack([K.index_table(surfaces[g], wavelengths) for g in range(G)], fill=1.0)
+    # Each scene owns its wavelength axis. Its coatings and glass need only cover its own sources.
+    wavelengths = [np.unique([s.wavelength_nm for s in sc.sources]) for sc in scenes]
+    NTAB = K.stack([K.index_table(surfaces[g], wavelengths[g]) for g in range(G)])
     pos, direc, wl, power, ray_id, opl = (np.concatenate([p[i] for p in parts]) for i in range(6))
     pos, direc = np.ascontiguousarray(pos), np.ascontiguousarray(direc)
     ent = np.concatenate([np.full(p[0].shape[0], e, dtype=np.int64) for e, p in enumerate(parts)])
-    wi = np.searchsorted(wavelengths, wl).astype(np.int64)
+    wi = np.concatenate([np.searchsorted(wavelengths[g], parts[e][2]) for e, (g, _) in enumerate(entries)])
     path = np.zeros(pos.shape[0], dtype=np.int64)
     if polarized:
         efield = np.ascontiguousarray(np.concatenate([p[6] for p in parts]))
@@ -1253,6 +1259,9 @@ def _trace_batch(scenes: list[Scene], max_bounces: int, max_rays: int, escape_le
             first_clip = no_clip
         if holes:  # the light itself through an annulus' hole: its segment crosses the vertex plane inside the hole
             reach = np.where(best_k >= 0, best_t, np.inf)
+            if monitors:
+                probe = (best_k >= 0) & (best_k < S)
+                probe[probe] = SI[geo[probe], best_k[probe], K.I_KIND] == K.KIND["monitor"]
             for g, k, orig, fr, b in holes:
                 m = (geo == g) & (ent_role[ent] == 0) & (best_k != k)
                 if prim is not None:
@@ -1264,7 +1273,13 @@ def _trace_batch(scenes: list[Scene], max_bounces: int, max_rays: int, escape_le
                 dz = d @ fr[2]
                 with np.errstate(divide="ignore", invalid="ignore"):
                     t = -(rel @ fr[2]) / dz
-                cross = (dz != 0) & (t > eps) & (t < reach[idx])
+                reached = t < reach[idx]
+                if monitors:
+                    # The outgoing segment skips its first eps. Count that interval
+                    # on arrival at a passive monitor, including the plane itself.
+                    at_probe = probe[idx]
+                    reached[at_probe] = t[at_probe] - reach[idx[at_probe]] <= eps
+                cross = (dz != 0) & (t > eps) & reached
                 idx, rel, d, t = idx[cross], rel[cross], d[cross], t[cross]
                 at = rel + t[:, None] * d
                 inside = (at @ fr[0]) ** 2 + (at @ fr[1]) ** 2 < b * b

@@ -135,6 +135,20 @@ def test_a_ray_crosses_the_sag_twice_in_an_annular_hole_before_meeting_the_mirro
     assert result.seg_end[0] == pytest.approx([-0.2, np.sqrt(20), 0], abs=1e-10)
 
 
+def test_a_transverse_ray_crosses_a_high_order_asphere_inside_the_aperture():
+    from optomech import scene_from_dict, trace
+
+    # x = y^20 reaches 1 mm at the rim but exceeds a kilometre at twice the aperture radius.
+    # A search over that bounding sphere steps past both crossings. The first is at y = -0.8.
+    x, slope = 0.8**20, 1e-5
+    scene = scene_from_dict({
+        "sources": [{**CHIEF_ONLY, "position": [x - 0.7 * slope, -1.5, 0], "axis": [slope, 1, 0]}],
+        "elements": [{"name": "m", "type": "mirror", "position": [0, 0, 0], "axis": [1, 0, 0],
+                      "diameter": 2, "asphere": [0.] * 8 + [1.]}]})
+    result = trace(scene, max_bounces=1)
+    assert result.seg_end[0] == pytest.approx([x, -0.8, 0], abs=1e-10)
+
+
 def test_a_wide_asphere_is_searched_inside_the_real_domain_of_the_base_sphere():
     from optomech.engine import kernels as K
 
