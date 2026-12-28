@@ -46,8 +46,8 @@ LABELS = {
 }
 DESCRIPTIONS = {
     "index": (
-        "OptoMech is an open-source Python simulator for free-space optics. "
-        "Trace a laser beam through a beam expander and a beamsplitter to two cameras."
+        "Open-source, AI-native optical system design, simulation and optimization with OptoMech. "
+        "Trace beams in 3D, optimize alignment and check optomechanical clearances."
     ),
     "agents": (
         "Connect an AI agent to the OptoMech MCP server or use the command line. "

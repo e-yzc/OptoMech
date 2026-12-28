@@ -49,7 +49,9 @@ def _guide_text() -> str:
     return "\n".join(p.read_text(encoding="utf-8") for p in parts)
 
 INSTRUCTIONS = """\
-OptoMech designs optical bench setups from real vendor parts (Thorlabs) and checks them by ray tracing.
+OptoMech designs, simulates and optimizes free-space optical systems. Use trace_scene for non-sequential
+3D ray tracing, Gaussian beams and polarization, including clipping by Thorlabs mounting hardware.
+For on-axis PSF and MTF analysis of centred spherical lens trains, use sequential_design with imaging enabled.
 
 How to work:
 1. Read `scene_guide` for the scene format. Request a topic for details.

@@ -1,10 +1,16 @@
 # OptoMech
 
-OptoMech is an open-source simulator for free space optomechanical design.
+**OptoMech is open-source, AI-native software for optical system design, simulation and optimization.**
+It combines non-sequential 3D ray tracing, Gaussian beam propagation, PSF and MTF analysis,
+polarization tracking and optomechanical CAD.
 
-You can describe all the optical components in an agent-friendly YAML file, perform 3D ray-tracing and place detectors and monitors to measure relevant quantites such as optical power, beam diameter, divergence and wavefront error. There's also a Python API for configuring benches and running simulations.
+Describe a free-space optical system in YAML or Python. The C++ engine traces light through branching
+paths and identifies the mount or post that clips a beam. You can track polarization with Jones vectors,
+predict interference and fibre coupling, and optimize component positions against detector targets.
 
-Using non-sequential tracing, the engine can keep track of where the beam hits a mount and gets clipped as well as multiple reflections on optical surfaces and forking the ray when it hits a beamsplitter. It includes a field solver for Gaussian sources as well as Jones vector based polarization tracking. You can use it to calculate beam waists, fibre coupling efficiency and intereference effects.
+Use the Python API or command line, or [connect an AI agent to the MCP server](docs/commands.md#mcp)
+to search the parts catalog, trace and optimize a design, and generate a bill of materials.
+The CAD tools check mechanical clearances and export STEP assemblies.
 
 <p align="center">
   <img src="examples/showcase/images/confocal_spectrometer_schematic.png" width="49%" alt="Schematic of the excitation and collection paths through the confocal microscope and spectrometer">
@@ -207,7 +213,7 @@ millimetres, wavelengths in nanometres and angles in degrees. The height above t
 | Centre a spot and correct defocus together | [Fibre-coupled confocal](examples/fiber_confocal_draft.yaml) |
 | See how laser linewidth affects fringe visibility | [Michelson with finite linewidth](examples/michelson_linewidth.yaml) |
 | Separate emission lines on a camera | [Confocal spectrometer](examples/showcase/confocal_spectrometer.yaml) |
-| Compare image sharpness across wavelengths | [BK7 singlet](examples/sequential/singlet.yaml) |
+| Compare on-axis PSF and MTF across wavelengths | [BK7 singlet](examples/sequential/singlet.yaml) · [Sequential imaging guide](optomech/scene/guide/sequential.md) |
 
 ![Simulated point spread function at 588 nm and contrast transfer curves at 486, 588 and 656 nm](examples/showcase/images/singlet_imaging.png)
 

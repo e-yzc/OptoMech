@@ -1,4 +1,4 @@
-# Simulating an optical bench with OptoMech
+# Optical system design and simulation with OptoMech
 
 Suppose you put a beamsplitter after a beam expander so you can monitor the beam on two cameras. You turn the last mirror a little to centre the spot on one camera. Which way does the spot move on the other?
 
@@ -8,7 +8,11 @@ You can work this one out on paper. It's also a useful first experiment in OptoM
 
 ## Run a scene
 
-OptoMech is an open-source Python simulator for free-space optics. A scene is a YAML file describing the light sources, the optics and the hardware holding them up. The example above comes with the repository. With Git, [uv](https://docs.astral.sh/uv/) and a [C++17 compiler](https://github.com/e-yzc/OptoMech/blob/main/docs/native-backend.md) installed, run
+OptoMech is open-source, AI-native software for optical system design, simulation and optimization.
+You can use the Python API, the command line or an [AI agent connected to the MCP server](agents.html).
+All three can trace the same YAML scene, including the light sources, optics and mounting hardware.
+
+The example above comes with the repository. With Git, [uv](https://docs.astral.sh/uv/) and a [C++17 compiler](https://github.com/e-yzc/OptoMech/blob/main/docs/native-backend.md) installed, run
 
 ```sh
 git clone https://github.com/e-yzc/OptoMech.git

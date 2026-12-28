@@ -6,7 +6,11 @@ You can publish the tutorials as soon as the examples work from a checkout. Publ
 
 Follow the [Pages instructions](site/README.md). Once you can open the site and download a scene, set the repository homepage to the site URL. Check that search crawlers can reach the HTML and sitemap.
 
-A short GitHub description that fits the examples is “Python optical bench simulator for 3D ray tracing, Gaussian beams and alignment with Thorlabs mounts and optics. Includes an MCP server.” Relevant topics include `optomechanics`, `optical-design`, `ray-tracing`, `gaussian-beam`, `photonics`, `thorlabs` and `mcp-server`.
+Use the following GitHub About description.
+
+> Open-source, AI-native optical system design, simulation and optimization. Combines non-sequential 3D ray tracing, Gaussian beam propagation, PSF and MTF analysis, polarization tracking and optomechanical CAD. Python API, C++ engine and MCP server.
+
+Relevant topics include `optomechanics`, `optical-design`, `ray-tracing`, `gaussian-beam`, `photonics`, `thorlabs` and `mcp-server`.
 
 Confirm that you can publish under the name `optomech` on PyPI. Set up [Trusted Publishing](https://docs.pypi.org/trusted-publishers/creating-a-project-through-oidc/) for `e-yzc/OptoMech`, workflow `release.yml` and environment `pypi`. Protect release tags, restrict the environment to those tags and require a reviewer.
 
