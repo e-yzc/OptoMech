@@ -75,9 +75,9 @@ field:                            # optional scalar propagation to one port in a
   model: physical
   source: laser
   detector: camera
-  solver: auto                    # auto, angular_spectrum, scaled or surface
+  solver: auto                    # auto, angular_spectrum, scaled, surface or mesh
   width_mm: 8                     # optional input or pupil width in mm
-  # output_width_mm: 0.5          # optional detector width in mm for scaled or surface
+  # output_width_mm: 0.5          # detector width in mm for scaled, surface or focal mesh
   samples: 512
   padding: 2
 materials: {...}                  # optional; glasses of the scene's own (see Materials)

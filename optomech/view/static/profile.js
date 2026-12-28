@@ -245,7 +245,8 @@ export function profiles({$,h,num,refresh,data,switchTab,setIssues}) {
       info.textContent = result.message || 'No signal for this source and direction. Check the plane position and normal.';
       return;
     }
-    const notes = [result.model === 'physical' ?
+    const notes = [result.solver === 'mesh' ? 'Physical optics (mesh). Coordinates follow the detector axes.' :
+      result.model === 'physical' ?
       'Physical optics ('+result.solver.replaceAll('_',' ')+'). Coordinates follow the beam through each fold.' :
       field ? 'Traced field. Paths of this source interfere. Different sources are independent.' :
       'Geometric irradiance from weighted ray hits. This view omits diffraction and interference.'];

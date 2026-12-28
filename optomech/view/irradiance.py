@@ -54,7 +54,8 @@ def physical_image(scene: Scene, detector: str, *, source: str, width_mm: float 
         width_mm = report["width_mm"]
         center = float((image.x_mm[0] + image.x_mm[-1]) / 2)
         pixels = dict(detector=detector, source=source, bins=[samples, samples], wavelength_nm=report["wavelength_nm"],
-                      center_mm=[center, center], size_mm=[width_mm, width_mm], effective_direction="transported source axes",
+                      center_mm=[center, center], size_mm=[width_mm, width_mm],
+                      effective_direction="detector axes" if report["solver"] == "mesh" else "transported source axes",
                       peak_power_per_mm2=report["peak_irradiance"], irradiance_per_mm2=intensity, binned_power=report["power"],
                       excluded_power=report["sampled_power"] - report["power"])
         _save(report, target, image_png(pixels, physical=True))
@@ -143,7 +144,7 @@ def image_png(report: dict, *, focal: bool = False, near: bool = False, physical
     wavelength = report["wavelength_nm"]
     band = f"{wavelength:g} nm" if wavelength is not None else "all wavelengths"
     if physical:
-        title, power, lost = "Angular spectrum irradiance", "Window power", "Sampled power loss"
+        title, power, lost = "Physical optics irradiance", "Window power", "Sampled power loss"
     elif near:
         title, power, lost = "HCIPy Fresnel irradiance", "Window power", "Masked"
     elif focal:

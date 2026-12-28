@@ -69,7 +69,7 @@ def _chains(result: TraceResult, src: Source, target: Element, target_index: int
 
 
 def _routes(scene: Scene, result: TraceResult, src: Source, target: Element,
-            selected: np.ndarray) -> list[tuple[tuple[int, bool], ...]]:
+            selected: np.ndarray, legs: list[int] | None = None) -> list[tuple[tuple[int, bool], ...]]:
     """Identify branches by their actual faces and reflection choices, ignoring passive monitors
     and the two automatic polarization copies used by the ray tracer at interference ports.
     """
@@ -122,6 +122,9 @@ def _routes(scene: Scene, result: TraceResult, src: Source, target: Element,
                       or el.type == "filter" and face.kind == "filter")):
                 raise SceneError(f"Physical propagation does not support '{el.name}' ({el.type}, {face.kind}) on this path")
             route.append((k, reflected))
+        if legs is not None and not legs:
+            # One surviving ray supplies the actual 3D spans, even if the chief was lost.
+            legs.extend(i for i in chain if surfaces[result.seg_surface[i]].kind != "monitor" or i == chain[-1])
         key = tuple(route)
         if key in routes:
             continue
@@ -177,9 +180,9 @@ def _screens(scene: Scene, start: np.ndarray, axis: np.ndarray, length: float, r
     return sorted(screens, key=lambda item: item[0])
 
 
-def physical_paths(scene: Scene, result: TraceResult, source: str, detector: str, *, width_mm: float,
-                   bores: dict[str, float] | None = None) -> list[list[PathStep]]:
-    """Recover forward routes through centred optics, one step per surface vertex plane."""
+def discover(scene: Scene, result: TraceResult, source: str, detector: str) -> Routes:
+    """Recover the illuminated paths once for solver selection and grid checks."""
+    legs: list[int] = []
     target, _ = scene.detector_direction(detector, "forward")
     src = next((s for s in scene.sources if s.name == source), None)
     if (src is None or src.type not in ("gaussian", "collimated") or src.medium not in (None, "air", 1.0)
@@ -200,18 +203,96 @@ def physical_paths(scene: Scene, result: TraceResult, source: str, detector: str
         unfinished = np.isin(result.seg_status, (K.CONTINUES, K.MONITORED, K.SPLIT, K.GHOST, K.DIFFRACTED))
         if np.any(selected & unfinished & (result.seg_bounce == result.seg_bounce.max())):
             raise SceneError("A split path is incomplete. Retrace with a larger max_bounces")
-    routes = _routes(scene, result, src, target, selected)
+    routes = _routes(scene, result, src, target, selected, legs)
     surfaces = scene.traced_surfaces
     stopped = selected & (result.seg_surface == -2)
-    if bores and len(routes) == 1:
-        owners = {surfaces[k].element for k, _ in routes[0]}
-        for i, blocker in enumerate(result.blockers):
-            if blocker["role"] == "mount" and blocker["element"] in bores and blocker["element"] in owners:
-                stopped &= result.seg_blocker != i
-    blocked = result.seg_end[stopped]
     elements = {el.name: el for el in scene.elements}
-    return [_steps(scene, src, [(elements[surfaces[k].element], surfaces[k], reflected) for k, reflected in route],
-                   blocked, width_mm) for route in routes]
+    paths = [[(elements[surfaces[k].element], surfaces[k], reflected) for k, reflected in route] for route in routes]
+    return Routes(scene, result, src, paths, legs, stopped)
+
+
+@dataclass
+class Routes:
+    scene: Scene
+    result: TraceResult
+    src: Source
+    paths: list[list[tuple[Element, Surface, bool]]]
+    legs: list[int]
+    stopped: np.ndarray
+
+    def _blocked(self, bores: dict[str, float] | None) -> np.ndarray:
+        stopped = self.stopped
+        if bores and len(self.paths) == 1:
+            owners = {el.name for el, _, _ in self.paths[0]}
+            for i, blocker in enumerate(self.result.blockers):
+                if blocker["role"] == "mount" and blocker["element"] in bores and blocker["element"] in owners:
+                    stopped = stopped & (self.result.seg_blocker != i)
+        return self.result.seg_end[stopped]
+
+    def steps(self, width_mm: float, bores: dict[str, float] | None = None) -> list[list[PathStep]]:
+        blocked = self._blocked(bores)
+        return [_steps(self.scene, self.src, route, blocked, width_mm) for route in self.paths]
+
+    def needs_mesh(self, *, shaped: bool) -> bool:
+        """Decide in the local path frame so a flat fold preserves axial symmetry."""
+        src, paths = self.src, self.paths
+        if len(paths) != 1 or len(paths[0]) < 2:
+            return False
+        if any(face.kind not in ("mirror", "refract") for _, face, _ in paths[0][:-1]):
+            return False
+        start, axis = np.asarray(src.position), np.asarray(src.frame[2])
+        for el, face, reflected in paths[0]:
+            normal = np.asarray(face.frame[2])
+            if el.type in ("monitor", "detector"):
+                return bool(np.linalg.norm(np.cross(normal, axis)) > 1e-9)
+            if (np.linalg.norm(np.cross(np.asarray(face.origin) - start, axis)) > 1e-8
+                    or (shaped and (face.cylinder or face.curvature_y is not None or face.aperture))):
+                return True
+            flat = reflected and not face.curvature and not face.asphere
+            if not flat and np.linalg.norm(np.cross(normal, axis)) > 1e-9:
+                return True
+            if reflected:
+                axis = axis - 2 * (axis @ normal) * normal
+            start = np.asarray(face.origin)
+        return False
+
+    def mesh_faces(self, width_mm: float, bores: dict[str, float]) -> list[Surface]:
+        """Recover a single lens and mirror route, including its receiving plane."""
+        scene, src, paths = self.scene, self.src, self.paths
+        blocked = self._blocked(bores)
+        if len(paths) != 1 or len(paths[0]) < 2:
+            raise SceneError("Pupil transport needs one illuminated route through lenses or mirrors")
+        route = paths[0]
+        start = np.asarray(src.position)
+        previous = None
+        radius = width_mm / math.sqrt(2)
+        for i, (el, face, _) in enumerate(route):
+            if i < len(route) - 1 and face.kind not in ("refract", "mirror"):
+                raise SceneError(f"Pupil transport does not support '{face.name}' ({face.kind})")
+            end = self.result.seg_end[self.legs[i]]
+            length = float(np.linalg.norm(end - start))
+            if not length:
+                raise SceneError(f"Coincident physical surfaces at '{face.name}'")
+            axis = (end - start) / length
+            if face.kind == "refract" and el is not previous:
+                faces = el.surfaces if axis @ el.axis > 0 else el.surfaces[::-1]
+                if any(i + j >= len(route) or route[i + j][1] is not f for j, f in enumerate(faces)):
+                    raise SceneError(f"Pupil transport needs all faces of '{el.name}' in transmission order")
+            if _screens(scene, start, axis, length, radius, previous, el):
+                raise SceneError(f"Pupil transport cannot omit a block before '{face.name}'")
+            if blocked.size:
+                z = (blocked - start) @ axis
+                near = np.linalg.norm(blocked - start - z[:, None] * axis, axis=1) <= radius
+                if (near & (z >= 0) & (z <= length)).any():
+                    raise SceneError(f"Hardware blocks rays ahead of '{face.name}'. Physical propagation needs a clear path")
+            start, previous = end, el
+        return [face for _, face, _ in route]
+
+
+def physical_paths(scene: Scene, result: TraceResult, source: str, detector: str, *, width_mm: float,
+                   bores: dict[str, float] | None = None) -> list[list[PathStep]]:
+    """Recover forward routes through centred optics, one step per surface vertex plane."""
+    return discover(scene, result, source, detector).steps(width_mm, bores)
 
 
 def _steps(scene: Scene, src: Source, route: list[tuple[Element, Surface, bool]],

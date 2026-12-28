@@ -62,6 +62,10 @@ for specific defects and workarounds and [the report guide](../optomech/scene/gu
   window using a paraxial Fresnel integral. Surface propagation follows the actual sag for
   a centred objective near focus or a two-lens fibre relay. It requires a single-valued
   pupil map and represents a coaxial mount bore as a circular stop at the optic.
+  Mesh propagation handles tilted and displaced lenses and mirrors on one route.
+  It traces optical paths within each group and diffracts between reference planes.
+  Internal caustics and multiple overlapping pupil sheets are outside the model.
+  Check convergence at hard aperture edges and steep phase gradients.
   Check the [path and sampling limits](../optomech/scene/guide/diffraction.md) before
   using a spot size or coupling. The optimizer uses its own coupling objective.
 

@@ -500,8 +500,8 @@ def _physical_field(scene: Scene, spec: dict) -> dict:
     if "propagation" in spec and "solver" in spec:
         raise SceneError("Choose either solver or propagation in field")
     solver = spec.get("solver", spec.get("propagation", "auto"))
-    if solver not in ("auto", "angular_spectrum", "scaled", "surface"):
-        raise SceneError("field propagation must be angular_spectrum, auto, scaled or surface")
+    if solver not in ("auto", "angular_spectrum", "scaled", "surface", "mesh"):
+        raise SceneError("field propagation must be angular_spectrum, auto, scaled, surface or mesh")
     src = next((s for s in scene.sources if s.name == spec["source"]), None)
     if src is None:
         raise SceneError(f"field: unknown source {spec['source']!r}")

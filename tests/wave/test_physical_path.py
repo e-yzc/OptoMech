@@ -5,7 +5,7 @@ import pytest
 from physics_bench import CHIEF_ONLY, det, monitor, window
 
 from optomech import SceneError, scene_from_dict, trace
-from optomech.wave.physical_path import physical_path
+from optomech.wave.physical_path import discover, physical_path
 
 
 def _path(*elements):
@@ -53,3 +53,18 @@ def test_reverse_lens_orders_faces_and_retains_detector_offset():
     assert [s.surface.name for s in path] == ["W.s2", "W.s1", "det"]
     assert [s.distance_mm for s in path] == pytest.approx([45., 10., 45.])
     np.testing.assert_allclose(path[-1].offset_mm, [0., -.01, 0.], atol=1e-12)
+
+
+def test_mesh_route_follows_tilted_reverse_plate_and_refuses_hidden_stop():
+    plate = dict(window(1.5, yaw=175), position=[50, .5, 0])
+    elements = [plate, monitor(30), det(100, axis=(1, .1, 0))]
+
+    def faces():
+        scene = scene_from_dict(dict(sources=[CHIEF_ONLY], elements=elements))
+        return discover(scene, trace(scene, record_paths=True), "src", "det").mesh_faces(4., {})
+
+    assert [s.name for s in faces()] == ["W.s2", "W.s1", "det"]
+    elements.append(dict(name="iris", type="block", aperture={"annulus": [2, 10]},
+                         position=[20, 0, 0], axis=[1, 0, 0]))
+    with pytest.raises(SceneError, match="block"):
+        faces()

@@ -1,6 +1,7 @@
 #include <nanobind/nanobind.h>
 
 void bind_field(nanobind::module_ &m);
+void bind_mesh_map(nanobind::module_ &m);
 void bind_turn(nanobind::module_ &m);
 void bind_focus(nanobind::module_ &m);
 void bind_power(nanobind::module_ &m);
@@ -15,10 +16,11 @@ void bind_trace_power(nanobind::module_ &m);
 void bind_spatial(nanobind::module_ &m);
 
 NB_MODULE(_optomech_native, m) {
-    m.attr("ABI_VERSION") = 7;
+    m.attr("ABI_VERSION") = 8;
     bind_trace_power(m);
     bind_spatial(m);
     bind_field(m);
+    bind_mesh_map(m);
     bind_turn(m);
     bind_interact(m);
     bind_nearest(m);

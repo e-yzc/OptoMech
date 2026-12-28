@@ -23,6 +23,7 @@ from .surface_transport import PupilMap, pupil_map
 def mount_bores(scene: Scene) -> dict[str, float]:
     """Only simple coaxial through bores can be represented by a pupil stop."""
     from ..mechanics import blockers
+    from ..mechanics.shapes import frame
 
     lenses = {e.name: e for e in scene.elements if e.type == "lens" and e.mount}
     bores = {}
@@ -31,9 +32,9 @@ def mount_bores(scene: Scene) -> dict[str, float]:
             if b.role != "mount" or b.owner not in lenses or not b.bore_radius or b.bore_end is not None:
                 continue
             el = lenses[b.owner]
-            axis = [math.cos(b.yaw), math.sin(b.yaw), 0.]
+            axis = frame(b)[0]
             if (b.anchor is not None and math.dist(b.anchor, el.position) < 1e-8 and
-                    not b.pitch and abs(np.dot(axis, el.axis)) > 1 - 1e-12):
+                    abs(np.dot(axis, el.axis)) > 1 - 1e-12):
                 bores[b.owner] = b.bore_radius
     return bores
 

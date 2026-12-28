@@ -359,12 +359,12 @@ def physical_optics(detector: str, source: str, width_mm: float | None = None,
                     output_width_mm: float | None = None) -> dict[str, Any]:
     """Propagate a Gaussian or collimated source and combine the fields at a detector, fibre or monitor.
 
-    Choose auto, angular_spectrum (common grid), scaled (Fresnel final step) or surface
-    (centred objective or fibre relay). Set width_mm for the input or pupil and output_width_mm
-    for a separate detector window with scaled or surface. Set samples to
+    Choose auto, angular_spectrum (common grid), scaled (Fresnel final step), surface
+    (centred objective or fibre relay) or mesh (tilted or displaced objectives). Set width_mm for
+    the input or pupil and output_width_mm for a separate detector window with scaled, surface or mesh. Set samples to
     the number of points per side and padding to the FFT side multiplier. Inspect diagnostics and
     repeat at finer sampling and larger windows to check convergence. png_path writes a new
-    irradiance image in the transported source frame. allow_large overrides the ray memory guard.
+    irradiance image in the reported frame. allow_large overrides the ray memory guard.
     """
     from .view.irradiance import physical_image
 

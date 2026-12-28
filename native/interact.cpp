@@ -2,6 +2,8 @@
 #include "buffers.h"
 #include "parallel.h"
 #include "interaction.h"
+#include "intersection.h"
+#include "owned.h"
 
 #include <array>
 #include <atomic>
@@ -111,6 +113,71 @@ void check_rays(Buffers &buffers, Vector pos, Vector dirs, Index geo, Scalar t, 
     if (!workers || multiplier <= 0 || modulus <= 0 ||
         modulus > (std::numeric_limits<I>::max() - I(sf.shape(1))) / multiplier)
         throw nb::value_error("Invalid workers or path arithmetic");
+}
+
+// Transport a pupil through an ordered surface sequence already identified by
+// the scene trace. Keep the native intersection, clipping and coating rules.
+nb::tuple trace_mesh(Vector pos, Vector dirs, SF sf, SI si, SA sa,
+                     Array<const double, -1, -1, -1, 2> sp, NT nt, SS ss, size_t workers) {
+    using namespace physics;
+    const size_t n = std::max(pos.shape(0), dirs.shape(0)), faces = sf.shape(1);
+    Buffers buffers;
+    buffers.inputs(pos.shape(0), pos);
+    buffers.inputs(dirs.shape(0), dirs);
+    buffers.inputs(1, sp);
+    check_tables(buffers, sf, si, sa, nt, &ss);
+    if (!workers || !n || !faces || sf.shape(0) != 1 || nt.shape(2) != 1 || sp.shape(1) != faces ||
+        (pos.shape(0) != 1 && pos.shape(0) != n) || (dirs.shape(0) != 1 && dirs.shape(0) != n))
+        throw nb::value_error("Invalid pupil mesh dimensions");
+    for (size_t k = 0; k < faces; ++k) {
+        const auto kind = si(0, k, I_KIND);
+        if ((kind != KIND_REFRACT && kind != KIND_MIRROR) || size_t(si(0, k, I_NPOLY)) > sp.shape(2))
+            throw nb::value_error("Invalid pupil surface or polygon");
+    }
+    om::Owned<double> points(n, 3), outgoing(n, 3), path(n), transmission(n);
+    om::Owned<bool> valid(n);
+    {
+        nb::gil_scoped_release release;
+        const auto floats = scene(sf, 0);
+        const auto ints = scene(si, 0);
+        const auto terms = scene(sa, 0);
+        const auto polygon = scene(sp, 0);
+        const auto indices = scene(nt, 0);
+        const auto spectra = scene(ss, 0);
+        om::parallel_for(n, n < 2048 ? 1 : workers, [&](size_t begin, size_t end) {
+            for (size_t i = begin; i < end; ++i) {
+                auto p = pos.data() + (pos.shape(0) == 1 ? 0 : 3 * i);
+                auto d = dirs.data() + (dirs.shape(0) == 1 ? 0 : 3 * i);
+                double x = p[0], y = p[1], z = p[2], dx = d[0], dy = d[1], dz = d[2];
+                double medium = 1., power = 1., opl = 0.;
+                I k = 0;
+                for (; k < I(faces); ++k) {
+                    const double t = std::get<0>(surface(k, x, y, z, dx, dy, dz, 1e-9, floats, ints, terms, polygon));
+                    if (!std::isfinite(t))
+                        break;
+                    const auto hit = interact_ray(k, t, x, y, z, dx, dy, dz, medium, power, opl, 0, 0, false, false,
+                                                  0, 0, 0, 0, 0, 0, 1, 1, floats, ints, terms, indices, spectra);
+                    const auto &[status, hx, hy, hz, ox, oy, oz, index, pw, length, key, child, record, wrong,
+                                 tir, lost, field, secondary] = hit;
+                    if (status != CONTINUES || wrong || tir)
+                        break;
+                    std::tie(x, y, z, dx, dy, dz, medium, power, opl) =
+                        std::tie(hx, hy, hz, ox, oy, oz, index, pw, length);
+                }
+                const bool lit = k == I(faces) && std::abs(medium - 1.) < 1e-9 && power > 0.;
+                valid[i] = lit;
+                transmission[i] = lit ? power : 0.;
+                path[i] = lit ? opl : 0.;
+                points[3 * i] = x;
+                points[3 * i + 1] = y;
+                points[3 * i + 2] = z;
+                outgoing[3 * i] = dx;
+                outgoing[3 * i + 1] = dy;
+                outgoing[3 * i + 2] = dz;
+            }
+        });
+    }
+    return nb::make_tuple(points.array(), outgoing.array(), path.array(), transmission.array(), valid.array());
 }
 
 bool tracked(const double *e) {
@@ -292,6 +359,9 @@ void orders(Index rows, Vector pos, Vector dirs, Index geo, Scalar t, Index k, S
 
 void bind_interact(nb::module_ &m) {
     using namespace nb::literals;
+    m.def("trace_mesh", &trace_mesh, "pos"_a.noconvert(), "dirs"_a.noconvert(), "sf"_a.noconvert(),
+          "si"_a.noconvert(), "sa"_a.noconvert(), "sp"_a.noconvert(), "nt"_a.noconvert(), "ss"_a.noconvert(),
+          "workers"_a);
     m.def("interact", &interact, "pos"_a.noconvert(), "dirs"_a.noconvert(), "geo"_a.noconvert(),
           "best_t"_a.noconvert(), "best_k"_a.noconvert(), "n_med"_a.noconvert(), "power"_a.noconvert(),
           "opl"_a.noconvert(), "wi"_a.noconvert(), "path"_a.noconvert(), "ghost"_a.noconvert(), "multiplier"_a,

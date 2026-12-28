@@ -882,9 +882,11 @@ For a fibre relay, let the solver choose the pupil and detector widths.
 uv run optomech physical examples/fiber_to_fiber.yaml fiber_out --source fiber_in --samples 512
 ```
 
-Use `--solver auto` (default), `angular_spectrum`, `scaled` or `surface`. Set
+Use `--solver auto` (default), `angular_spectrum`, `scaled`, `surface` or `mesh`. Set
 `--width-mm` for the common grid or pupil and `--output-width-mm` for a separate
-detector window with `scaled` or `surface`. Python, MCP and YAML use `solver`,
+detector window with `scaled`, `surface` or a focal `mesh` calculation. For a tilted
+or displaced lens, [mesh propagation](../optomech/scene/guide/diffraction.md#tilted-and-displaced-optics)
+uses the detector's local axes. Python, MCP and YAML use `solver`,
 `width_mm` and `output_width_mm`. The returned `width_mm` describes the image.
 In the viewer choose **Physical optics** in the monitor panel. Fast uses up to
 128 samples per side. Progressive refines to the same grid as Full.

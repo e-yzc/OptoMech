@@ -38,7 +38,7 @@ a coherent uniform field.
 Leave both widths out for automatic selection. Check `solver` in the report.
 
 - `angular_spectrum` propagates each spatial frequency with the scalar Helmholtz
-  phase on a common grid. Giving only `width_mm` selects this method in auto.
+  phase on a common grid. For axial paths, giving only `width_mm` selects this method in auto.
 - `scaled` uses a Fresnel integral for the last span. Set `output_width_mm` to
   sample a small focus or a wide beam. For a Gaussian and ideal lenses the
   solver can estimate both windows from the Gaussian beam parameter. Auto
@@ -65,6 +65,47 @@ the fractional power difference between the pupil and focal grids before the det
 For an unclipped Gaussian mode, `reciprocal_power` checks the guided power by
 projecting the receiving mode back into the pupil. `overlap_disagreement` gives
 the absolute difference in power. A failed sampling or overlap check can withhold coupling.
+
+### Tilted and displaced optics
+
+Use `mesh` to check alignment on a single route through lenses and mirrors.
+The ray tracer finds the illuminated faces. A two-dimensional mesh follows
+their actual shapes and clear apertures. Each cell carries an optical path
+and a power transmission. Changes in cell area set the amplitude.
+
+For example, in a copy of `examples/fiber_to_fiber.yaml`, move the first
+lens `C_in` by 1 µm in y. Its position becomes `[24.354, 0.001, 75]`.
+Keep the receiver at the position in the example. Add this top-level block
+and run a full trace.
+
+```yaml
+field:
+  model: physical
+  solver: auto
+  source: fiber_in
+  detector: fiber_out
+  samples: 512
+```
+
+Read `physical.solver`. Both `auto` and `surface` select `mesh` for this
+displacement. Expect about 45.95% of the detector power in the fibre mode.
+The detector origin is the centre of the image. Read `x_axis_world` and
+`y_axis_world` for its axes. The mesh has two propagation methods.
+
+- `mesh_method: focal` traces directions from the receiver back through the
+  objective. A Fourier integral gives the complex field near focus. A small
+  Gaussian waist can illuminate the first lens through its angular spectrum
+  when the lens is at least ten Rayleigh ranges away. A receiving mode or
+  an explicit `output_width_mm` requests the focal calculation.
+- `mesh_method: forward` maps a broad, nearly collimated beam to an exit
+  plane and propagates it to the detector by angular spectrum. Leave
+  `output_width_mm` out for a plate or a detector away from focus.
+
+Repeat with more samples. Check the power in each `mesh_group` and the final
+spot and coupling. Hard edges can converge slowly. A folded or singular pupil
+cannot be represented by a single sheet. Avoid paths that cross an internal
+focus within a group. Split routes, separate stops and arbitrary hardware
+shadows are outside the mesh calculation.
 
 ### Reading the optical path
 

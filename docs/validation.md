@@ -79,6 +79,20 @@ the lens prescriptions, finite pupils and the angular distribution of the waist.
 At 512 samples, the pupil and focal projections differ by 0.0022% of launch power.
 These checks measure numerical agreement. They do not establish the tolerances of a built relay.
 
+## Tilted and displaced lenses
+
+The [mesh tests](../tests/physics/test_mesh.py) use a plano-convex lens with
+a 100 mm focal length, a 9 mm centre thickness and an index of 1.5. Displace
+the midpoint by 25 µm in y and tilt the axis by 1 mrad about the midpoint.
+The front vertex moves by −4.5 µm and refraction through the glass adds
+3 µm. The paraxial focal centroid is 23.5 µm. At 256 samples per side the
+calculated centroid is 23.5004 µm.
+
+A second check uses a parallel plate of thickness 10 mm at 15° incidence.
+For a refracted angle `r = asin(sin(15°) / 1.5)`, the transverse shift is
+`10 sin(15° − r) / cos(r)` mm. At 512 samples the calculated shift is
+0.896146 mm. This checks the broad beam away from focus.
+
 ## Remapped pupils
 
 Two coherent fields with identical Gaussian profiles and unit power each contribute

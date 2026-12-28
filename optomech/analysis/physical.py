@@ -19,7 +19,7 @@ from ..wave.angular import AngularGrid
 from ..wave.interfaces import surface_transfer
 from ..wave.launch import gaussian_beam
 from ..wave.physical_fiber import fiber_overlap
-from ..wave.physical_path import PathStep, physical_paths
+from ..wave.physical_path import PathStep, discover
 
 
 @dataclass
@@ -275,20 +275,25 @@ def physical_optics(scene: Scene, detector: str, *, source: str, width_mm: float
     src = next((s for s in scene.sources if s.name == source), None)
     if src is None:
         raise SceneError(f"Unknown physical source '{source}'")
-    if solver not in ("auto", "angular_spectrum", "scaled", "surface"):
-        raise SceneError("Choose auto, angular_spectrum, scaled or surface for solver")
+    if solver not in ("auto", "angular_spectrum", "scaled", "surface", "mesh"):
+        raise SceneError("Choose auto, angular_spectrum, scaled, surface or mesh for solver")
     target, _ = scene.detector_direction(detector, "forward")
     automatic = solver == "auto" and width_mm is None and output_width_mm is None
+    if result is None:
+        result = trace(scene, wave=False, record_paths=True)
+    geometry = discover(scene, result, source, detector)
+    if solver in ("auto", "surface") and geometry.needs_mesh(shaped=solver == "surface" or width_mm is None):
+        solver = "mesh"
     if solver == "auto":
         solver = "scaled" if output_width_mm is not None else "angular_spectrum"
         if (width_mm is None or output_width_mm is not None) and _relay_candidate(scene, src, target):
             solver = "surface"
     if solver == "angular_spectrum" and output_width_mm is not None:
-        raise SceneError("Use scaled or surface for an independent output_width_mm")
+        raise SceneError("Use scaled, surface or mesh for an independent output_width_mm")
     infer_width = width_mm is None
     if width_mm is None:
-        if solver == "surface":
-            width_mm = 1.1 * max((e.diameter for e in scene.elements if e.type in ("lens", "mirror")), default=0.)
+        if solver in ("surface", "mesh"):
+            width_mm = 1.1 * max((e.diameter for e, _, _ in geometry.paths[0][:-1]), default=0.)
         elif src.type == "gaussian":
             width_mm = 8 * gaussian_beam(src)[3]
         else:
@@ -296,20 +301,31 @@ def physical_optics(scene: Scene, detector: str, *, source: str, width_mm: float
     grid = AngularGrid(width_mm, samples, src.wavelength_nm, padding)
     if output_width_mm is not None:
         AngularGrid(output_width_mm, samples, src.wavelength_nm, padding)
-    if result is None:
-        result = trace(scene, wave=False, record_paths=True)
-    if solver == "surface":
+    if solver in ("surface", "mesh"):
         from ..wave.relay import mount_bores, surface_relay
 
         bores = mount_bores(scene)
-        routes = physical_paths(scene, result, source, detector, width_mm=width_mm, bores=bores)
-        if len(routes) != 1:
-            raise SceneError("Surface propagation requires a single centred relay")
-        steps = routes[0]
-        basis = np.asarray(src.frame[:2])
-        initial = None if len({s.element.name for s in steps[:-1]}) == 2 else _launch(src, grid)
-        out, focus, metadata = surface_relay(steps, src, grid, bores, output_width_mm, initial)
-        end = steps[-1]
+        if solver == "mesh":
+            from ..wave.mesh import mesh_relay
+
+            faces = geometry.mesh_faces(width_mm, bores)
+            point = (src.type == "gaussian" and not src.waist_position
+                     and len({s.element for s in faces[:-1]}) > 1
+                     and math.dist(src.position, faces[0].origin) >= 10 * gaussian_beam(src)[2])
+            initial = None if point else _launch(src, grid)
+            out, focus, metadata = mesh_relay(faces, src, target, grid, bores, output_width_mm, initial)
+            basis = np.asarray(faces[-1].frame[:2])
+            end = PathStep(target, faces[-1], math.dist(faces[-2].origin, target.position),
+                           np.asarray(target.axis), np.zeros(3))
+        else:
+            routes = geometry.steps(width_mm, bores)
+            if len(routes) != 1:
+                raise SceneError("Surface propagation requires a single centred relay")
+            steps = routes[0]
+            basis = np.asarray(src.frame[:2])
+            initial = None if len({s.element.name for s in steps[:-1]}) == 2 else _launch(src, grid)
+            out, focus, metadata = surface_relay(steps, src, grid, bores, output_width_mm, initial)
+            end = steps[-1]
         x, y = _coordinates(end, basis, out)
         _apply(focus, out, end.surface, end.element.aperture, x, y, 1., False)
         received = out.power(focus)
@@ -317,14 +333,14 @@ def physical_optics(scene: Scene, detector: str, *, source: str, width_mm: float
                                      incident_power=metadata.pop("focus_power"), power=received))
         return _finish(src, end, out, (focus,), basis, metadata.pop("sampled_power"), received,
                        received, metadata, solver)
-    routes = physical_paths(scene, result, source, detector, width_mm=width_mm)
+    routes = geometry.steps(width_mm)
     widths = _gaussian_windows(src, routes) if infer_width or solver == "scaled" else None
     if widths and automatic and max(widths) > 4 * min(widths) and src.waist_diameter > 50 * src.wavelength_nm * 1e-6:
         solver = "scaled"
     if widths and infer_width:
         width_mm = widths[0] if solver == "scaled" else max(widths)
         if width_mm > grid.width_mm:
-            routes = physical_paths(scene, result, source, detector, width_mm=width_mm)
+            routes = geometry.steps(width_mm)
             grid = AngularGrid(width_mm, samples, src.wavelength_nm, padding)
     initial = _launch(src, grid)
     output = None
