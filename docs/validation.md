@@ -44,7 +44,22 @@ OPTOMECH_VERIFY_REPORT=build-reference.json uv run --group verify pytest -q -rs 
   tests/verification/test_raytrace_vs_optiland.py::test_every_ray_lands_where_optiland_puts_it
 ```
 
-You should see 120 passes and no skips. The JSON file includes the individual ray comparisons, so you can inspect the case that produced a particular error. For limitations outside these tests, including fibre coupling with remapped pupils and missed mechanical overlaps, see [model limits](known-limits.md) and [known issues](known-issues.md).
+You should see 120 passes and no skips. The JSON file includes the individual ray comparisons, so you can inspect the case that produced a particular error. For assumptions and workarounds see [model limits](known-limits.md) and [known issues](known-issues.md).
+
+## Scalar propagation through a pinhole
+
+The [pinhole test](../tests/physics/test_physical_optics.py) places a 633 nm Gaussian waist
+of radius 0.25 mm one focal length before an ideal 100 mm lens. A pinhole of radius 0.06 mm
+sits one focal length behind it. Every geometric ray passes.
+
+The Gaussian focus has radius `w = λ f / (π × 0.25 mm)`, about 0.0806 mm. Integrating the
+intensity out to the pinhole radius gives `1 − exp(−2 × (0.06 mm / w)²)`, or 66.99%.
+On a 3 mm square grid with 512 samples per side and padding 2, the angular spectrum
+calculation gives 67.30%. The test allows one percentage point of error.
+
+The circular boundary cuts through the grid cells. At 256 and 1024 samples per side
+the results are 65.98% and 66.61%. The error can change sign as the edge moves relative
+to the pixel centres. Compare several resolutions and check the [sampling diagnostics](../optomech/scene/guide/diffraction.md).
 
 ## Remapped pupils
 

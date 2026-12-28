@@ -1,5 +1,70 @@
 ## Pupil diffraction
 
+### Through the optics in a scene
+
+At a geometric focus every ray can pass through a pinhole while a sizeable fraction
+of the optical power misses it. Use `optomech physical` to follow a scalar field
+through the actual stop and on to a detector or forward monitor.
+
+```bash
+uv run optomech physical examples/soft_aperture.yaml camera --source laser --width-mm 8
+```
+
+The MCP tool is `physical_optics`. To include the same measurement in a full
+`trace` report, add this top-level entry to `examples/soft_aperture.yaml`.
+
+```yaml
+field:
+  model: physical
+  propagation: angular_spectrum
+  source: laser
+  detector: camera
+  width_mm: 8
+  samples: 512
+  padding: 2
+```
+
+Read the `physical` block in the final report. Fast previews and interactive
+viewer measurements skip this calculation. The existing `wave` block and
+optimizer still use their usual models.
+
+The non-sequential trace must find one illuminated route. A surviving off-axis
+ray can establish the route when a stop blocks the chief. The solver samples
+the Gaussian source at its launch plane, or treats a collimated disc as a
+coherent uniform field. It propagates each spatial frequency through air with
+the scalar Helmholtz phase, including decay above the propagating band.
+The phase reference is zero on axis at launch. Each mirror adds π and reflects
+the transverse axes. Read `x_axis_world` and `y_axis_world` for their final orientation.
+
+Use a monochromatic scalar source and centred optics perpendicular to the
+beam. Flat folding mirrors can be oblique. The solver projects their openings
+onto the transverse plane. It handles ideal thin lenses, transmitting filters
+including graded profiles, single-order transmitting phase plates, and finite
+opaque blocks such as irises. Blocks can be displaced across the beam.
+Coefficients use the axis angle of incidence. Only the selected aperture and
+optical branch continue at each optic. Passive monitors leave propagation unchanged.
+Use a clear path without hardware clipping. Custom obstacles, thick lenses,
+split paths and polarization are unsupported. A geometric trace can miss
+hardware that would intercept only the diffracted tails.
+
+Check `path` for each element's `incident_power` and outgoing `power`. A drop
+between elements can mean light left the numerical window. No power is restored.
+The final `centroid_mm` and `d4sigma_mm` describe the light inside the selected
+aperture and window. Hard edges can make second moments especially sensitive
+to window size.
+
+1. Choose `width_mm` to contain the beam throughout the path. The source grid
+   must reproduce the launched power to within 1%.
+2. Increase `samples` at fixed width to resolve narrow stops, spots and phase
+   gradients. Then increase width and samples together to check the window.
+3. Increase `padding` to check for FFT wraparound. Padding extends each propagation
+   with zeros and the result is cropped back to the same width at every step.
+   Defaults are 512 samples per side and padding 2. Use at least 8 samples and
+   keep `samples × padding` at or below 2048. Check convergence even when
+   `diagnostics` is empty.
+
+### From a sampled pupil to a virtual plane
+
 A ray spot has no diffraction in it. The `wave` block of a traced field gives second-moment sizes, M^2 and coupling,
 not a profile, and it blurs a hard cut on the bench over a beamlet's width (`edge_power_share`). Neither shows what a
 sharp stop does to a beam: the side lobes of a slit, the rings of an iris that cuts it, the energy within a small

@@ -86,7 +86,7 @@ returns the full result.
 - For `trace`, `beam` and `optimize`, give `--png` a filename ending in `.png`. With no extension the CLI
   appends `.png` and reports the resulting path. These plots can replace an existing regular file.
   The CLI refuses links, the input scene and paths shared by multiple outputs.
-- `optimize -o` and `step -o` can replace existing files. `trace --irradiance`, `irradiance --png`, `diffraction --png` and every file `sequential` writes refuse a path
+- `optimize -o` and `step -o` can replace existing files. `trace --irradiance`, `irradiance --png`, `physical --png`, `diffraction --png` and every file `sequential` writes refuse a path
   that exists. `lens-import -o` refuses one unless given `--force`.
 
 ## Commands and MCP tools
@@ -107,6 +107,7 @@ returns the full result.
 | `lens-audit` | `audit_lens_file` | Compare a lens record with a Zemax or CODE V file |
 | `lens-import` | `import_lens_file` | Draft a lens record from a Zemax or CODE V file |
 | `sequential` | `sequential_design` | Analyse an ordered lens prescription (`design` extra), export it as a scene |
+| `physical` | `physical_optics` | Propagate a scalar field along one traced path |
 | `diffraction` | `pupil_diffraction` | Propagate a sampled pupil field (`wave` extra) |
 | `fiber-scan` | `fiber_scan` | Axial fibre coupling scan after one lens (`wave` extra) |
 | `catalog` | none | Catalog page in the browser |
@@ -135,7 +136,7 @@ Traces every source of the scene and prints the report.
 - `--allow-large`: trace even where the rays are estimated to take more than 4 GB of memory (about 10 kB a ray,
   55 kB where the field is traced, up to twice that in a scene of more than 32 optical surfaces). Without it such a
   trace is refused with exit 2 and nothing is traced. `trace`,
-  `beam`, `irradiance`, `fiber-scan`, `diffraction`, `optimize` and `view` take it; the matching MCP tools take
+  `beam`, `irradiance`, `fiber-scan`, `physical`, `diffraction`, `optimize` and `view` take it. The matching MCP tools take
   `allow_large: true`.
 - `--png FILE`: also write a top view and a side view of the rays and parts.
 - `--irradiance DETECTOR FILE`: also write a PNG of the geometric irradiance on a detector that has `pixel_um`, one
@@ -843,6 +844,37 @@ uv run --extra design optomech sequential examples/sequential/singlet.yaml --ben
 MCP: `sequential_design(scene_yaml | scene_path, optimize, imaging, export_only)` returns the scene as
 `bench_yaml` (and the solved prescription as `prescription_yaml`) and writes no file. Start the server with
 `uv run --extra design optomech mcp`.
+
+## physical
+
+```bash
+uv run optomech physical examples/soft_aperture.yaml camera --source laser --width-mm 8 --samples 512 --png spot.png
+```
+
+The Gaussian filter has a peak transmission of 0.96 and a 1/e² radius of 1.3 mm.
+The incident beam radius is 1 mm. Integrating the product of those two Gaussians
+gives a transmitted fraction of `0.96 × 1.3² / (1 + 1.3²)`, or 0.60312. Look for
+that power at `soft_aperture` in `path`. At `camera`, 50 mm farther along,
+`d4sigma_mm` gives 1.58545 mm on both axes.
+
+The standard installation includes this calculation. Give `--png` a new filename
+or omit it for JSON alone. The MCP tool is `physical_optics`. In Python you can
+also read the complex field.
+
+```python
+from optomech import load_scene, physical_optics
+
+scene = load_scene("examples/soft_aperture.yaml")
+out = physical_optics(scene, "camera", source="laser", width_mm=8, samples=512, padding=2)
+print(out.report["power"], out.report["diagnostics"])
+intensity = abs(out.field)**2
+```
+
+`out.x_mm` gives the pixel centres on both axes, with x increasing along columns
+and y along rows. To reuse a trace, pass `result=trace(scene)` from the same
+unchanged scene with full segments and hardware blocking. The [propagation
+guide](../optomech/scene/guide/diffraction.md) covers supported optics, sampling
+limits and how to request the calculation from YAML.
 
 ## diffraction
 

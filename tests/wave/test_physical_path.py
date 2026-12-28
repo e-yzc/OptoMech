@@ -1,0 +1,39 @@
+"""Optical path selection for sampled propagation."""
+
+import numpy as np
+import pytest
+from physics_bench import CHIEF_ONLY, det, monitor
+
+from optomech import SceneError, scene_from_dict, trace
+from optomech.wave.physical_path import physical_path
+
+
+def _path(*elements):
+    source = dict(CHIEF_ONLY, diameter=2, rays=256)
+    scene = scene_from_dict({"sources": [source], "elements": list(elements)})
+    return physical_path(scene, trace(scene, wave=False), "src", "det", width_mm=4.)
+
+
+def test_folded_route_recovers_stops_even_when_chief_is_lost():
+    # The first disc absorbs the chief. A ray that passes the iris records no hit there.
+    disc = dict(name="disc", type="block", diameter=.4, position=[10, 0, 0], axis=[1, 0, 0])
+    mirror = dict(name="M", type="mirror", diameter=10, position=[30, 0, 0], yaw_deg=135)
+    iris = dict(name="iris", type="block", aperture={"annulus": [1.5, 10]}, position=[30.1, 20, 0], axis=[0, 1, 0])
+    path = _path(iris, det(30, 50, axis=(0, 1, 0)), mirror, monitor(15), disc)
+    assert [s.element.name for s in path] == ["disc", "M", "iris", "det"]
+    assert [s.distance_mm for s in path] == pytest.approx([10, 20, 20, 30])
+    np.testing.assert_allclose(path[2].offset_mm, [-.1, 0, 0], atol=1e-12)
+
+
+def test_distinguish_bypass_from_passive_monitor():
+    # A partial filter gives light two optical paths. A monitor of the same size does not.
+    plane = monitor(20, diameter=1)
+    assert len(_path(plane, det(40))) == 1
+    with pytest.raises(SceneError, match="multiple optical paths"):
+        _path(dict(plane, type="filter", transmittance=.5), det(40))
+
+
+def test_cannot_silently_skip_an_optic_in_the_grid_outside_the_ray_bundle():
+    partial = dict(monitor(20, diameter=.2), type="filter", transmittance=.5, position=[20, 1.7, 0])
+    with pytest.raises(SceneError, match="may intercept"):
+        _path(partial, det(40))

@@ -71,8 +71,19 @@ children:                         # optional
                                   # this share of its parent's power to be traced (default 0: drop only rays of no power)
 coupling:                         # optional
   model: paraxial                 # how a coupling into a single-mode fibre is computed: paraxial (default) or field
+field:                            # optional scalar propagation along one path in a full trace report
+  model: physical
+  source: laser
+  detector: camera
+  width_mm: 8
+  samples: 512
+  padding: 2
 materials: {...}                  # optional; glasses of the scene's own (see Materials)
 ```
+
+Read `physical.power` for the diffracted power inside the selected detector aperture.
+Check [the path and grid limits](guide/diffraction.md) before using it. This additional
+measurement leaves detector ray counts and fibre coupling unchanged.
 
 For a convex support give `name`, world `vertices` and indexed `faces` under `obstacles`.
 See [the tetrahedron example](guide/aiming.md#trace-a-convex-support-and-export-it-to-step).
@@ -103,7 +114,8 @@ illuminated rays receive no aberration correction (`insufficient_fit_rays`). See
 and interfering paths with five traces per ray. Check convergence
 by increasing the ray count. When `fiber.clipped_mismatch` is set, the paraxial estimate can be far off even
 with no aberration. A small pinhole at a focus may pass every geometric ray while attenuating the physical
-beam. Check its diffraction loss independently. A scene with a flat-top `diffraction` source always takes the field.
+beam. For a supported path, check its transmission in `physical.path` using the
+[angular spectrum calculation](guide/diffraction.md). A flat-top `diffraction` source uses field coupling.
 
 `children: {min_power}` holds wherever the scene is traced (trace, view, the optimizer); `--min-child-power`
 on `trace` (and `min_child_power` in the `trace_scene` tool) overrides it. The light a dropped child would have carried

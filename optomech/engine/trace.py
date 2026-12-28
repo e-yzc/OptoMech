@@ -570,6 +570,8 @@ def trace_many(scenes: list[Scene], device: str = "auto", dtype: str | None = No
     note = _fallback_note(device, dtype, engine)
     if not scenes:
         return []
+    if record_segments == "report" and any(sc.physical_field is not None for sc in scenes):
+        record_segments = True  # A surviving off-axis ray may define the physical route.
     # A paraxial fibre coupling (wave.paraxial): each Gaussian source's chief ray and its four neighbours, traced in
     # the same batch as plain scenes that share their scene's geometry (_trace_batch's `follows`), their beams then
     # given to the hits at every fibre face.

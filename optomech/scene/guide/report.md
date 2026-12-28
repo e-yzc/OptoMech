@@ -21,10 +21,11 @@ The detector's `rays` counts all recorded crossings, including extinguished rays
 crossings determine spot size, focus and wavefront fits. A source that contributes only zero-power
 crossings remains visible under `by_source` as `dark` and does not suppress the other source's wavefront.
 
-Pinhole throughput is geometric. At a focal plane, all rays of an ideal focus can pass through a
-pinhole even when its opening is much smaller than the diffraction spot. For an opening comparable
-to or smaller than the spot, integrate the incident field intensity over the opening to estimate
-transmitted power. Increasing the ray count alone cannot resolve this diffraction loss.
+At a focus, every geometric ray can pass through a pinhole smaller than the diffraction spot.
+For a single scalar path through thin optics, request [angular spectrum propagation](diffraction.md).
+In the full trace report, find the pinhole by name in `physical.path`. Compare `incident_power`
+with `power` just after the stop. The final `physical.power` includes the detector aperture.
+Check `physical.diagnostics` and repeat with a finer grid.
 
 For catalog parts with a specified wavelength range, `wavelength_mismatches` lists the
 out-of-band sources aimed at each part. The check traces all explicit `launch` entries and
@@ -114,8 +115,8 @@ If the illuminated samples cannot constrain a quadratic fit even with eight or m
 `rank_deficient_fit` indicates that the path has no aberration correction.
 
 When the field projection requires more power than is available, `wave.coupling_error`
-replaces `wave.coupling` and `wave.coupled_power`. Verify the overlap independently for
-remapped pupils even when this check passes.
+replaces `wave.coupling` and `wave.coupled_power`. For overlapping clipped pupils, check
+the convergence of both port power and coupling near destructive interference.
 
 The paraxial calculation scales the uncut overlap by the fraction of the beam that passed.
 This assumes a mode match. Clipping can change the beam shape and even improve the match.

@@ -202,6 +202,7 @@ millimetres, wavelengths in nanometres and angles in degrees. The height above t
 | What would you like to try? | Starting point |
 | --- | --- |
 | Find the mount or post clipping a beam | [Clipped beam](examples/clipped_beam.yaml) |
+| Calculate the power and beam diameter after a graded filter | [Gaussian soft aperture](examples/soft_aperture.yaml) |
 | Maximise coupling into a single-mode fibre | [Fibre to fibre](examples/fiber_to_fiber.yaml) |
 | Centre a spot and correct defocus together | [Fibre-coupled confocal](examples/fiber_confocal_draft.yaml) |
 | See how laser linewidth affects fringe visibility | [Michelson with finite linewidth](examples/michelson_linewidth.yaml) |
@@ -212,6 +213,20 @@ millimetres, wavelengths in nanometres and angles in degrees. The height above t
 
 *The BK7 singlet spreads light from a single point into a spot surrounded by faint rings.
 At the same image plane, the lens preserves much less contrast in fine detail under blue light than under yellow or red light.*
+
+### Follow diffraction through a bench
+
+All the rays at an ideal focus can fit through a pinhole that clips the diffraction spot.
+For a single scalar path, use [physical optics](docs/commands.md#physical) to calculate how much
+light gets through each stop and where it lands. The standard installation includes this solver.
+
+```sh
+uv run optomech physical examples/soft_aperture.yaml camera --source laser --width-mm 8 --png spot.png
+```
+
+In this example a Gaussian filter transmits 60.31% of the incident power. The beam at the camera
+is 1.585 mm across. Read `path` for the power at each optic and `d4sigma_mm` for the two beam diameters.
+Repeat with `--samples 1024` to check the grid resolution.
 
 ### Check your results
 

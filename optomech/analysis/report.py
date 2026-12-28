@@ -1177,7 +1177,7 @@ def summarize(scene: Scene, res: TraceResult, use_vendor: bool = False, collisio
                         "coherence_length_mm": _r(src.coherence_length_mm, 6)}
              for src in scene.sources if src.linewidth_mhz is not None}
 
-    return quality.finish({
+    report = quality.finish({
         "scene": scene.name,
         "device": res.device,
         "dtype": res.dtype,
@@ -1204,3 +1204,10 @@ def summarize(scene: Scene, res: TraceResult, use_vendor: bool = False, collisio
         **({"wavelength_mismatches": [{k: v for k, v in b.items() if k != "message"} for b in band]} if band else {}),
         "diagnostics": diagnostics,
     })
+    if scene.physical_field is not None and not interactive and field_quality != "fast":
+        from .physical import physical_optics
+
+        measured = physical_optics(scene, result=res, **scene.physical_field).report
+        report["physical"] = measured
+        diagnostics.extend(f"Physical field at '{measured['detector']}': {msg}" for msg in measured["diagnostics"])
+    return report

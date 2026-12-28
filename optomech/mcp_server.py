@@ -350,6 +350,24 @@ def fiber_scan(detector: str, source: str, scene_yaml: str | None = None, scene_
 
 
 @_tool
+def physical_optics(detector: str, source: str, width_mm: float,
+                    scene_yaml: str | None = None, scene_path: str | None = None,
+                    samples: int = 512, padding: int = 2, png_path: str | None = None,
+                    allow_large: bool = False) -> dict[str, Any]:
+    """Propagate a Gaussian or collimated scalar field along one traced path to a detector or monitor.
+
+    Use the angular spectrum method in air. Set width_mm to the square window side, samples to
+    the number of points per side and padding to the FFT side multiplier. Inspect diagnostics and
+    repeat at finer sampling and larger windows to check convergence. png_path writes a new
+    irradiance image in the transported source frame. allow_large overrides the ray memory guard.
+    """
+    from .view.irradiance import physical_image
+
+    return physical_image(_traceable(scene_yaml, scene_path, None, allow_large), detector, source=source,
+                          width_mm=width_mm, samples=samples, padding=padding, png_path=png_path)
+
+
+@_tool
 def pupil_diffraction(detector: str, source: str, width_mm: float, focal_length_mm: float | None = None,
                       scene_yaml: str | None = None, scene_path: str | None = None,
                       samples: int = 128, padding: int = 4, diameter_mm: float | None = None,

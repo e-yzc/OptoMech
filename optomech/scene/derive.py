@@ -136,7 +136,8 @@ class Nominal:
             elements[i] = new
         scene = Scene(name=nom.name, sources=[_clone(s) for s in nom.sources], elements=elements,
                       table=data.get("table"), obstacles=list(nom.obstacles), ghost_order=nom.ghost_order,
-                      min_child_power=nom.min_child_power, coupling_model=nom.coupling_model, nominal=self)
+                      min_child_power=nom.min_child_power, coupling_model=nom.coupling_model, nominal=self,
+                      physical_field=nom.physical_field)
         from .. import mechanics
 
         mechanics.validate(scene)

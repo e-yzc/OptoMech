@@ -1,4 +1,4 @@
-"""CLI and MCP share an optional backend, with a usable error on a base install."""
+"""CLI and MCP share the native physical optics and optional HCIPy calculations."""
 
 import importlib.util
 import json
@@ -11,6 +11,21 @@ from optomech.cli import main
 
 EXAMPLE = Path(__file__).parents[2] / "examples/plates/pupil.yaml"
 ARGS = ["diffraction", str(EXAMPLE), "pupil", "--source", "green", "--width-mm", "8", "--focal-length-mm", "100"]
+
+
+def test_physical_cli_mcp_python(tmp_path, capsys):
+    from optomech import load_scene, physical_optics
+
+    scene = EXAMPLE.parents[1] / "soft_aperture.yaml"
+    path = tmp_path / "detector.png"
+    opts = dict(detector="camera", source="laser", width_mm=8., samples=128, padding=2)
+    assert main(["physical", str(scene), "camera", "--source", "laser", "--width-mm", "8",
+                 "--samples", "128", "--padding", "2", "--png", str(path)]) == 0
+    cli = json.loads(capsys.readouterr().out)
+    assert cli.pop("png") == str(path.resolve()) and path.read_bytes().startswith(b"\x89PNG")
+    assert cli == physical_optics(load_scene(scene), **opts).report
+    with capsys.disabled():
+        assert call("physical_optics", dict(opts, scene_path=str(scene))).structured_content == cli
 
 
 def test_missing_hcipy_gives_install_command(capsys, monkeypatch):

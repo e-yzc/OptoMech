@@ -1,4 +1,4 @@
-"""Geometric detector maps and virtual Fourier planes for both front ends."""
+"""Geometric and diffracted irradiance maps for both front ends."""
 
 from __future__ import annotations
 
@@ -37,6 +37,25 @@ def _save(report: dict, target: Path, image: bytes) -> None:
     except OSError as exc:
         raise SceneError(f"cannot create '{target}', choose a new writable .png path: {exc}") from None
     report["png"] = str(target.resolve())
+
+
+def physical_image(scene: Scene, detector: str, *, source: str, width_mm: float, samples: int, padding: int,
+                   png_path: str | None = None) -> dict:
+    """Share a compact report across CLI and MCP, keeping the complex grid in Python."""
+    from ..analysis.physical import physical_optics
+
+    target = _new_png(png_path)
+    image = physical_optics(scene, detector, source=source, width_mm=width_mm, samples=samples, padding=padding)
+    report = image.report
+    if target is not None:
+        intensity = abs(image.field)**2
+        center = float((image.x_mm[0] + image.x_mm[-1]) / 2)
+        pixels = dict(detector=detector, source=source, bins=[samples, samples], wavelength_nm=report["wavelength_nm"],
+                      center_mm=[center, center], size_mm=[width_mm, width_mm], effective_direction="transported source axes",
+                      peak_power_per_mm2=report["peak_irradiance"], irradiance_per_mm2=intensity, binned_power=report["power"],
+                      excluded_power=report["sampled_power"] - report["power"])
+        _save(report, target, image_png(pixels, physical=True))
+    return report
 
 
 def diffraction_image(scene: Scene, detector: str, *, source: str, width_mm: float,
@@ -105,7 +124,7 @@ def diffraction_image(scene: Scene, detector: str, *, source: str, width_mm: flo
     return report
 
 
-def image_png(report: dict, *, focal: bool = False, near: bool = False) -> bytes:
+def image_png(report: dict, *, focal: bool = False, near: bool = False, physical: bool = False) -> bytes:
     from matplotlib.backends.backend_agg import FigureCanvasAgg
     from matplotlib.colors import LogNorm
     from matplotlib.figure import Figure
@@ -120,9 +139,14 @@ def image_png(report: dict, *, focal: bool = False, near: bool = False) -> bytes
     source = report["source"] or "All sources"
     wavelength = report["wavelength_nm"]
     band = f"{wavelength:g} nm" if wavelength is not None else "all wavelengths"
-    title = "HCIPy focal irradiance" if focal else "Geometric irradiance"
-    if near:
-        title = "HCIPy Fresnel irradiance"
+    if physical:
+        title, power, lost = "Angular spectrum irradiance", "Window power", "Sampled power loss"
+    elif near:
+        title, power, lost = "HCIPy Fresnel irradiance", "Window power", "Masked"
+    elif focal:
+        title, power, lost = "HCIPy focal irradiance", "Focal power", "Masked"
+    else:
+        title, power, lost = "Geometric irradiance", "Power in window", "Outside"
     fig.text(.105, .925, f"{title}  /  {report['detector']}", color=ink,
              fontsize=16, weight="bold", parse_math=False)
     fig.text(.105, .873, f"{source}    /    {band}    /    {report['effective_direction']}    /    {nx} x {ny} pixels",
@@ -131,7 +155,7 @@ def image_png(report: dict, *, focal: bool = False, near: bool = False) -> bytes
     bar = fig.add_axes((.805, .19, .026, .61))
     peak = report["peak_power_per_mm2"]
     # A linear display hides the side lobes of a hard aperture. Only the plot clips its dynamic range.
-    scale = {"norm": LogNorm(peak * 1e-5, peak, clip=True)} if focal and peak else {"vmin": 0, "vmax": peak or 1}
+    scale = {"norm": LogNorm(peak * 1e-5, peak, clip=True)} if (focal or physical) and peak else {"vmin": 0, "vmax": peak or 1}
     image = ax.imshow(report["irradiance_per_mm2"], origin="lower", extent=(x-w/2, x+w/2, y-h/2, y+h/2),
                       interpolation="nearest", cmap="inferno", **scale)
     if not peak:
@@ -142,9 +166,6 @@ def image_png(report: dict, *, focal: bool = False, near: bool = False) -> bytes
     for axis in (ax.xaxis, ax.yaxis):
         axis.set_major_locator(MaxNLocator(6))
     ax.tick_params(colors=muted)
-    power, lost = ("Focal power", "Masked") if focal else ("Power in window", "Outside")
-    if near:
-        power = "Window power"
     fig.text(.105, .04, f"{power}   {report['binned_power']:.6g}        "
              f"{lost}   {report['excluded_power']:.6g}        Peak   {peak:.6g} per square mm",
              fontsize=10, color=ink)

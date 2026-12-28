@@ -59,7 +59,9 @@ the user would need to reproduce your conclusion.
 - For interference use `wave.port_power`. The geometric sum in `power` ignores phase.
 - For fibre coupling give `fiber.model`. Distinguish the fraction coupled from the power in the
   guided mode. With clipping and mode mismatch, compare field estimates at increasing ray counts.
-  Check remapped pupils independently because of the [known coupling error](https://github.com/e-yzc/OptoMech/blob/main/docs/known-issues.md).
+  For [remapped pupils](https://github.com/e-yzc/OptoMech/blob/main/docs/validation.md#remapped-pupils), check convergence of port power and coupling together.
+- For diffraction through a stop on a single scalar path, use `physical_optics` or
+  `optomech physical`. Check the power at the stop and detector as you refine the grid.
 - For a clearance question report `mechanics.collision_bodies.mode`. Check hardware overlap in
   `collisions` separately from beam obstruction. Before recommending a build, inspect solid models,
   unmounted parts, assemblies, cages, source supports and clearances.

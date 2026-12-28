@@ -32,4 +32,4 @@ The optimizer moves the fibre about 30.2 µm back towards the lens and removes b
 
 The alignment hardly changes how much light lands on the ferrule. It changes the overlap of the focused field with the fibre mode.
 
-Check `fiber.model` before quoting the result. Here it reads `paraxial`. The independent estimate from the traced field, `wave.coupling`, stays close to 0.99995 at both ray counts after alignment. If an aperture clips the beam, repeat the field calculation at increasing ray counts. For layouts that split and recombine different parts of the pupil, see the [known limitation on coupling](https://github.com/e-yzc/OptoMech/blob/main/docs/known-issues.md#fibre-coupling-with-remapped-pupils).
+Check `fiber.model` before quoting the result. Here it reads `paraxial`. The independent estimate from the traced field, `wave.coupling`, stays close to 0.99995 at both ray counts after alignment. If an aperture clips the beam, repeat the field calculation at increasing ray counts. When different parts of a pupil overlap, check [port power and coupling](https://github.com/e-yzc/OptoMech/blob/main/docs/validation.md#remapped-pupils) together.

@@ -342,6 +342,8 @@ class Scene:
     # shares); None for a scene built from its data.
     nominal: Any = field(default=None, repr=False, compare=False)
     extra_blockers: list[Shape] = field(default_factory=list, repr=False, compare=False)
+    # An optional scalar propagation measurement for the noninteractive report.
+    physical_field: dict | None = None
 
     def detector_direction(self, detector: str, direction: str) -> tuple[Element, str]:
         """Validate a measurement against the crossings this detector or monitor records."""

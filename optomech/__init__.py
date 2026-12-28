@@ -1,3 +1,5 @@
+from typing import TYPE_CHECKING
+
 from .analysis.convergence import check_convergence
 from .analysis.field_quality import Preview, check_field_quality
 from .analysis.report import summarize
@@ -19,12 +21,30 @@ from .rays import HitResult, PathResult, RayBundle, aimed_grid, check_path, hits
 from .scene import Scene, SceneError, check_rays, load_scene, scene_from_dict
 from .scene.aiming import PupilAim, audit_aim, resolve_aim
 
+if TYPE_CHECKING:
+    from .analysis.physical import PhysicalResult
+
 __all__ = [
     "CaseEvaluation", "DesignCase", "GroupEvaluation", "GroupMeasure", "PreparedDesignGroup",
     "Evaluation", "Frame", "HitResult", "PathResult", "PreparedDesign", "PupilAim", "RayBundle", "Scene", "SceneError", "TraceResult",
     "aimed_grid", "audit_aim", "box_from_frame", "check_path", "convex_blocker", "hits", "load_scene", "main", "optimize_design", "prepare_scene", "rear_box", "resolve_aim",
-    "check_convergence", "scene_from_dict", "score_design", "summarize", "trace", "trace_many", "trace_report",
+    "check_convergence", "physical_optics", "scene_from_dict", "score_design", "summarize", "trace", "trace_many", "trace_report",
 ]
+
+
+def physical_optics(scene: Scene, detector: str, *, source: str, width_mm: float, samples: int = 512,
+                    padding: int = 2, result: TraceResult | None = None, allow_large: bool = False) -> "PhysicalResult":
+    """Propagate a Gaussian or collimated scalar field along one traced path to a detector or monitor.
+
+    Return the complex field, transverse coordinates in mm and a JSON-ready report.
+    Inspect report["diagnostics"] and check convergence in width_mm, samples and padding.
+    Supply a matching trace with full history to reuse the path.
+    """
+    from .analysis.physical import physical_optics as propagate
+
+    if result is None:
+        check_rays(scene, allow_large)
+    return propagate(scene, detector, source=source, width_mm=width_mm, samples=samples, padding=padding, result=result)
 
 
 def trace_report(scene: Scene, *, ghosts: int | None = None, allow_large: bool = False,

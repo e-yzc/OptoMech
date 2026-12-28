@@ -113,6 +113,13 @@ def _cmd_fiber_scan(args) -> dict:
     return fiber_scan(_load_scene(args.scene, args.rays, args.allow_large), args.detector, args.source, args.offsets_mm)
 
 
+def _cmd_physical(args) -> dict:
+    from .view.irradiance import physical_image
+
+    return physical_image(_load_scene(args.scene, None, args.allow_large), args.detector, source=args.source,
+                          width_mm=args.width_mm, samples=args.samples, padding=args.padding, png_path=args.png)
+
+
 def _cmd_diffraction(args) -> dict:
     from .view.irradiance import diffraction_image
 
@@ -414,6 +421,16 @@ def main(argv: list[str] | None = None) -> int:
     scan.add_argument("--rays", type=int)
     scan.add_argument("--allow-large", action="store_true", help=_ALLOW_LARGE)
     scan.add_argument("--offsets-mm", type=float, nargs="+", default=[0.], help="axial fibre displacements")
+
+    physical = command("physical", _cmd_physical, help="propagate a scalar field along one traced optical path")
+    physical.add_argument("scene")
+    physical.add_argument("detector", help="name of the detector or monitor at the end of the path")
+    physical.add_argument("--source", required=True, help="name of the Gaussian or collimated source")
+    physical.add_argument("--width-mm", required=True, type=float, help="side of the square field window in mm")
+    physical.add_argument("--samples", type=int, default=512, help="samples per side before padding (512)")
+    physical.add_argument("--padding", type=int, default=2, help="FFT grid side as a multiple of samples (2)")
+    physical.add_argument("--png", help="also draw the detector irradiance in a new PNG")
+    physical.add_argument("--allow-large", action="store_true", help=_ALLOW_LARGE)
 
     dif = command("diffraction", _cmd_diffraction, help="propagate a forward scalar pupil to a virtual HCIPy observation plane")
     dif.add_argument("scene")

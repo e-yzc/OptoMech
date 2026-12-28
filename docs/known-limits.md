@@ -1,15 +1,14 @@
 # Known limits
 
-What the model assumes and what it leaves out, and what each limit means for a number in the report. A result
-that depends on one of these needs another tool or a measurement. See [known issues](known-issues.md)
+Choose the calculation that matches the measurement. See [known issues](known-issues.md)
 for specific defects and workarounds and [the report guide](../optomech/scene/guide/report.md) for report keys.
 
 ## Reading a result
 
-- **Ray spot sizes are geometric.** `rms_radius_mm` and `max_radius_mm` contain no diffraction. A ray spot far
-  below the diffraction limit means the design is diffraction limited, not that the spot has that size. For a laser
-  or a single-mode fibre, use a `gaussian` source: its field is traced, and the detector's `wave` block gives the
-  real beam size, waist and M².
+- **Ray spot sizes are geometric.** `rms_radius_mm` and `max_radius_mm` exclude diffraction.
+  For a Gaussian laser or single-mode fibre, the detector's `wave` block estimates beam size, waist and M².
+  For a spot behind a pinhole or stop, use [physical](commands.md#physical) to calculate the
+  intensity and transmitted power on a supported path.
 - **Detector `power` counts rays.** It adds the power of every ray that arrives, so at a dark interferometer port it
   is not zero. For coherent power at a port, read `wave.port_power`.
 - **Unpolarized by default.** Without explicit [polarization tracking](../optomech/scene/guide/polarization.md),
@@ -57,17 +56,20 @@ for specific defects and workarounds and [the report guide](../optomech/scene/gu
 
 ## The field, beams and fibres
 
-- **Remapped pupils.** When different parts of a pupil are brought into overlap, finite beamlets
-  can blur a cut edge enough to conceal weak interference. If the estimated edge loss cannot
-  explain the overlap, the solver keeps the detector-plane interference and assumes that the
-  unresolved edge power follows the same fringe. Check `port_power` and field `coupling`
-  at increasing ray counts, especially near cancellation. See [validation](validation.md#remapped-pupils).
+- **Scalar angular spectrum propagation** follows one monochromatic path in air. It requires
+  a surviving ray and supports thin optics, flat folds and perpendicular stops. Thick lenses,
+  coherent recombination and vector fields fall outside this model. The grid must resolve
+  the smallest feature and contain the beam at every plane. Check the [sampling guidance](../optomech/scene/guide/diffraction.md)
+  before using a spot size or power. Fibre coupling and optimization use separate calculations.
 
-- **The field is paraxial** about each detector's axis. Each beamlet follows its ray to first order. Where that
+- **Sharp pupil edges.** Finite beamlets smooth a cut. When clipped beams overlap, check
+  `wave.port_power` and `wave.coupling` at increasing ray counts, especially near cancellation.
+  See [remapped pupils](validation.md#remapped-pupils).
+
+- **The Gaussian beamlet field is paraxial** about each detector's axis. Each beamlet follows its ray to first order. Where that
   blurs the field, the `wave` block gives `beamlet_phase_error_rad` and `rays_needed`, and the diagnostics say how
   many rays the source needs. Below 0.05 rad a coupling is good to about 1%.
-- **A field is summed for at most 40,000 beamlets** at one detector. Past that, `wave.skipped` says so and no field
-  result is given.
+- **Beamlet count.** Above 40,000 beamlets at one detector, `wave.skipped` flags the omitted beamlet sum.
 - **Beam moments** are taken along the beam's principal axes (ISO 11146). A twisted beam is not resolved. A beam cut
   on its way reads low in width and M² (17% low at 1000 rays for a cut at the 1/e² radius) and converges slowly with
   rays.
@@ -90,9 +92,6 @@ for specific defects and workarounds and [the report guide](../optomech/scene/gu
   while the optimizer keeps its paraxial objective. Compare the model labels. A phase step or a
   clipped, mismatched beam can give a large error even at low fitted aberration. Recheck with
   `coupling: {model: field}` and increase ray counts until the result stabilizes.
-- **Pinhole near a focus.** Geometric rays can all pass a hole smaller than the diffraction spot.
-  Verify the transmitted power with a diffraction calculation at the aperture before relying on downstream
-  coupling or power.
 - **Gaussian beams measured only by monitors.** If the axis meets no optic beyond the monitors, the last
   monitor sets the launch representation. Adding a distant monitor can change ray power at earlier ones.
   Keep a fixed detector on axis beyond the monitors when comparing readings.
@@ -127,7 +126,8 @@ for specific defects and workarounds and [the report guide](../optomech/scene/gu
   real holder must still be chosen.
 - **Collisions** depend on the installed backend. Read `mechanics.collision_bodies.mode`. With CAD,
   `cad` checks solids built from catalog records. Without CAD, `primitives` checks approximate boxes
-  and cylinders and reports a warning. These checks can disagree. Compare the same mode and catalog
+  and cylinders and reports a warning. A primitive envelope can miss an interior extremum
+  of an asphere. Check close clearances with solids. Compare the same mode and catalog
   revision across machines. With CAD, `--vendor-bodies` selects `vendor` and requires the vendor files
   in the cache. See [installation options](commands.md#lightweight-installation-and-python).
 - **The body audit** compares outer dimensions only, not bore depths, slots or thread positions. `body_audit:

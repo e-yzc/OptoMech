@@ -17,6 +17,10 @@ Stop the viewer with Ctrl+C and run `optomech trace beam_expander.yaml`. The sam
 
 The [examples](https://github.com/e-yzc/OptoMech/tree/main/examples) include single-mode fibre alignment, interferometers and a confocal spectrometer. You can specify Thorlabs part numbers or use synthetic components to sketch a layout. The base package checks collisions with simplified shapes. Install `optomech[cad]` for solid models and STEP export. Check the [model limits](https://github.com/e-yzc/OptoMech/blob/main/docs/known-limits.md) and current vendor dimensions before ordering parts.
 
+For diffraction through stops, ideal lenses, flat mirrors, filters and transmitting phase plates,
+use [physical optics](https://github.com/e-yzc/OptoMech/blob/main/docs/commands.md#physical).
+The base package propagates a monochromatic scalar field along one traced path in air.
+
 For an MCP client, launch `optomech mcp` over stdio. The [command reference](https://github.com/e-yzc/OptoMech/blob/main/docs/commands.md) pairs each command with its MCP tool.
 
 <!-- mcp-name: io.github.e-yzc/optomech -->

@@ -491,13 +491,31 @@ def _coupling_model(spec) -> str:
     return str(model)
 
 
+def _physical_field(scene: Scene, spec: dict) -> dict:
+    if not isinstance(spec, dict) or spec.get("model") != "physical":
+        raise SceneError("field needs model: physical, source, detector and width_mm")
+    required = {"model", "source", "detector", "width_mm"}
+    _check_keys(spec, required | {"propagation", "samples", "padding"}, required, "field")
+    if spec.get("propagation", "angular_spectrum") != "angular_spectrum":
+        raise SceneError("field propagation must be angular_spectrum")
+    src = next((s for s in scene.sources if s.name == spec["source"]), None)
+    if src is None:
+        raise SceneError(f"field: unknown source {spec['source']!r}")
+    scene.detector_direction(spec["detector"], "forward")
+    from ..wave.angular import AngularGrid
+
+    grid = AngularGrid(spec["width_mm"], spec.get("samples", 512), src.wavelength_nm, spec.get("padding", 2))
+    return dict(source=src.name, detector=spec["detector"], width_mm=grid.width_mm,
+                samples=grid.samples, padding=grid.padding)
+
+
 def scene_from_dict(data: dict) -> Scene:
     from ..mechanics.stacks import MOUNT_KEYS
 
     if not isinstance(data, dict):
         raise SceneError("scene file must be a mapping with 'sources' and 'elements'")
     _check_keys(data, {"name", "sources", "elements", "table", "mount_defaults", "optimize", "obstacles", "fresnel", "cages",
-                       "children", "coupling", "materials"},
+                       "children", "coupling", "materials", "field"},
                 {"sources", "elements"}, "scene")
     for key in ("sources", "elements"):
         if not isinstance(data[key] or [], list):
@@ -569,6 +587,8 @@ def scene_from_dict(data: dict) -> Scene:
                   obstacles=obstacles, ghost_order=_ghost_order(data.get("fresnel")),
                   min_child_power=_min_child_power(data.get("children")),
                   coupling_model=_coupling_model(data.get("coupling")))
+    if "field" in data:
+        scene.physical_field = _physical_field(scene, data["field"])
     for source in sources:
         if source.aim is not None:
             aim_path(scene, source)
