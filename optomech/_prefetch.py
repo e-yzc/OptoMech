@@ -8,7 +8,7 @@ from pathlib import Path
 
 _DIRECTORY = Path(__file__).parent / "parts" / "catalog"
 _COMMANDS = {
-    "trace", "converge", "physical", "fiber-scan", "diffraction", "irradiance",
+    "trace", "geometric", "converge", "physical", "fiber-scan", "diffraction", "irradiance",
     "beam", "optimize", "bom", "mounts", "step", "parts",
 }
 _pending: ContextVar[dict[str, bytes] | None] = ContextVar("catalog_files", default=None)
@@ -48,13 +48,17 @@ def main(argv: list[str] | None = None) -> int:
         except RuntimeError:
             worker = None
 
-    from .cli import main as dispatch
+    geometric = bool(args and args[0] == "geometric")
+    if geometric:
+        from .geometric import main as report
+    else:
+        from .cli import main as dispatch
 
     if worker is not None:
         worker.join()
     token = _pending.set(files)
     files = None  # The first catalog load can now release the raw YAML.
     try:
-        return dispatch(argv)
+        return report(args[1:]) if geometric else dispatch(argv)
     finally:
         _pending.reset(token)

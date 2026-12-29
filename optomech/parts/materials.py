@@ -16,10 +16,12 @@ import re
 from dataclasses import dataclass
 from functools import lru_cache
 from pathlib import Path
-from typing import cast
+from typing import TYPE_CHECKING, cast
 
-import numpy as np
 import yaml
+
+if TYPE_CHECKING:
+    import numpy as np
 
 _UNITY = ("air", "vacuum")
 
@@ -157,6 +159,8 @@ def valid_range_um(material: str | float | int) -> tuple[float, float] | None:
 def refractive_index(material: str | float | int, wavelength_um: float | np.ndarray) -> np.ndarray:
     """Index of `material` at each wavelength. A number means a constant index. The wavelength range is not checked
     here: scene.py refuses a scene that needs a material outside its `range_um`."""
+    import numpy as np
+
     wavelength_um = np.asarray(wavelength_um, dtype=np.float64)
     if _number(material):
         return np.full_like(wavelength_um, float(material))
@@ -168,41 +172,8 @@ def refractive_index(material: str | float | int, wavelength_um: float | np.ndar
 
 def _evaluate(formula: int, c: tuple[float, ...], w: np.ndarray) -> np.ndarray:
     """The refractiveindex.info dispersion formulas 1-9 (database/doc/Dispersion formulas.pdf), w in um."""
-    if formula in (1, 2):  # Sellmeier; formula 1 gives the resonances as wavelengths, 2 as their squares
-        w2 = w * w
-        n2 = np.ones_like(w2)
-        if c[0]:
-            n2 = n2 + c[0]
-        for i in range(1, len(c), 2):
-            ci = c[i + 1] ** 2 if formula == 1 else c[i + 1]
-            n2 = n2 + c[i] * w2 / (w2 - ci)
-        return np.sqrt(n2)
-    if formula in (3, 5):  # polynomial in n^2 (3) or Cauchy in n (5)
-        v = np.full_like(w, c[0])
-        for i in range(1, len(c), 2):
-            v = v + c[i] * w ** c[i + 1]
-        return np.sqrt(v) if formula == 3 else v
-    if formula == 4:
-        w2 = w * w
-        v = (c[0] + c[1] * w ** c[2] / (w2 - c[3] ** c[4]) + c[5] * w ** c[6] / (w2 - c[7] ** c[8]))
-        for i in range(9, len(c), 2):
-            v = v + c[i] * w ** c[i + 1]
-        return np.sqrt(v)
-    if formula == 6:  # gases
-        v = np.full_like(w, 1 + c[0])
-        for i in range(1, len(c), 2):
-            v = v + c[i] / (c[i + 1] - w ** -2)
-        return v
-    if formula == 7:  # Herzberger
-        r = 1 / (w * w - 0.028)
-        v = c[0] + c[1] * r + c[2] * r * r
-        for i in range(3, len(c)):
-            v = v + c[i] * w ** (2 * (i - 2))
-        return v
-    if formula == 8:  # Retro
-        v = c[0] + c[1] * w * w / (w * w - c[2]) + c[3] * w * w
-        return np.sqrt((1 + 2 * v) / (1 - v))
-    if formula == 9:  # Exotic
-        v = c[0] + c[1] / (w * w - c[2]) + c[3] * (w - c[4]) / ((w - c[4]) ** 2 + c[5])
-        return np.sqrt(v)
-    raise ValueError(f"unknown dispersion formula {formula}")
+    import numpy as np
+
+    from .._native import native
+
+    return native.dispersion(formula, c, np.ascontiguousarray(w, dtype=np.float64).ravel()).reshape(w.shape)

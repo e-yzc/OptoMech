@@ -9,6 +9,7 @@ from typing import cast, overload
 
 import numpy as np
 
+from .._native import native
 from ..parts import catalog
 from .shapes import _TOL, TOUCH_MM, PartRef, Shape, _corners, _segment_hits, describe, penetration, upright
 
@@ -177,9 +178,7 @@ def table_slab(built: dict) -> Shape | None:
     t = built["table"]
     if not t:
         return None
-    (cx, cy), (sx, sy) = t["corner"], t["size"]
-    return Shape("table", "table", t["part"], (cx + sx / 2, cy + sy / 2, t["top_z"] - t["thickness"] / 2),
-                 (sx, sy, t["thickness"]), 0.0)
+    return Shape("table", "table", t["part"], *native.table_slab(t))
 
 
 def _keepout_shapes(keepouts) -> list[Shape]:

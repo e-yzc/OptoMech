@@ -1,0 +1,90 @@
+#pragma once
+
+#include <array>
+#include <limits>
+#include <optional>
+#include <string>
+#include <vector>
+
+namespace om::transport { struct Packed; }
+
+namespace optomech {
+struct Scene;
+class Records;
+struct Assembly {
+    std::string name;
+    std::array<double, 2> post;
+    std::optional<std::array<double, 2>> bolt;
+    std::optional<double> base_deg;
+    bool reachable;
+    double inserted, lo, hi;
+};
+std::vector<Assembly> pack_mechanics(const Scene&, Records&, om::transport::Packed&);
+
+namespace mech {
+using XY = std::array<double, 2>;
+using XYZ = std::array<double, 3>;
+using Axes = std::array<XYZ, 3>;
+constexpr double none = std::numeric_limits<double>::quiet_NaN();
+constexpr double touch = 0.05;
+constexpr double engagement = 10.0;
+
+struct Body {
+    XYZ center, size;
+    double yaw = 0;
+    bool round = false;
+    XYZ anchor{};
+    double bore = 0, end = none, pitch = 0;
+};
+struct Table {
+    XY corner, size, first;
+    double pitch, top;
+    std::array<int, 2> count;
+};
+struct Base {
+    XYZ size;
+    double hole_from_end, reach_min, reach_max;
+};
+struct Support {
+    std::string name;
+    XY post;
+    XYZ axis;
+    double holder_diameter, holder_height;
+    std::optional<Base> base;
+    double base_deg = none;
+};
+struct Placement {
+    std::optional<XY> hole;
+    double angle = 0;
+    double depth = 0;
+    int obstacle = -1; // Table edge, else index into fixed bodies then holders.
+    std::vector<double> clear;
+};
+struct Mount {
+    XYZ size; // thickness, width, height
+    double axis_height, aperture;
+    bool camera, platform;
+};
+
+Table table(XY corner, XY size, double pitch, double inset);
+Body slab(const Table&, double thickness);
+Axes frame(double yaw, double pitch);
+std::array<XY, 4> corners(const Body&);
+double penetration(const Body&, const Body&);
+double overrun(const Body&, const Table&);
+XY offsets(double thickness, double seat, double post, double tap, double body, double optic);
+XY along(XYZ axis);
+XY shift(XYZ position, XY direction, double offset);
+XY height_range(double top, double base_t, double height, double bore, double length, double axis_height);
+Body base_body(const Base&, XY post, double top, double angle);
+Body holder_body(const Support&, double top, double yaw);
+Body post_body(XY post, double bottom, double diameter, double length);
+Body mount_body(const Mount&, XYZ position, XY center, double yaw, double offset);
+Body laser_body(XYZ position, XYZ axis, XYZ size);
+std::optional<Body> stand(const Body& laser, double bottom, double top);
+std::vector<Placement> place(const Table&, const std::vector<Support>&, const std::vector<Body>& fixed,
+                             bool exhaustive = false);
+void pack_body(double *row, const Body&, const Axes&);
+double base_angle(double angle);
+} // namespace mech
+} // namespace optomech

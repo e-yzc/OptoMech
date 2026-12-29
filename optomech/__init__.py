@@ -23,6 +23,7 @@ if TYPE_CHECKING:
     )
     from .engine.trace import TraceResult, trace, trace_many
     from .engine.trace import ghost_orders as ghost_orders
+    from .geometric import geometric_trace
     from .geometry import Frame
     from .mechanics import box_from_frame, convex_blocker, rear_box
     from .optimize.design import GroupMeasure, optimize_design, score_design
@@ -35,7 +36,7 @@ __all__ = [
     "CaseEvaluation", "DesignCase", "GroupEvaluation", "GroupMeasure", "PreparedDesignGroup",
     "Evaluation", "Frame", "HitResult", "PathResult", "PreparedDesign", "PupilAim", "RayBundle", "Scene", "SceneError", "TraceResult",
     "aimed_grid", "audit_aim", "box_from_frame", "check_path", "convex_blocker", "hits", "load_scene", "main", "optimize_design", "prepare_scene", "rear_box", "resolve_aim",
-    "check_convergence", "physical_optics", "scene_from_dict", "score_design", "summarize", "trace", "trace_many", "trace_report",
+    "geometric_trace", "check_convergence", "physical_optics", "scene_from_dict", "score_design", "summarize", "trace", "trace_many", "trace_report",
 ]
 
 
@@ -47,6 +48,7 @@ _EXPORTS = {
     ".design": ("CaseEvaluation", "DesignCase", "Evaluation", "GroupEvaluation", "PreparedDesign",
                 "PreparedDesignGroup", "prepare_scene"),
     ".engine.trace": ("TraceResult", "ghost_orders", "trace", "trace_many"),
+    ".geometric": ("geometric_trace",),
     ".geometry": ("Frame",),
     ".mechanics": ("box_from_frame", "convex_blocker", "rear_box"),
     ".optimize.design": ("GroupMeasure", "optimize_design", "score_design"),

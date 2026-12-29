@@ -4,7 +4,7 @@ import os
 
 import _optomech_native as native
 
-if getattr(native, "ABI_VERSION", None) != 8:
+if getattr(native, "ABI_VERSION", None) != 9:
     raise ImportError("Incompatible OptoMech extension. Reinstall OptoMech or run uv sync --reinstall-package optomech.")
 
 

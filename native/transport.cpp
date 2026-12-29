@@ -1,0 +1,348 @@
+// Scalar geometric transport for one scene. The Python adapter supplies views
+// into the existing packed arrays. A standalone caller owns the same tables.
+#include "transport.h"
+#include "interaction.h"
+#include "intersection.h"
+#include "parallel.h"
+
+#include <algorithm>
+#include <cmath>
+#include <limits>
+#include <stdexcept>
+#include <unordered_set>
+#include <utility>
+
+namespace om::transport {
+namespace {
+using namespace physics;
+using std::size_t;
+constexpr double epsilon = 1e-9;
+// Same rolling path identity as wave/launch.py. Split children retain the launch ID.
+constexpr I multiplier = 1000003, modulus = 2147483647;
+
+void require(bool ok, const char *message) {
+    if (!ok)
+        throw std::invalid_argument(message);
+}
+
+void validate(const Tables &t) {
+    const auto &[sf, si, sa, sp, bf, nt, ss, xf, xi, xo] = t;
+    const I n = sf.shape[0], b = bf.shape[0];
+    require(n <= std::numeric_limits<std::int32_t>::max() && sf.shape[1] == NF &&
+            si.shape[0] == n && si.shape[1] == NI && sa.shape[0] == n &&
+            sp.shape[0] == n && sp.shape[2] == 2 && bf.shape[1] >= NB &&
+            nt.shape[0] == n && nt.shape[2] == NTAB_COLS && ss.shape[0] == 8,
+            "Inconsistent transport tables");
+    for (I k = 0; k < n; ++k) {
+        const I kind = si(k, I_KIND);
+        require(kind >= KIND_REFRACT && kind <= KIND_FILTER && kind != KIND_MONITOR &&
+                si(k, I_SP) == 0 && si(k, I_SHAPE) != 3, "Unsupported scalar transport surface");
+        require(si(k, I_NASPH) >= 0 && si(k, I_NASPH) <= sa.shape[1] &&
+                si(k, I_NPOLY) >= 0 && si(k, I_NPOLY) <= sp.shape[1], "Invalid asphere or polygon count");
+        const I form = si(k, I_PROF), samples = si(k, I_NPROF);
+        require(form >= 0 && form <= 4 && (form != 4 || (samples > 0 && samples <= sa.shape[1] / 2)),
+                "Invalid filter profile");
+        const I offset = si(k, I_SPEC_OFFSET);
+        require(offset >= 0 && offset <= ss.shape[1], "Invalid spectrum offset");
+        for (I column : {I_NSPEC, I_NSPEC + 1})
+            require(si(k, column) >= 0 && si(k, column) <= ss.shape[1] - offset, "Invalid spectrum size");
+    }
+    for (I j = 0; j < b; ++j) {
+        const double front = bf(j, B_FRONT);
+        require(front >= 0 && front <= n && front == std::floor(front), "Invalid blocker front surface");
+        if (bf.shape[1] > NB) {
+            const double planes = bf(j, NB);
+            require(planes >= 0 && planes <= (bf.shape[1] - NB - 1) / 4 && planes == std::floor(planes),
+                    "Invalid blocker plane count");
+        }
+    }
+    const I nodes = xi.shape[0];
+    if (nodes) {
+        require(xf.shape[0] == nodes && xf.shape[1] == NX && xi.shape[1] == NXI, "Invalid spatial index");
+        for (I i = 0; i < nodes; ++i) {
+            const I skip = xi(i, X_SKIP), first = xi(i, X_FIRST), count = xi(i, X_COUNT);
+            require(skip > i && skip <= nodes && first >= 0 && first <= xo.shape[0] &&
+                    count >= 0 && count <= xo.shape[0] - first, "Invalid spatial index node");
+        }
+        for (I i = 0; i < xo.shape[0]; ++i)
+            require(xo(i) >= 0 && xo(i) < n + b, "Invalid spatial index object");
+    }
+}
+
+// The sparse clipping events can be as numerous as rays times surfaces.
+// Materialize only a bounded chunk, then tally it in launch order.
+struct Step {
+    double distance;
+    I object;
+    Interaction hit;
+};
+
+void advance(const Tables &t, const Params &params, const State *rays, size_t rows,
+             Step *steps, unsigned char *clipping, double *scratch) {
+    const I n = t.sf.shape[0], b = t.bf.shape[0];
+    const size_t workers = rows < 64 ? 1 : std::min(params.workers, rows);
+    parallel_for(workers, workers, [&](size_t start, size_t end) {
+        const auto &[sf, si, sa, sp, bf, nt, ss, xf, xi, xo] = t;
+        for (size_t w = start; w < end; ++w) {
+            View<double, 1> clip{scratch + w * n, {n}}, hits{nullptr, {0}};
+            I hint = -1;
+            for (size_t i = w * rows / workers; i < (w + 1) * rows / workers; ++i) {
+                const auto &r = rays[i];
+                const auto [x, y, z] = r.pos;
+                const auto [dx, dy, dz] = r.dir;
+                auto &[distance, k, hit] = steps[i];
+                if (params.cull && xi.shape[0]) {
+                    std::tie(distance, k) = nearest_indexed(x, y, z, dx, dy, dz, n, b, epsilon,
+                        sf, si, sa, sp, bf, xf, xi, xo, xi.shape[0], clip, hits, hint, true);
+                    hint = k;
+                } else {
+                    std::tie(distance, k) = nearest_ray(x, y, z, dx, dy, dz, n, b, epsilon,
+                        params.cull, sf, si, sa, sp, bf, clip, hits);
+                }
+                for (I c = 0; c < n; ++c)
+                    clipping[i * n + c] = clip(c) < distance;
+                hit = interact_ray(k, distance, x, y, z, dx, dy, dz, r.medium, r.power, r.opl,
+                                   r.wi, r.path, false, false, 0, 0, 0, 0, 0, 0, multiplier, modulus,
+                                   sf, si, sa, nt, ss);
+            }
+        }
+    });
+}
+
+struct Segment {
+    Vec start, end;
+    I ray, surface, body;
+    double wl, opl, medium, power;
+    std::int8_t status;
+    std::int32_t clipped;
+
+    void append(Segments &out, I bounce) const {
+        out.start.push_back(start);
+        out.end.push_back(end);
+        out.ray.push_back(ray);
+        out.surface.push_back(surface);
+        out.blocker.push_back(body);
+        out.wavelength_nm.push_back(wl);
+        out.bounce.push_back(bounce);
+        out.opl.push_back(opl);
+        out.index.push_back(medium);
+        out.power.push_back(power);
+        out.status.push_back(status);
+        out.clipped.push_back(clipped);
+    }
+};
+
+// Reserve the next bounce together, so the history columns grow only at
+// bounce boundaries, even if the number of active rays changes after a split.
+void reserve_history(Segments &s, size_t rows) {
+    const size_t needed = s.ray.size() + rows;
+    if (needed <= s.ray.capacity())
+        return;
+    const size_t capacity = std::max(needed, 2 * s.ray.capacity());
+    auto reserve = [capacity](auto &...columns) { (columns.reserve(capacity), ...); };
+    reserve(s.start, s.end, s.ray, s.surface, s.blocker, s.wavelength_nm, s.bounce,
+            s.opl, s.index, s.power, s.status, s.clipped);
+}
+
+// Power totals are partial sums per bounce. Respect this addition order even
+// when rays are split across workers and scratch chunks.
+struct Totals {
+    std::vector<double> hit, ring, behind, body, clipped;
+    Totals(I n, I b) : hit(n), ring(n), behind(n), body(b), clipped(n) {}
+
+    void finish(Result &out) {
+        auto add = [](auto &dest, auto &partial) {
+            for (size_t i = 0; i < partial.size(); ++i) {
+                dest[i] += partial[i];
+                partial[i] = 0;
+            }
+        };
+        add(out.hit_power, hit);
+        add(out.stopped_power, ring);
+        add(out.from_behind_power, behind);
+        add(out.body_power, body);
+        add(out.clipped_power, clipped);
+    }
+};
+} // namespace
+
+Result propagate(std::vector<State> live, const Tables &t, const Params &params) {
+    using namespace physics;
+    validate(t);
+    require(params.workers > 0 && params.max_bounces >= 0 && params.max_rays >= 0 &&
+            params.min_child_power >= 0 && params.min_child_power <= 1, "Invalid transport limits");
+    require(live.size() <= size_t(params.max_rays), "Initial launch exceeds ray limit");
+    for (const auto &ray : live)
+        require(ray.wi >= 0 && ray.wi < t.ntab.shape[1], "Wavelength outside transport table");
+
+    const I n = t.sf.shape[0], b = t.bf.shape[0];
+    Result out;
+    out.surface_hits.resize(n);
+    out.surface_clipped.resize(n);
+    out.surface_wrong_medium.resize(n);
+    out.surface_stopped.resize(n);
+    out.surface_from_behind.resize(n);
+    out.body_hits.resize(b);
+    out.hit_power.resize(n);
+    out.clipped_power.resize(n);
+    out.stopped_power.resize(n);
+    out.from_behind_power.resize(n);
+    out.body_power.resize(b);
+    Totals totals(n, b);
+    std::vector<std::vector<State>> children(n);
+    std::array<std::vector<Segment>, 3> segments;
+    if (params.recording == Recording::All)
+        segments[2].reserve(live.size());
+    std::vector<Step> steps;
+    std::vector<unsigned char> clipping;
+    std::vector<double> scratch;
+    const size_t chunk = std::max<size_t>(1, (8u << 20) / (sizeof(Step) + n));
+
+    for (I bounce = 0; !live.empty(); ++bounce) {
+        if (bounce == params.max_bounces) {
+            out.stopped_at_bounce_limit = I(live.size());
+            break;
+        }
+        // Most rays meet optical faces. After the first crossing we also
+        // know how much of the launch survived. Avoid repeatedly copying
+        // a long history, with a bounded estimate for the remaining rows.
+        if (params.recording == Recording::All && bounce == 1) {
+            const auto depth = std::min<I>({n, params.max_bounces - bounce, 12});
+            const auto budget = (24u << 20) / sizeof(Segment);
+            reserve_history(out.segments, std::min(budget, live.size() * size_t(depth)));
+        }
+        size_t kept = 0, made = 0;
+        for (size_t offset = 0; offset < live.size(); offset += chunk) {
+            const size_t rows = std::min(chunk, live.size() - offset);
+            steps.resize(rows);
+            clipping.resize(rows * n);
+            scratch.resize(std::min(rows, params.workers) * std::max<I>(n, 1));
+            advance(t, params, live.data() + offset, rows, steps.data(), clipping.data(), scratch.data());
+            for (size_t i = 0; i < rows; ++i) {
+                const auto &r = live[offset + i];
+                const auto &[distance, k, h] = steps[i];
+                std::int32_t first = -1;
+                for (I c = 0; c < n; ++c) {
+                    if (clipping[i * n + c]) {
+                        ++out.surface_clipped[c];
+                        totals.clipped[c] += r.power;
+                        if (first < 0)
+                            first = std::int32_t(c);
+                    }
+                }
+                if (k < 0) {
+                    ++out.escaped;
+                    out.escape_ray.push_back(r.id);
+                    out.escape_last.push_back(r.last);
+                    out.escape_power.push_back(r.power);
+                } else if (k >= n) {
+                    ++out.blocked;
+                    ++out.body_hits[k - n];
+                    totals.body[k - n] += r.power;
+                    if (r.chief) {
+                        out.chief_body.push_back(k - n);
+                        out.chief_ray.push_back(r.id);
+                    }
+                } else {
+                    if (h.status == RING) {
+                        ++out.surface_stopped[k];
+                        totals.ring[k] += r.power;
+                    } else {
+                        ++out.surface_hits[k];
+                        totals.hit[k] += r.power;
+                        if (h.status == FROM_BEHIND) {
+                            ++out.surface_from_behind[k];
+                            totals.behind[k] += r.power;
+                        }
+                    }
+                    out.surface_wrong_medium[k] += h.wrong;
+                    out.total_internal_reflections += h.tir;
+                    if (h.status == DETECTED) {
+                        // A detector often receives the entire surviving bundle.
+                        // Wait for the first hit so an empty detector costs nothing.
+                        if (out.hits.empty())
+                            out.hits.reserve(live.size());
+                        const auto &m = h.record;
+                        out.hits.push_back({{}, {}, size_t(r.id), m.x, m.y, r.power, h.opl,
+                                            {m.dx, m.dy, m.dz}, r.wavelength_nm, h.path, k});
+                    }
+                }
+
+                const auto mode = params.recording;
+                if (mode == Recording::All || (mode != Recording::None && r.chief) ||
+                    (mode == Recording::Report && (k >= n || (k >= 0 && t.si(k, I_PROF))))) {
+                    Vec end{h.x, h.y, h.z};
+                    if (k < 0 || k >= n)
+                        for (int j = 0; j < 3; ++j)
+                            end[j] = r.pos[j] + r.dir[j] * (k < 0 ? params.escape_length : distance);
+                    segments[k >= n ? 0 : k < 0 ? 1 : 2].push_back({
+                        r.pos, end, r.id, k >= n ? -2 : k, k >= n ? k - n : -1, r.wavelength_nm,
+                        r.opl, r.medium, r.power, std::int8_t(h.status), first});
+                }
+                if (h.status == SPLIT || h.status == CONTINUES) {
+                    const Vec pos{h.x, h.y, h.z};
+                    const auto &c = h.secondary;
+                    if (h.status == SPLIT && c.power > params.min_child_power * r.power) {
+                        children[k].push_back({pos, {c.dx, c.dy, c.dz}, c.power, r.medium, h.opl,
+                                               r.wavelength_nm, r.id, r.wi, c.path, k, r.chief});
+                        ++made;
+                    }
+                    // Compaction never overwrites an unvisited row.
+                    live[kept++] = {pos, {h.dx, h.dy, h.dz}, h.power, h.index, h.opl,
+                                    r.wavelength_nm, r.id, r.wi, h.path, k, r.chief};
+                }
+            }
+        }
+        totals.finish(out);
+        // Match the stable body/escape/surface grouping of segment histories.
+        reserve_history(out.segments, segments[0].size() + segments[1].size() + segments[2].size());
+        for (auto &group : segments) {
+            for (const auto &segment : group)
+                segment.append(out.segments, bounce);
+            group.clear();
+        }
+        if (kept + made > size_t(params.max_rays)) {
+            out.ray_limit = true;
+            break;
+        }
+        live.resize(kept);
+        if (made) {
+            // Append reflected children after transmitted rays, by surface then parent.
+            for (auto &group : children) {
+                live.insert(live.end(), group.begin(), group.end());
+                group.clear();
+            }
+        }
+    }
+    return out;
+}
+
+Result trace(const std::vector<Ray> &rays, const Packed &p, const Params &params) {
+    using namespace physics;
+    const I n = I(p.names.size());
+    auto rows = [](I count, I stride, size_t size) {
+        return stride > 0 && size / stride == size_t(count) && size % stride == 0;
+    };
+    require(n > 0 && rows(n, NF, p.sf.size()) && rows(n, NI, p.si.size()) &&
+            rows(n, p.n_asph, p.sa.size()) && rows(n, p.n_poly, p.sp.size() / 2) && !(p.sp.size() % 2) &&
+            p.body_stride >= NB && !(p.bf.size() % p.body_stride) &&
+            !(p.ntab.size() % (n * NTAB_COLS)) && rows(8, p.n_spectrum, p.ss.size()),
+            "Invalid packed geometry dimensions");
+    const I b = I(p.bf.size() / p.body_stride), nw = I(p.ntab.size() / (n * NTAB_COLS));
+    Tables t{{p.sf.data(), {n, NF}}, {p.si.data(), {n, NI}}, {p.sa.data(), {n, p.n_asph}},
+             {p.sp.data(), {n, p.n_poly, 2}}, {p.bf.data(), {b, p.body_stride}},
+             {p.ntab.data(), {n, nw, NTAB_COLS}}, {p.ss.data(), {8, p.n_spectrum}}};
+    std::vector<State> live;
+    live.reserve(rays.size());
+    std::unordered_set<std::string> sources;
+    for (const auto &r : rays)
+        live.push_back({r.pos, r.dir, r.power, r.medium, r.opl, r.wavelength_nm, I(live.size()),
+                        r.wi, 0, -1, sources.insert(r.source).second});
+    Result result = propagate(std::move(live), t, params);
+    for (auto &h : result.hits) {
+        h.source = rays[h.id].source;
+        h.detector = p.names[h.surface];
+    }
+    return result;
+}
+} // namespace om::transport

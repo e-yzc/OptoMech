@@ -33,7 +33,8 @@ import operator
 
 import numpy as np
 
-from ..mechanics import ConvexShape, frame
+from .._native import native
+from ..mechanics import ConvexShape
 from ..parts.materials import refractive_index
 
 
@@ -264,17 +265,8 @@ def _pack_surfaces(surfaces):
 def _pack_bodies(bodies, surfaces) -> np.ndarray:
     """pack_geometry's body floats."""
     max_planes = max((len(b.planes) for b in bodies if isinstance(b, ConvexShape)), default=0)
-    bf = np.zeros((len(bodies), NB + (1 + 4 * max_planes if max_planes else 0)))
+    bf = native.pack_bodies(list(bodies), NB + (1 + 4 * max_planes if max_planes else 0))
     for j, b in enumerate(bodies):
-        bf[j, B_C:B_C + 3] = b.center
-        axes = frame(b)
-        bf[j, B_AX:B_AX + 9] = np.ravel(axes)
-        bf[j, B_H:B_H + 3] = b.size[0] / 2, b.size[1] / 2, b.size[2] / 2
-        bf[j, B_ROUND] = float(b.round)
-        bf[j, B_BORE] = b.bore_radius
-        bf[j, B_BOREZ] = sum((b.anchor[i] - b.center[i]) * axes[2][i] for i in range(3))
-        bf[j, B_BOREEND] = np.nan if b.bore_end is None else b.bore_end
-        bf[j, B_BR2] = _bound_r2(math.sqrt(sum((h / 2) ** 2 for h in b.size)))
         if isinstance(b, ConvexShape):
             count = len(b.planes)
             bf[j, NB] = count
@@ -562,9 +554,6 @@ from .kernels import (  # noqa: E402
     AP_COS,
     APRAD,
     B_AX,
-    B_BORE,
-    B_BOREEND,
-    B_BOREZ,
     B_BR2,
     B_C,
     B_FRONT,

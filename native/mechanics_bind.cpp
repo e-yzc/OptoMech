@@ -1,0 +1,116 @@
+#include "mechanics.h"
+#include "owned.h"
+#include "physics.h"
+
+#include <nanobind/stl/array.h>
+#include <nanobind/stl/optional.h>
+#include <nanobind/stl/string.h>
+#include <nanobind/stl/vector.h>
+
+namespace nb = nanobind;
+namespace {
+using namespace optomech::mech;
+
+nb::tuple vec(XYZ v) { return nb::make_tuple(v[0], v[1], v[2]); }
+
+nb::tuple shape(const Body& b) {
+    return nb::make_tuple(vec(b.center), vec(b.size), b.yaw, b.round, vec(b.anchor), b.bore,
+                          std::isnan(b.end) ? nb::none() : nb::cast(b.end), b.pitch);
+}
+
+Body box(nb::handle s) {
+    return {nb::cast<XYZ>(s.attr("center")), nb::cast<XYZ>(s.attr("size")),
+            nb::cast<double>(s.attr("yaw")), nb::cast<bool>(s.attr("round"))};
+}
+
+Table board(nb::dict t) {
+    return {nb::cast<XY>(t["corner"]), nb::cast<XY>(t["size"]), nb::cast<XY>(t["first_hole"]),
+            nb::cast<double>(t["pitch"]), nb::cast<double>(t["top_z"]), nb::cast<std::array<int, 2>>(t["holes"])};
+}
+
+Base base(nb::dict b) {
+    double width = nb::cast<double>(b["width"]);
+    return {{nb::cast<double>(b["length"]), width, nb::cast<double>(b["thickness"])},
+            b.contains("hole_from_end") ? nb::cast<double>(b["hole_from_end"]) : width/2,
+            nb::cast<double>(b["reach_min"]), nb::cast<double>(b["reach_max"])};
+}
+
+nb::list bases(nb::dict table, nb::list rows, nb::list fixed, bool exhaustive) {
+    std::vector<Support> supports;
+    std::vector<Body> obstacles;
+    for (auto row : rows) {
+        auto r = nb::cast<nb::tuple>(row);
+        if (r.size() != 7) throw nb::value_error("Invalid support");
+        Support s{nb::cast<std::string>(r[0]), nb::cast<XY>(r[1]), nb::cast<XYZ>(r[2]),
+                  nb::cast<double>(r[3]), nb::cast<double>(r[4]), {}, none};
+        if (!r[5].is_none()) s.base = base(nb::cast<nb::dict>(r[5]));
+        if (!r[6].is_none()) s.base_deg = nb::cast<double>(r[6]);
+        supports.push_back(std::move(s));
+    }
+    for (auto body : fixed) obstacles.push_back(box(body));
+    nb::list result;
+    for (const auto& p : place(board(table), supports, obstacles, exhaustive))
+        result.append(nb::make_tuple(p.hole, p.angle, p.depth, p.obstacle, p.clear));
+    return result;
+}
+
+auto pack(nb::list bodies, size_t width) {
+    if (width < physics::NB) throw nb::value_error("Invalid blocker width");
+    om::Owned<double> result(bodies.size(), width);
+    std::fill_n(result.data(), bodies.size() * width, 0.);
+    size_t j = 0;
+    for (auto obj : bodies) {
+        Body b = box(obj);
+        b.anchor = nb::cast<XYZ>(obj.attr("anchor"));
+        b.bore = nb::cast<double>(obj.attr("bore_radius"));
+        if (!obj.attr("bore_end").is_none()) b.end = nb::cast<double>(obj.attr("bore_end"));
+        auto axes = nb::hasattr(obj, "axes") ? nb::cast<Axes>(obj.attr("axes"))
+                                             : frame(b.yaw, nb::cast<double>(obj.attr("pitch")));
+        pack_body(result.data()+j*width, b, axes);
+        ++j;
+    }
+    return result.array();
+}
+} // namespace
+
+void bind_mechanics(nb::module_& m) {
+    using namespace optomech::mech;
+    m.def("pack_bodies", &pack);
+    m.def("place_bases", &bases);
+    m.def("table_holes", [](XY corner, XY size, double pitch, double inset) {
+        auto t = table(corner, size, pitch, inset);
+        return nb::make_tuple(t.first, t.count);
+    });
+    m.def("table_slab", [](nb::dict t) { return shape(slab(board(t), nb::cast<double>(t["thickness"]))); });
+    m.def("body_corners", [](nb::handle s) { return corners(box(s)); });
+    m.def("body_overrun", [](nb::handle s, nb::dict t) { return overrun(box(s), board(t)); });
+    m.def("body_penetration", [](nb::handle a, nb::handle b) { return penetration(box(a), box(b)); });
+    m.def("body_frame", [](double yaw, double pitch) {
+        auto axes = frame(yaw, pitch);
+        return nb::make_tuple(vec(axes[0]), vec(axes[1]), vec(axes[2]));
+    });
+    m.def("base_angle", &base_angle);
+    m.def("mount_offsets", &offsets);
+    m.def("mount_pose", [](XYZ position, XYZ axis, double body, double post) {
+        auto u = along(axis);
+        return nb::make_tuple(std::atan2(u[1], u[0]), shift(position, u, post), shift(position, u, body));
+    });
+    m.def("height_range", &height_range);
+    m.def("base_body", [](nb::dict b, XY p, double top, double angle) {
+        return shape(base_body(base(b), p, top, angle));
+    });
+    m.def("support_bodies", [](XY p, double top, double yaw, double bottom, double hd, double hh, double pd, double pl) {
+        Support s{"", p, {}, hd, hh, {}};
+        return nb::make_tuple(shape(holder_body(s, top, yaw)), shape(post_body(p, bottom, pd, pl)));
+    });
+    m.def("mount_body", [](XYZ size, double height, double aperture, bool camera, bool platform,
+                            XYZ position, XY center, double yaw, double offset) {
+        return shape(mount_body({size, height, aperture, camera, platform}, position, center, yaw, offset));
+    });
+    m.def("laser_body", [](XYZ position, XYZ axis, XYZ size) { return shape(laser_body(position, axis, size)); });
+    m.def("laser_stand", [](nb::handle laser, double bottom, double top) -> nb::object {
+        auto b = stand(box(laser), bottom, top);
+        if (b) return shape(*b);
+        return nb::none();
+    });
+}

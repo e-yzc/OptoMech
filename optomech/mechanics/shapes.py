@@ -200,8 +200,7 @@ def frame(s: Shape) -> tuple[tuple[float, float, float], ...]:
     """The local x, y and z axes of a shape in world coordinates."""
     if isinstance(s, PlacedShape):
         return s.axes
-    cy, sy, cp, sp = math.cos(s.yaw), math.sin(s.yaw), math.cos(s.pitch), math.sin(s.pitch)
-    return (cp * cy, cp * sy, sp), (-sy, cy, 0.0), (-sp * cy, -sp * sy, cp)
+    return native.body_frame(s.yaw, s.pitch)
 
 
 def upright(s: Shape) -> Shape:
@@ -251,11 +250,10 @@ def table_geometry(scene) -> dict | None:
     record = catalog.load_part(scene.table["part"], "breadboard")
     m = record["mechanical"]
     cx, cy = (float(v) for v in scene.table.get("corner", [0, 0]))
-    nx = int((m["size"][0] - 2 * m["hole_inset"]) // m["pitch"]) + 1
-    ny = int((m["size"][1] - 2 * m["hole_inset"]) // m["pitch"]) + 1
+    first, holes = native.table_holes((cx, cy), m["size"], m["pitch"], m["hole_inset"])
     return {
         "part": record["part_number"], "corner": [cx, cy], "size": list(m["size"]), "thickness": m["thickness"],
-        "pitch": m["pitch"], "first_hole": [cx + m["hole_inset"], cy + m["hole_inset"]], "holes": [nx, ny], "top_z": 0.0,
+        "pitch": m["pitch"], "first_hole": first, "holes": holes, "top_z": 0.0,
     }
 
 
@@ -269,8 +267,7 @@ def _holes(t: dict):
 
 
 def _corners(s: Shape):
-    c, sn, hx, hy = math.cos(s.yaw), math.sin(s.yaw), s.size[0] / 2, s.size[1] / 2
-    return [(s.center[0] + c * a - sn * b, s.center[1] + sn * a + c * b) for a, b in ((hx, hy), (hx, -hy), (-hx, -hy), (-hx, hy))]
+    return native.body_corners(s)
 
 
 def _collide(a: Shape, b: Shape) -> bool:
@@ -325,46 +322,8 @@ def _segment_hits(s: Shape, p0, p1) -> bool:
 # ---------------------------------------------------------------- penetration depth
 
 
-def _local_xy(s: Shape, x: float, y: float) -> tuple[float, float]:
-    c, sn = math.cos(s.yaw), math.sin(s.yaw)
-    dx, dy = x - s.center[0], y - s.center[1]
-    return c * dx + sn * dy, -sn * dx + c * dy
-
-
-def _interval_overlap(a0, a1, b0, b1) -> float:
-    """The shortest move along a line that parts two intervals (one inside the other included); < 0: their gap."""
-    return min(a1 - b0, b1 - a0)
-
-
-def _xy_penetration(a: Shape, b: Shape) -> float:
-    """How far the footprints of two upright bodies overlap: the shortest move in the table plane that parts them
-    (<= 0 when they are apart). Exact for rectangles (separating axes) and circles."""
-    if a.round and b.round:
-        return a.size[0] / 2 + b.size[0] / 2 - math.hypot(a.center[0] - b.center[0], a.center[1] - b.center[1])
-    if a.round != b.round:
-        box, disc = (b, a) if a.round else (a, b)
-        lx, ly = _local_xy(box, disc.center[0], disc.center[1])
-        hx, hy, r = box.size[0] / 2, box.size[1] / 2, disc.size[0] / 2
-        dx, dy = abs(lx) - hx, abs(ly) - hy
-        if dx <= 0 and dy <= 0:  # the centre is inside the rectangle: push out through the nearest side
-            return r + min(-dx, -dy)
-        return r - math.hypot(max(dx, 0.0), max(dy, 0.0))
-    ca, cb = _corners(a), _corners(b)
-    depth = math.inf
-    for yaw in (a.yaw, a.yaw + math.pi / 2, b.yaw, b.yaw + math.pi / 2):
-        ax = (math.cos(yaw), math.sin(yaw))
-        pa = [p[0] * ax[0] + p[1] * ax[1] for p in ca]
-        pb = [p[0] * ax[0] + p[1] * ax[1] for p in cb]
-        depth = min(depth, _interval_overlap(min(pa), max(pa), min(pb), max(pb)))
-    return depth
-
-
 def penetration(a: Shape, b: Shape) -> float:
     """The penetration depth of two upright bodies (boxes turned about z, or upright cylinders), in mm: the shortest
     translation that parts them, <= 0 when they are apart. Both are prisms along z, so it is the smaller of the
     overlap of their heights and the overlap of their footprints."""
-    dz = _interval_overlap(a.center[2] - a.size[2] / 2, a.center[2] + a.size[2] / 2,
-                           b.center[2] - b.size[2] / 2, b.center[2] + b.size[2] / 2)
-    if dz <= 0:
-        return dz
-    return min(dz, _xy_penetration(a, b))
+    return native.body_penetration(a, b)

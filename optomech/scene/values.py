@@ -21,10 +21,12 @@ CAD_MISSING = ("this needs the CAD kernel (build123d), an optional extra: instal
                "repository run 'uv sync --extra cad'. Tracing, optimizing and verifying run without it.")
 
 def _norm(v) -> Vec:
-    n = math.sqrt(sum(c * c for c in v))
-    if n == 0:
-        raise SceneError("axis must not be the zero vector")
-    return (v[0] / n, v[1] / n, v[2] / n)
+    from .._native import native
+
+    try:
+        return native.unit_vector(v)
+    except ValueError as exc:
+        raise SceneError(str(exc)) from None
 
 
 def _cross(a, b) -> Vec:
@@ -33,12 +35,12 @@ def _cross(a, b) -> Vec:
 
 def frame_from_axis(axis) -> tuple[Vec, Vec, Vec]:
     """Local axes for an element. Local x stays in the table plane, local y points up."""
-    z = _norm(axis)
-    if abs(z[2]) > 1 - 1e-12:
-        x = _norm((1.0 - z[0] * z[0], -z[0] * z[1], -z[0] * z[2]))
-    else:
-        x = _norm(_cross((0.0, 0.0, 1.0), z))
-    return (x, _cross(z, x), z)
+    from .._native import native
+
+    try:
+        return native.frame_from_axis(axis)
+    except ValueError as exc:
+        raise SceneError(str(exc)) from None
 
 
 def _turned(frame, deg: float) -> tuple[Vec, Vec, Vec]:

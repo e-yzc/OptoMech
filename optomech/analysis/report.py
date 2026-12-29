@@ -24,12 +24,10 @@ from .measures import (
     _POL_TINY,
     Fields,
     _groups,
-    _nonzero,
     fields,
     lit,
     measure,
     measured_beam,
-    ray_deviations,
     stokes,
     total_power,
 )
@@ -41,6 +39,7 @@ from .measures import _same_beamlets as _same_beamlets
 from .measures import beam_size as beam_size
 from .measures import both_directions as _both_directions
 from .measures import pol_measure as pol_measure
+from .measures import ray_deviations as ray_deviations
 from .measures import ray_stokes as ray_stokes
 from .measures import wavefront_waves as wavefront_waves
 from .uncertainty import _NEIGHBOURS as _NEIGHBOURS
@@ -54,8 +53,6 @@ from .uncertainty import _launch_neighbours as _launch_neighbours
 from .uncertainty import _local_index as _local_index
 from .uncertainty import measure_uncertainty as measure_uncertainty
 from .uncertainty import power_uncertainty as power_uncertainty
-
-COLLIMATED_FOCUS_MM = 10_000.0
 
 
 def _r(x, digits: int = 6):
@@ -226,33 +223,10 @@ def _ray_report(hits: dict[str, np.ndarray], *, fit: bool) -> dict:
     lit_rows = hits["power"] > 0
     if not lit_rows.all():
         hits = {key: hits[key][lit_rows] for key in ("x", "y", "dir", "power", "opl", "wavelength_nm")}
-    w = hits["power"]
-    total = w.sum()
-    centroid = measure(hits, "centroid_mm")
-    dp = ray_deviations(hits, "rms_radius_mm")
-    rms = measure(hits, "rms_radius_mm")[0]
-    d = hits["dir"]
-    divergence = measure(hits, "divergence_rms_mrad")[0] / 1e3
-    tilt = measure(hits, "tilt_mrad")
+    from .._native import native
 
-    # Plane shift along the detector axis that minimises the RMS spot.
-    slope = d[:, :2] / _nonzero(d[:, 2:3])
-    dv = slope - (w[:, None] * slope).sum(0) / total
-    denom = (w * (dv * dv).sum(-1)).sum()
-    # A focus further away than COLLIMATED_FOCUS_MM is reported as a collimated beam. So is a beam
-    # whose angular spread is below that of a beam of its size focusing at that distance: near
-    # perfect collimation the leftover slopes are aberration, and the fitted focus means nothing.
-    # Light crossing the plane both ways has no focus and is not one beam: null, as the wavefront is for it.
-    shift = rms_best = collimated = None
-    if hits["x"].size > 1 and not _both_directions(hits):
-        collimated = True
-        if denom > 1e-18 * total:  # a spread of slopes (rad^2), whatever the unit of power
-            candidate = -(w * (dp * dv).sum(-1)).sum() / denom
-            if abs(float(candidate)) <= COLLIMATED_FOCUS_MM and float(divergence) * COLLIMATED_FOCUS_MM > float(rms):
-                collimated = False
-                shift = candidate
-                moved = dp + shift * dv
-                rms_best = np.sqrt((w * (moved * moved).sum(-1)).sum() / total)
+    total, x, y, rms, radius, divergence, tilt_x, tilt_y, mean_opl, collimated, shift, rms_best = native.measure_spot(
+        hits["x"], hits["y"], hits["dir"], hits["power"], hits["opl"])
     # The wavefront is judged against what the beam is closest to: a plane wave if it is collimated,
     # otherwise a wave converging on this detector.
     reference = wavefront = None
@@ -263,14 +237,14 @@ def _ray_report(hits: dict[str, np.ndarray], *, fit: bool) -> dict:
     return {
         "rays": int(rays),
         "power": _power(total),
-        "centroid_mm": [_r(centroid[0]), _r(centroid[1])],
+        "centroid_mm": [_r(x), _r(y)],
         "rms_radius_mm": _r(rms),
-        "max_radius_mm": _r(np.linalg.norm(dp, axis=-1).max()),
-        "divergence_rms_mrad": _r(divergence * 1e3),
-        "tilt_mrad": [_r(tilt[0]), _r(tilt[1])],
+        "max_radius_mm": _r(radius),
+        "divergence_rms_mrad": _r(divergence),
+        "tilt_mrad": [_r(tilt_x), _r(tilt_y)],
         "wavefront_rms_waves": _r(wavefront),
         "wavefront_reference": reference,
-        "mean_opl_mm": _r((w * hits["opl"]).sum() / total),
+        "mean_opl_mm": _r(mean_opl),
         "collimated": collimated,
         "best_focus_shift_mm": _r(shift),
         "rms_radius_at_best_focus_mm": _r(rms_best),

@@ -13,7 +13,7 @@ authors = [
     { name = "F. Emre Yazici", email = "eyazici@phys.ethz.ch" }
 ]
 license = "MIT"
-license-files = ["LICENSE", "native/LICENSE.nanobind"]
+license-files = ["LICENSE", "native/LICENSE.nanobind", "native/vendor/yaml/License"]
 requires-python = ">=3.12"
 dependencies = [
     "matplotlib>=3.11.2",
@@ -56,7 +56,7 @@ wheel.py-api = "cp312"
 sdist.inclusion-mode = "explicit"
 sdist.include = [
     "/pyproject.toml", "/LICENSE", "/docs/pypi.md",
-    "/native/LICENSE.nanobind", "/native/CMakeLists.txt", "/native/*.cpp", "/native/*.h",
+    "/native/LICENSE.nanobind", "/native/CMakeLists.txt", "/native/*.cpp", "/native/*.h", "/native/bundle.py", "/native/vendor/yaml/*",
     "/optomech/**/*.py", "/optomech/**/*.yaml", "/optomech/**/*.md", "/optomech/view/static/",
 ]
 sdist.exclude = ["optomech/engine/frozen/", "__pycache__/", ".DS_Store"]
@@ -64,7 +64,7 @@ sdist.exclude = ["optomech/engine/frozen/", "__pycache__/", ".DS_Store"]
 [tool.uv]
 cache-keys = [
     {file = "pyproject.toml"}, {file = "native/CMakeLists.txt"},
-    {file = "native/*.cpp"}, {file = "native/*.h"},
+    {file = "native/*.cpp"}, {file = "native/*.h"}, {file = "native/vendor/yaml/*"},
 ]
 
 [dependency-groups]

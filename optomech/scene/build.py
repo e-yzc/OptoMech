@@ -18,7 +18,7 @@ from .model import C_MM_MHZ, Element, Scene, Source
 from .polarization import _source_polarization
 from .spectra import Spectrum
 from .targets import _build_optimize
-from .values import SceneError, _axis, _check_keys, _is_number, _number, _positive, _vec, frame_from_axis
+from .values import SceneError, _axis, _check_keys, _is_number, _norm, _number, _positive, _vec, frame_from_axis
 from .yaml_input import load_yaml
 
 _SOURCE_KEYS = {"name", "type", "position", "axis", "yaw_deg", "pitch_deg", "wavelength_nm", "rays", "power", "body",
@@ -185,13 +185,14 @@ def _given_rays(launch, who: str, xy: list[tuple[float, float]] | None = None) -
                 raise SceneError(f"{where}: 'target_xy' must be two finite local coordinates in mm")
             xy.append((float(point[0]), float(point[1])))
             d = (0.0, 0.0, 1.0)  # replaced at launch using the current scene
-        norm = math.sqrt(sum(c * c for c in d))
-        if not norm > 0:
-            raise SceneError(f"{where}: 'direction' must not be zero")
+        try:
+            direction = _norm(d)
+        except SceneError:
+            raise SceneError(f"{where}: 'direction' must not be zero") from None
         w = r.get("power", 1.0)
         if not _is_number(w) or not w > 0:
             raise SceneError(f"{where}: 'power' is the ray's weight, a positive number; got {w!r}")
-        rows.append((*off, *(c / norm for c in d), float(w)))
+        rows.append((*off, *direction, float(w)))
     total = sum(r[6] for r in rows)
     return tuple((*r[:6], r[6] / total) for r in rows)
 

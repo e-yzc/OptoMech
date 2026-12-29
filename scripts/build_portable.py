@@ -55,7 +55,7 @@ def viewer_build_id(root: Path) -> str:
     files = [root / "uv.lock", root / "scripts/portable.py", root / "scripts/build_portable.py", root / "scripts/macos.m"]
     files.extend(sorted((root / "optomech").rglob("*.py")))
     files.extend(sorted((root / "optomech/parts/catalog").glob("*/*.yaml")))
-    files.extend(sorted(p for p in (root / "native").iterdir() if p.suffix in {".cpp", ".h", ".toml", ".txt"}))
+    files.extend(sorted(p for p in (root / "native").rglob("*") if p.suffix in {".cpp", ".c", ".h", ".toml", ".txt"}))
     for path in files:
         digest.update(path.relative_to(root).as_posix().encode() + b"\0")
         digest.update(hashlib.sha256(path.read_bytes()).digest())
@@ -83,6 +83,7 @@ def build(*, with_cad=True):
         "--add-data", f"{ROOT / 'optomech/parts/materials.yaml'}:optomech/parts",
         "--add-data", f"{stamp}:.",
         "--hidden-import", "_optomech_native",
+        "--add-data", f"{ROOT / 'native/vendor/yaml/License'}:libyaml",
         "--add-data", f"{ROOT / 'LICENSE'}:.",
         "--add-data", f"{ROOT / 'native/LICENSE.nanobind'}:.",
         "--icon", str(ROOT / "scripts/optic.png"), *flags,

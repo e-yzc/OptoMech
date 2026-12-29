@@ -119,6 +119,11 @@ jobs:
           CIBW_BUILD: "cp312-manylinux_* cp312-macosx_* cp312-win_amd64"
           CIBW_ARCHS: native
           CIBW_TEST_COMMAND: 'python "{project}/tests/wheel_smoke.py"'
+      - name: Build and run the standalone geometric command
+        shell: bash
+        run: |
+          uv run scripts/build_geometric.py
+          build/geometric-install/bin/optomech-native trace examples/clipped_beam.yaml | grep '"rays_blocked":323'
       - uses: actions/upload-artifact@v7
         if: github.ref_type == 'tag' || matrix.os == 'ubuntu-latest'
         with:

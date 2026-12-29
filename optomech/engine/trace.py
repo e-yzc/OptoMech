@@ -30,8 +30,6 @@ from . import kernels as K
 if TYPE_CHECKING:
     from .trace_power import PlaneProbe
 
-_GOLDEN_ANGLE = math.pi * (3 - math.sqrt(5))
-
 
 class CoincidentMonitor(SceneError):
     """A monitor and another surface meet a ray at the same distance."""
@@ -154,13 +152,6 @@ def _launch(scene: Scene, launches: dict, role: int = 0, eps: tuple[float, float
         offset += n
         if role and src.name not in launches:
             continue
-        i = np.arange(n, dtype=np.float64)
-        # Sunflower pattern on the unit disk. Ray 0 sits at the centre: the chief ray.
-        rr = np.sqrt(i / max(n - 1, 1))
-        angle = i * _GOLDEN_ANGLE
-        u, v = rr * np.cos(angle), rr * np.sin(angle)
-        if src.preview_pupil is not None:
-            u, v = src.preview_pupil.T
         frame = np.array(src.frame, dtype=np.float64)  # rows: the source's axes in world coordinates
         origin = np.array(src.position, dtype=np.float64)
         start = np.zeros(n)
@@ -191,16 +182,23 @@ def _launch(scene: Scene, launches: dict, role: int = 0, eps: tuple[float, float
                                          f"ray(s), starting at launch row {bad[0] + 1}")
                 direc.append(aim.directions)
             weight = rows[:, 6] / rows[:, 6].sum()
-        elif src.type == "collimated":
-            local = np.stack([u * src.diameter / 2, v * src.diameter / 2, np.zeros_like(u)], -1)
-            pos.append(origin + local @ frame)
-            direc.append(np.tile(frame[2], (n, 1)))
         else:
-            tan = math.tan(math.radians(src.half_angle_deg))
-            local = np.stack([u * tan, v * tan, np.ones_like(u)], -1)
-            local = local / np.linalg.norm(local, axis=-1, keepdims=True)
-            pos.append(np.tile(origin, (n, 1)))
-            direc.append(local @ frame)
+            if src.preview_pupil is not None:
+                u, v = src.preview_pupil.T
+            else:
+                # The chief ray sits at the centre of the sampled unit disk.
+                u, v = np.empty(n), np.empty(n)
+                native.sunflower(u, v)
+            if src.type == "collimated":
+                local = np.stack([u * src.diameter / 2, v * src.diameter / 2, np.zeros_like(u)], -1)
+                pos.append(origin + local @ frame)
+                direc.append(np.tile(frame[2], (n, 1)))
+            else:
+                tan = math.tan(math.radians(src.half_angle_deg))
+                local = np.stack([u * tan, v * tan, np.ones_like(u)], -1)
+                local = local / np.linalg.norm(local, axis=-1, keepdims=True)
+                pos.append(np.tile(origin, (n, 1)))
+                direc.append(local @ frame)
         wl.append(np.full(n, float(src.wavelength_nm)))
         power.append(src.power * weight)
         ray_id.append(np.arange(chief[src.name], chief[src.name] + n, dtype=np.int64))
@@ -1069,7 +1067,39 @@ def _trace_batch(scenes: list[Scene], max_bounces: int, max_rays: int, escape_le
                  np.zeros((0, K.NORD_MAX, 3)), np.zeros((0, K.NORD_MAX)), np.zeros((0, K.NORD_MAX)),
                  np.zeros((0, K.NORD_MAX), dtype=np.int64), np.zeros((0, K.NORD_MAX, 6)))
     alive: np.ndarray | None = None  # the rays that go on (a mask), where some trace stopped or ghosts were dropped
-    for bounce in range(max_bounces + 1):
+    # Single scalar traces can run all bounces in the standalone transport core.
+    # The batch driver still owns coupled rays, monitor ties, special clipping
+    # rules and the optional event histories. Choose once before any bounce.
+    # The batch driver writes large histories directly into column buffers.
+    # Above about 128k estimated segments, staging each bounce costs more than it saves.
+    large_history = record_segments is True and power.size * SI.shape[1] > 131072
+    geometric = (G == E == 1 and not (large_history or axis or ghosting or polarized or monitors or phased or holes or
+                                     record_paths or record_power or power_planes or follows)
+                 and solid is None and max_bounces >= 0 and not SI[0, :, K.I_SP].any()
+                 and not (SI[0, :, K.I_KIND] > K.KIND["filter"]).any())
+    history = None
+    if geometric:
+        recording = {False: 0, "chief": 1, "report": 2, True: 3}[record_segments]
+        packet = native.transport(pos, direc, power, n_med, opl, wl, wi, chief_keys,
+                                  SF[0], SI[0], SA[0], SP[0], BF[0], NTAB[0], SS[0], XF[0], XI[0], XO[0],
+                                  max_bounces, max_rays, cmin[0], escape_length, recording, threads, CULL)
+        for key, values in zip(("hits", "wrong", "stopped", "behind", "clipped"), packet["counts"], strict=True):
+            count[key][0] = values
+        for key, values in zip(("hit", "stopped", "behind", "clipped"), packet["weights"], strict=True):
+            weight[key][0] = values
+        body_rays[0, :B], body_power[0, :B] = packet["bodies"]
+        for j, rid in zip(*packet["chief_stops"], strict=True):
+            chief_of[0].setdefault(int(j), []).append(chief_key[int(rid)])
+        escaped[0] = packet["escapes"][0].size
+        if escaped[0]:
+            escape_chunks.append((np.zeros_like(packet["escapes"][0]), *packet["escapes"]))
+        if packet["hits"][0].size:
+            seen_chunks.append((np.zeros_like(packet["hits"][0]), *packet["hits"]))
+        history = packet.get("segments")
+        tirs[0], at_limit[0] = packet["tirs"], packet["at_limit"]
+        if packet["ray_limit"]:
+            notes[0].append(f"stopped: ray count exceeded max_rays={max_rays} after beam splitting")
+    for bounce in range(0 if geometric else max_bounces + 1):
         if ghosting:  # the ghost budget: each entry's ghost rays this bounce, the first ones up to what is left
             gh = gorder > 0
             if alive is not None:
@@ -1379,6 +1409,8 @@ def _trace_batch(scenes: list[Scene], max_bounces: int, max_rays: int, escape_le
         return slice(a, b) if order is None else order[a:b]
 
     seg_by: list[list[np.ndarray] | None] = [None] * E
+    if history is not None:
+        seg_by[0] = list(history)
     ghost_seg_by: list[list[np.ndarray] | None] = [None] * E
     link_names = ("id", "parent", "path", "wrong_medium")
     if segs or ghost_segs:

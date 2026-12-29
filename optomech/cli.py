@@ -387,6 +387,14 @@ def main(argv: list[str] | None = None) -> int:
         options.set_defaults(func=handler)
         return options
 
+    sub.add_parser("geometric", help="native geometric detector report without CAD or wave calculations",
+                               add_help=False)
+    arguments = sys.argv[1:] if argv is None else argv
+    if arguments and arguments[0] == "geometric":
+        from .geometric import main as geometric_main
+
+        return geometric_main(arguments[1:])
+
     seq = command("sequential", _cmd_sequential, help="analyze an ordered prescription or export a native bench")
     seq.add_argument("scene")
     seq.add_argument("--optimize", metavar="SOLVED.yaml", help="minimize RMS spot and save the solved prescription")

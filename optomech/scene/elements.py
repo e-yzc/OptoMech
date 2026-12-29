@@ -450,19 +450,17 @@ def _build_element(spec: dict) -> Element:
         coat, band = _ar_coating(spec, who)
         # Light passes within the clear aperture; the glass out to the diameter is held behind an opaque bezel.
         opening, bezel = (el.clear_aperture / 2, radius) if el.clear_aperture else (radius, 0.0)
-        total = sum(ts)
-        z = -total / 2
+        from .._native import native
+
+        total, face_z = native.lens_vertices(ts)
         media = ["air", *mats, "air"]
-        face_z = []
-        for i, c in enumerate(cs):
+        for i, (c, z) in enumerate(zip(cs, face_z, strict=True)):
             outer = i in (0, len(cs) - 1)  # a coating is on the faces that meet air; a cemented face has none
-            face_z.append(z)
             el.surfaces.append(Surface(
                 f"{name}.s{i + 1}", name, "refract", _offset(pos, axis, z), frame, opening, c, ks[i], media[i],
                 media[i + 1], asphere=coeffs[i], stop_radius=bezel, coating_reflectance=coat if outer else None,
                 coating_band_nm=band if outer else None, aperture=ap, cylinder=cylinder and cys[i] is None,
                 curvature_y=cys[i]))
-            z += ts[i] if i < len(ts) else 0.0
         el.face_z = tuple(face_z)
         # The edge spans from the front face's rim to the back face's. Where the rim is not at one height (a
         # cylindrical or a rectangular lens) it spans the most of both: a ray meeting the edge just outside a face

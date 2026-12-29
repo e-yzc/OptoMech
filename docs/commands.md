@@ -94,6 +94,7 @@ returns the full result.
 | Command | MCP tool | Purpose |
 |---|---|---|
 | `trace` | `trace_scene` | Trace a scene and return the full report |
+| `geometric` | | Trace geometric rays and report detector spots and obstructions |
 | `converge` | `check_convergence` | Check a detector reading at increasing ray counts |
 | `beam` | `beam_profile` | The traced field at one detector: beam size, waist, M², fibre coupling |
 | `irradiance` | `detector_irradiance` | Geometric power per mm² on a detector or monitor |
@@ -121,6 +122,29 @@ returns the full result.
 An MCP tool takes the scene as exactly one of `scene_yaml` (the YAML text) or `scene_path` (a file on the machine
 that runs the server). It returns the same JSON as its command, except where a section below says otherwise. A
 mistake the caller can fix comes back as a tool error with the same message the command would print.
+
+## geometric
+
+Which part of a mirror assembly intercepts the beam?
+
+```sh
+uv run optomech geometric examples/clipped_beam.yaml
+```
+
+Of 600 rays, the lens mount stops 135 and the mirror post stops 188. The `blocked` list gives the part
+number and intercepted power for each. Look at `surfaces` for rays clipped by a clear aperture and
+`detectors` for the centroid, RMS radius and best focus. Add `--hits` to inspect the local position,
+direction, power and optical path of each detector crossing. In Python, call
+`optomech.geometric_trace("examples/clipped_beam.yaml", hits=True)`.
+
+Use explicit rays with directions or a collimated source. The command handles spherical and plane
+lens faces, cemented stacks, mirrors, beamsplitters and round or rectangular detectors. It traces
+the specified placement, including supported post assemblies. It does not run an `optimize` block.
+The [standalone executable](native-backend.md#standalone-geometric-command) reads the same scenes.
+
+Collision checks are skipped (`collisions: null`). Use `trace` for mechanical diagnostics, other
+mount styles, Gaussian sources, polarization, ghost rays or field calculations. Unsupported scene
+features and YAML aliases give an error with exit status 2.
 
 ## trace
 

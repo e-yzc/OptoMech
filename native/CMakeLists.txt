@@ -1,29 +1,61 @@
 cmake_minimum_required(VERSION 3.18)
-project(optomech_native LANGUAGES CXX)
+project(optomech_native LANGUAGES C CXX)
+option(OPTOMECH_STANDALONE "Build the standalone geometric CLI instead of the Python module" OFF)
+
+# Keep the parser private. In particular, don't expose libyaml symbols to PyYAML.
+set(yaml vendor/yaml)
+add_library(om_yaml STATIC ${yaml}/api.c ${yaml}/reader.c ${yaml}/scanner.c ${yaml}/parser.c)
+set_target_properties(om_yaml PROPERTIES POSITION_INDEPENDENT_CODE ON C_VISIBILITY_PRESET hidden)
+target_include_directories(om_yaml PUBLIC ${yaml})
+target_compile_definitions(om_yaml PUBLIC YAML_DECLARE_STATIC PRIVATE
+    YAML_VERSION_MAJOR=0 YAML_VERSION_MINOR=2 YAML_VERSION_PATCH=7 YAML_VERSION_STRING="0.2.7")
+
+add_library(om_core STATIC transport.cpp value.cpp records.cpp dispersion.cpp scene.cpp mechanics.cpp
+    mechanics_scene.cpp geometric.cpp spot.cpp)
+set_target_properties(om_core PROPERTIES POSITION_INDEPENDENT_CODE ON CXX_VISIBILITY_PRESET hidden)
+target_link_libraries(om_core PRIVATE om_yaml)
+target_compile_features(om_core PUBLIC cxx_std_17)
+if(MSVC)
+    target_compile_options(om_core PUBLIC /fp:strict /utf-8)
+else()
+    target_compile_options(om_core PUBLIC -ffp-contract=off)
+endif()
+if(NOT APPLE AND NOT MSVC AND NOT EMSCRIPTEN)
+    find_package(OpenMP REQUIRED)
+    target_link_libraries(om_core PUBLIC OpenMP::OpenMP_CXX)
+endif()
+
+set(parts "${CMAKE_CURRENT_SOURCE_DIR}/../optomech/parts")
+if(OPTOMECH_STANDALONE)
+    find_package(Python 3.12 REQUIRED COMPONENTS Interpreter)
+    # Revalidate deletions as well as edits. Preserve timestamps for unchanged inputs.
+    add_custom_target(embedded_catalog
+        COMMAND "${Python_EXECUTABLE}" "${CMAKE_CURRENT_SOURCE_DIR}/bundle.py" records.tmp
+        COMMAND "${CMAKE_COMMAND}" -E copy_if_different records.tmp records.inc
+        BYPRODUCTS records.inc records.tmp VERBATIM)
+    add_executable(optomech-native main.cpp)
+    add_dependencies(optomech-native embedded_catalog)
+    target_include_directories(optomech-native PRIVATE "${CMAKE_CURRENT_BINARY_DIR}")
+    target_link_libraries(optomech-native PRIVATE om_core)
+    install(TARGETS optomech-native RUNTIME DESTINATION bin)
+    install(FILES ../LICENSE DESTINATION share/optomech)
+    install(FILES vendor/yaml/License DESTINATION share/optomech RENAME LICENSE.libyaml)
+    return()
+endif()
+
 find_package(Python 3.12 REQUIRED COMPONENTS Interpreter Development.Module ${SKBUILD_SABI_COMPONENT})
 find_package(nanobind CONFIG REQUIRED)
 nanobind_add_module(_optomech_native STABLE_ABI NOMINSIZE
     module.cpp catalog.cpp field.cpp turn.cpp interact.cpp nearest.cpp clip.cpp phases.cpp power.cpp focus.cpp
     trace_power.cpp spatial.cpp bookkeeping.cpp segments.cpp regroup.cpp mesh_map.cpp owned.h
-    physics.h interaction.h intersection.h)
-target_compile_features(_optomech_native PRIVATE cxx_std_17)
-if(MSVC)
-    target_compile_options(_optomech_native PRIVATE /fp:strict)
-else()
-    target_compile_options(_optomech_native PRIVATE -ffp-contract=off)
-endif()
-if(NOT APPLE AND NOT MSVC AND NOT EMSCRIPTEN)
-    find_package(OpenMP REQUIRED)
-    target_link_libraries(_optomech_native PRIVATE OpenMP::OpenMP_CXX)
-endif()
+    transport_bind.cpp scene_bind.cpp mechanics_bind.cpp geometric_bind.cpp)
+target_link_libraries(_optomech_native PRIVATE om_core)
 install(TARGETS _optomech_native LIBRARY DESTINATION . RUNTIME DESTINATION .)
 
 # Editable installs read the checkout. The browser builder packages its own data.
 if(SKBUILD_STATE STREQUAL "wheel" AND NOT EMSCRIPTEN)
-    set(catalog "${CMAKE_CURRENT_SOURCE_DIR}/../optomech/parts/catalog.py")
     set(snapshot "${CMAKE_CURRENT_BINARY_DIR}/snapshot.json")
     add_custom_target(catalog_snapshot ALL
-        COMMAND "${Python_EXECUTABLE}" "${catalog}" "${snapshot}"
-        VERBATIM)
+        COMMAND "${Python_EXECUTABLE}" "${parts}/catalog.py" "${snapshot}" VERBATIM)
     install(FILES "${snapshot}" DESTINATION optomech/parts/catalog)
 endif()

@@ -8,6 +8,7 @@ from __future__ import annotations
 import math
 from typing import cast
 
+from .._native import native
 from ..parts import catalog
 from .primitives import HOUSED, POLARIZATION_BODIES, optic_envelope, optic_thickness
 from .shapes import _TOL, Shape, _corners, frame, upright
@@ -190,8 +191,8 @@ def _check_fit(el, mount_pn: str, m: dict, who: str) -> None:
 
 
 def _height_range(z0: float, base_t: float, holder: dict, post: dict, axis_height: float) -> tuple[float, float]:
-    top = z0 + base_t + holder["height"] + post["length"] + axis_height
-    return (top - min(holder["bore_depth"], post["length"]), top - MIN_ENGAGEMENT_MM)
+    lo, hi = native.height_range(z0, base_t, holder["height"], holder["bore_depth"], post["length"], axis_height)
+    return lo, hi
 
 
 def _alternatives(z_axis: float, z0: float, base_t: float, axis_height: float, vendor: str | None = None) -> list[str]:
@@ -215,13 +216,12 @@ def _mount_offsets(el, mount: dict) -> tuple[float, float]:
     """Distances along the element axis from the element position to the centre of the mount
     body and to the post axis. A mount with `seat_depth` holds the optic in a bore at its front;
     a camera gives both offsets from its sensor."""
-    if "tap_offset" in mount:
-        return mount.get("body_offset", 0.0), mount["tap_offset"]
-    if "seat_depth" not in mount:
-        return 0.0, 0.0
-    optic_t = optic_thickness(el)
-    recess = max(0.0, mount["seat_depth"] - optic_t) if optic_t else 0.0  # optic face behind the mount face
-    return recess - mount["thickness"] / 2, recess - mount.get("post_offset", mount["thickness"] / 2)
+    thickness = mount.get("thickness", 0.)
+    optic = optic_thickness(el) if "seat_depth" in mount else None
+    body, post = native.mount_offsets(thickness, mount.get("seat_depth", math.nan),
+                                      mount.get("post_offset", thickness / 2), mount.get("tap_offset", math.nan),
+                                      mount.get("body_offset", 0.), optic or 0.)
+    return body, post
 
 
 def clamp_extent(el, mount_pn: str, m: dict, who: str) -> tuple[float, float]:
@@ -288,17 +288,9 @@ def _laser_boxes(scene, table: dict | None, out: dict) -> None:
     for src in scene.sources:
         if src.body is None:
             continue
-        length, width, height = src.body
-        axis = src.frame[2]
-        n = math.sqrt(sum(a * a for a in axis))
-        flat = math.hypot(axis[0], axis[1])
-        hx, hy = (axis[0] / flat, axis[1] / flat) if flat > 1e-9 else (1.0, 0.0)
-        yaw = math.atan2(hy, hx)
-        pitch = math.asin(max(-1.0, min(1.0, axis[2] / n)))
-        x, y, z = src.position
-        centre = tuple(p - a / n * length / 2 for p, a in zip(src.position, axis))
-        cx, cy = centre[0], centre[1]
-        box = Shape(src.name, "laser", None, centre, (length, width, height), yaw, anchor=(x, y, z), pitch=pitch)
+        length, _, height = src.body
+        z = src.position[2]
+        box = Shape(src.name, "laser", None, *native.laser_body(src.position, src.frame[2], src.body))
         out["shapes"].append(box)
         if table is None:
             continue
@@ -307,13 +299,12 @@ def _laser_boxes(scene, table: dict | None, out: dict) -> None:
         if not all(tx <= px <= tx + sx and ty <= py <= ty + sy for px, py in _corners(upright(box))):
             out["diagnostics"].append(f"'{src.name}': its {length:g} mm long laser box reaches past the edge of the table. "
                                       "Move the source onto the table or shorten 'body'.")
-        bottom = centre[2] - upright(box).size[2] / 2
+        bottom = box.center[2] - upright(box).size[2] / 2
         if bottom < z0 - _TOL:
             out["diagnostics"].append(f"'{src.name}': its laser box is {height:g} mm tall, so at a beam height of {z - z0:g} mm it "
                                       f"reaches {z0 - bottom:g} mm below the table top. Raise the beam or reduce the box height.")
-        elif bottom > z0 + _TOL:
-            out["shapes"].append(Shape(src.name, "stand", None, (cx, cy, (z0 + bottom) / 2), (length / 2, width / 2, bottom - z0),
-                                       yaw, anchor=(cx, cy, z0)))
+        elif support := native.laser_stand(box, bottom, z0):
+            out["shapes"].append(Shape(src.name, "stand", None, *support))
 
 
 def _kinematic_plates(whole: Shape, front_t: float, pitch: float, pivot, clearance: float = 0.) -> list[Shape]:

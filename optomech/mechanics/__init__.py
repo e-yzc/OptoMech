@@ -25,12 +25,11 @@ import math
 from dataclasses import replace
 from typing import Any
 
+from .._native import native
 from ..geometry import Frame
 from ..parts import catalog
 from .placement import _angle_deg as _angle_deg
 from .placement import _base_shape as _base_shape
-from .placement import _footprint_radius as _footprint_radius
-from .placement import _holes_near as _holes_near
 from .placement import _overrun as _overrun
 from .placement import _placement as _placement
 from .placement import _post_axis as _post_axis
@@ -63,10 +62,7 @@ from .shapes import Shape as Shape
 from .shapes import _collide as _collide
 from .shapes import _corners as _corners
 from .shapes import _holes as _holes
-from .shapes import _interval_overlap as _interval_overlap
-from .shapes import _local_xy as _local_xy
 from .shapes import _segment_hits as _segment_hits
-from .shapes import _xy_penetration as _xy_penetration
 from .shapes import box_from_frame as box_from_frame
 from .shapes import convex_blocker as convex_blocker
 from .shapes import describe as describe
@@ -217,14 +213,10 @@ def build(scene, *, frozen_bases: dict | None = None, assembly_hardware: bool = 
         base = rec["base"]["mechanical"] if "base" in rec else None
         base_t = base["thickness"] if base else 0.0
         z_axis = el.position[2]
-        flat = math.hypot(el.axis[0], el.axis[1])
-        hx_, hy_ = (el.axis[0] / flat, el.axis[1] / flat) if flat > 1e-9 else (1.0, 0.0)
-        yaw = math.atan2(hy_, hx_)
+        body_off, post_off = _mount_offsets(el, mount)
+        yaw, (x, y), (bx, by) = native.mount_pose(el.position, el.axis, body_off, post_off)
         # A cube's faces, and so its platform, sit at 45 deg to the normal of the splitting plane.
         mount_yaw = yaw + math.pi / 4 if platform and el.type == "beamsplitter" else yaw
-        body_off, post_off = _mount_offsets(el, mount)
-        x, y = el.position[0] + hx_ * post_off, el.position[1] + hy_ * post_off  # post axis
-        bx, by = el.position[0] + hx_ * body_off, el.position[1] + hy_ * body_off  # mount body centre
         if el.type == "prism" and platform:  # the prism stands on the table, which sits under the middle of its outline
             (x, y), lowest = prism_footprint(el)
             bx, by = x, y
@@ -290,12 +282,10 @@ def build(scene, *, frozen_bases: dict | None = None, assembly_hardware: bool = 
         if bolt is not None:
             claimed.setdefault(tuple(bolt), []).append(el.name)
 
-        shapes.append(Shape(el.name, "post_holder", el.mount["post_holder"], (x, y, z0 + base_t + holder["height"] / 2),
-                            (holder["diameter"], holder["diameter"], holder["height"]), yaw + math.pi / 2, round=True,
-                            anchor=(x, y, z0 + base_t)))  # thumbscrew out to the side of the beam
-        shapes.append(Shape(el.name, "post", el.mount["post"], (x, y, mount_bottom - post["length"] / 2),
-                            (post["diameter"], post["diameter"], post["length"]), 0.0, round=True,
-                            anchor=(x, y, mount_bottom - post["length"])))
+        sleeve, stem = native.support_bodies((x, y), z0 + base_t, yaw, mount_bottom, holder["diameter"],
+                                             holder["height"], post["diameter"], post["length"])
+        shapes.append(Shape(el.name, "post_holder", el.mount["post_holder"], *sleeve))
+        shapes.append(Shape(el.name, "post", el.mount["post"], *stem))
         if "adapter" in rec:  # a threaded sleeve inside the tap; it adds no height
             a = rec["adapter"]["mechanical"]
             shapes.append(Shape(el.name, "adapter", el.mount["adapter"], (x, y, mount_bottom + a["length"] / 2),
@@ -313,39 +303,35 @@ def build(scene, *, frozen_bases: dict | None = None, assembly_hardware: bool = 
                 f"along the beam, {across:g} mm across and {up:g} mm tall), so it stands on a placeholder holder, a "
                 f"{mount['height']:g} mm block under it that is not a catalog part. Choose a holder for it; the parts "
                 "list names it under not_in_catalog.")
-        elif platform or role == "camera":
-            # The part frame origin is the element position: the cube centre, or the sensor centre.
-            body_h = mount["height"]
-            # A camera looks out through its aperture, which ends at the sensor.
-            opening = {"bore_radius": mount.get("clear_aperture", 0.0) / 2, "bore_end": 0.05 - body_off} if role == "camera" else {}
-            shapes.append(Shape(el.name, role, mount_pn, (bx, by, mount_bottom + body_h / 2),
-                                (mount["thickness"], mount["width"], body_h), mount_yaw,
-                                anchor=(el.position[0], el.position[1], z_axis), **opening))
         else:
-            body_h = mount["axis_height"] + mount["width"] / 2
-            whole = Shape(el.name, "mount", mount_pn, (bx, by, mount_bottom + body_h / 2),
-                          (mount["thickness"], mount["width"], body_h), yaw, anchor=(bx, by, z_axis),
-                          bore_radius=mount.get("clear_aperture", mount["optic_diameter"]) / 2)
-            pitch = math.asin(max(-1.0, min(1.0, el.axis[2] / math.sqrt(sum(a * a for a in el.axis)))))
-            if "xy_travel" in mount:
-                from .xy import bodies as xy_bodies
-
-                shapes += xy_bodies(whole, mount)
-            elif rail := mount.get("axial_travel"):
-                # The slide supports the full ring footprint even at either end stop.
-                h = rail["rail_height_mm"]
-                shapes.append(Shape(el.name, "axial_rail", mount_pn, (bx, by, mount_bottom + h/2),
-                                    (whole.size[0] + 2*rail["axial_mm"], whole.size[1], h), yaw))
-                shapes.append(Shape(el.name, "axial_carriage", mount_pn, (bx, by, mount_bottom + (body_h+h)/2),
-                                    (*whole.size[:2], body_h-h), yaw, anchor=whole.anchor, bore_radius=whole.bore_radius))
-            elif adjust and "front_plate_thickness" in mount and (assembly_hardware or abs(pitch) > 1e-12):
-                clearance = mount.get("gimbal_clearance_mm", 0.) if assembly_hardware else 0.
-                shapes += _kinematic_plates(whole, mount["front_plate_thickness"], pitch, el.position, clearance)
-            else:
+            geometry = native.mount_body((mount["thickness"], mount["width"], mount.get("height", 0.)),
+                                         mount["axis_height"], mount.get("clear_aperture", mount.get("optic_diameter", 0.)),
+                                         role == "camera", platform, el.position, (bx, by), mount_yaw, body_off)
+            whole = Shape(el.name, role, mount_pn, *geometry)
+            if platform or role == "camera":
                 shapes.append(whole)
-            out["rings"][el.name] = {"inner_radius": mount["optic_diameter"] / 2, "outer_radius": mount["width"] / 2,
-                                     "thickness": mount["thickness"], "axis_height": mount["axis_height"],
-                                     "style": "plate" if "seat_depth" in mount else "ring", "offset": body_off}
+            else:
+                body_h = whole.size[2]
+                pitch = math.asin(max(-1.0, min(1.0, el.axis[2] / math.sqrt(sum(a * a for a in el.axis)))))
+                if "xy_travel" in mount:
+                    from .xy import bodies as xy_bodies
+
+                    shapes += xy_bodies(whole, mount)
+                elif rail := mount.get("axial_travel"):
+                    # The slide supports the full ring footprint even at either end stop.
+                    h = rail["rail_height_mm"]
+                    shapes.append(Shape(el.name, "axial_rail", mount_pn, (bx, by, mount_bottom + h/2),
+                                        (whole.size[0] + 2*rail["axial_mm"], whole.size[1], h), yaw))
+                    shapes.append(Shape(el.name, "axial_carriage", mount_pn, (bx, by, mount_bottom + (body_h+h)/2),
+                                        (*whole.size[:2], body_h-h), yaw, anchor=whole.anchor, bore_radius=whole.bore_radius))
+                elif adjust and "front_plate_thickness" in mount and (assembly_hardware or abs(pitch) > 1e-12):
+                    clearance = mount.get("gimbal_clearance_mm", 0.) if assembly_hardware else 0.
+                    shapes += _kinematic_plates(whole, mount["front_plate_thickness"], pitch, el.position, clearance)
+                else:
+                    shapes.append(whole)
+                out["rings"][el.name] = {"inner_radius": mount["optic_diameter"] / 2, "outer_radius": mount["width"] / 2,
+                                         "thickness": mount["thickness"], "axis_height": mount["axis_height"],
+                                         "style": "plate" if "seat_depth" in mount else "ring", "offset": body_off}
         out["assemblies"][el.name] = {
             **el.mount, "beam_height_mm": z_axis, "reachable": reachable,
             "post_inserted_mm": round(inserted, 3) if reachable else None,
