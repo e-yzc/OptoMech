@@ -10,7 +10,7 @@ import numpy as np
 
 from .._native import native
 from .launch import Launch, _found
-from .matrices import _C, _F, sqrt_det
+from .matrices import _C, _F
 
 
 def _flood_signs(start, nbr, c, order):
@@ -80,17 +80,11 @@ def _reflection_phase(c: np.ndarray, M: np.ndarray, regular: np.ndarray, reflect
     m = c.shape[0]
     if m == 0 or not reflections.any():  # no reflection: no phase, and the image is not turned
         return c
-    gx, gy = frame[:, 0], frame[:, 1]
-    norm = np.hypot(gx, gy)
-    norm = np.where(norm > 0, norm, 1.0)
-    gx, gy = gx / norm, gy / norm
-    p = np.where(reflections % 2 == 1, -1.0, 1.0)
-    # G = [[gx, -p gy], [gy, p gx]]: its transpose times M.
-    GT = np.stack([np.stack([gx, gy], -1), np.stack([-p * gy, p * gx], -1)], -2).astype(_C)
-    ratio = sqrt_det(GT @ M) / sqrt_det(M)
-    good = regular & np.isfinite(ratio) & (c != 0)
-    q = np.where(good, np.round(np.angle(np.where(good, ratio, 1)) / (math.pi / 2)), 0).astype(np.int64)
-    turn = ((2 * reflections - splits - q) if fixed else -q) % 4  # each beamlet's phase, as a power of i
+    turn = np.empty(m, dtype=np.int8)
+    native.phase_rows(np.ascontiguousarray(M, dtype=_C), np.ascontiguousarray(reflections, dtype=np.int64),
+                      np.ascontiguousarray(frame, dtype=_F), np.ascontiguousarray(splits, dtype=np.int64),
+                      False, fixed, 0.0, turn)
+    good = regular & (turn != native.INVALID_TURN) & (c != 0)
     if not good.any():
         return c
     ref = int(np.argmax(np.where(good, np.abs(c), -1.0)))
@@ -104,7 +98,7 @@ def _reflection_phase(c: np.ndarray, M: np.ndarray, regular: np.ndarray, reflect
 
 # _focus_signs changes a beamlet's branch only where the phase of its det M lies this far (rad) inside the window its
 # foci give: never at the window's edge, where a focus lies on the detector plane.
-FOCUS_MARGIN = math.pi / 4
+FOCUS_MARGIN = native.FOCUS_MARGIN
 
 
 @np.errstate(divide="ignore", invalid="ignore", over="ignore")
@@ -126,23 +120,11 @@ def _focus_signs(L: Launch, width: float, M: np.ndarray, regular: np.ndarray, re
     n = M.shape[0]
     if n == 0 or not foci.any():
         return np.ones(n)
-    gx, gy = frame[:, 0], frame[:, 1]
-    norm = np.hypot(gx, gy)
-    norm = np.where(norm > 0, norm, 1.0)
-    gx, gy = gx / norm, gy / norm
-    p = np.where(reflections % 2 == 1, -1.0, 1.0)
-    GT = np.stack([np.stack([gx, gy], -1), np.stack([-p * gy, p * gx], -1)], -2).astype(_C)
-    turned = np.where((reflections > 0)[:, None, None], GT @ M, M)
-    reference = sqrt_det(turned)  # the branch the amplitude was given (_transfer, _reflection_phase)
-    det = turned[:, 0, 0] * turned[:, 1, 1] - turned[:, 0, 1] * turned[:, 1, 0]
-    centre = foci * math.pi
+    angle = 0.0
     if L.kind != "position":
-        centre = centre + 2 * math.atan(L.z_waist * 2 / (2 * math.pi / L.wavelength_mm * width * width))
-    phase = np.angle(det)
-    phase = phase + 2 * math.pi * np.round((centre - phase) / (2 * math.pi))
-    # Only where the phase lies clear of the window's edges (FOCUS_MARGIN): a detector at a focus of both axes (a
-    # fibre face) puts det M at phase pi, the edge between m = 0 and m = 2, and its rays' foci lie on either side of
-    # the plane by rounding; there the branch sqrt_det takes is right (each eigenvalue near pi / 2).
-    clear = np.abs(phase - centre) < math.pi - FOCUS_MARGIN
-    flip = regular & clear & np.isfinite(det) & (det != 0) & (np.cos(phase / 2 - np.angle(reference)) < 0)
-    return np.where(flip, -1.0, 1.0)
+        angle = 2 * math.atan(L.z_waist * 2 / (2 * math.pi / L.wavelength_mm * width * width))
+    sign = np.empty(n, dtype=np.int8)
+    native.phase_rows(np.ascontiguousarray(M, dtype=_C), np.ascontiguousarray(reflections, dtype=np.int64),
+                      np.ascontiguousarray(frame, dtype=_F), np.ascontiguousarray(foci, dtype=np.int64),
+                      True, False, angle, sign)
+    return np.where(regular, sign, 1.0)

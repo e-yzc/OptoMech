@@ -90,16 +90,23 @@ bool evaluate(const Field& columns, std::size_t m, std::size_t workers, bool gra
 // hardware obstructions. A monitor would need the pass-through rule as well.
 double first_optic(const Source& source, const om::transport::Packed& p) {
     using namespace physics;
-    const auto [x, y, z] = source.position;
+    auto [x, y, z] = source.position;
     const auto [dx, dy, dz] = frame_from_axis(source.axis)[2];
     const I n = I(p.names.size());
     std::vector<double> clip(n);
-    auto [distance, index] = nearest_ray(x, y, z, dx, dy, dz, n, 0, 1e-9, true,
-        {p.sf.data(), {n, NF}}, {p.si.data(), {n, NI}}, {p.sa.data(), {n, p.n_asph}},
-        {p.sp.data(), {n, p.n_poly, 2}}, {}, {clip.data(), {n}}, {});
-    if (index >= 0 && p.si[index * NI + I_KIND] == KIND_MONITOR)
-        throw std::invalid_argument("unsupported wave launch through a monitor");
-    return distance;
+    double total = 0;
+    for (I i = 0; i <= n; ++i) {
+        auto [distance, index] = nearest_ray(x, y, z, dx, dy, dz, n, 0, 1e-9, true,
+            {p.sf.data(), {n, NF}}, {p.si.data(), {n, NI}}, {p.sa.data(), {n, p.n_asph}},
+            {p.sp.data(), {n, p.n_poly, 2}}, {}, {clip.data(), {n}}, {});
+        if (index < 0) return i ? total : distance;
+        total += distance;
+        if (p.si[index * NI + I_KIND] != KIND_MONITOR) return total;
+        x += dx * distance;
+        y += dy * distance;
+        z += dz * distance;
+    }
+    throw std::invalid_argument("monitor traversal did not terminate");
 }
 
 std::array<double, 5> gaussian_beam(double wavelength_nm, double diameter_mm, double waist_mm) {

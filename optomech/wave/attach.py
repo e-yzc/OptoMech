@@ -8,22 +8,23 @@ import math
 
 import numpy as np
 
-from .beamlets import _tilt_error, launch_support
+from .._native import native
+from .beamlets import launch_support
 from .launch import (
     COPY_SEED,
     OVERLAP,
     PATH_MODULUS,
     PATH_MULTIPLIER,
     RAY_STRIDE,
-    TILT_TARGET,
     Launch,
+    _beamlet_spec,
     _found,
     beamlet_start,
     beamlet_widths,
     field_keys,
     footprint,
 )
-from .matrices import _C, _F, _inverse_each, _transfer
+from .matrices import _C, _F, _inverse_each
 from .phases import _branch_signs, _focus_signs, _reflection_phase
 from .power import kept_shares, launch_shares
 
@@ -191,15 +192,7 @@ def _spread_error(unit: np.ndarray, Q0: np.ndarray, k: float, reach: float) -> n
     in phase space at launch (its Wigner ellipse, from Q0 = R + iI: positions to (2 k I)^-1/2, directions about
     R x to (I / 2 k)^1/2); a direction error that grows as the square of the distance adds a third of that, in
     radians of phase, at the edge. The largest over the neighbours."""
-    if unit.shape[1] == 0:
-        return np.zeros(unit.shape[0], dtype=_F)
-    e = unit * reach**2
-    dx, dt = e[..., :2], e[..., 2:]
-    R, I = Q0.real, Q0.imag
-    v = dt - np.einsum("mij,mkj->mki", R, dx)
-    Iinv = np.linalg.inv(I)
-    d2 = 2 * k * (np.einsum("mki,mij,mkj->mk", dx, I, dx) + np.einsum("mki,mij,mkj->mk", v, Iinv, v))
-    return np.sqrt(np.maximum(d2, 0)).max(-1) / 3
+    return native.beamlet_spread(unit, Q0, k, reach)
 
 
 @np.errstate(divide="ignore", invalid="ignore", over="ignore")
@@ -290,8 +283,6 @@ def attach(hits: dict, launches: dict, sources: list, firsts: dict, launch_power
     piece = branch.astype(np.int64)
     hits["beam_piece"] = piece
     cuts: list[tuple] = []  # the sources whose beam was cut on its way here: (L, width, rows, launch index, passed)
-    Jc = J.astype(_C)
-    A, B, C, D = Jc[:, :2, :2], Jc[:, :2, 2:], Jc[:, 2:, :2], Jc[:, 2:, 2:]
     for index, src in enumerate(sources):
         L = launches.get(src.name)
         if L is None:
@@ -322,12 +313,10 @@ def attach(hits: dict, launches: dict, sources: list, firsts: dict, launch_power
         weights = w if float(w.sum()) > 0 else np.ones_like(w)
         path = float((weights * (hits["opl"][rows] - launch_opl[ids])).sum() / weights.sum())
         local = ids - first
-        Ar, Br, Cr, Dr = A[rows], B[rows], C[rows], D[rows]
-        k = 2 * math.pi / L.wavelength_mm
+        maps = J[rows]
         p = hits["dir"][rows][:, :2]
         weights = weights / weights.sum()
-        best = None
-        guess, widths = beamlet_widths(L, max(path, 0.0))
+        _, widths = beamlet_widths(L, max(path, 0.0))
         found, j, seam = _arrivals(L, local, key[rows], first, state[rows], J[rows],
                                    min(widths, key=lambda x: footprint(L, x)), hits["opl"][rows] - launch_opl[ids],
                                    None if turns is None else np.stack([turns["reflections"][rows],
@@ -351,27 +340,15 @@ def attach(hits: dict, launches: dict, sources: list, firsts: dict, launch_power
         # error is the smallest. A narrower beamlet resolves the optics better (aberrations, and the edge of an
         # aperture that cuts the beam), so it is taken whenever the plane it is summed in allows.
         kinked = _kinked(L, local, J[rows], found)
-        for width in sorted(widths, key=lambda x: footprint(L, x)):
-            amp, Q0 = beamlet_start(L, max(path, 0.0), local, width)
-            Q, factor, regular = _transfer(Q0, Ar, Br, Cr, Dr, with_ok=True)
-            spread = _spread_error(unit, Q0, k, footprint(L, width))
-            if kinked.any():
-                spread = np.where(kinked, 0.0, spread)
-                regular = regular & ~kinked
-                tilt = float((weights * np.where(kinked, 0.0, _tilt_error(Q, p, k))).sum())
-            else:
-                tilt = float((weights * _tilt_error(Q, p, k)).sum())
-            score = max(float((weights * spread).sum()), tilt)
-            if best is None or score < best[0]:
-                best = (score, width, amp, Q, factor, regular, spread, Q0)
-            if tilt <= TILT_TARGET:
-                best = (score, width, amp, Q, factor, regular, spread, Q0)
-                break
-        assert best is not None  # widths is never empty
-        _, width, amp, Q, factor, regular, spread, Q0 = best
+        choices = sorted(widths, key=lambda x: footprint(L, x))
+        width, amp, Q, factor, regular, spread, Q0 = native.beamlet_select(
+            _beamlet_spec(L), L.z_waist, L.sample[local], L.area[local], weights, p, maps, unit, kinked, choices)
+        Q = Q.reshape(-1, 2, 2)
+        Q0 = Q0.reshape(-1, 2, 2)
         beam_Q[rows] = Q
         c = amp * factor * np.sqrt(w / launch_power[ids])
         if turns is not None:
+            Ar, Br = maps[:, :2, :2].astype(_C), maps[:, :2, 2:].astype(_C)
             c = _reflection_phase(c, Ar + Br @ Q0, regular, turns["reflections"][rows],
                                   turns["splitter_reflections"][rows], turns["frame"][rows], fixed=not polar,
                                   extra=turns["splitter_phase"][rows] if "splitter_phase" in turns else None)

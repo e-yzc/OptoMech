@@ -6,11 +6,14 @@
 #include <cstdint>
 #include <string>
 #include <vector>
+#include <map>
 
 namespace om::transport {
 using physics::I;
 using Vec = std::array<double, 3>;
 inline constexpr int max_ghost_order = 8;
+inline constexpr I multiplier = 1000003, modulus = 2147483647, copy_seed = 1234567891;
+using Branches = std::map<std::pair<I,I>, bool>;
 
 struct Ray {
     std::string source;
@@ -31,6 +34,7 @@ struct Packed {
     std::vector<I> si;
     I n_asph = 1, n_poly = 1, body_stride = physics::NB, n_spectrum = 1;
     std::vector<std::string> names, body_names, body_roles, body_parts;
+    std::vector<std::int8_t> monitor_direction; // -1 backward, +1 forward, 0 both
 };
 
 struct Hit {
@@ -43,6 +47,7 @@ struct Hit {
     physics::RayField field{}; // Incident field in world coordinates.
     std::int8_t copy = 0;
     I order = 0, via = 0;
+    I optical_path = 0; // without copy seed and passive monitor crossings
 };
 
 enum class Recording { None, Chief, Report, All };
@@ -56,6 +61,16 @@ struct Params {
     bool cull = true;
     I ghost_order = 0, ghost_budget = 1000000;
     bool polarized = false;
+    bool wave_history = false;
+    const Branches* decisions = nullptr;
+};
+
+// All four offset traces match the light by launch id and incoming optical path.
+struct WaveStep {
+    Vec pos, dir;
+    double distance;
+    I id, path, next, child;
+    bool reflected, recorded, continues;
 };
 
 struct Segments {
@@ -69,6 +84,8 @@ struct Segments {
 };
 
 struct Result {
+    std::vector<WaveStep> wave_steps;
+    Branches decisions;
     std::vector<Hit> hits;
     I escaped = 0, blocked = 0, total_internal_reflections = 0, stopped_at_bounce_limit = 0;
     bool ray_limit = false;
@@ -100,6 +117,7 @@ struct Tables {
     physics::View<const double, 2> xf{};
     physics::View<const I, 2> xi{};
     physics::View<const I, 1> xo{};
+    const std::int8_t* monitor_direction = nullptr;
 };
 
 struct State {
@@ -109,6 +127,7 @@ struct State {
     bool chief = false;
     std::int8_t order = 0;
     std::int32_t via = 0;
+    std::int32_t path_bias = 0; // copy seed and passive monitor contributions
 };
 
 struct Polarization {

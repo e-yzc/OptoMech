@@ -17,9 +17,6 @@ namespace {
 using namespace physics;
 using std::size_t;
 constexpr double epsilon = 1e-9;
-// Same rolling path identity as wave/launch.py. Split children retain the launch ID.
-constexpr I multiplier = 1000003, modulus = 2147483647;
-constexpr I copy_seed = 1234567891;
 
 void require(bool ok, const char *message) {
     if (!ok)
@@ -27,7 +24,7 @@ void require(bool ok, const char *message) {
 }
 
 void validate(const Tables &t) {
-    const auto &[sf, si, sa, sp, bf, nt, ss, xf, xi, xo] = t;
+    const auto &[sf, si, sa, sp, bf, nt, ss, xf, xi, xo, direction] = t;
     const I n = sf.shape[0], b = bf.shape[0];
     require(n <= std::numeric_limits<std::int32_t>::max() && sf.shape[1] == NF &&
             si.shape[0] == n && si.shape[1] == NI && sa.shape[0] == n &&
@@ -36,7 +33,7 @@ void validate(const Tables &t) {
             "Inconsistent transport tables");
     for (I k = 0; k < n; ++k) {
         const I kind = si(k, I_KIND);
-        require(kind >= KIND_REFRACT && kind <= KIND_PBS && kind != KIND_MONITOR &&
+        require(kind >= KIND_REFRACT && kind <= KIND_PBS &&
                 kind != KIND_PHASE && kind != KIND_PHASE_R && si(k, I_SP) >= 0 &&
                 si(k, I_SP) <= 1 && si(k, I_SHAPE) != 3, "Unsupported transport surface");
         require(si(k, I_NASPH) >= 0 && si(k, I_NASPH) <= sa.shape[1] &&
@@ -82,19 +79,20 @@ struct Step {
 template <bool polarized>
 void advance(const Tables &t, const Params &params, const State *rays, const Polarization *pol,
              I order_limit, size_t rows,
-             Step *steps, unsigned char *clipping, double *scratch) {
+             Step *steps, unsigned char *clipping, double *scratch, I nhits) {
     const I n = t.sf.shape[0], b = t.bf.shape[0];
     const size_t workers = rows < 64 ? 1 : std::min(params.workers, rows);
     parallel_for(workers, workers, [&](size_t start, size_t end) {
-        const auto &[sf, si, sa, sp, bf, nt, ss, xf, xi, xo] = t;
+        const auto &[sf, si, sa, sp, bf, nt, ss, xf, xi, xo, direction] = t;
         for (size_t w = start; w < end; ++w) {
-            View<double, 1> clip{scratch + w * n, {n}}, hits{nullptr, {0}};
+            View<double, 1> clip{scratch + w * (n + nhits), {n}}, hits{scratch + w * (n + nhits) + n, {nhits}};
             I hint = -1;
             for (size_t i = w * rows / workers; i < (w + 1) * rows / workers; ++i) {
                 const auto &r = rays[i];
                 const auto [x, y, z] = r.pos;
                 const auto [dx, dy, dz] = r.dir;
                 auto &[distance, k, hit] = steps[i];
+                for (I j = 0; j < nhits; ++j) hits(j) = Infinity;
                 if (params.cull && xi.shape[0]) {
                     std::tie(distance, k) = nearest_indexed(x, y, z, dx, dy, dz, n, b, epsilon,
                         sf, si, sa, sp, bf, xf, xi, xo, xi.shape[0], clip, hits, hint, true);
@@ -102,6 +100,10 @@ void advance(const Tables &t, const Params &params, const State *rays, const Pol
                 } else {
                     std::tie(distance, k) = nearest_ray(x, y, z, dx, dy, dz, n, b, epsilon,
                         params.cull, sf, si, sa, sp, bf, clip, hits);
+                }
+                if (nhits && monitor_tie(k, distance, epsilon, si, hits) >= 0) {
+                    k = -3;
+                    continue;
                 }
                 for (I c = 0; c < n; ++c)
                     clipping[i * n + c] = clip(c) < distance;
@@ -223,6 +225,9 @@ Result propagate(std::vector<State> live, const Tables &t, const Params &params,
         segments[2].reserve(live.size());
     std::vector<Step> steps;
     std::vector<unsigned char> clipping;
+    I nhits = 0;
+    for (I k = 0; k < n; ++k)
+        if (t.si(k, I_KIND) == KIND_MONITOR) nhits = n + b;
     std::vector<double> scratch;
     const size_t chunk = std::max<size_t>(1, (8u << 20) / (sizeof(Step) + n));
     I order_limit = params.ghost_order, remaining = params.ghost_budget;
@@ -271,13 +276,14 @@ Result propagate(std::vector<State> live, const Tables &t, const Params &params,
             const size_t rows = std::min(chunk, live.size() - offset);
             steps.resize(rows);
             clipping.resize(rows * n);
-            scratch.resize(std::min(rows, params.workers) * std::max<I>(n, 1));
+            scratch.resize(std::min(rows, params.workers) * std::max<I>(n + nhits, 1));
             auto run = params.polarized ? advance<true> : advance<false>;
             run(t, params, live.data() + offset, params.polarized ? pol.data() + offset : nullptr,
-                order_limit, rows, steps.data(), clipping.data(), scratch.data());
+                order_limit, rows, steps.data(), clipping.data(), scratch.data(), nhits);
             for (size_t i = 0; i < rows; ++i) {
                 const auto &r = live[offset + i];
                 const auto &[distance, k, h] = steps[i];
+                if (k == -3) throw std::invalid_argument("monitor coincides with another surface or body");
                 std::int32_t first = -1;
                 for (I c = 0; !r.order && c < n; ++c) {
                     if (clipping[i * n + c]) {
@@ -287,7 +293,10 @@ Result propagate(std::vector<State> live, const Tables &t, const Params &params,
                             first = std::int32_t(c);
                     }
                 }
-                if (h.status == DETECTED) {
+                // The monitor gate changes recorded light only. Counting, carrying the
+                // field and following rays through either side are independent of it.
+                const int gate = h.status == MONITORED && t.monitor_direction ? t.monitor_direction[k] : 0;
+                if (h.status == DETECTED || (h.status == MONITORED && (!gate || gate*h.record.dz > 0))) {
                     auto &hits = r.order ? out.ghost_hits : out.hits;
                     if (hits.empty() && !r.order)
                         hits.reserve(live.size());
@@ -295,7 +304,8 @@ Result propagate(std::vector<State> live, const Tables &t, const Params &params,
                     hits.push_back({{}, {}, size_t(r.id), m.x, m.y, r.power, h.opl,
                                     {m.dx, m.dy, m.dz}, r.wavelength_nm, h.path, k, h.field,
                                     params.polarized ? pol[offset+i].copy : std::int8_t(0),
-                                    r.order, r.via});
+                                    r.order, r.via, nhits ? (r.path-r.path_bias+modulus)%modulus :
+                                        (h.path-r.path_bias*multiplier%modulus+modulus)%modulus});
                 }
                 if (r.order) {
                     // Ghosts contribute only to their own detector hits and drawing.
@@ -350,14 +360,36 @@ Result propagate(std::vector<State> live, const Tables &t, const Params &params,
                     }
                 }
                 const bool split = h.status == SPLIT || h.status == GHOST;
-                if (split || h.status == CONTINUES) {
+                bool child = split && h.secondary.power > params.min_child_power * r.power;
+                if (params.wave_history && !r.order) {
+                    if (h.status == SPLIT) {
+                        const auto key = std::make_pair(r.id, h.secondary.path);
+                        if (params.decisions) {
+                            auto decision = params.decisions->find(key);
+                            if (decision != params.decisions->end()) child = decision->second;
+                        } else out.decisions.emplace(key, child);
+                    }
+                    if (out.wave_steps.size() >= 4000000)
+                        throw std::runtime_error("Field trace exceeds the differential history limit");
+                    out.wave_steps.push_back({r.pos, r.dir, distance, r.id, r.path, h.path,
+                        h.status == SPLIT && child ? h.secondary.path : -1,
+                        h.tir || (h.status == CONTINUES && t.si(k, I_KIND) == KIND_MIRROR),
+                        h.status == DETECTED || h.status == MONITORED,
+                        split || h.status == CONTINUES || h.status == MONITORED});
+                }
+                if (split || h.status == CONTINUES || h.status == MONITORED) {
                     const Vec pos{h.x, h.y, h.z};
                     const auto &c = h.secondary;
-                    if (split && c.power > params.min_child_power * r.power) {
+                    // A passive crossing cancels the entire path increment. A
+                    // split child advances the copy/monitor bias by two digits.
+                    const I bias = h.status == MONITORED ? (r.path_bias+h.path-r.path+modulus)%modulus :
+                                   r.path_bias*multiplier%modulus;
+                    if (child) {
                         const auto via = h.status == GHOST ? ghost_route(r.order, r.via, k, via_radix) : r.via;
                         children[k].push_back({pos, {c.dx, c.dy, c.dz}, c.power, r.medium, h.opl,
                                                r.wavelength_nm, r.id, r.wi, c.path, k, r.chief,
-                                               std::int8_t(r.order + (h.status == GHOST)), std::int32_t(via)});
+                                               std::int8_t(r.order + (h.status == GHOST)), std::int32_t(via),
+                                               std::int32_t(bias*multiplier%modulus)});
                         if (params.polarized)
                             child_pol[k].push_back({h.child_field, pol[offset+i].copy, pol[offset+i].visited});
                         ++made;
@@ -366,7 +398,8 @@ Result propagate(std::vector<State> live, const Tables &t, const Params &params,
                     if (params.polarized)
                         pol[kept] = {h.field, pol[offset+i].copy, pol[offset+i].visited};
                     live[kept++] = {pos, {h.dx, h.dy, h.dz}, h.power, h.index, h.opl,
-                                    r.wavelength_nm, r.id, r.wi, h.path, k, r.chief, r.order, r.via};
+                                    r.wavelength_nm, r.id, r.wi, h.path, k, r.chief, r.order, r.via,
+                                    std::int32_t(bias)};
                 }
             }
         }
@@ -425,12 +458,14 @@ Result trace(const std::vector<Ray> &rays, const Packed &p, const Params &params
     require(n > 0 && rows(n, NF, p.sf.size()) && rows(n, NI, p.si.size()) &&
             rows(n, p.n_asph, p.sa.size()) && rows(n, p.n_poly, p.sp.size() / 2) && !(p.sp.size() % 2) &&
             p.body_stride >= NB && !(p.bf.size() % p.body_stride) &&
-            !(p.ntab.size() % (n * NTAB_COLS)) && rows(8, p.n_spectrum, p.ss.size()),
+            !(p.ntab.size() % (n * NTAB_COLS)) && rows(8, p.n_spectrum, p.ss.size()) &&
+            (p.monitor_direction.empty() || p.monitor_direction.size() == size_t(n)),
             "Invalid packed geometry dimensions");
     const I b = I(p.bf.size() / p.body_stride), nw = I(p.ntab.size() / (n * NTAB_COLS));
     Tables t{{p.sf.data(), {n, NF}}, {p.si.data(), {n, NI}}, {p.sa.data(), {n, p.n_asph}},
              {p.sp.data(), {n, p.n_poly, 2}}, {p.bf.data(), {b, p.body_stride}},
              {p.ntab.data(), {n, nw, NTAB_COLS}}, {p.ss.data(), {8, p.n_spectrum}}};
+    if (!p.monitor_direction.empty()) t.monitor_direction = p.monitor_direction.data();
     std::vector<State> live;
     live.reserve(rays.size());
     std::vector<Polarization> pol;
@@ -443,7 +478,8 @@ Result trace(const std::vector<Ray> &rays, const Packed &p, const Params &params
                 "Invalid polarization launch id or copy");
         sources[id] = &r.source;
         live.push_back({r.pos, r.dir, r.power, r.medium, r.opl, r.wavelength_nm, id, r.wi,
-                        r.copy * copy_seed, -1, chief.emplace(r.source, id).first->second == id});
+                        r.copy * copy_seed, -1, chief.emplace(r.source, id).first->second == id,
+                        0, 0, std::int32_t(r.copy * copy_seed)});
         if (params.polarized) pol.push_back({r.field, r.copy});
     }
     Result result = propagate(std::move(live), t, params, std::move(pol));

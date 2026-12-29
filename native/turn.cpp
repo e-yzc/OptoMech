@@ -1,3 +1,4 @@
+#include "phase_core.h"
 // Carried launch axes and reflection counts. Preserve the operation order in engine/kernels.py.
 #include "buffers.h"
 #include "parallel.h"
@@ -35,28 +36,7 @@ void check_rows(size_t n, const Arrays &... rows) {
         throw nb::value_error("Expected aligned ray buffers");
 }
 
-inline void carry_one(const double *v, const double *in, const double *dest, bool reflected, double *out) {
-    double x = v[0], y = v[1], z = v[2];
-    if (reflected) {
-        const double mx = dest[0] - in[0], my = dest[1] - in[1], mz = dest[2] - in[2];
-        const double mm = mx * mx + my * my + mz * mz;
-        if (mm > 0.) {
-            const double s = 2. * (x * mx + y * my + z * mz) / mm;
-            x -= s * mx;
-            y -= s * my;
-            z -= s * mz;
-        }
-    } else {
-        const double s = x * dest[0] + y * dest[1] + z * dest[2];
-        x -= s * dest[0];
-        y -= s * dest[1];
-        z -= s * dest[2];
-    }
-    const double norm = std::sqrt(x * x + y * y + z * z);
-    out[0] = norm > 0. ? x / norm : v[0];
-    out[1] = norm > 0. ? y / norm : v[1];
-    out[2] = norm > 0. ? z / norm : v[2];
-}
+using optomech::phase::carry_one;
 
 #if defined(__aarch64__) && defined(__ARM_NEON)
 // Two independent rays per vector. Keep the reference dot-product order,

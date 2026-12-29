@@ -11,7 +11,8 @@ target_compile_definitions(om_yaml PUBLIC YAML_DECLARE_STATIC PRIVATE
     YAML_VERSION_MAJOR=0 YAML_VERSION_MINOR=2 YAML_VERSION_PATCH=7 YAML_VERSION_STRING="0.2.7")
 
 add_library(om_core STATIC transport.cpp value.cpp records.cpp dispersion.cpp scene.cpp mechanics.cpp
-    mechanics_scene.cpp geometric.cpp spot.cpp polarization.cpp field_core.cpp wave_scene.cpp)
+    mechanics_scene.cpp geometric.cpp spot.cpp polarization.cpp field_core.cpp wave_scene.cpp
+    attach.cpp beam_power.cpp differentials.cpp)
 set_target_properties(om_core PROPERTIES POSITION_INDEPENDENT_CODE ON CXX_VISIBILITY_PRESET hidden)
 target_link_libraries(om_core PRIVATE om_yaml)
 target_compile_features(om_core PUBLIC cxx_std_17)
@@ -48,7 +49,7 @@ find_package(nanobind CONFIG REQUIRED)
 nanobind_add_module(_optomech_native STABLE_ABI NOMINSIZE
     module.cpp catalog.cpp field.cpp turn.cpp interact.cpp nearest.cpp clip.cpp phases.cpp power.cpp focus.cpp
     trace_power.cpp spatial.cpp bookkeeping.cpp segments.cpp regroup.cpp mesh_map.cpp owned.h
-    transport_bind.cpp scene_bind.cpp mechanics_bind.cpp geometric_bind.cpp)
+    transport_bind.cpp scene_bind.cpp mechanics_bind.cpp geometric_bind.cpp attach_bind.cpp)
 target_link_libraries(_optomech_native PRIVATE om_core)
 install(TARGETS _optomech_native LIBRARY DESTINATION . RUNTIME DESTINATION .)
 

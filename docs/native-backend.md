@@ -3,8 +3,9 @@
 The CLI, Python API, MCP server and desktop viewer use the same C++17 extension.
 The offline HTML viewer compiles those sources to WebAssembly and runs them in one browser worker.
 The extension and the standalone geometric command share C++ ray transport, polarization,
-Fresnel reflections, Gaussian launch sampling and field overlap calculations. Python coordinates
-the full report, including beamlet attachment, field diagnostics and CAD checks.
+Fresnel reflections, Gaussian launch sampling, beamlet transfer, phase tracking and overlap
+integrals. Python coordinates the full report, including beam measurements, field diagnostics
+and CAD checks.
 
 ## Installation
 
@@ -43,6 +44,7 @@ uv run scripts/build_geometric.py
 build/geometric-install/bin/optomech-native trace examples/clipped_beam.yaml
 build/geometric-install/bin/optomech-native trace examples/achromat.yaml --ghosts 2
 build/geometric-install/bin/optomech-native trace examples/michelson.yaml
+build/geometric-install/bin/optomech-native trace examples/fiber_to_fiber.yaml
 ```
 
 The executable reads a YAML scene at each launch and uses the parts and materials compiled into
@@ -93,7 +95,10 @@ Calling `wave.field` directly still returns the full arrays requested.
 | Beamlet neighbour matching | [focus.cpp](../native/focus.cpp) |
 | Clipped ray counts, power and first missed aperture | [clip.cpp](../native/clip.cpp) |
 | Branch signs and line focus counts | [phases.cpp](../native/phases.cpp) |
-| Gaussian pair overlaps and power reduction | [power.cpp](../native/power.cpp) |
+| Beamlet width and complex curvature | [attach.cpp](../native/attach.cpp) |
+| Differential rays and phase tracking | [differentials.cpp](../native/differentials.cpp) and [beam_phase.h](../native/beam_phase.h) |
+| Gaussian pair overlaps, clipping and port power | [beam_power.cpp](../native/beam_power.cpp) |
+| Fibre mode projection | [beam_mode.h](../native/beam_mode.h) |
 
 ## Checking changes
 

@@ -94,7 +94,7 @@ returns the full result.
 | Command | MCP tool | Purpose |
 |---|---|---|
 | `trace` | `trace_scene` | Trace a scene and return the full report |
-| `geometric` | | Trace geometric rays and report detector spots and obstructions |
+| `geometric` | | Trace rays and beamlets, report detector spots, port power and obstructions |
 | `converge` | `check_convergence` | Check a detector reading at increasing ray counts |
 | `beam` | `beam_profile` | The traced field at one detector: beam size, waist, M², fibre coupling |
 | `irradiance` | `detector_irradiance` | Geometric power per mm² on a detector or monitor |
@@ -137,17 +137,20 @@ number and intercepted power for each. Look at `surfaces` for rays clipped by a 
 direction, power and optical path of each detector crossing. In Python, call
 `optomech.geometric_trace("examples/clipped_beam.yaml", hits=True)`.
 
-Use explicit rays with directions, a collimated source or a Gaussian beam. The command handles spherical
-and plane lens faces, cemented stacks, mirrors, beamsplitters, polarizers, waveplates, Faraday rotators
-and round or rectangular detectors. It traces
-the specified placement, including supported post assemblies. It does not run an `optimize` block.
+Use explicit rays with directions, a point source, a collimated source or a Gaussian beam.
+The command handles spherical, aspheric and cylindrical lenses, cemented stacks, ideal lenses,
+mirrors, beamsplitters, polarizers, waveplates, Faraday rotators, simple filters, monitors
+and round or rectangular detectors. A monitor can record crossings in either direction or both.
+The command traces the specified placement, including supported post assemblies.
+It leaves any `optimize` block unevaluated.
 The [standalone executable](native-backend.md#standalone-geometric-command) reads the same scenes.
 
 ```sh
 uv run optomech geometric examples/achromat.yaml --ghosts 2 --hits
 uv run optomech geometric examples/polarization.yaml
 uv run optomech geometric examples/michelson.yaml
-uv run optomech geometric examples/michelson_fringes.yaml --no-field
+uv run optomech geometric examples/michelson_fringes.yaml
+uv run optomech geometric examples/fiber_to_fiber.yaml
 ```
 
 `--ghosts N` overrides `fresnel.ghost_order` for this run. The default is zero reflections.
@@ -157,14 +160,26 @@ With `--hits`, `ghost_hits` includes the first two reflecting surface indices in
 `[real, imaginary]` pairs. The two `pol_copy` values of unpolarized light add in power.
 
 At the bright port of the aligned Michelson, `power` counts 0.437382 of the launch power in rays.
-The two returns interfere constructively, so `wave.port_power` is 0.874764. The
-`free_space_gaussian` model applies to one centred Gaussian at normal incidence on one detector.
-It integrates the direct beam over the detector or combines up to two intact beams folded by
-plane mirrors and splitters. Folded paths require the detector to contain the beam. The model
-assumes clear propagation between surfaces and excludes diffraction from edges.
+The two returns interfere constructively, so `wave.port_power` is 0.874764. Tilt one mirror
+as in `michelson_fringes.yaml` and the fringes largely cancel across the camera. The integrated
+power is about 0.432. Read `wave.visibility` for the contrast of the integrated signal as you
+scan the phase. A camera can resolve fringes even when this number is close to zero.
 
-Use `optomech trace` for the full beamlet calculation, including clipped or tilted returns, and
-for mechanical diagnostics. To inspect just the rays of a supported scene, pass `--no-field`
+For a centred Gaussian incident normally on a single detector in free space,
+`free_space_gaussian` integrates the beam over the active area. The `beamlets` model traces
+four neighbouring rays for each sample to propagate its field. It accounts for clipping,
+polarization and finite linewidth in the port power. Different sources add in power.
+Use `by_source` to inspect their contributions.
+
+In `fiber_to_fiber.yaml`, the detector intercepts 98% of the launch power. The field overlap
+with the receiving mode gives `wave.coupling` of about 0.408. This is the coherent share
+of the arriving field that couples into the fibre. Compare with `optomech trace` using
+`coupling: {model: field}` in the scene. The native command reports field coupling only.
+Check convergence with more rays when `missing_power` or `edge_share` is appreciable.
+
+Use `optomech trace` for beam diameters and M², paraxial coupling, mechanical diagnostics
+and scenes with gratings, phase plates or wavelength-dependent splitter coatings.
+To inspect just the rays of a supported scene, pass `--no-field`
 or use `geometric_trace(path, no_field=True, ghosts=2)`. The report marks the omitted wave
 calculation with `field_calculated: false`. Collision checks are skipped (`collisions: null`).
 Unsupported features and YAML aliases give an error with exit status 2.

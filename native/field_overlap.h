@@ -2,6 +2,7 @@
 
 #include "complex_math.h"
 #include "field_core.h"
+#include <algorithm>
 
 namespace optomech::field {
 struct Gaussian {
@@ -9,6 +10,9 @@ struct Gaussian {
     std::array<Complex, 4> Q; // symmetric curvature, row major
     Complex c;
     double opl;
+};
+struct Moments {
+    Complex x, y, xx, xy, yy;
 };
 
 // Expand the quadratic phase at the detector origin. The pair kernel
@@ -31,7 +35,8 @@ inline Complex gouy_root(Complex z) {
 // Closed-form integral of E_i conj(E_j) over the plane. Use the same
 // eigenvalue branches and complex division order for single modes and sums.
 inline Complex expanded_overlap(const Complex *Qi, const Complex *li, Complex ti, Complex ci,
-                                const Complex *Qj, const Complex *lj, Complex tj, Complex cj, double k) {
+                                const Complex *Qj, const Complex *lj, Complex tj, Complex cj, double k,
+                                Moments* moments = nullptr) {
     constexpr double pi = 3.14159265358979323846;
     const Complex ik(0, k);
     const Complex a = -ik * (Qi[0] - std::conj(Qj[0]));
@@ -41,6 +46,17 @@ inline Complex expanded_overlap(const Complex *Qi, const Complex *li, Complex ti
     const Complex v1 = ik * (li[1] - std::conj(lj[1]));
     const Complex e = ik * (ti - std::conj(tj));
     const Complex det = a * d - cc * cc;
+    if (moments) {
+        // Singular projections have no finite-width Gaussian to integrate.
+        const double size = std::max({std::abs(a),std::abs(cc),std::abs(d)});
+        if (!std::isfinite(std::abs(det)) || !(std::abs(det) > 1e-12*(size*size))) {
+            *moments = {};
+            return 0.;
+        }
+        // The product Gaussian has covariance S = M^-1 and mean S v.
+        const Complex x = om::divide(d*v0 - cc*v1, det), y = om::divide(a*v1 - cc*v0, det);
+        *moments = {x, y, x*x + om::divide(d,det), x*y - om::divide(cc,det), y*y + om::divide(a,det)};
+    }
     const Complex vSv = om::divide(d * v0 * v0 - 2.0 * cc * v0 * v1 + a * v1 * v1, det);
     const Complex half = (a + d) * 0.5;
     const Complex root = om::principal_root(half * half - det);
@@ -48,10 +64,10 @@ inline Complex expanded_overlap(const Complex *Qi, const Complex *li, Complex ti
     return om::divide(ci * std::conj(cj) * (2 * pi), den) * std::exp(0.5 * vSv + e);
 }
 
-inline Complex overlap(const Gaussian& a, const Gaussian& b, double k) {
+inline Complex overlap(const Gaussian& a, const Gaussian& b, double k, Moments* moments = nullptr) {
     Complex la[2], lb[2];
     const Complex ta = pair_terms(a.q.data(), a.p.data(), a.Q.data(), a.opl, la);
     const Complex tb = pair_terms(b.q.data(), b.p.data(), b.Q.data(), b.opl, lb);
-    return expanded_overlap(a.Q.data(), la, ta, a.c, b.Q.data(), lb, tb, b.c, k);
+    return expanded_overlap(a.Q.data(), la, ta, a.c, b.Q.data(), lb, tb, b.c, k, moments);
 }
 } // namespace optomech::field

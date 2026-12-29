@@ -108,20 +108,35 @@ void launch(Scene& scene, const Value& spec, I wi) {
         }
         for (auto i = first; i < scene.rays.size(); ++i)
             scene.rays[i].power = flux * (scene.rays[i].power / weights.total());
-    } else if (source.type == "collimated" || source.type == "gaussian") {
-        const bool gaussian = source.type == "gaussian";
+    } else if (source.type == "collimated" || source.type == "gaussian" || source.type == "point") {
+        const bool gaussian = source.type == "gaussian", point = source.type == "point";
         if (gaussian) {
             spec.keys({"name", "type", "position", "axis", "yaw_deg", "pitch_deg", "wavelength_nm",
-                       "waist_diameter", "waist_position", "rays", "power", "body", "polarization"});
+                       "waist_diameter", "waist_position", "linewidth_nm", "linewidth_mhz", "line_shape", "rays", "power", "body", "polarization"});
             source.waist_position = dimension(spec.num("waist_position", 0));
+        } else if (point) {
+            spec.keys({"name","type","position","axis","yaw_deg","pitch_deg","wavelength_nm",
+                       "half_angle_deg","rays","power","body","polarization"});
         } else {
             spec.keys({"name", "type", "position", "axis", "yaw_deg", "pitch_deg", "wavelength_nm",
-                       "diameter", "diffraction", "rays", "power", "body", "polarization"});
+                       "diameter", "diffraction", "linewidth_nm", "linewidth_mhz", "line_shape", "rays", "power", "body", "polarization"});
         }
-        const double diameter = positive(spec.get(gaussian ? "waist_diameter" : "diameter"));
+        const double diameter = positive(spec.get(gaussian ? "waist_diameter" : point ? "half_angle_deg" : "diameter"));
         source.waist_diameter = diameter;
         source.wave = gaussian || (spec.has("diffraction") && spec.get("diffraction").boolean());
         scene.wave |= source.wave;
+        if (spec.has("linewidth_nm") || spec.has("linewidth_mhz") || spec.has("line_shape")) {
+            require(source.wave && (spec.has("linewidth_nm") != spec.has("linewidth_mhz")),
+                    "specify one linewidth on a wave source");
+            const auto shape = spec.str("line_shape", "gaussian");
+            require(shape == "gaussian" || shape == "lorentzian", "unsupported line shape");
+            double nm = source.wavelength_nm;
+            double mhz = spec.has("linewidth_nm") ? 299792.458e6 * spec.get("linewidth_nm").number() / (nm*nm)
+                                                   : spec.get("linewidth_mhz").number();
+            require(mhz >= 0 && mhz <= .05 * 299792.458e6/nm, "invalid linewidth");
+            source.coherence_mm = mhz ? 299792.458/mhz : 0;
+            source.lorentzian = shape == "lorentzian";
+        }
         if (gaussian)
             require(source.wavelength_nm*1e-6/(pi*diameter/2) <= .25, "excessive Gaussian divergence");
         const double count = spec.num("rays", gaussian ? 1000 : 200);
@@ -133,6 +148,13 @@ void launch(Scene& scene, const Value& spec, I wi) {
         if (source.wave) {
             // The field sampler selects position or angle after the first optic is known.
             scene.rays.resize(source.first_ray + n, {source.name, {}, {}, 0., source.wavelength_nm, 0., wi});
+        } else if (point) {
+            require(diameter < 90, "half_angle_deg must be less than 90");
+            const double slope = std::tan(diameter * (pi/180));
+            for (std::size_t i=0; i<n; ++i) {
+                const auto [u,v] = sunflower(i,n);
+                emit(source.position, world_vector(frame,unit({u*slope,v*slope,1})),flux*(1/count));
+            }
         } else {
             for (std::size_t i = 0; i < n; ++i) {
                 const auto [u, v] = sunflower(i, n);
@@ -178,6 +200,10 @@ struct Surface {
     double refl_p = 0, trans_p = 0, sp_phase = 0;
     bool sp = false;
     Medium before, after;
+    Profile profile;
+    bool cylinder = false;
+    double focal = 0, filter_radius = 0;
+    std::int8_t monitor_direction = 0;
 
     Surface(const Element& e, I type, double opening, double bezel)
         : name(e.name), kind(type), origin(e.position), frame(frame_from_axis(e.axis)),
@@ -245,6 +271,8 @@ void transmission(Surface& s, const Value& params, bool catalog) {
         if (!params.has(key)) return fallback;
         auto& v = params.get(key);
         if (!v.is_map()) return fraction(v.number());
+        require(v.has("s") && v.has("p") && v.get(side).is_scalar(),
+                "unsupported spectral response: use optomech trace");
         v.keys({"s","p"});
         return fraction(v.get(side).number());
     };
@@ -260,6 +288,14 @@ void transmission(Surface& s, const Value& params, bool catalog) {
     // full scene validator currently checks this at both polarizations.
     require(s.kind != KIND_SPLIT || !s.sp_phase, "unsupported splitter sp_phase_deg");
     s.sp = s.sp_phase != 0 || s.reflectance != s.refl_p || s.transmittance != s.trans_p;
+}
+
+Profile profile(const Value& spec, const string& suffix) {
+    Profile p;
+    p.conic = dimension(spec.num("conic"+suffix, 0));
+    if (spec.has("asphere"+suffix))
+        for (const auto& v : spec.get("asphere"+suffix).list()) p.terms.push_back(dimension(v.number()));
+    return p;
 }
 
 void lens(const Value& spec, Element& e, bool flip, double opening, double stop,
@@ -280,17 +316,33 @@ void lens(const Value& spec, Element& e, bool flip, double opening, double stop,
         ts = {positive(spec.get("thickness"))};
         media.emplace_back(spec.get("material"));
     }
+    std::vector<Profile> profiles(cs.size());
+    if (spec.has("radii")) {
+        require(!spec.has("conic1") && !spec.has("conic2") && !spec.has("asphere1") && !spec.has("asphere2"),
+                "asphere requires a single lens");
+    } else {
+        profiles = {profile(spec, "1"), profile(spec, "2")};
+    }
     if (flip) {
+        std::reverse(profiles.begin(), profiles.end());
+        for (auto& p : profiles) for (double& a : p.terms) a = -a;
         std::reverse(cs.begin(), cs.end());
         for (auto& c : cs) c = -c;
         std::reverse(ts.begin(), ts.end());
         std::reverse(media.begin(), media.end());
     }
+    e.front = profiles.front();
+    e.back = profiles.back();
+    e.cylinder = spec.has("cylinder_deg");
     e.curvature_front = cs.front();
     e.curvature_back = cs.back();
     double radius = e.diameter / 2;
     for (std::size_t i = 0; i < ts.size(); ++i) {
-        require(ts[i] - sag(cs[i], radius) + sag(cs[i+1], radius) > 0, "nonpositive lens edge thickness");
+        for (int j=1; j<=64; ++j) {
+            double r = radius*j/64;
+            require(ts[i] - profiles[i].height(cs[i], r) + profiles[i+1].height(cs[i+1], r) > 0,
+                    "nonpositive lens thickness");
+        }
     }
     auto [total, vertices] = lens_vertices(ts);
     e.thickness = total;
@@ -299,6 +351,16 @@ void lens(const Value& spec, Element& e, bool flip, double opening, double stop,
         face.name += ".s" + std::to_string(i + 1);
         face.origin = offset(e.position, e.axis, vertices[i]);
         face.curvature = cs[i];
+        face.profile = profiles[i];
+        face.cylinder = e.cylinder;
+        if (e.cylinder) {
+            auto [c,s] = phase_components(dimension(spec.get("cylinder_deg").number()));
+            auto [x,y,z] = face.frame;
+            for (int j=0; j<3; ++j) {
+                face.frame[0][j] = c*x[j]+s*y[j];
+                face.frame[1][j] = c*y[j]-s*x[j];
+            }
+        }
         if (i) face.before = media[i-1];
         if (i < ts.size()) face.after = media[i];
         if (spec.has("ar_reflectance") && (i == 0 || i == ts.size())) {
@@ -317,8 +379,12 @@ void lens(const Value& spec, Element& e, bool flip, double opening, double stop,
     }
     Surface edge(e, KIND_EDGE, radius, 0);
     edge.name += ".edge";
-    edge.edge_start = -e.thickness/2 + sag(cs.front(), radius);
-    edge.edge_end = e.thickness/2 + sag(cs.back(), radius);
+    edge.edge_start = -e.thickness/2 + e.front.height(cs.front(), radius);
+    edge.edge_end = e.thickness/2 + e.back.height(cs.back(), radius);
+    if (e.cylinder) for (int j=0; j<32; ++j) {
+        edge.edge_start = std::min(edge.edge_start, -e.thickness/2 + e.front.height(cs.front(), radius*j/32));
+        edge.edge_end = std::max(edge.edge_end, e.thickness/2 + e.back.height(cs.back(), radius*j/32));
+    }
     edges.push_back(std::move(edge));
 }
 
@@ -366,10 +432,10 @@ void element(Scene& scene, Records& records, const Value& spec, std::vector<Surf
     require(!spec.has("flip") || e.type == "lens", "only a lens can be flipped");
     if (e.type == "lens") {
         params.keys({"diameter", "clear_aperture", "r1", "r2", "thickness", "material", "ar_reflectance",
-                     "ar_band_nm", "radii", "thicknesses", "materials"});
+                     "cylinder_deg", "asphere1", "asphere2", "conic1", "conic2", "ar_band_nm", "radii", "thicknesses", "materials"});
         require(!params.has("ar_band_nm") || params.has("ar_reflectance"), "missing ar_reflectance");
     } else if (e.type == "mirror") {
-        params.keys({"diameter", "clear_aperture", "reflectance", "radius", "thickness", "sp_phase_deg"});
+        params.keys({"diameter", "clear_aperture", "reflectance", "radius", "thickness", "sp_phase_deg", "conic", "asphere"});
     } else if (e.type == "beamsplitter") {
         params.keys({"diameter", "clear_aperture", "reflectance", "transmittance", "cube_side", "thickness",
                      "polarizing", "extinction_ratio", "reflected_extinction_ratio", "sp_phase_deg"});
@@ -381,8 +447,36 @@ void element(Scene& scene, Records& records, const Value& spec, std::vector<Surf
                      "design_wavelength_nm", "thickness"});
     } else if (e.type == "faraday_rotator") {
         params.keys({"diameter", "clear_aperture", "rotation_deg", "transmittance", "thickness"});
+    } else if (e.type == "monitor") {
+        params.keys({"diameter","size","direction"});
+        require(e.part.empty() && e.mount.is_null(), "a monitor cannot have a mount");
+    } else if (e.type == "block") {
+        params.keys({"diameter","size"});
+    } else if (e.type == "ideal_lens") {
+        params.keys({"diameter","focal_length","housing_diameter"});
+    } else if (e.type == "filter") {
+        params.keys({"diameter","size","clear_aperture","thickness","transmittance","transmission_profile"});
     } else if (e.type == "detector") {
-        params.keys({"diameter", "clear_aperture", "size", "pixel_um"});
+        params.keys({"diameter", "clear_aperture", "size", "pixel_um", "mode_field_diameter", "fiber"});
+        if (params.has("fiber")) {
+            require(!params.has("mode_field_diameter"), "specify either fiber or mode_field_diameter");
+            const auto& part = records.part(params.get("fiber").text());
+            require(part.get("kind").text() == "fiber", "expected a catalog fibre");
+            const auto& fit = part.get("mode_fit");
+            const auto& band = part.get("optical").get("wavelength_range_nm").list();
+            for (const auto& s : scene.sources) {
+                const double nm = s.wavelength_nm;
+                require(nm >= band.at(0).number() && nm <= band.at(1).number(), "source outside fibre band");
+                const double v = fit.get("v_nm").number()/nm;
+                double ratio = 0;
+                for (const auto& term : fit.get("terms").list())
+                    ratio += term.list().at(0).number()*std::pow(v, term.list().at(1).number());
+                e.mode_radii[nm] = fit.get("scale_mm").number()*ratio;
+            }
+        } else if (params.has("mode_field_diameter")) {
+            double radius = positive(params.get("mode_field_diameter"))/2;
+            for (const auto& s : scene.sources) e.mode_radii[s.wavelength_nm] = radius;
+        }
         if (params.has("pixel_um")) positive(params.get("pixel_um"));
     } else {
         throw std::invalid_argument("unsupported optical element: " + e.type);
@@ -420,18 +514,47 @@ void element(Scene& scene, Records& records, const Value& spec, std::vector<Surf
             height = e.cube_side / 2;
         }
         const bool pbs = params.has("polarizing") && params.get("polarizing").boolean();
-        const I kind = e.type == "mirror" ? KIND_MIRROR :
+        const I kind = e.type == "ideal_lens" ? KIND_IDEAL :
+                       e.type == "monitor" ? KIND_MONITOR : e.type == "block" ? KIND_ABSORBER :
+                       e.type == "filter" ? KIND_FILTER : e.type == "mirror" ? KIND_MIRROR :
                        e.type == "beamsplitter" ? (pbs ? KIND_PBS : KIND_SPLIT) :
                        e.type == "polarizer" ? KIND_POLARIZER : e.type == "waveplate" ? KIND_WAVEPLATE :
                        e.type == "faraday_rotator" ? KIND_FARADAY : KIND_DETECTOR;
         Surface face(e, kind, opening, stop);
+        if (kind == KIND_MONITOR) {
+            auto direction = params.str("direction","both");
+            require(direction == "forward" || direction == "backward" || direction == "both",
+                    "monitor direction must be forward, backward or both");
+            face.monitor_direction = direction == "forward" ? 1 : direction == "backward" ? -1 : 0;
+        }
         face.half_width = width;
         face.half_height = height;
         if (params.has("radius")) {
             face.curvature = curvature(params.get("radius"));
-            sag(face.curvature, e.diameter / 2);
         }
-        transmission(face, params, !e.part.empty());
+        if (kind == KIND_MIRROR) {
+            face.profile = profile(params, "");
+            require(face.curvature || !face.profile.conic, "conic requires a curved mirror");
+            face.profile.height(face.curvature, e.diameter/2);
+        }
+        if (kind == KIND_IDEAL) {
+            face.focal = dimension(params.get("focal_length").number());
+            require(face.focal != 0, "focal_length cannot be zero");
+            if (params.has("housing_diameter")) {
+                face.stop = positive(params.get("housing_diameter"))/2;
+                require(face.stop > opening, "housing must be larger than the aperture");
+            }
+        }
+        if (kind == KIND_FILTER) {
+            face.reflectance = 0;
+            face.transmittance = fraction(params.get("transmittance").number());
+            if (params.has("transmission_profile")) {
+                const auto& p = params.get("transmission_profile");
+                p.keys({"gaussian"});
+                p.get("gaussian").keys({"radius"});
+                face.filter_radius = positive(p.get("gaussian").get("radius"));
+            }
+        } else transmission(face, params, !e.part.empty());
         scene.polarized |= face.sp || kind == KIND_PBS || kind == KIND_POLARIZER ||
                            kind == KIND_WAVEPLATE || kind == KIND_FARADAY;
         faces.push_back(std::move(face));
@@ -445,13 +568,16 @@ void pack(Records& records, const std::vector<Surface>& faces, const std::vector
     require(n && w && n <= 1000000 / w, "unsupported size of optical index table");
     p.sf.resize(n * NF);
     p.si.resize(n * NI);
-    p.sa.resize(n);
+    for (const auto& s : faces) p.n_asph = std::max(p.n_asph, I(s.profile.terms.size()));
+    require(n <= 16000000 / std::size_t(p.n_asph), "asphere table too large");
+    p.sa.resize(n * p.n_asph);
     p.sp.resize(2 * n);
     p.ss.resize(8);
     p.ntab.resize(n * w * NTAB_COLS, 1.);
     for (std::size_t k = 0; k < n; ++k) {
         const auto& s = faces[k];
         p.names.push_back(s.name);
+        p.monitor_direction.push_back(s.monitor_direction);
         auto* f = p.sf.data() + k * NF;
         auto* ints = p.si.data() + k * NI;
         ints[I_KIND] = s.kind;
@@ -460,7 +586,16 @@ void pack(Records& records, const std::vector<Surface>& faces, const std::vector
             f[O+j] = s.origin[j];
             for (int a = 0; a < 3; ++a) f[R0 + 3*j + a] = s.frame[a][j];
         }
-        f[K1] = f[WY] = f[AP_COS] = 1;
+        f[K1] = 1 + s.profile.conic;
+        f[WY] = s.cylinder ? 0 : 1;
+        f[AP_COS] = 1;
+        f[FOCAL] = s.focal;
+        if (s.filter_radius) {
+            ints[I_PROF] = 1;
+            f[PR_W] = s.filter_radius;
+        }
+        ints[I_NASPH] = I(s.profile.terms.size());
+        std::copy(s.profile.terms.begin(), s.profile.terms.end(), p.sa.begin() + k*p.n_asph);
         f[C] = s.curvature;
         f[APRAD] = s.radius;
         f[STOPRAD] = s.stop;
@@ -489,7 +624,11 @@ void pack(Records& records, const std::vector<Surface>& faces, const std::vector
         double h = std::max(std::abs(s.edge_start), std::abs(s.edge_end));
         if (s.kind != KIND_EDGE) {
             r *= 2;
-            h = std::abs(s.curvature)*r < 1 ? std::abs(sag(s.curvature, r)) : (1 + 1e-6)/std::abs(s.curvature);
+            double c = std::abs(s.curvature), d = 1-f[K1]*c*c*r*r;
+            h = d > 0 ? c*r*r/(1+std::sqrt(d)) : (1+1e-6)/(c*f[K1]);
+            for (std::size_t j=0; j<s.profile.terms.size(); ++j)
+                h += std::abs(s.profile.terms[j])*std::pow(r,4.+2*j);
+            require(std::isfinite(h), "invalid asphere bound");
         }
         f[BR2] = square(std::hypot(r, h) * (1 + 1e-9) + 1e-6);
         for (std::size_t j = 0; j < w; ++j) {
@@ -513,9 +652,13 @@ void pack(Records& records, const std::vector<Surface>& faces, const std::vector
 }
 } // namespace
 
-double sag(double c, double r) {
-    require(std::abs(c)*r < 1, "diameter exceeds the sphere of curvature");
-    return c*r*r / (1 + std::sqrt(1 - c*c*r*r));
+double Profile::height(double c, double r) const {
+    const double d = 1-(1+conic)*c*c*r*r;
+    require(d > 0, "aperture outside conic domain");
+    double z = c*r*r/(1+std::sqrt(d));
+    for (std::size_t i=0; i<terms.size(); ++i) z += terms[i]*std::pow(r,4.+2*i);
+    require(std::isfinite(z), "invalid sag");
+    return z;
 }
 
 Vec unit(const Vec& v) {
@@ -549,7 +692,12 @@ std::array<double, 2> sunflower(std::size_t i, std::size_t n) {
 }
 
 Scene build_scene(const Value& root, Records& records) {
-    root.keys({"name", "elements", "sources", "table", "mount_defaults", "optimize", "fresnel", "children"});
+    root.keys({"name", "elements", "sources", "table", "mount_defaults", "optimize", "fresnel", "children", "coupling"});
+    if (root.has("coupling")) {
+        const auto& coupling = root.get("coupling");
+        coupling.keys({"model"});
+        require(coupling.str("model") == "field", "unsupported coupling model: specify field or use optomech trace");
+    }
     Scene scene;
     trace_settings(scene, root);
     scene.name = root.str("name", "untitled");

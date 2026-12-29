@@ -12,10 +12,9 @@ import numpy as np
 
 from .._native import native
 from ..engine import spatial
-from .matrices import _C, _F, _eye, _free_space, _transfer
 
 # How many sample spacings wide a beamlet is at least: below about 1.5 the sum ripples.
-OVERLAP = 2.0
+OVERLAP = native.BEAMLET_OVERLAP
 # Rays fill a Gaussian beam out to this many 1/e^2 radii; the power beyond is exp(-2 * TRUNCATION**2).
 TRUNCATION = native.WAVE_TRUNCATION
 # Offsets of the four neighbouring rays at launch: position (mm) and direction cosine.
@@ -36,9 +35,9 @@ _GOLDEN = math.pi * (3 - math.sqrt(5))
 # How many launch neighbours of a ray its beamlet's expansion is checked against (see attach).
 NEIGHBOURS = 6
 # Beamlet widths tried per detector, spread evenly in log between the narrowest the rays allow and the widest.
-WIDTHS = 7
+WIDTHS = native.BEAMLET_WIDTHS
 # The tilt error (rad, power-weighted, _tilt_error) up to which attach takes the narrowest beamlets.
-TILT_TARGET = 0.02
+TILT_TARGET = native.BEAMLET_TILT_TARGET
 # Below this the summed intensity on the grid is taken as no field at all.
 MIN_FIELD_POWER = 1e-300
 
@@ -105,6 +104,10 @@ def launch(src, first_optic_mm: float) -> Launch:
                                       gaussian, src.preview_pupil))
 
 
+def _beamlet_spec(L: Launch) -> tuple:
+    return (float(L.kind == "angle"), L.spacing, L.wavelength_mm, L.w, L.curvature, L.flat, L.w0)
+
+
 def beamlet_widths(L: Launch, path_mm: float) -> tuple[float, list[float]]:
     """The beamlet widths a source's rays allow at a detector about path_mm away along them: the one that stays
     smallest over that path, and WIDTHS candidates from the narrowest to the widest the rays allow, that one among
@@ -112,16 +115,7 @@ def beamlet_widths(L: Launch, path_mm: float) -> tuple[float, list[float]]:
 
     The first is a guess from free space; attach picks among the candidates the one whose expansion errors,
     measured on the rays, are smallest."""
-    if L.kind == "position":
-        # A beamlet of waist w_b stays smallest over a length L when its Rayleigh range is L.
-        lo = OVERLAP * L.spacing
-        hi = max(0.5 * L.w if L.w else 0.15 * L.flat, lo)
-        guess = min(max(math.sqrt(L.wavelength_mm * path_mm / math.pi), lo), hi)
-    else:
-        # Beamlets through the waist: wider at the waist is narrower in angle, up to what the directions resolve.
-        hi = L.wavelength_mm / (math.pi * OVERLAP * L.spacing)
-        lo = min(1.5 * L.w0, hi)
-        guess = min(max(math.sqrt(L.wavelength_mm * abs(path_mm - L.z_waist) / math.pi), lo), hi)
+    guess, lo, hi = native.beamlet_widths(_beamlet_spec(L), L.z_waist, path_mm)
     grid = np.geomspace(lo, hi, WIDTHS).tolist() if hi > lo else [lo]
     return guess, sorted({guess, *grid})
 
@@ -137,36 +131,10 @@ def beamlet_start(L: Launch, path_mm: float, rows: np.ndarray, width: float | No
                   ) -> tuple[np.ndarray, np.ndarray]:
     """Amplitude (with its launch-plane factor) and complex curvature Q in the launch plane of the beamlets of
     the given rays, of the given width (beamlet_widths), or else sized to stay smallest over about path_mm."""
-    k = 2 * math.pi / L.wavelength_mm
-    n = len(rows)
-    sample = np.asarray(L.sample[rows], dtype=_F)
-    area = np.asarray(L.area[rows], dtype=_F)
-    r2 = (sample * sample).sum(-1)
     if width is None:
         width = beamlet_widths(L, path_mm)[0]
-    if L.kind == "position":
-        wb = width
-        if L.w and not wb < L.w:
-            raise ValueError(f"beamlets of waist {wb:.3g} mm do not fit a beam of radius {L.w:.3g} mm: too few rays "
-                             f"({n} of this source reach here; a wave source needs at least 200)")
-        # Beamlets of waist w_b side by side blur the envelope by w_b; a narrower envelope makes it exact.
-        amp = area * (np.exp(-r2 / (L.w**2 - wb**2)) if L.w else 1)
-        Q = (L.curvature + 2j / (k * wb * wb)) * _eye(n)
-        return amp.astype(_C), Q
-    # Beamlets through the waist, one per direction: wide at the waist (W), so narrow in angle. Their product
-    # with the envelope's Fourier transform is the waist field, which sets that envelope's angular width.
-    w0 = L.w0
-    W = width
-    if not W > w0:
-        raise ValueError(f"beamlets of waist {W:.3g} mm are narrower than the beam's {w0:.3g} mm waist: too few rays "
-                         f"(a wave source needs at least 200)")
-    theta1 = (2 / k) * math.sqrt(1 / w0**2 - 1 / W**2)
-    amp = (area * np.exp(-r2 / theta1**2)).astype(_C)
-    Qw = (2j / (k * W * W)) * _eye(n)
-    # From the waist plane back to the launch plane, along each beamlet's own direction.
-    eye = _eye(n)
-    Q, factor = _transfer(Qw, eye, _free_space(sample, -L.z_waist), 0 * eye, eye)
-    return amp * factor, Q
+    amp, q = native.beamlet_start(_beamlet_spec(L), L.z_waist, L.sample[rows], L.area[rows], width)
+    return amp, q.reshape(-1, 2, 2)
 
 
 def field_keys(hits: dict, ray: np.ndarray) -> np.ndarray:

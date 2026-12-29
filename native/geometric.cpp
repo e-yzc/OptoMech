@@ -63,7 +63,7 @@ void ghost_report(std::ostream& out, const Rows& rows, int order) {
 }
 
 void detector(std::ostream& out, const Rows& rows, const Scene& scene, const Rows* ghosts = nullptr,
-              int order = 0, const GaussianPlane* plane = nullptr, bool group = true) {
+              int order = 0, const SourceWaves* waves = nullptr, const Wave* plane = nullptr) {
     std::vector<double> x,y,d,power,opl;
     for (const auto* h : rows) {
         if (h->power <= 0) continue;
@@ -76,16 +76,45 @@ void detector(std::ostream& out, const Rows& rows, const Scene& scene, const Row
     auto s = measure_spot(x.size(),x.data(),y.data(),d.data(),power.data(),opl.data());
     out << R"({"rays":)" << rows.size() << R"(,"power":)" << number(s.power);
     if (ghosts) ghost_report(out, *ghosts, order);
+    const bool mixed = waves && !rows.empty() && std::any_of(rows.begin(), rows.end(),
+        [&](const Hit* h) { return h->source != rows.front()->source; });
+    if (waves && !mixed && waves->size() == 1) plane = &waves->begin()->second;
     if (plane) {
-        out << R"(,"wave":{"model":"free_space_gaussian","paths":)" << plane->paths
+        out << R"(,"wave":{"model":)" << (plane->radius ? R"("free_space_gaussian")" : R"("beamlets")")
+            << R"(,"paths":)" << plane->paths
             << R"(,"port_power":)" << number(plane->port_power);
         if (plane->visibility)
             out << R"(,"visibility":)" << number(*plane->visibility);
-        else
+        if (plane->radius)
             out << R"(,"incident_radius_mm":)" << number(plane->radius)
                 << R"(,"curvature_per_mm":)" << number(plane->curvature)
                 << R"(,"rayleigh_range_mm":)" << number(plane->rayleigh)
                 << R"(,"waist_position_mm":)" << number(plane->waist);
+        else
+            out << R"(,"beamlets":)" << plane->beamlets
+                << R"(,"missing_power":)" << number(plane->missing)
+                << R"(,"edge_share":)" << number(plane->edge_share)
+                << R"(,"spread_error_rad":)" << number(plane->spread)
+                << R"(,"tilt_error_rad":)" << number(plane->tilt);
+        if (plane->coupling) out << R"(,"coupling_model":"field","coupling":)" << number(*plane->coupling);
+        out << '}';
+    } else if (mixed && !waves->empty()) {
+        // Different sources do not interfere. Each mode projection uses the
+        // coherent port power of its source, even with a finite linewidth.
+        double total = reduction::sum(0, rows.size(), [&](auto i) {
+            return waves->count(rows[i]->source) ? 0. : rows[i]->power;
+        });
+        double guided = 0, coherent = 0;
+        bool valid = true;
+        for (const auto& entry : *waves) {
+            const auto& w = entry.second;
+            total += w.port_power;
+            coherent += w.coherent_power;
+            if (w.coupling) guided += *w.coupling * w.coherent_power;
+            else valid = false;
+        }
+        out << R"(,"wave":{"model":"beamlets","port_power":)" << number(total);
+        if (valid) out << R"(,"coupling_model":"field","coupling":)" << number(coherent ? guided/coherent : 0.);
         out << '}';
     }
     if (scene.polarized && s.power > 1e-300 && std::any_of(rows.begin(), rows.end(), has_field)) {
@@ -93,7 +122,7 @@ void detector(std::ostream& out, const Rows& rows, const Scene& scene, const Row
         out << R"(,"polarization":{"stokes_s1":)" << number(v[0]) << R"(,"stokes_s2":)" << number(v[1])
             << R"(,"stokes_s3":)" << number(v[2]) << '}';
     }
-    if (group && !rows.empty()) {
+    if (waves && !rows.empty()) {
         std::map<std::string, std::vector<const Hit*>> sources;
         for (auto* h : rows) sources[h->source].push_back(h);
         if (sources.size() > 1) {
@@ -101,7 +130,7 @@ void detector(std::ostream& out, const Rows& rows, const Scene& scene, const Row
             Comma comma;
             for (const auto& [source, hits] : sources) {
                 out << comma() << quote(source) << ':';
-                detector(out, hits, scene, nullptr, 0, nullptr, false);
+                detector(out, hits, scene, nullptr, 0, nullptr, waves->count(source) ? &waves->at(source) : nullptr);
             }
             out << '}';
         }
@@ -127,19 +156,20 @@ void detector(std::ostream& out, const Rows& rows, const Scene& scene, const Row
 std::string geometric_report(Scene&& scene, const ReportOptions& options, std::size_t workers) {
     om::transport::Params params;
     params.workers = workers;
+    params.wave_history = scene.wave && !options.no_field;
     params.polarized = scene.polarized;
     params.min_child_power = scene.min_child_power;
     params.ghost_order = options.ghosts.value_or(scene.ghost_order);
     if (params.ghost_order < 0 || params.ghost_order > max_ghost_order)
         throw std::invalid_argument("ghosts must be an integer from 0 to 8");
-    std::optional<GaussianPlane> plane;
+    WaveMap waves;
     const auto& p = scene.packed;
     auto result = om::transport::trace(scene.rays, p, params);
     if (scene.wave && !scene.polarized && !result.ray_limit && !result.stopped_at_bounce_limit) {
         // Match trace_many: retrace only interfering wave sources as two
         // incoherent launch states. Other sources retain their scalar rays.
         std::map<std::pair<std::string, std::string>, Arrival> arrivals;
-        for (const auto& h : result.hits) arrivals[{h.source, h.detector}].add(h.path, h.power);
+        for (const auto& h : result.hits) arrivals[{h.source, h.detector}].add(h.optical_path, h.power);
         std::vector<bool> selected(scene.rays.size());
         for (const auto& s : scene.sources) {
             if (!s.wave) continue;
@@ -160,13 +190,14 @@ std::string geometric_report(Scene&& scene, const ReportOptions& options, std::s
     for (std::size_t i = 0; i < p.names.size(); ++i)
         if (result.surface_wrong_medium[i])
             throw std::runtime_error("unexpected incident medium at " + p.names[i]);
-    if (scene.wave && !options.no_field) plane = gaussian_plane(scene, result);
+    if (params.wave_history) waves = detector_fields(scene, result, workers);
+    const bool direct = !waves.empty() && waves.begin()->second.begin()->second.radius > 0;
     std::ostringstream out;
     out.imbue(std::locale::classic());
     out << std::setprecision(17) << std::boolalpha;
-    out << R"({"mode":)" << (plane ? "\"free_space_gaussian\"" : "\"geometric\"")
+    out << R"({"mode":)" << (direct ? R"("free_space_gaussian")" : params.wave_history ? R"("beamlets")" : R"("geometric")")
         << R"(,"scene":)" << quote(scene.name);
-    if (scene.wave) out << R"(,"field_calculated":)" << plane.has_value();
+    if (scene.wave) out << R"(,"field_calculated":)" << params.wave_history;
     if (params.ghost_order) out << R"(,"ghost_order":)" << params.ghost_order;
     out << R"(,"rays_launched":)" << scene.rays_launched
         << R"(,"rays_blocked":)" << result.blocked << R"(,"rays_escaped":)" << result.escaped
@@ -174,7 +205,7 @@ std::string geometric_report(Scene&& scene, const ReportOptions& options, std::s
         << R"(,"detectors":{)";
     std::map<std::string,std::vector<const Hit*>> by_detector;
     for (const auto& e : scene.elements)
-        if (e.type == "detector") by_detector[e.name];
+        if (e.type == "detector" || e.type == "monitor") by_detector[e.name];
     for (const auto& h : result.hits) by_detector[h.detector].push_back(&h);
     std::map<std::string, Rows> ghosts;
     for (const auto& h : result.ghost_hits) ghosts[h.detector].push_back(&h);
@@ -182,7 +213,7 @@ std::string geometric_report(Scene&& scene, const ReportOptions& options, std::s
     for (const auto& [name,rows] : by_detector) {
         out << comma() << quote(name) << ':';
         detector(out, rows, scene, params.ghost_order ? &ghosts[name] : nullptr,
-                 int(params.ghost_order), plane ? &*plane : nullptr);
+                 int(params.ghost_order), &waves[name]);
     }
     out << R"(},"surfaces":[)";
     comma = {};

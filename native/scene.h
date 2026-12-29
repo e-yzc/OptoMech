@@ -1,6 +1,7 @@
 #pragma once
 
 #include "mechanics.h"
+#include "field_core.h"
 #include "transport.h"
 #include "value.h"
 
@@ -24,6 +25,15 @@ struct Source {
     double waist_diameter = 0, waist_position = 0, power = 1;
     bool wave = false;
     std::optional<Jones> polarization;
+    field::Launch launch;
+    double coherence_mm = 0;
+    bool lorentzian = false;
+};
+
+struct Profile {
+    double conic = 0;
+    std::vector<double> terms;
+    double height(double curvature, double radius) const;
 };
 
 struct Element {
@@ -31,6 +41,9 @@ struct Element {
     Vec position, axis;
     Value mount;
     double diameter = 0, thickness = 0, cube_side = 0;
+    Profile front, back;
+    bool cylinder = false;
+    std::map<double, double> mode_radii; // wavelength in nm to radius in mm
     double curvature_front = 0, curvature_back = 0;
     double base_deg = std::numeric_limits<double>::quiet_NaN();
 };
@@ -53,7 +66,6 @@ Vec unit(const Vec& v);
 Vec cross(const Vec& a, const Vec& b);
 Vec world_vector(const Frame& frame, const Vec& local);
 Frame frame_from_axis(const Vec& axis);
-double sag(double curvature, double radius);
 std::pair<double, std::vector<double>> lens_vertices(const std::vector<double>& thicknesses);
 std::array<double, 2> sunflower(std::size_t i, std::size_t n);
 Scene build_scene(const Value& root, Records& records);

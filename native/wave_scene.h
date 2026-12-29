@@ -6,12 +6,13 @@ using om::transport::max_ghost_order;
 void trace_settings(Scene& scene, const Value& root);
 void launch_wave(Scene& scene);
 
-// One direct plane or the overlap of unobstructed, folded Gaussian paths.
-// A superposition need not have a single Gaussian waist.
-struct GaussianPlane {
-    double radius, curvature, rayleigh, waist, port_power;
-    std::optional<double> visibility;
-    std::size_t paths = 1;
+struct Wave {
+    double radius = 0, curvature = 0, rayleigh = 0, waist = 0, port_power = 0;
+    std::optional<double> visibility, coupling;
+    std::size_t paths = 1, beamlets = 0;
+    double coherent_power = 0, missing = 0, edge_share = 0, spread = 0, tilt = 0;
 };
-GaussianPlane gaussian_plane(const Scene& scene, const om::transport::Result& result);
+using SourceWaves = std::map<std::string, Wave>;
+using WaveMap = std::map<std::string, SourceWaves>;
+WaveMap detector_fields(const Scene&, const om::transport::Result&, std::size_t workers);
 }

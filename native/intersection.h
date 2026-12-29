@@ -874,6 +874,14 @@ inline std::tuple<double, I> try_object(I k, double bt, I bk, double px, double 
     return std::make_tuple(bt, bk);
 }
 
+inline I monitor_tie(I best, double distance, double eps, View<const I, 2> si, View<double, 1> hits) {
+    if (best < 0) return -1;
+    auto monitor = [&](I k) { return k < si.shape[0] && si(k, I_KIND) == KIND_MONITOR; };
+    for (I k = 0; k < hits.shape[0]; ++k)
+        if (k != best && hits(k) <= distance + eps && (monitor(best) || monitor(k))) return k;
+    return -1;
+}
+
 inline std::tuple<double, I> nearest_ray(double px, double py, double pz, double dx, double dy, double dz,
                                          I n_surfaces, I n_bodies, double eps, bool cull, View<const double, 2> sf,
                                          View<const I, 2> si, View<const double, 2> sa, View<const double, 3> sp,

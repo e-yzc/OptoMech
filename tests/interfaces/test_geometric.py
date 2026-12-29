@@ -5,7 +5,7 @@ from pathlib import Path
 import numpy as np
 import pytest
 
-from optomech import geometric_trace, load_scene, trace
+from optomech import geometric_trace, load_scene, trace, wave
 
 EXAMPLES = Path(__file__).resolve().parents[2] / "examples"
 
@@ -37,7 +37,7 @@ def test_geometric_report(name):
 
 def test_geometric_never_downgrades_unsupported_physics(tmp_path):
     with pytest.raises(ValueError, match="unsupported"):
-        geometric_trace(EXAMPLES / "fiber_to_fiber.yaml")
+        geometric_trace(EXAMPLES / "slm_steering.yaml")
     path = tmp_path / "duplicate.yaml"
     path.write_text("elements: []\nelements: []\n", encoding="utf-8")
     with pytest.raises(ValueError, match="duplicate"):
@@ -67,7 +67,7 @@ def test_native_polarization_and_incoherent_copies():
             np.testing.assert_allclose([h["power"] for h in rows], ref["power"], atol=1e-14, rtol=1e-12)
 
 
-def test_native_interference_and_field_limits(tmp_path):
+def test_native_interference_and_no_field(tmp_path):
     import yaml
 
     path = EXAMPLES / "michelson.yaml"
@@ -80,6 +80,25 @@ def test_native_interference_and_field_limits(tmp_path):
     dark.write_text(yaml.safe_dump(scene), encoding="utf-8")
     assert geometric_trace(dark)["detectors"]["cam"]["wave"]["port_power"] < 1e-10
     clipped = EXAMPLES / "michelson_fringes.yaml"
-    with pytest.raises(ValueError, match="unsupported detector field"):
-        geometric_trace(clipped)
+    result = geometric_trace(clipped)["detectors"]["cam"]["wave"]
+    hits = trace(load_scene(clipped)).detector_hits["cam"]
+    assert result["port_power"] == pytest.approx(wave.port_power(hits)[0], abs=1e-11)
+    assert result["visibility"] == pytest.approx(wave.visibility(hits)[0], abs=1e-11)
     assert geometric_trace(clipped, no_field=True)["field_calculated"] is False
+
+
+def test_native_asphere_fiber_overlap(tmp_path):
+    path = EXAMPLES / "fiber_to_fiber.yaml"
+    scene = tmp_path / "field.yaml"
+    scene.write_text(path.read_text(encoding="utf-8") + "\ncoupling: {model: field}\n", encoding="utf-8")
+    field = geometric_trace(scene)["detectors"]["fiber_out"]["wave"]
+    hits = trace(load_scene(scene)).detector_hits["fiber_out"]
+    assert field["coupling"] == pytest.approx(wave.total_coupling(hits)[0], abs=1e-10)
+
+
+def test_native_monitor_with_incoherent_background():
+    path = EXAMPLES / "example_confocal.yaml"
+    plane = geometric_trace(path)["detectors"]["sample_plane"]
+    hits = trace(load_scene(path)).detector_hits["sample_plane"]
+    assert plane["wave"]["port_power"] == pytest.approx(wave.port_power(hits)[0], abs=1e-11)
+    assert plane["rays"] == len(hits["ray"])

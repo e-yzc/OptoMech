@@ -7,10 +7,11 @@ import math
 
 import numpy as np
 
+from .._native import native
 from .beamlets import Beamlets, PathBudgetError, components, groups, path_count, paths
 from .edge import edge_power, mode_power
 from .launch import FieldError
-from .matrices import _C, _F, _eye, _inverse, sqrt_det
+from .matrices import _C, _F
 from .power import port_products
 
 # The fibre's Hermite-Gauss modes up to second order, as (m, n) for x^m y^n order, other than the fundamental.
@@ -40,31 +41,17 @@ def mode_overlaps(b: Beamlets, mode_radius: float, power: float | None = None) -
     so the share of the power in a mode is the sum of their squared magnitudes over the components (mode_share).
     Raises FieldError where the field sums to nothing. power: the field's power where the caller has it in closed
     form (one whole Gaussian, wave.paraxial); else mode_power, including the cut-edge correction."""
-    k, Q, q, p = b.k, b.Q, b.q.astype(_C), b.p.astype(_C)
-    n, w = q.shape[0], mode_radius
-    # Each beamlet times exp(-r^2 / w^2) is exp(-x M x / 2 + v x + const); its integral times 1, x_i and x_i x_j
-    # is I0, I0 mu_i and I0 (mu_i mu_j + S_ij) with S = M^-1, mu = S v.
-    M = (2 / w**2) * _eye(n) - 1j * k * Q
-    S, regular = _inverse(M)  # singular only for a beamlet of no width (Q not physical): it is left out
-    M = np.where(regular[:, None, None], M, _eye(n))
-    v = 1j * k * (p - np.einsum("nij,nj->ni", Q, q))
-    mu = np.einsum("nij,nj->ni", S, v)
-    const = 1j * k * (b.opl + 0.5 * np.einsum("ni,nij,nj->n", q, Q, q) - (p * q).sum(-1))
-    I0 = np.where(regular, b.c * 2 * math.pi / sqrt_det(M) * np.exp(0.5 * (v * mu).sum(-1) + const), 0)
-    x, y = mu[:, 0], mu[:, 1]
-    xx, xy, yy = x * x + S[:, 0, 0], x * y + S[:, 0, 1], y * y + S[:, 1, 1]
-    r2 = math.sqrt(2)
-    poly = np.stack([np.ones_like(x), 2 * x / w, 2 * y / w, (4 * xx / w**2 - 1) / r2, 4 * xy / w**2,
-                     (4 * yy / w**2 - 1) / r2])
+    n, w = b.q.shape[0], mode_radius
+    modes = native.beamlet_modes(b.q, b.p, b.Q, b.c, b.opl, b.k, w).T
     norm = mode_power(b) if power is None else power
     if b.pol is not None:
         parts = components(b)
         weights = np.zeros((n, len(parts)), dtype=_C)
         for t, (rows, _) in enumerate(parts):  # each part's beamlets with their component of pol (components)
             weights[rows, t] = b.pol[rows, t % 2]
-        amplitudes = (poly * I0) @ weights
+        amplitudes = modes @ weights
     else:
-        amplitudes = (poly * I0).sum(-1)
+        amplitudes = modes.sum(-1)
     overlaps = amplitudes * (math.sqrt(2 / math.pi) / w) / np.sqrt(norm)
     if power is None and b.share is not None and path_count(b) > 1:
         _check_projection(float((np.abs(overlaps) ** 2).sum()), 1.0)
@@ -184,8 +171,7 @@ def _port(b: Beamlets, *, coherent: bool = False) -> float:
     if path_count(b) < 2:
         return b.power
     _, M = port_products(b, coherent=coherent)
-    each = float(np.diagonal(M).real.sum())
-    return b.power * max(float(M.real.sum()), 0.0) / each if each > 0 else 0.0
+    return float(native.port_power(M, b.power))
 
 
 def port_residuals(hits: dict, every: list[Beamlets] | None = None) -> np.ndarray:
@@ -228,10 +214,7 @@ def visibility(hits: dict, every: list[Beamlets] | None = None) -> np.ndarray:
     if path_count(b) < 2:
         return np.zeros(1, dtype=_F)
     _, M = port_products(b)
-    p1, p2 = float(M[0, 0].real), float(M[1, 1].real)
-    if not p1 + p2 > 0:
-        return np.zeros(1, dtype=_F)
-    return np.array([2 * abs(complex(M[0, 1])) / (p1 + p2)], dtype=_F)
+    return np.array([native.visibility(M)], dtype=_F)
 
 
 # Real and imaginary parts of the light in each of HIGHER_MODES, and what is left.

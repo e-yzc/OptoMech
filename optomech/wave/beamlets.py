@@ -12,6 +12,7 @@ from typing import TYPE_CHECKING
 
 import numpy as np
 
+from .._native import native
 from .launch import MIN_FIELD_POWER, FieldError
 from .matrices import _eye, _free_space, _transfer
 
@@ -209,20 +210,8 @@ def launch_support(ray: np.ndarray, piece: np.ndarray) -> np.ndarray:
     """Partition launch rays by the set of paths they take. An intact arm and one with a phase step
     share two supports, one per side of the step. Group sorted path lists without a ray-by-path table.
     Repeated hits of a ray on the same path (polarization copies) count only once."""
-    labels = np.zeros(len(ray), dtype=np.int64)
-    if not len(ray) or (piece == piece[0]).all():
-        return labels
-    order = np.lexsort((piece, ray))
-    r, p = ray[order], piece[order]
-    unique = (r[1:] != r[:-1]) | (p[1:] != p[:-1])
-    rows = np.flatnonzero(np.r_[True, unique])
-    starts = np.flatnonzero(np.r_[True, np.diff(r[rows]) != 0])
-    paths = p[rows]
-    groups: dict[bytes, int] = {}
-    ends = np.r_[starts[1:], len(rows)]
-    ids = [groups.setdefault(paths[i:j].tobytes(), len(groups)) for i, j in zip(starts, ends)]
-    labels[order] = np.repeat(ids, np.diff(np.r_[rows[starts], len(ray)]))
-    return labels
+    return native.launch_support(np.require(ray, dtype=np.int64, requirements=["C", "A"]),
+                                 np.require(piece, dtype=np.int64, requirements=["C", "A"]))
 
 
 def path_count(b: Beamlets) -> int:
@@ -252,12 +241,7 @@ def _tilt_error(Q: np.ndarray, p: np.ndarray, k: float) -> np.ndarray:
     flat where they are summed. Width and curvature are taken along the same direction u, w(u) = sqrt(2 / (k u.Im Q.u))
     and 1/R = |u.Re Q.u|, the largest over the principal directions of Im Q and of Re Q: a beamlet wide in one axis
     and curved in the other (a cylindrical lens's line focus) is neither wide nor curved along any one."""
-    dirs = np.concatenate([np.linalg.eigh(Q.imag)[1], np.linalg.eigh(Q.real)[1]], -1)  # (m, 2, 4): columns are u
-    curv = np.abs(np.einsum("miu,mij,mju->mu", dirs, Q.real, dirs))
-    lam = np.maximum(np.einsum("miu,mij,mju->mu", dirs, Q.imag, dirs), 1e-30)
-    w = np.sqrt(2 / (k * lam))
-    p_abs = np.linalg.norm(p, axis=-1)[:, None]
-    return (k * (p_abs * w**3 * curv**2 / 2 + w**4 * curv**3 / 8)).max(-1)
+    return native.beamlet_tilt(Q, p, k)
 
 
 def expansion_error(b: Beamlets) -> float:

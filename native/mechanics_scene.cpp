@@ -64,10 +64,14 @@ Stack resolve(const Element& e, Records& records, std::vector<Support>& supports
         if (!platform && m.has("max_optic_thickness")) {
             double held = e.thickness;
             if (e.type == "lens") {
-                // Both spherical profiles are monotone over the retaining ring.
                 double outer = e.diameter/2, inner = std::min(outer, aperture/2);
-                held = e.thickness/2 + std::max(sag(e.curvature_back, inner), sag(e.curvature_back, outer))
-                     - (-e.thickness/2 + std::min(sag(e.curvature_front, inner), sag(e.curvature_front, outer)));
+                double front = std::numeric_limits<double>::infinity(), back = -std::numeric_limits<double>::infinity();
+                for (int i = 0; i <= 16 + int(e.cylinder); ++i) {
+                    double r = i == 17 ? 0. : inner + (outer-inner)*i/16;
+                    front = std::min(front, e.front.height(e.curvature_front, r));
+                    back = std::max(back, e.back.height(e.curvature_back, r));
+                }
+                held += back - front;
             }
             if (!(held > 0 && held <= dimension(m, "max_optic_thickness") + .05))
                 throw std::invalid_argument(e.name + ": mount thickness fit cannot be confirmed");

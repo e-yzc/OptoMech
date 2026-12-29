@@ -9,6 +9,13 @@ from pathlib import Path
 def _part_json(record: dict) -> str:
     from .parts import catalog
 
+    if record["kind"] == "fiber":
+        from .parts.fiber import MARCUSE_TERMS, V_CUTOFF, fit
+
+        model = fit(record)
+        record = dict(record, mode_fit={"scale_mm": model.core_radius_um * 1e-3,
+                                        "v_nm": V_CUTOFF * model.cutoff_nm,
+                                        "terms": [list(term) for term in MARCUSE_TERMS]})
     # Use the snapshot's lossless encoding, with planar radii in the scene spelling.
     text = catalog._json(catalog._encode(record)).decode()
     return text.replace('{"$float":"inf"}', '".inf"').replace('{"$float":"-inf"}', '"-.inf"')
@@ -42,7 +49,7 @@ def _run(path: str | Path, hits: bool, ghosts: int | None, no_field: bool) -> st
 
 
 def geometric_trace(path: str | Path, *, hits: bool = False, ghosts: int | None = None, no_field: bool = False) -> dict:
-    """Trace rays, polarization and direct Gaussian beams without CAD. Unsupported features raise ValueError."""
+    """Trace rays, polarization and beamlet fields without CAD. Unsupported features raise ValueError."""
     return json.loads(_run(path, hits, ghosts, no_field))
 
 

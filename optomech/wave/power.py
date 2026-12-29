@@ -11,10 +11,9 @@ from dataclasses import replace
 import numpy as np
 
 from .._native import native, workers
-from ..engine import spatial
-from .beamlets import Beamlets, _beamlet_radius, _copy_rows, launch_support, paths, subset
+from .beamlets import Beamlets, _copy_rows, launch_support, paths, subset
 from .launch import MIN_FIELD_POWER, FieldError, Launch, beamlet_start
-from .matrices import _C, _F, _inverse, _sqrt_gouy
+from .matrices import _C, _F, _sqrt_gouy
 
 # Two beamlets overlap by at most exp(-d^2 / (s_i^2 + s_j^2)) of their norms, where d is how far apart their centres
 # are and s their 1/e field radii, both in position and in direction (angular spectrum); field_power leaves out the
@@ -65,7 +64,7 @@ def _pair_overlaps(b: Beamlets, i: np.ndarray, j: np.ndarray, terms=None) -> np.
 @np.errstate(divide="ignore", invalid="ignore", over="ignore")
 def field_power(b: Beamlets) -> np.ndarray:
     """The integral of |E|^2 over the detector plane, exactly: the sum over pairs of beamlets of their overlap
-    integrals (closed form), over the pairs that overlap at all (POWER_CUT; spatial.close_pairs over the beamlets'
+    integrals (closed form), over the pairs that overlap at all (POWER_CUT; a spatial sweep over the beamlets'
     centres in position and direction finds them). Unlike a grid fitted to the intensity, this keeps the faint wide halo
     of an aberrated focus, which can hold a few percent of the power. Raises FieldError where the field sums to
     nothing."""
@@ -114,11 +113,8 @@ def _path_products(b: Beamlets, *, integrated: bool) -> tuple[list[int], np.ndar
             # before combining the arms. Keep the overall scale for mode_power to restore once.
             kept = np.bincount(support, weights=b.kept)
             passed = np.bincount(support, weights=b.share)
-            factor = np.divide(passed, kept, out=np.ones_like(kept), where=kept > 0)
-            factor = np.maximum(factor, 1.0)
-            if kept.sum() > 0:
-                factor *= kept.sum() / (factor @ kept)
-                b = replace(b, c=b.c * np.sqrt(factor[support]))
+            factor = native.support_amplitudes(passed, kept)
+            b = replace(b, c=b.c * factor[support])
     M = _pair_sum(b, label, m, support=support).reshape(m, m)
     if support is not None and support.max() > 0:
         # Launch supports can be remapped onto the same detector-plane modes. Compare
@@ -141,30 +137,15 @@ def _complete_products(held: np.ndarray, resolved: np.ndarray, lost: float) -> n
     no linear combination of paths can have negative unresolved power. This also
     holds after applying the mutual coherence matrix for a finite linewidth.
     """
-    if not lost:
-        return resolved
-    each = float(held.trace().real)
-    if each <= 0:
-        return resolved
-    scale = 1 + lost / each
-    remainder = held * scale - resolved
-    # The launch-plane estimate and propagated beamlets differ slightly even for
-    # an ideal phase step. Allow 0.01% of the estimated edge loss for this error.
-    if np.linalg.eigvalsh(remainder)[0] >= -1e-4 * lost:
-        return held
-    # The edge cannot explain this overlap. Keep the full detector field, with
-    # the same fractional edge correction as a common aperture (mode_power).
-    # This preserves nulls: identical remapped fields cancel at opposite phase.
-    return resolved
+    return held if native.keep_held(_buffer(held, _C), _buffer(resolved, _C), lost) else resolved
 
 
 def degree_of_coherence(difference_mm: np.ndarray | float, coherence: tuple[float, bool]) -> np.ndarray:
     """|gamma| of light of one source whose two parts differ in optical path by difference_mm, for a line of FWHM
     dnu (coherence = (L = c / dnu in mm, Lorentzian)): exp(-(pi d / L)^2 / (4 ln 2)) for a Gaussian line, the
     Fourier transform of its spectrum; exp(-pi |d| / L) for a Lorentzian one."""
-    length, lorentzian = coherence
-    x = math.pi * np.abs(np.asarray(difference_mm, dtype=_F)) / length
-    return np.exp(-x) if lorentzian else np.exp(-(x * x) / (4 * math.log(2)))
+    delta = _buffer(difference_mm, _F)
+    return native.coherence(delta.ravel(), *coherence).reshape(delta.shape)
 
 
 def path_delays(b: Beamlets, masks: list[np.ndarray] | None = None) -> tuple[np.ndarray, np.ndarray]:
@@ -258,44 +239,8 @@ def _candidates(b: Beamlets, of: np.ndarray | None = None):
     in phase space), and the few beamlets wider than that (`wide`), each to be paired with every other; with `of`,
     only the pairs that may hold one of those. Also `narrow` (not wide) and each beamlet's 1/e field radii in
     position and in direction (rq, rp)."""
-    n = b.q.shape[0]
-    # 1/e field radii (the 1/e^2 intensity radii), the largest across, in position and in direction: the angular
-    # spectrum falls as exp(-(k/2) f (-Im Q^-1) f) about the beamlet's direction.
-    rq = _beamlet_radius(b)
-    inv, regular = _inverse(b.Q)
-    lam = np.linalg.eigvalsh(-inv.imag)[:, 0]
-    rp = np.where(regular & (lam > 0), np.sqrt(2 / (b.k * np.maximum(lam, 1e-300))), math.inf)
-    cut = math.sqrt(2 * POWER_CUT)
-    finite = np.isfinite(rq) & np.isfinite(rp)
-    if finite.any():
-        sq, sp = (float(np.quantile(x[finite], 0.98)) for x in (rq, rp))
-    else:
-        sq = sp = 0.0
-    wide = np.nonzero(~finite | (rq > sq) | (rp > sp))[0]
-    narrow = np.ones(n, dtype=np.bool_)
-    narrow[wide] = False
-    if sq > 0 and sp > 0:
-        scaled = np.concatenate([b.q / (cut * sq), b.p / (cut * sp)], -1)
-        pick = narrow
-        if of is not None and of.any():  # only the beamlets within reach of those asked for
-            lo, hi = scaled[of].min(0) - 1, scaled[of].max(0) + 1
-            pick = narrow & ((scaled >= lo) & (scaled <= hi)).all(-1)
-        at = np.nonzero(pick)[0]
-        try:
-            pairs = at[spatial.close_pairs(scaled[at], max_pairs=PAIR_BUDGET // 16)]
-        except OverflowError:
-            # A dense cloud: stream every pair through the kernel's wide-beamlet loop instead.
-            wide = np.arange(n)
-            narrow[:] = False
-            pairs = np.zeros((0, 2), dtype=np.int64)
-    else:
-        pairs = np.zeros((0, 2), dtype=np.int64)
-    i, j = pairs[:, 0], pairs[:, 1]
-    if of is not None:
-        keep = of[i] | of[j]
-        i, j = i[keep], j[keep]
-    return (np.ascontiguousarray(i, dtype=np.int64), np.ascontiguousarray(j, dtype=np.int64),
-            wide.astype(np.int64), narrow, rq, rp)
+    return native.power_candidates(_buffer(b.q, _F), _buffer(b.p, _F), _buffer(b.Q, _C), float(b.k),
+                                   POWER_CUT, None if of is None else _buffer(of, np.bool_), PAIR_BUDGET)
 
 
 def _power_or_zero(b: Beamlets) -> float:

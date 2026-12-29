@@ -7,6 +7,8 @@ import math
 
 import numpy as np
 
+from .._native import native
+
 _C = np.complex128
 _F = np.float64
 
@@ -81,11 +83,8 @@ def _transfer(Q: np.ndarray, A, B, C, D, with_ok: bool = False):
     """Complex curvature after a transfer matrix, and the amplitude factor 1 / sqrt(det(A + B Q)).
     A + B Q is singular only for a degenerate ray transfer matrix (its neighbouring rays collapsed onto one,
     at a caustic): there the curvature and the factor are left at Q and 0, and with_ok says which they are."""
-    M = A + B @ Q
-    inv, ok = _inverse(M)
-    out = (C + D @ Q) @ inv
-    out = np.where(ok[:, None, None], (out + out.swapaxes(1, 2)) / 2, Q)
-    factor = np.where(ok, 1 / sqrt_det(np.where(ok[:, None, None], M, np.eye(2, dtype=M.dtype))), 0)
+    q, factor, ok = native.beamlet_transfer(Q, A, B, C, D)
+    out = q.reshape(-1, 2, 2)
     return (out, factor, ok) if with_ok else (out, factor)
 
 

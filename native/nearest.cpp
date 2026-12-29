@@ -151,17 +151,7 @@ void nearest(Rays pos, Rays dirs, Indices geo, Indices ns, Indices nbodies, doub
                         cull, scene(sf, g), scene(si, g), scene(sa, g), scene(sp, g), scene(bf, g), clip, hits);
                 }
                 if (nhits) {
-                    coincident(i) = -1;
-                    if (bk >= 0) {
-                        const bool monitor = size_t(bk) < surfaces && si(g, bk, I_KIND) == KIND_MONITOR;
-                        for (size_t k = 0; k < nhits; ++k) {
-                            if (k != size_t(bk) && hits(k) <= bt + eps &&
-                                (monitor || (k < surfaces && si(g, k, I_KIND) == KIND_MONITOR))) {
-                                coincident(i) = static_cast<std::int32_t>(k);
-                                break;
-                            }
-                        }
-                    }
+                    coincident(i) = static_cast<std::int32_t>(monitor_tie(bk, bt, eps, scene(si, g), hits));
                 }
                 if (clipping)
                     for (size_t k = 0; k < surfaces; ++k)

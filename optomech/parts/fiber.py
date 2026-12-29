@@ -30,9 +30,13 @@ from typing import cast
 V_CUTOFF = 2.405  # the first zero of J0: V at which LP11 is first guided
 
 
+# (coefficient, exponent) of each term in Marcuse's fit, also embedded in the native catalog.
+MARCUSE_TERMS = ((0.65, 0.0), (1.619, -1.5), (2.879, -6.0))
+
+
 def w_over_a(v: float) -> float:
     """Marcuse's mode field radius over core radius at normalised frequency v."""
-    return 0.65 + 1.619 * v ** -1.5 + 2.879 * v ** -6
+    return sum(c * v ** p for c, p in MARCUSE_TERMS)
 
 
 def mfd_um(core_radius_um: float, cutoff_nm: float, wavelength_nm: float) -> float:
