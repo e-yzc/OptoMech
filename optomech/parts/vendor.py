@@ -15,9 +15,7 @@ import json
 import math
 import os
 import time
-import urllib.request
 from functools import cache
-from importlib.metadata import PackageNotFoundError, version
 from pathlib import Path
 from typing import Any
 
@@ -101,6 +99,8 @@ def _by_hand(record: dict) -> str:
 
 
 def _agent() -> str:
+    from importlib.metadata import PackageNotFoundError, version
+
     try:
         return f"optomech/{version('optomech')} (CAD file fetch for parts in use)"
     except PackageNotFoundError:
@@ -108,6 +108,8 @@ def _agent() -> str:
 
 
 def _download(url: str) -> bytes:
+    import urllib.request
+
     with urllib.request.urlopen(urllib.request.Request(url, headers={"User-Agent": _agent()}), timeout=60) as r:
         return r.read()
 

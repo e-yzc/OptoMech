@@ -1,5 +1,6 @@
 #include <nanobind/nanobind.h>
 
+void bind_catalog(nanobind::module_ &m);
 void bind_field(nanobind::module_ &m);
 void bind_mesh_map(nanobind::module_ &m);
 void bind_turn(nanobind::module_ &m);
@@ -17,6 +18,7 @@ void bind_spatial(nanobind::module_ &m);
 
 NB_MODULE(_optomech_native, m) {
     m.attr("ABI_VERSION") = 8;
+    bind_catalog(m);
     bind_trace_power(m);
     bind_spatial(m);
     bind_field(m);

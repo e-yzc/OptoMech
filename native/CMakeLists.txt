@@ -3,7 +3,7 @@ project(optomech_native LANGUAGES CXX)
 find_package(Python 3.12 REQUIRED COMPONENTS Interpreter Development.Module ${SKBUILD_SABI_COMPONENT})
 find_package(nanobind CONFIG REQUIRED)
 nanobind_add_module(_optomech_native STABLE_ABI NOMINSIZE
-    module.cpp field.cpp turn.cpp interact.cpp nearest.cpp clip.cpp phases.cpp power.cpp focus.cpp
+    module.cpp catalog.cpp field.cpp turn.cpp interact.cpp nearest.cpp clip.cpp phases.cpp power.cpp focus.cpp
     trace_power.cpp spatial.cpp bookkeeping.cpp segments.cpp regroup.cpp mesh_map.cpp owned.h
     physics.h interaction.h intersection.h)
 target_compile_features(_optomech_native PRIVATE cxx_std_17)

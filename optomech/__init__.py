@@ -1,28 +1,35 @@
+"""Public API. Importing the CLI entry point must not initialize the optical engine."""
+
+from importlib import import_module
 from typing import TYPE_CHECKING
 
-from .analysis.convergence import check_convergence
-from .analysis.field_quality import Preview, check_field_quality
-from .analysis.report import summarize
-from .cli import main
-from .design import (
-    CaseEvaluation,
-    DesignCase,
-    Evaluation,
-    GroupEvaluation,
-    PreparedDesign,
-    PreparedDesignGroup,
-    prepare_scene,
-)
-from .engine.trace import TraceResult, ghost_orders, trace, trace_many
-from .geometry import Frame
-from .mechanics import box_from_frame, convex_blocker, rear_box
-from .optimize.design import GroupMeasure, optimize_design, score_design
-from .rays import HitResult, PathResult, RayBundle, aimed_grid, check_path, hits
-from .scene import Scene, SceneError, check_rays, load_scene, scene_from_dict
-from .scene.aiming import PupilAim, audit_aim, resolve_aim
+from ._prefetch import main
 
+# Keep the imports visible to type checkers and frozen application builders.
 if TYPE_CHECKING:
-    from .analysis.physical import PhysicalResult
+    from ._api import physical_optics, trace_report
+    from .analysis.convergence import check_convergence
+    from .analysis.field_quality import Preview as Preview
+    from .analysis.field_quality import check_field_quality as check_field_quality
+    from .analysis.report import summarize
+    from .design import (
+        CaseEvaluation,
+        DesignCase,
+        Evaluation,
+        GroupEvaluation,
+        PreparedDesign,
+        PreparedDesignGroup,
+        prepare_scene,
+    )
+    from .engine.trace import TraceResult, trace, trace_many
+    from .engine.trace import ghost_orders as ghost_orders
+    from .geometry import Frame
+    from .mechanics import box_from_frame, convex_blocker, rear_box
+    from .optimize.design import GroupMeasure, optimize_design, score_design
+    from .rays import HitResult, PathResult, RayBundle, aimed_grid, check_path, hits
+    from .scene import Scene, SceneError, load_scene, scene_from_dict
+    from .scene import check_rays as check_rays
+    from .scene.aiming import PupilAim, audit_aim, resolve_aim
 
 __all__ = [
     "CaseEvaluation", "DesignCase", "GroupEvaluation", "GroupMeasure", "PreparedDesignGroup",
@@ -32,35 +39,36 @@ __all__ = [
 ]
 
 
-def physical_optics(scene: Scene, detector: str, *, source: str, width_mm: float | None = None, samples: int = 512,
-                    padding: int = 2, result: TraceResult | None = None, allow_large: bool = False,
-                    solver: str = "auto", output_width_mm: float | None = None) -> "PhysicalResult":
-    """Propagate a Gaussian or collimated source along traced routes to a detector or monitor.
+_EXPORTS = {
+    "._api": ("physical_optics", "trace_report"),
+    ".analysis.convergence": ("check_convergence",),
+    ".analysis.field_quality": ("Preview", "check_field_quality"),
+    ".analysis.report": ("summarize",),
+    ".design": ("CaseEvaluation", "DesignCase", "Evaluation", "GroupEvaluation", "PreparedDesign",
+                "PreparedDesignGroup", "prepare_scene"),
+    ".engine.trace": ("TraceResult", "ghost_orders", "trace", "trace_many"),
+    ".geometry": ("Frame",),
+    ".mechanics": ("box_from_frame", "convex_blocker", "rear_box"),
+    ".optimize.design": ("GroupMeasure", "optimize_design", "score_design"),
+    ".rays": ("HitResult", "PathResult", "RayBundle", "aimed_grid", "check_path", "hits"),
+    ".scene": ("Scene", "SceneError", "check_rays", "load_scene", "scene_from_dict"),
+    ".scene.aiming": ("PupilAim", "audit_aim", "resolve_aim"),
+}
+# Submodules historically available as attributes after just `import optomech`.
+_MODULES = {"_native", "analysis", "cli", "design", "engine", "geometry", "mechanics", "optimize",
+            "parts", "rays", "scene", "sequential", "wave"}
 
-    Return the complex field, transverse coordinates in mm and a JSON-ready report.
-    Inspect report["diagnostics"] and check convergence in width_mm, samples and padding.
-    For split routes reuse trace(scene, record_paths=True). Read .irradiance for the intensity
-    summed across independent components, and report["coupled_power"] for a resolved fibre.
-    """
-    from .analysis.physical import physical_optics as propagate
 
-    if result is None:
-        check_rays(scene, allow_large)
-    return propagate(scene, detector, source=source, width_mm=width_mm, samples=samples, padding=padding, result=result,
-                     solver=solver, output_width_mm=output_width_mm)
+def __getattr__(name: str):
+    if name in _MODULES:
+        return import_module(f".{name}", __name__)
+    for module, names in _EXPORTS.items():
+        if name in names:
+            value = getattr(import_module(module, __name__), name)
+            globals()[name] = value
+            return value
+    raise AttributeError(f"module {__name__!r} has no attribute {name!r}")
 
 
-def trace_report(scene: Scene, *, ghosts: int | None = None, allow_large: bool = False,
-                 field_quality: str = "full", on_preview: Preview | None = None) -> dict:
-    """Run the standard trace command in Python, including its memory guard and ghost settings.
-
-    Use the scene's fresnel.ghost_order (default zero) unless ghosts overrides it.
-    Set field_quality="fast" to defer beam fits, or "progressive" to send the fast
-    report to on_preview before returning the full report from the same trace.
-    For raw ray arrays use trace instead, passing ghost_order explicitly to include ghosts.
-    """
-    check_field_quality(field_quality)
-    check_rays(scene, allow_large)
-    order = ghost_orders(scene) if ghosts is None else ghosts
-    return summarize(scene, trace(scene, ghost_order=order, record_segments="report"),
-                     field_quality=field_quality, on_preview=on_preview)
+def __dir__() -> list[str]:
+    return sorted(set(globals()) | _MODULES | {name for names in _EXPORTS.values() for name in names})

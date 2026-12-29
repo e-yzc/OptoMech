@@ -47,7 +47,8 @@ def _key(material: str) -> str:
 @lru_cache(maxsize=1)
 def _database() -> tuple[dict[str, Material], dict[str, str]]:
     """The materials by name, and every normalised name or alias to that name."""
-    raw = yaml.safe_load((Path(__file__).with_name("materials.yaml")).read_text(encoding="utf-8"))
+    text = Path(__file__).with_name("materials.yaml").read_text(encoding="utf-8")
+    raw = yaml.load(text, Loader=getattr(yaml, "CSafeLoader", yaml.SafeLoader))
     table: dict[str, Material] = {}
     lookup: dict[str, str] = {}
     for name, r in raw.items():

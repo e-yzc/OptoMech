@@ -88,7 +88,7 @@ def test_fetch_is_slow_narrow_and_says_what_it_is(tmp_path, monkeypatch):
             return b"ISO-10303-21;\nHEADER;\nEND-ISO-10303-21;\n"
 
     monkeypatch.setenv("OPTOMECH_CACHE", str(tmp_path))
-    monkeypatch.setattr(vendor.urllib.request, "urlopen", lambda request, timeout: Reply(request))
+    monkeypatch.setattr("urllib.request.urlopen", lambda request, timeout: Reply(request))
     monkeypatch.setattr(vendor.time, "sleep", sleeps.append)
 
     rows = vendor.fetch(["TR30/M", "TR50/M", "TR30/M", "TR75/M"])

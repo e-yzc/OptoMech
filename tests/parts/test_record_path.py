@@ -1,6 +1,7 @@
 """catalog.record_path: the file a record was read from, out of the index the catalog's cached load keeps."""
 import builtins
 import datetime
+import os
 import shutil
 from pathlib import Path
 
@@ -61,7 +62,11 @@ source: {checked: 2025-01-01, bound: .inf}
         m.setattr(yaml, "load", lambda *a, **kw: pytest.fail("parsed YAML on snapshot hit"))
         assert catalog.load_part("fixture")["source"] == {"checked": datetime.date(2025, 1, 1), "bound": float("inf")}
         assert catalog.record_path("fixture") == path
+        assert catalog.list_parts("post", "TEST") == [catalog.load_part("fixture")]
+        assert list(catalog._records()._decoded) == ["FIXTURE"]
+    before = path.stat()
     path.write_text(path.read_text().replace("length: 12", "length: 13"))
+    os.utime(path, ns=(before.st_atime_ns, before.st_mtime_ns))
     catalog._records.cache_clear()
     assert catalog.load_part("fixture")["mechanical"]["length"] == 13
     shutil.copy(path, path.with_name("duplicate.yaml"))
@@ -79,10 +84,12 @@ def test_checkout_recovers_from_a_corrupt_or_unwritable_cache(small_catalog, mon
     (checkout / "pyproject.toml").touch()
     original = catalog.load_part(numbers[0])
     cache, = (checkout / ".cache").iterdir()
-    cache.write_bytes(b"corrupt")
+    # Damaged data in an unrequested part must invalidate the entire index.
+    clean = cache.read_bytes()
+    cache.write_bytes(clean[:-3] + b"!" + clean[-2:])
     catalog._records.cache_clear()
     assert catalog.load_part(numbers[0]) == original
-    assert cache.read_bytes() != b"corrupt"
+    assert cache.read_bytes() == clean
     (checkout / ".cache").rename(checkout / "old")
     (checkout / ".cache").touch()
     catalog._records.cache_clear()

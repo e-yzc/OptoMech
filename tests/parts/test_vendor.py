@@ -37,8 +37,6 @@ def own_catalog(tmp_path, monkeypatch):
 
 
 def serve(monkeypatch, reply):
-    from optomech.parts import vendor
-
     def urlopen(request, timeout):
         if isinstance(reply, Exception):
             raise reply
@@ -50,7 +48,7 @@ def serve(monkeypatch, reply):
 
         return Reply()
 
-    monkeypatch.setattr(vendor.urllib.request, "urlopen", urlopen)
+    monkeypatch.setattr("urllib.request.urlopen", urlopen)
 
 
 def test_a_failed_download_is_reported_per_part_and_stops_nothing(cache, monkeypatch):

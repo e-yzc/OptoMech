@@ -13,8 +13,7 @@ import json
 import math
 import sys
 import tempfile
-import zlib
-from collections.abc import Iterator
+from collections.abc import Iterator, Mapping
 from contextlib import contextmanager, suppress
 from contextvars import ContextVar
 from functools import cache
@@ -177,14 +176,34 @@ def _check_fiber(record: dict, path: Path) -> None:
                            "cutoff_range_nm), or give a second MFD point")
 
 
-# The file each record of the current `_records()` load was read from, by upper-case part number. `_records()`
-# replaces it on every load, so `_records.cache_clear()` (an audit that rewrites a record, generic --write) drops both.
-_paths: dict[str, Path] = {}
+class _Catalog(Mapping[str, dict]):
+    """One catalog load. Keep selection and file lookup independent of record decoding."""
+
+    def __init__(self, meta: dict[str, list[str]], rows: dict[str, bytes], decoded: dict[str, dict]):
+        self.meta = meta  # upper-case part number -> [relative path, kind, vendor], in file order
+        self._rows = rows
+        self._decoded = decoded
+
+    def __iter__(self) -> Iterator[str]:
+        return iter(self.meta)
+
+    def __len__(self) -> int:
+        return len(self.meta)
+
+    def __getitem__(self, key: str) -> dict:
+        if key not in self._decoded:
+            name, kind, vendor = self.meta[key]
+            record = json.loads(self._rows[key], object_hook=_decode)
+            _check(record, CATALOG_DIR / name)
+            if (str(record["part_number"]).upper(), record["kind"], record["vendor"]) != (key, kind, vendor):
+                raise CatalogError(f"{name}: inconsistent catalog index")
+            self._decoded.setdefault(key, record)
+        return self._decoded[key]
 
 
-def _index(records: dict[str, dict]) -> tuple[dict[str, dict], dict[str, Path]]:
+def _index(records: dict[str, dict]) -> _Catalog:
     out: dict[str, dict] = {}
-    paths: dict[str, Path] = {}
+    meta: dict[str, list[str]] = {}
     for name, record in records.items():
         path = CATALOG_DIR / name
         _check(record, path)
@@ -193,8 +212,8 @@ def _index(records: dict[str, dict]) -> tuple[dict[str, dict], dict[str, Path]]:
             raise CatalogError(f"{path.parent.name}/{path.name}: part number '{record['part_number']}' is already "
                                f"used by a {out[key]['vendor']} record; rename one of them")
         out[key] = record
-        paths[key] = path
-    return out, paths
+        meta[key] = [name, record["kind"], record["vendor"]]
+    return _Catalog(meta, {}, out)
 
 
 def _encode(value):
@@ -221,7 +240,15 @@ def _decode(obj: dict):
 
 
 def _sources() -> dict[str, bytes]:
-    return {p.relative_to(CATALOG_DIR).as_posix(): p.read_bytes() for p in sorted(CATALOG_DIR.glob("*/*.yaml"))}
+    prefetched = None
+    if __package__:  # Wheel and portable builds also execute this file as a standalone script.
+        from .._prefetch import take
+
+        prefetched = take(CATALOG_DIR)
+    paths = {f"{p.parent.name}/{p.name}": p for p in sorted(CATALOG_DIR.glob("*/*.yaml"))}
+    if prefetched is not None and paths.keys() == prefetched.keys():
+        return {name: prefetched[name] for name in paths}
+    return {name: path.read_bytes() for name, path in paths.items()}
 
 
 def _parse(files: dict[str, bytes]) -> dict[str, dict]:
@@ -236,78 +263,95 @@ def _fingerprint(files: dict[str, bytes]) -> str:
     return digest.hexdigest()
 
 
-def _pack(files: dict[str, bytes], records: dict[str, dict]) -> bytes:
-    return json.dumps([_fingerprint(files), _encode(records)], ensure_ascii=False, allow_nan=False,
-                      separators=(",", ":")).encode()
+# Bump for changes to validation or encoding. Each snapshot is built from a fully checked catalog.
+_SCHEMA = 2
+
+
+def _json(value) -> bytes:
+    return json.dumps(value, ensure_ascii=False, allow_nan=False, separators=(",", ":")).encode()
+
+
+def _pack(files: dict[str, bytes], records: _Catalog) -> bytes:
+    # One JSON array. A literal newline cannot occur inside a compact JSON value, so
+    # each part can be decoded independently. Protect the index and all rows together.
+    header = _json([_SCHEMA, _fingerprint(files), records.meta])
+    payload = b",\n".join([header, *(_json(_encode(record)) for record in records.values())])
+    return b"[" + _json(hashlib.sha256(payload).hexdigest()) + b",\n" + payload + b"]"
+
+
+def _unpack(raw: bytes, files: dict[str, bytes] | None) -> _Catalog:
+    checksum, _, payload = raw.partition(b",\n")
+    if not payload.endswith(b"]") or checksum != b"[" + _json(hashlib.sha256(payload[:-1]).hexdigest()):
+        raise ValueError("damaged catalog snapshot")
+    header, *rows = payload[:-1].split(b",\n")
+    schema, digest, meta = json.loads(header)
+    if schema != _SCHEMA or len(rows) != len(meta):
+        raise ValueError("outdated catalog snapshot")
+    if files is not None and (digest != _fingerprint(files) or [m[0] for m in meta.values()] != list(files)):
+        raise ValueError("edited catalog")
+    return _Catalog(meta, dict(zip(meta, rows, strict=True)), {})
 
 
 def snapshot_bytes() -> bytes:
     """Build the packaged snapshot directly from validated YAML, ignoring any developer cache."""
     files = _sources()
-    records = _parse(files)
-    _index(records)
-    return _pack(files, records)
+    return _pack(files, _index(_parse(files)))
 
 
-def _write_cache(path: Path, files: dict[str, bytes], records: dict[str, dict]) -> None:
+def _write_cache(path: Path, files: dict[str, bytes], records: _Catalog) -> None:
     # Competing CLI processes can each publish a complete file. A read-only checkout still works.
     with suppress(OSError, TypeError, ValueError):
         path.parent.mkdir(parents=True, exist_ok=True)
         with tempfile.TemporaryDirectory(dir=path.parent) as directory:
             tmp = Path(directory) / path.name
-            # The compressed stream checksums the local cache, including the decoded part data.
-            tmp.write_bytes(zlib.compress(_pack(files, records), level=1))
+            tmp.write_bytes(_pack(files, records))
             tmp.replace(path)
 
 
 @cache
-def _records() -> dict[str, dict]:
-    global _paths
+def _records() -> _Catalog:
     root = Path(__file__).resolve().parents[2]
     checkout = CATALOG_DIR == root / "optomech/parts/catalog" and (root / "pyproject.toml").is_file()
-    snapshot = root / ".cache/catalog-v1.zlib" if checkout else CATALOG_DIR / "snapshot.json"
+    snapshot = root / f".cache/catalog-v{_SCHEMA}.json" if checkout else CATALOG_DIR / "snapshot.json"
     # Frozen apps and the offline viewer ship immutable catalogs. A checkout or regular
     # wheel can be edited, so verify all file names and contents even on a cache hit.
     fixed = getattr(sys, "frozen", False) or sys.platform == "emscripten"
     files = None if fixed else _sources()
     try:
-        raw = snapshot.read_bytes()
-        digest, records = json.loads(zlib.decompress(raw) if checkout else raw, object_hook=_decode)
-        if files is None or (digest == _fingerprint(files) and list(records) == list(files)):
-            out, _paths = _index(records)
-            return out
-    except (OSError, zlib.error, ValueError, TypeError, KeyError, AttributeError):
+        return _unpack(snapshot.read_bytes(), files)
+    except (OSError, ValueError, TypeError, KeyError, AttributeError, IndexError):
         pass
     if files is None:
         files = _sources()
-    records = _parse(files)
-    out, _paths = _index(records)
+    records = _index(_parse(files))
     if checkout:
         _write_cache(snapshot, files, records)
-    return out
+    return records
 
 
 def record_path(part_number: str) -> Path:
     """The file a part's record was read from, out of the index the catalog's cached load keeps: no file is opened.
     A file moved or removed since that load makes the catalog load again once."""
     key = str(load_part(part_number)["part_number"]).upper()  # an unknown part raises here, as load_part does
-    path = _paths.get(key) if key in _records() else None  # not in _records(): a synthetic_mounts fixture
+    meta = _records().meta.get(key)
+    path = CATALOG_DIR / meta[0] if meta else None
     if path is not None and not path.is_file():
         _records.cache_clear()
-        _records()
-        path = _paths.get(key)
+        meta = _records().meta.get(key)
+        path = CATALOG_DIR / meta[0] if meta else None
     if path is None:  # a synthetic_mounts fixture, or a part whose file went away
         raise CatalogError(f"no record file for '{part_number}'")
     return path
 
 
 def list_parts(kind: str | None = None, vendor: str | None = None) -> list[dict]:
-    return [r for r in _records().values() if (kind is None or r["kind"] == kind)
-            and (vendor is None or r["vendor"].lower() == vendor.lower())]
+    records = _records()
+    return [records[key] for key, (_, k, v) in records.meta.items() if (kind is None or k == kind)
+            and (vendor is None or v.lower() == vendor.lower())]
 
 
 def vendors() -> list[str]:
-    return sorted({r["vendor"] for r in _records().values()})
+    return sorted({v for _, _, v in _records().meta.values()})
 
 
 def is_synthetic(part_number: str) -> bool:

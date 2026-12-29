@@ -393,7 +393,7 @@ def test_a_generated_part_is_named_as_not_orderable_and_has_no_vendor_body(tmp_p
 
     checked = audit.audit(["GKM-25", "GPX25-099"])
     assert [p["status"] for p in checked["parts"]] == ["synthetic", "synthetic"] and checked["summary"]["synthetic"] == 2
-    monkeypatch.setattr(vendor.urllib.request, "urlopen", lambda *a, **k: pytest.fail("nothing to download for a generated part"))
+    monkeypatch.setattr("urllib.request.urlopen", lambda *a, **k: pytest.fail("nothing to download for a generated part"))
     assert vendor.fetch(["GKM-25"])[0]["status"].startswith("synthetic part")
     assert cad.missing_vendor_bodies(scene) == []  # its model is its body, so a vendor-body check has nothing to wait for
     assert cad.missing_vendor_bodies(real) == ["BA1S/M", "LMR1/M", "PH30/M", "TR30/M"]

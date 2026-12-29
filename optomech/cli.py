@@ -86,7 +86,8 @@ def _collision_options(parser: argparse.ArgumentParser) -> None:
 
 
 def _cmd_trace(args) -> dict:
-    from .view.render import png_target, render_irradiance, render_png
+    if args.png or args.irradiance:
+        from .view.render import png_target, render_irradiance, render_png
 
     scene = _load_scene(args.scene, args.rays, args.allow_large)
     png = png_target(args.png, args.scene, args.irradiance[1] if args.irradiance else None) if args.png else None
