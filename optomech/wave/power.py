@@ -30,12 +30,13 @@ def _wave():
     return wave
 
 
+def _buffer(x, dtype):
+    return np.require(x, dtype=dtype, requirements=("C", "A"))
+
+
 def _pair_terms(b: Beamlets) -> tuple[np.ndarray, np.ndarray]:
     """Each beamlet's phase written about the plane's origin, k (const + lin x + x Q x / 2): lin (n, 2), const."""
-    q = b.q.astype(_C)
-    p = b.p.astype(_C)
-    Qq = np.einsum("nij,nj->ni", b.Q, q)
-    return p - Qq, b.opl - (p * q).sum(-1) + 0.5 * (q * Qq).sum(-1)
+    return native.pair_terms(_buffer(b.q, _F), _buffer(b.p, _F), _buffer(b.Q, _C), _buffer(b.opl, _F))
 
 
 @np.errstate(divide="ignore", invalid="ignore", over="ignore")
@@ -242,15 +243,12 @@ def _copy_sum(b: Beamlets, label: np.ndarray, m: int, of: np.ndarray | None,
     inputs = (b.q, b.p, b.Q, b.c, lin, const, rq, rp)
 
     # Candidate indices and the narrow mask are contiguous arrays created by _candidates.
-    def buffer(x, dtype):
-        return np.require(x, dtype=dtype, requirements=("C", "A"))
-
     dtypes = (_F, _F, _C, _C, _C, _C, _F, _F)
     count = 1 if len(I) + n * (len(wide) + 1) < 2048 else workers()
-    native.pair_kernel(*(buffer(x, dtype) for x, dtype in zip(inputs, dtypes)), float(b.k),
-                    I, J, wide, narrow, buffer(mask, np.bool_), of is not None, buffer(label, np.int64),
-                    m, buffer(support, np.int64), float(POWER_CUT), acc,
-                    None if pol is None else buffer(pol, _C), count)
+    native.pair_kernel(*(_buffer(x, dtype) for x, dtype in zip(inputs, dtypes)), float(b.k),
+                    I, J, wide, narrow, _buffer(mask, np.bool_), of is not None, _buffer(label, np.int64),
+                    m, _buffer(support, np.int64), float(POWER_CUT), acc,
+                    None if pol is None else _buffer(pol, _C), count)
     return acc.sum(0)
 
 

@@ -59,17 +59,24 @@ int wmain(int argc, wchar_t** argv) {
 int main(int argc, char** argv) {
 #endif
     try {
-        constexpr auto usage = "Usage: optomech-native trace SCENE.yaml [--hits]";
+        constexpr auto usage = "Usage: optomech-native trace SCENE.yaml [--hits] [--ghosts N] [--no-field]";
         if (argc == 2 && Path(argv[1]) == "--help") {
-            std::cout << usage << "\nGeometric trace only. No fields, ghosts or collision checks.\n";
+            std::cout << usage << "\nRay transport, polarization, ghost rays and direct Gaussian beams. No collision checks.\n";
             return 0;
         }
         if (argc < 3 || (Path(argv[1]) != "trace" && Path(argv[1]) != "geometric"))
             throw std::invalid_argument(usage);
         Path path;
-        bool hits = false;
+        optomech::ReportOptions options;
         for (int i = 2; i < argc; ++i) {
-            if (Path(argv[i]) == "--hits") hits = true;
+            if (Path(argv[i]) == "--hits") options.hits = true;
+            else if (Path(argv[i]) == "--no-field") options.no_field = true;
+            else if (Path(argv[i]) == "--ghosts") {
+                if (++i == argc) throw std::invalid_argument(usage);
+                if (argv[i][0] < '0' || argv[i][0] > '8' || argv[i][1])
+                    throw std::invalid_argument("ghosts must be an integer from 0 to 8");
+                options.ghosts = argv[i][0] - '0';
+            }
             else if (path.empty()) path = argv[i];
             else throw std::invalid_argument(usage);
         }
@@ -81,7 +88,7 @@ int main(int argc, char** argv) {
             [](const std::string& name){ return lookup(parts, name, false); },
             [](const std::string& name){ return lookup(materials, name, true); });
         auto scene = optomech::build_scene(optomech::parse_yaml(data), records);
-        std::cout << optomech::geometric_report(scene, hits, workers()) << '\n';
+        std::cout << optomech::geometric_report(std::move(scene), options, workers()) << '\n';
     } catch (const std::exception& e) {
         std::cout << "{\"error\":" << optomech::quote(e.what()) << "}\n";
         return 2;

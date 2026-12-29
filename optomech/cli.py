@@ -387,7 +387,7 @@ def main(argv: list[str] | None = None) -> int:
         options.set_defaults(func=handler)
         return options
 
-    sub.add_parser("geometric", help="native geometric detector report without CAD or wave calculations",
+    sub.add_parser("geometric", help="native detector report with polarization and optional ghost rays",
                                add_help=False)
     arguments = sys.argv[1:] if argv is None else argv
     if arguments and arguments[0] == "geometric":

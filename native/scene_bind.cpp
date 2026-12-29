@@ -1,4 +1,5 @@
 #include "scene.h"
+#include "polarization.h"
 #include "owned.h"
 
 #include <nanobind/nanobind.h>
@@ -14,6 +15,67 @@ nb::tuple coordinates(const optomech::Vec& v) {
 } // namespace
 
 void bind_scene(nb::module_& m) {
+    using namespace optomech;
+    using Vectors = om::Array<const double, -1, 3>;
+    m.def("phase_components", &phase_components);
+    using Keys = om::Array<const physics::I, -1>;
+    m.def("interfering_sources", [](Keys owner, Keys path, om::Array<const double, -1> power, std::size_t count) {
+        om::check_rows(path.size(), owner, path, power);
+        std::vector<Arrival> arrivals(count);
+        for (std::size_t i = 0; i < path.size(); ++i)
+            arrivals.at(owner(i)).add(path(i), power(i));
+        std::vector<std::size_t> sources;
+        for (std::size_t i = 0; i < count; ++i)
+            if (arrivals[i].multiple) sources.push_back(i);
+        return sources;
+    });
+    m.def("pbs_shares", [](double et, double er) {
+        auto p = pbs_shares(et, er);
+        return nb::make_tuple(p[0], p[1], p[2], p[3]);
+    });
+    m.def("launch_basis", [](Vectors d, const Frame& frame) {
+        const auto n = d.shape(0);
+        om::check_rows(n, d);
+        om::Owned<double> x(n,3), y(n,3);
+        {
+            nb::gil_scoped_release release;
+            for (std::size_t i = 0; i < n; ++i) {
+                auto basis = launch_basis({d(i,0), d(i,1), d(i,2)}, frame);
+                for (int j = 0; j < 3; ++j) {
+                    x[3*i+j] = basis.first[j];
+                    y[3*i+j] = basis.second[j];
+                }
+            }
+        }
+        return nb::make_tuple(x.array(), y.array());
+    });
+    m.def("detector_jones", [](om::Array<const Complex, -1, 3> f, Vectors d) {
+        const auto n = d.shape(0);
+        om::check_rows(n, d, f);
+        om::Owned<Complex> result(n,2);
+        {
+            nb::gil_scoped_release release;
+            for (std::size_t i = 0; i < n; ++i) {
+                auto j = detector_jones({f(i,0), f(i,1), f(i,2)}, {d(i,0), d(i,1), d(i,2)});
+                result[2*i] = j[0];
+                result[2*i+1] = j[1];
+            }
+        }
+        return result.array();
+    });
+    m.def("ray_stokes", [](om::Array<const Complex, -1, 2> j) {
+        const auto n = j.shape(0);
+        om::check_rows(n, j);
+        om::Owned<double> result(n,3);
+        {
+            nb::gil_scoped_release release;
+            for (std::size_t i = 0; i < n; ++i) {
+                auto s = ray_stokes({j(i,0), j(i,1)});
+                for (int k = 0; k < 3; ++k) result[3*i+k] = s[k];
+            }
+        }
+        return result.array();
+    });
     m.def("lens_vertices", &optomech::lens_vertices);
     m.def("unit_vector", [](const optomech::Vec& axis) {
         return coordinates(optomech::unit(axis));

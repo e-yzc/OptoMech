@@ -41,11 +41,7 @@ from ..parts.materials import refractive_index
 def split_phase(deg: float) -> tuple[float, float]:
     """cos and sin of a plain splitter's reflection phase (scene.Surface.split_phase_deg), exact at quarter turns
     (90 deg gives (0, 1): the i of a lossless splitter, bit for bit)."""
-    if deg % 90 == 0:
-        q = int(deg // 90) % 4
-        return ((1.0, 0.0), (0.0, 1.0), (-1.0, 0.0), (0.0, -1.0))[q]
-    a = math.radians(deg)
-    return math.cos(a), math.sin(a)
+    return native.phase_components(deg)
 
 
 def _near_extent(s) -> float:

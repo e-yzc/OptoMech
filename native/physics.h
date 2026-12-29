@@ -6,12 +6,36 @@
 #include <cmath>
 #include <cstdint>
 #include <limits>
+#include <stdexcept>
 #include <tuple>
 #include <type_traits>
 
 namespace physics {
 using RayField = std::tuple<double, double, double, double, double, double>;
 using I = std::int64_t;
+
+inline bool tracked(double a, double b, double c, double d, double e, double f) {
+    return a*a + b*b + c*c + d*d + e*e + f*f > 0;
+}
+
+// First two Fresnel faces, encoded index + 1 in each ten-bit digit.
+inline constexpr int via_radix = 1024;
+inline std::array<I, 2> unpack_via(I via) {
+    return {via % via_radix - 1, via / via_radix % via_radix - 1};
+}
+
+inline I ghost_route(I order, I via, I surface, I base) {
+    constexpr I max = std::numeric_limits<I>::max();
+    if (order < 0 || order == max)
+        throw std::invalid_argument("Invalid ghost order");
+    if (order < 2 && surface < base - 1) {
+        const I mark = surface + 1, scale = order ? base : 1;
+        if (mark > max / scale || via > max - mark * scale)
+            throw std::invalid_argument("Ghost route cannot be represented");
+        via += mark * scale;
+    }
+    return via;
+}
 
 // A contiguous, non-owning view of one scene. The binding checks the packed
 // dimensions and indices before handing views to the per-ray functions.

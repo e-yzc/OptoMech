@@ -1,4 +1,4 @@
-// Scalar geometric transport for one scene. The Python adapter supplies views
+// Nonsequential transport for one scene. The Python adapter supplies views
 // into the existing packed arrays. A standalone caller owns the same tables.
 #include "transport.h"
 #include "interaction.h"
@@ -9,7 +9,7 @@
 #include <cmath>
 #include <limits>
 #include <stdexcept>
-#include <unordered_set>
+#include <unordered_map>
 #include <utility>
 
 namespace om::transport {
@@ -19,6 +19,7 @@ using std::size_t;
 constexpr double epsilon = 1e-9;
 // Same rolling path identity as wave/launch.py. Split children retain the launch ID.
 constexpr I multiplier = 1000003, modulus = 2147483647;
+constexpr I copy_seed = 1234567891;
 
 void require(bool ok, const char *message) {
     if (!ok)
@@ -35,8 +36,9 @@ void validate(const Tables &t) {
             "Inconsistent transport tables");
     for (I k = 0; k < n; ++k) {
         const I kind = si(k, I_KIND);
-        require(kind >= KIND_REFRACT && kind <= KIND_FILTER && kind != KIND_MONITOR &&
-                si(k, I_SP) == 0 && si(k, I_SHAPE) != 3, "Unsupported scalar transport surface");
+        require(kind >= KIND_REFRACT && kind <= KIND_PBS && kind != KIND_MONITOR &&
+                kind != KIND_PHASE && kind != KIND_PHASE_R && si(k, I_SP) >= 0 &&
+                si(k, I_SP) <= 1 && si(k, I_SHAPE) != 3, "Unsupported transport surface");
         require(si(k, I_NASPH) >= 0 && si(k, I_NASPH) <= sa.shape[1] &&
                 si(k, I_NPOLY) >= 0 && si(k, I_NPOLY) <= sp.shape[1], "Invalid asphere or polygon count");
         const I form = si(k, I_PROF), samples = si(k, I_NPROF);
@@ -44,7 +46,7 @@ void validate(const Tables &t) {
                 "Invalid filter profile");
         const I offset = si(k, I_SPEC_OFFSET);
         require(offset >= 0 && offset <= ss.shape[1], "Invalid spectrum offset");
-        for (I column : {I_NSPEC, I_NSPEC + 1})
+        for (I column : {I_NSPEC, I_NSPEC + 1, I_NSPEC_P, I_NSPEC_P + 1})
             require(si(k, column) >= 0 && si(k, column) <= ss.shape[1] - offset, "Invalid spectrum size");
     }
     for (I j = 0; j < b; ++j) {
@@ -77,7 +79,9 @@ struct Step {
     Interaction hit;
 };
 
-void advance(const Tables &t, const Params &params, const State *rays, size_t rows,
+template <bool polarized>
+void advance(const Tables &t, const Params &params, const State *rays, const Polarization *pol,
+             I order_limit, size_t rows,
              Step *steps, unsigned char *clipping, double *scratch) {
     const I n = t.sf.shape[0], b = t.bf.shape[0];
     const size_t workers = rows < 64 ? 1 : std::min(params.workers, rows);
@@ -101,8 +105,10 @@ void advance(const Tables &t, const Params &params, const State *rays, size_t ro
                 }
                 for (I c = 0; c < n; ++c)
                     clipping[i * n + c] = clip(c) < distance;
+                const auto [a, b0, c, d, e, f] = polarized ? pol[i].field : RayField{};
                 hit = interact_ray(k, distance, x, y, z, dx, dy, dz, r.medium, r.power, r.opl,
-                                   r.wi, r.path, false, false, 0, 0, 0, 0, 0, 0, multiplier, modulus,
+                                   r.wi, r.path, r.order < order_limit, polarized && tracked(a, b0, c, d, e, f),
+                                   a, b0, c, d, e, f, multiplier, modulus,
                                    sf, si, sa, nt, ss);
             }
         }
@@ -115,6 +121,7 @@ struct Segment {
     double wl, opl, medium, power;
     std::int8_t status;
     std::int32_t clipped;
+    std::int8_t order;
 
     void append(Segments &out, I bounce) const {
         out.start.push_back(start);
@@ -124,6 +131,10 @@ struct Segment {
         out.blocker.push_back(body);
         out.wavelength_nm.push_back(wl);
         out.bounce.push_back(bounce);
+        if (order) {
+            out.order.push_back(order);
+            return;
+        }
         out.opl.push_back(opl);
         out.index.push_back(medium);
         out.power.push_back(power);
@@ -147,8 +158,9 @@ void reserve_history(Segments &s, size_t rows) {
 // Power totals are partial sums per bounce. Respect this addition order even
 // when rays are split across workers and scratch chunks.
 struct Totals {
-    std::vector<double> hit, ring, behind, body, clipped;
-    Totals(I n, I b) : hit(n), ring(n), behind(n), body(b), clipped(n) {}
+    std::vector<double> hit, ring, behind, body, clipped, met, passed;
+    Totals(I n, I b, bool pol) : hit(n), ring(n), behind(n), body(b), clipped(n),
+                                   met(pol ? n : 0), passed(pol ? n : 0) {}
 
     void finish(Result &out) {
         auto add = [](auto &dest, auto &partial) {
@@ -162,16 +174,22 @@ struct Totals {
         add(out.from_behind_power, behind);
         add(out.body_power, body);
         add(out.clipped_power, clipped);
+        add(out.pol_met, met);
+        add(out.pol_passed, passed);
     }
 };
 } // namespace
 
-Result propagate(std::vector<State> live, const Tables &t, const Params &params) {
+Result propagate(std::vector<State> live, const Tables &t, const Params &params,
+                 std::vector<Polarization> pol) {
     using namespace physics;
     validate(t);
     require(params.workers > 0 && params.max_bounces >= 0 && params.max_rays >= 0 &&
             params.min_child_power >= 0 && params.min_child_power <= 1, "Invalid transport limits");
     require(live.size() <= size_t(params.max_rays), "Initial launch exceeds ray limit");
+    require(params.ghost_order >= 0 && params.ghost_order <= max_ghost_order && params.ghost_budget >= 0,
+            "Invalid ghost limits");
+    require(pol.size() == (params.polarized ? live.size() : 0), "Invalid polarization rows");
     for (const auto &ray : live)
         require(ray.wi >= 0 && ray.wi < t.ntab.shape[1], "Wavelength outside transport table");
 
@@ -188,17 +206,54 @@ Result propagate(std::vector<State> live, const Tables &t, const Params &params)
     out.stopped_power.resize(n);
     out.from_behind_power.resize(n);
     out.body_power.resize(b);
-    Totals totals(n, b);
+    std::vector<I> polarizer;
+    if (params.polarized) {
+        polarizer.resize(n);
+        out.pol_met.resize(n);
+        out.pol_passed.resize(n);
+        for (I k = 0, bit = 0; k < n && bit < 63; ++k)
+            if (t.si(k, I_KIND) == KIND_POLARIZER) polarizer[k] = I(1) << bit++;
+    }
+    Totals totals(n, b, params.polarized);
     std::vector<std::vector<State>> children(n);
+    std::vector<std::vector<Polarization>> child_pol(params.polarized ? n : 0);
     std::array<std::vector<Segment>, 3> segments;
+    std::array<std::vector<std::array<double, 6>>, 3> fields;
     if (params.recording == Recording::All)
         segments[2].reserve(live.size());
     std::vector<Step> steps;
     std::vector<unsigned char> clipping;
     std::vector<double> scratch;
     const size_t chunk = std::max<size_t>(1, (8u << 20) / (sizeof(Step) + n));
+    I order_limit = params.ghost_order, remaining = params.ghost_budget;
+
+    // Both limits spare every primary, dropping the last ghosts in stable
+    // order. A truncated bounce disables further Fresnel branches.
+    auto retain = [&](I ghosts) {
+        size_t kept = 0;
+        for (size_t i = 0; i < live.size(); ++i) {
+            if (live[i].order && ghosts-- <= 0) continue;
+            if (kept != i) {
+                live[kept] = live[i];
+                if (params.polarized) pol[kept] = pol[i];
+            }
+            ++kept;
+        }
+        live.resize(kept);
+        if (params.polarized) pol.resize(kept);
+        order_limit = 0;
+    };
 
     for (I bounce = 0; !live.empty(); ++bounce) {
+        if (params.ghost_order && bounce) {
+            const I ghosts = std::count_if(live.begin(), live.end(), [](const State &s) { return s.order; });
+            if (ghosts > remaining) {
+                if (order_limit) out.ghost_budget_exceeded = true;
+                retain(remaining);
+                if (live.empty()) break;
+            }
+            remaining -= std::min(remaining, ghosts);
+        }
         if (bounce == params.max_bounces) {
             out.stopped_at_bounce_limit = I(live.size());
             break;
@@ -217,12 +272,14 @@ Result propagate(std::vector<State> live, const Tables &t, const Params &params)
             steps.resize(rows);
             clipping.resize(rows * n);
             scratch.resize(std::min(rows, params.workers) * std::max<I>(n, 1));
-            advance(t, params, live.data() + offset, rows, steps.data(), clipping.data(), scratch.data());
+            auto run = params.polarized ? advance<true> : advance<false>;
+            run(t, params, live.data() + offset, params.polarized ? pol.data() + offset : nullptr,
+                order_limit, rows, steps.data(), clipping.data(), scratch.data());
             for (size_t i = 0; i < rows; ++i) {
                 const auto &r = live[offset + i];
                 const auto &[distance, k, h] = steps[i];
                 std::int32_t first = -1;
-                for (I c = 0; c < n; ++c) {
+                for (I c = 0; !r.order && c < n; ++c) {
                     if (clipping[i * n + c]) {
                         ++out.surface_clipped[c];
                         totals.clipped[c] += r.power;
@@ -230,7 +287,19 @@ Result propagate(std::vector<State> live, const Tables &t, const Params &params)
                             first = std::int32_t(c);
                     }
                 }
-                if (k < 0) {
+                if (h.status == DETECTED) {
+                    auto &hits = r.order ? out.ghost_hits : out.hits;
+                    if (hits.empty() && !r.order)
+                        hits.reserve(live.size());
+                    const auto &m = h.record;
+                    hits.push_back({{}, {}, size_t(r.id), m.x, m.y, r.power, h.opl,
+                                    {m.dx, m.dy, m.dz}, r.wavelength_nm, h.path, k, h.field,
+                                    params.polarized ? pol[offset+i].copy : std::int8_t(0),
+                                    r.order, r.via});
+                }
+                if (r.order) {
+                    // Ghosts contribute only to their own detector hits and drawing.
+                } else if (k < 0) {
                     ++out.escaped;
                     out.escape_ray.push_back(r.id);
                     out.escape_last.push_back(r.last);
@@ -257,60 +326,90 @@ Result propagate(std::vector<State> live, const Tables &t, const Params &params)
                     }
                     out.surface_wrong_medium[k] += h.wrong;
                     out.total_internal_reflections += h.tir;
-                    if (h.status == DETECTED) {
-                        // A detector often receives the entire surviving bundle.
-                        // Wait for the first hit so an empty detector costs nothing.
-                        if (out.hits.empty())
-                            out.hits.reserve(live.size());
-                        const auto &m = h.record;
-                        out.hits.push_back({{}, {}, size_t(r.id), m.x, m.y, r.power, h.opl,
-                                            {m.dx, m.dy, m.dz}, r.wavelength_nm, h.path, k});
+                    if (params.polarized && polarizer[k] && !(pol[offset+i].visited & polarizer[k])) {
+                        pol[offset+i].visited |= polarizer[k];
+                        totals.met[k] += r.power;
+                        if (h.status == CONTINUES) totals.passed[k] += h.power;
                     }
                 }
 
                 const auto mode = params.recording;
-                if (mode == Recording::All || (mode != Recording::None && r.chief) ||
-                    (mode == Recording::Report && (k >= n || (k >= 0 && t.si(k, I_PROF))))) {
+                if (mode == Recording::All || (mode == Recording::Chief && r.chief) ||
+                    (mode == Recording::Report && !r.order && (r.chief || k >= n || (k >= 0 && t.si(k, I_PROF))))) {
                     Vec end{h.x, h.y, h.z};
                     if (k < 0 || k >= n)
                         for (int j = 0; j < 3; ++j)
                             end[j] = r.pos[j] + r.dir[j] * (k < 0 ? params.escape_length : distance);
-                    segments[k >= n ? 0 : k < 0 ? 1 : 2].push_back({
+                    const int group = k >= n ? 0 : k < 0 ? 1 : 2;
+                    segments[group].push_back({
                         r.pos, end, r.id, k >= n ? -2 : k, k >= n ? k - n : -1, r.wavelength_nm,
-                        r.opl, r.medium, r.power, std::int8_t(h.status), first});
+                        r.opl, r.medium, r.power, std::int8_t(h.status), first, r.order});
+                    if (params.polarized && !r.order) {
+                        const auto &[a, b0, c, d, e, f] = pol[offset+i].field;
+                        fields[group].push_back({a, b0, c, d, e, f});
+                    }
                 }
-                if (h.status == SPLIT || h.status == CONTINUES) {
+                const bool split = h.status == SPLIT || h.status == GHOST;
+                if (split || h.status == CONTINUES) {
                     const Vec pos{h.x, h.y, h.z};
                     const auto &c = h.secondary;
-                    if (h.status == SPLIT && c.power > params.min_child_power * r.power) {
+                    if (split && c.power > params.min_child_power * r.power) {
+                        const auto via = h.status == GHOST ? ghost_route(r.order, r.via, k, via_radix) : r.via;
                         children[k].push_back({pos, {c.dx, c.dy, c.dz}, c.power, r.medium, h.opl,
-                                               r.wavelength_nm, r.id, r.wi, c.path, k, r.chief});
+                                               r.wavelength_nm, r.id, r.wi, c.path, k, r.chief,
+                                               std::int8_t(r.order + (h.status == GHOST)), std::int32_t(via)});
+                        if (params.polarized)
+                            child_pol[k].push_back({h.child_field, pol[offset+i].copy, pol[offset+i].visited});
                         ++made;
                     }
                     // Compaction never overwrites an unvisited row.
+                    if (params.polarized)
+                        pol[kept] = {h.field, pol[offset+i].copy, pol[offset+i].visited};
                     live[kept++] = {pos, {h.dx, h.dy, h.dz}, h.power, h.index, h.opl,
-                                    r.wavelength_nm, r.id, r.wi, h.path, k, r.chief};
+                                    r.wavelength_nm, r.id, r.wi, h.path, k, r.chief, r.order, r.via};
                 }
             }
         }
         totals.finish(out);
         // Match the stable body/escape/surface grouping of segment histories.
-        reserve_history(out.segments, segments[0].size() + segments[1].size() + segments[2].size());
+        if (!params.ghost_order)
+            reserve_history(out.segments, segments[0].size() + segments[1].size() + segments[2].size());
         for (auto &group : segments) {
             for (const auto &segment : group)
-                segment.append(out.segments, bounce);
+                segment.append(segment.order ? out.ghost_segments : out.segments, bounce);
             group.clear();
         }
-        if (kept + made > size_t(params.max_rays)) {
+        for (auto &group : fields) {
+            out.segments.field.insert(out.segments.field.end(), group.begin(), group.end());
+            group.clear();
+        }
+        if (!params.ghost_order && kept + made > size_t(params.max_rays)) {
             out.ray_limit = true;
             break;
         }
         live.resize(kept);
+        if (params.polarized) pol.resize(kept);
         if (made) {
             // Append reflected children after transmitted rays, by surface then parent.
             for (auto &group : children) {
                 live.insert(live.end(), group.begin(), group.end());
                 group.clear();
+            }
+            for (auto &group : child_pol) {
+                pol.insert(pol.end(), group.begin(), group.end());
+                group.clear();
+            }
+            if (live.size() > size_t(params.max_rays)) {
+                const I primary = std::count_if(live.begin(), live.end(), [](const State &s) { return !s.order; });
+                if (primary > params.max_rays) {
+                    out.ray_limit = true;
+                    break;
+                }
+                if (!out.ghost_dropped) {
+                    out.ghost_dropped = I(live.size()) - params.max_rays;
+                    out.light_at_drop = primary;
+                }
+                retain(params.max_rays - primary);
             }
         }
     }
@@ -334,15 +433,25 @@ Result trace(const std::vector<Ray> &rays, const Packed &p, const Params &params
              {p.ntab.data(), {n, nw, NTAB_COLS}}, {p.ss.data(), {8, p.n_spectrum}}};
     std::vector<State> live;
     live.reserve(rays.size());
-    std::unordered_set<std::string> sources;
-    for (const auto &r : rays)
-        live.push_back({r.pos, r.dir, r.power, r.medium, r.opl, r.wavelength_nm, I(live.size()),
-                        r.wi, 0, -1, sources.insert(r.source).second});
-    Result result = propagate(std::move(live), t, params);
-    for (auto &h : result.hits) {
-        h.source = rays[h.id].source;
-        h.detector = p.names[h.surface];
+    std::vector<Polarization> pol;
+    if (params.polarized) pol.reserve(rays.size());
+    std::unordered_map<std::string, I> chief;
+    std::vector<const std::string *> sources(rays.size());
+    for (const auto &r : rays) {
+        const I id = r.id == -1 ? I(live.size()) : r.id;
+        require(size_t(id) < rays.size() && (r.copy == 0 || (params.polarized && r.copy == 1)),
+                "Invalid polarization launch id or copy");
+        sources[id] = &r.source;
+        live.push_back({r.pos, r.dir, r.power, r.medium, r.opl, r.wavelength_nm, id, r.wi,
+                        r.copy * copy_seed, -1, chief.emplace(r.source, id).first->second == id});
+        if (params.polarized) pol.push_back({r.field, r.copy});
     }
+    Result result = propagate(std::move(live), t, params, std::move(pol));
+    for (auto *group : {&result.hits, &result.ghost_hits})
+        for (auto &h : *group) {
+            h.source = *sources[h.id];
+            h.detector = p.names[h.surface];
+        }
     return result;
 }
 } // namespace om::transport

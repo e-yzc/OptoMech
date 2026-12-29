@@ -137,12 +137,9 @@ def ray_stokes(jones: np.ndarray) -> np.ndarray:
     S2 +45 against -45 deg, S3 right against left circular as the source key `circular: right` gives it (a Jones
     vector (1, -i) / sqrt(2), turning clockwise as seen facing the oncoming light): S3 = 2 Im(Ex Ey*). A ray with
     no field in the plane (|jones| 0) has (0, 0, 0)."""
-    ex, ey = jones[:, 0], jones[:, 1]
-    ax, ay = np.abs(ex) ** 2, np.abs(ey) ** 2
-    s0 = ax + ay
-    cross = ex * np.conj(ey)
-    s = np.stack([ax - ay, 2 * cross.real, 2 * cross.imag], -1)
-    return np.where(s0[:, None] > 0, s / np.where(s0 > 0, s0, 1.0)[:, None], 0.0)
+    from .._native import native
+
+    return native.ray_stokes(np.ascontiguousarray(jones, dtype=np.complex128))
 
 
 def stokes(hits: dict[str, np.ndarray]) -> np.ndarray:

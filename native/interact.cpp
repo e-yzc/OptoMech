@@ -181,7 +181,7 @@ nb::tuple trace_mesh(Vector pos, Vector dirs, SF sf, SI si, SA sa,
 }
 
 bool tracked(const double *e) {
-    return e[0] * e[0] + e[1] * e[1] + e[2] * e[2] + e[3] * e[3] + e[4] * e[4] + e[5] * e[5] > 0;
+    return physics::tracked(e[0], e[1], e[2], e[3], e[4], e[5]);
 }
 
 template <bool pol>

@@ -10,13 +10,14 @@ from dataclasses import dataclass
 
 import numpy as np
 
+from .._native import native
 from ..engine import spatial
 from .matrices import _C, _F, _eye, _free_space, _transfer
 
 # How many sample spacings wide a beamlet is at least: below about 1.5 the sum ripples.
 OVERLAP = 2.0
-# Rays fill a Gaussian beam out to this many 1/e^2 radii; the power beyond is e^-8 of the total.
-TRUNCATION = 2.5
+# Rays fill a Gaussian beam out to this many 1/e^2 radii; the power beyond is exp(-2 * TRUNCATION**2).
+TRUNCATION = native.WAVE_TRUNCATION
 # Offsets of the four neighbouring rays at launch: position (mm) and direction cosine.
 DIFFERENTIAL = (1e-6, 1e-7)
 # A path key is updated with each surface a ray meets (k + 1 for surface k), so the neighbours of a ray are found at a
@@ -49,17 +50,15 @@ class FieldError(ValueError):
 
 def sunflower(n: int) -> np.ndarray:
     """n points spread evenly over the unit disk; point 0 is the centre."""
-    i = np.arange(n, dtype=float)
-    r = np.sqrt(i / max(n - 1, 1))
-    return np.stack([r * np.cos(i * _GOLDEN), r * np.sin(i * _GOLDEN)], -1)
+    u, v = np.empty(n), np.empty(n)
+    native.sunflower(u, v)
+    return np.stack([u, v], -1)
 
 
 def sunflower_area(n: int) -> np.ndarray:
     """The share of the disk each sunflower point stands for, relative to the rest: the centre and the outermost
     point stand for half a ring each (the trapezoid rule in r^2), so a sum over the points is an even integral."""
-    a = np.ones(n)
-    a[0] = a[-1] = 0.5
-    return a
+    return native.sunflower_area(n)
 
 
 @dataclass
@@ -91,11 +90,7 @@ class Launch:
 
 def gaussian_beam(src) -> tuple[float, float, float, float, float]:
     """Wavelength, waist radius, Rayleigh range, and the 1/e^2 radius and wavefront curvature at the source plane."""
-    lam = src.wavelength_nm * 1e-6
-    w0 = src.waist_diameter / 2
-    z_r = math.pi * w0 * w0 / lam
-    z = -src.waist_position  # the source plane, from the waist
-    return lam, w0, z_r, w0 * math.sqrt(1 + (z / z_r) ** 2), z / (z * z + z_r * z_r)
+    return native.gaussian_beam(src.wavelength_nm, src.waist_diameter, src.waist_position)
 
 
 def launch(src, first_optic_mm: float) -> Launch:
@@ -103,38 +98,11 @@ def launch(src, first_optic_mm: float) -> Launch:
     monitor (trace._trace_batch). A Gaussian whose first optic is within 3 Rayleigh ranges of its waist starts its
     rays across the beam in the source plane, along the wavefront there: they do not spread by diffraction, so ray
     powers through later apertures miss the beam's growth (the beamlets, and so the field, do not; known-limits)."""
-    n = src.rays
-    s, area = sunflower(n), sunflower_area(n)
-    if src.preview_pupil is not None:
-        # The eight compass points sit on the 1/e² contour for a Gaussian.
-        s = src.preview_pupil / TRUNCATION if src.type == "gaussian" else src.preview_pupil
-        area = np.ones(n)
-
-    def unit(p):
-        return np.concatenate([p, np.sqrt(1 - (p * p).sum(-1, keepdims=True))], -1)
-
-    if src.type == "gaussian":
-        lam, w0, z_r, w_s, curvature = gaussian_beam(src)
-        if not abs(first_optic_mm - src.waist_position) <= 3 * z_r:
-            # The first optic is in the far field of the waist: beamlets one per direction through the waist.
-            theta = lam / (math.pi * w0)
-            p = s * TRUNCATION * theta
-            d = unit(p)
-            z_w = src.waist_position
-            pos = np.concatenate([-z_w * p / d[:, 2:], np.zeros((n, 1))], -1)
-            weight = area * np.exp(-2 * (p * p).sum(-1) / theta**2)
-            return Launch("angle", p, TRUNCATION * theta * math.sqrt(math.pi / n), pos, d, weight / weight.sum(),
-                          area, -z_w / d[:, 2], lam, w0=w0, z_waist=z_w)
-        u = s * TRUNCATION * w_s
-        r2 = (u * u).sum(-1)
-        weight = area * np.exp(-2 * r2 / w_s**2)
-        return Launch("position", u, TRUNCATION * w_s * math.sqrt(math.pi / n),
-                      np.concatenate([u, np.zeros((n, 1))], -1), unit(u * curvature), weight / weight.sum(),
-                      area, 0.5 * curvature * r2, lam, w=w_s, curvature=curvature)
-    r = src.diameter / 2  # a collimated flat top
-    u = s * r
-    return Launch("position", u, r * math.sqrt(math.pi / n), np.concatenate([u, np.zeros((n, 1))], -1),
-                  unit(np.zeros_like(u)), area / area.sum(), area, np.zeros(n), src.wavelength_nm * 1e-6, flat=r)
+    gaussian = src.type == "gaussian"
+    diameter = src.waist_diameter if gaussian else src.diameter
+    return Launch(*native.wave_launch(src.rays, src.wavelength_nm, diameter,
+                                      src.waist_position if gaussian else 0.0, first_optic_mm,
+                                      gaussian, src.preview_pupil))
 
 
 def beamlet_widths(L: Launch, path_mm: float) -> tuple[float, list[float]]:

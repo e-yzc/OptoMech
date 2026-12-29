@@ -1,6 +1,6 @@
 // Overlap integrals and deterministic pair reduction.
-#include "buffers.h"
-#include "complex_math.h"
+#include "field_overlap.h"
+#include "owned.h"
 #include "parallel.h"
 
 #include <nanobind/stl/optional.h>
@@ -19,12 +19,18 @@ using Index = Array<const Int, -1>;
 using Mask = Array<const bool, -1>;
 using XY = Array<const double, -1, 2>;
 using Jones = Array<const Complex, -1, 2>;
-constexpr double pi = 3.14159265358979323846;
 
-Complex gouy_root(Complex z) {
-    double phase = std::arg(z);
-    if (phase < -pi / 2) phase += 2 * pi;
-    return std::polar(std::sqrt(std::abs(z)), 0.5 * phase);
+nb::tuple pair_terms(XY q, XY p, Array<const Complex, -1, 2, 2> Q, Array<const double, -1> opl) {
+    const size_t n = q.shape(0);
+    om::check_rows(n, q, p, Q, opl);
+    om::Owned<Complex> lin(n, 2), constant(n);
+    {
+        nb::gil_scoped_release release;
+        for (size_t i = 0; i < n; ++i)
+            constant[i] = optomech::field::pair_terms(q.data()+2*i, p.data()+2*i, Q.data()+4*i,
+                                                       opl(i), lin.data()+2*i);
+    }
+    return nb::make_tuple(lin.array(), constant.array());
 }
 
 struct Beamlets {
@@ -33,20 +39,8 @@ struct Beamlets {
     double k, cut;
 
     Complex overlap(size_t i, size_t j) const {
-        const Complex ik(0, k);
-        auto diff = [](const Complex *x, size_t i, size_t j) { return x[i] - std::conj(x[j]); };
-        const Complex a = -ik * diff(Q, 4*i, 4*j);
-        const Complex cc = -ik * diff(Q+1, 4*i, 4*j);
-        const Complex d = -ik * diff(Q+3, 4*i, 4*j);
-        const Complex v0 = ik * diff(lin, 2*i, 2*j);
-        const Complex v1 = ik * diff(lin+1, 2*i, 2*j);
-        const Complex e = ik * diff(constant, i, j);
-        const Complex det = a * d - cc * cc;
-        const Complex vSv = om::divide(d * v0 * v0 - 2.0 * cc * v0 * v1 + a * v1 * v1, det);
-        const Complex half = (a + d) * 0.5;
-        const Complex root = om::principal_root(half * half - det);
-        const Complex den = gouy_root(half + root) * gouy_root(half - root);
-        Complex out = om::divide(c[i] * std::conj(c[j]) * (2 * pi), den) * std::exp(0.5 * vSv + e);
+        Complex out = optomech::field::expanded_overlap(Q+4*i, lin+2*i, constant[i], c[i],
+                                                          Q+4*j, lin+2*j, constant[j], c[j], k);
         if (!std::isfinite(out.real()) || !std::isfinite(out.imag())) out = 0;
         if (pol) out *= pol[2*i] * std::conj(pol[2*j]) + pol[2*i+1] * std::conj(pol[2*j+1]);
         return out;
@@ -131,6 +125,8 @@ void pair_kernel(XY q, XY p, Array<const Complex, -1, 2, 2> Q, Array<const Compl
 
 void bind_power(nb::module_ &m) {
     using namespace nb::literals;
+    m.def("pair_terms", &pair_terms, "q"_a.noconvert(), "p"_a.noconvert(),
+          "Q"_a.noconvert(), "opl"_a.noconvert());
     m.def("pair_kernel", &pair_kernel, "q"_a.noconvert(), "p"_a.noconvert(), "Q"_a.noconvert(),
           "c"_a.noconvert(), "lin"_a.noconvert(), "constant"_a.noconvert(), "rq"_a.noconvert(),
           "rp"_a.noconvert(), "k"_a, "I"_a.noconvert(), "J"_a.noconvert(), "wide"_a.noconvert(),

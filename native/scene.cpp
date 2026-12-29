@@ -1,5 +1,7 @@
 #include "scene.h"
 #include "records.h"
+#include "polarization.h"
+#include "wave_scene.h"
 
 #include <algorithm>
 #include <cmath>
@@ -8,6 +10,10 @@
 #include <utility>
 
 namespace optomech {
+Vec cross(const Vec& a, const Vec& b) {
+    return {a[1]*b[2] - a[2]*b[1], a[2]*b[0] - a[0]*b[2], a[0]*b[1] - a[1]*b[0]};
+}
+
 namespace {
 using namespace physics;
 using std::string;
@@ -16,13 +22,10 @@ void require(bool condition, const string& message) {
     if (!condition) throw std::invalid_argument(message);
 }
 
-Vec cross(const Vec& a, const Vec& b) {
-    return {a[1]*b[2] - a[2]*b[1], a[2]*b[0] - a[0]*b[2], a[0]*b[1] - a[1]*b[0]};
-}
-
 Vec offset(Vec point, const Vec& direction, double distance) {
     for (int j = 0; j < 3; ++j) point[j] += distance * direction[j];
     return point;
+}
 }
 
 Vec world_vector(const Frame& frame, const Vec& local) {
@@ -31,6 +34,7 @@ Vec world_vector(const Frame& frame, const Vec& local) {
     return result;
 }
 
+namespace {
 constexpr double pi = 3.14159265358979323846;
 
 // Match the compensated sum used by Python 3.12 and later. All terms are nonnegative.
@@ -73,16 +77,22 @@ void launch(Scene& scene, const Value& spec, I wi) {
     source.position = spec.get("position").vec();
     source.axis = axis_of(spec);
     source.wavelength_nm = positive(spec.get("wavelength_nm"));
+    source.first_ray = scene.rays.size();
+    if (spec.has("polarization")) {
+        source.polarization = source_polarization(spec.get("polarization"));
+        scene.polarized = true;
+    }
     if (spec.has("body")) source.body = spec.get("body");
     auto frame = frame_from_axis(source.axis);
     const double flux = power(spec);
+    source.power = flux;
     auto emit = [&](Vec pos, Vec dir, double weight) {
         scene.rays.push_back({source.name, pos, dir, weight, source.wavelength_nm, 0, wi});
     };
     constexpr std::size_t max_rays = 5000000;
     if (source.type == "rays") {
         spec.keys({"name", "type", "position", "axis", "yaw_deg", "pitch_deg", "wavelength_nm",
-                   "launch", "power", "body"});
+                   "launch", "power", "body", "polarization"});
         const auto& launches = spec.get("launch").list();
         require(!launches.empty() && launches.size() <= 1000000, "expected 1 to 1000000 explicit rays");
         const auto first = scene.rays.size();
@@ -98,23 +108,42 @@ void launch(Scene& scene, const Value& spec, I wi) {
         }
         for (auto i = first; i < scene.rays.size(); ++i)
             scene.rays[i].power = flux * (scene.rays[i].power / weights.total());
-    } else if (source.type == "collimated") {
-        spec.keys({"name", "type", "position", "axis", "yaw_deg", "pitch_deg", "wavelength_nm",
-                   "diameter", "rays", "power", "body"});
-        const double diameter = positive(spec.get("diameter"));
-        const double count = spec.num("rays", 200);
+    } else if (source.type == "collimated" || source.type == "gaussian") {
+        const bool gaussian = source.type == "gaussian";
+        if (gaussian) {
+            spec.keys({"name", "type", "position", "axis", "yaw_deg", "pitch_deg", "wavelength_nm",
+                       "waist_diameter", "waist_position", "rays", "power", "body", "polarization"});
+            source.waist_position = dimension(spec.num("waist_position", 0));
+        } else {
+            spec.keys({"name", "type", "position", "axis", "yaw_deg", "pitch_deg", "wavelength_nm",
+                       "diameter", "diffraction", "rays", "power", "body", "polarization"});
+        }
+        const double diameter = positive(spec.get(gaussian ? "waist_diameter" : "diameter"));
+        source.waist_diameter = diameter;
+        source.wave = gaussian || (spec.has("diffraction") && spec.get("diffraction").boolean());
+        scene.wave |= source.wave;
+        if (gaussian)
+            require(source.wavelength_nm*1e-6/(pi*diameter/2) <= .25, "excessive Gaussian divergence");
+        const double count = spec.num("rays", gaussian ? 1000 : 200);
+        require(!source.wave || count >= 200, "wave sources require at least 200 rays");
         require(count >= 1 && count == std::floor(count) && count + scene.rays.size() <= max_rays &&
                 (!spec.has("rays") || spec.get("rays").scalar.find_first_of(".eE") == string::npos),
-                "invalid collimated ray count");
+                "invalid ray count");
         const auto n = static_cast<std::size_t>(count);
-        for (std::size_t i = 0; i < n; ++i) {
-            const auto [u, v] = sunflower(i, n);
-            Vec local{u * diameter / 2, v * diameter / 2, 0};
-            emit(offset(source.position, world_vector(frame, local), 1), frame[2], flux * (1 / count));
+        if (source.wave) {
+            // The field sampler selects position or angle after the first optic is known.
+            scene.rays.resize(source.first_ray + n, {source.name, {}, {}, 0., source.wavelength_nm, 0., wi});
+        } else {
+            for (std::size_t i = 0; i < n; ++i) {
+                const auto [u, v] = sunflower(i, n);
+                Vec local{u * diameter / 2, v * diameter / 2, 0};
+                emit(offset(source.position, world_vector(frame, local), 1), frame[2], flux * (1 / count));
+            }
         }
     } else {
         throw std::invalid_argument("unsupported source: " + source.type);
     }
+    source.count = scene.rays.size() - source.first_ray;
     scene.sources.push_back(std::move(source));
 }
 
@@ -144,6 +173,10 @@ struct Surface {
     double curvature = 0, half_width = 0, half_height = 0;
     double reflectance = 1, transmittance = 0, edge_start = 0, edge_end = 0;
     double coating = BARE, lo_nm = 0, hi_nm = Infinity;
+    std::array<double, 4> shares{};
+    double axis = 0, pol_x = 0, design_nm = 0;
+    double refl_p = 0, trans_p = 0, sp_phase = 0;
+    bool sp = false;
     Medium before, after;
 
     Surface(const Element& e, I type, double opening, double bezel)
@@ -166,6 +199,67 @@ double curvature(const Value& r) {
 double fraction(double x) {
     require(x >= 0 && x <= 1, "power fraction must lie between 0 and 1");
     return x;
+}
+
+double ratio(const Value& spec, const string& key, double fallback = Infinity) {
+    if (!spec.has(key)) return fallback;
+    const auto& v = spec.get(key);
+    if (v.scalar == ".inf" || v.scalar == "inf" || v.scalar == "infinity") return Infinity;
+    double x = positive(v);
+    require(x > 1, "extinction ratio must exceed one");
+    return x;
+}
+
+void transmission(Surface& s, const Value& params, bool catalog) {
+    if (s.kind == KIND_POLARIZER || s.kind == KIND_FARADAY || s.kind == KIND_WAVEPLATE) {
+        s.reflectance = 0;
+        s.transmittance = fraction(params.num("transmittance", 1));
+        require(s.transmittance > 0, "transmittance must be positive");
+        const auto key = s.kind == KIND_POLARIZER ? "transmission_axis_deg" :
+                         s.kind == KIND_FARADAY ? "rotation_deg" : "fast_axis_deg";
+        s.axis = dimension(params.get(key).number()) * (pi / 180);
+        if (s.kind == KIND_POLARIZER) s.pol_x = 1 / ratio(params, "extinction_ratio");
+        if (s.kind == KIND_WAVEPLATE) {
+            auto& ret = params.get("retardance");
+            const double waves = ret.scalar == "half" ? .5 : ret.scalar == "quarter" ? .25 : positive(ret);
+            double order = dimension(params.num("order", 0));
+            require(order >= 0 && std::floor(order) == order && (!params.has("order") ||
+                    params.get("order").scalar.find_first_of(".eE") == string::npos), "invalid waveplate order");
+            s.pol_x = order + waves;
+            if (params.has("design_wavelength_nm") || catalog)
+                s.design_nm = positive(params.get("design_wavelength_nm"));
+        }
+        return;
+    }
+    if (s.kind == KIND_PBS) {
+        require(!params.has("reflectance") && !params.has("transmittance") && !params.has("sp_phase_deg"),
+                "a polarizing splitter requires extinction ratios instead of optical fractions");
+        s.shares = pbs_shares(ratio(params, "extinction_ratio", 1000), ratio(params, "reflected_extinction_ratio"));
+        s.reflectance = (s.shares[2] + s.shares[3])/2;
+        s.transmittance = (s.shares[0] + s.shares[1])/2;
+        return;
+    }
+    require(!params.has("extinction_ratio") && !params.has("reflected_extinction_ratio"),
+            "extinction ratios require a polarizing beamsplitter");
+    auto amount = [&](const string& key, const string& side, double fallback) {
+        if (!params.has(key)) return fallback;
+        auto& v = params.get(key);
+        if (!v.is_map()) return fraction(v.number());
+        v.keys({"s","p"});
+        return fraction(v.get(side).number());
+    };
+    auto split = [&](const string& side, double& r, double& t) {
+        r = amount("reflectance", side, s.kind == KIND_SPLIT ? .5 : 1.);
+        t = amount("transmittance", side, 1-r);
+        require(r+t <= 1 + 1e-12, "reflectance + transmittance exceeds one");
+    };
+    split("s", s.reflectance, s.transmittance);
+    split("p", s.refl_p, s.trans_p);
+    s.sp_phase = dimension(params.num("sp_phase_deg", 0));
+    // A nonzero p phase changes the splitter passivity bound. Only the
+    // full scene validator currently checks this at both polarizations.
+    require(s.kind != KIND_SPLIT || !s.sp_phase, "unsupported splitter sp_phase_deg");
+    s.sp = s.sp_phase != 0 || s.reflectance != s.refl_p || s.transmittance != s.trans_p;
 }
 
 void lens(const Value& spec, Element& e, bool flip, double opening, double stop,
@@ -246,12 +340,15 @@ void element(Scene& scene, Records& records, const Value& spec, std::vector<Surf
 
     Value params;
     if (spec.has("part")) {
-        spec.keys({"name", "position", "axis", "yaw_deg", "pitch_deg", "mount", "base_deg", "part", "type", "flip"});
+        spec.keys({"name", "position", "axis", "yaw_deg", "pitch_deg", "mount", "base_deg", "part", "type", "flip",
+                   "transmission_axis_deg", "fast_axis_deg"});
         e.part = spec.get("part").text();
         const auto& part = records.part(e.part);
         e.type = part.get("kind").text();
         require(spec.str("type", e.type) == e.type, "part and type disagree");
         params = part.get("optical");
+        for (const char* key : {"transmission_axis_deg", "fast_axis_deg"})
+            if (spec.has(key)) params.fields[key] = spec.get(key);
         const auto& mech = part.get("mechanical");
         for (const char* key : {"diameter", "cube_side"})
             if (mech.has(key)) params.fields[key] = mech.get(key);
@@ -272,9 +369,18 @@ void element(Scene& scene, Records& records, const Value& spec, std::vector<Surf
                      "ar_band_nm", "radii", "thicknesses", "materials"});
         require(!params.has("ar_band_nm") || params.has("ar_reflectance"), "missing ar_reflectance");
     } else if (e.type == "mirror") {
-        params.keys({"diameter", "clear_aperture", "reflectance", "radius", "thickness"});
+        params.keys({"diameter", "clear_aperture", "reflectance", "radius", "thickness", "sp_phase_deg"});
     } else if (e.type == "beamsplitter") {
-        params.keys({"diameter", "clear_aperture", "reflectance", "transmittance", "cube_side", "thickness"});
+        params.keys({"diameter", "clear_aperture", "reflectance", "transmittance", "cube_side", "thickness",
+                     "polarizing", "extinction_ratio", "reflected_extinction_ratio", "sp_phase_deg"});
+    } else if (e.type == "polarizer") {
+        params.keys({"diameter", "clear_aperture", "size", "transmission_axis_deg", "extinction_ratio",
+                     "transmittance", "thickness"});
+    } else if (e.type == "waveplate") {
+        params.keys({"diameter", "clear_aperture", "size", "fast_axis_deg", "retardance", "order",
+                     "design_wavelength_nm", "thickness"});
+    } else if (e.type == "faraday_rotator") {
+        params.keys({"diameter", "clear_aperture", "rotation_deg", "transmittance", "thickness"});
     } else if (e.type == "detector") {
         params.keys({"diameter", "clear_aperture", "size", "pixel_um"});
         if (params.has("pixel_um")) positive(params.get("pixel_um"));
@@ -313,7 +419,11 @@ void element(Scene& scene, Records& records, const Value& spec, std::vector<Surf
             width = e.cube_side / std::sqrt(2.);
             height = e.cube_side / 2;
         }
-        const I kind = e.type == "mirror" ? KIND_MIRROR : e.type == "beamsplitter" ? KIND_SPLIT : KIND_DETECTOR;
+        const bool pbs = params.has("polarizing") && params.get("polarizing").boolean();
+        const I kind = e.type == "mirror" ? KIND_MIRROR :
+                       e.type == "beamsplitter" ? (pbs ? KIND_PBS : KIND_SPLIT) :
+                       e.type == "polarizer" ? KIND_POLARIZER : e.type == "waveplate" ? KIND_WAVEPLATE :
+                       e.type == "faraday_rotator" ? KIND_FARADAY : KIND_DETECTOR;
         Surface face(e, kind, opening, stop);
         face.half_width = width;
         face.half_height = height;
@@ -321,9 +431,9 @@ void element(Scene& scene, Records& records, const Value& spec, std::vector<Surf
             face.curvature = curvature(params.get("radius"));
             sag(face.curvature, e.diameter / 2);
         }
-        face.reflectance = fraction(params.num("reflectance", kind == KIND_SPLIT ? .5 : 1.));
-        face.transmittance = fraction(params.num("transmittance", 1 - face.reflectance));
-        require(face.reflectance + face.transmittance <= 1 + 1e-12, "reflectance + transmittance exceeds one");
+        transmission(face, params, !e.part.empty());
+        scene.polarized |= face.sp || kind == KIND_PBS || kind == KIND_POLARIZER ||
+                           kind == KIND_WAVEPLATE || kind == KIND_FARADAY;
         faces.push_back(std::move(face));
     }
     scene.elements.push_back(std::move(e));
@@ -361,6 +471,20 @@ void pack(Records& records, const std::vector<Surface>& faces, const std::vector
         f[REFL] = s.reflectance;
         f[TRANS] = s.transmittance;
         if (s.kind == KIND_SPLIT) f[POL_S] = 1; // Default quarter-wave split phase.
+        if (s.kind == KIND_PBS) std::copy(s.shares.begin(), s.shares.end(), f+PBS_TS);
+        if (s.kind == KIND_POLARIZER || s.kind == KIND_WAVEPLATE || s.kind == KIND_FARADAY) {
+            f[POL_C] = std::cos(s.axis);
+            f[POL_S] = std::sin(s.axis);
+            f[POL_X] = s.pol_x;
+            if (s.kind == KIND_WAVEPLATE) {
+                require(s.design_nm || w == 1, "waveplate requires design_wavelength_nm for several wavelengths");
+                f[POL_X] = s.pol_x * (s.design_nm ? s.design_nm : wavelengths[0]) * 1e-6;
+            }
+        }
+        if (s.sp) {
+            ints[I_SP] = 1;
+            std::tie(f[SP_C], f[SP_S]) = phase_components(s.sp_phase);
+        }
         double r = s.half_width ? std::hypot(s.half_width, s.half_height) : std::max(s.radius, s.stop);
         double h = std::max(std::abs(s.edge_start), std::abs(s.edge_end));
         if (s.kind != KIND_EDGE) {
@@ -376,9 +500,13 @@ void pack(Records& records, const std::vector<Surface>& faces, const std::vector
             if (s.kind == KIND_REFRACT) {
                 t[0] = s.before.index(records, nm);
                 t[1] = s.after.index(records, nm);
-            } else if (s.kind == KIND_MIRROR || s.kind == KIND_SPLIT) {
+            } else if (s.kind != KIND_DETECTOR && s.kind != KIND_EDGE) {
                 t[NT_REFL] = s.reflectance;
                 t[NT_TRANS] = s.transmittance;
+                if (s.sp) {
+                    t[NT_REFL_P] = s.refl_p;
+                    t[NT_TRANS_P] = s.trans_p;
+                }
             }
         }
     }
@@ -421,8 +549,9 @@ std::array<double, 2> sunflower(std::size_t i, std::size_t n) {
 }
 
 Scene build_scene(const Value& root, Records& records) {
-    root.keys({"name", "elements", "sources", "table", "mount_defaults", "optimize"});
+    root.keys({"name", "elements", "sources", "table", "mount_defaults", "optimize", "fresnel", "children"});
     Scene scene;
+    trace_settings(scene, root);
     scene.name = root.str("name", "untitled");
     if (root.has("table")) scene.table = root.get("table");
     if (root.has("mount_defaults")) {
@@ -453,6 +582,9 @@ Scene build_scene(const Value& root, Records& records) {
     }
     faces.insert(faces.end(), edges.begin(), edges.end());
     pack(records, faces, wavelengths, scene.packed);
+    scene.rays_launched = scene.rays.size();
+    if (scene.wave) launch_wave(scene);
+    if (scene.polarized) polarize_launch(scene);
     scene.assemblies = pack_mechanics(scene, records, scene.packed);
     return scene;
 }

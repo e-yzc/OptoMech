@@ -11,7 +11,7 @@ target_compile_definitions(om_yaml PUBLIC YAML_DECLARE_STATIC PRIVATE
     YAML_VERSION_MAJOR=0 YAML_VERSION_MINOR=2 YAML_VERSION_PATCH=7 YAML_VERSION_STRING="0.2.7")
 
 add_library(om_core STATIC transport.cpp value.cpp records.cpp dispersion.cpp scene.cpp mechanics.cpp
-    mechanics_scene.cpp geometric.cpp spot.cpp)
+    mechanics_scene.cpp geometric.cpp spot.cpp polarization.cpp field_core.cpp wave_scene.cpp)
 set_target_properties(om_core PROPERTIES POSITION_INDEPENDENT_CODE ON CXX_VISIBILITY_PRESET hidden)
 target_link_libraries(om_core PRIVATE om_yaml)
 target_compile_features(om_core PUBLIC cxx_std_17)

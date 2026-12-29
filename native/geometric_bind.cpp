@@ -13,12 +13,12 @@ using Column = om::Array<const double, -1>;
 
 void bind_geometric(nb::module_& m) {
     m.def("geometric_report", [](const std::string& text, nb::callable part, nb::callable material,
-                                  bool hits, std::size_t workers) {
+                                  bool hits, std::size_t workers, std::optional<int> ghosts, bool no_field) {
         Records records([&](const std::string& key){return nb::cast<std::string>(part(key));},
                         [&](const std::string& key){return nb::cast<std::string>(material(key));});
         auto scene = build_scene(parse_yaml(text), records);
         nb::gil_scoped_release release;
-        return geometric_report(scene, hits, workers);
+        return geometric_report(std::move(scene), {hits, no_field, ghosts}, workers);
     });
     m.def("dispersion", [](int formula, const std::vector<double>& c, Column w) {
         check_formula(formula, c.size());

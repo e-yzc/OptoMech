@@ -360,9 +360,8 @@ def paths_meet(scene: Scene, detector_hits: dict[str, dict]) -> dict[str, list[s
         if path.size < 2 or (path == path[0]).all():
             continue
         owner = np.searchsorted(ends, hits["ray"], side="right")
-        lit = hits["power"] > 0
-        for index in np.unique(owner[lit]).tolist():
-            if scene.sources[index].wave and np.unique(path[lit & (owner == index)]).size > 1:
+        for index in native.interfering_sources(owner, path, hits["power"], len(scene.sources)):
+            if scene.sources[index].wave:
                 out.setdefault(scene.sources[index].name, []).append(name)
     return out
 
@@ -407,20 +406,15 @@ def _jones(source):
     return source.polarization
 
 
-# A ray launched closer than this (the sine of its angle, rad) to its source's local x or -x takes its polarization
-# basis from local y (_polarize_launch). Beyond it, x projected across the ray is good to 1e-10 rad in direction.
-BASIS_EPS = 1e-6
-
-
 def _polarize_launch(sources, rays: list[np.ndarray], selective: bool = False) -> list[np.ndarray]:
     """The launched rays of these sources (pos, direc, wl, power, ray_id, opl, in launch order, as _launch gives them)
     with each ray's field E (n, 3) complex and its copy index (n,) int8 added. A polarized source's E is its Jones
     vector along its local x and y, both made square to the ray (for a ray off the source axis: x projected across it,
-    y = d x x). A ray within BASIS_EPS (rad) of local x or -x, where x has no direction across it, takes its basis
+    y = d x x). A ray within 1e-6 rad of local x or -x, where x has no direction across it, takes its basis
     from local y instead: y projected across the ray, x = y x d (a ray along +x: x' = -z, y' = y). The two are the same
     for a ray leaving x or -x towards the axis +z without a local y component (a fan in the x-z plane); elsewhere the
     switch turns the basis about the ray by the ray's azimuth about x, as the projected basis itself turns there with
-    that azimuth, and only within BASIS_EPS of x. An unpolarized source is launched twice, E along x (copy 0) and
+    that azimuth, and only within 1e-6 rad of x. An unpolarized source is launched twice, E along x (copy 0) and
     along y (copy 1), each copy with half the power: two incoherent copies of the same rays, the second after the
     first."""
     pos, direc, wl, power, ray_id, opl = rays
@@ -437,19 +431,7 @@ def _polarize_launch(sources, rays: list[np.ndarray], selective: bool = False) -
             out[6].append(np.zeros((src.rays, 3), dtype=np.complex128))
             out[7].append(np.zeros(src.rays, dtype=np.int8))
             continue
-        x = np.asarray(src.frame[0], dtype=np.float64)
-        e1 = x[None, :] - (d @ x)[:, None] * d
-        across = np.linalg.norm(e1, axis=1, keepdims=True)  # the sine of the ray's angle to x
-        near = across[:, 0] < BASIS_EPS
-        if near.any():  # along x: the basis from y (BASIS_EPS); every other ray as it is, bit for bit
-            y = np.asarray(src.frame[1], dtype=np.float64)
-            dn = d[near]
-            e2n = y[None, :] - (dn @ y)[:, None] * dn
-            e2n /= np.linalg.norm(e2n, axis=1, keepdims=True)
-            e1[near] = np.cross(e2n, dn)
-            across[near] = 1.0
-        e1 /= across
-        e2 = np.cross(d, e1)
+        e1, e2 = native.launch_basis(np.ascontiguousarray(d, dtype=np.float64), src.frame)
         jones = _jones(src)
         if jones is None:
             copies = [(e1.astype(np.complex128), power[sl] * 0.5, 0), (e2.astype(np.complex128), power[sl] * 0.5, 1)]
@@ -466,9 +448,8 @@ def detector_jones(field: np.ndarray, direction: np.ndarray) -> np.ndarray:
     """Rotate each transverse field to the detector plane along the shortest turn of its ray to the nearer
     normal (+z forward, -z backward). Both inputs are in detector coordinates. This is the xy part of that
     rotation for field perpendicular to direction. Unlike dropping z, it preserves lengths and orthogonality."""
-    z = direction[:, 2]
-    scale = np.where(z >= 0, 1.0, -1.0) / (1.0 + np.abs(z))
-    return field[:, :2] - direction[:, :2] * (scale * field[:, 2])[:, None]
+    return native.detector_jones(np.ascontiguousarray(field, dtype=np.complex128),
+                                 np.ascontiguousarray(direction, dtype=np.float64))
 
 
 # Ghost rays carry the surfaces of their first two reflections, packed in VIA_BITS bits each (index + 1; 0: none, or
@@ -1067,22 +1048,38 @@ def _trace_batch(scenes: list[Scene], max_bounces: int, max_rays: int, escape_le
                  np.zeros((0, K.NORD_MAX, 3)), np.zeros((0, K.NORD_MAX)), np.zeros((0, K.NORD_MAX)),
                  np.zeros((0, K.NORD_MAX), dtype=np.int64), np.zeros((0, K.NORD_MAX, 6)))
     alive: np.ndarray | None = None  # the rays that go on (a mask), where some trace stopped or ghosts were dropped
-    # Single scalar traces can run all bounces in the standalone transport core.
+
+    def note_budget(e):
+        notes[e].append(
+            f"ghost rays stopped after {budget:,} ray-bounces: the ghosts here are incomplete, "
+            "the light itself is not. Set fresnel: {ghost_order: 1} or children: {min_power: "
+            "0.01} to trace fewer ghosts in full")
+
+    def note_max_rays(e, primary, dropped):
+        total = max_rays + dropped
+        notes[e].append(
+            f"ghost rays dropped: {primary:,} rays of light and {total - primary:,} ghost rays passed "
+            f"max_rays={max_rays:,}; {dropped:,} ghost rays were dropped and no more were made. "
+            "The ghosts here are incomplete, the light itself is not. Raise max_rays (above "
+            f"{total:,} at least) to trace them in full")
+
+    # Single-scene traces can run all bounces in the standalone transport core.
     # The batch driver still owns coupled rays, monitor ties, special clipping
     # rules and the optional event histories. Choose once before any bounce.
     # The batch driver writes large histories directly into column buffers.
     # Above about 128k estimated segments, staging each bounce costs more than it saves.
     large_history = record_segments is True and power.size * SI.shape[1] > 131072
-    geometric = (G == E == 1 and not (large_history or axis or ghosting or polarized or monitors or phased or holes or
+    geometric = (G == E == 1 and not (large_history or axis or monitors or phased or holes or
                                      record_paths or record_power or power_planes or follows)
-                 and solid is None and max_bounces >= 0 and not SI[0, :, K.I_SP].any()
-                 and not (SI[0, :, K.I_KIND] > K.KIND["filter"]).any())
-    history = None
+                 and solid is None and max_bounces >= 0 and not (SI[0, :, K.I_SP] > 1).any())
+    history = ghost_history = None
     if geometric:
         recording = {False: 0, "chief": 1, "report": 2, True: 3}[record_segments]
         packet = native.transport(pos, direc, power, n_med, opl, wl, wi, chief_keys,
                                   SF[0], SI[0], SA[0], SP[0], BF[0], NTAB[0], SS[0], XF[0], XI[0], XO[0],
-                                  max_bounces, max_rays, cmin[0], escape_length, recording, threads, CULL)
+                                  max_bounces, max_rays, cmin[0], escape_length, recording, threads, CULL,
+                                  orders[0], budget, ray_id, path, efield.view(np.float64) if polarized else no_field,
+                                  pcopy if polarized else no_copy)
         for key, values in zip(("hits", "wrong", "stopped", "behind", "clipped"), packet["counts"], strict=True):
             count[key][0] = values
         for key, values in zip(("hit", "stopped", "behind", "clipped"), packet["weights"], strict=True):
@@ -1093,9 +1090,25 @@ def _trace_batch(scenes: list[Scene], max_bounces: int, max_rays: int, escape_le
         escaped[0] = packet["escapes"][0].size
         if escaped[0]:
             escape_chunks.append((np.zeros_like(packet["escapes"][0]), *packet["escapes"]))
-        if packet["hits"][0].size:
-            seen_chunks.append((np.zeros_like(packet["hits"][0]), *packet["hits"]))
-        history = packet.get("segments")
+        for name, hit_packets in (("hits", seen_chunks), ("ghost_hits", ghost_chunks)):
+            if name in packet:
+                cols = packet[name]
+                values = (np.zeros_like(cols[0]), *cols)
+                if polarized:
+                    values = (*values[:-2], cols[-2].view(np.complex128), cols[-1])
+                hit_packets.append(values)
+        if pol_track:
+            weight["pol_met"][0], weight["pol_passed"][0] = packet["polarizers"]
+        if ghosting:
+            if packet["ghost_budget_exceeded"]:
+                note_budget(0)
+            primary, dropped = packet["ghost_limits"]
+            if dropped:
+                note_max_rays(0, primary, dropped)
+        if "segments" in packet:
+            cols = packet["segments"]
+            history = cols[:12] + ((cols[12].view(np.complex128),) if polarized else ())
+        ghost_history = packet.get("ghost_segments")
         tirs[0], at_limit[0] = packet["tirs"], packet["at_limit"]
         if packet["ray_limit"]:
             notes[0].append(f"stopped: ray count exceeded max_rays={max_rays} after beam splitting")
@@ -1117,10 +1130,7 @@ def _trace_batch(scenes: list[Scene], max_bounces: int, max_rays: int, escape_le
                             power_events.unresolved(ent[dropped], ray_id[dropped], wl[dropped], gorder[dropped],
                                                     last[dropped], power[dropped], pos[dropped], direc[dropped])
                         if gmax[e]:  # said once
-                            notes[e].append(
-                                f"ghost rays stopped after {budget:,} ray-bounces: the ghosts here are incomplete, "
-                                "the light itself is not. Set fresnel: {ghost_order: 1} or children: {min_power: "
-                                "0.01} to trace fewer ghosts in full")
+                            note_budget(e)
                         gmax[e] = 0
                 ghost_used = np.minimum(ghost_used + now, budget)
         if alive is not None:
@@ -1387,11 +1397,7 @@ def _trace_batch(scenes: list[Scene], max_bounces: int, max_rays: int, escape_le
                         power_events.unresolved(ent[dropped], ray_id[dropped], wl[dropped], gorder[dropped],
                                                 last[dropped], power[dropped], pos[dropped], direc[dropped])
                     if not any(note.startswith("ghost rays dropped:") for note in notes[e]):  # said once
-                        notes[e].append(
-                            f"ghost rays dropped: {int(light[e]):,} rays of light and {rows.size:,} ghost rays passed "
-                            f"max_rays={max_rays:,}; {dropped.size:,} ghost rays were dropped and no more were made. "
-                            "The ghosts here are incomplete, the light itself is not. Raise max_rays (above "
-                            f"{int(per_entry[e]):,} at least) to trace them in full")
+                        note_max_rays(e, int(light[e]), dropped.size)
                     gmax[e] = 0  # no more ghost children in this trace
 
     # Split what was gathered by entry, keeping each entry's own order.
@@ -1413,6 +1419,8 @@ def _trace_batch(scenes: list[Scene], max_bounces: int, max_rays: int, escape_le
         seg_by[0] = list(history)
     ghost_seg_by: list[list[np.ndarray] | None] = [None] * E
     link_names = ("id", "parent", "path", "wrong_medium")
+    if ghost_history is not None:
+        ghost_seg_by[0] = list(ghost_history)
     if segs or ghost_segs:
         # A column at a time, each bounce's pieces let go once joined (and the ghosts' split off a column at a time):
         # the segments are held about once, not two or three times over.

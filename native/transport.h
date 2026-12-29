@@ -10,6 +10,7 @@
 namespace om::transport {
 using physics::I;
 using Vec = std::array<double, 3>;
+inline constexpr int max_ghost_order = 8;
 
 struct Ray {
     std::string source;
@@ -18,6 +19,9 @@ struct Ray {
     double wavelength_nm = 0, opl = 0;
     I wi = 0;
     double medium = 1;
+    physics::RayField field{};
+    std::int8_t copy = 0;
+    I id = -1; // The two incoherent polarization copies share a launch id.
 };
 
 // Owning single-scene tables. Each surface occupies one row except for the
@@ -36,6 +40,9 @@ struct Hit {
     Vec dir;
     double wavelength_nm;
     I path, surface;
+    physics::RayField field{}; // Incident field in world coordinates.
+    std::int8_t copy = 0;
+    I order = 0, via = 0;
 };
 
 enum class Recording { None, Chief, Report, All };
@@ -47,6 +54,8 @@ struct Params {
     Recording recording = Recording::None;
     std::size_t workers = 1;
     bool cull = true;
+    I ghost_order = 0, ghost_budget = 1000000;
+    bool polarized = false;
 };
 
 struct Segments {
@@ -55,6 +64,8 @@ struct Segments {
     std::vector<double> wavelength_nm, opl, index, power;
     std::vector<std::int8_t> status;
     std::vector<std::int32_t> clipped;
+    std::vector<std::array<double, 6>> field;
+    std::vector<I> order;
 };
 
 struct Result {
@@ -67,6 +78,11 @@ struct Result {
     std::vector<I> escape_ray, escape_last, chief_body, chief_ray;
     std::vector<double> escape_power;
     Segments segments;
+    std::vector<Hit> ghost_hits;
+    Segments ghost_segments;
+    std::vector<double> pol_met, pol_passed;
+    bool ghost_budget_exceeded = false;
+    I ghost_dropped = 0, light_at_drop = 0;
 };
 
 Result trace(const std::vector<Ray> &rays, const Packed &packed, const Params &params = {});
@@ -91,7 +107,16 @@ struct State {
     double power, medium, opl, wavelength_nm;
     I id, wi, path = 0, last = -1;
     bool chief = false;
+    std::int8_t order = 0;
+    std::int32_t via = 0;
 };
 
-Result propagate(std::vector<State> live, const Tables &tables, const Params &params);
+struct Polarization {
+    physics::RayField field;
+    std::int8_t copy;
+    I visited = 0;
+};
+
+Result propagate(std::vector<State> live, const Tables &tables, const Params &params,
+                 std::vector<Polarization> polarization = {});
 } // namespace om::transport

@@ -32,15 +32,18 @@ def _material(name: str) -> str:
     return json.dumps({"formula": m.formula, "coefficients": m.coefficients, "range_um": m.range_um}, allow_nan=False)
 
 
-def _run(path: str | Path, hits: bool) -> str:
+def _run(path: str | Path, hits: bool, ghosts: int | None, no_field: bool) -> str:
     from ._native import native, workers
 
-    return native.geometric_report(Path(path).read_text(encoding="utf-8-sig"), _part, _material, hits, workers())
+    if ghosts is not None and (type(ghosts) is not int or not 0 <= ghosts <= 8):
+        raise ValueError("ghosts must be an integer from 0 to 8")
+    return native.geometric_report(Path(path).read_text(encoding="utf-8-sig"), _part, _material, hits, workers(),
+                                   ghosts, no_field)
 
 
-def geometric_trace(path: str | Path, *, hits: bool = False) -> dict:
-    """Trace native geometric scenes. Unsupported features raise ValueError. No CAD or wave calculations."""
-    return json.loads(_run(path, hits))
+def geometric_trace(path: str | Path, *, hits: bool = False, ghosts: int | None = None, no_field: bool = False) -> dict:
+    """Trace rays, polarization and direct Gaussian beams without CAD. Unsupported features raise ValueError."""
+    return json.loads(_run(path, hits, ghosts, no_field))
 
 
 def main(args: list[str]) -> int:
@@ -48,10 +51,12 @@ def main(args: list[str]) -> int:
 
     parser = argparse.ArgumentParser(prog="optomech geometric", description=geometric_trace.__doc__)
     parser.add_argument("scene")
+    parser.add_argument("--ghosts", type=int, help="Override fresnel.ghost_order (0 to 8).")
+    parser.add_argument("--no-field", action="store_true", help="Trace wave sources as rays without detector fields.")
     parser.add_argument("--hits", action="store_true", help="Include detector coordinates and optical path per ray.")
     options = parser.parse_args(args)
     try:
-        print(_run(options.scene, options.hits))
+        print(_run(options.scene, options.hits, options.ghosts, options.no_field))
     except (OSError, ValueError, RuntimeError) as exc:
         print(json.dumps({"error": str(exc)}))
         return 2

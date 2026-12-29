@@ -1,5 +1,9 @@
 #include "geometric.h"
 #include "spot.h"
+#include "polarization.h"
+#include "reduction.h"
+#include "wave_scene.h"
+#include <algorithm>
 #include <cmath>
 #include <iomanip>
 #include <locale>
@@ -37,7 +41,29 @@ double number(double v) {
 }
 
 using Hit = om::transport::Hit;
-void detector(std::ostream& out, const std::vector<const Hit*>& rows, bool group = true) {
+using Rows = std::vector<const Hit*>;
+
+bool has_field(const Hit* h) {
+    return std::apply(physics::tracked, h->field);
+}
+
+void ghost_report(std::ostream& out, const Rows& rows, int order) {
+    auto total = [](const Rows& group) {
+        return reduction::sum(0, group.size(), [&](auto i) { return group[i]->power; });
+    };
+    std::map<physics::I, Rows> orders;
+    for (auto* h : rows) orders[h->order].push_back(h);
+    out << R"(,"ghosts":{"order_traced":)" << order << R"(,"rays":)" << rows.size()
+        << R"(,"power":)" << number(total(rows)) << R"(,"by_order":[)";
+    Comma comma;
+    for (const auto& [n, group] : orders)
+        out << comma() << R"({"order":)" << n << R"(,"rays":)" << group.size()
+            << R"(,"power":)" << number(total(group)) << '}';
+    out << "]}";
+}
+
+void detector(std::ostream& out, const Rows& rows, const Scene& scene, const Rows* ghosts = nullptr,
+              int order = 0, const GaussianPlane* plane = nullptr, bool group = true) {
     std::vector<double> x,y,d,power,opl;
     for (const auto* h : rows) {
         if (h->power <= 0) continue;
@@ -49,6 +75,24 @@ void detector(std::ostream& out, const std::vector<const Hit*>& rows, bool group
     }
     auto s = measure_spot(x.size(),x.data(),y.data(),d.data(),power.data(),opl.data());
     out << R"({"rays":)" << rows.size() << R"(,"power":)" << number(s.power);
+    if (ghosts) ghost_report(out, *ghosts, order);
+    if (plane) {
+        out << R"(,"wave":{"model":"free_space_gaussian","paths":)" << plane->paths
+            << R"(,"port_power":)" << number(plane->port_power);
+        if (plane->visibility)
+            out << R"(,"visibility":)" << number(*plane->visibility);
+        else
+            out << R"(,"incident_radius_mm":)" << number(plane->radius)
+                << R"(,"curvature_per_mm":)" << number(plane->curvature)
+                << R"(,"rayleigh_range_mm":)" << number(plane->rayleigh)
+                << R"(,"waist_position_mm":)" << number(plane->waist);
+        out << '}';
+    }
+    if (scene.polarized && s.power > 1e-300 && std::any_of(rows.begin(), rows.end(), has_field)) {
+        auto v = stokes(rows, scene.packed);
+        out << R"(,"polarization":{"stokes_s1":)" << number(v[0]) << R"(,"stokes_s2":)" << number(v[1])
+            << R"(,"stokes_s3":)" << number(v[2]) << '}';
+    }
     if (group && !rows.empty()) {
         std::map<std::string, std::vector<const Hit*>> sources;
         for (auto* h : rows) sources[h->source].push_back(h);
@@ -57,7 +101,7 @@ void detector(std::ostream& out, const std::vector<const Hit*>& rows, bool group
             Comma comma;
             for (const auto& [source, hits] : sources) {
                 out << comma() << quote(source) << ':';
-                detector(out, hits, false);
+                detector(out, hits, scene, nullptr, 0, nullptr, false);
             }
             out << '}';
         }
@@ -80,21 +124,51 @@ void detector(std::ostream& out, const std::vector<const Hit*>& rows, bool group
 }
 }
 
-std::string geometric_report(const Scene& scene, bool hits, std::size_t workers) {
+std::string geometric_report(Scene&& scene, const ReportOptions& options, std::size_t workers) {
     om::transport::Params params;
     params.workers = workers;
+    params.polarized = scene.polarized;
+    params.min_child_power = scene.min_child_power;
+    params.ghost_order = options.ghosts.value_or(scene.ghost_order);
+    if (params.ghost_order < 0 || params.ghost_order > max_ghost_order)
+        throw std::invalid_argument("ghosts must be an integer from 0 to 8");
+    std::optional<GaussianPlane> plane;
     const auto& p = scene.packed;
     auto result = om::transport::trace(scene.rays, p, params);
+    if (scene.wave && !scene.polarized && !result.ray_limit && !result.stopped_at_bounce_limit) {
+        // Match trace_many: retrace only interfering wave sources as two
+        // incoherent launch states. Other sources retain their scalar rays.
+        std::map<std::pair<std::string, std::string>, Arrival> arrivals;
+        for (const auto& h : result.hits) arrivals[{h.source, h.detector}].add(h.path, h.power);
+        std::vector<bool> selected(scene.rays.size());
+        for (const auto& s : scene.sources) {
+            if (!s.wave) continue;
+            for (const auto& [key, arrival] : arrivals)
+                if (key.first == s.name && arrival.multiple) selected[s.first_ray] = true;
+        }
+        if (std::find(selected.begin(), selected.end(), true) != selected.end()) {
+            result = {};
+            scene.polarized = params.polarized = true;
+            polarize_launch(scene, selected);
+            result = om::transport::trace(scene.rays, p, params);
+        }
+    }
+    if (result.ghost_budget_exceeded || result.ghost_dropped)
+        throw std::runtime_error("ghost trace exceeded its budget");
     if (result.ray_limit || result.stopped_at_bounce_limit)
         throw std::runtime_error("geometric trace exceeded the ray or bounce limit");
     for (std::size_t i = 0; i < p.names.size(); ++i)
         if (result.surface_wrong_medium[i])
             throw std::runtime_error("unexpected incident medium at " + p.names[i]);
+    if (scene.wave && !options.no_field) plane = gaussian_plane(scene, result);
     std::ostringstream out;
     out.imbue(std::locale::classic());
     out << std::setprecision(17) << std::boolalpha;
-    out << R"({"mode":"geometric","scene":)" << quote(scene.name)
-        << R"(,"rays_launched":)" << scene.rays.size()
+    out << R"({"mode":)" << (plane ? "\"free_space_gaussian\"" : "\"geometric\"")
+        << R"(,"scene":)" << quote(scene.name);
+    if (scene.wave) out << R"(,"field_calculated":)" << plane.has_value();
+    if (params.ghost_order) out << R"(,"ghost_order":)" << params.ghost_order;
+    out << R"(,"rays_launched":)" << scene.rays_launched
         << R"(,"rays_blocked":)" << result.blocked << R"(,"rays_escaped":)" << result.escaped
         << R"(,"total_internal_reflections":)" << result.total_internal_reflections
         << R"(,"detectors":{)";
@@ -102,10 +176,13 @@ std::string geometric_report(const Scene& scene, bool hits, std::size_t workers)
     for (const auto& e : scene.elements)
         if (e.type == "detector") by_detector[e.name];
     for (const auto& h : result.hits) by_detector[h.detector].push_back(&h);
+    std::map<std::string, Rows> ghosts;
+    for (const auto& h : result.ghost_hits) ghosts[h.detector].push_back(&h);
     Comma comma;
     for (const auto& [name,rows] : by_detector) {
         out << comma() << quote(name) << ':';
-        detector(out,rows);
+        detector(out, rows, scene, params.ghost_order ? &ghosts[name] : nullptr,
+                 int(params.ghost_order), plane ? &*plane : nullptr);
     }
     out << R"(},"surfaces":[)";
     comma = {};
@@ -135,17 +212,36 @@ std::string geometric_report(const Scene& scene, bool hits, std::size_t workers)
         out << '}';
     }
     out << "}}";
-    if (hits) {
-        out << R"(,"hits":[)";
+    auto crossings = [&](const std::vector<Hit>& rows) {
+        out << '[';
         comma = {};
-        for (const auto& h : result.hits) {
+        for (const auto& h : rows) {
             out << comma() << R"({"source":)" << quote(h.source) << R"(,"detector":)" << quote(h.detector)
                 << R"(,"ray":)" << h.id << R"(,"x":)" << number(h.x) << R"(,"y":)" << number(h.y)
                 << R"(,"power":)" << number(h.power) << R"(,"opl":)" << number(h.opl)
                 << R"(,"wavelength_nm":)" << number(h.wavelength_nm) << R"(,"dir":[)"
-                << number(h.dir[0]) << ',' << number(h.dir[1]) << ',' << number(h.dir[2]) << "]}";
+                << number(h.dir[0]) << ',' << number(h.dir[1]) << ',' << number(h.dir[2]) << ']';
+            if (h.order) {
+                auto via = physics::unpack_via(h.via);
+                out << R"(,"order":)" << h.order << R"(,"via":[)" << via[0] << ',' << via[1] << ']';
+            }
+            if (scene.polarized && has_field(&h)) {
+                auto j = detector_jones(h, p);
+                out << R"(,"pol_copy":)" << int(h.copy) << R"(,"jones":[[)"
+                    << number(j[0].real()) << ',' << number(j[0].imag()) << "],["
+                    << number(j[1].real()) << ',' << number(j[1].imag()) << "]]";
+            }
+            out << '}';
         }
         out << ']';
+    };
+    if (options.hits) {
+        out << R"(,"hits":)";
+        crossings(result.hits);
+        if (params.ghost_order) {
+            out << R"(,"ghost_hits":)";
+            crossings(result.ghost_hits);
+        }
     }
     out << '}';
     return out.str();

@@ -124,6 +124,8 @@ jobs:
         run: |
           uv run scripts/build_geometric.py
           build/geometric-install/bin/optomech-native trace examples/clipped_beam.yaml | grep '"rays_blocked":323'
+          build/geometric-install/bin/optomech-native trace examples/michelson.yaml | grep '"port_power":0.87476'
+          build/geometric-install/bin/optomech-native trace examples/achromat.yaml --ghosts 2 | grep '"order_traced":2'
       - uses: actions/upload-artifact@v7
         if: github.ref_type == 'tag' || matrix.os == 'ubuntu-latest'
         with:

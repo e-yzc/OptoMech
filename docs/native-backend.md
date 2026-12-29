@@ -2,8 +2,9 @@
 
 The CLI, Python API, MCP server and desktop viewer use the same C++17 extension.
 The offline HTML viewer compiles those sources to WebAssembly and runs them in one browser worker.
-The extension and the standalone geometric command link the same C++ library. Python coordinates
-the full report, including fields, ghost rays and CAD checks.
+The extension and the standalone geometric command share C++ ray transport, polarization,
+Fresnel reflections, Gaussian launch sampling and field overlap calculations. Python coordinates
+the full report, including beamlet attachment, field diagnostics and CAD checks.
 
 ## Installation
 
@@ -40,11 +41,14 @@ and the compiler listed above. The build script supplies CMake and uses PyYAML t
 ```sh
 uv run scripts/build_geometric.py
 build/geometric-install/bin/optomech-native trace examples/clipped_beam.yaml
+build/geometric-install/bin/optomech-native trace examples/achromat.yaml --ghosts 2
+build/geometric-install/bin/optomech-native trace examples/michelson.yaml
 ```
 
 The executable reads a YAML scene at each launch and uses the parts and materials compiled into
 it. Rebuild after editing a catalog record. Keep the licences in `share/optomech` with the executable.
-Linux builds use the system OpenMP runtime. This command produces the geometric report only.
+Linux builds use the system OpenMP runtime. The executable follows the
+[`geometric` command's field limits](commands.md#geometric) and skips collision checks.
 
 ## Catalog loading
 

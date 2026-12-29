@@ -203,3 +203,19 @@ def test_monitor_waist_shift_is_along_the_monitor_axis(sign):
     assert wave.beam(waist)["beam_diameter_mm"] == pytest.approx([0.08, 0.08], abs=0.0001)
     assert wave.beam(waist)["waist_shift_mm"] == pytest.approx([0, 0], abs=0.001)
     assert waist.propagate(-x).opl == pytest.approx(b.opl, abs=1e-12)
+
+
+def test_native_free_space_power_in_a_round_detector(tmp_path):
+    from optomech import geometric_trace
+
+    path = tmp_path / "gaussian.yaml"
+    path.write_text("""
+sources:
+  - {name: s, type: gaussian, waist_diameter: 0.16, wavelength_nm: 532, position: [0,0,0], axis: [1,0,0]}
+elements:
+  - {name: cam, type: detector, diameter: 1, position: [120,0,0], axis: [1,0,0]}
+""", encoding="utf-8")
+    wave = geometric_trace(path)["detectors"]["cam"]["wave"]
+    w = math.hypot(0.08, 120 * 532e-6 / (math.pi * 0.08))
+    assert wave["incident_radius_mm"] == pytest.approx(w, rel=1e-13)
+    assert wave["port_power"] == pytest.approx(1 - math.exp(-2 * (0.5 / w)**2), rel=1e-13)

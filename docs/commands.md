@@ -137,14 +137,37 @@ number and intercepted power for each. Look at `surfaces` for rays clipped by a 
 direction, power and optical path of each detector crossing. In Python, call
 `optomech.geometric_trace("examples/clipped_beam.yaml", hits=True)`.
 
-Use explicit rays with directions or a collimated source. The command handles spherical and plane
-lens faces, cemented stacks, mirrors, beamsplitters and round or rectangular detectors. It traces
+Use explicit rays with directions, a collimated source or a Gaussian beam. The command handles spherical
+and plane lens faces, cemented stacks, mirrors, beamsplitters, polarizers, waveplates, Faraday rotators
+and round or rectangular detectors. It traces
 the specified placement, including supported post assemblies. It does not run an `optimize` block.
 The [standalone executable](native-backend.md#standalone-geometric-command) reads the same scenes.
 
-Collision checks are skipped (`collisions: null`). Use `trace` for mechanical diagnostics, other
-mount styles, Gaussian sources, polarization, ghost rays or field calculations. Unsupported scene
-features and YAML aliases give an error with exit status 2.
+```sh
+uv run optomech geometric examples/achromat.yaml --ghosts 2 --hits
+uv run optomech geometric examples/polarization.yaml
+uv run optomech geometric examples/michelson.yaml
+uv run optomech geometric examples/michelson_fringes.yaml --no-field
+```
+
+`--ghosts N` overrides `fresnel.ghost_order` for this run. The default is zero reflections.
+The detector's `ghosts.by_order` gives the power at each order separately from the signal.
+With `--hits`, `ghost_hits` includes the first two reflecting surface indices in `via`
+(`-1` for a missing reflection). Polarized hits carry the local Jones vector as two
+`[real, imaginary]` pairs. The two `pol_copy` values of unpolarized light add in power.
+
+At the bright port of the aligned Michelson, `power` counts 0.437382 of the launch power in rays.
+The two returns interfere constructively, so `wave.port_power` is 0.874764. The
+`free_space_gaussian` model applies to one centred Gaussian at normal incidence on one detector.
+It integrates the direct beam over the detector or combines up to two intact beams folded by
+plane mirrors and splitters. Folded paths require the detector to contain the beam. The model
+assumes clear propagation between surfaces and excludes diffraction from edges.
+
+Use `optomech trace` for the full beamlet calculation, including clipped or tilted returns, and
+for mechanical diagnostics. To inspect just the rays of a supported scene, pass `--no-field`
+or use `geometric_trace(path, no_field=True, ghosts=2)`. The report marks the omitted wave
+calculation with `field_calculated: false`. Collision checks are skipped (`collisions: null`).
+Unsupported features and YAML aliases give an error with exit status 2.
 
 ## trace
 

@@ -42,3 +42,44 @@ def test_geometric_never_downgrades_unsupported_physics(tmp_path):
     path.write_text("elements: []\nelements: []\n", encoding="utf-8")
     with pytest.raises(ValueError, match="duplicate"):
         geometric_trace(path)
+
+
+def test_native_ghost_paths_are_separate():
+    path = EXAMPLES / "achromat.yaml"
+    report = geometric_trace(path, ghosts=2, hits=True)
+    assert report["hits"] == geometric_trace(path, hits=True)["hits"]
+    ref = trace(load_scene(path), ghost_order=2, record_paths=True).ghost_hits["focus"]
+    for field in ("order", "via", "ray", "power", "opl"):
+        np.testing.assert_allclose([h[field] for h in report["ghost_hits"]], ref[field], atol=1e-14, rtol=1e-12)
+    assert report["detectors"]["focus"]["ghosts"]["power"] == pytest.approx(ref["power"].sum(), rel=1e-12)
+
+
+def test_native_polarization_and_incoherent_copies():
+    for name in ("polarization", "michelson"):
+        path = EXAMPLES / f"{name}.yaml"
+        report = geometric_trace(path, hits=True)
+        reference = trace(load_scene(path), wave=False, record_paths=True)
+        for detector, ref in reference.detector_hits.items():
+            rows = [h for h in report["hits"] if h["detector"] == detector]
+            np.testing.assert_array_equal([h["pol_copy"] for h in rows], ref["pol_copy"])
+            j = np.array([h["jones"] for h in rows])
+            np.testing.assert_allclose(j[:, :, 0] + 1j * j[:, :, 1], ref["jones"], atol=1e-13)
+            np.testing.assert_allclose([h["power"] for h in rows], ref["power"], atol=1e-14, rtol=1e-12)
+
+
+def test_native_interference_and_field_limits(tmp_path):
+    import yaml
+
+    path = EXAMPLES / "michelson.yaml"
+    bright = geometric_trace(path)["detectors"]["cam"]
+    assert bright["wave"]["port_power"] == pytest.approx(2 * bright["power"], rel=1e-12)
+    scene = yaml.safe_load(path.read_text(encoding="utf-8"))
+    mirror = next(el for el in scene["elements"] if el["name"] == "M1")
+    mirror["position"][0] += scene["sources"][0]["wavelength_nm"] * 1e-6 / 4
+    dark = tmp_path / "dark.yaml"
+    dark.write_text(yaml.safe_dump(scene), encoding="utf-8")
+    assert geometric_trace(dark)["detectors"]["cam"]["wave"]["port_power"] < 1e-10
+    clipped = EXAMPLES / "michelson_fringes.yaml"
+    with pytest.raises(ValueError, match="unsupported detector field"):
+        geometric_trace(clipped)
+    assert geometric_trace(clipped, no_field=True)["field_calculated"] is False

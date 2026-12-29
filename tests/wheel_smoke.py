@@ -44,7 +44,8 @@ report = trace_report(scene)
 with TemporaryDirectory() as directory:
     path = Path(directory) / "lens.yaml"
     path.write_text(yaml.safe_dump(data), encoding="utf-8")
-    spot = optomech.geometric_trace(path)["detectors"]["screen"]
+    spot = optomech.geometric_trace(path, ghosts=2)["detectors"]["screen"]
+    assert spot["ghosts"]["order_traced"] == 2
     assert spot["rays"] == 50 and round(spot["power"], 6) == report["detectors"]["screen"]["power"]
 assert "ghost_order" not in report and "ghosts" not in report["detectors"]["screen"]
 if find_spec("build123d") is None:

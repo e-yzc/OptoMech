@@ -176,15 +176,7 @@ nb::tuple regroup(Mask keep, size_t n_keep, Index par, Index slot, Index src, Ma
                     std::copy_n(ofield.data() + 6 * s, 6, field.data() + 6 * r);
             }
             if (child_status[c] == physics::GHOST) {
-                constexpr I max = std::numeric_limits<I>::max();
-                if (order[r] < 0 || order[r] == max)
-                    throw std::invalid_argument("Invalid ghost order");
-                if (order[r] < 2 && best_k(i) < via_base - 1) {
-                    const I mark = best_k(i) + 1, scale = order[r] ? via_base : 1;
-                    if (mark > max / scale || route[r] > max - mark * scale)
-                        throw std::invalid_argument("Ghost route cannot be represented");
-                    route[r] += mark * scale;
-                }
+                route[r] = physics::ghost_route(order[r], route[r], best_k(i), via_base);
                 ++order[r];
             }
         }

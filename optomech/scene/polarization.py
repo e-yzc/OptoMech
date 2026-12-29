@@ -36,16 +36,9 @@ def _ratio(spec: dict, key: str, who: str, default: float, what: str) -> float:
 def pbs_shares(extinction_ratio: float, reflected_extinction_ratio: float) -> tuple[float, float, float, float]:
     """A lossless polarizing beamsplitter's power fractions (Ts, Tp, Rs, Rp) from its extinction ratios Tp / Ts and
     Rs / Rp (each above 1, inf for none of the unwanted light): Ts + Rs = Tp + Rp = 1."""
-    et, er = extinction_ratio, reflected_extinction_ratio
-    if math.isinf(er):
-        rp = 0.0
-    elif math.isinf(et):  # no s passes, so all of it is reflected: Rp = 1 / er
-        rp = 1 / er
-    else:  # Tp = et Ts, Rs = er Rp, Ts + Rs = 1, Tp + Rp = 1
-        rp = (et - 1) / (et * er - 1)
-    tp = 1 - rp
-    ts = 0.0 if math.isinf(et) else tp / et
-    return ts, tp, 1 - ts, rp
+    from .._native import native
+
+    return native.pbs_shares(extinction_ratio, reflected_extinction_ratio)
 
 
 _SP_FRACTIONS = ("reflectance", "transmittance")
@@ -165,8 +158,9 @@ def _source_polarization(spec: dict, who: str) -> tuple[complex, complex] | None
         if not (_is_number(value) and math.isfinite(value)):
             raise SceneError(f"{who}: 'linear_deg' is the angle of the polarization from local x (horizontal) toward "
                              f"local y (up), in degrees; got {value!r}")
-        a = math.radians(value)
-        c, s = (round(math.cos(a)), round(math.sin(a))) if value % 90 == 0 else (math.cos(a), math.sin(a))
+        from .._native import native
+
+        c, s = native.phase_components(value)
         return (complex(c), complex(s))
     if key == "circular":
         if value not in ("right", "left"):
