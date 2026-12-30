@@ -469,7 +469,7 @@ def test_coordinate_undo_groups_typing_until_focus_changes():
     script = HTML[HTML.index("  let typing;"):HTML.index("  form.onkeydown", HTML.index("  let typing;"))]
     _run("""
     let value='0', drag=false, previews=0;
-    const form={addEventListener(k,f){this[k]=f}}, pendingHistory={undo:[]};
+    const tools={}, form={addEventListener(k,f){this[k]=f}}, pendingHistory={undo:[]};
     const snapshotDrafts=()=>({value}), remember=b=>pendingHistory.undo.push(b);
     const update=()=>{}, previewPositions=()=>previews++;
     """ + script + """
@@ -479,6 +479,13 @@ def test_coordinate_undo_groups_typing_until_focus_changes():
     type('x','8'); type('y','9');
     assert.equal(previews,5);
     assert.deepEqual(pendingHistory.undo.map(h=>h.value),['0','125','8']);
+    const slider = {dataset:{prop:'adjust_yaw_deg'}};
+    tools.oninput({target:{dataset:{}}}); // Auto-target settings are not edits.
+    for (const v of ['1','2','3']) { tools.oninput({target:slider}); value=v; }
+    tools.onchange();
+    tools.oninput({target:slider});
+    assert.equal(previews,9);
+    assert.deepEqual(pendingHistory.undo.map(h=>h.value),['0','125','8','9','3']);
     """)
 
 

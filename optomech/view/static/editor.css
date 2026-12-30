@@ -11,7 +11,7 @@ button.btn.danger { color: var(--bad); }
   box-shadow:0 12px 36px #0006; }
 #moveTitle { cursor:move; touch-action:none; user-select:none; }
 #moveForm select { max-width:100%; width:100%; }
-#stage #turnHandle { font:600 11px system-ui; padding:0 9px; white-space:nowrap; }
+#stage #turnHandle { padding:0 4px; white-space:nowrap; }
 #moveHandle, .worldAxis button { position:absolute; transform:translate(-50%,-50%); border-radius:16px;
   padding:0 6px; min-width:28px; height:28px; background:#18364c; color:inherit; border:1px solid currentColor;
   z-index:3; touch-action:none; cursor:grab; white-space:nowrap; }

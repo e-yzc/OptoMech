@@ -88,17 +88,37 @@
 #editor .implicit:not(:has(.changed)) .scrub::after {
   content:'Default'; display:block; font-size:10px; color:#97a9bc;
 }
-#editor .alignmentTools details { padding:6px 0; border-bottom:1px solid var(--line); }
-#editor .alignmentTools summary { color:var(--sel); cursor:pointer; }
-#editor .alignmentTools label { display:grid; gap:3px; margin:6px 0; }
-#editor .alignmentTools :is(input,select) { min-width:0; width:100%; box-sizing:border-box; }
-#editor .alignmentTools .row[hidden] { display:none; }
-#editor .alignmentTools .row { flex-wrap:wrap; }
-#editor .alignmentTools .row input { flex:1; }
-#editor .adjustRange { display:flex; align-items:center; gap:5px; margin:0 0 8px; }
-#editor .adjustRange .meta { flex:1; font-variant-numeric:tabular-nums; }
-#editor .adjustRange .btn { min-width:30px; padding:1px 7px; font-size:15px; }
-#editor .fineAdjust input:invalid { border-color:var(--bad); }
+#opticTools { position:absolute; right:12px; top:12px; z-index:6; max-width:calc(100% - 24px); }
+#app:has(#partDialog[open]) #opticTools { display:none; }
+.alignmentTools { display:flex; gap:3px; padding:3px; background:#151d27f5; border:1px solid #45586c;
+  border-radius:9px; box-shadow:0 3px 10px #0003; font-size:12px; }
+.alignmentTools summary { list-style:none; padding:6px 10px; border-radius:6px; cursor:pointer; font-weight:600; }
+.alignmentTools summary::-webkit-details-marker { display:none; }
+.alignmentTools summary:hover { background:#263746; }
+.alignmentTools details[open] summary { background:#285778; color:white; }
+.opticPanel { position:absolute; right:0; top:calc(100% + 6px); width:min(278px,var(--opticWidth,278px));
+  max-height:var(--opticHeight); box-sizing:border-box; background:#151d27fa; border:1px solid #45586c; padding:10px 13px 13px;
+  border-radius:10px; box-shadow:0 6px 18px #0004; overflow:auto; overscroll-behavior:contain; }
+.opticPanel header,.tuneBounds { display:flex; align-items:center; justify-content:space-between; }
+.opticPanel header { font-weight:650; color:var(--sel); overflow-wrap:anywhere; padding:0; min-height:0;
+  background:none; border:0; }
+.opticPanel header button { background:none; border:none; font-size:19px; cursor:pointer; color:var(--text); }
+.opticPanel label { display:grid; gap:4px; margin:8px 0; }
+.opticPanel :is(input,select) { min-width:0; width:100%; box-sizing:border-box; }
+.opticPanel :is(input[type=number],select) { height:26px; padding:3px 6px; border-radius:5px;
+  font:inherit; background:var(--bg); color:var(--text); border:1px solid var(--line); }
+.opticPanel input.changed { border-color:#c09958; }
+.opticPanel .row[hidden] { display:none; }
+.opticPanel .row { display:flex; gap:5px; flex-wrap:wrap; margin:8px 0; }
+.opticPanel .row input { flex:1; }
+.opticPanel .meta { margin:6px 0; line-height:1.4; }
+.opticPanel :empty.meta { display:none; }
+.tuneAxis { margin:5px 0 8px; }
+.tuneAxis label { grid-template-columns:1fr 104px 21px; align-items:center; margin:0; }
+.tuneAxis input[type=number] { text-align:right; appearance:textfield; font-variant-numeric:tabular-nums; }
+.tuneAxis input:invalid { border-color:var(--bad); }
+.tuneAxis input[type=range] { display:block; margin:3px 0; padding:0; accent-color:#76c9ff; cursor:ew-resize; }
+.tuneBounds { color:#acbed0; font-size:10px; font-variant-numeric:tabular-nums; }
 #editor input {
   text-align:right; height:25px; color:var(--text); font:12px ui-monospace,monospace;
   appearance:textfield; -moz-appearance:textfield;

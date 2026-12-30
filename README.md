@@ -164,12 +164,12 @@ along a ray, pick its segment before selecting the optic. With the bench focused
 the selection 45° in the current plane. In 3D and Iso, **R** rotates yaw, **T** pitch and **Y**
 roll where the optic has an editable axial setting. Each turn is one undoable draft edit.
 
-Select a mounted optic and open **Properties → Fine adjustment**. Drag a label, nudge
-with + or −, or enter an exact reading. Hold Alt for finer steps. The base and holder
+The viewer opens in schematic view. Select a mounted optic and open **Fine tune**
+in the viewer. Drag a slider or enter an exact reading. The base and holder
 stay fixed while the post, plate or carriage moves within its available travel.
 See [Adjusting installed optics](docs/installed-adjustments.md) for limits and assumptions.
 
-In **Properties → Auto-target**, choose an incoming ray and a motion. Center an optic
+In **Auto-target**, choose an incoming ray and a motion. Center an optic
 on the beam, align its axis, or aim through a mirror, splitter, grating, prism or lens
 at a component center or point. Choose the outgoing port for a splitter. Preview the
 alignment and inspect the whole beam and clearances before saving.

@@ -314,14 +314,14 @@ export function arrangement({$,h,state,drafts,begin,finish,preview}) {
     handle.hidden = !canTurn(items);
     const roll = !grouped(items) && items.every(row => rollField(row.item));
     const label = spatial ? 'Yaw R · Pitch T'+(roll ? ' · Roll Y' : '') : (view==='side'?'Pitch R':'Yaw R');
-    if (handle.textContent !== '↻ '+label) {
-      handle.textContent = '↻ '+label;
-      handle.title = label+' 45° per press Drag to rotate '+(view==='side'?'pitch':'yaw')+' Click for Arrange';
-    }
+    const title = label+' 45° per press Drag to rotate '+(view==='side'?'pitch':'yaw')+' Click for Arrange';
+    if (handle.title !== title) handle.title = title;
     const half = handle.offsetWidth/2;
     const left = Math.max(half+(spatial ? 36 : 4),Math.min(stage.clientWidth-half-4,x+36));
     handle.style.left = left+'px';
-    handle.style.top = Math.max(16,y-40)+'px';
+    const expanded = spatial && move.getAttribute('aria-pressed') === 'true';
+    const top = expanded ? (y >= 130 ? y-112 : y+112) : y-40;
+    handle.style.top = Math.max(16,Math.min(stage.clientHeight-16,top))+'px';
     move.hidden = !spatial;
     if (spatial) {
       axes ??= translationHandles({$,h,rows,begin,finish,preview,patch,state,pivotPoint});

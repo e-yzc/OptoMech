@@ -120,6 +120,10 @@ function aimPanel(h,item,state,apply,solve) {
       message.textContent = 'Checking the selected path…';
       const result = await solve(req);
       if (!panel.isConnected || data !== state()) throw Error('Trace changed. Refresh rays and try again.');
+      // Suppress numerical noise when the solver returns a neutral mount setting.
+      for (const [key,value] of Object.entries(result.changes)) {
+        if (key.startsWith('adjust_') && Math.abs(value) < 1e-10) result.changes[key] = 0;
+      }
       apply(result.changes);
       message.textContent = result.message;
     } catch (e) { message.textContent = e.message; }
@@ -145,32 +149,47 @@ export function mountAxes(limits = {}) {
 
 export function alignmentTools({h,item,state,apply,solve,field}) {
   const tools = h('div',{class:'alignmentTools'});
+  const sliders = [];
+  tools.sync = () => {
+    for (const [slider,input] of sliders) if (Number.isFinite(input.valueAsNumber)) slider.value = input.value;
+  };
   const axes = mountAxes(item.adjustment_limits);
   if (axes.length) {
-    const panel = h('details',{class:'fineAdjust'},h('summary',{text:'Fine adjustment · '+(item.stack?.optic_mount || 'post')}),
-      h('p',{class:'meta',text:'Offsets from installation. The base and holder stay fixed. Drag a label or enter an exact offset. Hold Alt for fine steps.'}));
+    const panel = h('details',{class:'fineAdjust'},h('summary',{text:'Fine tune'}));
     for (const {key,label,unit,min,max} of axes) {
-      const row = field(key,label+' ('+unit+')');
-      const input = row.querySelector('input');
+      const input = field(key,label+' ('+unit+')');
       input.min = min;
       input.max = max;
-      input.step = 'any';
-      const format = x => String(+x.toFixed(6));
-      const bounds = h('span',{class:'meta',text:format(min)+' to '+format(max)+' '+unit});
-      const step = Math.min(.01,(max-min)/100);
-      const nudge = sign => h('button',{type:'button',class:'btn',text:sign>0?'+':'−',
-        'aria-label':(sign>0?'Increase ':'Decrease ')+label,
-        title:'Step '+format(step)+' '+unit+' · Alt for 10× finer',onclick:event=>{
-          const delta = step*sign*(event.altKey ? .1 : 1);
-          const next = Math.min(max,Math.max(min,(input.valueAsNumber || 0)+delta));
-          apply({[key]:+next.toPrecision(12)});
-        }});
-      panel.append(row,h('div',{class:'adjustRange'},bounds,nudge(-1),nudge(1)));
+      const slider = h('input',{type:'range',min,max,step:'any','aria-label':label,'data-prop':key});
+      sliders.push([slider,input]);
+      slider.oninput = () => {
+        input.value = Math.min(max,Math.max(min,+slider.valueAsNumber.toFixed(6)));
+      };
+      const fmt = n => +n.toFixed(6)+' '+unit;
+      panel.append(h('div',{class:'tuneAxis'},
+        h('label',{},label,input,unit),slider,
+        h('div',{class:'tuneBounds'},h('span',{text:fmt(min)}),h('span',{text:fmt(max)}))));
     }
     panel.append(h('button',{type:'button',class:'btn',text:'Return to neutral',
       onclick:()=>apply(Object.fromEntries(axes.map(a=>[a.key,0])))}));
     tools.append(panel);
   }
   tools.append(aimPanel(h,item,state,apply,solve));
+  for (const panel of tools.children) {
+    panel.name = 'opticTool';
+    const title = item.name+(panel.classList.contains('fineAdjust') && item.stack?.optic_mount ? ' · '+item.stack.optic_mount : '');
+    const close = h('button',{type:'button',text:'×','aria-label':'Close '+panel.firstChild.textContent,
+      onclick:()=>{ panel.open = false; panel.firstChild.focus(); }});
+    const content = [...panel.children].slice(1);
+    panel.append(h('div',{class:'opticPanel'},h('header',{},title,close),content));
+  }
+  tools.onkeydown = event => {
+    if (event.key === 'Enter' && event.target.matches('input[type=number]') && event.target.reportValidity())
+      event.target.blur();
+    if (event.key !== 'Escape') return;
+    event.stopPropagation();
+    const panel = tools.querySelector('details[open]');
+    if (panel) { panel.open = false; panel.firstChild.focus(); }
+  };
   return tools;
 }

@@ -366,7 +366,7 @@
     border-radius:18px; color:#cde9ff; background:#18364c; font-size:17px; min-width:28px; height:28px;
     padding:0 4px; cursor:grab; touch-action:none; }
   #turnHandle:active { cursor:grabbing; }
-  body:has(#editor details[open] [data-pick-centre]) #stage :is(#turnHandle,#moveHandle,#axisHandles) { display:none; }
+  #stage:has(#opticTools details[open] [data-pick-centre]) :is(#turnHandle,#moveHandle,#axisHandles) { display:none; }
 </style>
 <link rel="stylesheet" href="./editor.css">
 <link rel="stylesheet" href="./catalog.css">
@@ -605,6 +605,7 @@
   </form>
 </dialog>
   <div id="stage" tabindex="-1">
+    <div id="opticTools"></div>
     <button id="moveHandle" hidden title="Move along a world axis · M for offsets" aria-label="Show move handles" aria-pressed="false">✥</button>
     <div id="axisHandles" hidden></div>
     <button id="turnHandle" hidden title="Rotate selection" aria-label="Rotate selection">↻</button>
@@ -840,6 +841,8 @@ function resize() {
   const w = stage.clientWidth, h = stage.clientHeight;
   if (!w || !h) return;
   renderer.setSize(w, h); labelRenderer.setSize(w, h);
+  stage.style.setProperty('--opticWidth',Math.max(0,w-24)+'px');
+  stage.style.setProperty('--opticHeight',Math.max(0,h-70)+'px');
   persp.aspect = w / h; persp.updateProjectionMatrix();
   const hh = fittedSize && camera === ortho && view !== 'iso'
     ? orthoHeight(fittedSize,w,h) : (ortho.top - ortho.bottom) / 2;
@@ -1850,7 +1853,7 @@ renderer.domElement.addEventListener('pointerup', e => {
   if ($('partDialog').open) return openPicker.place(e);
   const p = pickAt(e, !!pointCount[mode] && (view === 'schematic' || (snapping && !e.altKey)));
   if (mode === 'select') {
-    const target = document.querySelector('#editor details[open] select[data-pick-centre]');
+    const target = document.querySelector('#opticTools details[open] select[data-pick-centre]');
     if (target) {
       if (p?.kind === 'element' && p.name !== selected?.name) select(p);
       else if (p?.point && view !== 'schematic') {
@@ -2121,7 +2124,7 @@ function properties(item, group) {
   const name = item.name, key = JSON.stringify([group, name]);
   const form = h('form', {id:'editor'});
   const controls = new Map();
-  function field(prop, caption) {
+  function field(prop, caption, external = false) {
     const angle = !entry.axis && ['yaw_deg','pitch_deg'].includes(prop) && ('yaw_deg' in entry || 'pitch_deg' in entry);
     const original = entry[prop] ?? item.defaults?.[prop] ?? (angle ? 0 : undefined);
     if (prop === 'wavelength_nm' && original != null) {
@@ -2142,6 +2145,10 @@ function properties(item, group) {
       'aria-label': caption + (vector ? ' ' + 'XYZ'[i] : ''), 'data-prop':prop
     }));
     const unit = caption.match(/\(([^)]+)\)$/)?.[1] || '';
+    controls.set(prop, inputs);
+    const saved = drafts.get(key)?.[prop];
+    if (saved) inputs.forEach((input,i) => input.value = saved[i]);
+    if (external) return inputs[0];
     const label = unit ? caption.slice(0,-unit.length-3) : caption;
     if (vector) form.append(h('h2', {text:label}));
     form.append(h('div', {class:prop in (item.defaults || {}) ? 'field implicit' : 'field'}, inputs.map((input,i) =>
@@ -2149,9 +2156,6 @@ function properties(item, group) {
         update();
         previewPositions();
       }))));
-    controls.set(prop, inputs);
-    const saved = drafts.get(key)?.[prop];
-    if (saved) inputs.forEach((input,i) => input.value = saved[i]);
   }
   field('position', item.stack ? 'Installation position (mm)' : 'Position (mm)');
   field('axis', item.type === 'mirror' ? 'Surface normal' : 'Axis vector');
@@ -2160,12 +2164,10 @@ function properties(item, group) {
     if (prop !== 'rays' || lastData.editor.rays == null) field(prop, caption);
   }
   if (!controls.size) return null;
-  if (group === 'elements' && !locks.isLocked(name)) {
-    const tools = alignmentTools({h,item,
-      field(prop,label) {
-        field(prop,label);
-        return form.lastElementChild;
-      },
+  let tools;
+  if (group === 'elements' && selectionNames.length === 1 && !locks.isLocked(name)) {
+    tools = alignmentTools({h,item,
+      field:(prop,label) => field(prop,label,true),
       async solve(request) {
         const base = shownVersion, entries = draftEntries();
         const result = await getJSON('./api/align?version='+encodeURIComponent(base),{
@@ -2186,13 +2188,13 @@ function properties(item, group) {
         update();
         previewPositions();
       }});
-    tools.oninput = e => { if (!e.target.dataset.prop) e.stopPropagation(); };
-    form.prepend(tools);
+    $('opticTools').append(tools);
   }
   const reset = h('button', {class:'btn', text:'Reset', type:'button', onclick:() => { remember(snapshotDrafts()); form.reset(); update(); previewPositions(); }});
   const hint = h('div', {class:'meta'});
   form.append(h('div', {class:'row'}, reset, hint));
   function update() {
+    tools?.sync();
     const pending = {};
     for (const [prop, inputs] of controls) {
       for (const input of inputs) input.classList.toggle('changed', input.value !== input.defaultValue);
@@ -2201,7 +2203,7 @@ function properties(item, group) {
     const dirty = Object.keys(pending).length > 0;
     if (dirty) drafts.set(key, pending); else drafts.delete(key);
     historyButtons();
-    reset.disabled = !dirty;
+    reset.disabled = !form.querySelector('input.changed');
     hint.textContent = dirty ? 'Preview Save all edits with Ctrl/⌘ S' : 'Drag labels to adjust Alt for fine steps';
   }
   // Keep live previews per keystroke, but undo the complete field edit.
@@ -2216,6 +2218,12 @@ function properties(item, group) {
     update();
     previewPositions();
   };
+  if (tools) {
+    tools.oninput = event => {
+      if (event.target.dataset.prop) form.oninput(event);
+    };
+    tools.onchange = tools.onfocusout = () => { typing = null; };
+  }
   form.onkeydown = e => {
     if (e.key === 'Escape') reset.click();
     if (e.key === 'Enter' && e.target.matches('input')) {
@@ -2464,7 +2472,7 @@ $('moveExactly').onclick = moveExactly;
 const refreshDrag = installDrag({
   canvas:renderer.domElement, pick:pickAt, click:pickSelection,
   select:hit => select(hit,selectionNames.includes(hit.name) ? selectionNames : undefined),
-  state:() => document.querySelector('#editor details[open] select[data-pick-centre]') ? {enabled:false} : editState(),
+  state:() => document.querySelector('#opticTools details[open] select[data-pick-centre]') ? {enabled:false} : editState(),
   snapDrag:openPicker.snapDrag,
   start:() => arrange.startGroup() && beginTransform(),
   move:arrange.moveGroup, end(cancel) { openPicker.clearCue(); finishTransform(cancel); }
@@ -2550,7 +2558,7 @@ function inspectSelection(p) {
   switchTab('inspect');
 }
 function select(p, names) {
-  const target = document.querySelector('#editor details[open] select[data-pick-centre]');
+  const target = document.querySelector('#opticTools details[open] select[data-pick-centre]');
   if (target && p?.kind === 'element' && p.name !== selected?.name) {
     target.value = p.name;
     target.dispatchEvent(new Event('change'));
@@ -2857,6 +2865,7 @@ function measurementTools(el) {
 }
 
 async function renderInspect() {
+  $('opticTools').replaceChildren();
   const box = $('inspect'); box.replaceChildren();
   const data = lastData;
   if (!selected || !data) { box.append(h('p', { class: 'meta', text: 'Click an element, a source, a ray or a detector card to inspect it. Hover highlights.' })); return; }
@@ -3909,6 +3918,7 @@ async function poll(force = false) {
       $('docState').textContent = 'Error';
       $('reviewCounts').hidden = $('addTools').hidden = $('addMonitor').hidden = $('addSource').hidden = $('add').hidden = $('history').hidden = true;
       $('editor')?.remove();
+      $('opticTools').replaceChildren();
       analysis.load(null);
       profile.load(null);
       refreshLive();
@@ -3955,7 +3965,7 @@ async function poll(force = false) {
   } finally { finish(); if (current()) polling = false; }
 }
 switchTab('scene');
-setView('iso');  // initialize after the picking and measurement tools
+setView('schematic');  // initialize after the picking and measurement tools
 resize(); poll(); setInterval(() => { if (!window.frameElement?.inert) poll(); }, 1000);
 window.__viewer = { editAction, canReload, prepareReload, cancelReload:() => { reloading = false; sessionStorage.removeItem(reloadKey); },
   dirty, sceneDirty, saveForClose, discardRecovery:recovery.discard, saving: () => saving || pendingNotes > 0, select, setView, setMode, goStep, state: () => ({ selected, view, mode, measures: measures.map(m => ({ kind: m.kind, text: m.text })), notes }) };
