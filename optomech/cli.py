@@ -178,7 +178,8 @@ def _cmd_physical(args) -> dict:
             raise SceneError(f"Invalid plane width for '{name}'") from None
     return physical_image(_load_scene(args.scene, None, args.allow_large), args.detector, source=args.source,
                           width_mm=args.width_mm, samples=args.samples, padding=args.padding, png_path=args.png,
-                          solver=args.solver, output_width_mm=args.output_width_mm, plane_widths_mm=widths or None)
+                          solver=args.solver, output_width_mm=args.output_width_mm, plane_widths_mm=widths or None,
+                          tolerance=args.tolerance, max_samples=args.max_samples)
 
 
 def _cmd_diffraction(args) -> dict:
@@ -527,6 +528,8 @@ def main(argv: list[str] | None = None) -> int:
                           help="set the scaled field window at an intermediate element, repeat for other planes")
     physical.add_argument("--output-width-mm", type=float, help="independent detector window for scaled, surface or mesh")
     physical.add_argument("--samples", type=int, default=512, help="samples per side before padding (512)")
+    physical.add_argument("--tolerance", type=float, help="refine sampling until successive measurements agree to this relative tolerance")
+    physical.add_argument("--max-samples", type=int, help="limit adaptive refinement to this many samples per side")
     physical.add_argument("--padding", type=int, default=2, help="FFT grid side as a multiple of samples (2)")
     physical.add_argument("--png", help="also draw the detector irradiance in a new PNG")
     physical.add_argument("--allow-large", action="store_true", help=_ALLOW_LARGE)

@@ -6,6 +6,9 @@
 #include <limits>
 #include <stdexcept>
 #include <vector>
+#include <string>
+#include <cstdint>
+#include <memory>
 
 namespace optomech::optimization {
 struct TrialResult {
@@ -56,5 +59,40 @@ TrialResult search(std::size_t n, const double* x, const double* lo, const doubl
         result.damping*=prescription ? 10 : 5;
     }
     return result;
+}
+
+// Bench convergence policy for both prepared native trials and custom
+// evaluator callbacks. A failed trial must never advance the accepted model.
+template<class Linearize,class Step,class Score,class Budget,class Accept,class Rejected>
+std::pair<std::vector<double>,std::string> placement_search(std::vector<double> x,const double* lo,
+        const double* hi,const double* scale,double merit,std::int64_t maximum,
+        Linearize linearize,Step step,Score score,Budget affordable,Accept accept,Rejected rejected) {
+    const auto n=x.size();
+    std::vector<double> history{merit},candidate;
+    auto free=std::make_unique<bool[]>(n);
+    double damping=1e-3;
+    std::string status="iteration_limit";
+    auto evaluate=[&](const auto& trial) {candidate=trial;return score(trial);};
+    for (std::int64_t i=0;i<maximum;++i) {
+        if (history.back()<1e-12) {status="converged";break;}
+        if (!affordable(0)) {status="ray_limit";break;}
+        auto stop=linearize(history.back(),free.get());
+        if (!stop.empty()) {status=stop;break;}
+        auto result=search(n,x.data(),lo,hi,scale,free.get(),damping,history.back(),false,
+                           step,evaluate,[&]{return affordable(1);});
+        if (!result.accepted) {
+            if (result.limited) status="ray_limit";
+            else if (result.trials && rejected()==result.trials) status="collision_limit";
+            else status=result.trials && !result.finite ? "numerical_error" : "converged";
+            break;
+        }
+        accept();
+        x.swap(candidate);
+        damping=result.damping;
+        const double gain=history.back()-result.score;
+        history.push_back(result.score);
+        if (gain<1e-9*std::max(result.score,1e-9)) {status="converged";break;}
+    }
+    return {std::move(history),status};
 }
 }

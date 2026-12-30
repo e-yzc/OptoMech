@@ -233,7 +233,8 @@ inline GhostSelection select_ghosts(const Index *ray, const Index *order, std::s
 
 // Sample sorted launch IDs before deduplicating coincident polarization copies.
 // Keep the first segment and its original row index for fates, branches and pins.
-inline Selection select(const Index *ray, const Index *bounce, const double *start, const double *end,
+template<class Position,class Endpoint>
+inline Selection select_rows(const Index *ray, const Index *bounce, Position start, Endpoint end,
                         const double *nm, std::size_t n, std::size_t cap, bool polarized) {
     Selection out;
     if (!n || !cap) return out;
@@ -266,7 +267,7 @@ inline Selection select(const Index *ray, const Index *bounce, const double *sta
         if (drawn.empty() ? !std::binary_search(out.ids.begin(), out.ids.end(), ray[i]) : !drawn[ray[i]])
             continue;
         if (polarized) {
-            const auto *a = start + 3*i, *b = end + 3*i;
+            const auto *a = start(i), *b = end(i);
             const std::array<double, 9> key{double(ray[i]), double(bounce[i]), a[0], a[1], a[2],
                                             b[0], b[1], b[2], nm[i]};
             // NaN rows remain distinct. Signed zeros on coincident paths compare equal.
@@ -276,5 +277,11 @@ inline Selection select(const Index *ray, const Index *bounce, const double *sta
         out.rows.push_back(i);
     }
     return out;
+}
+
+inline Selection select(const Index *ray, const Index *bounce, const double *start, const double *end,
+                        const double *nm, std::size_t n, std::size_t cap, bool polarized) {
+    return select_rows(ray, bounce, [start](auto i){ return start+3*i; },
+                       [end](auto i){ return end+3*i; }, nm, n, cap, polarized);
 }
 } // namespace om::viewer

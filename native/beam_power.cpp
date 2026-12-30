@@ -424,6 +424,7 @@ Port integrate(const Launch& l, const Source& source, const Beam& b, size_t work
         }
     }
     const double power = reduction::sum(0,n,w);
+    out.dark[0]=std::sqrt(power);
     const auto edges = clipping(l,b,ray,label,m,workers);
     // For one path the integrated port power is the transported power.
     // Only a mode normalization or a lost-edge fraction needs its Gram matrix.
@@ -454,6 +455,11 @@ Port integrate(const Launch& l, const Source& source, const Beam& b, size_t work
     out.field_power=reduction::sum(0,m*m,[&](size_t i){ return gram[i].real(); });
     out.power += port_power(gram.data(),m,power);
     out.visibility = visibility(gram.data(),m);
+    if (each>0 && gram[0].real()>0) {
+        const double scale=std::sqrt(power/each);
+        const auto c=reduction::sum<Complex>(0,m,[&](size_t i){return gram[i*m];})/std::sqrt(gram[0].real());
+        out.dark={scale*c.real(),scale*c.imag(),scale*std::sqrt(std::max(out.field_power-std::norm(c),0.))};
+    }
     return out;
 }
 } // namespace optomech::field

@@ -32,7 +32,6 @@ from .measures import (
     measured_beam,
     spot_summary,
     stokes,
-    total_power,
 )
 from .measures import _check_lit as _check_lit
 from .measures import _mean_direction as _mean_direction
@@ -42,6 +41,7 @@ from .measures import both_directions as _both_directions
 from .measures import pol_measure as pol_measure
 from .measures import ray_deviations as ray_deviations
 from .measures import ray_stokes as ray_stokes
+from .measures import total_power as total_power
 from .measures import wavefront_waves as wavefront_waves
 from .uncertainty import _NEIGHBOURS as _NEIGHBOURS
 from .uncertainty import MEASURE_MARGIN as MEASURE_MARGIN
@@ -232,84 +232,29 @@ def _ray_report(hits: dict[str, np.ndarray], *, fit: bool) -> dict:
     return out
 
 
-# Ghost paths a detector report lists (the brightest first), and the share of the signal's irradiance from which a
-# ghost path is a diagnostic. Irradiance here is the mean over a disc of the light's RMS radius about its centroid.
-GHOST_PATHS = 5
-GHOST_IRRADIANCE_LIMIT = 0.01
-_MIN_RADIUS_MM = 1e-3  # a ghost focused tighter than this is taken to be this size
-GHOST_MIN_RAYS = 10  # a path of fewer rays has no spot to measure: no irradiance, no diagnostic
 # A polarizer is named where it passes less than POLARIZER_CROSSED of the forward light that meets it (trace's
 # polarizer_light), once that light carries at least POLARIZER_MIN_MET of the launched power.
 POLARIZER_CROSSED = 1e-3
 POLARIZER_MIN_MET = 1e-3
 
 
-def _g(x: float, digits: int = 4) -> float:
-    """A number to `digits` significant figures: ghost powers span many decades."""
-    return float(f"{float(x):.{digits}g}")
-
-
 def ghost_report(signal: dict[str, np.ndarray] | None, ghosts: dict[str, np.ndarray] | None, order: int,
-                 surfaces: list, *, alerts: list[dict] | None = None) -> dict:
-    """The ghost light at one detector: its power and rays, and its paths (by the surfaces of their first two
-    reflections, brightest first), each with its power, spot, and irradiance against the signal's (the light
-    itself, `signal`). `order` is the most reflections traced. Collect concentrated ghosts in
-    `alerts` even when they fall outside the displayed power ranking."""
-    out: dict[str, Any] = {"order_traced": order, "rays": 0, "power": 0.0, "paths": []}
+                 surfaces: list, *, alerts: list[dict] | None = None, detector: str = "",
+                 diagnostics: list[str] | None = None) -> dict:
+    """Rank reflection pairs by power and retain concentrated ghosts outside the display limit."""
+    from .._native import native
+
     if ghosts is None or not lit(ghosts):
-        return out
-    sig_power = total_power(signal) if signal is not None and lit(signal) else 0.0
-    sig_irr = None
-    if sig_power > 0 and signal is not None:  # signal is lit where sig_power > 0
-        r = max(float(measure(signal, "rms_radius_mm")[0]), _MIN_RADIUS_MM)
-        sig_irr = sig_power / (math.pi * r * r)
-    power = total_power(ghosts)
-    out.update(rays=int(ghosts["power"].size), power=_g(power),
-               share_of_signal=_g(power / sig_power) if sig_power > 0 else None)
-    key = ghosts["via"][:, 0] * (len(surfaces) + 1) + ghosts["via"][:, 1] + 1
-    # The hits grouped by path once (a stable sort keeps each path's hits in their order, so its sums are as over a
-    # mask), each path's power summed, the paths ranked by power for display.
-    by_path = np.argsort(key, kind="stable")
-    ordered = key[by_path]
-    starts = np.flatnonzero(np.r_[True, ordered[1:] != ordered[:-1]])
-    del ordered
-    ends = np.append(starts[1:], key.size)
-    ranked = []
-    for a0, b0 in zip(starts.tolist(), ends.tolist(), strict=True):
-        rows = by_path[a0:b0]
-        p = float(ghosts["power"][rows].sum())
-        if not p <= 0:
-            ranked.append((rows, p))
-    ranked.sort(key=lambda q: -_g(q[1]))  # stable: equal powers keep their paths' order
-    paths = []
-    for rank, (rows, p) in enumerate(ranked):
-        displayed = rank < GHOST_PATHS
-        if not displayed and (alerts is None or not sig_irr or rows.size < GHOST_MIN_RAYS):
-            continue
-        sub = {f: ghosts[f][rows] for f in ("x", "y", "power")}
-        x, y, rms, _ = spot_summary(sub)
-        ratio = None
-        if sig_irr and rows.size >= GHOST_MIN_RAYS:
-            ratio = p / (math.pi * max(rms, _MIN_RADIUS_MM) ** 2) / sig_irr
-        warn = ratio is not None and ratio >= GHOST_IRRADIANCE_LIMIT
-        if not displayed and not warn:
-            continue
-        a, b = ghosts["via"][rows[0]].tolist()
-        path: dict[str, Any] = {"reflections": [surfaces[i].name for i in (a, b) if i >= 0],
-                "orders": sorted(set(ghosts["order"][rows].tolist())), "rays": int(rows.size), "power": _g(p),
-                "share_of_signal": _g(p / sig_power) if sig_power > 0 else None}
-        path.update(centroid_mm=[_r(x), _r(y)], rms_radius_mm=_g(rms))
-        if ratio is not None:
-            path["irradiance_vs_signal"] = _g(ratio)
-        if warn and alerts is not None:
-            alerts.append(path)
-        if displayed:
-            paths.append(path)
-    out["paths"] = paths
-    if len(ranked) > GHOST_PATHS:
-        out["other_paths"] = {"count": len(ranked) - GHOST_PATHS,
-                              "power": _g(sum(_g(q[1]) for q in ranked[GHOST_PATHS:]))}
-    return out
+        return {"order_traced": order, "rays": 0, "power": 0.0, "paths": []}
+    _, _, rms, power = spot_summary(signal) if signal is not None and lit(signal) else (0, 0, 0, 0)
+    report, notes, paths = native.ghost_summary(
+        ghosts["x"], ghosts["y"], ghosts["power"], ghosts["order"], ghosts["via"], order,
+        [s.name for s in surfaces], power, rms, detector, alerts is not None)
+    if alerts is not None:
+        alerts.extend(json.loads(path) for path in paths)
+    if diagnostics is not None:
+        diagnostics.extend(notes)
+    return json.loads(report)
 
 
 # More beamlets than this at one detector and the field is not summed: it would take minutes on the CPU.
@@ -1041,16 +986,8 @@ def summarize(scene: Scene, res: TraceResult, use_vendor: bool = False, collisio
         if hits is not None:
             diagnostics.extend(field_diagnostics(hits, res, el.name, entry))
         if res.ghost_order:
-            alerts: list[dict] = []
             entry["ghosts"] = ghost_report(hits, res.ghost_hits.get(el.name), res.ghost_order, surfaces,
-                                           alerts=alerts if el.type == "detector" else None)
-            for q in alerts:
-                via = " then ".join(f"'{n}'" for n in q["reflections"])
-                diagnostics.append(
-                    f"A ghost reaches '{el.name}' (reflected at {via}): {q['share_of_signal']:.2g} of the "
-                    f"signal's power in {q['rms_radius_mm']:g} mm RMS, {q['irradiance_vs_signal']:.2g} of the "
-                    "signal's irradiance. An AR-coated lens for the wavelength (-A, -B, -C), a few degrees of "
-                    "tilt on one of those surfaces, or a different spacing moves or weakens it.")
+                                           detector=el.name if el.type == "detector" else "", diagnostics=diagnostics)
         if el.pixel_um and hits is not None:
             px = el.pixel_um / 1000
             entry["pixel_um"] = el.pixel_um

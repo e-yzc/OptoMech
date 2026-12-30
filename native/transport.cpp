@@ -445,7 +445,7 @@ Result propagate(std::vector<State> live, const Tables &t, const Params &params,
                         out.wave_children.size(), 0,
                         h.tir || (active && (t.si(k,I_KIND)==KIND_MIRROR || t.si(k,I_KIND)==KIND_PHASE_R)),
                         h.status == DETECTED || h.status == MONITORED,
-                        keep, h.status == SPLIT});
+                        keep, h.status == SPLIT, k});
                     wave = &out.wave_steps.back();
                 }
                 if (keep) {
@@ -541,8 +541,7 @@ Result propagate(std::vector<State> live, const Tables &t, const Params &params,
     return out;
 }
 
-Result trace(const std::vector<Ray> &rays, const Packed &p, const Params &params,
-             const std::vector<bool>* selected_ids) {
+Tables packed_tables(const Packed& p) {
     using namespace physics;
     const I n = I(p.names.size());
     auto rows = [](I count, I stride, size_t size) {
@@ -559,6 +558,12 @@ Result trace(const std::vector<Ray> &rays, const Packed &p, const Params &params
              {p.sp.data(), {n, p.n_poly, 2}}, {p.bf.data(), {b, p.body_stride}},
              {p.ntab.data(), {n, nw, NTAB_COLS}}, {p.ss.data(), {8, p.n_spectrum}}};
     if (!p.monitor_direction.empty()) t.monitor_direction = p.monitor_direction.data();
+    return t;
+}
+
+Result trace(const std::vector<Ray> &rays, const Packed &p, const Params &params,
+             const std::vector<bool>* selected_ids) {
+    const auto t=packed_tables(p);
     std::vector<State> live;
     live.reserve(rays.size());
     std::vector<Polarization> pol;

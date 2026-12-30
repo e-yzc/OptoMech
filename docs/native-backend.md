@@ -58,32 +58,36 @@ dispatches requests outside these routes to its private runtime.
 | Command | Native coverage |
 | --- | --- |
 | `geometric` | Detector summaries and optional hits, polarization, ghosts and Gaussian fields |
-| `trace --no-collisions` | Reports for supported inline and catalog optics, mounts, tables, cages, Gaussian beams, polarization, fibre coupling, multiple sources and branches |
+| `trace --no-collisions` | Reports for supported inline and catalog optics, mounts, tables, cages, Gaussian beams, polarization, fibre coupling, multiple sources, branches and ghost paths |
 | `trace --no-cad` | Full reports with primitive body checks, including contacts with the breadboard |
 | `bom` | Parts and prices for supported bench assemblies and cages |
 | `stream`, `irradiance` | Batched scalar ray hits and detector accumulation, including sequential detector images |
 | `sequential` | Fixed prescriptions, geometry-only summaries, multi-field optimization, aberrations, PSF, MTF, through-focus imaging and bench export |
-| `optimize` | Bounded individual, linked and axial translations of inline elements and a terminal detector, source-grouped mean or worst RMS radius, coverage and RMS constraints, new solved files |
-| `physical` | Centred circular ideal lenses and a detector in air, one Gaussian or collimated source, explicit `--width-mm`, fixed angular spectrum grid |
+| `optimize` | Target-based least squares for supported detectors and placements, bounded scalar RMS objectives with source groups, coverage and RMS constraints, solved files |
+| `physical` | Angular spectrum, scaled Fresnel propagation and centred surface propagation for supported single-source paths, including interference and fibre overlap |
+| `view FILE --native` | Interactive YAML, 3D optical geometry, sampled rays, ghosts, primitive collision checks and full detector reports |
 
-For `physical`, choose at least twofold padding. The native route requires
-a resolved grid, at most 32 elements and at most 36,000 launch rays. It
-declines a result that requires sampling diagnostics. Use the complete
-package for detailed diagnostics, scaled windows, curved interfaces and
-fibre coupling. The small executable reports unsupported requests as errors.
+For `physical`, use one Gaussian or collimated source in air and at most 36,000
+launch rays. Check the sampling diagnostics. Surface propagation covers a centred
+objective or two-lens relay. Use `--tolerance` and `--max-samples` to refine a supported route.
+Mesh propagation uses the complete driver.
 
 For multidimensional placement the native poll uses deterministic rotations.
 Custom Python callbacks can explore a different sequence of trial positions.
 Inspect feasibility and convergence on the returned solution. The complete
-driver handles target-based least squares, linked adjustments and mounted
-setups.
+driver handles complex mount adjustments and cases where numerical rank
+cannot be resolved reliably in the native solver.
 
-A full native report accepts up to 200,000 launches. Unsupported cases such as ghost
-reports, unresolved beamlet maps and some polarization configurations need the complete
-driver. The complete CLI also uses its private runtime for rank-sensitive solves, PNG
-rendering, exact CAD, viewer sessions, MCP and requests beyond the native command subset. The archive
-includes STEP export, CAD checks, diffraction and fibre scans. You can run them without
-installing Python, `uv` or any extras.
+The native report limits field and inspector calculations to 200,000 launches.
+Eligible scalar reports can use up to 400,000 launches, or five million with
+`--allow-large`. The complete CLI uses its private runtime for PNG rendering,
+exact CAD, the workspace editor, MCP and requests beyond the native command
+subset. The archive includes STEP export, CAD checks, diffraction and fibre
+scans. You can run them without installing Python, `uv` or any extras.
+
+Set `OPTOMECH_DEBUG_RUNTIME=1` to log dispatches to the private runtime on
+standard error. Set `OPTOMECH_REQUIRE_NATIVE=1` to reject such requests with
+a JSON error and exit code 2. This is useful for checking a particular workload.
 
 The [CLI build](../scripts/build_cli.py) bundles the parts of build123d and HCIPy that
 these commands use. It omits texture libraries, interactive shell tools, astronomy file
@@ -103,9 +107,37 @@ For a smaller archive, pass the same option to both the build and smoke test.
 | Default | `dist/cli` | Complete CLI, including CAD and STEP |
 | `--without-cad` | `dist/cli-optics` | Optical commands, MCP and viewer with approximate primitive collisions |
 | `--native-only` | `dist/cli-native` | C++ commands only, with the embedded catalog and no interpreter |
+| `--split-runtime` | `dist/cli-split` | Core and Runtime archives for separate installation |
 
-All three archives run without a system Python installation. Use the
+Extract the Core archive first. Its `bin/optomech` executable uses the embedded
+catalog. Choose `trace FILE --no-cad` for primitive checks or
+`trace FILE --no-collisions` to skip them. To add the remaining services,
+extract the matching Runtime archive into the same parent directory, so
+`OptoMech/runtime` sits next to `OptoMech/bin`. The CLI checks the build tag
+before using a split installation. Combine `--split-runtime` with
+`--without-cad` for the optics runtime in `dist/cli-optics-split`.
+
+All archives run without a system Python installation. Use the
 complete archive when the design needs vendor meshes or solid clearances.
+
+## Native optical inspector
+
+Run `optomech view examples/beam_expander.yaml --native` in the packaged CLI
+or `optomech-native view examples/beam_expander.yaml` in the standalone
+build. The command prints a private loopback URL. Pass `--no-open` to skip
+opening a browser. Stop the session with Ctrl+C.
+
+Edit the YAML to see a geometric preview followed by the detector report.
+The drawing samples up to 400 primary launch IDs. Full measurements use the
+requested sampling. Hardware and optical bodies are schematic. Use **Export
+YAML** to keep a copy. The inspector never writes the input file. For the
+full design editor and CAD preview, use `optomech view FILE` in the complete
+installation.
+
+For an offline inspector, activate the Emscripten SDK and run
+`uv run scripts/web/build_inspector.py`. Open `dist/OptoMech-Optics.html`
+in a modern browser. The file contains the native engine compiled to WebAssembly,
+the catalog and the viewer. Neither a server nor an interpreter is required.
 
 ## Standalone geometric command
 

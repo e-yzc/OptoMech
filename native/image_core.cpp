@@ -1,5 +1,6 @@
 #include "geometric.h"
-#include "scalar_grid.h"
+#include "physical_scene.h"
+#include "report.h"
 #include "prescription.h"
 #include "launch_batches.h"
 #include "irradiance.h"
@@ -147,110 +148,86 @@ std::string geometric_image(Scene&& scene, const std::string& detector,
     return out.str();
 }
 
-// The native fixed-grid command accepts a centred, ordered train in air.
-// A nonzero chief ray crosses every circular clear aperture. All other
-// paths need full ray-history discovery, as do mounts and obscurations.
 std::string physical_image(const Value& root, Records& records, const std::string& detector,
                            const std::vector<std::string>& options, std::size_t workers) {
-    using namespace physics;
-    using scalar::Complex;
-    std::size_t n=512, padding=2;
-    std::string source;
-    double width=0;
+    std::size_t n=512,padding=2,limit=0;
+    std::string source,solver="auto";
+    std::map<std::string,double> planes;
+    double width=0,target=0,tolerance=0;
     for (std::size_t i=0;i<options.size();i+=2) {
         const auto& key=options[i];
         const auto& arg=options.at(i+1);
         if (key=="--source") source=arg;
         else if (key=="--samples") n=count(arg);
         else if (key=="--padding") padding=count(arg);
-        else if (key=="--width-mm") width=real(arg);
-        else check(key=="--solver" && (arg=="auto" || arg=="angular_spectrum"));
+        else if (key=="--tolerance") { tolerance=real(arg); check(tolerance>0 && tolerance<1); }
+        else if (key=="--max-samples") limit=count(arg);
+        else if (key=="--width-mm") { width=real(arg); check(width>0); }
+        else if (key=="--output-width-mm") { target=real(arg); check(target>0); }
+        else if (key=="--plane-width-mm") {
+            auto pos=arg.rfind('=');
+            check(pos!=std::string::npos && pos>0);
+            const double w=real(arg.substr(pos+1));
+            check(w>0 && planes.emplace(arg.substr(0,pos),w).second);
+        } else if (key=="--solver") solver=arg;
+        else check(false);
     }
-    check(n>=8 && n<=2048 && padding>=2 && padding<=2048/n && width>0 && !source.empty());
-    root.keys({"name","sources","elements"});
+    check(n>=8 && n<=2048 && padding<=2048/n && !source.empty());
+    check(tolerance || !limit);
+    if (tolerance && !limit) limit=2048/padding;
+    check(!limit || (n<limit && limit<=2048/padding));
+    check(planes.empty() || (target && (solver=="auto" || solver=="scaled")));
     const auto& sources=root.get("sources").list();
-    check(sources.size()==1);
-    const auto& spec=sources.front();
-    check(!spec.has("linewidth_mhz") && !spec.has("linewidth_nm") && !spec.has("body")
-          && !spec.has("polarization") && spec.num("rays",1)<=36000);
-    const auto& elements=root.get("elements").list();
-    check(!elements.empty() && elements.size()<=32);
-    for (const auto& el : elements)
-        el.keys({"name","type","position","axis","yaw_deg","pitch_deg","diameter","focal_length","clear_aperture"});
-    auto scene=build_scene(root,records,LaunchMode::Inventory);
+    check(sources.size()==1 && !sources[0].has("linewidth_mhz") && !sources[0].has("linewidth_nm")
+          && sources[0].num("rays",1)<=36000);
+    auto scene=build_scene(root,records);
+    if (root.has("optimize")) validate_plan(root,scene);
     const auto& s=scene.sources.at(0);
+    check(s.name==source && (s.type=="gaussian" || s.type=="collimated") && s.power>0);
+    physical::Train train(scene,detector,workers);
+    const auto& route=train.routes.front();
+    const auto& receiver=*train.faces[train.detector].el;
+    double diameter=0;
+    std::set<std::string> groups;
+    bool lenses=true;
+    for (auto [k,reflect]:route) if (k!=train.detector) {
+        const auto& face=train.faces[k];
+        diameter=std::max(diameter,face.el->diameter);
+        groups.insert(face.el->name);
+        lenses &= face.kind()==physics::KIND_REFRACT;
+    }
     const bool gaussian=s.type=="gaussian";
-    check(s.name==source && (gaussian || s.type=="collimated") && s.power>0);
-    check(scene.elements.size()==elements.size() && scene.packed.names.size()==elements.size());
-    const auto frame=frame_from_axis(s.axis);
-    const double pitch=width/n, area=pitch*pitch, lam=s.wavelength_nm*1e-6;
-    double radius=s.waist_diameter/2, phase=0;
-    if (gaussian) {
-        const auto beam=field::gaussian_beam(s.wavelength_nm,s.waist_diameter,s.waist_position);
-        radius=beam[3];
-        phase=scalar::pi*beam[4]/lam;
-        check(2*radius*std::abs(beam[4])*pitch < lam/2);
-    } else check(width>=s.waist_diameter);
-    std::vector<Complex> data(n*n);
-    scalar::launch(data.data(),n,pitch,s.power,radius,phase,gaussian,workers);
-    const double sampled=scalar::energy(data.data(),n,n)*area;
-    check(std::abs(sampled-s.power)<=.01*s.power);
-    std::ostringstream out;
-    out.imbue(std::locale::classic());
-    out << std::setprecision(17) << R"({"model":"angular_spectrum","solver":"angular_spectrum","source":)"
-        << quote(source) << R"(,"detector":)" << quote(detector) << R"(,"wavelength_nm":)" << s.wavelength_nm
-        << R"(,"samples":)" << n << R"(,"padding":)" << padding << R"(,"width_mm":)" << width
-        << R"(,"pitch_mm":)" << pitch << R"(,"input_power":)" << s.power << R"(,"sampled_power":)" << sampled;
-    for (int k=0;k<2;++k)
-        out << (k ? R"(,"y_axis_world":[)" : R"(,"x_axis_world":[)") << frame[k][0] << ',' << frame[k][1] << ',' << frame[k][2] << ']';
-    out << R"(,"path":[)";
-    auto previous=s.position;
-    double power=sampled;
-    for (std::size_t i=0;i<elements.size();++i) {
-        const auto& el=scene.elements[i];
-        const bool last=i+1==elements.size();
-        check(last ? el.type=="detector" && el.name==detector : el.type=="ideal_lens");
-        check(el.axis==s.axis);
-        double z=0;
-        for (int k=0;k<3;++k) z+=(el.position[k]-previous[k])*s.axis[k];
-        for (int k=0;k<3;++k)
-            check(std::abs((el.position[k]-previous[k])-z*s.axis[k])<=1e-12*pitch);
-        previous=el.position;
-        check(z>1e-9 && std::isfinite(2*scalar::pi*z/lam));
-        const auto* f=scene.packed.sf.data()+i*NF;
-        check(scene.packed.si[i*NI+I_SHAPE]==-1);
-        const auto sampling=scalar::advance(data.data(),data.data(),n,n*padding,2*scalar::pi*z/lam,
-                                            lam/pitch,z,width*padding,workers);
-        const auto& a=sampling.spectrum;
-        // Decline any case requiring a sampling warning. The full driver
-        // supplies detailed diagnostics and can request a different grid.
-        check(std::max({a.high,a.wrapped,a.evanescent,sampling.edge})<=1e-4);
-        const double incident=scalar::energy(data.data(),n,n)*area;
-        if (!last) check(2*std::min(f[APRAD],width)*pitch < lam*std::abs(f[FOCAL]));
-        for (std::size_t y=0;y<n;++y) for (std::size_t x=0;x<n;++x) {
-            double u=(x-.5*(n-1))*pitch, v=(y-.5*(n-1))*pitch;
-            if (u*u+v*v>f[APRAD]*f[APRAD]) data[y*n+x]=0;
-            else if (!last) data[y*n+x]*=std::polar(1.,scalar::lens_phase(u,v,f[FOCAL],s.wavelength_nm));
+    auto beam=field::gaussian_beam(s.wavelength_nm,s.waist_diameter,s.waist_position);
+    if (solver=="auto") {
+        solver=target ? "scaled" : "angular_spectrum";
+        if ((!width || target) && planes.empty() && gaussian && lenses && !receiver.mode_radii.empty()) {
+            if (groups.size()==2 && !s.waist_position && diameter>64*s.waist_diameter &&
+                    physical::dot3(physical::minus(train.faces[route.front().first].position(),s.position),s.axis)>=10*beam[2])
+                solver="surface";
+            if (groups.size()==1 && 2*beam[3]>128*receiver.mode_radii.at(s.wavelength_nm) && 4*beam[3]<diameter)
+                solver="surface";
         }
-        power=scalar::energy(data.data(),n,n)*area;
-        check(power>0 && std::isfinite(power+incident));
-        if (i) out << ',';
-        out << R"({"element":)" << quote(el.name) << R"(,"kind":)" << quote(last?"detector":"ideal")
-            << R"(,"distance_mm":)" << z << R"(,"incident_power":)" << incident << R"(,"power":)" << power << '}';
     }
-    double peak=0;
-    // Symmetric launch and circular, coaxial optics make both central
-    // second moments identical and the exact centroid zero.
-    double moment=0;
-    for (std::size_t i=0;i<data.size();++i) {
-        const double value=std::norm(data[i]), x=(i%n-.5*(n-1))*pitch;
-        peak=std::max(peak,value);
-        moment+=value*x*x;
+    if (solver=="surface") {
+        if (!width) width=1.1*diameter;
+    } else {
+        check((solver=="scaled" && target) || (solver=="angular_spectrum" && !target));
+        if (!width) {
+            width=gaussian ? 8*beam[3] : 2*s.waist_diameter;
+            // A single Gaussian route through ideal faces may need independent
+            // windows. Defer automatic planning unless the path is unambiguous.
+            check(!gaussian || train.routes.size()>1 || std::any_of(route.begin(),route.end(),[&](const auto& r){
+                auto type=train.faces[r.first].kind();
+                return type==physics::KIND_REFRACT || type==physics::KIND_SPLIT;
+            }));
+        }
     }
-    const double diameter=4*std::sqrt(moment*area/power);
-    check(diameter>=6*pitch && std::isfinite(diameter+peak));
-    out << R"(],"diagnostics":[],"power":)" << power << R"(,"peak_irradiance":)" << peak
-        << R"(,"centroid_mm":[0,0],"d4sigma_mm":[)" << diameter << ',' << diameter << "]}";
-    return out.str();
+    check(width>0 && std::isfinite(width) && std::isfinite(target));
+    physical::Refinement refinement(tolerance,limit);
+    for (;;) {
+        auto report=physical::Propagation(train,n,padding,workers,width,target).run(solver,planes,refinement);
+        if (!refinement.next) return report;
+        n=refinement.next;
+    }
 }
 } // namespace optomech

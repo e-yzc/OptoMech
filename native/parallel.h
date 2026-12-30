@@ -11,11 +11,31 @@
 #include <vector>
 #endif
 
+#ifdef OPTOMECH_INSPECT_CANCEL
+#include <functional>
+#include <stdexcept>
+#include <utility>
+#endif
+
 namespace om {
+#ifdef OPTOMECH_INSPECT_CANCEL
+// Check for a superseded viewer request only on its dispatch thread. Nested
+// loops must never throw through a platform thread-pool callback.
+inline thread_local const std::function<bool()>* disconnected=nullptr;
+struct ScopedProbe {
+    const std::function<bool()>* saved;
+    explicit ScopedProbe(const std::function<bool()>* probe):saved(std::exchange(disconnected,probe)) {}
+    ~ScopedProbe(){ disconnected=saved; }
+};
+#endif
 // The caller releases the GIL. Each task owns a disjoint range and joins before return.
 template <class Fn>
 void parallel_for(std::size_t count, std::size_t workers, Fn fn) {
     if (!count) return;
+#ifdef OPTOMECH_INSPECT_CANCEL
+    ScopedProbe scope(nullptr);
+    if (scope.saved && (*scope.saved)()) throw std::runtime_error("Viewer request cancelled");
+#endif
 #ifdef __EMSCRIPTEN__
     // The offline viewer already runs in a dedicated browser worker.
     fn(0, count);

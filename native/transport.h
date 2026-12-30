@@ -102,6 +102,7 @@ struct WaveStep {
     std::size_t first_child;
     std::uint8_t children = 0;
     bool reflected, recorded, continues, split;
+    I surface = -1;
 };
 
 struct Segments {
@@ -156,6 +157,8 @@ struct Tables {
     physics::View<const I, 1> xo{};
     const std::int8_t* monitor_direction = nullptr;
 };
+
+Tables packed_tables(const Packed&);
 
 struct State {
     Vec pos, dir;

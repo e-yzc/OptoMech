@@ -5,6 +5,7 @@
 """Build the complete relocatable CLI on the target OS with uv run scripts/build_cli.py."""
 
 import argparse
+import hashlib
 import os
 import platform
 import shutil
@@ -117,15 +118,35 @@ def runtime(stage: Path, prefix: Path, *, cad: bool = True) -> None:
             raise ValueError(f"non-relocatable link: {link}")
 
 
+def package(stage: Path, destination: Path, prefix: Path, name: str, *, native: bool = False) -> None:
+    if os.name == "nt":
+        target = Path(shutil.make_archive(str(stage / name), "zip", root_dir=stage, base_dir=prefix.name))
+    else:
+        target = stage / (f"{name}.tar.gz" if native else f"{name}.tar.xz")
+        # Compress the whole tar stream so extensions and caches share a dictionary.
+        with (tarfile.open(target, "w:gz", compresslevel=6) if native
+              else tarfile.open(target, "w:xz", preset=4)) as output:
+            output.add(prefix, arcname=prefix.name)
+    archive = destination / target.name
+    os.replace(target, archive)
+    print(archive)
+
+
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     mode = parser.add_mutually_exclusive_group()
     mode.add_argument("--without-cad", action="store_true",
                       help="bundle optics, viewer, MCP and wave tools without STEP and solid collisions")
     mode.add_argument("--native-only", action="store_true", help="package only the commands that run without Python")
+    parser.add_argument("--split-runtime", action="store_true",
+                        help="package the native core and optional matching runtime as separate archives")
     args = parser.parse_args()
+    if args.split_runtime and args.native_only:
+        parser.error("the native-only build has no runtime to split")
     suffix = "-Native" if args.native_only else "-Optics" if args.without_cad else ""
     destination = DIST.with_name(DIST.name + suffix.lower())
+    if args.split_runtime:
+        destination = destination.with_name(destination.name + "-split")
     WORK.mkdir(parents=True, exist_ok=True)
     destination.mkdir(parents=True, exist_ok=True)
     with tempfile.TemporaryDirectory(dir=WORK) as tmp:
@@ -141,21 +162,21 @@ def main():
         if not args.native_only:
             runtime(stage, prefix, cad=not args.without_cad)
         name = f"OptoMech-CLI{suffix}-{platform.system()}-{platform.machine()}"
-        if os.name == "nt":
-            target = Path(shutil.make_archive(str(stage / name), "zip", root_dir=stage, base_dir=prefix.name))
-        elif args.native_only:
-            target = stage / f"{name}.tar.gz"
-            with tarfile.open(target, "w:gz", compresslevel=6) as output:
-                output.add(prefix, arcname=prefix.name)
+        if args.split_runtime:
+            # Extracting both archives into the same folder restores the full
+            # installation. A build tag detects a mismatched optional runtime.
+            exe = prefix / "bin" / ("optomech.exe" if os.name == "nt" else "optomech")
+            with exe.open("rb") as binary:
+                tag = hashlib.file_digest(binary, "sha256").hexdigest()
+            (prefix / "share/optomech/runtime.id").write_text(tag, encoding="ascii")
+            (prefix / "runtime/core.id").write_text(tag, encoding="ascii")
+            services = stage / "services/OptoMech"
+            services.mkdir(parents=True)
+            (prefix / "runtime").rename(services / "runtime")
+            package(stage, destination, prefix, name + "-Core")
+            package(services.parent, destination, services, name + "-Runtime")
         else:
-            # The runtime contains many similar extension modules and caches.
-            # Compress the whole tar stream so they share a dictionary.
-            target = stage / f"{name}.tar.xz"
-            with tarfile.open(target, "w:xz", preset=4) as output:
-                output.add(prefix, arcname=prefix.name)
-        archive = destination / target.name
-        os.replace(target, archive)
-        print(archive)
+            package(stage, destination, prefix, name, native=args.native_only)
 
 
 if __name__ == "__main__":

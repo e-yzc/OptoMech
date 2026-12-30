@@ -9,6 +9,7 @@ import numpy as np
 from ..scene import GHOST_ORDER_MAX, Scene, SceneError
 from ..wave.attach import differential_maps
 from ..wave.launch import DIFFERENTIAL, PATH_MODULUS, field_keys
+from . import kernels as K
 from .trace import (
     CLIP_CHUNK_BYTES,
     TraceResult,
@@ -108,6 +109,16 @@ class _Replay(_Stream):
         self.chiefs: dict = {}
         self.escape: list = []
         self.lost: list = []
+        self.physical = scene.physical_field
+        if self.physical:
+            source = next(i for i, s in enumerate(scene.sources) if s.name == self.physical["source"])
+            self.first = self.ends[source] - scene.sources[source].rays
+            self.stop = self.ends[source]
+            self.target = next(i for i, s in enumerate(scene.traced_surfaces) if s.element == self.physical["detector"])
+            self.axis = scene.detector_direction(self.physical["detector"], "forward")[0].axis
+            self.routes: set[int] = set()
+            self.history: list = []
+            self.arrivals = self.offset = 0
 
     def guard(self, scratch):
         if self.limit is not None and self.used + scratch > self.limit:
@@ -121,6 +132,7 @@ class _Replay(_Stream):
             opl = next(iter(launches.values())).opl0 if len(self.ends) == 1 else np.empty(self.total)
             self.launch_state = (np.empty(self.total), opl)
         self.crossing_bytes = 0
+        self.history_bytes = 0
         # Primary order is source, polarization copy, then global launch ID.
         self.order = [(0, i) for i in range(len(self.ends) * 2)]
         self.group = np.searchsorted(self.ends, ray, side="right") * 2 + copy
@@ -145,13 +157,52 @@ class _Replay(_Stream):
         if np.any(total > max_rays):
             raise _ReplayLimit(f"Coherent launch batches exceed max_rays={max_rays} after splitting")
         clip = min(CLIP_CHUNK_BYTES, len(ent) * self.surfaces)
-        self.guard(2048 * len(ent) + clip + self.crossing_bytes)
+        if self.physical:
+            self.history_bytes += 512 * np.count_nonzero(ent == 0)
+        self.guard(2048 * len(ent) + clip + self.crossing_bytes + self.history_bytes)
+
+    def witnesses(self, columns, limited):
+        """Keep the first lit launch tree for each incoming path, plus hardware stops.
+
+        Complete trees preserve split siblings and parent links. IDs in each
+        launch window start at zero, so shift both IDs and non-root parents.
+        """
+        if columns is None:
+            return
+        if limited:
+            raise _ReplayLimit("Physical route discovery requires a larger max_bounces")
+        start, end, ray, surface, _, _, _, status, _, _, power = columns[:11]
+        ids, parent, path, _ = columns[-4:]
+        selected = (ray >= self.first) & (ray < self.stop) & (power > 0)
+        at = np.flatnonzero(selected & (surface == self.target) &
+                            ((status == K.DETECTED) | (status == K.MONITORED)))
+        at = at[(end[at] - start[at]) @ self.axis > 0]
+        self.arrivals += len(at)
+        keys, first = np.unique(path[at], return_index=True)
+        trees = [ray[at[i]] for key, i in zip(keys, first) if key not in self.routes]
+        self.routes.update(keys)
+        keep = selected & (surface == -2)
+        if trees:
+            keep |= np.isin(ray, trees)
+        if keep.any():
+            part = [col[keep] for col in columns]
+            part[-4] += self.offset
+            part[-3][part[-3] >= 0] += self.offset
+            self.offset += int(ids[-1]) + 1
+            self.history.append(part)
+            self.used += 2 * sum(col.nbytes for col in part) + 4096
+            self.guard(self.history_bytes + self.crossing_bytes)
+
+    def route_columns(self):
+        if self.history:
+            return [np.concatenate(parts) for parts in zip(*self.history, strict=True)]
+        return None
 
     def crossing(self, rows, bounce, chunk):
         # The raw packet, concatenated columns and detector views can coexist
         # before the offsets are reduced to a single transfer matrix.
         self.crossing_bytes += 3 * (sum(a.nbytes for a in chunk) + 16 * len(chunk[0]))
-        self.guard(self.crossing_bytes)
+        self.guard(self.crossing_bytes + self.history_bytes)
         return self.group[rows], np.full(len(chunk[0]), bounce)
 
     @staticmethod
@@ -273,8 +324,8 @@ def trace_coherent(scene: Scene, *, batch_size: int = 2048, memory_mb: int | Non
 
     memory_mb limits estimated numeric working storage, including retained
     crossings and global neighbour indices. It is not a process RSS limit.
-    A budget disables unbounded fallback. Physical propagation needs paths,
-    so its fallback keeps segments. Other results omit segment history.
+    A budget disables unbounded fallback. A physical field keeps representative
+    launch trees for its requested route. Other results omit segment history.
     """
     for name, value, minimum in (("batch_size", batch_size, 1), ("max_bounces", max_bounces, 0),
                                  ("max_rays", max_rays, 1), ("memory_mb", memory_mb if memory_mb is not None else 1, 1)):
@@ -289,7 +340,8 @@ def trace_coherent(scene: Scene, *, batch_size: int = 2048, memory_mb: int | Non
             replay.guard(2048 * 5 * size)
         for window in _launch_windows(batch[0], size):
             replay.window = window
-            result = _trace_batch(batch[:1], bounces, limit, 100., blocking, True, False,
+            routes = replay.physical is not None
+            result = _trace_batch(batch[:1], bounces, limit, 100., blocking, True, routes, record_paths=routes,
                                   min_child_power=threshold, selective=selective, launch_counts=launch_counts,
                                   stream=replay, replay=replay)
         if len(batch) > 1:  # paraxial coupling needs just five more probes per source
@@ -299,7 +351,7 @@ def trace_coherent(scene: Scene, *, batch_size: int = 2048, memory_mb: int | Non
             launch_counts[1] = counts[0]
         return result
 
-    supported = scene.physical_field is None and any(s.wave for s in scene.sources)
+    supported = any(s.wave for s in scene.sources)
     if supported:
         if memory_mb is not None or sum(s.rays for s in scene.sources) > batch_size:
             try:
@@ -309,6 +361,6 @@ def trace_coherent(scene: Scene, *, batch_size: int = 2048, memory_mb: int | Non
                 if not fallback or memory_mb is not None:
                     raise
     elif not fallback or memory_mb is not None:
-        raise SceneError("Coherent replay requires a wave source and no physical field")
+        raise SceneError("Coherent replay requires a wave source")
     return trace_many([scene], block=block, max_bounces=max_bounces, max_rays=max_rays,
                       min_child_power=min_child_power, record_segments=scene.physical_field is not None)[0]

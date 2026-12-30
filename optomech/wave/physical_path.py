@@ -41,7 +41,8 @@ def _chains(result: TraceResult, src: Source, target: Element, target_index: int
     rows = np.flatnonzero(selected & (result.seg_surface == target_index) &
                           ((result.seg_status == K.DETECTED) | (result.seg_status == K.MONITORED)))
     rows = rows[(result.seg_end[rows] - result.seg_start[rows]) @ target.axis > 0]
-    if len(rows) != lit.sum():
+    arrivals = result.route_census[2] if result.route_census is not None else len(rows)
+    if arrivals != lit.sum() or not len(rows):
         raise SceneError(f"Inconsistent ray history to '{target.name}'. Retrace the scene")
     links = result.segment_links
     if not links:
@@ -190,7 +191,8 @@ def discover(scene: Scene, result: TraceResult, source: str, detector: str) -> R
         raise SceneError(f"'{source}' must be a Gaussian or collimated source in air")
     if scene.polarized or src.linewidth_mhz is not None or src.spectral_parent is not None:
         raise SceneError("Physical propagation needs a scalar, monochromatic source without polarization or linewidth")
-    if result.segment_recording is not True or not result.blocking:
+    compact = result.route_census is not None and result.route_census[:2] == (source, detector)
+    if not result.blocking or (result.segment_recording is not True and not compact):
         raise SceneError("Physical propagation needs a trace with full segments and hardware blocking")
     if (source not in result.chief_ray_ids or result.rays_launched != sum(s.rays for s in scene.sources)
             or len(result.surface_hits) != len(scene.traced_surfaces)):

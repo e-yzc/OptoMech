@@ -183,6 +183,8 @@ def _sensitivity(problem: _Problem, J: np.ndarray, scale, blocks) -> list[dict]:
     residuals). `slope` is d(measure)/d(variable) for measures that change linearly. For a spread at zero
     target (a focus) the slope is zero by symmetry, so the window says it instead: how far the variable may move
     on its own, the others held, before a target leaves its tolerance."""
+    from .._native import native
+
     J = J / scale  # per mm or per degree
     sizes = [b.size for b in blocks]
     out = []
@@ -193,17 +195,9 @@ def _sensitivity(problem: _Problem, J: np.ndarray, scale, blocks) -> list[dict]:
             g = J[row:row + n, j]
             row += n
             label = _target_label(t)
-            if _quadratic(t):
-                # measure / tolerance = |r0 + g dx|; it stays within tolerance while that is at most 1
-                a, b, c = float(g @ g), float(r0 @ g), float(r0 @ r0) - 1
-                if c > 0:
-                    t_lo = t_hi = math.nan  # not met even here
-                elif a < 1e-30:
-                    t_lo, t_hi = -math.inf, math.inf
-                else:
-                    root = math.sqrt(b * b - a * c)
-                    t_lo, t_hi = (-b - root) / a, (-b + root) / a
-            else:
+            quadratic = _quadratic(t)
+            t_lo, t_hi = native.holds_target(r0, np.ascontiguousarray(g), quadratic)
+            if not quadratic:
                 # Convert the residual derivative to the physical slope. For a visibility target
                 # of 1 the inverse transform is V = exp(log(1 - tolerance) * r^2).
                 factor = t.tolerance
@@ -213,15 +207,6 @@ def _sensitivity(problem: _Problem, J: np.ndarray, scale, blocks) -> list[dict]:
                     factor = 2 * r * log_limit * math.exp(log_limit * r * r)
                 slopes[label] = ([float(f"{float(x) * factor:.9g}") for x in g] if n > 1
                                  else float(f"{float(g[0]) * factor:.9g}"))
-                # The tolerance window stays in residual units: r0 + g dx must stay within [-1, 1].
-                t_lo, t_hi = -math.inf, math.inf
-                for rk, gk in zip(r0.tolist(), g.tolist()):
-                    if abs(rk) > 1:
-                        t_lo = t_hi = math.nan
-                        break
-                    if abs(gk) > 1e-30:
-                        a1, a2 = sorted(((-1 - rk) / gk, (1 - rk) / gk))
-                        t_lo, t_hi = max(t_lo, a1), min(t_hi, a2)
             if math.isnan(t_lo):
                 lo = hi = math.nan
                 limits = {"lo": label, "hi": label}

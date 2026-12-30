@@ -36,6 +36,7 @@ struct Port {
     std::vector<double> path_powers;
     double edge_share = 0, field_power = 0, delay = 0, path_spread = 0;
     double mode_power = 0;
+    std::array<double,3> dark{}; // field in the brightest path and the orthogonal remainder
     double carried = 0; // coherent port, excluding untraced power
 };
 using Crossings = std::vector<Crossing>;

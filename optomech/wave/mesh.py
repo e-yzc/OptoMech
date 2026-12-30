@@ -373,30 +373,40 @@ def _focus_gaps(optics: list[Surface], src: Source, *, point: bool = False) -> l
         far = length - _clear_extent(optics[i], frame[2])
         if far <= near:
             continue
-        hit, rays, _, _, valid = _pencil(optics[:i], src, peripheral=True, point=point)
-        dz = rays @ frame[2]
-        ok = np.all(valid & (dz > 1e-8), axis=1)
-        if not ok.any():
-            continue
-        slopes = rays[ok] @ frame[:2].T / dz[ok, :, None]
-        delta = hit[ok] - base
-        xy = delta @ frame[:2].T + (near - delta @ frame[2])[..., None]*slopes
-        a = xy[:, 1:] - xy[:, :1]
-        b = (slopes[:, 1:] - slopes[:, :1]) * (far-near)
-        c0, c2 = np.linalg.det(a), np.linalg.det(b)
-        c1 = np.linalg.det(a+b) - c0 - c2
-        t = np.divide(-c1, 2*c2, out=np.zeros_like(c1), where=c2 != 0)
-        if np.any((c0 * (c0+c1+c2) <= 0) |
-                  ((0 < t) & (t < 1) & ((c0 + t*(c1+t*c2))*np.sign(c0) <= abs(c0)*1e-10))):
-            gaps.append(i)
+        # Probe a sparse set first. At a clipped rim, a nearly singular
+        # pencil, or a rapidly varying determinant, refine the radial and
+        # angular spacing before treating this air gap as a single sheet.
+        for rings in (2, 4, 8):
+            hit, rays, _, _, valid = _pencil(optics[:i], src, rings=rings, point=point)
+            dz = rays @ frame[2]
+            ok = np.all(valid & (dz > 1e-8), axis=1)
+            if not ok.any():
+                continue
+            slopes = rays[ok] @ frame[:2].T / dz[ok, :, None]
+            delta = hit[ok] - base
+            xy = delta @ frame[:2].T + (near - delta @ frame[2])[..., None]*slopes
+            a = xy[:, 1:] - xy[:, :1]
+            b = (slopes[:, 1:] - slopes[:, :1]) * (far-near)
+            c0, c2 = np.linalg.det(a), np.linalg.det(b)
+            c1 = np.linalg.det(a+b) - c0 - c2
+            t = np.divide(-c1, 2*c2, out=np.zeros_like(c1), where=c2 != 0)
+            if np.any((c0 * (c0+c1+c2) <= 0) |
+                      ((0 < t) & (t < 1) & ((c0 + t*(c1+t*c2))*np.sign(c0) <= abs(c0)*1e-10))):
+                gaps.append(i)
+                break
+            margin = np.minimum(abs(c0), abs(c0+c1+c2))
+            valley = (0 < t) & (t < 1) & (c0*c2 > 0)
+            margin[valley] = np.minimum(margin[valley], abs(c0 + t*(c1+t*c2))[valley])
+            if ok.all() and margin.min() > .25*abs(c0).max() and np.ptp(margin) < .15*margin.max():
+                break
     return gaps
 
 
-def _pencil(optics: list[Surface], src: Source, *, peripheral: bool = False, point: bool = False):
+def _pencil(optics: list[Surface], src: Source, *, rings: int = 0, point: bool = False):
     frame = np.asarray(src.frame)
     step = optics[0].aperture_radius * 1e-4
     origins = np.asarray(src.position) + step * np.vstack((np.zeros(3), frame[:2]))
-    if not peripheral:
+    if not rings:
         return trace_mesh(optics, origins[None], frame[2], src.wavelength_nm)
     radius = 2 * gaussian_beam(src)[3] if src.type == "gaussian" else src.diameter/2
     if point:
@@ -404,9 +414,10 @@ def _pencil(optics: list[Surface], src: Source, *, peripheral: bool = False, poi
         distance = math.dist(src.position, optics[0].origin)
         radius = 2 * distance * lam / (math.pi * waist)
     radius = min(radius, optics[0].aperture_radius)
-    phi = np.arange(12) * (math.tau / 12)
-    ring = radius * (np.cos(phi)[:, None]*frame[0] + np.sin(phi)[:, None]*frame[1])
-    offsets = np.vstack((np.zeros(3), .5*ring, .95*ring))
+    phi = np.arange(6*rings) * (math.tau / (6*rings))
+    angles = np.cos(phi)[:, None]*frame[0] + np.sin(phi)[:, None]*frame[1]
+    r = radius * np.minimum(np.arange(1, rings+1)/rings, 1-.1/rings)
+    offsets = np.vstack((np.zeros(3), (r[:, None, None]*angles).reshape(-1, 3)))
     mesh = origins[None] + offsets[:, None]
     if point:
         directions = mesh - np.asarray(src.position) + distance * frame[2]

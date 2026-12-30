@@ -18,7 +18,9 @@ def test_thick_plano_convex_focus_and_fresnel_power():
     lens = dict(name="L", type="lens", position=[104.5, 0, 0], axis=[1, 0, 0], diameter=4,
                 material=1.5, thickness=9, r1=50, r2=math.inf)
     scene = scene_from_dict(dict(sources=[gaussian(.2, rays=256)], elements=[lens, det(203)]))
-    out = physical_optics(scene, "det", source="src", width_mm=2, samples=160)
+    out = physical_optics(scene, "det", source="src", width_mm=2, samples=80, tolerance=1e-4, max_samples=160)
+    assert out.report["convergence"]["converged"]
+    assert out.report["convergence"]["samples"] == [80, 160]
     waist = .000633 * 100 / (math.pi * .2)
     assert out.report["d4sigma_mm"] == pytest.approx([2*waist]*2, rel=1e-4)
     assert out.report["power"] == pytest.approx(.96**2, abs=1e-10)

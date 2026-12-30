@@ -39,7 +39,7 @@ inline Body optic_box(const Element& e, Records& records, const double* edge, bo
         supported(edge!=nullptr);
         low=std::min(-e.thickness/2,edge[physics::EDGE0]);
         high=std::max(e.thickness/2,edge[physics::EDGE1]);
-        if (!e.front.terms.empty() || !e.back.terms.empty()) {
+        if (!e.lens_half_size[0] && (!e.front.terms.empty() || !e.back.terms.empty())) {
             low=std::min(low,-e.thickness/2+e.front.span(e.curvature_front,0,a)[0]);
             high=std::max(high,e.thickness/2+e.back.span(e.curvature_back,0,a)[1]);
         }

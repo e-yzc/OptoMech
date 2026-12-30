@@ -1,6 +1,6 @@
 #pragma once
 
-#include "damped_search.h"
+#include "bench_design.h"
 #include "poll.h"
 #include "owned.h"
 #include <nanobind/stl/string.h>
@@ -11,6 +11,10 @@
 inline void bind_damped_search(nanobind::module_& m) {
     namespace nb = nanobind;
     using Column = om::Array<const double,-1>;
+    m.def("holds_target", [](Column r,Column g,bool quadratic) {
+        om::check_rows(r.size(),r,g);
+        return optomech::optimization::holds_target(r.data(),g.data(),r.size(),quadratic);
+    });
     m.def("design_poll", [](const std::vector<double>& initial, const std::vector<double>& best, bool valid,
                              int maximum, double tolerance, nb::callable evaluate, nb::callable rotate) {
         using namespace optomech::optimization;
@@ -27,9 +31,14 @@ inline void bind_damped_search(nanobind::module_& m) {
         const auto n=initial.size();
         om::check_rows(n,initial,lo,hi,scale);
         std::vector<double> x(initial.data(),initial.data()+n);
-        std::vector<double> history{merit};
-        double damping=1e-3;
-        std::string status="iteration_limit";
+        auto model=[&](double current,bool* free) -> std::string {
+            auto result=linearize(current);
+            if (nb::isinstance<nb::str>(result)) return nb::cast<std::string>(result);
+            auto mask=nb::cast<om::Array<const bool,-1>>(result);
+            om::check_rows(n,mask);
+            std::copy_n(mask.data(),n,free);
+            return {};
+        };
         // The callbacks keep optical trials and Jacobians in their original
         // representation. Only the step and candidate coordinates cross here.
         auto step=[&](double d) {
@@ -38,36 +47,13 @@ inline void bind_damped_search(nanobind::module_& m) {
             om::check_rows(column.size(),column);
             return std::vector<double>(column.data(),column.data()+column.size());
         };
-        std::vector<double> candidate;
         auto score=[&](const auto& trial) {
-            candidate=trial;
             om::Owned<double> out(n);
             std::copy(trial.begin(),trial.end(),out.data());
             return nb::cast<double>(evaluate(out.array()));
         };
-        auto budget=[&] {return nb::cast<bool>(affordable(1));};
-        for (std::int64_t i=0;i<maximum;++i) {
-            if (history.back()<1e-12) {status="converged";break;}
-            if (!nb::cast<bool>(affordable(0))) {status="ray_limit";break;}
-            auto model=linearize(history.back());
-            if (nb::isinstance<nb::str>(model)) {status=nb::cast<std::string>(model);break;}
-            auto free=nb::cast<om::Array<const bool,-1>>(model);
-            om::check_rows(n,free);
-            const auto result=optomech::optimization::search(n,x.data(),lo.data(),hi.data(),scale.data(),
-                free.data(),damping,history.back(),false,step,score,budget);
-            if (!result.accepted) {
-                if (result.limited) status="ray_limit";
-                else if (result.trials && nb::cast<int>(rejected())==result.trials) status="collision_limit";
-                else status=result.trials && !result.finite ? "numerical_error" : "converged";
-                break;
-            }
-            accept();
-            x.swap(candidate);
-            damping=result.damping;
-            const double gain=history.back()-result.score;
-            history.push_back(result.score);
-            if (gain<1e-9*std::max(result.score,1e-9)) {status="converged";break;}
-        }
-        return std::make_pair(history,status);
+        return optomech::optimization::placement_search(std::move(x),lo.data(),hi.data(),scale.data(),
+            merit,maximum,model,step,score,[&](int count){return nb::cast<bool>(affordable(count));},
+            [&]{accept();},[&]{return nb::cast<int>(rejected());});
     });
 }

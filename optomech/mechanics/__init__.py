@@ -197,7 +197,7 @@ def build(scene, *, frozen_bases: dict | None = None, assembly_hardware: bool = 
         number_instances(out["shapes"])
         return out
     z0 = table["top_z"]
-    holes: list | None = None  # every table hole, listed when a post holder stands without a base
+
     shapes: list[Shape] = out["shapes"]
     claimed: dict[tuple[float, float], list[str]] = {}  # each tapped hole and the elements bolted into it
     if scene.cages:
@@ -291,8 +291,7 @@ def build(scene, *, frozen_bases: dict | None = None, assembly_hardware: bool = 
         if base is None and frozen_bases is not None:
             bolt, _ = frozen_bases[el.name]
         elif base is None:
-            holes = list(_holes(table)) if holes is None else holes
-            hx, hy = min(holes, key=lambda h: math.dist(h, (x, y)))
+            hx, hy = native.nearest_hole(table, (x, y))
             off = math.dist((hx, hy), (x, y))
             if off > _TOL:
                 out["diagnostics"].append(

@@ -1,49 +1,115 @@
+#include "field_refinement.h"
 #include "scalar_grid.h"
-#include "fresnel_sampling.h"
+#include "scalar_relay.h"
 #include "owned.h"
+#include <nanobind/stl/array.h>
+#include <nanobind/stl/map.h>
+#include <nanobind/stl/string.h>
 #include <nanobind/stl/tuple.h>
+#include <nanobind/stl/vector.h>
 
 namespace nb = nanobind;
 
-template <class T>
-static auto sampling(om::Array<const T, -1, -1> field, om::Array<const double, -1> x,
-                     om::Array<const double, -1> phase, std::size_t workers) {
-    const auto n = field.shape(1);
-    om::check_rows(n, field, x, phase);
-    if (!n || n > 2048 || !workers)
-        throw nb::value_error("Expected a square field of 1 to 2048 samples and positive worker count");
-    nb::gil_scoped_release release;
-    auto result = optomech::fresnel_sampling(field.data(), x.data(), phase.data(), n, workers);
-    return std::make_tuple(result.radius_sq, result.aliased);
+template<class T>
+static void grids(nb::module_& m) {
+    using namespace nb::literals;
+    using namespace optomech::scalar;
+    m.def("field_fourier", [](om::Array<const T,-1,-1> field, om::Array<const double,-1> x,
+                              om::Array<const double,-1> f, std::size_t workers) {
+        auto n=x.shape(0), count=f.shape(0);
+        om::check_rows(n,x,field);
+        om::check_rows(count,f);
+        if (n<2 || n>2048 || count<2 || count>2048 || field.shape(1)!=n || !workers)
+            throw nb::value_error("Invalid Fourier grid");
+        om::Owned<Complex> out(count,count);
+        {
+            nb::gil_scoped_release release;
+            fourier(field.data(),out.data(),x.data(),f.data(),n,count,workers);
+        }
+        return out.array();
+    }, "field"_a.noconvert(), "x"_a.noconvert(), "frequencies"_a.noconvert(), "workers"_a);
+    m.def("scaled_step", [](om::Array<const T,-1,-1> field, std::size_t count, double width,
+                            double target, double z, double wavelength, std::size_t workers) {
+        auto n=field.shape(0);
+        om::check_rows(n,field);
+        if (n<8 || n>2048 || count<8 || count>2048 || field.shape(1)!=n || !workers ||
+            !(width>0 && target>0 && z>0 && wavelength>0))
+            throw nb::value_error("Invalid Fresnel grid");
+        om::Owned<Complex> out(count,count);
+        FresnelCheck result;
+        {
+            nb::gil_scoped_release release;
+            result=scaled(field.data(),out.data(),n,count,width,target,z,wavelength,workers);
+        }
+        return nb::make_tuple(out.array(),result.aliased,result.error,result.quartic);
+    }, "field"_a.noconvert(), "samples"_a, "width"_a, "target"_a, "distance"_a, "wavelength"_a, "workers"_a);
 }
 
 void bind_physical(nb::module_& m) {
     using namespace nb::literals;
-    m.def("fresnel_sampling", &sampling<double>, "field"_a.noconvert(), "x"_a.noconvert(),
-          "phase"_a.noconvert(), "workers"_a);
-    m.def("fresnel_sampling", &sampling<std::complex<double>>, "field"_a.noconvert(), "x"_a.noconvert(),
-          "phase"_a.noconvert(), "workers"_a);
-    m.def("transpose_field", [](om::Array<std::complex<double>, -1, -1> field, std::size_t workers) {
-        const auto n = field.shape(0);
-        om::check_rows(field.shape(1), field);
-        if (!n || n > 2048 || !workers)
-            throw nb::value_error("Expected a square field and positive worker count");
-        nb::gil_scoped_release release;
-        // Each task owns a diagonal block and its matching off-diagonal
-        // pairs. Interleave long and short rows to balance their work.
-        auto* data = field.data();
-        constexpr std::size_t block = 32;
-        const auto blocks = (n + block - 1) / block;
-        om::parallel_for(blocks, workers, [&](auto start, auto stop) {
-            for (auto i = start; i < stop; ++i) {
-                const auto row = (i % 2 ? blocks - 1 - i/2 : i/2) * block;
-                for (std::size_t col = 0; col <= row; col += block)
-                    for (auto y = row; y < std::min(n, row+block); ++y)
-                        for (auto x = col; x < std::min(y, col+block); ++x)
-                            std::swap(data[y*n+x], data[x*n+y]);
+    using namespace optomech::physical;
+    nb::class_<Refinement>(m,"PhysicalRefinement")
+        .def(nb::init<double,std::size_t>())
+        .def("step",[](Refinement& check,nb::dict report,bool unresolved){
+            GridSample grid;
+            grid.solver=nb::cast<std::string>(report["solver"]);
+            grid.input=nb::cast<double>(report["input_power"]);
+            grid.pitch=nb::cast<double>(report["pitch_mm"]);
+            grid.unresolved=unresolved || report.contains("coupling_error");
+            for (auto key:Refinement::powers)
+                if (report.contains(key)) grid.values[key]=nb::cast<double>(report[key]);
+            if (report.contains("centroid_mm")) {
+                grid.spot=true;
+                grid.centroid=nb::cast<std::array<double,2>>(report["centroid_mm"]);
+                grid.width=nb::cast<std::array<double,2>>(report["d4sigma_mm"]);
             }
+            auto next=check.step(nb::cast<std::size_t>(report["samples"]),grid);
+            if (!next) {
+                nb::dict result;
+                result["converged"]=check.converged;
+                result["tolerance"]=check.tolerance;
+                result["max_samples"]=check.limit;
+                result["samples"]=check.history;
+                result["changes"]=check.changes;
+                result["error"]=check.error;
+                report["convergence"]=result;
+                if (!check.converged) {
+                    nb::cast<nb::list>(report["diagnostics"]).append(Refinement::failure);
+                    if (report.contains("coupling")) {
+                        for (auto key:Refinement::coupling) report.attr("pop")(key,nb::none());
+                        report["coupling_error"]=Refinement::failure;
+                    }
+                }
+            }
+            return next;
         });
-    }, "field"_a.noconvert(), "workers"_a);
+    grids<double>(m);
+    grids<std::complex<double>>(m);
+    m.def("radial_projection", [](om::Array<const double,5,-1> map,
+                                   om::Array<const std::complex<double>,-1,-1> beam,
+                                   std::size_t n,double pitch,double wave,double waist,double power,
+                                   double dx,double dy,double target,std::size_t workers){
+        using namespace optomech::scalar;
+        const auto count=map.shape(1);
+        om::check_rows(5,map);
+        const bool reverse=target>0;
+        om::check_rows(reverse ? n : 0,beam);
+        if (count<2 || count>65536 || n<8 || n>2048 || (reverse && beam.shape(1)!=n) ||
+            !(pitch>0 && wave>0 && (reverse ? waist>=0 : waist>0)) || !workers)
+            throw nb::value_error("Invalid radial projection");
+        const auto r=map.data();
+        Radial pupil{r,r+count,r+2*count,r+3*count,r+4*count,count,wave};
+        om::Owned<Complex> out(n,n);
+        std::array<double,2> result;
+        {
+            nb::gil_scoped_release release;
+            result=project(pupil,reverse ? nullptr : out.data(),reverse ? beam.data() : nullptr,
+                           n,pitch,waist,power,dx,dy,workers);
+            if (reverse) focus(pupil,beam.data(),out.data(),n,pitch,target,workers);
+        }
+        return nb::make_tuple(out.array(),result[0],result[1]);
+    }, "map"_a.noconvert(), "beam"_a.noconvert(), "n"_a, "pitch"_a, "wave"_a, "waist"_a, "power"_a,
+       "dx"_a, "dy"_a, "target"_a, "workers"_a);
     m.def("scalar_launch", [](std::size_t n, double pitch, double power, double radius,
                              double phase, bool gaussian, std::size_t workers) {
         if (!n || n>2048 || !(radius>0) || !(pitch>0) || !(power>=0) || !workers)

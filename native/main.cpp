@@ -1,6 +1,6 @@
 #include "geometric.h"
 #include "bill.h"
-#include "records.h"
+#include "embedded.h"
 #include "prescription.h"
 #include "image_cli.h"
 #include "report.h"
@@ -29,11 +29,34 @@ int run_runtime(char** argv);
 #endif
 #endif
 
-namespace {
-struct Entry { std::string_view key, value; };
-#include "records.inc"
+namespace optomech::inspect { int serve(const std::filesystem::path&,Records&,std::size_t,bool); }
 
+namespace {
 #ifdef OPTOMECH_COMPLETE_CLI
+// Keep machine-readable stdout unchanged when auditing dispatch decisions.
+template<class Char>
+int fallback(Char** argv, const char* reason="command or options require the complete driver") {
+    if (const auto* strict=std::getenv("OPTOMECH_REQUIRE_NATIVE"); strict && std::string_view(strict)=="1")
+        throw std::invalid_argument(std::string("native execution required: ")+reason);
+    if (const auto* debug=std::getenv("OPTOMECH_DEBUG_RUNTIME"); debug && std::string_view(debug)=="1")
+        std::cerr<<"OptoMech: bundled runtime: "<<reason<<'\n';
+    if (!std::filesystem::exists(runtime_directory()))
+        throw std::invalid_argument(std::string(reason)+". Install the matching OptoMech runtime for this request");
+    return run_runtime(argv);
+}
+
+bool core_only() {
+    const auto home=runtime_directory();
+    const auto tag=home.parent_path()/"share/optomech/runtime.id";
+    if (!std::filesystem::exists(tag)) return false;
+    if (!std::filesystem::exists(home)) return true;
+    std::string expected,actual;
+    if (!(std::ifstream(tag)>>expected) || !(std::ifstream(home/"core.id")>>actual) ||
+        expected.size()!=64 || expected!=actual)
+        throw std::runtime_error("Install the matching OptoMech runtime archive or remove the mismatched runtime");
+    return false;
+}
+
 std::filesystem::path runtime_site() {
 #ifdef _WIN32
     return runtime_directory() / "Lib/site-packages";
@@ -70,7 +93,7 @@ bool listing_current(bool glass = false) {
 
 #else
 template<class Char>
-int run_runtime(Char**) {
+int fallback(Char**) {
     throw std::invalid_argument("Usage: optomech-native parts [--vendor NAME]");
 }
 #endif
@@ -78,7 +101,7 @@ int run_runtime(Char**) {
 template<class Char>
 int audit_dimensions(int argc, Char** argv) {
 #ifdef OPTOMECH_COMPLETE_CLI
-    if (!listing_current()) return run_runtime(argv);
+    if (!listing_current()) return fallback(argv);
 #endif
     std::vector<const Entry*> selection;
     std::set<std::string> seen;
@@ -86,7 +109,7 @@ int audit_dimensions(int argc, Char** argv) {
         auto key=std::filesystem::path(argv[i]).u8string();
         if (key.empty() || key.front()=='-') {
 #ifdef OPTOMECH_COMPLETE_CLI
-            return run_runtime(argv);
+            return fallback(argv);
 #else
             throw std::invalid_argument("Usage: optomech-native audit-dimensions [PART ...]");
 #endif
@@ -97,7 +120,7 @@ int audit_dimensions(int argc, Char** argv) {
                               [&](const Entry& e){ return e.key==key; });
         if (row==std::end(dimensions)) {
 #ifdef OPTOMECH_COMPLETE_CLI
-            return run_runtime(argv);
+            return fallback(argv);
 #else
             throw std::invalid_argument("unknown part "+key);
 #endif
@@ -133,15 +156,15 @@ int list_parts(int argc, Char** argv) {
             vendor = option.substr(9);
         else if (argc == 4 && option == "--vendor" && argv[3][0] != '-')
             vendor = std::filesystem::path(argv[3]).u8string();
-        else return run_runtime(argv);
+        else return fallback(argv);
     }
     auto key = vendor;
     for (char& c : key) {
-        if (c < 32 || c > 126) return run_runtime(argv);  // Unicode case folding
+        if (c < 32 || c > 126) return fallback(argv);  // Unicode case folding
         if (c >= 'A' && c <= 'Z') c += 'a'-'A';
     }
 #ifdef OPTOMECH_COMPLETE_CLI
-    if (!listing_current()) return run_runtime(argv);
+    if (!listing_current()) return fallback(argv);
 #endif
     bool first = true;
     for (const auto& row : listing) {
@@ -156,22 +179,6 @@ int list_parts(int argc, Char** argv) {
     }
     std::cout << "\n  ]\n}\n";
     return 0;
-}
-
-template<std::size_t N>
-std::string lookup(const Entry (&rows)[N], std::string key, bool material) {
-    for (char& c : key) if (c >= 'a' && c <= 'z') c -= 'a'-'A';
-    if (material) {
-        key.erase(std::remove_if(key.begin(), key.end(), [](char c) {
-            return std::string_view("-_ \t\r\n\v\f").find(c) != std::string_view::npos;
-        }), key.end());
-        if (key == "AIR" || key == "VACUUM") return {};
-    }
-    auto it = std::lower_bound(std::begin(rows), std::end(rows), key,
-        [](const Entry& row, std::string_view k) { return row.key < k; });
-    if (it == std::end(rows) || it->key != key)
-        throw std::invalid_argument((material ? "unknown material " : "unknown part ") + key);
-    return std::string(it->value);
 }
 
 unsigned workers() {
@@ -195,19 +202,22 @@ template<class Char>
 std::optional<std::string> bench_command(int argc, Char** argv, optomech::Records& records, bool optimize) {
     std::string mode="cad";
     Path output;
-    int rays=0, bounces=64, maximum=40;
-    bool blocking=true;
+    int rays=0, bounces=64, maximum=40, ghosts=-1;
+    bool blocking=true, installed=false, allow_large=false;
     for (int i=3; i<argc; ++i) {
         auto key=Path(argv[i]).u8string();
         if (key=="--no-cad" || key=="--no-collisions") {
             if (mode!="cad") return {};
             mode=key=="--no-cad" ? "primitives" : "skipped";
+        } else if (!optimize && key=="--allow-large") {
+            allow_large=true;
         } else if (optimize && (key=="-o" || key=="--output")) {
             if (!output.empty() || ++i==argc || argv[i][0]=='-') return {};
             output=argv[i];
             if (output.empty() || std::filesystem::exists(output)) return {};
         } else if ((optimize && key=="--installed") || (!optimize && key=="--no-blocking")) {
-            if (!optimize) blocking=false;
+            if (optimize) installed=true;
+            else blocking=false;
             continue;
         } else {
             if (++i==argc) return {};
@@ -219,7 +229,8 @@ std::optional<std::string> bench_command(int argc, Char** argv, optomech::Record
             if (optimize && key=="--max-iterations" && value>0) maximum=value;
             else if (!optimize && key=="--rays" && value>0) rays=value;
             else if (!optimize && key=="--max-bounces") bounces=value;
-            else if (optimize || key!="--ghosts" || value!=0) return {};
+            else if (!optimize && key=="--ghosts" && value<=8) ghosts=value;
+            else return {};
         }
     }
     if (!optimize && mode=="cad") return {};
@@ -232,9 +243,8 @@ std::optional<std::string> bench_command(int argc, Char** argv, optomech::Record
     if (!in) throw std::invalid_argument("cannot open scene file");
     std::string text(std::istreambuf_iterator<char>(in), {});
     auto root=optomech::parse_scene_yaml(text);
-    const bool hardware=root.has("table") || root.has("mount_defaults") || root.has("cages");
 #ifdef OPTOMECH_COMPLETE_CLI
-    if (!optimize && root.has("optimize") && std::filesystem::exists(runtime_directory())) return {};
+    const bool hardware=root.has("table") || root.has("mount_defaults") || root.has("cages");
     bool uses_catalog=hardware || optimize;
     if (!uses_catalog) {
         for (const auto& el : root.get("elements").list()) if (el.has("part")) {
@@ -245,7 +255,7 @@ std::optional<std::string> bench_command(int argc, Char** argv, optomech::Record
     if (uses_catalog && !listing_current()) return {};
 #endif
     if (optimize) {
-        auto report=optomech::inline_optimize(root,records,workers(),mode,maximum,output.empty()?nullptr:&text);
+        auto report=optomech::inline_optimize(root,records,workers(),mode,maximum,output.empty()?nullptr:&text,installed);
         if (!output.empty()) {
             report.pop_back();
             report+=",\"solved_scene\":"+optomech::quote(output.u8string())+"}";
@@ -253,12 +263,8 @@ std::optional<std::string> bench_command(int argc, Char** argv, optomech::Record
         }
         return report;
     }
-    // The full driver adds clearance advice even with blocking disabled.
-    if (!blocking) {
-        if (hardware || root.has("obstacles")) return {};
-        for (const auto& src : root.get("sources").list()) if (src.has("body")) return {};
-    }
-    return optomech::inline_report(std::move(root),records,workers(),mode=="primitives",rays,bounces);
+    return optomech::inline_report(std::move(root),records,workers(),mode=="primitives",rays,bounces,
+                                   ghosts,{},allow_large,blocking);
 }
 
 template<class Char>
@@ -367,10 +373,42 @@ int wmain(int argc, wchar_t** argv) {
 int main(int argc, char** argv) {
 #endif
     try {
-        optomech::Records records(
-            [](const std::string& name){ return lookup(parts, name, false); },
-            [](const std::string& name){ return lookup(materials, name, true); });
+        auto records=embedded_records();
         const auto command = argc>=2 ? Path(argv[1]) : Path{};
+#ifdef OPTOMECH_COMPLETE_CLI
+        const bool core=core_only();
+        if (core && (argc==1 || command=="--help" || command=="-h")) {
+            std::cout<<"OptoMech optical core\n"
+                "Usage: optomech trace FILE --no-cad|--no-collisions [--ghosts N]\n"
+                "       optomech view FILE [--no-open]\n"
+                "       optomech geometric|stream|irradiance|sequential|physical|optimize|bom FILE [OPTIONS]\n"
+                "       optomech parts|audit-dimensions [OPTIONS]\n"
+                "Add the matching runtime for exact CAD, MCP and the workspace editor.\n";
+            return 0;
+        }
+#endif
+        if (command=="view" && argc>=3 && argv[2][0]!='-') {
+#ifdef OPTOMECH_COMPLETE_CLI
+            bool inspect=core;
+#else
+            bool inspect=true;
+#endif
+            bool open=true;
+            for (int i=3;i<argc;++i) {
+                if (Path(argv[i])=="--native") inspect=true;
+                else if (Path(argv[i])=="--no-open") open=false;
+            }
+            if (inspect) {
+                for (int i=3;i<argc;++i)
+                    if (Path(argv[i])!="--native" && Path(argv[i])!="--no-open")
+                        throw std::invalid_argument("Usage: view FILE --native [--no-open]");
+#ifdef OPTOMECH_COMPLETE_CLI
+                if (!listing_current() || !listing_current(true))
+                    throw std::invalid_argument("Catalog changed. Use view without --native for local edits");
+#endif
+                return optomech::inspect::serve(Path(argv[2]),records,workers(),open);
+            }
+        }
         const bool report = command=="trace" && argc>=4 && argv[2][0]!='-' &&
             std::any_of(argv+3,argv+argc,[](const auto* arg){return Path(arg)=="--no-cad" || Path(arg)=="--no-collisions";});
         const bool optimize = command=="optimize" && argc>=3 && argv[2][0]!='-';
@@ -379,8 +417,8 @@ int main(int argc, char** argv) {
         const bool bill = command=="bom" && argc==3 && argv[2][0]!='-';
         if (report || optimize || stream || fixed || bill || command=="irradiance" || command=="physical") {
 #ifdef OPTOMECH_COMPLETE_CLI
-            if (!listing_current(true) || ((stream || bill || command=="irradiance") && !listing_current()))
-                return run_runtime(argv);
+            if (!listing_current(true) || ((stream || bill || command=="physical" || command=="irradiance") && !listing_current()))
+                return fallback(argv,"installed materials or catalog differ from embedded records");
 #endif
             std::optional<std::string> result;
             try {
@@ -388,18 +426,17 @@ int main(int argc, char** argv) {
                     std::ifstream in(Path(argv[2]),std::ios::binary);
                     if (!in) throw std::invalid_argument("cannot open scene file");
                     auto root=optomech::parse_scene_yaml(std::string(std::istreambuf_iterator<char>(in), {}));
-#ifdef OPTOMECH_COMPLETE_CLI
-                    if (root.has("optimize") && std::filesystem::exists(runtime_directory())) return run_runtime(argv);
-#endif
-                    result=optomech::bill_json(optomech::build_scene(root,records,optomech::LaunchMode::Inventory),records);
+                    auto scene=optomech::build_scene(root,records,optomech::LaunchMode::Inventory);
+                    if (root.has("optimize")) optomech::validate_plan(root,scene);
+                    result=optomech::bill_json(scene,records);
                 } else if (report || optimize) result=bench_command(argc,argv,records,optimize);
                 else if (stream) result = optomech::try_stream(argc,argv,records,workers());
                 else if (fixed) result = sequential(argc,argv,records);
                 else result = optomech::try_image(argc,argv,records,workers());
-            } catch (const std::invalid_argument&) {
+            } catch (const std::invalid_argument& error) {
 #ifdef OPTOMECH_COMPLETE_CLI
                 // Python also supports YAML aliases and tagged input.
-                if (std::filesystem::exists(runtime_directory())) return run_runtime(argv);
+                if (std::filesystem::exists(runtime_directory())) return fallback(argv,error.what());
 #endif
                 throw;
             }
@@ -415,7 +452,7 @@ int main(int argc, char** argv) {
         if (command=="audit-dimensions") return audit_dimensions(argc,argv);
 #ifdef OPTOMECH_COMPLETE_CLI
         if (argc < 2 || Path(argv[1]) != "geometric")
-            return run_runtime(argv);
+            return fallback(argv);
         constexpr auto usage = "Usage: optomech geometric SCENE.yaml [--hits] [--ghosts N] [--no-field]";
 #else
         constexpr auto usage = "Usage: optomech-native trace SCENE.yaml [--hits] [--ghosts N] [--no-field]\n"
@@ -423,10 +460,11 @@ int main(int argc, char** argv) {
                                "       optomech-native optimize FILE [-o NEW.yaml] [--no-cad|--no-collisions] [--max-iterations N]\n"
                                "       optomech-native stream SCENE.yaml -o FILE [--batch-size N] [--ghosts N]\n"
                                "       optomech-native parts [--vendor NAME]\n"
+                               "       optomech-native view SCENE.yaml [--no-open]\n"
                                "       optomech-native bom SCENE.yaml\n"
                                "       optomech-native audit-dimensions [PART ...]\n"
                                "       optomech-native sequential FILE [--rays N] [--batch-size N] [--trace-field-deg X Y]... [--geometry-only] [--optimize FILE] [--imaging] [--field-deg X Y] [--samples N] [--weights W...] [--defocus-mm D...] [--bench FILE] [--export-only]\n"
-                               "       optomech-native physical FILE DETECTOR --source NAME --width-mm W [--samples N] [--padding N]\n"
+                               "       optomech-native physical FILE DETECTOR --source NAME --width-mm W [--solver auto|angular_spectrum|scaled|surface] [--output-width-mm W] [--samples N] [--padding N] [--tolerance T --max-samples N]\n"
                                "       optomech-native irradiance SCENE.yaml DETECTOR [--sequential] [--bins X Y] [--batch-size N]";
 #endif
         if ((argc == 2 && Path(argv[1]) == "--help") ||

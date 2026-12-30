@@ -70,13 +70,13 @@ struct Turn {
 };
 
 void turns(const Result& main, const std::vector<LaunchRow>& launch, const std::vector<Offsets>& offsets,
+           const std::vector<std::size_t>& steps,
            const std::unordered_map<Key,Crossing*>& hits, const Packed& packed) {
     std::unordered_map<Key, Turn> active;
     physics::View<const double,2> sf{packed.sf.data(), {I(packed.names.size()),physics::NF}};
-    for (std::size_t i=0; i<main.wave_steps.size(); ++i) {
-        const auto& s = main.wave_steps[i];
+    for (std::size_t i=0; i<steps.size(); ++i) {
+        const auto& s = main.wave_steps[steps[i]];
         const auto& src = *launch[s.id].source;
-        if (!src.wave) continue;
         auto prev = active.find(key(s.id,s.path));
         Turn t;
         if (prev == active.end()) {
@@ -113,10 +113,11 @@ void turns(const Result& main, const std::vector<LaunchRow>& launch, const std::
 }
 }
 
-void launch_rays(const Source& s, om::transport::Ray* out, int role) {
+void launch_rays(const Source& s, om::transport::Ray* out, int role, std::size_t limit) {
     const auto frame = frame_from_axis(s.axis);
     const auto& l = s.launch;
-    for (std::size_t j = 0; j < s.count; ++j) {
+    const auto count=std::min(limit,s.count);
+    for (std::size_t j = 0; j < count; ++j) {
         Vec pos{l.pos[3*j],l.pos[3*j+1],l.pos[3*j+2]};
         Vec dir{l.dir[3*j],l.dir[3*j+1],l.dir[3*j+2]};
         if (role == 1 || role == 2) pos[role-1] += eps_position;
@@ -167,57 +168,86 @@ Groups differentials(const Scene& scene, const Result& main, std::size_t workers
             if (!hits.emplace(key(c.hit->id,c.hit->path),&c).second)
                 throw std::invalid_argument("Ambiguous field path at detector");
 
-    std::unordered_map<Key,std::size_t> slots;
-    slots.reserve(main.wave_steps.size());
-    for (std::size_t i=0; i<main.wave_steps.size(); ++i) {
-        const auto& s = main.wave_steps[i];
-        if (!slots.emplace(key(s.id,s.path),i).second)
-            throw std::invalid_argument("Ambiguous optical path in differential history");
-    }
-    std::vector<Offsets> offsets(main.wave_steps.size());
     Params params;
     params.workers = workers;
     params.min_child_power = scene.min_child_power;
     params.wave_history = true;
     params.decisions = &main.decisions;
     params.polarized = scene.polarized;
-    // Differential replay only needs wave sources. Retain original launch
-    // IDs so the main trace's branch decisions and both Jones copies match.
-    std::vector<bool> selected(launch.size());
-    for (std::size_t i=0;i<launch.size();++i) selected[i]=launch[i].source->wave;
-    for (int role=0; role<4; ++role) {
-        auto other = trace(neighbours(scene,launch,role+1),scene.packed,params,&selected);
-        if (other.ray_limit || other.stopped_at_bounce_limit)
-            throw std::runtime_error("Differential trace exceeded ray or bounce limit");
-        for (const auto& s : other.wave_steps) {
-            auto idx = slots.find(key(s.id,s.path));
-            if (idx == slots.end()) continue;
-            auto& o = offsets[idx->second];
-            o.pos[role] = s.pos;
-            o.dir[role] = s.dir;
-            o.mask |= 1u << role;
+    // A detector crossing needs every ancestor of its launch, including
+    // both Jones copies. Other launches cannot affect its Jacobian or phase.
+    // Limit offset storage by actual step count, keeping split trees intact.
+    std::vector<bool> needed(launch.size()),selected(launch.size());
+    for (const auto& hit:hits) needed[hit.second->hit->id]=true;
+    std::vector<std::size_t> counts(launch.size());
+    for (const auto& step:main.wave_steps)
+        if (needed[step.id]) ++counts[step.id];
+    constexpr std::size_t capacity=(32u<<20)/sizeof(Offsets);
+    for (std::size_t first=0;first<launch.size();) {
+        std::size_t stop=first,rows=0;
+        while (stop<launch.size() && (rows==0 || rows+counts[stop]<=capacity)) {
+            selected[stop]=needed[stop];
+            rows+=counts[stop++];
         }
-        // A differential can just miss a passive monitor on the central
-        // path. Match arrivals by optical branch within each detector.
-        std::unordered_map<I,std::unordered_map<Key,const Hit*>> found;
-        for (const auto& h : other.hits) found[h.surface].emplace(optical_key(h),&h);
-        const double epsilon = role < 2 ? eps_position : eps_direction;
-        for (auto& [k, row] : hits) {
-            auto& arrivals = found[row->hit->surface];
-            auto ref = arrivals.find(optical_key(*row->hit));
-            if (ref == arrivals.end()) {
-                row->valid = false;
-                continue;
+        if (!rows) break;
+        std::vector<std::size_t> steps;
+        steps.reserve(rows);
+        std::unordered_map<Key,std::size_t> slots;
+        slots.reserve(rows);
+        for (std::size_t i=0;i<main.wave_steps.size();++i) {
+            const auto& step=main.wave_steps[i];
+            if (!selected[step.id]) continue;
+            if (!slots.emplace(key(step.id,step.path),steps.size()).second)
+                throw std::invalid_argument("Ambiguous optical path in differential history");
+            steps.push_back(i);
+        }
+        std::vector<Offsets> offsets(rows);
+        for (int role=0; role<4; ++role) {
+            auto other = trace(neighbours(scene,launch,role+1),scene.packed,params,&selected);
+            if (other.ray_limit || other.stopped_at_bounce_limit)
+                throw std::runtime_error("Differential trace exceeded ray or bounce limit");
+            std::size_t next=0;
+            for (const auto& s : other.wave_steps) {
+                // A regular bundle visits exactly the same sequence in all
+                // four traces. Rejoin by identity when a neighbour clips.
+                std::size_t slot=next;
+                if (slot==steps.size() || main.wave_steps[steps[slot]].id!=s.id ||
+                    main.wave_steps[steps[slot]].path!=s.path) {
+                    auto idx=slots.find(key(s.id,s.path));
+                    if (idx==slots.end()) continue;
+                    slot=idx->second;
+                }
+                next=slot+1;
+                auto& o = offsets[slot];
+                o.pos[role] = s.pos;
+                o.dir[role] = s.dir;
+                o.mask |= 1u << role;
             }
-            const auto& a = *row->hit;
-            const auto& b = *ref->second;
-            row->J[role] = (b.x-a.x)/epsilon;
-            row->J[4+role] = (b.y-a.y)/epsilon;
-            row->J[8+role] = (b.dir[0]-a.dir[0])/epsilon;
-            row->J[12+role] = (b.dir[1]-a.dir[1])/epsilon;
+            // A differential can just miss a passive monitor on the central
+            // path. Match arrivals by optical branch within each detector.
+            std::unordered_map<I,std::unordered_map<Key,const Hit*>> found;
+            for (const auto& h : other.hits) found[h.surface].emplace(optical_key(h),&h);
+            const double epsilon = role < 2 ? eps_position : eps_direction;
+            for (auto& [k, row] : hits) {
+                if (!selected[row->hit->id]) continue;
+                auto& arrivals = found[row->hit->surface];
+                auto ref = arrivals.find(optical_key(*row->hit));
+                if (ref == arrivals.end()) {
+                    row->valid = false;
+                    continue;
+                }
+                const auto& a = *row->hit;
+                const auto& b = *ref->second;
+                row->J[role] = (b.x-a.x)/epsilon;
+                row->J[4+role] = (b.y-a.y)/epsilon;
+                row->J[8+role] = (b.dir[0]-a.dir[0])/epsilon;
+                row->J[12+role] = (b.dir[1]-a.dir[1])/epsilon;
+            }
         }
+        turns(main,launch,offsets,steps,hits,scene.packed);
+        std::fill(selected.begin()+first,selected.begin()+stop,false);
+        first=stop;
     }
-    turns(main,launch,offsets,hits,scene.packed);
     return groups;
 }
 

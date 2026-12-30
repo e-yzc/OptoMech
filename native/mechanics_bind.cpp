@@ -5,6 +5,7 @@
 #include "physics.h"
 
 #include <nanobind/stl/array.h>
+#include <nanobind/stl/tuple.h>
 #include <nanobind/stl/optional.h>
 #include <nanobind/stl/string.h>
 #include <nanobind/stl/vector.h>
@@ -47,16 +48,29 @@ struct Bounds {
 
 // Keep only one row of candidate indices live even for dense layouts.
 struct CollisionSchedule {
-    std::vector<Bounds> boxes;
-    explicit CollisionSchedule(nb::list shapes) {
-        boxes.reserve(nb::len(shapes));
-        for (auto shape : shapes) boxes.emplace_back(shape);
+    struct Candidate : Bounds {
+        std::string owner,role;
+        explicit Candidate(nb::handle item) : Bounds(item.attr("bounds")),
+            owner(nb::cast<std::string>(item.attr("owner"))),role(nb::cast<std::string>(item.attr("role"))) {}
+    };
+    std::vector<Candidate> boxes;
+    explicit CollisionSchedule(nb::list items) {
+        boxes.reserve(nb::len(items));
+        for (auto item : items) boxes.emplace_back(item);
+    }
+    std::vector<std::size_t> against(nb::handle slab) const {
+        Bounds table(slab);
+        std::vector<std::size_t> result;
+        for (std::size_t i=0;i<boxes.size();++i)
+            if (boxes[i].overlaps(table)) result.push_back(i);
+        return result;
     }
     std::vector<std::size_t> following(std::size_t i) const {
         const auto& a = boxes.at(i);
         std::vector<std::size_t> result;
         for (auto j=i+1; j<boxes.size(); ++j)
-            if (a.overlaps(boxes[j])) result.push_back(j);
+            if (a.overlaps(boxes[j]) && checked_pair(a.owner,a.role,boxes[j].owner,boxes[j].role))
+                result.push_back(j);
         return result;
     }
 };
@@ -160,8 +174,10 @@ void bind_mechanics(nb::module_& m) {
     m.def("table_slab", [](nb::dict t) { return shape(slab(board(t), nb::cast<double>(t["thickness"]))); });
     nb::class_<CollisionSchedule>(m, "CollisionSchedule")
         .def(nb::init<nb::list>())
+        .def("against",&CollisionSchedule::against)
         .def("following", &CollisionSchedule::following, nb::call_guard<nb::gil_scoped_release>());
     m.def("bounds_overlap", [](nb::handle a, nb::handle b) { return Bounds(a).overlaps(Bounds(b)); });
+    m.def("segment_hits", &segment_hits);
     m.def("body_corners", [](nb::handle s) { return corners(box(s)); });
     m.def("body_overrun", [](nb::handle s, nb::dict t) { return overrun(box(s), board(t)); });
     nb::list mated;
@@ -225,6 +241,7 @@ void bind_mechanics(nb::module_& m) {
         auto plates = kinematic_plates(b, front, pitch, pivot, clearance);
         return nb::make_tuple(shape(plates[0]), shape(plates[1]));
     });
+    m.def("support_alternatives", &alternatives);
     m.def("height_range", &height_range);
     m.def("base_body", [](nb::dict b, XY p, double top, double angle) {
         return shape(base_body(base(b), p, top, angle));
@@ -237,10 +254,23 @@ void bind_mechanics(nb::module_& m) {
                             XYZ position, XY center, double yaw, double offset) {
         return shape(mount_body({size, height, aperture, camera, platform}, position, center, yaw, offset));
     });
-    m.def("laser_body", [](XYZ position, XYZ axis, XYZ size) { return shape(laser_body(position, axis, size)); });
-    m.def("laser_stand", [](nb::handle laser, double bottom, double top) -> nb::object {
-        auto b = stand(box(laser), bottom, top);
-        if (b) return shape(*b);
-        return nb::none();
+    m.def("clamp_bodies", [](nb::dict m,XYZ pos,XYZ axis,double across,double up,double bottom) {
+        auto rods=nb::cast<nb::dict>(m["rods"]);
+        Clamp clamp{nb::cast<XY>(m["body_x"]),nb::cast<XY>(m["body_y"]),nb::cast<XY>(rods["x"]),
+                    nb::cast<XY>(rods["y"]),nb::cast<double>(m["seat_x"]),nb::cast<double>(m["seat_y"]),
+                    nb::cast<double>(m["top_height"])};
+        const auto bodies=clamp_bodies(clamp,pos,axis,across,up,bottom);
+        return nb::make_tuple(shape(bodies[0]),shape(bodies[1]),shape(bodies[2]));
     });
+    m.def("nearest_hole", [](nb::dict t, XY post) { return nearest_hole(board(t), post); });
+    m.def("laser_support", [](const std::string& name, XYZ position, XYZ axis, XYZ size, std::optional<nb::dict> table) {
+        auto laser=laser_body(position,axis,size);
+        std::vector<std::string> notes;
+        nb::object support=nb::none();
+        if (table) {
+            auto base=stand(laser,board(*table),name,notes);
+            if (base) support=shape(*base);
+        }
+        return nb::make_tuple(shape(laser),support,notes);
+    }, nb::arg("name"), nb::arg("position"), nb::arg("axis"), nb::arg("size"), nb::arg("table").none());
 }

@@ -35,6 +35,8 @@ if __name__ == "__main__":
     parts = catalog._index(catalog._parse(files))
     with Path(sys.argv[1]).open("w", encoding="utf-8") as out:
         emit(out, "parts", sorted((k, _part_json(v)) for k, v in parts.items()))
+        supports = ", ".join(json.dumps(k) for k, v in parts.items() if v["kind"] in {"post", "post_holder"})
+        print(f"static constexpr const char* support_parts[] = {{{supports}}};", file=out)
         emit(out, "materials", sorted((k, _material(v)) for k, v in materials._database()[1].items()))
         # Preserve catalog order for the public list, independently of the lookup tables.
         print(f"constexpr auto listing_fingerprint = {listing_fingerprint(files)}ULL;", file=out)

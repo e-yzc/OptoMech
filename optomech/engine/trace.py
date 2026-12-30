@@ -138,6 +138,9 @@ class TraceResult:
     # Optional exact ancestry, including links from a ghost to its primary parent. IDs are local to this trace
     # invocation and shared with ghost_segments['id']. A parent of -1 denotes a launch.
     segment_recording: bool | str = True
+    # Bounded replay retains representative trees for this source and detector,
+    # with the count of forward arrivals from all launch windows.
+    route_census: tuple[str, str, int] | None = None
     segment_links: dict[str, np.ndarray] = field(default_factory=dict, repr=False)
 
 
@@ -1673,9 +1676,13 @@ def _trace_batch(scenes: list[Scene], max_bounces: int, max_rays: int, escape_le
         # retain the path census but skip its unused scalar transfer maps.
         if replay.window.first == 0 and UNPOLARIZED_INTERFERENCE and not polarized:
             replay.retry = bool(paths_meet(scenes[0], hits_by[0]))
+        if replay.physical and not replay.retry:
+            replay.witnesses(seg_by[0], at_limit[0])
         if not replay.collect(hits_by, launch_state, count, weight, body_rays, body_power, tirs, at_limit, escaped,
                               chief_of, escape_chunks, evanescent):
             return []
+        if replay.physical:
+            seg_by[0] = replay.route_columns()
     lost_by: list[list[dict]] = [[] for _ in range(E)]
     if evanescent:
         lost_cols = columns(evanescent)
@@ -1790,6 +1797,9 @@ def _trace_batch(scenes: list[Scene], max_bounces: int, max_rays: int, escape_le
                          "rays": int(body_rays[e, j]), "power": float(body_power[e, j]),
                          "chief_ray_of": chief_of[e].get(j, [])} for j, b in enumerate(bodies[g])]
         seg = seg_by[e]
+        if replay is not None and replay.physical:
+            res.segment_recording = "routes"
+            res.route_census = (replay.physical["source"], replay.physical["detector"], replay.arrivals)
         if record_paths:
             res.segment_links = dict(zip(link_names, (np.ascontiguousarray(c) for c in seg[-4:]) if seg is not None
                                          else (np.empty(0, dtype=np.int64) for _ in link_names), strict=True))

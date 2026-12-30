@@ -281,25 +281,7 @@ def _segment_hits(s: Shape, p0, p1) -> bool:
         lo, hi = native.convex_span(px, py, pz, dx, dy, dz, np.asarray(s.planes, dtype=float))
         return max(lo, 0.0) < min(hi, 1.0)
 
-    axes = frame(s)
-
-    def local(p):
-        d = [p[i] - s.center[i] for i in range(3)]
-        return tuple(sum(a[i] * d[i] for i in range(3)) for a in axes)
-
-    a, b = local(p0), local(p1)
-    t0, t1 = 0.0, 1.0
-    for i in range(3):
-        half, d = s.size[i] / 2, b[i] - a[i]
-        if abs(d) < 1e-12:
-            if abs(a[i]) > half:
-                return False
-            continue
-        lo, hi = sorted(((-half - a[i]) / d, (half - a[i]) / d))
-        t0, t1 = max(t0, lo), min(t1, hi)
-        if t0 > t1:
-            return False
-    return True
+    return bool(native.segment_hits(s.center, s.size, frame(s), p0, p1))
 
 
 # ---------------------------------------------------------------- penetration depth

@@ -49,17 +49,19 @@ def _save(report: dict, target: Path, image: bytes) -> None:
 
 def physical_image(scene: Scene, detector: str, *, source: str, width_mm: float | None, samples: int, padding: int,
                    solver: str = "auto", output_width_mm: float | None = None, plane_widths_mm: dict[str, float] | None = None,
-                   png_path: str | None = None) -> dict:
+                   png_path: str | None = None, tolerance: float | None = None, max_samples: int | None = None) -> dict:
     """Share a compact report across CLI and MCP, keeping the complex grid in Python."""
     from ..analysis.physical import physical_optics
 
     target = _new_png(png_path)
     image = physical_optics(scene, detector, source=source, width_mm=width_mm, samples=samples, padding=padding,
-                            solver=solver, output_width_mm=output_width_mm, plane_widths_mm=plane_widths_mm)
+                            solver=solver, output_width_mm=output_width_mm, plane_widths_mm=plane_widths_mm,
+                            tolerance=tolerance, max_samples=max_samples)
     report = image.report
     if target is not None:
         intensity = image.irradiance
         width_mm = report["width_mm"]
+        samples = report["samples"]
         center = float((image.x_mm[0] + image.x_mm[-1]) / 2)
         pixels = dict(detector=detector, source=source, bins=[samples, samples], wavelength_nm=report["wavelength_nm"],
                       center_mm=[center, center], size_mm=[width_mm, width_mm],

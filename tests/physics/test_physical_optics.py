@@ -6,7 +6,7 @@ import numpy as np
 import pytest
 from physics_bench import CHIEF_ONLY, LAM, _mach_zehnder, _michelson_data, det, gaussian, ideal
 
-from optomech import physical_optics, scene_from_dict, trace_report
+from optomech import physical_optics, scene_from_dict, trace_coherent, trace_report
 
 
 def test_michelson_projects_the_recombined_field_into_the_fibre():
@@ -15,7 +15,13 @@ def test_michelson_projects_the_recombined_field_into_the_fibre():
         data = _michelson_data(d1=fraction * LAM, waist_position=200, back=False)
         data["elements"][-1]["mode_field_diameter"] = 1.
         data["field"] = dict(model="physical", detector="out", source="src", width_mm=4, samples=96)
-        report = trace_report(scene_from_dict(data))["physical"]
+        scene = scene_from_dict(data)
+        report = trace_report(scene)["physical"]
+        if fraction == .125:
+            compact = trace_coherent(scene, batch_size=17, memory_mb=64, fallback=False)
+            assert compact.segment_recording == "routes"
+            assert len(compact.seg_ray) < scene.sources[0].rays
+            assert physical_optics(scene, result=compact, **scene.physical_field).report == report
         assert len(report["paths"]) == 2
         assert report["incoherent_power"] == pytest.approx(.5)
         assert report["power"] == pytest.approx(expected, abs=1e-7)

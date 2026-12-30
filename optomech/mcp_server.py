@@ -371,21 +371,24 @@ def physical_optics(detector: str, source: str, width_mm: float | None = None,
                     scene_yaml: str | None = None, scene_path: str | None = None,
                     samples: int = 512, padding: int = 2, png_path: str | None = None,
                     allow_large: bool = False, solver: str = "auto",
-                    output_width_mm: float | None = None, plane_widths_mm: dict[str, float] | None = None) -> dict[str, Any]:
+                    output_width_mm: float | None = None, plane_widths_mm: dict[str, float] | None = None,
+                    tolerance: float | None = None, max_samples: int | None = None) -> dict[str, Any]:
     """Propagate a Gaussian or collimated source and combine the fields at a detector, fibre or monitor.
 
     Choose auto, angular_spectrum (common grid), scaled (Fresnel final step), surface
     (centred objective or fibre relay) or mesh (tilted or displaced objectives). Set width_mm for
     the input or pupil and output_width_mm for a separate detector window with scaled, surface or mesh. Set samples to
     the number of points per side and padding to the FFT side multiplier. Inspect diagnostics and
-    repeat at finer sampling and larger windows to check convergence. png_path writes a new
+    repeat at finer sampling and larger windows to check convergence. For adaptive sampling set
+    tolerance to a relative threshold and max_samples to a grid side limit. png_path writes a new
     irradiance image in the reported frame. allow_large overrides the ray memory guard.
     """
     from .view.irradiance import physical_image
 
     return physical_image(_traceable(scene_yaml, scene_path, None, allow_large), detector, source=source,
                           width_mm=width_mm, samples=samples, padding=padding, png_path=png_path,
-                          solver=solver, output_width_mm=output_width_mm, plane_widths_mm=plane_widths_mm)
+                          solver=solver, output_width_mm=output_width_mm, plane_widths_mm=plane_widths_mm,
+                          tolerance=tolerance, max_samples=max_samples)
 
 
 @_tool

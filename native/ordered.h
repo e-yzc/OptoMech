@@ -136,6 +136,11 @@ struct Columns {
 template<bool geometry_only>
 inline bool transmit_strip(const Face& face, std::size_t n, const Columns& before, Columns& after) {
     unsigned bad = 0;
+#if defined(__clang__) && defined(__aarch64__)
+    // Four independent vector groups hide the long dependency chain from
+    // the intersection through the two normalizations. No reassociation.
+#pragma clang loop interleave_count(4)
+#endif
     for (std::size_t i=0; i<n; ++i) {
         double z = before.z[i];
         const auto r = advance<true,geometry_only>(face, 0, false, z, before.read(i));

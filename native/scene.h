@@ -48,6 +48,8 @@ struct Element {
     Frame prism_frame{};
     std::size_t faces = 0, edges = 0;
     double sensor_half_height = 0;
+    mech::XY lens_half_size{};
+    Frame lens_frame{};
     double diameter = 0, thickness = 0, cube_side = 0;
     Profile front, back;
     bool cylinder = false;
@@ -68,7 +70,7 @@ struct Scene {
     std::vector<mech::Body> hardware;
     std::optional<mech::Table> board;
     std::map<std::string, std::pair<mech::XY, mech::XY>> cage_anchors;
-    bool support_clear = true;
+    std::vector<std::string> support_notes;
     std::size_t rays_launched = 0;
     bool wave = false, polarized = false;
     int ghost_order = 0;

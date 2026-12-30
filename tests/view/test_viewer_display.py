@@ -22,8 +22,9 @@ def _run(js):
 
 
 def _function(name):
-    start = HTML.index(f"function {name}(")
-    return HTML[start:HTML.index("\n}", start) + 2]
+    source = viewer._PAGE.with_name("lighting.js").read_text(encoding="utf-8") if name == "wavelengthRGB" else HTML
+    start = source.index(f"function {name}(")
+    return source[start:source.index("\n}", start) + 2]
 
 
 def _detector(raw):

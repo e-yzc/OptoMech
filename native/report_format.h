@@ -18,6 +18,14 @@ inline std::ostringstream stream() {
     return out;
 }
 
+inline double reported_value(const string& decimal) {
+    std::istringstream number(decimal);
+    number.imbue(std::locale::classic());
+    double value;
+    supported(bool(number>>value));
+    return value;
+}
+
 // Use the same decimal precision as Python round(), with a separate policy
 // below 1e-3 so a dim detector is distinguishable from an unlit one.
 inline string rounded(double x, int places=6) {

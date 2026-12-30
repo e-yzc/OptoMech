@@ -14,7 +14,7 @@ import numpy as np
 from .._native import native, workers
 from ..engine.packing import split_phase
 from ..engine.trace import TraceResult, trace
-from ..scene import Scene, SceneError
+from ..scene import Scene, SceneError, _is_number
 from ..scene.model import Aperture, Element, Source, Spectrum, Surface
 from ..wave.angular import AngularGrid
 from ..wave.interfaces import surface_transfer
@@ -30,6 +30,7 @@ class PhysicalResult:
     components: tuple[np.ndarray, ...]
     x_mm: np.ndarray
     report: dict
+    unresolved: bool = False
 
     @property
     def field(self) -> np.ndarray:
@@ -307,8 +308,37 @@ def _intermediate_windows(widths: list[float], route: list[PathStep], grid: Angu
 
 def physical_optics(scene: Scene, detector: str, *, source: str, width_mm: float | None = None, samples: int = 512,
                     padding: int = 2, result: TraceResult | None = None, solver: str = "auto",
-                    output_width_mm: float | None = None, plane_widths_mm: dict[str, float] | None = None) -> PhysicalResult:
-    """Sample the analytic source and combine the transmitted and reflected fields at the selected port."""
+                    output_width_mm: float | None = None, plane_widths_mm: dict[str, float] | None = None,
+                    tolerance: float | None = None, max_samples: int | None = None) -> PhysicalResult:
+    """Sample the analytic source and combine the fields at the selected port.
+
+    With tolerance, increase the grid until successive powers, mode overlap,
+    beam sizes and centroid stabilize. Compare the same optical prescription
+    at every level. This tests discretization, not the underlying model.
+    """
+    if tolerance is None:
+        if max_samples is not None:
+            raise SceneError("max_samples requires a physical convergence tolerance")
+    else:
+        if not _is_number(tolerance) or not 0 < tolerance < 1:
+            raise SceneError("Physical tolerance must be a number between zero and one")
+        if type(padding) is not int or padding < 1 or type(samples) is not int or samples < 8:
+            raise SceneError("Physical refinement needs integer samples >= 8 and positive integer padding")
+        limit = 2048 // padding if max_samples is None else max_samples
+        if type(limit) is not int or not samples < limit <= 2048 // padding:
+            raise SceneError("max_samples must exceed samples and max_samples * padding must be at most 2048")
+        if result is None:
+            result = trace(scene, wave=False, record_paths=True)
+        refinement = native.PhysicalRefinement(tolerance, limit)
+        while True:
+            image = physical_optics(scene, detector, source=source, width_mm=width_mm, samples=samples,
+                                    padding=padding, result=result, solver=solver,
+                                    output_width_mm=output_width_mm, plane_widths_mm=plane_widths_mm)
+            samples = refinement.step(image.report, image.unresolved)
+            if not samples:
+                image.unresolved |= not image.report["convergence"]["converged"]
+                return image
+            del image
     src = next((s for s in scene.sources if s.name == source), None)
     if src is None:
         raise SceneError(f"Unknown physical source '{source}'")
@@ -477,4 +507,4 @@ def _finish(src: Source, end: PathStep, grid: AngularGrid, components: tuple[np.
                   input_power=src.power, sampled_power=launch, power=power,
                   peak_irradiance=float(intensity.max()), **metrics, **details,
                   diagnostics=list(dict.fromkeys(grid.diagnostics)))
-    return PhysicalResult(components, grid.x, report)
+    return PhysicalResult(components, grid.x, report, grid.unresolved)

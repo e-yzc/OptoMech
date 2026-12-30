@@ -4,19 +4,22 @@ import argparse
 import json
 import os
 import shutil
+import struct
 import subprocess
 import sys
 import tempfile
 from pathlib import Path
+from urllib.request import Request, urlopen
 
 ROOT = Path(__file__).resolve().parents[1]
 EXAMPLES = ROOT / "examples"
 
 
-def check(folder: Path, *, cad: bool = True, native: bool = False) -> None:
+def check(folder: Path, *, cad: bool = True, native: bool = False, split: bool = False) -> None:
     location = "cli-native" if native else "cli" if cad else "cli-optics"
     suffix = ".zip" if os.name == "nt" else ".tar.gz" if native else ".tar.xz"
-    archive, = (ROOT / "dist" / location).glob(f"OptoMech-CLI-*{suffix}")
+    packages = ROOT / "dist" / (location + "-split" if split else location)
+    archive, = packages.glob("OptoMech-CLI-*" + ("-Core" if split else "") + suffix)
     shutil.unpack_archive(archive, folder, **({} if os.name == "nt" else {"filter": "data"}))
     root = folder / "OptoMech"
     program = "optomech-native" if native else "optomech"
@@ -33,6 +36,17 @@ def check(folder: Path, *, cad: bool = True, native: bool = False) -> None:
     scene = "beam µ.yaml"
     shutil.copy(EXAMPLES / "beam_expander.yaml", folder / scene)
     runtime = root / "runtime"
+    if split:
+        assert not runtime.exists()
+        assert "optical core" in run("--help").decode()
+        assert json.loads(run("trace", scene, "--no-cad"))["rays_launched"] == 300
+        services, = packages.glob("OptoMech-CLI-*-Runtime" + suffix)
+        shutil.unpack_archive(services, folder, **({} if os.name == "nt" else {"filter": "data"}))
+        marker = runtime / "core.id"
+        value = marker.read_bytes()
+        marker.write_bytes(b"wrong build")
+        assert "matching" in json.loads(run("trace", scene, "--no-cad", status=2))["error"]
+        marker.write_bytes(value)
     if native:
         assert not runtime.exists()
     else:
@@ -54,6 +68,7 @@ def check(folder: Path, *, cad: bool = True, native: bool = False) -> None:
     mounted = json.loads(run("trace", scene, "--no-cad"))
     assert mounted["mechanics"]["assemblies"]["L1"] and mounted["collisions"] == []
     assert mounted["mechanics"]["collision_bodies"]["mode"] == "primitives"
+    assert json.loads(run("trace", scene, "--no-cad", "--ghosts", "2"))["ghost_order"] == 2
     fiber = json.loads(run("trace", EXAMPLES / "fiber_to_fiber.yaml", "--no-collisions"))
     assert abs(fiber["detectors"]["fiber_out"]["fiber"]["coupling"] - 0.408359) < 1e-5
     focus = json.loads(run("optimize", EXAMPLES / "worst_field.yaml", "--no-collisions"))
@@ -124,10 +139,48 @@ elements:
 """, encoding="utf-8")
     focus = json.loads(run("physical", "physical.yaml", "D", "--source", "beam", "--width-mm", "2", "--samples", "128"))
     assert abs(focus["power"]-1) < 1e-10 and abs(focus["d4sigma_mm"][0]-.2014906141) < 1e-8
+    relay = json.loads(run("physical", EXAMPLES / "fiber_to_fiber.yaml", "fiber_out",
+                           "--source", "fiber_in", "--samples", "256"))
+    assert relay["model"] == "surface" and abs(relay["coupling"] - 0.40861280066) < 1e-6
     if native:
+        refined = json.loads(run("physical", EXAMPLES / "fiber_to_fiber.yaml", "fiber_out",
+                                 "--source", "fiber_in", "--samples", "128", "--max-samples", "256",
+                                 "--tolerance", "1e-12"))
+        assert refined["convergence"]["samples"] == [128, 256]
+        assert not refined["convergence"]["converged"] and "coupling" not in refined
+        for name in ("fiber_to_fiber", "michelson", "fiber_confocal_draft"):
+            extra = ["--installed"] if name == "fiber_to_fiber" else []
+            solution = json.loads(run("optimize", EXAMPLES / f"{name}.yaml", "--no-cad", *extra))
+            assert solution["converged"] and solution["all_targets_met"], solution
+        # The desktop editor has a separate smoke test. Check this transport
+        # with no runtime and include the wave launch minimum in its preview.
+        process = subprocess.Popen([exe, "view", scene, "--no-open"], cwd=folder, env=env,
+                                   stdout=subprocess.PIPE, text=True)
+        try:
+            base = process.stdout.readline().strip()
+            assert base.startswith("http://127.0.0.1:")
+            headers = {"Origin": base.rsplit("/", 2)[0], "X-OptoMech": "inspect"}
+            for command in ("preview", "evaluate"):
+                req = Request(base + command, data=(EXAMPLES / "fiber_to_fiber.yaml").read_bytes(), headers=headers)
+                with urlopen(req, timeout=60) as response:
+                    packet = response.read()
+                n, = struct.unpack_from("<I", packet)
+                metadata = json.loads(packet[4:4+n])
+                assert len(packet) > n+4 and (len(packet)-n-4) % 32 == 0
+                if command == "preview":
+                    assert metadata["report"] is None
+                else:
+                    assert metadata["report"]["detectors"] == fiber["detectors"]
+        finally:
+            process.terminate()
+            process.wait(timeout=10)
         return
     assert "error" in json.loads(run("trace", scene, status=2))
     (root / "offline").rename(runtime)
+    env["OPTOMECH_REQUIRE_NATIVE"] = "1"
+    assert json.loads(run("trace", EXAMPLES / "michelson.yaml", "--no-cad"))["detectors"]["cam"]
+    assert "native execution required" in json.loads(run("trace", scene, "--png", "plot.png", status=2))["error"]
+    del env["OPTOMECH_REQUIRE_NATIVE"]
     assert "error" in json.loads(run("trace", "missing.yaml", status=2))
     report = json.loads(run("trace", scene, "--ghosts", "2", "--png", "plot.png"))
     assert "mechanics" in report and "diagnostics" in report and "collisions" in report
@@ -162,6 +215,7 @@ if __name__ == "__main__":
     mode = parser.add_mutually_exclusive_group()
     mode.add_argument("--without-cad", action="store_true")
     mode.add_argument("--native-only", action="store_true")
+    parser.add_argument("--split-runtime", action="store_true")
     args = parser.parse_args()
     with tempfile.TemporaryDirectory(prefix="CLI µ ") as tmp:
-        check(Path(tmp), cad=not args.without_cad, native=args.native_only)
+        check(Path(tmp), cad=not args.without_cad, native=args.native_only, split=args.split_runtime)

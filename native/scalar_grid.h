@@ -35,7 +35,8 @@ struct Sampling {
     double edge;
 };
 
-inline double energy(const Complex* data,std::size_t n,std::size_t stride,std::size_t rim=0) {
+template<class T>
+inline double energy(const T* data,std::size_t n,std::size_t stride,std::size_t rim=0) {
     double total=0;
     for (std::size_t y=rim;y<n-rim;++y) {
         double row=0;
@@ -48,7 +49,8 @@ inline double energy(const Complex* data,std::size_t n,std::size_t stride,std::s
 // Translation invariance permits all padding on the far side. The cropped
 // field can overwrite the input once the forward transform has been staged.
 inline Sampling advance(const Complex* input,Complex* output,std::size_t n,std::size_t size,
-                        double phase,double ratio,double distance,double width,std::size_t workers) {
+                        double phase,double ratio,double distance,double width,std::size_t workers,
+                        std::vector<Complex>* workspace=nullptr) {
     const auto rim=std::max<std::size_t>(1,n/32);
     const double incident=energy(input,n,n);
     if (!std::isfinite(incident)) throw std::invalid_argument("Field power exceeds the numerical range");
@@ -57,7 +59,9 @@ inline Sampling advance(const Complex* input,Complex* output,std::size_t n,std::
         return {};
     }
     const double centre=energy(input,n,n,rim);
-    std::vector<Complex> work(size*size);
+    std::vector<Complex> scratch;
+    auto& work=workspace ? *workspace : scratch;
+    work.assign(size*size,Complex{});
     for (std::size_t i=0;i<n;++i) std::copy_n(input+i*n,n,work.data()+i*size);
     om::fft2(work.data(),size,size,false,workers);
     auto spectrum=angular_transfer(work.data(),size,phase,ratio,distance,width,workers);

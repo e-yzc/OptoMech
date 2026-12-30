@@ -23,12 +23,12 @@ import yaml
 from .. import mechanics, wave
 from ..analysis import report as analysis
 from ..analysis.measures import uses_masked_beam
+from ..design import PreparedDesign
 from ..engine.trace import CoincidentMonitor, chief_launch_count, rays_traced, trace, trace_many
 from ..scene import (
     BEAM_MEASURES,
     MEASURES,
     WAVE_MEASURES,
-    Nominal,
     SceneError,
     Target,
     Variable,
@@ -107,7 +107,8 @@ class _Problem:
         self._pose_trials = not self.scene.cages and all(
             v.vary in (*_COORDS, "along_axis", "yaw_deg", "pitch_deg") and elements.issuperset(v.of)
             for v in self.variables)
-        self._trial_base: Nominal | None = None
+        self.installed = installed
+        self._trial_base: PreparedDesign | None = None
         self.objective = self.scene.optimize.objective
         self.targets: list[Target] = self.scene.optimize.targets
         # The field takes four more traces per trial; trace it only when a target is measured from it (a paraxial
@@ -294,19 +295,30 @@ class _Problem:
                 placed[name][key] = value
         return data
 
+    def verified_scene(self, data: dict) -> Scene:
+        """Reload the written candidate, keeping the installed seats and hardware."""
+        if not self.installed:
+            return scene_from_dict(data)
+        from ..mechanics.articulation import hardware_reference
+
+        trial = scene_from_dict(data, _installation=self.scene)
+        trial.hardware_reference = hardware_reference(self.scene, trial)
+        return trial
+
     def _scene(self, shifts, digits: int | None = None):
         """The scene with these shifts, or None where it cannot be built."""
-        data = self.shifted_data(self.values(shifts, digits))
-        del data["optimize"]
+        values = self.values(shifts, digits)
         try:
-            if self._pose_trials:
-                # Keep the solver bounds on the problem. Finite difference probes
-                # can extend outside them. Nominal rechecks each changed pose and
-                # falls back to a full build if any other scene property changed.
+            if self._pose_trials or self.installed:
+                # Share the prepared API's absolute placements, copy-on-write
+                # scene data and packing cache. Probes can exceed solve bounds.
                 if self._trial_base is None:
-                    self._trial_base = Nominal({k: v for k, v in self.data.items() if k != "optimize"})
-                scene = self._trial_base.copy(data)
+                    data = {k: v for k, v in self.data.items() if k != "optimize"}
+                    self._trial_base = PreparedDesign(data, installed=self.installed)
+                scene = self._trial_base._place({f"{name}.{key}": value for (name, key), value in values.items()})
             else:
+                data = self.shifted_data(values)
+                del data["optimize"]
                 scene = scene_from_dict(data)
         except SceneError:
             return None
@@ -726,7 +738,7 @@ def optimize(text: str, max_iterations: int = 40, use_vendor: bool = False, png:
         solved_text = _replace_numbers(text, values)
         if finalize is not None:
             solved_text = finalize(solved_text, {name for name, _ in values})
-        scene = scene_from_dict(load_yaml(solved_text))
+        scene = problem.verified_scene(load_yaml(solved_text))
         if rays is not None:
             set_rays(scene, rays)
         return scene
@@ -746,7 +758,7 @@ def optimize(text: str, max_iterations: int = 40, use_vendor: bool = False, png:
 
             try:
                 report_text, solved_text = native.inline_optimize(
-                    text, _part, _material, workers(), collision_mode, max_iterations)
+                    text, _part, _material, workers(), collision_mode, max_iterations, installed)
             except ValueError:
                 pass  # Unsupported geometry or diagnostics need the complete driver.
             else:
@@ -825,7 +837,7 @@ def optimize_dict(data: dict, max_iterations: int = 40, prealign: bool = False,
     x = solution[0]
     values = problem.values(x.tolist(), _DIGITS)
     solved_data = problem.shifted_data(values)
-    solved = scene_from_dict(solved_data)
+    solved = problem.verified_scene(solved_data)
     use_hits = summarize and max_rays is not None and bool(analysis.parts_to_check(solved))
     end = (solved, trace(solved, device="cpu", dtype="float64", wave=problem.wave,
                          record_segments=True if use_hits else "chief" if summarize else False))

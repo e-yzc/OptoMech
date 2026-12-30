@@ -382,10 +382,13 @@ void lens(const Value& spec, Element& e, bool flip, double opening, double stop,
     e.cylinder = spec.has("cylinder_deg");
     e.curvature_front = cs.front();
     e.curvature_back = cs.back();
-    double radius = e.diameter / 2;
+    const auto [hx,hy]=e.lens_half_size;
+    const double radius=e.diameter/2, reach=e.cylinder && hx ? hx : radius;
+    e.lens_frame=frame_from_axis(e.axis);
+    if (e.cylinder) e.lens_frame=glass::turned(e.lens_frame,dimension(spec.get("cylinder_deg").number()));
     for (std::size_t i = 0; i < ts.size(); ++i) {
         for (int j=1; j<=64; ++j) {
-            double r = radius*j/64;
+            double r = reach*j/64;
             require(ts[i] - profiles[i].height(cs[i], r) + profiles[i+1].height(cs[i+1], r) > 0,
                     "nonpositive lens thickness");
         }
@@ -399,7 +402,9 @@ void lens(const Value& spec, Element& e, bool flip, double opening, double stop,
         face.curvature = cs[i];
         face.profile = profiles[i];
         face.cylinder = e.cylinder;
-        if (e.cylinder) face.frame = glass::turned(face.frame, dimension(spec.get("cylinder_deg").number()));
+        face.frame=e.lens_frame;
+        face.half_width=hx;
+        face.half_height=hy;
         if (i) face.before = media[i-1];
         if (i < ts.size()) face.after = media[i];
         if (i == 0 || i == ts.size()) exterior_coating(face,spec);
@@ -407,11 +412,16 @@ void lens(const Value& spec, Element& e, bool flip, double opening, double stop,
     }
     Surface edge(e, KIND_EDGE, radius, 0);
     edge.name += ".edge";
-    edge.edge_start = -e.thickness/2 + e.front.height(cs.front(), radius);
-    edge.edge_end = e.thickness/2 + e.back.height(cs.back(), radius);
-    if (e.cylinder) for (int j=0; j<32; ++j) {
-        edge.edge_start = std::min(edge.edge_start, -e.thickness/2 + e.front.height(cs.front(), radius*j/32));
-        edge.edge_end = std::max(edge.edge_end, e.thickness/2 + e.back.height(cs.back(), radius*j/32));
+    edge.frame=e.lens_frame;
+    edge.half_width=hx;
+    edge.half_height=hy;
+    const double inner=e.cylinder ? 0 : hx ? std::min(hx,hy) : radius;
+    edge.edge_start=Infinity;
+    edge.edge_end=-Infinity;
+    for (int j=inner==reach ? 32 : 0;j<=32;++j) {
+        const double r=inner+(reach-inner)*j/32;
+        edge.edge_start=std::min(edge.edge_start,-e.thickness/2+e.front.height(cs.front(),r));
+        edge.edge_end=std::max(edge.edge_end,e.thickness/2+e.back.height(cs.back(),r));
     }
     edges.push_back(std::move(edge));
 }
@@ -493,7 +503,7 @@ void element(Scene& scene, Records& records, const Value& spec, std::vector<Surf
         require(aperture.is_map() && aperture.fields.size() == 1, "expected one aperture shape");
     }
     if (e.type == "lens") {
-        params.keys({"diameter", "clear_aperture", "r1", "r2", "thickness", "material", "ar_reflectance",
+        params.keys({"diameter", "size", "clear_aperture", "r1", "r2", "thickness", "material", "ar_reflectance",
                      "cylinder_deg", "asphere1", "asphere2", "conic1", "conic2", "ar_band_nm", "radii", "thicknesses", "materials"});
         require(!params.has("ar_band_nm") || params.has("ar_reflectance"), "missing ar_reflectance");
     } else if (e.type == "mirror") {
@@ -615,6 +625,7 @@ void element(Scene& scene, Records& records, const Value& spec, std::vector<Surf
         }
     }
     if (e.type == "lens") {
+        if (rectangular) e.lens_half_size={width,height};
         lens(params, e, spec.has("flip") && spec.get("flip").boolean(), opening, stop, faces, edges);
     } else {
         if (params.has("thickness")) e.thickness = positive(params.get("thickness"));

@@ -5,7 +5,7 @@ from __future__ import annotations
 from ..analysis import report as analysis
 from ..design import Evaluation, prepare_scene
 from ..engine.trace import trace
-from ..scene import SceneError, scene_from_dict
+from ..scene import SceneError
 from .design import optimize_design
 from .report import _DIGITS
 
@@ -20,7 +20,7 @@ class _Placement:
         spec = problem.scene.optimize
         measured = {m["at"] for m in (spec.objective, *spec.constraints)}
         history = any(e.type == "monitor" and e.name in measured for e in problem.scene.elements)
-        self.design = prepare_scene(data, history=history, wave=False, device="cpu")
+        self.design = prepare_scene(data, history=history, wave=False, device="cpu", installed=problem.installed)
         self.ray_cost = self.design.ray_cost
         self.names = [f"shift_{i}" for i in range(len(problem.variables))]
         self.final: Evaluation | None = None
@@ -35,7 +35,7 @@ class _Placement:
     def verify(self, params):
         values = self.values(params)
         self.solved = self.problem.shifted_data(values)
-        scene = self.verify_scene(values) if self.verify_scene else scene_from_dict(self.solved)
+        scene = self.verify_scene(values) if self.verify_scene else self.problem.verified_scene(self.solved)
         self.final = Evaluation(scene, trace(scene, device="cpu", dtype="float64", wave=False), params)
         return self.final
 

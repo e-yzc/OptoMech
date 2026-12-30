@@ -150,6 +150,7 @@ struct Stack {
     Mount mount;
     double pitch = 0, front = 0;
     bool placeholder = false;
+    std::optional<std::array<Body,3>> clamp;
 };
 
 Stack resolve(const Element& e, Records& records, std::vector<Support>& supports) {
@@ -167,20 +168,23 @@ Stack resolve(const Element& e, Records& records, std::vector<Support>& supports
     if (spec.has("adapter")) mechanical(records, spec.str("adapter"), "adapter");
     auto style = m.str("style");
     const bool platform = style == "platform";
+    const bool clamp=style=="clamp";
+    if (clamp!=bool(e.lens_half_size[0]))
+        throw std::invalid_argument(e.name + ": rectangular lenses need a clamp mount");
     if (camera && !m.has("tap_offset"))
         throw std::invalid_argument(e.name + ": missing self-mounted camera geometry");
     const double pitch = std::asin(std::clamp(e.axis[2], -1., 1.));
     const bool tilted = std::abs(pitch) > 1e-12;
     const double adjust = m.num("adjust_range_deg", 0);
-    if (m.has("xy_travel") || m.has("axial_travel") || (!style.empty() && !platform) ||
+    if (m.has("xy_travel") || m.has("axial_travel") || (!style.empty() && !platform && !clamp) ||
         (tilted && (!m.has("front_plate_thickness") || std::abs(pitch)*180/3.14159265358979323846 > adjust + 1e-6)))
         throw std::invalid_argument(e.name + ": unsupported mount style or tilt");
     const bool prism = e.type == "prism";
     if (platform != (e.cube_side > 0. || prism))
         throw std::invalid_argument(e.name + ": the platform must carry a cube or prism");
-    double diameter = direct ? 0. : dimension(m, "optic_diameter");
+    double diameter = direct || clamp ? 0. : dimension(m, "optic_diameter");
     double aperture = m.num("clear_aperture", diameter);
-    if (!direct && !prism) {
+    if (!direct && !prism && !clamp) {
         bool fits = std::abs(e.diameter - diameter) <= .1;
         if (m.has("also_holds"))
             for (const auto& d : m.get("also_holds").list()) fits |= std::abs(e.diameter - d.number(true)) <= .1;
@@ -198,7 +202,21 @@ Stack resolve(const Element& e, Records& records, std::vector<Support>& supports
         }
     }
     Mount mount{};
-    if (placeholder) {
+    std::optional<std::array<Body,3>> parts;
+    if (clamp) {
+        const auto [hx,hy]=e.lens_half_size;
+        const auto& x=e.lens_frame[0];
+        const auto& y=e.lens_frame[1];
+        const auto up=2*(hx*std::abs(x[2])+hy*std::abs(y[2]));
+        const auto across=2*(hx*std::hypot(x[0],x[1])+hy*std::hypot(y[0],y[1]));
+        if (std::min(std::abs(x[2]),std::abs(y[2]))>1e-6 || up>dimension(m,"max_optic_height")+touch)
+            throw std::invalid_argument(e.name+": rectangular lens does not fit clamp");
+        mount.axis_height=dimension(m,"base_height")+up/2;
+        const auto& rods=m.get("rods");
+        Clamp layout{pair(m.get("body_x")),pair(m.get("body_y")),pair(rods.get("x")),pair(rods.get("y")),
+                     m.get("seat_x").number(),m.get("seat_y").number(),dimension(m,"top_height")};
+        parts=clamp_bodies(layout,e.position,e.axis,across,up,e.position[2]-mount.axis_height);
+    } else if (placeholder) {
         // A rectangular grating has no circular mount. Sit its enclosing
         // cylinder on a support block at the substrate midpoint.
         const auto& optical = records.part(part).get("optical");
@@ -222,6 +240,7 @@ Stack resolve(const Element& e, Records& records, std::vector<Support>& supports
     XY u = along(e.axis), center = shift(e.position, u, body_off);
     Support s{e.name, shift(e.position, u, post_off), e.axis, dimension(holder, "diameter"),
               dimension(holder, "height"), {}, e.base_deg};
+    if (parts) s.post={parts->front().anchor[0],parts->front().anchor[1]};
     if (prism) {
         s.post = center = prism_center(e.position, e.prism_outline, e.prism_frame);
         double low = e.position[2];
@@ -239,7 +258,7 @@ Stack resolve(const Element& e, Records& records, std::vector<Support>& supports
     supports.push_back(s);
     return {e, part, std::atan2(u[1], u[0]), body_off, dimension(post, "length"), dimension(post, "diameter"),
             dimension(holder, "bore_depth"), center, mount, pitch,
-            tilted ? dimension(m, "front_plate_thickness") : 0, placeholder};
+            tilted ? dimension(m, "front_plate_thickness") : 0, placeholder,parts};
 }
 } // namespace
 
@@ -264,6 +283,7 @@ std::vector<Assembly> pack_mechanics(Scene& scene, Records& records, om::transpo
     }
     add_cages(scene, t, fixed, labels);
     const size_t upfront = fixed.size();
+    scene.support_notes.clear();
     for (const auto& source : scene.sources) {
         if (source.body.is_null()) continue;
         source.body.keys({"size"});
@@ -274,9 +294,7 @@ std::vector<Assembly> pack_mechanics(Scene& scene, Records& records, om::transpo
         fixed.push_back(laser);
         labels.emplace_back(source.name, "laser");
         if (t) {
-            if (laser.pitch != 0.) throw std::invalid_argument("unsupported pitched laser stand");
-            if (overrun(laser,*t)>0 || laser.center[2]-size[2]/2 < t->top-touch) scene.support_clear=false;
-            if (auto base = stand(laser, laser.center[2]-size[2]/2, t->top)) {
+            if (auto base = stand(laser,*t,source.name,scene.support_notes)) {
                 fixed.push_back(*base);
                 labels.emplace_back(source.name, "stand");
             }
@@ -306,7 +324,9 @@ std::vector<Assembly> pack_mechanics(Scene& scene, Records& records, om::transpo
     for (size_t i = 0; i < upfront; ++i) append(labels[i].first, labels[i].second, "", fixed[i]);
     std::vector<Assembly> out;
     if (t) {
-        auto bases = place(*t, supports, fixed);
+        auto placement=fixed;
+        for (auto& b:placement) b=upright_body(b);
+        auto bases = place(*t, supports, placement);
         for (size_t i = 0; i < stacks.size(); ++i) {
             const auto& stack = stacks[i];
             const auto& e = stack.el;
@@ -319,6 +339,8 @@ std::vector<Assembly> pack_mechanics(Scene& scene, Records& records, om::transpo
                        t->top + bt + s.holder_height - (bottom - stack.length), lo, hi};
             a.holder_top=t->top+bt+s.holder_height;
             a.mount_bottom=bottom;
+            a.base_thickness=bt;
+            a.axis_height=m.axis_height;
             a.placement_clear=!bases[i].depth;
             if (s.base) {
                 double angle = bases[i].angle;
@@ -329,7 +351,9 @@ std::vector<Assembly> pack_mechanics(Scene& scene, Records& records, om::transpo
             append(e.name, "post", e.mount.str("post"), post_body(s.post, bottom, stack.diameter, stack.length));
             double yaw = stack.yaw + (e.cube_side ? 3.14159265358979323846/4 : 0.);
             auto body = mount_body(m, e.position, stack.center, yaw, stack.offset);
-            if (stack.front) {
+            if (stack.clamp) {
+                for (const auto& piece:*stack.clamp) append(e.name,"mount",stack.part,piece);
+            } else if (stack.front) {
                 for (const auto& plate : kinematic_plates(body, stack.front, stack.pitch, e.position, 0))
                     append(e.name, "mount", stack.part, plate);
             } else {

@@ -1,5 +1,6 @@
 #include "optimize_bind.h"
 #include "geometric.h"
+#include "ghost_report.h"
 #include "image_bind.h"
 #include "records.h"
 #include "report.h"
@@ -25,12 +26,27 @@ void bind_geometric(nb::module_& m) {
     m.def("stop_message", &stop_message);
     m.def("clipped_message", &clipped_message);
     m.def("inline_optimize", [](std::string text, nb::callable part, nb::callable material,
-                                 std::size_t workers, const std::string& mode, int maximum) {
+                                 std::size_t workers, const std::string& mode, int maximum, bool installed) {
         Records records([&](const std::string& key){return nb::cast<std::string>(part(key));},
                         [&](const std::string& key){return nb::cast<std::string>(material(key));});
         auto root=parse_scene_yaml(text);
-        auto report=inline_optimize(root, records, workers, mode, maximum, &text);
+        auto report=inline_optimize(root, records, workers, mode, maximum, &text, installed);
         return nb::make_tuple(report,text);
+    });
+    m.def("ghost_summary", [](Column x,Column y,Column w,om::Array<const physics::I,-1> orders,
+                              om::Array<const physics::I,-1,2> via,int order,const std::vector<std::string>& names,
+                              double power,double rms,const std::string& detector,bool alerts) {
+        om::check_rows(w.size(),x,y,orders,via);
+        Spot signal;
+        signal.power=power;
+        signal.rms=rms;
+        GhostPaths paths;
+        for (std::size_t i=0;i<w.size();++i)
+            paths.add(x.data()[i],y.data()[i],w.data()[i],orders.data()[i],{via.data()[2*i],via.data()[2*i+1]});
+        std::vector<std::string> notes,details;
+        auto report=paths.report(order,names,signal,detector,detector.empty() ? nullptr : &notes,
+                                 alerts ? &details : nullptr);
+        return nb::make_tuple(report,notes,details);
     });
     m.def("inline_report", [](const std::string& text, nb::callable part, nb::callable material,
                                std::size_t workers, bool primitives) {

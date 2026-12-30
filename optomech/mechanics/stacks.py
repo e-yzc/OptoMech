@@ -11,7 +11,7 @@ from typing import cast
 from .._native import native
 from ..parts import catalog
 from .primitives import HOUSED, POLARIZATION_BODIES, optic_envelope, optic_thickness, profile_span
-from .shapes import _TOL, Shape, _corners, upright
+from .shapes import _TOL, Shape, upright
 
 MIN_ENGAGEMENT_MM = 10.0  # least post length that must sit inside the holder
 MOUNT_KEYS = {"optic_mount": "mount", "post": "post", "post_holder": "post_holder", "base": "base", "adapter": "adapter"}
@@ -192,13 +192,10 @@ def _height_range(z0: float, base_t: float, holder: dict, post: dict, axis_heigh
 def _alternatives(z_axis: float, z0: float, base_t: float, axis_height: float, vendor: str | None = None) -> list[str]:
     """Holders and posts that reach the height, of the vendor the stack is already built from: a bench of real
     parts is not offered generated ones, nor the other way round."""
-    found = []
-    for holder in catalog.list_parts("post_holder", vendor):
-        for post in catalog.list_parts("post", vendor):
-            lo, hi = _height_range(z0, base_t, holder["mechanical"], post["mechanical"], axis_height)
-            if lo <= z_axis <= hi:
-                found.append((abs((lo + hi) / 2 - z_axis), f"{holder['part_number']} with {post['part_number']}"))
-    return [name for _, name in sorted(found)[:3]]
+    holders = [(r["part_number"], r["mechanical"]["height"], r["mechanical"]["bore_depth"])
+               for r in catalog.list_parts("post_holder", vendor)]
+    posts = [(r["part_number"], r["mechanical"]["length"], 0.) for r in catalog.list_parts("post", vendor)]
+    return list(native.support_alternatives(z_axis, z0, base_t, axis_height, holders, posts))
 
 
 def _self_mounting(el) -> bool:
@@ -247,31 +244,11 @@ def _clamp_shapes(el, pn: str, m: dict, across: float, up: float, z_bottom: floa
     optic down to the post, the top arm on it, the rods beside it between the arms. The optic's near side sits at
     `seat_y`, its mid-plane at `seat_x`; the post stands to the right of the beam (seen along the axis). Returns the
     shapes and the post axis (x, y)."""
-    flat = math.hypot(el.axis[0], el.axis[1])
-    ax, ay = (el.axis[0] / flat, el.axis[1] / flat) if flat > 1e-9 else (1.0, 0.0)
-    lx, ly = -ay, ax  # left of the beam: from the post toward the optic
-    yaw = math.atan2(ay, ax)
-    oy = m["seat_y"] + across / 2  # the optic centre in the part frame
-
-    def world(px, py):
-        return (el.position[0] + (px - m["seat_x"]) * ax + (py - oy) * lx,
-                el.position[1] + (px - m["seat_x"]) * ay + (py - oy) * ly)
-
-    rest = el.position[2] - up / 2  # where the optic rests on the bottom arm: the part-frame origin's height
-    (x0, x1), (y0, y1) = m["body_x"], m["body_y"]
-    cx, cy = world((x0 + x1) / 2, (y0 + y1) / 2)
-    post = world(0.0, 0.0)
-    anchor = (post[0], post[1], rest)
-    (rx0, rx1), (ry0, ry1) = m["rods"]["x"], m["rods"]["y"]
-    rx, ry = world((rx0 + rx1) / 2, (ry0 + ry1) / 2)
-    top = rest + up
-    shapes = [Shape(el.name, "mount", pn, (cx, cy, (z_bottom + rest) / 2), (x1 - x0, y1 - y0, rest - z_bottom), yaw,
-                    anchor=anchor, piece="bottom arm"),
-              Shape(el.name, "mount", pn, (cx, cy, top + m["top_height"] / 2), (x1 - x0, y1 - y0, m["top_height"]), yaw,
-                    anchor=anchor, piece="top arm"),
-              Shape(el.name, "mount", pn, (rx, ry, rest + up / 2), (rx1 - rx0, ry1 - ry0, up), yaw, anchor=anchor,
-                    piece="rods")]
-    return shapes, post
+    bodies = native.clamp_bodies(m, el.position, el.axis, across, up, z_bottom)
+    shapes = [Shape(el.name, "mount", pn, *body) for body in bodies]
+    for shape, piece in zip(shapes, ("bottom arm", "top arm", "rods"), strict=True):
+        shape.piece = piece
+    return shapes, shapes[0].anchor[:2]
 
 
 def _laser_boxes(scene, table: dict | None, out: dict) -> None:
@@ -282,22 +259,10 @@ def _laser_boxes(scene, table: dict | None, out: dict) -> None:
     for src in scene.sources:
         if src.body is None:
             continue
-        length, _, height = src.body
-        z = src.position[2]
-        box = Shape(src.name, "laser", None, *native.laser_body(src.position, src.frame[2], src.body))
-        out["shapes"].append(box)
-        if table is None:
-            continue
-        z0 = table["top_z"]
-        (tx, ty), (sx, sy) = table["corner"], table["size"]
-        if not all(tx <= px <= tx + sx and ty <= py <= ty + sy for px, py in _corners(upright(box))):
-            out["diagnostics"].append(f"'{src.name}': its {length:g} mm long laser box reaches past the edge of the table. "
-                                      "Move the source onto the table or shorten 'body'.")
-        bottom = box.center[2] - upright(box).size[2] / 2
-        if bottom < z0 - _TOL:
-            out["diagnostics"].append(f"'{src.name}': its laser box is {height:g} mm tall, so at a beam height of {z - z0:g} mm it "
-                                      f"reaches {z0 - bottom:g} mm below the table top. Raise the beam or reduce the box height.")
-        elif support := native.laser_stand(box, bottom, z0):
+        box, support, notes = native.laser_support(src.name, src.position, src.frame[2], src.body, table)
+        out["shapes"].append(Shape(src.name, "laser", None, *box))
+        out["diagnostics"].extend(notes)
+        if support is not None:
             out["shapes"].append(Shape(src.name, "stand", None, *support))
 
 

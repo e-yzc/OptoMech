@@ -548,12 +548,10 @@ class _Item:
         return _spline_bounds(self.optic) if self.optic is not None else None
 
 
-def _may_overlap(a: _Item, b: _Item | mechanics.Shape, *, scheduled: bool = False) -> bool:
+def _may_overlap(a: _Item, b: _Item | mechanics.Shape) -> bool:
     """Only fit spline profiles for pairs that pass the inexpensive envelope check."""
     first = cast(mechanics.Shape, a.bounds)
     second = cast(mechanics.Shape, b.bounds) if isinstance(b, _Item) else b
-    if not scheduled and not mechanics._collide(first, second):
-        return False
     left = a.refined_bounds
     right = b.refined_bounds if isinstance(b, _Item) else None
     if left is None and right is None:
@@ -978,29 +976,30 @@ def scene_collisions(scene: Scene, use_vendor: bool = True, items: list[_Item] |
         return solids[key]
 
     found = []
-    schedule = native.CollisionSchedule([i.bounds for i in items])
+    schedule = native.CollisionSchedule(items)
     for n, a in enumerate(items):
         for j in schedule.following(n):
             b = items[j]
-            if _checked(a, b) and _may_overlap(a, b, scheduled=True):
+            if _may_overlap(a, b):
                 hit = _collision(a, b, solid(a), solid(b))
                 if hit:
                     found.append(hit)
-    found += _table_collisions(scene, items, solid)
+    found += _table_collisions(scene, items, solid, schedule)
     hardware = [i for i in items if i.role != "optic" and i.part]
     return {"collisions": found,
             "bodies": {"vendor": sum(i.source == "vendor" for i in hardware), "modelled": sum(i.source == "model" for i in hardware),
                        "modelled_parts": sorted({i.part for i in hardware if i.source == "model"})}}
 
 
-def _table_collisions(scene: Scene, items: list[_Item], solid) -> list[dict]:
+def _table_collisions(scene: Scene, items: list[_Item], solid, schedule) -> list[dict]:
     t = mechanics.table_geometry(scene)
     slab = mechanics.table_slab({"table": t})
     if slab is None or t is None:
         return []
     found = []
     slab_solid = None
-    for i in items:
+    for index in schedule.against(slab):
+        i = items[index]
         if not _may_overlap(i, slab):
             continue
         from OCP.TopoDS import TopoDS_Solid

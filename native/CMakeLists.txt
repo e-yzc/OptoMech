@@ -29,15 +29,36 @@ endif()
 
 set(parts "${CMAKE_CURRENT_SOURCE_DIR}/../optomech/parts")
 if(OPTOMECH_STANDALONE)
-    find_package(Python 3.12 REQUIRED COMPONENTS Interpreter)
+    if(NOT EMSCRIPTEN)
+        find_package(Python 3.12 REQUIRED COMPONENTS Interpreter)
+    endif()
     # Revalidate deletions as well as edits. Preserve timestamps for unchanged inputs.
     add_custom_target(embedded_catalog
         COMMAND "${Python_EXECUTABLE}" "${CMAKE_CURRENT_SOURCE_DIR}/bundle.py" records.tmp
         COMMAND "${CMAKE_COMMAND}" -E copy_if_different records.tmp records.inc
         BYPRODUCTS records.inc records.tmp VERBATIM)
-    add_executable(optomech-native main.cpp)
+    if(EMSCRIPTEN)
+        # The offline optical inspector runs the same session in a web worker.
+        # Keep exceptions enabled so a rejected scene never aborts the worker.
+        add_executable(inspector inspect_wasm.cpp)
+        add_dependencies(inspector embedded_catalog)
+        target_include_directories(inspector PRIVATE "${CMAKE_CURRENT_BINARY_DIR}")
+        target_link_libraries(inspector PRIVATE om_core)
+        target_compile_options(om_core PUBLIC -fexceptions)
+        target_link_options(inspector PRIVATE -fexceptions --no-entry -sALLOW_MEMORY_GROWTH=1
+            -sSTACK_SIZE=2097152 -sMODULARIZE=1 -sEXPORT_NAME=Optics -sENVIRONMENT=worker
+            -sSINGLE_FILE=1 -sEXPORTED_RUNTIME_METHODS=HEAPU8 -sEXPORTED_FUNCTIONS=_malloc,_free)
+        return()
+    endif()
+    target_compile_definitions(om_core PUBLIC OPTOMECH_INSPECT_CANCEL)
+    add_executable(optomech-native main.cpp inspect.cpp runtime.cpp)
+    if(WIN32)
+        target_link_libraries(optomech-native PRIVATE ws2_32 shell32)
+    endif()
+    set(static "../optomech/view/static")
+    install(FILES ${static}/inspect.html ${static}/inspect.js ${static}/lighting.js ${static}/three/three.module.min.js
+                  ${static}/three/OrbitControls.js ${static}/three/LICENSE DESTINATION share/optomech/inspect)
     if(OPTOMECH_COMPLETE_CLI)
-        target_sources(optomech-native PRIVATE runtime.cpp)
         target_compile_definitions(optomech-native PRIVATE OPTOMECH_COMPLETE_CLI)
         set_target_properties(optomech-native PROPERTIES OUTPUT_NAME optomech)
     endif()

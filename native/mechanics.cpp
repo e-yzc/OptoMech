@@ -1,6 +1,7 @@
 // Geometry shared by standalone traces and Python hardware assembly.
 #include "mechanics.h"
 #include "physics.h"
+#include "report_format.h"
 
 #include <algorithm>
 #include <cmath>
@@ -81,6 +82,30 @@ Body slab(const Table& t, double h) {
     return {{t.corner[0] + t.size[0]/2, t.corner[1] + t.size[1]/2, t.top - h/2}, {t.size[0], t.size[1], h}};
 }
 
+// Clearance advice uses the original local box, including a pitched or
+// articulated placement. The ray transport separately models bores.
+bool segment_hits(XYZ center, XYZ size, const Axes& axes, XYZ from, XYZ to) {
+    double enter=0, leave=1;
+    for (int i=0;i<3;++i) {
+        auto project=[&](const XYZ& p) {
+            double result=0;
+            for (int j=0;j<3;++j) result+=axes[i][j]*(p[j]-center[j]);
+            return result;
+        };
+        double a=project(from),delta=project(to)-a,half=size[i]/2;
+        if (std::abs(delta)<1e-12) {
+            if (std::abs(a)>half) return false;
+            continue;
+        }
+        double lo=(-half-a)/delta,hi=(half-a)/delta;
+        if (lo>hi) std::swap(lo,hi);
+        enter=std::max(enter,lo);
+        leave=std::min(leave,hi);
+        if (enter>leave) return false;
+    }
+    return true;
+}
+
 Axes frame(double yaw, double pitch) {
     const double c = std::cos(yaw), s = std::sin(yaw), cp = std::cos(pitch), sp = std::sin(pitch);
     return {{{cp*c, cp*s, sp}, {-s, c, 0}, {-sp*c, -sp*s, cp}}};
@@ -92,6 +117,19 @@ std::array<XY, 4> corners(const Body& b) {
         return XY{b.center[0] + c*u - s*v, b.center[1] + s*u + c*v};
     };
     return {corner(x, y), corner(x, -y), corner(-x, -y), corner(-x, y)};
+}
+
+// A rectangular lattice separates by axis. Ties go to the first hole in
+// table order, including the case of a post midway between four holes.
+XY nearest_hole(const Table& t, XY post) {
+    XY result;
+    for (int i=0;i<2;++i) {
+        if (t.count[i]<1 || !(t.pitch>0)) throw std::invalid_argument("Invalid table hole grid");
+        double j=std::clamp(std::floor((post[i]-t.first[i])/t.pitch),0.,t.count[i]-1.);
+        double lo=t.first[i]+j*t.pitch, hi=t.first[i]+std::min(j+1,t.count[i]-1.)*t.pitch;
+        result[i]=std::abs(post[i]-lo)<=std::abs(post[i]-hi) ? lo : hi;
+    }
+    return result;
 }
 
 double overrun(const Body& b, const Table& t) {
@@ -259,6 +297,23 @@ XY offsets(double thickness, double seat, double post, double tap, double body, 
     return {recess - thickness/2, recess - post};
 }
 
+std::vector<std::string> alternatives(double height,double top,double base_t,double axis_height,
+                                      const Stock& holders,const Stock& posts) {
+    std::vector<std::pair<double,std::string>> choices;
+    for (const auto& [h,length,bore]:holders) for (const auto& post:posts) {
+        auto [lo,hi]=height_range(top,base_t,length,bore,std::get<1>(post),axis_height);
+        if (lo<=height && height<=hi)
+            choices.emplace_back(std::abs((lo+hi)/2-height),h+" with "+std::get<0>(post));
+    }
+    std::sort(choices.begin(),choices.end());
+    std::vector<std::string> result;
+    for (auto& choice:choices) {
+        if (result.size()==3) break;
+        result.push_back(std::move(choice.second));
+    }
+    return result;
+}
+
 XY height_range(double top, double base_t, double height, double bore, double length, double axis_height) {
     double z = top + base_t + height + length + axis_height;
     return {z - std::min(bore, length), z - engagement};
@@ -372,6 +427,25 @@ std::array<Body, 2> cage_clamps(XY center, XYZ axis, double z, double radius) {
     return bodies;
 }
 
+// The clamp anchor is on the post axis at the lower resting face. The
+// two arms and guide rods use the same transforms in tracing, CAD and STEP.
+std::array<Body,3> clamp_bodies(const Clamp& m,XYZ pos,XYZ axis,double across,double up,double bottom) {
+    auto dir=along(axis);
+    auto world=[&](double x,double y,double z) {
+        x-=m.seat_x;
+        y-=m.seat_y+across/2;
+        return XYZ{pos[0]+x*dir[0]-y*dir[1],pos[1]+x*dir[1]+y*dir[0],z};
+    };
+    const double rest=pos[2]-up/2, top=rest+up, yaw=std::atan2(dir[1],dir[0]);
+    const auto anchor=world(0,0,rest);
+    auto body=[&](XY x,XY y,double mid,double height) {
+        return Body{world((x[0]+x[1])/2,(y[0]+y[1])/2,mid),{x[1]-x[0],y[1]-y[0],height},yaw,false,anchor};
+    };
+    return {body(m.body_x,m.body_y,(bottom+rest)/2,rest-bottom),
+            body(m.body_x,m.body_y,top+m.top_height/2,m.top_height),
+            body(m.rods_x,m.rods_y,rest+up/2,up)};
+}
+
 Body laser_body(XYZ position, XYZ axis, XYZ size) {
     XY dir = along(axis);
     double n = std::sqrt(sum3({axis[0]*axis[0], axis[1]*axis[1], axis[2]*axis[2]}));
@@ -381,7 +455,26 @@ Body laser_body(XYZ position, XYZ axis, XYZ size) {
             std::asin(std::clamp(axis[2]/n, -1., 1.))};
 }
 
-std::optional<Body> stand(const Body& laser, double bottom, double top) {
+std::optional<Body> stand(const Body& laser, const Table& t, const std::string& name,
+                          std::vector<std::string>& notes) {
+    const auto envelope=upright_body(laser);
+    double top=t.top, bottom=laser.center[2]-envelope.size[2]/2;
+    for (const auto& p:corners(envelope)) {
+        if (t.corner[0]<=p[0] && p[0]<=t.corner[0]+t.size[0] &&
+            t.corner[1]<=p[1] && p[1]<=t.corner[1]+t.size[1]) continue;
+        auto text=report_format::stream();
+        text << "'" << name << "': its " << laser.size[0] << " mm long laser box reaches past the edge of the table. "
+             << "Move the source onto the table or shorten 'body'.";
+        notes.push_back(text.str());
+        break;
+    }
+    if (bottom<top-touch) {
+        auto text=report_format::stream();
+        text << "'" << name << "': its laser box is " << laser.size[2] << " mm tall, so at a beam height of "
+             << laser.anchor[2]-top << " mm it reaches " << top-bottom
+             << " mm below the table top. Raise the beam or reduce the box height.";
+        notes.push_back(text.str());
+    }
     if (bottom <= top + touch) return {};
     double x = laser.center[0], y = laser.center[1];
     return Body{{x, y, (top+bottom)/2}, {laser.size[0]/2, laser.size[1]/2, bottom-top},

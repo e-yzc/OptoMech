@@ -7,6 +7,53 @@
 #include <tuple>
 
 namespace optomech {
+struct ChiefProjection {
+    double eta,passed;
+    field::FiberFit fit;
+    field::Modes amplitudes;
+};
+inline ChiefProjection chief_projection(const Source& s,const Element& detector,
+        const std::vector<const om::transport::Hit*>& hits,const om::transport::Hit& center,
+        const std::array<double,16>& j,bool higher) {
+    using namespace report_format;
+    const auto [lam,w0,zr,width,curvature]=field::gaussian_beam(s.wavelength_nm,s.waist_diameter,s.waist_position);
+    constexpr double pi=3.14159265358979323846;
+    const double k=2*pi/lam, radius=detector.mode_radii.at(s.wavelength_nm);
+    const field::Complex q(curvature,2/(k*width*width));
+    auto block=[&](int i){return field::Matrix{j[i],j[i+1],j[i+4],j[i+5]};};
+    const auto t=field::transfer({q,0.,0.,q},block(0),block(2),block(8),block(10));
+    const auto& Q=t.Q;
+    const double det=Q[0].imag()*Q[3].imag()-Q[1].imag()*Q[2].imag();
+    supported(t.regular && Q[0].imag()>0 && det>0);
+    const field::Gaussian beam{{center.x,center.y},{center.dir[0],center.dir[1]},Q,1.,0.};
+    const double own=pi/(k*std::sqrt(det));
+    auto amplitudes=field::mode_terms(beam,radius,k,higher);
+    const double eta=std::norm(amplitudes[0])*2/(pi*radius*radius*own);
+    if (higher) for (auto& value:amplitudes) value*=std::sqrt(2/(pi*radius*radius*own));
+    supported(eta>=0 && eta<=1+1e-9);
+    std::vector<field::FiberSample> samples;
+    samples.reserve(hits.size());
+    std::vector<std::size_t> ids;
+    ids.reserve(hits.size());
+    for (const auto* h:hits) {
+        supported(h->id>=s.first_ray && h->id-s.first_ray<s.count);
+        const auto i=h->id-s.first_ray;
+        ids.push_back(i);
+        if (!(h->power>0)) continue;
+        const auto [u,v]=sunflower(i,s.count);
+        const double path=h->opl+(h->dir[0]*(center.x-h->x)+h->dir[1]*(center.y-h->y));
+        samples.push_back({u,v,path,h->power});
+    }
+    auto fit=field::fiber_fit(samples,lam);
+    supported(fit.has_value());
+    std::sort(ids.begin(),ids.end());
+    ids.erase(std::unique(ids.begin(),ids.end()),ids.end());
+    auto launched=[&](std::size_t i){return s.power*s.launch.weight[i];};
+    const double passed=reduction::sum(0,ids.size(),[&](auto i){return launched(ids[i]);})/
+                        reduction::sum(0,s.count,launched);
+    return {eta,passed,*fit,amplitudes};
+}
+
 // A path reaching the fibre can reuse the transfer of its central pupil sample.
 // A seam or a lost chief requires the complete driver's regrouping pass.
 inline std::string fiber_json(const Scene& scene,const Element& detector,
@@ -36,10 +83,6 @@ inline std::string fiber_json(const Scene& scene,const Element& detector,
             carried+=wave.coherent_power;
             guided+=wave.coherent_power * *wave.coupling;
         } else projected=false;
-        const auto [lam,w0,zr,width,curvature]=field::gaussian_beam(s.wavelength_nm,s.waist_diameter,s.waist_position);
-        constexpr double pi=3.14159265358979323846;
-        const double k=2*pi/lam, radius=detector.mode_radii.at(s.wavelength_nm);
-        const field::Complex q(curvature,2/(k*width*width));
         for (const auto& path:group.second) {
             ++count;
             const auto& key=path.first;
@@ -49,35 +92,9 @@ inline std::string fiber_json(const Scene& scene,const Element& detector,
             supported(found!=wave.chief_J.end() && chief!=hits.end());
             const auto& center=**chief;
             const auto& j=found->second;
-            auto block=[&](int i){return field::Matrix{j[i],j[i+1],j[i+4],j[i+5]};};
-            const auto t=field::transfer({q,0.,0.,q},block(0),block(2),block(8),block(10));
-            const auto& Q=t.Q;
-            const double det=Q[0].imag()*Q[3].imag()-Q[1].imag()*Q[2].imag();
-            supported(t.regular && Q[0].imag()>0 && det>0);
-            const field::Gaussian beam{{center.x,center.y},{center.dir[0],center.dir[1]},Q,1.,0.};
-            const double own=pi/(k*std::sqrt(det));
-            const double eta=std::norm(field::mode_terms(beam,radius,k,false)[0])*2/(pi*radius*radius*own);
-            supported(eta>=0 && eta<=1+1e-9);
-            std::vector<field::FiberSample> samples;
-            samples.reserve(hits.size());
-            std::vector<std::size_t> ids;
-            ids.reserve(hits.size());
-            for (const auto* h:hits) {
-                supported(h->id>=s.first_ray && h->id-s.first_ray<s.count);
-                const auto i=h->id-s.first_ray;
-                ids.push_back(i);
-                if (!(h->power>0)) continue;
-                const auto [u,v]=sunflower(i,s.count);
-                const double path=h->opl+(h->dir[0]*(center.x-h->x)+h->dir[1]*(center.y-h->y));
-                samples.push_back({u,v,path,h->power});
-            }
-            auto fit=field::fiber_fit(samples,lam);
-            supported(fit.has_value());
-            std::sort(ids.begin(),ids.end());
-            ids.erase(std::unique(ids.begin(),ids.end()),ids.end());
-            auto launched=[&](std::size_t i){return s.power*s.launch.weight[i];};
-            const double passed=reduction::sum(0,ids.size(),[&](auto i){return launched(ids[i]);})/
-                                reduction::sum(0,s.count,launched);
+            auto projection=chief_projection(s,detector,hits,center,j,false);
+            const auto eta=projection.eta,passed=projection.passed;
+            const auto* fit=&projection.fit;
             const double p=reduction::sum(0,hits.size(),[&](auto i){return hits[i]->power;});
             Path candidate{p,eta,passed,fit->rms};
             if (std::abs(main.weight-p)<=1e-12*std::max(main.weight,p) ?

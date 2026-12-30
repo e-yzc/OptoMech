@@ -296,7 +296,7 @@ For a large coherent bundle, set `--batch-size` to trace the launches in groups
 while retaining the information needed for interference across groups. In Python
 use `optomech.trace_coherent(scene, batch_size=2048)`. The result normally omits
 segment history. Replay supports mixed geometric and wave sources and selected
-monitor crossings. Physical propagation uses the full trace for its path history. Set `--memory-mb` to budget estimated numeric storage in MiB,
+monitor crossings. For physical propagation the replay retains representative launch trees for the selected paths. Set `--memory-mb` to budget estimated numeric storage in MiB,
 including retained crossings and neighbour indices. This disables full-trace
 fallback. Process memory also includes the interpreter, libraries and report
 arrays. In MCP the corresponding arguments are `batch_size` and `memory_mb`.
@@ -1086,6 +1086,19 @@ uses the detector's local axes. Python, MCP and YAML use `solver`,
 `width_mm` and `output_width_mm`. The returned `width_mm` describes the image.
 In the viewer choose **Physical optics** in the monitor panel. Fast uses up to
 128 samples per side. Progressive refines to the same grid as Full.
+
+To refine the sampling automatically, use the complete CLI, for example
+
+```bash
+uv run optomech physical examples/fiber_to_fiber.yaml fiber_out --source fiber_in --samples 256 --tolerance 0.01 --max-samples 1024
+```
+
+The Python API and MCP accept `tolerance` and `max_samples`. The tolerance
+is a fraction between zero and one. The sampling limit must exceed the initial
+sample count and its product with padding cannot exceed 2048. Inspect
+`convergence.samples`, `changes` and `converged`. The calculation withholds
+coupling when refinement fails. Repeat with a larger window to check clipping.
+Agreement across sample counts alone cannot establish that the window fits.
 
 To see the two returns at the Michelson output, run
 
