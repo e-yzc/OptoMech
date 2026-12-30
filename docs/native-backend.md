@@ -33,6 +33,30 @@ Set `OPTOMECH_NUM_THREADS` to a positive integer to limit parallel work.
 The engine uses system dispatch queues on macOS, the Windows thread pool on Windows
 and OpenMP on Linux. It caps the worker count at the available hardware concurrency.
 
+## Complete standalone CLI
+
+Extract the [CLI workflow](../.github/workflows/cli.yml) archive for your operating system and
+processor. Keep the whole `OptoMech` folder together. Add its `bin` directory to your
+`PATH` or run the executable directly. On Windows the executable is `bin\optomech.exe`.
+
+```sh
+OptoMech/bin/optomech geometric examples/clipped_beam.yaml
+OptoMech/bin/optomech trace examples/clipped_beam.yaml
+OptoMech/bin/optomech --help
+```
+
+Both traces count the 323 rays stopped by the hardware. For a quick detector report,
+`geometric` runs entirely in C++ with the catalog compiled into the executable.
+Use `trace` for the full report, including diagnostics and collision checks.
+It and the other [commands](commands.md) use the bundled Python runtime and the same
+package as the wheel. The archive includes the CAD, wave and design extras.
+The target machine needs neither Python nor `uv`.
+
+To build an archive from a checkout, run `uv run scripts/build_cli.py` on the target
+platform with the compiler listed above. On Linux use Ubuntu with GCC and libgomp.
+The archive goes in `dist/cli`. Run `uv run --no-project --python 3.12 tests/cli_smoke.py`
+to extract and test it in a temporary directory.
+
 ## Standalone geometric command
 
 The wheel includes [`optomech geometric`](commands.md#geometric). To run the same calculation on

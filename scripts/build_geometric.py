@@ -13,15 +13,16 @@ BUILD = ROOT / "build/geometric"
 PREFIX = ROOT / "build/geometric-install"
 
 
-def main() -> None:
+def build(directory=BUILD, prefix=PREFIX, *, complete=False) -> None:
     # uv's interpreter and PyYAML must remain available until the catalog is embedded.
     subprocess.run([
-        "cmake", "-S", ROOT / "native", "-B", BUILD, "-DOPTOMECH_STANDALONE=ON",
+        "cmake", "-S", ROOT / "native", "-B", directory, "-DOPTOMECH_STANDALONE=ON",
+        f"-DOPTOMECH_COMPLETE_CLI={'ON' if complete else 'OFF'}",
         "-DCMAKE_BUILD_TYPE=Release", f"-DPython_EXECUTABLE={sys.executable}",
     ], check=True)
-    subprocess.run(["cmake", "--build", BUILD, "--config", "Release", "--parallel"], check=True)
-    subprocess.run(["cmake", "--install", BUILD, "--config", "Release", "--prefix", PREFIX], check=True)
+    subprocess.run(["cmake", "--build", directory, "--config", "Release", "--parallel"], check=True)
+    subprocess.run(["cmake", "--install", directory, "--config", "Release", "--prefix", prefix], check=True)
 
 
 if __name__ == "__main__":
-    main()
+    build()

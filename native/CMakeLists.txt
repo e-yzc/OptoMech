@@ -1,6 +1,7 @@
 cmake_minimum_required(VERSION 3.18)
 project(optomech_native LANGUAGES C CXX)
 option(OPTOMECH_STANDALONE "Build the standalone geometric CLI instead of the Python module" OFF)
+option(OPTOMECH_COMPLETE_CLI "Include the bundled command runtime dispatcher" OFF)
 
 # Keep the parser private. In particular, don't expose libyaml symbols to PyYAML.
 set(yaml vendor/yaml)
@@ -35,6 +36,14 @@ if(OPTOMECH_STANDALONE)
         COMMAND "${CMAKE_COMMAND}" -E copy_if_different records.tmp records.inc
         BYPRODUCTS records.inc records.tmp VERBATIM)
     add_executable(optomech-native main.cpp)
+    if(OPTOMECH_COMPLETE_CLI)
+        target_sources(optomech-native PRIVATE runtime.cpp)
+        target_compile_definitions(optomech-native PRIVATE OPTOMECH_COMPLETE_CLI)
+        set_target_properties(optomech-native PROPERTIES OUTPUT_NAME optomech)
+        if(CMAKE_SYSTEM_NAME STREQUAL "Linux")
+            set_target_properties(optomech-native PROPERTIES INSTALL_RPATH "$ORIGIN/../lib")
+        endif()
+    endif()
     add_dependencies(optomech-native embedded_catalog)
     target_include_directories(optomech-native PRIVATE "${CMAKE_CURRENT_BINARY_DIR}")
     target_link_libraries(optomech-native PRIVATE om_core)

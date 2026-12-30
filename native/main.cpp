@@ -12,6 +12,13 @@
 #ifdef _WIN32
 #include <filesystem>
 #endif
+#ifdef OPTOMECH_COMPLETE_CLI
+#ifdef _WIN32
+int run_runtime(wchar_t** argv);
+#else
+int run_runtime(char** argv);
+#endif
+#endif
 
 namespace {
 struct Entry { std::string_view key, value; };
@@ -59,9 +66,17 @@ int wmain(int argc, wchar_t** argv) {
 int main(int argc, char** argv) {
 #endif
     try {
+#ifdef OPTOMECH_COMPLETE_CLI
+        if (argc < 2 || Path(argv[1]) != "geometric")
+            return run_runtime(argv);
+        constexpr auto usage = "Usage: optomech geometric SCENE.yaml [--hits] [--ghosts N] [--no-field]";
+#else
         constexpr auto usage = "Usage: optomech-native trace SCENE.yaml [--hits] [--ghosts N] [--no-field]";
-        if (argc == 2 && Path(argv[1]) == "--help") {
-            std::cout << usage << "\nRay transport, polarization, ghost rays and direct Gaussian beams. No collision checks.\n";
+#endif
+        if ((argc == 2 && Path(argv[1]) == "--help") ||
+            (argc == 3 && (Path(argv[1]) == "trace" || Path(argv[1]) == "geometric")
+                       && (Path(argv[2]) == "--help" || Path(argv[2]) == "-h"))) {
+            std::cout << usage << "\nRay transport, polarization, ghost rays and Gaussian fields. No collision checks.\n";
             return 0;
         }
         if (argc < 3 || (Path(argv[1]) != "trace" && Path(argv[1]) != "geometric"))

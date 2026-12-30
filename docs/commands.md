@@ -3,6 +3,10 @@
 Every command of the `optomech` command line, with the MCP tool that does the same work. Each example runs as
 written from the repository root.
 
+The [standalone CLI](native-backend.md#complete-standalone-cli) includes all three extras.
+With its `bin` directory on your `PATH`, start each example at `optomech` and omit the
+`uv run` prefix and any `--extra` options.
+
 ## Lightweight installation and Python
 
 A checkout requires a [C++17 compiler](native-backend.md). For the core package, run `uv sync --locked --no-dev` and use

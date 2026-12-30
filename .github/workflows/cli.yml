@@ -1,0 +1,38 @@
+name: Standalone CLI
+on:
+  workflow_dispatch:
+  push:
+    tags: ['v*']
+  pull_request:
+    paths:
+      - '.github/workflows/cli.yml'
+      - 'native/runtime.cpp'
+      - 'native/main.cpp'
+      - 'scripts/build_cli.py'
+      - 'scripts/build_geometric.py'
+      - 'tests/cli_smoke.py'
+
+permissions:
+  contents: read
+
+jobs:
+  archive:
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [ubuntu-latest, ubuntu-24.04-arm, macos-15, macos-15-intel, windows-latest]
+    runs-on: ${{ matrix.os }}
+    steps:
+      - uses: actions/checkout@v7
+      - uses: astral-sh/setup-uv@v10.4.2
+        with:
+          version: "0.11.1"
+      - run: uv run scripts/build_cli.py
+      - run: uv run --no-project --python 3.12 tests/cli_smoke.py
+      - uses: actions/upload-artifact@v7
+        if: github.event_name != 'pull_request'
+        with:
+          name: OptoMech-CLI-${{ matrix.os }}
+          path: dist/cli/
+          compression-level: 0
+          if-no-files-found: error
