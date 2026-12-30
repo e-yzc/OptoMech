@@ -73,3 +73,17 @@ def test_flat_top_first_airy_minimum_and_encircled_energy():
     intensity = np.abs(out.field)**2
     assert intensity[np.abs(r - minimum) < .001].max() < .001 * intensity.max()
     assert intensity[r < minimum].sum() * (2 / 384)**2 == pytest.approx(.8378, abs=.003)
+
+
+def test_multiscale_four_f_relay_retains_power_and_gouy_phase():
+    f, w = 100., .4
+    mid = dict(name="mid", type="filter", diameter=2., transmittance=1., axis=[1, 0, 0], position=[2*f, 0, 0])
+    scene = scene_from_dict(dict(sources=[gaussian(w, rays=256)],
+                                 elements=[ideal(f, f), mid, ideal(3*f, f, name="B"), det(4*f)],
+                                 field=dict(model="physical", source="src", detector="det", samples=256,
+                                            width_mm=3.2, plane_widths_mm={"mid": .42, "B": 3.2}, output_width_mm=3.2)))
+    result = physical_optics(scene, **scene.physical_field)
+    assert [p["width_mm"] for p in result.report["path"]] == [3.2, .42, 3.2, 3.2]
+    assert result.report["power"] == pytest.approx(1., abs=1e-9)
+    assert result.report["d4sigma_mm"] == pytest.approx([2*w, 2*w], abs=1e-6)
+    assert abs(np.angle(-result.field[128, 128]*np.exp(-2j*np.pi*4*f/.000633))) < 1e-5

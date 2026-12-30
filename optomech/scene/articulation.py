@@ -55,7 +55,7 @@ def adjustment_limits(el: Element, z0: float = 0.) -> dict[str, tuple[float, flo
     return limits
 
 
-def articulated(el: Element, spec: dict, z0: float) -> Element:
+def articulated(el: Element, spec: dict, z0: float, *, seat: Element | None = None) -> Element:
     """Move the post, then the carriage in its own frame, then the optic.
 
     The front plate's modeled pivot is the optic center. A post rotation,
@@ -67,7 +67,8 @@ def articulated(el: Element, spec: dict, z0: float) -> Element:
     who = f"element '{el.name}'"
     if not el.mount:
         raise SceneError(f"{who}: adjustment requires a mounted element")
-    limits = adjustment_limits(el, z0)
+    # Installation errors affect optical pose but leave the actuator stops fixed.
+    limits = adjustment_limits(seat or el, z0)
     settings = {}
     for key in sorted(ADJUSTMENT_FIELDS.intersection(spec)):
         if key not in limits:

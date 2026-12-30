@@ -149,11 +149,19 @@ def field_keys(hits: dict, ray: np.ndarray) -> np.ndarray:
 def _found(L: Launch, local: np.ndarray, keys: np.ndarray, first: int) -> tuple[np.ndarray, np.ndarray]:
     """For each ray of a source at a detector (local: its launch index; keys: field_keys), which of
     its NEIGHBOURS launch neighbours reach the detector by the same path (m, NEIGHBOURS), and the row of each there."""
-    nb = L.neighbours[local]
-    m, K = nb.shape
-    path = keys - (local + first) * RAY_STRIDE
-    want = (nb + first) * RAY_STRIDE + path[:, None]
+    # Keep the global key index so neighbours can cross every batch boundary.
+    # Form the six requested keys and their search positions a tile at a time.
+    m, K = len(local), L.neighbours.shape[1]
     order = np.argsort(keys, kind="stable")
     sorted_keys = keys[order]
-    at = np.minimum(np.searchsorted(sorted_keys, want.ravel()), keys.size - 1)
-    return (sorted_keys[at] == want.ravel()).reshape(m, K), order[at].reshape(m, K)
+    found = np.empty((m, K), dtype=np.bool_)
+    rows = np.empty((m, K), dtype=order.dtype)
+    for start in range(0, m, 4096):
+        sl = slice(start, start + 4096)
+        nb = L.neighbours[local[sl]]
+        path = keys[sl] - (local[sl] + first) * RAY_STRIDE
+        want = (nb + first) * RAY_STRIDE + path[:, None]
+        at = np.minimum(np.searchsorted(sorted_keys, want), keys.size - 1)
+        found[sl] = sorted_keys[at] == want
+        rows[sl] = order[at]
+    return found, rows

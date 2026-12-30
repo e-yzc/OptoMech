@@ -26,7 +26,7 @@ from typing import Any
 from .build import scene_from_dict
 from .model import Element, Scene, Surface
 from .prism import place_face
-from .values import Vec, _axis, _offset, _turned, _vec, frame_from_axis
+from .values import SceneError, Vec, _axis, _offset, _turned, _vec, frame_from_axis
 
 POSE_KEYS = frozenset({"position", "axis", "yaw_deg", "pitch_deg"})
 
@@ -77,9 +77,10 @@ class Nominal:
     """A scene built from its data (scene_from_dict, as `scene`; a copy of the data is kept), from which copies that
     differ only in where elements stand are made (`copy`). `cache` belongs to packing (engine/packing.py)."""
 
-    def __init__(self, data: dict):
+    def __init__(self, data: dict, *, installed: bool = False):
         self.data = copy.deepcopy(data)
         self.scene = scene_from_dict(self.data)
+        self.installed = installed
         self.surfaces: list[Surface] = self.scene.traced_surfaces
         self.cache: dict[Any, Any] = {}
         self._placement_free: dict[str, bool] = {}
@@ -129,12 +130,37 @@ class Nominal:
         return out
 
     def copy(self, data: dict) -> Scene:
+        """Rebuild the optical trial. Installed supports follow only their adjusters."""
+        if not self.installed:
+            return self._copy(data)
+        from ..mechanics.articulation import hardware_reference
+
+        for key in ("obstacles", "cages"):
+            if not _same(data.get(key), self.data.get(key)):
+                raise SceneError(f"An installed trial cannot reposition fixed {key}")
+        if self.scene.cages:
+            # The jaws were fitted to the nominal optics. Validate optical
+            # errors separately so one displaced member cannot move the cage.
+            scene = scene_from_dict({k: v for k, v in data.items() if k != "cages"}, _installation=self.scene)
+            members = {name for group in self.scene.cages.values() for name in group}
+            for fixed, trial in zip(self.data["elements"], data["elements"]):
+                if fixed["name"] in members:
+                    fields = fixed.keys() | trial.keys()
+                    if any(not _same(fixed.get(k), trial.get(k)) for k in fields - POSE_KEYS):
+                        raise SceneError("Only optical pose errors are supported on an installed cage member")
+            scene.cages, scene.cage_centers = self.scene.cages, self.scene.cage_centers
+        else:
+            scene = self._copy(data)
+        scene.hardware_reference = hardware_reference(self.scene, scene)
+        return scene
+
+    def _copy(self, data: dict) -> Scene:
         """The scene of `data`, equal to scene_from_dict(data) in every number: made from the nominal where it differs
         from the nominal's data only in poses (see the module), else built from it. Raises SceneError where the copy
         is not buildable."""
         moved = self.moved(data)
         if moved is None:
-            return scene_from_dict(data)
+            return scene_from_dict(data, _installation=self.scene if self.installed else None)
         nom = self.scene
         elements: list[Element] = list(nom.elements)
         for i in moved:

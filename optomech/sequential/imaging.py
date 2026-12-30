@@ -92,8 +92,12 @@ def _plane(pupils, distance, n, *, full):
                                     "strehl": float(actual/reference), "exit_radius_mm": float(r[-1]),
                                     "sampled_strehl": float(image[n//2, n//2]/peak),
                                     "max_waves_per_sample": step, **_transfer(image, pixel)}
+    return _report(psf, pixel, centre/ideal, sources, radius, full)
+
+
+def _report(psf, pixel, strehl, sources, radius, full):
     result = {"pixel_mm": float(pixel), "power": float(psf.sum()*pixel**2),
-              "strehl": float(centre/ideal), **_transfer(psf, pixel)}
+              "strehl": float(strehl), **_transfer(psf, pixel)}
     if full:
         bins = np.bincount(np.ceil(radius).astype(int).ravel(), weights=psf.ravel())
         result["encircled_energy"] = {"radius_mm": (np.arange(len(bins))*pixel).tolist(),
@@ -103,7 +107,7 @@ def _plane(pupils, distance, n, *, full):
     return result
 
 
-def imaging(prepared, *, samples=128, defocus_mm=None, weights=None):
+def imaging(prepared, *, samples=128, defocus_mm=None, weights=None, field_deg=None):
     """Uniform plane waves, unpolarized Fresnel transmission and incoherent spectral mixing."""
     if type(samples) is not int or not 32 <= samples <= 1024:
         raise SceneError("samples must be an integer from 32 to 1024")
@@ -118,6 +122,14 @@ def imaging(prepared, *, samples=128, defocus_mm=None, weights=None):
             any(not _is_number(v) or v < 0 for v in weights) or not any(weights)):
         raise SceneError("Provide one non-negative weight per wavelength with positive total")
     total = math.fsum(weights)
+    if field_deg is not None:
+        if (not isinstance(field_deg, (list, tuple)) or len(field_deg) != 2 or
+                any(not _is_number(a) or abs(a) >= 90 for a in field_deg)):
+            raise SceneError("Give field_deg as two angles strictly between -90 and 90 degrees")
+        if any(field_deg):
+            from .off_axis import off_axis
+
+            return off_axis(prepared, samples, offsets, [w/total for w in weights], field_deg)
     entrance = prepared.spec.entrance_pupil_mm/2
     pupils = []
     for s, weight in zip(sources, weights, strict=True):
@@ -140,8 +152,12 @@ def image_png(report: dict) -> bytes:
     n, dx = report["samples"], report["pixel_mm"]*1000
     edges = (-(n//2+.5)*dx, (n-n//2-.5)*dx)
     psf.imshow(report["psf_per_mm2"], origin="lower", extent=edges*2, cmap="inferno")
-    psf.set(title="Point spread function", xlabel="x (µm)", ylabel="y (µm)")
-    mtf.plot(report["frequency_lp_mm"], report["mtf"])
+    axes = ("Tangential", "Sagittal") if "field_deg" in report else ("x", "y")
+    psf.set(title="Point spread function", xlabel=f"{axes[0]} (µm)", ylabel=f"{axes[1]} (µm)")
+    mtf.plot(report["frequency_lp_mm"], report["mtf"], label=axes[0])
+    if "field_deg" in report:
+        mtf.plot(report["frequency_lp_mm"], report["sagittal_mtf"], label=axes[1])
+        mtf.legend()
     mtf.set(title="Modulation transfer", xlabel="Spatial frequency (lp/mm)", ylabel="MTF", ylim=(0, 1.02))
     buf = BytesIO()
     FigureCanvasAgg(fig).print_png(buf)

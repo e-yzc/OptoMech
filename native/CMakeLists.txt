@@ -11,7 +11,7 @@ target_include_directories(om_yaml PUBLIC ${yaml})
 target_compile_definitions(om_yaml PUBLIC YAML_DECLARE_STATIC PRIVATE
     YAML_VERSION_MAJOR=0 YAML_VERSION_MINOR=2 YAML_VERSION_PATCH=7 YAML_VERSION_STRING="0.2.7")
 
-add_library(om_core STATIC image_core.cpp fft.cpp prescription.cpp transport.cpp value.cpp records.cpp dispersion.cpp scene.cpp mechanics.cpp
+add_library(om_core STATIC image_core.cpp fft.cpp prescription.cpp report.cpp transport.cpp value.cpp records.cpp dispersion.cpp scene.cpp mechanics.cpp
     mechanics_scene.cpp geometric.cpp spot.cpp polarization.cpp field_core.cpp wave_scene.cpp
     attach.cpp beam_power.cpp differentials.cpp)
 set_target_properties(om_core PROPERTIES POSITION_INDEPENDENT_CODE ON CXX_VISIBILITY_PRESET hidden)
@@ -40,9 +40,9 @@ if(OPTOMECH_STANDALONE)
         target_sources(optomech-native PRIVATE runtime.cpp)
         target_compile_definitions(optomech-native PRIVATE OPTOMECH_COMPLETE_CLI)
         set_target_properties(optomech-native PROPERTIES OUTPUT_NAME optomech)
-        if(CMAKE_SYSTEM_NAME STREQUAL "Linux")
-            set_target_properties(optomech-native PROPERTIES INSTALL_RPATH "$ORIGIN/../lib")
-        endif()
+    endif()
+    if(CMAKE_SYSTEM_NAME STREQUAL "Linux")
+        set_target_properties(optomech-native PROPERTIES INSTALL_RPATH "$ORIGIN/../lib")
     endif()
     add_dependencies(optomech-native embedded_catalog)
     target_include_directories(optomech-native PRIVATE "${CMAKE_CURRENT_BINARY_DIR}")

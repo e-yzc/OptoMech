@@ -180,6 +180,14 @@ def scene_guide(topic: str = "scene") -> str:
 
 
 @_tool
+def audit_dimensions(part_numbers: list[str] | None = None, tolerance_mm: float = 0.05) -> dict[str, Any]:
+    """Compare catalog dimensions with recorded STEP measurements offline. Omit part_numbers for all parts."""
+    from .parts.audit import audit_catalog_dimensions
+
+    return audit_catalog_dimensions(part_numbers, tolerance_mm=tolerance_mm)
+
+
+@_tool
 def list_parts(kind: str | None = None, vendor: str | None = None, search: str = "",
                offset: int = 0, limit: int = 20) -> dict[str, Any]:
     """List catalog parts with their key numbers. Search matches part numbers or descriptions, ignoring case.
@@ -249,17 +257,19 @@ def _prescription(scene_yaml, scene_path):
 def sequential_design(scene_yaml: str | None = None, scene_path: str | None = None, optimize: bool = False,
                       imaging: bool = False, export_only: bool = False, rays: int = 200,
                       batch_size: int = 65536, samples: int = 128, defocus_mm: list[float] | None = None,
-                      weights: list[float] | None = None) -> dict[str, Any]:
+                      weights: list[float] | None = None, field_deg: list[float] | None = None) -> dict[str, Any]:
     """Trace a prescription in surface order and return bench_yaml. Use export_only to skip tracing.
     Set optimize for a solved prescription_yaml or imaging for PSF and MTF. Give relative incident
     powers in wavelength order as weights and image plane offsets in mm as defocus_mm.
+    field_deg=[x, y] tilts the imaged field in degrees. Geometric optimization stays on axis.
     """
     from .sequential.bench import to_bench
     from .sequential.design import prescription_data, run_design
 
     spec = _prescription(scene_yaml, scene_path)
     spec, report = run_design(spec, optimize=optimize, imaging=imaging, export_only=export_only,
-                              rays=rays, batch_size=batch_size, samples=samples, defocus_mm=defocus_mm, weights=weights)
+                              rays=rays, batch_size=batch_size, samples=samples, defocus_mm=defocus_mm,
+                              weights=weights, field_deg=field_deg)
     if optimize:
         report["prescription_yaml"] = yaml.safe_dump(prescription_data(spec), sort_keys=False)
     report["bench_yaml"] = yaml.safe_dump(to_bench(spec), sort_keys=False)
@@ -359,7 +369,7 @@ def physical_optics(detector: str, source: str, width_mm: float | None = None,
                     scene_yaml: str | None = None, scene_path: str | None = None,
                     samples: int = 512, padding: int = 2, png_path: str | None = None,
                     allow_large: bool = False, solver: str = "auto",
-                    output_width_mm: float | None = None) -> dict[str, Any]:
+                    output_width_mm: float | None = None, plane_widths_mm: dict[str, float] | None = None) -> dict[str, Any]:
     """Propagate a Gaussian or collimated source and combine the fields at a detector, fibre or monitor.
 
     Choose auto, angular_spectrum (common grid), scaled (Fresnel final step), surface
@@ -373,7 +383,7 @@ def physical_optics(detector: str, source: str, width_mm: float | None = None,
 
     return physical_image(_traceable(scene_yaml, scene_path, None, allow_large), detector, source=source,
                           width_mm=width_mm, samples=samples, padding=padding, png_path=png_path,
-                          solver=solver, output_width_mm=output_width_mm)
+                          solver=solver, output_width_mm=output_width_mm, plane_widths_mm=plane_widths_mm)
 
 
 @_tool
@@ -481,7 +491,8 @@ def beam_profile(detector: str, scene_yaml: str | None = None, scene_path: str |
 
 @_tool
 def optimize_scene(scene_yaml: str | None = None, scene_path: str | None = None, output_path: str | None = None,
-                   max_iterations: int = 40, vendor_bodies: bool = False, allow_large: bool = False) -> dict[str, Any]:
+                   max_iterations: int = 40, vendor_bodies: bool = False, allow_large: bool = False,
+                   installed: bool = False) -> dict[str, Any]:
     """Solve a scene's `optimize` block within the declared variable ranges.
 
     Use `objective` for worst-field or mean spot radius with optional one-sided `constraints`. Read
@@ -514,7 +525,7 @@ def optimize_scene(scene_yaml: str | None = None, scene_path: str | None = None,
     assert scene_yaml is not None
     target = _user_path(output_path) if output_path is not None else None
     with scene_output(target, kind="solved scene", create_parents=True) as (staged, _):
-        result, solved = optimize(scene_yaml, max_iterations=max_iterations, use_vendor=vendor_bodies,
+        result, solved = optimize(scene_yaml, installed=installed, max_iterations=max_iterations, use_vendor=vendor_bodies,
                                   allow_large=allow_large)
         if staged is not None:
             staged.write_text(solved, encoding="utf-8")

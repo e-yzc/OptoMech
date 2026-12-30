@@ -25,6 +25,25 @@ def test_verdict_words():
     assert verdict([row("asphere1 sag", None)]) == "not measured: asphere1 sag"
 
 
+def test_offline_dimensions_separate_tolerance_rounding_and_stale_provenance(monkeypatch):
+    from copy import deepcopy
+
+    from optomech.parts import audit, catalog
+
+    record = deepcopy(catalog.load_part("LA1131-A"))
+    monkeypatch.setattr(catalog, "load_part", lambda pn: record)
+
+    def check(tolerance):
+        return audit.audit_catalog_dimensions(["LA1131-A"], tolerance_mm=tolerance)["parts"][0]
+
+    assert check(.05)["status"] == "agrees"
+    assert "clear_aperture" in check(.05)["unchecked_fields"]
+    assert check(.01)["status"] == "uncertain"
+    assert check(.001)["status"] == "differs"
+    record["mechanical"]["diameter"] += .1
+    assert check(.05)["status"] == "stale" and not check(.05)["checks"]
+
+
 def test_an_aspheric_face_with_nothing_sampled_is_not_measured(monkeypatch):
     """No point of the face sampled is no measurement, not a zero error; a sampled face keeps its count."""
     from optomech.parts import catalog, vendor

@@ -5,12 +5,40 @@ import math
 import pytest
 from physics_bench import CHIEF_ONLY, mirror, mounted_scene
 
-from optomech import mechanics, scene_from_dict, trace
+from optomech import SceneError, convex_blocker, mechanics, prepare_scene, scene_from_dict, trace
 
 
 def pieces(scene):
     return {s.piece if s.role == "mount" else s.role: s
             for s in mechanics.build(scene, assembly_hardware=True)["shapes"]}
+
+
+def test_installed_trials_separate_optical_errors_from_adjustments():
+    design = prepare_scene("examples/beam_expander.yaml", installed=True)
+    first, shifted, raised = design.evaluate_many([{}, {"L1.y": .001}, {"L1.y": .001, "L1.adjust_height_mm": 1}])
+    nominal = mechanics.build(first.scene)["assemblies"]["L1"]
+    assert mechanics.blockers(shifted.scene) == mechanics.blockers(first.scene)
+    for trial in (shifted, raised):
+        frame = mechanics.build(trial.scene)["assemblies"]["L1"]
+        assert frame["base_deg"] == nominal["base_deg"]
+        assert frame["bolt_hole_mm"] == nominal["bolt_hole_mm"]
+        assert frame["optic_offset_mm"] == pytest.approx([0., .001, 0.])
+    lo, hi = design.adjustment_limits["L1.adjust_height_mm"]
+    assert frame["adjusters"]["adjust_height_mm"]["remaining"] == pytest.approx((1-lo, hi-1))
+    assert frame["post_inserted_mm"] == pytest.approx(nominal["post_inserted_mm"]-1)
+    stop = design.evaluate({"L1.z": 75.001, "L1.adjust_height_mm": hi})
+    assert mechanics.build(stop.scene)["assemblies"]["L1"]["optic_offset_mm"] == pytest.approx([0, 0, .001])
+    with pytest.raises(SceneError, match="adjust_height_mm"):
+        design.evaluate({"L1.z": 70., "L1.adjust_height_mm": hi+1})
+
+
+def test_installed_trial_retains_added_support():
+    scene = prepare_scene("examples/beam_expander.yaml", installed=True).evaluate().scene
+    scene.extra_blockers.append(convex_blocker(
+        "wedge", [(5,-2,73), (9,-2,73), (9,-2,79), (5,2,73), (9,2,73), (9,2,79)],
+        [(0,1,2), (3,5,4), (0,3,4,1), (1,4,5,2), (2,5,3,0)]))
+    assert any(s.owner == "wedge" for s in mechanics.build(scene)["shapes"])
+    assert not trace(scene).detector_hits
 
 
 def test_combined_gimbal_motion_turns_only_the_front_plate_and_bore():

@@ -47,16 +47,16 @@ Candidate candidate(const Launch&, const TrialRay&, double width, double k,
 // Score every width on the entire pupil. Store only the two weighted errors
 // and write candidates directly into the caller's output columns. Only if no
 // trial meets the target and the best one is earlier do we replay its rows.
-template<class Read, class Write>
+template<class Read, class Write, class Residual>
 Selection select_width(const Launch& l, std::size_t n, const Read& read, const Write& write,
-                       const std::vector<double>& choices, const double* unit, std::size_t neighbours) {
+                       const std::vector<double>& choices, const Residual& residual, std::size_t neighbours) {
     Selection best;
     std::vector<double> tilt(n), spread(n);
     const double k=2*3.14159265358979323846/l.wavelength_mm;
     auto run = [&](double width, bool score) {
         for (std::size_t i=0; i<n; ++i) {
             const auto& row=read(i);
-            auto ray=candidate(l,row,width,k,neighbours ? unit+i*neighbours*4 : nullptr,neighbours);
+            auto ray=candidate(l,row,width,k,neighbours ? residual(i) : nullptr,neighbours);
             write(i,ray);
             if (score) {
                 spread[i]=row.weight*ray.spread;

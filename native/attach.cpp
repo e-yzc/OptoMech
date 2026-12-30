@@ -191,44 +191,61 @@ Beam attach(const Launch& l, const Source& source, const Crossings& crossings) {
     std::vector<physics::I> neighbours(count*k);
     om::spatial::nearest(l.sample.data(),count,k,neighbours.data());
     std::vector<std::array<int,6>> links(n);
-    std::vector<TrialRay> rays(n);
-    std::vector<double> residuals(n*6*4);
-    double total=reduction::sum(0,n,[&](auto i){return beam.rows[i].row->hit->power;});
     for (std::size_t i=0; i<n; ++i) {
         const auto& row=*beam.rows[i].row;
         const auto& hit=*row.hit;
         const auto id=hit.id-source.first_ray;
         if (id>=count || !(row.launch_power>0)) throw std::invalid_argument("invalid beamlet launch");
-        auto& ray=rays[i];
-        ray={l.sample[2*id],l.sample[2*id+1],l.area[id],total>0 ? hit.power/total : 1./n,
-             hit.dir[0],hit.dir[1],row.J,false};
-        Jacobian inv;
-        bool regular=inverse(ray.J,inv);
         links[i].fill(-1);
         for (std::size_t j=0; j<k; ++j) {
             auto nb=neighbours[k*id+j];
             auto found=index.find({source.first_ray+nb, hit.optical_path,hit.copy});
             if (found==index.end()) { beam.edge=true; continue; }
             links[i][j]=found->second;
-            const auto& other=*beam.rows[found->second].row->hit;
-            Vector delta=apply_map(ray.J,{l.pos[3*nb]-l.pos[3*id],l.pos[3*nb+1]-l.pos[3*id+1],
+        }
+    }
+    // The links now identify each neighbour, including its launch sample.
+    // Release both indices before allocating residuals. A crossing already
+    // owns the Jacobian, so only the kink flag needs to survive the pass.
+    index.clear();
+    std::vector<physics::I>().swap(neighbours);
+    std::vector<unsigned char> kinked(n);
+    std::vector<double> residuals(n*6*4);
+    for (std::size_t i=0; i<n; ++i) {
+        const auto& row=*beam.rows[i].row;
+        const auto& hit=*row.hit;
+        const auto id=hit.id-source.first_ray;
+        Jacobian inv;
+        bool regular=inverse(row.J,inv);
+        for (std::size_t j=0; j<k; ++j) {
+            if (links[i][j]<0) continue;
+            const auto& other=*beam.rows[links[i][j]].row->hit;
+            const auto nb=other.id-source.first_ray;
+            Vector delta=apply_map(row.J,{l.pos[3*nb]-l.pos[3*id],l.pos[3*nb+1]-l.pos[3*id+1],
                                         l.dir[3*nb]-l.dir[3*id],l.dir[3*nb+1]-l.dir[3*id+1]});
-            ray.kinked |= !(std::abs(delta[2])<=1 && std::abs(delta[3])<=1);
-            double d2=square(l.sample[2*nb]-ray.x)+square(l.sample[2*nb+1]-ray.y);
+            kinked[i] |= !(std::abs(delta[2])<=1 && std::abs(delta[3])<=1);
+            double d2=square(l.sample[2*nb]-l.sample[2*id])+square(l.sample[2*nb+1]-l.sample[2*id+1]);
             if (!regular || !(d2>0)) continue;
             Vector err=apply_map(inv,{other.x-hit.x-delta[0],other.y-hit.y-delta[1],
-                                      other.dir[0]-ray.px-delta[2],other.dir[1]-ray.py-delta[3]});
+                                      other.dir[0]-hit.dir[0]-delta[2],other.dir[1]-hit.dir[1]-delta[3]});
             if (std::all_of(err.begin(),err.end(),[](double e){return std::isfinite(e);}))
                 for (int k=0; k<4; ++k) residuals[(i*6+j)*4+k]=err[k]/std::max(d2,1e-300);
         }
     }
+    double total=reduction::sum(0,n,[&](auto i){return beam.rows[i].row->hit->power;});
     double path=reduction::sum(0,n,[&](auto i) {
         const auto& h=*beam.rows[i].row->hit;
         return (total>0 ? h.power : 1.)*(h.opl-l.opl[h.id-source.first_ray]);
     })/(total>0 ? total : n);
     std::vector<Matrix> M(n);
     std::vector<unsigned char> regular(n);
-    auto read = [&](std::size_t i) -> const TrialRay& { return rays[i]; };
+    auto read = [&](std::size_t i) {
+        const auto& row=*beam.rows[i].row;
+        const auto& hit=*row.hit;
+        const auto id=hit.id-source.first_ray;
+        return TrialRay{l.sample[2*id],l.sample[2*id+1],l.area[id],total>0 ? hit.power/total : 1./n,
+                        hit.dir[0],hit.dir[1],row.J,bool(kinked[i])};
+    };
     auto write = [&](std::size_t i,const Candidate& trial) {
         auto& b=beam.rows[i];
         regular[i]=trial.detector.regular;
@@ -236,7 +253,9 @@ Beam attach(const Launch& l, const Source& source, const Crossings& crossings) {
         b.Q=trial.detector.Q;
         b.c=trial.launch.amp*trial.detector.factor*std::sqrt(b.row->hit->power/b.row->launch_power);
     };
-    auto best=select_width(l,n,read,write,candidates(l,std::max(0.,path)),residuals.data(),6);
+    auto residual = [&](std::size_t i) { return residuals.data()+i*6*4; };
+    auto best=select_width(l,n,read,write,candidates(l,std::max(0.,path)),residual,6);
+    std::vector<double>().swap(residuals);
     if (std::find(regular.begin(),regular.end(),0)!=regular.end())
         throw std::invalid_argument("degenerate beamlet map at detector");
     beam.width=best.width;

@@ -4,6 +4,7 @@
 # ///
 """Build the complete relocatable CLI on the target OS with uv run scripts/build_cli.py."""
 
+import argparse
 import os
 import platform
 import shutil
@@ -56,9 +57,10 @@ def trim_wave(site: Path) -> None:
             shutil.rmtree(site / name)
 
 
-def trim_runtime(home: Path, site: Path) -> None:
+def trim_runtime(home: Path, site: Path, *, cad: bool = True) -> None:
     """Trim staging copies only. Preserve licences, metadata and runtime data."""
-    trim_cad(site)
+    if cad:
+        trim_cad(site)
     trim_wave(site)
     for path in (site / "pip", site.parent / "ensurepip", site.parent / "idlelib"):
         if path.is_dir():
@@ -75,7 +77,7 @@ def trim_runtime(home: Path, site: Path) -> None:
                 shutil.rmtree(tests)
 
 
-def runtime(stage: Path, prefix: Path) -> None:
+def runtime(stage: Path, prefix: Path, *, cad: bool = True) -> None:
     installs = stage / "interpreters"
     uv("python", "install", "3.12", "--no-bin", "--no-registry", "--install-dir", installs)
     source, = (p for p in installs.glob("cpython-3.12.*") if p.is_dir() and not p.is_symlink())
@@ -83,7 +85,8 @@ def runtime(stage: Path, prefix: Path) -> None:
     source.rename(home)
     site = home / ("Lib" if os.name == "nt" else "lib/python3.12") / "site-packages"
     requirements = stage / "requirements.txt"
-    uv("export", "--locked", "--no-dev", "--all-extras", "--no-emit-project", "--no-header",
+    extras = ["--all-extras"] if cad else ["--extra", "wave"]
+    uv("export", "--locked", "--no-dev", *extras, "--no-emit-project", "--no-header",
        "--quiet", "-o", requirements)
     # The extension is four levels below the private OpenMP runtime.
     settings = ["-Ccmake.define.CMAKE_INSTALL_RPATH=$ORIGIN/../../../../lib"] if sys.platform == "linux" else []
@@ -101,13 +104,7 @@ def runtime(stage: Path, prefix: Path) -> None:
     for metadata in ("direct_url.json", "uv_cache.json"):
         for path in site.glob(f"*.dist-info/{metadata}"):
             path.unlink()
-    if sys.platform == "linux":
-        lib = prefix / "lib"
-        lib.mkdir()
-        omp = subprocess.check_output(["gcc", "-print-file-name=libgomp.so.1"], text=True).strip()
-        shutil.copy2(omp, lib)
-        shutil.copy2("/usr/share/doc/libgomp1/copyright", prefix / "share/optomech/LICENSE.libgomp")
-    trim_runtime(home, site)
+    trim_runtime(home, site, cad=cad)
     python = home / ("python.exe" if os.name == "nt" else "bin/python3")
     # The launcher disables bytecode writes for read-only installations. Include
     # the standard library too, so every invocation can use the packaged cache.
@@ -121,21 +118,36 @@ def runtime(stage: Path, prefix: Path) -> None:
 
 
 def main():
+    parser = argparse.ArgumentParser(description=__doc__)
+    mode = parser.add_mutually_exclusive_group()
+    mode.add_argument("--without-cad", action="store_true",
+                      help="bundle optics, viewer, MCP and wave tools without STEP and solid collisions")
+    mode.add_argument("--native-only", action="store_true", help="package only the commands that run without Python")
+    args = parser.parse_args()
+    suffix = "-Native" if args.native_only else "-Optics" if args.without_cad else ""
+    destination = DIST.with_name(DIST.name + suffix.lower())
     WORK.mkdir(parents=True, exist_ok=True)
-    DIST.mkdir(parents=True, exist_ok=True)
+    destination.mkdir(parents=True, exist_ok=True)
     with tempfile.TemporaryDirectory(dir=WORK) as tmp:
         stage = Path(tmp)
         prefix = stage / "OptoMech"
-        build(WORK / "native", prefix, complete=True)
-        runtime(stage, prefix)
-        name = f"OptoMech-CLI-{platform.system()}-{platform.machine()}"
+        build(WORK / ("standalone" if args.native_only else "native"), prefix, complete=not args.native_only)
+        if sys.platform == "linux":
+            lib = prefix / "lib"
+            lib.mkdir()
+            omp = subprocess.check_output(["gcc", "-print-file-name=libgomp.so.1"], text=True).strip()
+            shutil.copy2(omp, lib)
+            shutil.copy2("/usr/share/doc/libgomp1/copyright", prefix / "share/optomech/LICENSE.libgomp")
+        if not args.native_only:
+            runtime(stage, prefix, cad=not args.without_cad)
+        name = f"OptoMech-CLI{suffix}-{platform.system()}-{platform.machine()}"
         if os.name == "nt":
             target = Path(shutil.make_archive(str(stage / name), "zip", root_dir=stage, base_dir=prefix.name))
         else:
             target = stage / f"{name}.tar.gz"
             with tarfile.open(target, "w:gz", compresslevel=6) as output:
                 output.add(prefix, arcname=prefix.name)
-        archive = DIST / target.name
+        archive = destination / target.name
         os.replace(target, archive)
         print(archive)
 

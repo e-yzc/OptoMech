@@ -9,7 +9,7 @@ sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 
 from optomech.geometric import _material, _part_json
 from optomech.parts import catalog, materials
-from optomech.parts.audit import listing_row
+from optomech.parts.audit import _dimensions, audit_catalog_dimensions, listing_row
 
 
 def emit(out, name, rows):
@@ -37,7 +37,6 @@ if __name__ == "__main__":
         emit(out, "parts", sorted((k, _part_json(v)) for k, v in parts.items()))
         emit(out, "materials", sorted((k, _material(v)) for k, v in materials._database()[1].items()))
         # Preserve catalog order for the public list, independently of the lookup tables.
-        print("#ifdef OPTOMECH_COMPLETE_CLI", file=out)
         print(f"constexpr auto listing_fingerprint = {listing_fingerprint(files)}ULL;", file=out)
         glass = Path(materials.__file__).with_name("materials.yaml").read_bytes()
         print(f"constexpr auto glass_fingerprint = {listing_fingerprint({'materials.yaml': glass})}ULL;", file=out)
@@ -45,4 +44,13 @@ if __name__ == "__main__":
         print(f"constexpr auto listing_vendors = {json.dumps(vendors)};", file=out)
         emit(out, "listing", ((p["vendor"].lower(), textwrap.indent(json.dumps(listing_row(p), indent=2), "    "))
                               for p in parts.values()))
-        print("#endif", file=out)
+        # Evaluate the production audit once per build, using exactly the same
+        # parsed records as the embedded listing. Other tolerances need the driver.
+        meta = audit_catalog_dimensions([])
+        del meta["parts"], meta["summary"]
+        rows = [_dimensions(p, meta["tolerance_mm"]) for p in parts.values()]
+        emit(out, "dimensions", ((r["part_number"].upper(), json.dumps(r, separators=(",", ":"), allow_nan=False))
+                                  for r in rows))
+        statuses = ",\n".join(json.dumps(r["status"]) for r in rows)
+        print(f"static constexpr const char* dimension_status[] = {{{statuses}}};", file=out)
+        print(f'constexpr auto dimension_meta = R"omdata({json.dumps(meta)})omdata";', file=out)

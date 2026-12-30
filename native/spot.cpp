@@ -50,8 +50,8 @@ Spot measure_spot(std::size_t n, const double* x, const double* y, const double*
                   const double* w, const double* opl) {
     Spot s=measure_position(n,x,y,w,true);
     if (s.power <= 1e-300) return s;
-    const auto [mean,sx,sy,forward,backward] = measure_direction(n,d,w,s.power,true);
-    const auto [mx,my,mz] = mean;
+    const auto direction = measure_direction(n,d,w,s.power,true);
+    const auto mx=direction.mean[0], my=direction.mean[1], mz=direction.mean[2];
     s.tilt_x=1000*mx/nz(mz); s.tilt_y=1000*my/nz(mz);
     s.mean_opl=sum(0,n,[&](auto i){return opl[i]*w[i];})/s.power;
     s.divergence=std::sqrt(sum(0,n,[&](auto i){
@@ -64,10 +64,10 @@ Spot measure_spot(std::size_t n, const double* x, const double* y, const double*
         return w[i]*sq(1000*angle);
     })/s.power);
     // The best-focus plane minimizes weighted transverse variance after a shift.
-    if (n<2 || (forward && backward)) return s;
+    if (n<2 || (direction.forward && direction.backward)) return s;
     s.collimated=true;
-    auto dx=[&](auto i){return d[3*i]/nz(d[3*i+2])-sx;};
-    auto dy=[&](auto i){return d[3*i+1]/nz(d[3*i+2])-sy;};
+    auto dx=[&](auto i){return d[3*i]/nz(d[3*i+2])-direction.sx;};
+    auto dy=[&](auto i){return d[3*i+1]/nz(d[3*i+2])-direction.sy;};
     double denom=sum(0,n,[&](auto i){return w[i]*(sq(dx(i))+sq(dy(i)));});
     constexpr double limit_mm=10000;
     if(denom>1e-18*s.power && (s.divergence/1000)*limit_mm>s.rms) {

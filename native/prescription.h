@@ -22,6 +22,10 @@ struct Prescription {
     std::string bench() const;
 };
 
+struct Image;
+struct Scene;
+void ordered_image(const Scene& scene, double pupil, const std::string& source, Image& image,
+                   std::size_t rays, std::size_t batch, std::size_t workers);
 Prescription prescription(const Value& root);
 std::string fixed_report(const Prescription& spec, Records& records, std::size_t rays,
                          std::size_t batch, std::size_t workers, bool export_only);

@@ -45,8 +45,8 @@ class PreparedDesign:
     """Reuse Nominal's validated geometry and packing cache, rebuilding on changes other than element poses."""
 
     def __init__(self, data: dict, *, history: bool = True, device: str = "auto",
-                 wave: bool | None = None, avoid_collisions: bool = False):
-        self._base = Nominal(data)
+                 wave: bool | None = None, avoid_collisions: bool = False, installed: bool = False):
+        self._base = Nominal(data, installed=installed)
         # Validate a supplied solve specification once. Trials can move outside its variable
         # ranges and should share the same pose-only fast path as scenes without a solver.
         self._base.data.pop("optimize", None)
@@ -59,6 +59,14 @@ class PreparedDesign:
         self._wave = wave
         self.avoid_collisions = avoid_collisions
         self.ray_cost = rays_traced(self._base.scene, wave, reserve_retrace=True)
+
+    @property
+    def adjustment_limits(self) -> dict[str, tuple[float, float]]:
+        """Absolute actuator limits in the same coordinates as evaluate()."""
+        from .scene.articulation import adjustment_limits
+
+        return {f"{el.name}.{key}": bounds for el in self._base.scene.elements
+                for key, bounds in adjustment_limits(el).items()}
 
     def _place(self, params: dict[str, float]) -> Scene:
         # Only copy the sections and entries being varied. In particular a large launch list is shared.
@@ -79,6 +87,8 @@ class PreparedDesign:
                 coords = list(spec[position])
                 coords["xyz".index(attr)] = float(value)
                 spec[position] = coords
+            elif self._base.installed and section == "elements" and attr in ADJUSTMENT_FIELDS:
+                spec[attr] = float(value)
             elif attr in ("yaw_deg", "pitch_deg", "wavelength_nm", *POLARIZATION_VARIES, *ADJUSTMENT_FIELDS) and attr in spec:
                 spec[attr] = float(value)
             else:
@@ -192,8 +202,12 @@ class PreparedDesignGroup:
 
 
 def prepare_scene(source: str | Path | dict, *, history: bool = True, device: str = "auto",
-                  wave: bool | None = None, avoid_collisions: bool = False) -> PreparedDesign:
-    """Prepare a scene mapping or YAML file. Set history=False for compact detector-only evaluations."""
+                  wave: bool | None = None, avoid_collisions: bool = False, installed: bool = False) -> PreparedDesign:
+    """Prepare a mapping or YAML file. Set history=False for compact detector-only evaluations.
+
+    With installed=True, pose errors move the optics relative to the nominal supports.
+    Use adjust_* controls to move hardware within the catalog travel limits.
+    """
     if isinstance(source, (str, Path)):
         try:
             data = load_yaml(Path(source).read_text(encoding="utf-8"))
@@ -201,4 +215,5 @@ def prepare_scene(source: str | Path | dict, *, history: bool = True, device: st
             raise SceneError(f"cannot load scene {source}: {exc}") from None
     else:
         data = source
-    return PreparedDesign(data, history=history, device=device, wave=wave, avoid_collisions=avoid_collisions)
+    return PreparedDesign(data, history=history, device=device, wave=wave, avoid_collisions=avoid_collisions,
+                          installed=installed)

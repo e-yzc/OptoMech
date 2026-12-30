@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import json
 import math
 import sys
 from dataclasses import replace
@@ -220,30 +221,15 @@ def _ray_report(hits: dict[str, np.ndarray], *, fit: bool) -> dict:
         hits = {key: hits[key][lit_rows] for key in ("x", "y", "dir", "power", "opl", "wavelength_nm")}
     from .._native import native
 
-    total, x, y, rms, radius, divergence, tilt_x, tilt_y, mean_opl, collimated, shift, rms_best = native.measure_spot(
-        hits["x"], hits["y"], hits["dir"], hits["power"], hits["opl"])
-    # The wavefront is judged against what the beam is closest to: a plane wave if it is collimated,
-    # otherwise a wave converging on this detector.
-    reference = wavefront = None
-    if fit and collimated is not None:
-        reference = "plane" if collimated else "focus"
-        wavefront = measure(hits, "wavefront_rms_waves", reference)[0]
-
-    return {
-        "rays": int(rays),
-        "power": _power(total),
-        "centroid_mm": [_r(x), _r(y)],
-        "rms_radius_mm": _r(rms),
-        "max_radius_mm": _r(radius),
-        "divergence_rms_mrad": _r(divergence),
-        "tilt_mrad": [_r(tilt_x), _r(tilt_y)],
-        "wavefront_rms_waves": _r(wavefront),
-        "wavefront_reference": reference,
-        "mean_opl_mm": _r(mean_opl),
-        "collimated": collimated,
-        "best_focus_shift_mm": _r(shift),
-        "rms_radius_at_best_focus_mm": _r(rms_best),
-    }
+    out = json.loads(native.ray_report(hits["x"], hits["y"], hits["dir"], hits["power"], hits["opl"],
+                                       hits["wavelength_nm"], rays, fit))
+    if fit and out.get("collimated") is not None and out["wavefront_reference"] is None:
+        # Multiple wavelengths need separate pistons. A nearly rank-deficient
+        # pupil requires the general SVD fit too.
+        reference = "plane" if out["collimated"] else "focus"
+        out["wavefront_reference"] = reference
+        out["wavefront_rms_waves"] = _r(measure(hits, "wavefront_rms_waves", reference)[0])
+    return out
 
 
 # Ghost paths a detector report lists (the brightest first), and the share of the signal's irradiance from which a
@@ -906,6 +892,8 @@ def summarize(scene: Scene, res: TraceResult, use_vendor: bool = False, collisio
     With reached, use those source arrivals for wavelength warnings without launching another trace.
     A viewer can supply diagnostic_targets to collect links by diagnostic index without parsing text.
     Fast reports defer beam fits. Progressive calls on_preview with that report before finishing the fits."""
+    from .._native import native
+
     quality = FieldReport(field_quality, on_preview)
     if defer_collisions and (not interactive or use_vendor or collisions != "cad"):
         raise ValueError("Only interactive model checks may be deferred")
@@ -975,19 +963,18 @@ def summarize(scene: Scene, res: TraceResult, use_vendor: bool = False, collisio
         if rays_hit == 0 and through == 0:
             if diagnostic_targets is not None:
                 diagnostic_targets[len(diagnostics)] = dict(element=el.name, summary="No rays reach this element")
-            msg = f"'{el.name}' is not hit by any ray."
+            dist = None
             if chief_a.shape[0]:
-                dist = _point_segment_distance(np.array(el.position, dtype=np.float64), chief_a, chief_b).min()
-                msg += f" The nearest chief ray passes {float(dist):.2f} mm from its centre."
-            diagnostics.append(msg)
+                dist = float(_point_segment_distance(np.array(el.position, dtype=np.float64), chief_a, chief_b).min())
+            diagnostics.append(native.missed_message(el.name, dist))
         if clipped:
             opening = el.aperture.describe()
             if el.aperture.shape == "rectangle" and el.type in ("detector", "beamsplitter"):
                 opening = opening.replace("rectangle", "sensor" if el.type == "detector" else "splitting plane")
             if el.type == "prism":
                 opening = "faces"
-            diagnostics.append(f"{clipped} rays ({share(max(res.clipped_power[i] for i in idx))}) pass outside the "
-                               f"{opening} of '{el.name}' and are not blocked.")
+            diagnostics.append(native.clipped_message(el.name, opening, int(clipped),
+                                                      max(res.clipped_power[i] for i in idx), total_power))
         if wrong:
             diagnostics.append(
                 f"{wrong} rays met a surface of '{el.name}' from the wrong medium, "
@@ -1038,8 +1025,6 @@ def summarize(scene: Scene, res: TraceResult, use_vendor: bool = False, collisio
             # Chief paths belong to one source. Fit each once for both the source and the combined report.
             if "chief_Q" in hits and lit(hits):
                 fiber_paths = wave.paraxial.path_couplings(hits)
-            from .._native import native
-
             starts = np.array([res.chief_ray_ids[src.name] for src in scene.sources], dtype=np.int64)
             groups = native.source_rows(hits["ray"], starts)
             for index, (src, m) in enumerate(zip(scene.sources, groups, strict=True)):

@@ -15,9 +15,11 @@ def test_tilted_mount_plates_are_cut_from_the_body():
 
     scene = mounted_scene([mirror(3.0)])
     plates = {b.piece: b.solid for b in build_bodies(scene, use_vendor=False) if b.role == "mount"}
-    # the model body is a 49.9 mm square with a 25.4 mm bore: each plate is that section times its thickness
-    section = 49.9 ** 2 - math.pi * 12.7 ** 2
-    assert plates["front"].volume == pytest.approx(8.4 * section, rel=1e-6)
+    # The +x end receives the 25.4 mm optic for 7 mm. The remaining
+    # 1.4 mm of the front plate and the back plate have a 24 mm opening.
+    section = 49.9 ** 2 - math.pi * 12 ** 2
+    seat = 49.9 ** 2 - math.pi * 12.7 ** 2
+    assert plates["front"].volume == pytest.approx(7 * seat + 1.4 * section, rel=1e-6)
     assert plates["back"].volume == pytest.approx(12.7 * section, rel=1e-6)
     # the back plate stays upright: the body's front face is 1 mm in front of the mirror (x = 99) and the back plate
     # starts 8.4 mm behind it, at x = 107.4; the front plate's box leans 3 deg over its 49.9 mm height
@@ -140,6 +142,14 @@ def test_a_part_that_needs_a_scene_setting_has_a_model():
 def test_new_part_models_have_the_recorded_sizes():
     from optomech.mechanics.cad import model_body
     from optomech.parts import catalog
+
+    # Nominal M6 sweep, open at one end on BA1S/M, plus the holder hole.
+    for pn, length, width, height, travel, caps in (("BA1S/M", 58.4, 25, 10, 27.9, .5),
+                                                   ("GB-60", 60, 24, 8, 24, 1)):
+        base = model_body(catalog.load_part(pn))
+        assert base.volume == pytest.approx(height * (length*width - 6*travel - (1+caps)*9*math.pi))
+    holder = model_body(catalog.load_part("PH30/M"))
+    assert holder.volume == pytest.approx(math.pi*(30*12.5**2 - 23.9*6.4**2))
 
     def extent(pn):
         box = model_body(catalog.load_part(pn)).bounding_box()

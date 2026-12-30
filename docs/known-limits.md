@@ -58,13 +58,15 @@ for specific defects and workarounds and [the report guide](../optomech/scene/gu
 
 - **Scalar physical optics** requires a surviving ray on each route from one monochromatic source.
   Angular spectrum propagation uses one grid and vertex phase screens on curved faces.
-  Large deflections can make those screens inaccurate. Scaled propagation changes the final
-  window using a paraxial Fresnel integral. Surface propagation follows the actual sag for
+  Large deflections can make those screens inaccurate. Scaled propagation changes intermediate
+  and detector windows using a paraxial Fresnel integral. Surface propagation follows the actual sag for
   a centred objective near focus or a two-lens fibre relay. It requires a single-valued
   pupil map and represents a coaxial mount bore as a circular stop at the optic.
   Mesh propagation handles tilted and displaced lenses and mirrors on one route.
   It traces optical paths within each group and diffracts between reference planes.
-  Internal caustics and multiple overlapping pupil sheets are outside the model.
+  A mesh group must end before a caustic. The Python pupil API can recover
+  folds in clear air from known ray directions, geometric paths and the
+  distance back to a regular pupil. Overlapping sheets need known relative phase.
   Check convergence at hard aperture edges and steep phase gradients.
   Check the [path and sampling limits](../optomech/scene/guide/diffraction.md) before
   using a spot size or coupling. The optimizer uses its own coupling objective.
@@ -128,6 +130,15 @@ for specific defects and workarounds and [the report guide](../optomech/scene/gu
   mount stops nothing outside its aperture.
 - **Mounts stand on a vertical post.** A tilt out of the table plane is checked against the mount's adjustment
   range.
+- **Kinematic mounts.** The CAD model uses the nominal optic diameter to
+  the catalog seat depth from the front, then carries the minimum clear
+  opening through the remaining thickness. Check actual bore clearances,
+  retaining rings, threads and adjuster protrusions against vendor hardware.
+- **Mounting base slots.** CAD models of BA1S/M and GB-60 use a nominal 6 mm
+  bolt shank for the holder hole and slot. BA1S/M has an open slot. The GB-60
+  model ends the slot at the specified bolt travel. Check head clearance,
+  threads and counterbores separately. Rays and primitive checks use the
+  outer envelope of the base.
 - **Parts no catalog mount holds** (some irises, Faraday rotators, square gratings) stand on a placeholder holder, a
   10 mm block that is not a part: a diagnostic names it and the parts list puts it under `not_in_catalog`, so a
   real holder must still be chosen.

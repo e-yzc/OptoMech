@@ -349,6 +349,8 @@ class Scene:
     extra_blockers: list[Shape] = field(default_factory=list, repr=False, compare=False)
     # An optional scalar propagation measurement for the noninteractive report.
     physical_field: dict | None = None
+    # Installed trials use the actuated nominal supports for blocking, collisions and export.
+    hardware_reference: Scene | None = field(default=None, repr=False, compare=False)
 
     def detector_direction(self, detector: str, direction: str) -> tuple[Element, str]:
         """Validate a measurement against the crossings this detector or monitor records."""

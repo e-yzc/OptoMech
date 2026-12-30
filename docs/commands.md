@@ -109,6 +109,7 @@ returns the full result.
 | `parts` | `list_parts` | List catalog parts |
 | `fetch` | `fetch_vendor_files` | Download vendor STEP files into the local cache |
 | `audit` | `audit_parts` | Compare records with their vendor STEP bodies |
+| `audit-dimensions` | `audit_dimensions` | Check dimensions against measurements already recorded in the catalog |
 | `lens-audit` | `audit_lens_file` | Compare a lens record with a Zemax or CODE V file |
 | `lens-import` | `import_lens_file` | Draft a lens record from a Zemax or CODE V file |
 | `stream` | none | Write geometric detector crossings in batches |
@@ -408,13 +409,19 @@ direction, rays, pixel_roi, blocking, png_path)`.
 ## optimize
 
 ```
-optomech optimize SCENE [-o SOLVED.yaml] [--png FILE] [--max-iterations N]
+optomech optimize SCENE [-o SOLVED.yaml] [--png FILE] [--max-iterations N] [--installed]
                           [--vendor-bodies | --no-cad | --no-collisions]
 ```
 
 Solves the scene's `optimize` block: moves and turns the elements it names, within their ranges, until the detector
 targets are met. Parts are never changed. The block's format is in
 [the optimize guide](../optomech/scene/guide/optimize.md).
+
+Use `--installed` to align mounted optics with the available adjusters.
+For example, vary the mount's pitch reading within its travel. A free rotation
+of the mounted optic would describe a different experiment. For assembly
+errors relative to a fixed support, use an
+[installed tolerance study](repeated-design.md#a-tolerance-study-on-an-installed-bench).
 
 - `-o SOLVED.yaml`: write the solved scene, which is the input text with only the varied numbers changed. Without
   `-o` the solved scene is not written or printed anywhere.
@@ -436,7 +443,7 @@ slope calculation makes this estimate unreliable and sets it to null.
 uv run optomech optimize examples/fiber_confocal_draft.yaml -o solved.yaml --png before_after.png
 ```
 
-MCP: `optimize_scene(scene_yaml | scene_path, output_path, max_iterations, vendor_bodies)`. It always returns the
+MCP: `optimize_scene(scene_yaml | scene_path, output_path, max_iterations, vendor_bodies, allow_large, installed)`. It always returns the
 solved scene as `scene_yaml`, and `saved` when it wrote `output_path`.
 
 The optimizer and MCP `save_scene` stage the scene beside its destination and replace the file
@@ -925,6 +932,22 @@ uv run optomech audit LA1509-A
 
 MCP: `audit_parts(part_numbers)`. It cannot `--record`.
 
+## audit-dimensions
+
+```sh
+uv run optomech audit-dimensions LA1509-A --tolerance-mm 0.05
+```
+
+This reads recorded STEP measurements offline. Omit the part numbers to
+check the entire catalog. Compare the values in `checks` and inspect
+`unchecked_fields` before choosing a part. A measurement that could fall
+on either side of the tolerance after rounding is `uncertain`. A changed
+record can make an earlier audit `stale`. Check critical dimensions against
+the current vendor drawing. Use `audit` to measure a cached STEP body again.
+
+MCP accepts `audit_dimensions(part_numbers, tolerance_mm)`. In Python use
+`optomech.parts.audit.audit_catalog_dimensions`.
+
 ## lens-audit
 
 ```
@@ -981,7 +1004,19 @@ plot both and `--defocus-mm -0.05 0 0.05` to compare image planes. Use new filen
 MCP accepts `optimize`, `imaging`, `samples`, `weights` and `defocus_mm` and returns
 the solved prescription in `prescription_yaml` when requested.
 
+Use `--field-deg 2 0` to image a field at 2° towards detector x. Compare
+`mtf` and `sagittal_mtf` and read each colour's `chief_image_mm` to check
+lateral colour. The geometric trace and optimization stay on axis.
+MCP accepts `field_deg=[2, 0]`.
+
 ## physical
+
+For a relay with a tight internal focus, set the computational width at
+each intermediate plane with repeated `--plane-width-mm` arguments, for
+example `--plane-width-mm mid=0.42 --plane-width-mm B=3.2 --output-width-mm 3.2`.
+The names must occur on the traced path. Python and MCP accept
+`plane_widths_mm={"mid": 0.42, "B": 3.2}`. See the
+[propagation guide](../optomech/scene/guide/diffraction.md) for sampling checks.
 
 ```bash
 uv run optomech physical examples/soft_aperture.yaml camera --source laser --width-mm 8 --samples 512 --png spot.png

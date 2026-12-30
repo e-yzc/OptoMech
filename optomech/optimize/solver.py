@@ -76,7 +76,7 @@ _STEP = 1e-5  # finite-difference step, mm or degrees
 class _Problem:
     """The scene as data, its variables, and how to turn a vector of shifts into a traced scene."""
 
-    def __init__(self, source: str | dict):
+    def __init__(self, source: str | dict, *, installed: bool = False):
         if isinstance(source, str):
             try:
                 self.data = load_yaml(source)
@@ -91,6 +91,18 @@ class _Problem:
             raise SceneError("the scene has no 'optimize' block. Add one with 'variables' (what may move) and "
                              "'targets' (what a detector should measure); the scene guide shows the form")
         self.variables: list[Variable] = self.scene.optimize.variables
+        if installed:
+            # Only write changes that reproduce the same installation on reload.
+            # The scene validator has already checked all adjuster travel bounds.
+            fixed = {el.name for el in self.scene.elements if el.mount}
+            fixed.update(name for members in self.scene.cages.values() for name in members)
+            fixed.update(src.name for src in self.scene.sources if src.body)
+            for v in self.variables:
+                if v.vary in (*_COORDS, "along_axis", "yaw_deg", "pitch_deg"):
+                    for name in v.of:
+                        if name in fixed:
+                            raise SceneError(f"Installed hardware fixes '{name}.{v.vary}'. "
+                                             "Use a supported adjust_* control or allow repositioning.")
         elements = {e.name for e in self.scene.elements}
         self._pose_trials = not self.scene.cages and all(
             v.vary in (*_COORDS, "along_axis", "yaw_deg", "pitch_deg") and elements.issuperset(v.of)
@@ -418,6 +430,8 @@ def _solve(problem: _Problem, max_iterations: int, x0: np.ndarray | None = None,
     """The damped least-squares search. slopes_at_end: trace the Jacobian at the result where the search did not
     stop on one (for the sensitivity, the undetermined combinations and the blind check); without it J is None
     then. gain_stop: the relative-gain stop (GAIN_STOP, below) or None for its default."""
+    from .._native import native
+
     gain_stop = GAIN_STOP if gain_stop is None else float(gain_stop)
     variables = problem.variables
     # the search works in units of each variable's range, within its limits narrowed by the detectors (_Problem)
@@ -489,28 +503,24 @@ def _solve(problem: _Problem, max_iterations: int, x0: np.ndarray | None = None,
             # that matters. Where the residuals do not vanish there, Gauss-Newton only creeps on (linearly).
             status = "converged"
             break
-        accepted, trials, finite_trials = False, 0, 0
         rejected_before = problem.rejected
-        while damping < 1e12 and bool(free.any()):
-            if not problem.affords(1, owed):  # a trial, and should it be taken, the slopes there and the end trace
-                status = "ray_limit"
-                break
-            step = np.zeros_like(x)
-            step[free] = _damped_step(hessian[free][:, free], gradient[free], damping)
-            trial = np.minimum(np.maximum(x + step * scale, lo), hi)
-            # Damped below what a step that is taken must move (1e-9 of a range, below): no trial is left to trace.
-            # (At a floor of the residuals' rounding, a dark port's or a whole visibility's, every trial fails.)
-            if float(np.abs((trial - x) / scale).max()) < 1e-9:
-                break
-            trials += 1
-            trial_run = problem.trial(trial.tolist())
+        trial = x
+        trial_run, trial_blocks = run, blocks
+
+        def evaluate(candidate):
+            nonlocal trial, trial_run, trial_blocks
+            trial = candidate
+            trial_run = problem.trial(candidate.tolist())
             trial_blocks = _residuals(problem, trial_run)
-            trial_merit = _merit(trial_blocks)
-            finite_trials += trial_merit < math.inf
-            if trial_merit < history[-1]:
-                accepted = True
-                break
-            damping *= 5
+            return _merit(trial_blocks)
+
+        # Reserve a slope evaluation and end trace even for rejected trials.
+        h, g = hessian[free][:, free], gradient[free]
+        accepted, limited, trials, finite_trials, damping, trial_merit = native.damped_search(
+            x, lo, hi, scale, free, damping, history[-1], False, lambda d: _damped_step(h, g, d),
+            evaluate, lambda: bool(problem.affords(1, owed)))
+        if limited:
+            status = "ray_limit"
         if not accepted:
             # No step lowers the merit: a minimum, as far as the trace can tell. Unless no trial gave a finite
             # merit at all: then the search cannot tell, and says so rather than claim a minimum.
@@ -520,12 +530,11 @@ def _solve(problem: _Problem, max_iterations: int, x0: np.ndarray | None = None,
                 else:
                     status = "numerical_error" if trials and not finite_trials else "converged"
             break
-        moved = float(np.abs((trial - x) / scale).max())
         gain = history[-1] - trial_merit
-        x, run, blocks, damping = trial, trial_run, trial_blocks, max(damping / 5, 1e-9)
+        x, run, blocks = trial, trial_run, trial_blocks
         J = None
         history.append(trial_merit)
-        if moved < 1e-9 or gain < 1e-9 * max(history[-1], 1e-9):
+        if gain < 1e-9 * max(history[-1], 1e-9):
             status = "converged"
             break
     if J is None and slopes_at_end:
@@ -718,14 +727,17 @@ def _result(problem: _Problem, solution, values: dict, end, max_iterations: int,
 
 def optimize(text: str, max_iterations: int = 40, use_vendor: bool = False, png: str | None = None,
              gain_stop: float | None = None, allow_large: bool = False, *, settings: dict | None = None,
-             collision_mode: str = "cad", rays: int | None = None, finalize: Callable[[str, set[str]], str] | None = None) -> tuple[dict, str]:
+             collision_mode: str = "cad", rays: int | None = None, finalize: Callable[[str, set[str]], str] | None = None,
+             installed: bool = False) -> tuple[dict, str]:
     """Solve the `optimize` block of a scene given as YAML text. Returns the result and the solved scene text,
     which is the input with only the varied numbers changed. gain_stop: the relative-gain stop, GAIN_STOP if None.
     A scene whose rays would take too much memory to trace is refused before anything is traced unless allow_large
     (check_rays). Editor settings and ray overrides apply only to this run. The optional finalizer resolves
     automatic hardware on the rounded placement before its verification trace. collision_mode only controls
     the final report. The solver always honors avoid_collisions."""
-    problem = _Problem(text if settings is None else {**load_yaml(text), "optimize": settings})
+    if installed and finalize is not None:
+        raise SceneError("An installed solve cannot reselect mounting hardware in a finalizer")
+    problem = _Problem(text if settings is None else {**load_yaml(text), "optimize": settings}, installed=installed)
     if rays is not None:
         set_rays(problem.scene, rays)
         # Collision checks may have prepared the original ray counts already.
@@ -777,7 +789,7 @@ def optimize(text: str, max_iterations: int = 40, use_vendor: bool = False, png:
 
 def optimize_dict(data: dict, max_iterations: int = 40, prealign: bool = False,
                   collision_mode: str = "primitives", max_rays: int | None = None, summarize: bool = True,
-                  sensitivity: bool = True, gain_stop: float | None = None) -> tuple[dict, dict]:
+                  sensitivity: bool = True, gain_stop: float | None = None, *, installed: bool = False) -> tuple[dict, dict]:
     """optimize() on a scene given as data, in memory: no YAML text in or out, no ray segments kept and, with
     collision_mode "primitives", no CAD kernel loaded. Returns the result and the solved scene data (a new dict:
     `data` is not changed), with only the varied numbers changed, rounded as optimize() writes them.
@@ -804,7 +816,7 @@ def optimize_dict(data: dict, max_iterations: int = 40, prealign: bool = False,
     by the Jacobian not traced. gain_stop: as GAIN_STOP, for this call."""
     if collision_mode not in ("primitives", "cad"):
         raise SceneError(f"collision_mode must be 'primitives' or 'cad', not {collision_mode!r}")
-    problem = _Problem(data)
+    problem = _Problem(data, installed=installed)
     problem.max_rays = max_rays
     if problem.objective is not None:
         from .placement import solve_placement

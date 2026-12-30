@@ -505,16 +505,27 @@ def compare(record: dict, tolerance: float = 0.05) -> list[dict]:
     field compared, None for one that could not be read off the body (an aspheric face no point of which could be
     sampled); an aspheric face's row also gives the number of points compared (`samples`). An empty list: nothing
     of this record could be measured."""
+    return compare_dimensions(record, measure(record), tolerance)
+
+
+def compare_dimensions(record: dict, measured: dict[str, Any], tolerance: float,
+                       *, recorded: bool = False) -> list[dict]:
+    """Compare STEP measurements. Saved dimensions and profile errors have finite precision."""
     values = {**record.get("optical", {}), **record["mechanical"]}
     rows = []
-    measured: dict[str, Any] = measure(record)  # a float, or a list where the record's field is one
+
+    def agrees(delta, limit, rounding):
+        if recorded and delta - rounding <= limit < delta + rounding:
+            return None
+        return delta <= limit
+
     for field, got in measured.items():
         if field.startswith("profile"):  # aspheric face against the record's sag; the record's value is the sag itself
             error, samples = got
             rows.append({"field": f"asphere{field[-1]} sag", "record": "profile",
                          "vendor_body": None if error is None else round(error, 4),
                          "difference": None if error is None else round(error, 4),
-                         "agrees": None if error is None else error <= PROFILE_TOLERANCE_MM, "samples": samples})
+                         "agrees": None if error is None else agrees(error, PROFILE_TOLERANCE_MM, .00005), "samples": samples})
             continue
         if field not in values:
             continue
@@ -522,9 +533,10 @@ def compare(record: dict, tolerance: float = 0.05) -> list[dict]:
         if field == "edge_thickness" and "edge_with_bevels" in measured:  # a vendor states either: the nearer one counts
             got = min(got, measured["edge_with_bevels"], key=lambda g: abs(float(want) - g))
         pairs = list(zip(want, got)) if isinstance(want, list) else [(want, got)]
-        delta = max((0.0 if w == g else abs(float(w) - g)) for w, g in pairs)
+        delta = max((0.0 if w == g else abs(float(w) - g) for w, g in pairs), default=math.inf)
         if isinstance(want, list) and len(want) != len(got):  # a face more or fewer than the record has
             delta = math.inf
         rows.append({"field": field, "record": want, "vendor_body": [round(g, 3) for g in got] if isinstance(got, list) else (got if math.isinf(got) else round(got, 3)),
-                     "difference": None if math.isinf(delta) else round(delta, 3), "agrees": delta <= tolerance})
+                     "difference": None if math.isinf(delta) else round(delta, 3),
+                     "agrees": agrees(delta, tolerance, .0005)})
     return rows

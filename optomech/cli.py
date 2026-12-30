@@ -53,7 +53,7 @@ def _cmd_sequential(args) -> dict:
     spec, report = run_design(load_prescription(args.scene), optimize=args.optimize is not None,
                               imaging=args.imaging or args.png is not None, export_only=args.export_only,
                               rays=args.rays, batch_size=args.batch_size, samples=args.samples,
-                              defocus_mm=args.defocus_mm, weights=args.weights)
+                              defocus_mm=args.defocus_mm, weights=args.weights, field_deg=args.field_deg)
     outputs = {}
     if args.optimize:
         outputs["optimize"] = yaml.safe_dump(prescription_data(spec), sort_keys=False).encode()
@@ -166,9 +166,18 @@ def _cmd_fiber_scan(args) -> dict:
 def _cmd_physical(args) -> dict:
     from .view.irradiance import physical_image
 
+    widths = {}
+    for entry in args.plane_width_mm:
+        name, _, width = entry.rpartition("=")
+        if not name or name in widths:
+            raise SceneError("--plane-width-mm needs a unique ELEMENT=WIDTH for each plane")
+        try:
+            widths[name] = float(width)
+        except ValueError:
+            raise SceneError(f"Invalid plane width for '{name}'") from None
     return physical_image(_load_scene(args.scene, None, args.allow_large), args.detector, source=args.source,
                           width_mm=args.width_mm, samples=args.samples, padding=args.padding, png_path=args.png,
-                          solver=args.solver, output_width_mm=args.output_width_mm)
+                          solver=args.solver, output_width_mm=args.output_width_mm, plane_widths_mm=widths or None)
 
 
 def _cmd_diffraction(args) -> dict:
@@ -225,7 +234,7 @@ def _cmd_optimize(args) -> dict:
     png = png_target(args.png, args.scene, args.output) if args.png else None
     output = Path(args.output) if args.output is not None else None
     with scene_output(output, kind="solved scene", png=png) as (staged, image):
-        result, solved = optimize(text, max_iterations=args.max_iterations, png=str(image) if image else None,
+        result, solved = optimize(text, installed=args.installed, max_iterations=args.max_iterations, png=str(image) if image else None,
                                   use_vendor=args.vendor_bodies, allow_large=args.allow_large,
                                   collision_mode=args.collision_mode)
         if args.collision_mode != "cad":
@@ -404,6 +413,12 @@ def _cmd_generic(args) -> dict:
     return {"directory": str(generic.DIRECTORY), "seed": generic.SEED, "parts": len(generic.records()), "stale": []}
 
 
+def _cmd_dimensions(args) -> dict:
+    from .parts.audit import audit_catalog_dimensions
+
+    return audit_catalog_dimensions(args.parts or None, tolerance_mm=args.tolerance_mm)
+
+
 def _cmd_parts(args) -> dict:
     from .parts.audit import listing_row
 
@@ -437,6 +452,8 @@ def main(argv: list[str] | None = None) -> int:
     seq.add_argument("--optimize", metavar="OUTPUT.yaml", help="optimize and write a new prescription")
     seq.add_argument("--imaging", action="store_true", help="compute the diffraction PSF and MTF")
     seq.add_argument("--samples", type=int, default=128, help="pupil samples per side for imaging")
+    seq.add_argument("--field-deg", type=float, nargs=2, metavar=("X", "Y"),
+                     help="image a field tilted toward local x and y in degrees (geometric report stays axial)")
     seq.add_argument("--defocus-mm", type=float, nargs="+", help="image plane offsets in mm")
     seq.add_argument("--weights", type=float, nargs="+", help="relative incident powers in wavelength order")
     seq.add_argument("--png", help="write the PSF image to a new PNG")
@@ -501,6 +518,8 @@ def main(argv: list[str] | None = None) -> int:
     physical.add_argument("--source", required=True, help="name of the Gaussian or collimated source")
     physical.add_argument("--solver", choices=["auto", "angular_spectrum", "scaled", "surface", "mesh"], default="auto")
     physical.add_argument("--width-mm", type=float, help="side of the input or pupil window in mm")
+    physical.add_argument("--plane-width-mm", action="append", default=[], metavar="ELEMENT=WIDTH",
+                          help="set the scaled field window at an intermediate element, repeat for other planes")
     physical.add_argument("--output-width-mm", type=float, help="independent detector window for scaled, surface or mesh")
     physical.add_argument("--samples", type=int, default=512, help="samples per side before padding (512)")
     physical.add_argument("--padding", type=int, default=2, help="FFT grid side as a multiple of samples (2)")
@@ -560,6 +579,7 @@ def main(argv: list[str] | None = None) -> int:
 
     o = command("optimize", _cmd_optimize, help="solve the scene's optimize block: move what it allows until its targets are met")
     o.add_argument("scene")
+    o.add_argument("--installed", action="store_true", help="keep mounted hardware on its installed supports")
     o.add_argument("-o", "--output", default=None, help="write the solved scene here (the input with only the varied numbers changed)")
     o.add_argument("--png", default=None, help="also write a before/after image of the target detectors to this path")
     o.add_argument("--max-iterations", type=int, default=40)
@@ -627,6 +647,10 @@ def main(argv: list[str] | None = None) -> int:
     c.add_argument("--port", type=int, default=8766)
 
     command("mcp", _cmd_mcp, help="serve the engine to an agent as an MCP server, over stdin and stdout")
+
+    audit = command("audit-dimensions", _cmd_dimensions, help="compare catalog dimensions with recorded STEP measurements")
+    audit.add_argument("parts", nargs="*", metavar="PART")
+    audit.add_argument("--tolerance-mm", type=float, default=0.05)
 
     p = command("parts", _cmd_parts, help="list catalog parts")
     p.add_argument("--vendor", default=None, help="only this vendor's parts: Thorlabs (real), Generic (generated, not sold)")

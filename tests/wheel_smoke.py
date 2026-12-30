@@ -13,6 +13,7 @@ from pathlib import Path
 from tempfile import TemporaryDirectory
 
 import _optomech_native
+import numpy as np
 import yaml
 from mcp import Client, StdioServerParameters
 
@@ -20,6 +21,23 @@ import optomech
 from optomech import scene_from_dict, trace_report
 from optomech.parts import catalog
 
+
+def check_ordered_image():
+    # Exercise each platform's scheduler. The small batches cross strip boundaries.
+    faces = np.array([[0., .01, 4., 1., 1.5], [4., -.01, 5., 1.5, 1.], [50., 0., 5., 1., 1.]])
+    edges = np.linspace(-1., 1., 9)
+
+    def render(batch, workers):
+        pixels = np.zeros((8, 8))
+        image = (2, 73, 4077, 589., 1, edges, edges, True, True, pixels)
+        result = _optomech_native.ordered_trace(faces, -10., 10., 1., 589., 4099, batch, workers, 61, False, image)
+        assert result[1] > 0 and result[-2] > 0 and pixels.sum() > 0
+        return result[:4], np.asarray(result[4:-1]).tobytes(), pixels.tobytes()
+
+    assert render(31, 1) == render(1024, 4) == render(4099, 2)
+
+
+check_ordered_image()
 root = files("optomech")
 assert "site-packages" in str(root), f"not an installed package: {root}"
 assert Path(_optomech_native.__file__).parent == Path(str(root)).parent

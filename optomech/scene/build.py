@@ -497,7 +497,7 @@ def _physical_field(scene: Scene, spec: dict) -> dict:
     if not isinstance(spec, dict) or spec.get("model") != "physical":
         raise SceneError("field needs model: physical, source and detector")
     required = {"model", "source", "detector"}
-    options = {"solver", "propagation", "samples", "padding", "width_mm", "output_width_mm"}
+    options = {"solver", "propagation", "samples", "padding", "width_mm", "output_width_mm", "plane_widths_mm"}
     _check_keys(spec, required | options, required, "field")
     if "propagation" in spec and "solver" in spec:
         raise SceneError("Choose either solver or propagation in field")
@@ -513,12 +513,19 @@ def _physical_field(scene: Scene, spec: dict) -> dict:
     grid = AngularGrid(spec.get("width_mm", 1.), spec.get("samples", 512), src.wavelength_nm, spec.get("padding", 2))
     if "output_width_mm" in spec:
         AngularGrid(spec["output_width_mm"], grid.samples, src.wavelength_nm, grid.padding)
+    extra = {}
+    if "plane_widths_mm" in spec:
+        from ..wave.scaled import check_planes
+
+        check_planes(spec["plane_widths_mm"], solver, spec.get("output_width_mm"), grid.samples,
+                     src.wavelength_nm, grid.padding)
+        extra["plane_widths_mm"] = dict(spec["plane_widths_mm"])
     return dict(source=src.name, detector=spec["detector"], width_mm=spec.get("width_mm"),
                 solver=solver, output_width_mm=spec.get("output_width_mm"),
-                samples=grid.samples, padding=grid.padding)
+                samples=grid.samples, padding=grid.padding, **extra)
 
 
-def scene_from_dict(data: dict) -> Scene:
+def scene_from_dict(data: dict, *, _installation: Scene | None = None) -> Scene:
     from ..mechanics.stacks import MOUNT_KEYS
 
     if not isinstance(data, dict):
@@ -604,7 +611,8 @@ def scene_from_dict(data: dict) -> Scene:
     z0 = 0.0  # scene coordinates put the breadboard top at z = 0
     for i, spec in enumerate(data["elements"] or []):
         if not ADJUSTMENT_FIELDS.isdisjoint(spec):
-            elements[i] = articulated(elements[i], spec, z0)
+            seat = _installation.elements[i] if _installation and i < len(_installation.elements) else None
+            elements[i] = articulated(elements[i], spec, z0, seat=seat)
     if "field" in data:
         scene.physical_field = _physical_field(scene, data["field"])
     for source in sources:

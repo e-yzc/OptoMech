@@ -5,7 +5,7 @@ import json
 import numpy as np
 import pytest
 
-from optomech import RayBundle, optimize_design, prepare_scene, score_design
+from optomech import RayBundle, SceneError, optimize_design, prepare_scene, score_design
 
 
 def _design(*, weights=1.0, diameter=20.0):
@@ -20,6 +20,12 @@ def _design(*, weights=1.0, diameter=20.0):
 
 
 WORST = {"at": "camera", "measure": "rms_radius_mm", "aggregation": "max", "weighting": "uniform"}
+
+
+def test_native_poll_iteration_limit_checked_before_scoring():
+    with pytest.raises(SceneError, match="max_iterations"):
+        optimize_design(_design(), {"camera.z": (5., 9.)}, lambda _: pytest.fail("unexpected trace"),
+                        max_iterations=int(np.iinfo(np.intc).max) + 1)
 
 
 def test_worst_field_and_pooled_spot_choose_different_foci():

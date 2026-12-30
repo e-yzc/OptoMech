@@ -28,6 +28,10 @@ from .matrices import _C, _F, _inverse_each
 from .phases import _branch_signs, _focus_signs, _reflection_phase
 from .power import kept_shares, launch_shares
 
+# Reuse small residual tensors across width trials. Larger replay pupils
+# regenerate tiles so retained scratch stays within the per-hit allowance.
+_REPLAY_RESIDUAL_BYTES = 8 * 2**20
+
 
 def _other_path(ray: np.ndarray, path: np.ndarray, want: np.ndarray, own: np.ndarray, of_ray: np.ndarray,
                 of_path: np.ndarray) -> np.ndarray:
@@ -84,7 +88,7 @@ def _kinked(L: Launch, local: np.ndarray, J: np.ndarray, found: np.ndarray) -> n
     beamlet, as one at a caustic does, and its power counts as having none."""
     if L.neighbours.shape[1] == 0:
         return np.zeros(local.shape[0], dtype=np.bool_)
-    launch = np.concatenate([L.pos[:, :2], L.dir[:, :2]], 1).astype(_F)
+    launch = np.concatenate([L.pos[:, :2], L.dir[:, :2]], 1, dtype=_F)
     result = np.empty(len(local), dtype=np.bool_)
     with np.errstate(invalid="ignore", over="ignore"):
         for a in range(0, len(local), 4096):
@@ -122,7 +126,7 @@ def _arrivals(L: Launch, local: np.ndarray, keys: np.ndarray, first: int, state:
         return found, j, seam
     ray = local + first
     path = keys - ray * RAY_STRIDE
-    nb = L.neighbours[local][mi, mk]
+    nb = L.neighbours[local[mi], mk]
     if copy is None:
         c = _other_path(ray, path, nb + first, mi, ray, path)
     else:  # each copy apart: ids 2 ray + copy
@@ -131,7 +135,7 @@ def _arrivals(L: Launch, local: np.ndarray, keys: np.ndarray, first: int, state:
     go = c >= 0
     if go.any():
         mi, mk, nb, c = mi[go], mk[go], nb[go], c[go]
-        launch = np.concatenate([L.pos[:, :2], L.dir[:, :2]], 1).astype(_F)
+        launch = np.concatenate([L.pos[:, :2], L.dir[:, :2]], 1, dtype=_F)
         ds = launch[nb] - launch[local[mi]]
         r = state[c] - state[mi] - np.einsum("mij,mj->mi", J[mi], ds)
         inv, invertible = _inverse_each(J[mi])
@@ -145,7 +149,7 @@ def _arrivals(L: Launch, local: np.ndarray, keys: np.ndarray, first: int, state:
             dx, v = x[:, :2], x[:, 2:] - np.einsum("mij,mj->mi", R, x[:, :2])
             return np.sqrt(2 * k * (np.einsum("mi,mij,mj->m", dx, I, dx) + np.einsum("mi,mij,mj->m", v, Iinv, v)))
 
-        q0, p0 = L.pos[:, :2].astype(_F), L.dir[:, :2].astype(_F)
+        q0, p0 = launch[:, :2], launch[:, 2:]
         here, there = local[mi], nb
         dW = 0.5 * ((state[mi, 2:] + state[c, 2:]) * (state[c, :2] - state[mi, :2])).sum(-1) \
             - 0.5 * ((p0[here] + p0[there]) * (q0[there] - q0[here])).sum(-1)
@@ -161,9 +165,8 @@ def _arrivals(L: Launch, local: np.ndarray, keys: np.ndarray, first: int, state:
     return found | seam, j, seam
 
 
-@np.errstate(divide="ignore", invalid="ignore", over="ignore")
 def _expansion_residuals(L: Launch, local: np.ndarray, keys: np.ndarray, state: np.ndarray, J: np.ndarray,
-                         first: int, arrived: tuple[np.ndarray, np.ndarray] | None = None) -> np.ndarray:
+                         first: int, arrived: tuple[np.ndarray, np.ndarray] | None = None, *, tiled=False):
     """How far each beamlet's ray map departs from its first order: for each of the ray's NEIGHBOURS launch
     neighbours that reaches the detector by the same path, where the neighbour arrives (position and direction
     cosines in the detector plane) less where the ray's transfer matrix J puts it, carried back to the launch plane
@@ -174,11 +177,11 @@ def _expansion_residuals(L: Launch, local: np.ndarray, keys: np.ndarray, state: 
     found, j = _found(L, local, keys, first) if arrived is None else arrived
     launch = np.concatenate([L.pos[:, :2], L.dir[:, :2]], 1)
     sample = np.asarray(L.sample, dtype=_F)
-    result = np.empty((*found.shape, 4), dtype=_F)
-    # Each row reads the global arrival index, including neighbours outside
-    # its tile. Only the residual tensor survives the pass.
-    for a in range(0, len(local), 4096):
-        sl = slice(a, a + 4096)
+    # Tile rows only, keeping the global neighbour index. The native width
+    # search may replay a tile when a trial fails the tilt threshold.
+    @np.errstate(divide="ignore", invalid="ignore", over="ignore")
+    def tile(a, stop):
+        sl = slice(a, stop)
         ids = local[sl]
         nb = L.neighbours[ids]
         ds = launch[nb] - launch[ids][:, None]
@@ -188,7 +191,15 @@ def _expansion_residuals(L: Launch, local: np.ndarray, keys: np.ndarray, state: 
         e = np.einsum("mij,mkj->mki", inv, r)
         d2 = ((sample[nb] - sample[ids][:, None]) ** 2).sum(-1)
         good = found[sl] & invertible[:, None] & (d2 > 0) & np.isfinite(e).all(-1)
-        result[sl] = np.where(good[..., None], e / np.maximum(d2, 1e-300)[..., None], 0.0)
+        return np.where(good[..., None], e / np.maximum(d2, 1e-300)[..., None], 0.0)
+
+    if tiled:
+        return tile
+    if len(local) <= 4096:
+        return tile(0, len(local))
+    result = np.empty((*found.shape, 4), dtype=_F)
+    for a in range(0, len(local), 4096):
+        result[a:a+4096] = tile(a, a+4096)
     return result
 
 
@@ -290,7 +301,8 @@ def attach(hits: dict, launches: dict, sources: list, firsts: dict, launch_power
     key = field_keys(hits, hits["ray"])
     branch = hits.get("optical_path", hits["path"])
     state = np.stack([hits["x"], hits["y"], hits["dir"][:, 0], hits["dir"][:, 1]], -1)
-    if "_maps" in hits:
+    replay = "_maps" in hits
+    if replay:
         J, ok, across = hits.pop("_maps"), hits.pop("_valid"), hits.pop("_across")
     else:
         J, ok, across = differential_maps(hits, neighbours, eps, key, branch, state)
@@ -298,7 +310,7 @@ def attach(hits: dict, launches: dict, sources: list, firsts: dict, launch_power
     if "jones" in hits:
         jones = np.asarray(hits["jones"], dtype=_C)
         norm = np.sqrt((np.abs(jones) ** 2).sum(-1))
-        hits["beam_pol"] = np.where(norm[:, None] > 0, jones / np.where(norm > 0, norm, 1.0)[:, None], 0)
+        hits["beam_pol"] = np.divide(jones, norm[:, None], where=norm[:, None] > 0, out=np.zeros_like(jones))
     piece = branch.astype(np.int64)
     hits["beam_piece"] = piece
     cuts: list[tuple] = []  # the sources whose beam was cut on its way here: (L, width, rows, launch index, passed)
@@ -327,17 +339,18 @@ def attach(hits: dict, launches: dict, sources: list, firsts: dict, launch_power
         rows = ok & mine
         if not rows.any():
             continue
-        ids = hits["ray"][rows]
-        w = hits["power"][rows]
+        selection = slice(None) if rows.all() else rows
+        ids = hits["ray"][selection]
+        w = hits["power"][selection]
         weights = w if float(w.sum()) > 0 else np.ones_like(w)
-        path = float((weights * (hits["opl"][rows] - launch_opl[ids])).sum() / weights.sum())
+        path = float((weights * (hits["opl"][selection] - launch_opl[ids])).sum() / weights.sum())
         local = ids - first
-        maps = J if rows.all() else J[rows]
-        p = hits["dir"][rows][:, :2]
+        maps = J[selection]
+        p = hits["dir"][selection][:, :2]
         weights = weights / weights.sum()
         _, widths = beamlet_widths(L, max(path, 0.0))
-        found, j, seam = _arrivals(L, local, key[rows], first, state[rows], maps,
-                                   min(widths, key=lambda x: footprint(L, x)), hits["opl"][rows] - launch_opl[ids],
+        found, j, seam = _arrivals(L, local, key[selection], first, state[selection], maps,
+                                   min(widths, key=lambda x: footprint(L, x)), hits["opl"][selection] - launch_opl[ids],
                                    None if turns is None else np.stack([turns["reflections"][rows],
                                                                         turns["splitter_reflections"][rows]], -1),
                                    hits["pol_copy"][rows].astype(np.int64) if polar else None, w / launch_power[ids])
@@ -354,7 +367,9 @@ def attach(hits: dict, launches: dict, sources: list, firsts: dict, launch_power
                 pair = np.minimum(a, b) * PATH_MODULUS + np.maximum(a, b)
                 cut = np.isin(pair, pair[changed])
                 found[left[cut], slot[cut]] = seam[left[cut], slot[cut]] = False
-        unit = _expansion_residuals(L, local, key[rows], state[rows], maps, first, (found, j))
+        residual_bytes = found.size * 4 * np.dtype(_F).itemsize
+        unit = _expansion_residuals(L, local, key[selection], state[selection], maps, first,
+                                    (found, j), tiled=replay and residual_bytes > _REPLAY_RESIDUAL_BYTES)
         # From the narrowest footprint up: the first whose tilt error is within TILT_TARGET, else the one whose larger
         # error is the smallest. A narrower beamlet resolves the optics better (aberrations, and the edge of an
         # aperture that cuts the beam), so it is taken whenever the plane it is summed in allows.
@@ -365,17 +380,26 @@ def attach(hits: dict, launches: dict, sources: list, firsts: dict, launch_power
         del unit
         Q = Q.reshape(-1, 2, 2)
         Q0 = Q0.reshape(-1, 2, 2)
-        beam_Q[rows] = Q
+        # A complete single-source pupil can own the native curvature
+        # output directly. Partial pupils still need the zero-filled rows.
+        if isinstance(selection, slice):
+            hits["beam_Q"] = beam_Q = Q
+        else:
+            beam_Q[rows] = Q
         c = amp * factor * np.sqrt(w / launch_power[ids])
         del amp, factor, Q
         if turns is not None:
-            M = maps[:, :2, :2] + maps[:, :2, 2:] @ Q0
-            c = _reflection_phase(c, M, regular, turns["reflections"][rows],
-                                  turns["splitter_reflections"][rows], turns["frame"][rows], fixed=not polar,
-                                  extra=turns["splitter_phase"][rows] if "splitter_phase" in turns else None)
+            # Reuse the launch curvature allocation for the turn matrix.
+            M = Q0
+            for a in range(0, len(Q0), 4096):
+                sl = slice(a, a+4096)
+                M[sl] = maps[sl, :2, :2] + maps[sl, :2, 2:] @ Q0[sl]
+            c = _reflection_phase(c, M, regular, turns["reflections"][selection],
+                                  turns["splitter_reflections"][selection], turns["frame"][selection], fixed=not polar,
+                                  extra=turns["splitter_phase"][selection] if "splitter_phase" in turns else None)
             if "foci" in turns:
-                c = c * _focus_signs(L, width, M, regular, turns["reflections"][rows],
-                                     turns["frame"][rows], turns["foci"][rows])
+                c = c * _focus_signs(L, width, M, regular, turns["reflections"][selection],
+                                     turns["frame"][selection], turns["foci"][selection])
             del M
         del Q0, maps
         beam_c[rows] = c * _branch_signs(L, local, key[rows], first, c, (found, j))

@@ -1,4 +1,5 @@
 #include "image_cli.h"
+#include "launch_batches.h"
 #include "irradiance.h"
 #include <charconv>
 #include <cmath>
@@ -63,41 +64,27 @@ struct Request {
 };
 
 void accumulate(Scene& scene, const Request& req, Image& image, std::size_t workers) {
-    std::size_t launches = 0;
-    bool matched = false;
-    for (auto& src : scene.sources) {
-        if (req.rays) src.count = req.rays;
-        check(src.count<=5000000-launches);
-        launches += src.count;
-        matched |= (req.source.empty() || req.source==src.name) &&
-                   (!req.wavelength || req.wavelength==src.wavelength_nm);
-    }
-    check(matched && (req.large || launches<=200000));
-    if (!req.blocking) scene.packed.bf.clear();
-    om::transport::BatchBudget budget;
-    om::transport::Params params;
-    params.workers = workers;
-    params.min_child_power = scene.min_child_power;
-    params.sink = &image;
-    params.budget = &budget;
-    std::vector<om::transport::Ray> rays;
-    rays.reserve(std::min({launches,req.batch,std::size_t(65536)}));
-    for (const auto& src : scene.sources) {
-        // All sources count towards the shared splitting limit. IDs are
-        // local to this span, while pupil sampling uses absolute offsets.
-        om::transport::for_launch_batches(src.count, req.batch, [&](auto first, auto stop) {
-            rays.clear();
-            emit_pupil(src, first, stop, rays);
-            image.stop = req.source.empty() || req.source==src.name ? rays.size() : 0;
-            auto result = om::transport::trace(rays, scene.packed, params);
-            check(!result.ray_limit && !result.stopped_at_bounce_limit);
-        });
-    }
+    LaunchBatches batches(scene,req.rays,5000000,req.large,req.blocking,workers);
+    auto src = std::find_if(scene.sources.begin(),scene.sources.end(),[&](const auto& s) {
+        return (req.source.empty() || req.source==s.name) &&
+               (!req.wavelength || req.wavelength==s.wavelength_nm);
+    });
+    check(src!=scene.sources.end());
+    batches.params.sink = &image;
+    batches.run(scene,req.batch,[&](auto first, auto stop, const auto& rays, const auto& params) {
+        // Transport IDs are local. Select the intersection with the requested source.
+        auto low = req.source.empty() ? 0 : src->first_ray;
+        auto high = req.source.empty() ? batches.total : src->first_ray+src->count;
+        image.first = std::clamp(low,first,stop)-first;
+        image.stop = std::clamp(high,first,stop)-first;
+        auto result = om::transport::trace(rays,scene.packed,params);
+        check(!result.ray_limit && !result.stopped_at_bounce_limit);
+    });
 }
 } // namespace
 
 std::string geometric_image(Scene&& scene, const std::string& detector,
-                            const std::vector<std::string>& options, std::size_t workers) {
+                            const std::vector<std::string>& options, std::size_t workers, double pupil) {
     Request req(options);
     auto& p = scene.packed;
     auto it = std::find(p.names.begin(), p.names.end(), detector);
@@ -126,7 +113,8 @@ std::string geometric_image(Scene&& scene, const std::string& detector,
     image.direction = direction;
     image.wavelength = req.wavelength;
     image.grid = {{x.data(),req.nx,true},{y.data(),req.ny,true},pixels.data()};
-    accumulate(scene, req, image, workers);
+    if (pupil) ordered_image(scene, pupil, req.source, image, req.rays ? req.rays : 200, req.batch, workers);
+    else accumulate(scene, req, image, workers);
     auto [binned, peak] = normalize_image(pixels.data(), pixels.size(), area);
     double excluded = image.excluded.value();
     check(std::isfinite(peak) && std::isfinite(binned+excluded));

@@ -34,5 +34,6 @@ struct Value {
 };
 
 Value parse_yaml(const std::string& text);
+Value parse_scene_yaml(const std::string& text);
 
 } // namespace optomech

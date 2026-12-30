@@ -48,10 +48,14 @@ def test_cage_conflicts(data):
 
 def test_cage_fit(data):
     nominal = Nominal(data)
+    installed = Nominal(data, installed=True)
     fold_lower = data["elements"][2]
     fold_lower["position"][0] += 1
     with pytest.raises(SceneError, match="same x,y"):
         nominal.copy(data)
+    shifted = installed.copy(data)
+    assert shifted.elements[2].position[0] == installed.scene.elements[2].position[0] + 1
+    assert mechanics.build(shifted)["shapes"] == mechanics.build(installed.scene)["shapes"]
     data["cages"]["other"] = ["lift_upper"]
     fold_lower["position"][0] -= 1
     with pytest.raises(SceneError, match="one cage"):

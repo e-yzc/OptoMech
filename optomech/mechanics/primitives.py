@@ -24,10 +24,9 @@ MATED = {frozenset(p) for p in [("cage_rod", "cage_clamp"),  # rods pass through
                                 ("post", "post_holder"), ("post_holder", "base"), ("laser", "stand"),
                                 ("mount", "mount"),  # the two plates of a kinematic mount
                                 ("optic", "placeholder"), ("post", "placeholder")]}
-_THIN = {"beamsplitter": 1.0, "detector": 1.5, "block": 3.0, "ideal_lens": 1.0, "filter": 2.0, "grating": 6.0,
-         "phase_plate": 3.0, "polarizer": 2.0, "waveplate": 2.0, "faraday_rotator": 2.0}
-_THIN["aom"] = 2.0  # an acousto-optic cell's housing, centred on its plane
-_MIRROR_THICKNESS = 6.0  # default for mirrors without a catalog part
+# Shared with the native broad phase for inline parts.
+_THIN: dict[str, float] = native.default_depths()
+_MIRROR_THICKNESS = _THIN.pop("mirror")
 # Elements given by a thickness behind one flat face: a plate (filter, transmitting grating or phase plate) lies on
 # the side the light leaves to, a reflecting grating or phase plate (an SLM) on the side away from the light.
 PLATES = ("filter", "grating", "phase_plate", "polarizer", "waveplate")

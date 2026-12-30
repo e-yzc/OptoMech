@@ -6,8 +6,7 @@ on:
   pull_request:
     paths:
       - '.github/workflows/cli.yml'
-      - 'native/runtime.cpp'
-      - 'native/main.cpp'
+      - 'native/**'
       - 'scripts/build_cli.py'
       - 'scripts/cli_cad.py'
       - 'scripts/build_portable.py'
@@ -33,10 +32,14 @@ jobs:
           version: "0.11.1"
       - run: uv run scripts/build_cli.py
       - run: uv run --no-project --python 3.12 tests/cli_smoke.py
+      - run: uv run scripts/build_cli.py --native-only
+      - run: uv run --no-project --python 3.12 tests/cli_smoke.py --native-only
+      - run: uv run scripts/build_cli.py --without-cad
+      - run: uv run --no-project --python 3.12 tests/cli_smoke.py --without-cad
       - uses: actions/upload-artifact@v7
         if: github.event_name != 'pull_request'
         with:
           name: OptoMech-CLI-${{ matrix.os }}
-          path: dist/cli/
+          path: dist/cli*/OptoMech-CLI-*
           compression-level: 0
           if-no-files-found: error

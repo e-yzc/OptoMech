@@ -1,0 +1,23 @@
+#pragma once
+#include "scene.h"
+#include "spot.h"
+
+namespace optomech {
+const std::map<std::string, double>& default_depths();
+// One illuminated branch. An absent fit asks the caller for a more general
+// wavelength- or rank-aware fit. No detector columns are retained.
+struct RayReport {
+    Spot spot;
+    std::optional<double> waves;
+};
+RayReport ray_report(std::size_t n, const double* x, const double* y, const double* direction,
+                     const double* power, const double* opl, const double* nm, bool fit);
+std::string ray_json(std::size_t crossings, const RayReport& r, bool fit);
+std::string missed_message(const std::string& name, std::optional<double> nearest);
+std::string clipped_message(const std::string& name, const std::string& opening, std::size_t count,
+                            double power, double total);
+std::string inline_report(Value root, Records& records, std::size_t workers, bool primitives,
+                          int rays=0, int bounces=64);
+std::string inline_optimize(Value& root, Records& records, std::size_t workers, const std::string& collision_mode,
+                            int max_iterations);
+}

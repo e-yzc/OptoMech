@@ -3,6 +3,7 @@
 #include "scene.h"
 #include "intersection.h"
 #include "interaction.h"
+#include "irradiance.h"
 #include "parallel.h"
 #include "reduction.h"
 #include <atomic>
@@ -116,6 +117,7 @@ struct Summary {
 // Surface-local columns keep contiguous lanes in the same cache. Keep the
 // previous face until the entire strip has passed the transmission checks.
 inline constexpr std::size_t strip = 64;
+inline constexpr std::size_t parallel_threshold = 512;
 struct Columns {
     double x[strip], y[strip], z[strip], dx[strip], dy[strip], dz[strip], w[strip], opl[strip];
 
@@ -145,30 +147,34 @@ struct MeritSample {
     double x, y, weight;
 };
 
-// The caller can retain individual rays or feed a detector consumer. Summary
-// mode alone uses a capped scratch array regardless of the launch count.
+// Pixel lookup is independent per ray. Keep only the destination and power
+// until we can add in launch order, including hits outside the image window.
+struct Contribution {
+    std::size_t pixel;
+    double power;
+};
+
 inline Summary trace(const std::vector<Face>& faces, double launch, double pupil, double power,
                      double wavelength_nm, std::size_t count, std::size_t batch_size, std::size_t workers,
-                     double* output = nullptr, transport::HitSink* sink = nullptr, std::size_t offset = 0,
+                     double* output = nullptr, optomech::Image* image = nullptr, std::size_t offset = 0,
                      double* sphere = nullptr, MeritSample* merit = nullptr) {
     if (faces.empty() || !count || !batch_size || !workers)
         throw std::invalid_argument("Expected ordered faces and positive ray, batch and worker counts");
     batch_size = std::min({count, batch_size, std::size_t(262144)});
     // Merge in fixed global groups even when a user batch ends inside a group.
     if (batch_size >= strip) batch_size -= batch_size % strip;
-    const bool collect = batch_size >= strip && !sink;
+    const bool collect = batch_size >= strip;
     std::vector<Summary> partial(collect ? batch_size/strip : 0);
-    std::vector<Ray> scratch(collect ? 0 : batch_size);
+    // A single task already visits pixels in launch order.
+    const bool buffered = image && batch_size >= parallel_threshold && workers > 1;
+    std::vector<Contribution> hits(buffered ? batch_size : 0);
     Summary pending;
     Summary result;
-    physics::I path = 0;
-    for (std::size_t i = 1; i <= faces.size(); ++i)
-        path = (path * transport::multiplier + i) % transport::modulus;
     const double incident = power * (1. / count);
     transport::for_launch_batches(count, batch_size, [&](std::size_t first, std::size_t last) {
         std::atomic<std::size_t> next{0};
         const auto stop = last-first;
-        parallel_for(stop, stop < 512 ? 1 : workers, [&](auto, auto) {
+        parallel_for(stop, stop < parallel_threshold ? 1 : workers, [&](auto, auto) {
             Columns lanes[2];
             for (;;) {
                 const auto base = next.fetch_add(strip, std::memory_order_relaxed);
@@ -196,7 +202,21 @@ inline Summary trace(const std::vector<Face>& faces, double launch, double pupil
                         r = advance(faces[j], j, j+1 == faces.size(), z, r);
                     }
                     if (collect) local.record(r);
-                    else scratch[base+i] = r;
+                    else {
+                        // Sub-strip batches run on one thread and can straddle a global strip.
+                        pending.record(r);
+                        if ((first+base+i+1)%strip == 0 || first+base+i+1 == count) {
+                            result.merge(pending);
+                            pending = {};
+                        }
+                    }
+                    if (image) {
+                        auto index = optomech::Image::skipped;
+                        if (r.status == detected && physics::I(r.surface) == image->surface)
+                            index = image->pixel(offset+first+base+i, wavelength_nm, r.dz, r.x, r.y);
+                        if (buffered) hits[base+i] = {index, r.power};
+                        else image->accumulate(index, r.power);
+                    }
                     if (merit) merit[first+base+i] = {r.x, r.y, r.power};
                     if (output) {
                         double* row = output + (first+base+i)*9;
@@ -209,21 +229,9 @@ inline Summary trace(const std::vector<Face>& faces, double launch, double pupil
         });
         if (collect) {
             for (std::size_t i=0; i<stop; i+=strip) result.merge(partial[i/strip]);
-            return;
         }
-        for (std::size_t i=0; i<stop; ++i) {
-            const auto& r = scratch[i];
-            pending.record(r);
-            if ((first+i+1)%strip == 0 || first+i+1 == count) {
-                result.merge(pending);
-                pending = {};
-            }
-            if (sink && r.status == detected) {
-                transport::Hit hit{{}, {}, offset + first+i, r.x, r.y, r.power, r.opl,
-                                   {r.dx, r.dy, r.dz}, wavelength_nm, path, physics::I(r.surface)};
-                hit.optical_path = path;
-                sink->add(hit);
-            }
+        if (buffered) {
+            for (std::size_t i=0; i<stop; ++i) image->accumulate(hits[i].pixel, hits[i].power);
         }
     });
     return result;

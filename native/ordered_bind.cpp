@@ -10,7 +10,8 @@ void bind_ordered(nb::module_& m) {
     using namespace nb::literals;
     m.def("ordered_equations", [](om::Array<const double, -1, -1, 5> data, double launch, double pupil,
                                   std::size_t rays, std::size_t batch, std::size_t workers,
-                                  om::Array<const double, -1, 3> targets, om::Array<const double, -1> spans) {
+                                  om::Array<const double, -1, 3> targets, om::Array<const double, -1> spans,
+                                  std::optional<om::Array<const double, -1>> nominal) {
         om::check_rows(data.shape(0), data);
         om::check_rows(targets.shape(0), targets);
         om::check_rows(spans.size(), spans);
@@ -33,11 +34,16 @@ void bind_ordered(nb::module_& m) {
             for (std::size_t i=0; i<data.shape(1); ++i)
                 tables[t].push_back({data(t,i,0), data(t,i,1), physics::square(data(t,i,2)),
                                      data(t,i,3), data(t,i,3)/data(t,i,4)});
-        om::Owned<double> out(spans.size()+1, rows), measured(goals.size());
+        om::Owned<double> out(spans.size()+1, rows), measured(nominal ? 0 : goals.size());
+        if (nominal) {
+            om::check_rows(nominal->size(), *nominal);
+            if (nominal->size() < rows) throw nb::value_error("Missing nominal residuals");
+            std::copy_n(nominal->data(), rows, out.data());
+        }
         {
             nb::gil_scoped_release release;
             equations(tables, launch, pupil, rays, batch, workers, goals, rows,
-                      spans.data(), out.data(), measured.data());
+                      spans.data(), out.data(), nominal ? nullptr : measured.data());
         }
         return nb::make_tuple(out.array(), measured.array());
     });

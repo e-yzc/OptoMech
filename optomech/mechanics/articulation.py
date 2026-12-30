@@ -18,7 +18,46 @@ from .shapes import Shape
 from .stacks import _height_range, placeholder
 
 if TYPE_CHECKING:
-    from ..scene.model import Element
+    from ..scene.model import Element, Scene
+
+
+def hardware_reference(reference: Scene, trial: Scene) -> Scene:
+    """Keep the installation independent of optical errors, including on full rebuilds."""
+    from ..scene.articulation import articulated
+    from ..scene.values import SceneError
+
+    if (reference.table != trial.table or reference.cages != trial.cages
+            or len(reference.elements) != len(trial.elements)):
+        raise SceneError("An installed trial cannot replace the table, cages or element list")
+    elements = []
+    for fixed, actual in zip(reference.elements, trial.elements, strict=True):
+        if (fixed.name, fixed.part, fixed.mount, fixed.base_deg) != (actual.name, actual.part, actual.mount, actual.base_deg):
+            raise SceneError(f"An installed trial cannot replace hardware for '{fixed.name}'")
+        if fixed.adjustment != actual.adjustment:
+            # Actuate from the original seat. The trial's optical pose may also
+            # include a decentring or wedge error, independent of this motion.
+            controls = {f"adjust_{k}": v for k, v in (actual.adjustment or {}).items()}
+            fixed = articulated(installed(fixed), controls, 0.)
+        elements.append(fixed)
+    return replace(reference, elements=elements)
+
+
+def installation_report(scene: Scene, reference: Scene, assemblies: dict) -> None:
+    """Describe optical errors relative to the actuated seat and remaining knob travel."""
+    from ..scene.articulation import adjustment_limits
+
+    for el, seat in zip(scene.elements, reference.elements, strict=True):
+        if el.name not in assemblies:
+            continue
+        row = assemblies[el.name]
+        row["optic_offset_mm"] = [a-b for a, b in zip(el.position, seat.position, strict=True)]
+        chord = math.dist(el.axis, seat.axis)
+        row["axis_error_deg"] = math.degrees(2*math.asin(min(1., chord/2)))
+        travel = {}
+        for key, (lo, hi) in adjustment_limits(seat).items():
+            value = (seat.adjustment or {}).get(key.removeprefix("adjust_"), 0.)
+            travel[key] = {"value": value, "limits": [lo, hi], "remaining": [value-lo, hi-value]}
+        row["adjusters"] = travel
 
 
 def installed(el: Element) -> Element:

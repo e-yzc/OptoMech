@@ -160,7 +160,8 @@ def _coordinates(step: PathStep, basis: np.ndarray, grid: AngularGrid) -> tuple[
 
 
 def _follow(steps: list[PathStep], initial: np.ndarray, grid: AngularGrid,
-            src: Source, output: AngularGrid | None = None) -> tuple[np.ndarray, np.ndarray, list[dict]]:
+            src: Source, output: AngularGrid | None = None,
+            planes: dict[str, float] | None = None) -> tuple[np.ndarray, np.ndarray, list[dict]]:
     # propagate() returns a fresh grid even for zero distance. The shared launch is immutable.
     field = initial
     basis = np.array(src.frame[:2], dtype=float)
@@ -168,12 +169,19 @@ def _follow(steps: list[PathStep], initial: np.ndarray, grid: AngularGrid,
     path: list[dict] = []
     for step in steps:
         s = step.surface
-        if output is not None and step is steps[-1]:
+        # Each width refers to arrival at the element, including each
+        # subsequent visit on a folded path. Keep one grid inside a lens.
+        destination = output if step is steps[-1] else None
+        if planes and step.element.name in planes:
+            width = planes[step.element.name]
+            if width != grid.width_mm:
+                destination = AngularGrid(width, grid.samples, grid.wavelength_nm, grid.padding)
+        if destination is not None:
             from ..wave.scaled import scaled_fresnel
 
-            output.diagnostics.extend(grid.diagnostics)
-            field = scaled_fresnel(field, grid, output, step.distance_mm, index=index)
-            grid = output
+            destination.diagnostics.extend(grid.diagnostics)
+            field = scaled_fresnel(field, grid, destination, step.distance_mm, index=index)
+            grid = destination
         else:
             field = grid.propagate(field, step.distance_mm, index=index)
         incident = grid.power(field)
@@ -184,6 +192,8 @@ def _follow(steps: list[PathStep], initial: np.ndarray, grid: AngularGrid,
         _apply(field, grid, s, ap, x, y, cosine, step.reflected)
         entry = dict(element=step.element.name, kind=s.kind, distance_mm=float(step.distance_mm),
                      incident_power=incident)
+        if planes:
+            entry.update(width_mm=grid.width_mm, propagation="scaled" if destination is not None else "angular_spectrum")
         if s.kind == "refract" or (s.kind == "mirror" and (s.curvature or s.curvature_y or s.asphere)):
             incoming = index
             index = surface_transfer(field, grid, s, x, y, cosine, index)
@@ -270,13 +280,19 @@ def _gaussian_windows(src: Source, routes: list[list[PathStep]]) -> tuple[float,
 
 def physical_optics(scene: Scene, detector: str, *, source: str, width_mm: float | None = None, samples: int = 512,
                     padding: int = 2, result: TraceResult | None = None, solver: str = "auto",
-                    output_width_mm: float | None = None) -> PhysicalResult:
+                    output_width_mm: float | None = None, plane_widths_mm: dict[str, float] | None = None) -> PhysicalResult:
     """Sample the analytic source and combine the transmitted and reflected fields at the selected port."""
     src = next((s for s in scene.sources if s.name == source), None)
     if src is None:
         raise SceneError(f"Unknown physical source '{source}'")
     if solver not in ("auto", "angular_spectrum", "scaled", "surface", "mesh"):
         raise SceneError("Choose auto, angular_spectrum, scaled, surface or mesh for solver")
+    if plane_widths_mm is not None:
+        from ..wave.scaled import check_planes
+
+        check_planes(plane_widths_mm, solver, output_width_mm, samples, src.wavelength_nm, padding)
+        if plane_widths_mm:
+            solver = "scaled"
     target, _ = scene.detector_direction(detector, "forward")
     automatic = solver == "auto" and width_mm is None and output_width_mm is None
     if result is None:
@@ -333,8 +349,17 @@ def physical_optics(scene: Scene, detector: str, *, source: str, width_mm: float
                                      incident_power=metadata.pop("focus_power"), power=received))
         return _finish(src, end, out, (focus,), basis, metadata.pop("sampled_power"), received,
                        received, metadata, solver)
-    routes = geometry.steps(width_mm)
-    widths = _gaussian_windows(src, routes) if infer_width or solver == "scaled" else None
+    # A field can expand over any leg. Check hardware and passive stops
+    # against the widest requested window before propagating any branch.
+    if plane_widths_mm:
+        assert output_width_mm is not None
+        routes = geometry.steps(max(width_mm, output_width_mm, *plane_widths_mm.values()))
+        missing = plane_widths_mm.keys() - {step.element.name for route in routes for step in route[:-1]}
+        if missing or detector in plane_widths_mm:
+            raise SceneError(f"Expected an intermediate element on the physical path: {sorted(missing or [detector])}")
+    else:
+        routes = geometry.steps(width_mm)
+    widths = _gaussian_windows(src, routes) if not plane_widths_mm and (infer_width or solver == "scaled") else None
     if widths and automatic and max(widths) > 4 * min(widths) and src.waist_diameter > 50 * src.wavelength_nm * 1e-6:
         solver = "scaled"
     if widths and infer_width:
@@ -351,14 +376,14 @@ def physical_optics(scene: Scene, detector: str, *, source: str, width_mm: float
             output_width_mm = widths[1]
         output = AngularGrid(output_width_mm, samples, src.wavelength_nm, padding)
     launch = grid.power(initial)
-    field, basis, path = _follow(routes[0], initial, grid, src, output)
+    field, basis, path = _follow(routes[0], initial, grid, src, output, plane_widths_mm)
     end = routes[0][-1]
     paths = [path]
     channels = {0: field}
     for route in routes[1:]:
         if np.linalg.norm(route[-1].offset_mm - end.offset_mm) > 1e-9:
             raise SceneError("Coherent path grids must share a common centre at the detector")
-        contribution, frame, branch = _follow(route, initial, grid, src, output)
+        contribution, frame, branch = _follow(route, initial, grid, src, output, plane_widths_mm)
         channel, aligned = _register(contribution, frame, basis)
         if channel in channels:
             channels[channel] += aligned

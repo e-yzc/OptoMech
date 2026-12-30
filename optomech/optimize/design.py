@@ -371,6 +371,8 @@ def optimize_design(design: _Design, bounds: Mapping[str, tuple[float, float]], 
     if (isinstance(max_iterations, bool) or not isinstance(max_iterations, int) or max_iterations < 1
             or _number(tolerance) is None or not 0 < tolerance < 0.25):
         raise SceneError("optimize_design: need positive max_iterations and a tolerance between 0 and 0.25")
+    if max_iterations > np.iinfo(np.intc).max:
+        raise SceneError(f"optimize_design: max_iterations must be at most {np.iinfo(np.intc).max}")
     if not bounds or any(not isinstance(n, str) or not n for n in bounds):
         raise SceneError("optimize_design: bounds must name at least one parameter")
     names = tuple(bounds)
@@ -443,42 +445,29 @@ def optimize_design(design: _Design, bounds: Mapping[str, tuple[float, float]], 
         if max_rays is not None and launched > cost:
             raise SceneError("optimize_design: design.ray_cost underestimated the rays launched")
 
-    start = best = scored[tuple(x)] = trial(x)
-    # Look across the box before shrinking the poll when the start is invalid.
-    step, rotated = (0.25 if start["valid"] else 1.0), False
-    identity = np.eye(x.size)
-    generator = np.random.default_rng(0)
-    status, iterations = "iteration_limit", 0
-    for _ in range(max_iterations):
-        iterations += 1
-        basis = np.linalg.qr(generator.standard_normal((x.size, x.size)))[0] if rotated else identity
-        winner, score = x, best
-        for direction in np.concatenate((basis.T, -basis.T)):
-            probe = np.clip(x + step * direction, 0.0, 1.0)
-            key = tuple(probe)
-            if key not in scored:
-                if max_rays is not None and rays + 2 * cost > max_rays:
-                    status = "ray_limit"
-                    break
-                if max_evaluations is not None and evaluations + 2 > max_evaluations:
-                    status = "evaluation_limit"
-                    break
-                scored[key] = trial(probe)
-            if _rank(scored[key]) < _rank(score):
-                winner, score = probe, scored[key]
-        if score is not best:
-            x, best = winner, score
-        elif rotated or x.size == 1:
-            step *= 0.5
-            rotated = False
-        else:
-            rotated = True
-        if status in ("ray_limit", "evaluation_limit"):
-            break
-        if step <= tolerance:
-            status = "converged" if best["valid"] else "no_valid_candidate"
-            break
+    from .._native import native
 
+    start = scored[tuple(x)] = trial(x)
+    generator = np.random.default_rng(0)
+
+    def rotate():
+        # Keep the same QR basis and seeded generator across callback searches.
+        return np.linalg.qr(generator.standard_normal((x.size, x.size)))[0].ravel().tolist()
+
+    def probe(point):
+        key = tuple(point)
+        if key not in scored:
+            if max_rays is not None and rays + 2 * cost > max_rays:
+                return (), "ray_limit"
+            if max_evaluations is not None and evaluations + 2 > max_evaluations:
+                return (), "evaluation_limit"
+            scored[key] = trial(np.asarray(point))
+        return _rank(scored[key]), ""
+
+    chosen, status, iterations = native.design_poll(x.tolist(), _rank(start), start["valid"], max_iterations,
+                                                     tolerance, probe, rotate)
+    x = np.asarray(chosen)
+    best = scored[tuple(x)]
     verified = trial(x, verify=True)
     converged = status == "converged"
     if best["valid"] and (not verified["valid"] or (best["feasible"] and not verified["feasible"])):

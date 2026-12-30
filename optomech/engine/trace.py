@@ -1654,6 +1654,8 @@ def _trace_batch(scenes: list[Scene], max_bounces: int, max_rays: int, escape_le
     hits_by = hits_of(seen_chunks, optical + (turned if counting else ()) + polar +
                       (("_group", "_bounce") if replay is not None else ()))
     ghost_hits_by = hits_of(ghost_chunks, ("order", "via") + polar)
+    seen_chunks.clear()
+    ghost_chunks.clear()
     if replay is not None:
         # If even the first launch range already requires a Jones retrace,
         # retain the path census but skip its unused scalar transfer maps.

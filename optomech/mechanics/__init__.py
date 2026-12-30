@@ -102,7 +102,8 @@ def blockers(scene) -> list[Shape]:
     A thread adapter is left out because it sits inside the part it joins."""
     if scene.trace_blockers is not None:
         return scene.trace_blockers
-    built = build(scene)
+    reference = getattr(scene, "hardware_reference", None)
+    built = build(reference if reference is not None and not scene.extra_blockers else scene)
     out = [s for s in built["shapes"] if s.role != "adapter"]
     out.extend(_mirror_backing(el) for el in scene.elements if el.footprint is not None)
     slab = table_slab(built)
@@ -163,6 +164,17 @@ def _place_bases(scene, table: dict, fixed: list[Shape], diagnostics: list[str])
 
 def build(scene, *, frozen_bases: dict | None = None, assembly_hardware: bool = False) -> dict:
     """Resolve mount stacks. Installed-build callers can supply frozen hole positions and directions."""
+    if (reference := getattr(scene, "hardware_reference", None)) is not None:
+        from .articulation import installation_report
+
+        result = build(reference, frozen_bases=frozen_bases, assembly_hardware=assembly_hardware)
+        # A support added to a trial must obstruct rays and appear in CAD
+        # without moving any of the already installed bases.
+        if scene.extra_blockers:
+            result["shapes"].extend(replace(s) for s in scene.extra_blockers)
+            number_instances(result["shapes"])
+        installation_report(scene, reference, result["assemblies"])
+        return result
     table = table_geometry(scene)
     out: dict[str, Any] = {"table": table, "assemblies": {}, "shapes": [], "rings": {}, "diagnostics": [],
            "unmounted": [el.name for el in scene.elements if el.mount is None and el.type != "monitor"],

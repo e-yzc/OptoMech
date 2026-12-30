@@ -36,6 +36,37 @@ Use a new preparation for structural changes, fixed bundle data, apertures or ma
 an element pose reuses the built scene where possible. Changes to source or obstacle inputs rebuild the
 scene and run validation. Each trace recomputes any requested pupil aiming.
 
+## A tolerance study on an installed bench
+
+The first lens in the beam expander stands halfway between two candidate mounting
+holes. A 1 µm change in Y can make the layout search choose the opposite hole.
+To study a decentring error in the lens while keeping its holder in place, use
+`installed=True`.
+
+```python
+from optomech import mechanics, prepare_scene
+
+bench = prepare_scene("examples/beam_expander.yaml", installed=True)
+for trial in bench.evaluate_many([{}, {"L1.y": 0.001}]):
+    stack = mechanics.build(trial.scene)["assemblies"]["L1"]
+    print(stack["bolt_hole_mm"], stack["base_deg"], stack["optic_offset_mm"])
+```
+
+Both placements use the hole at [50, −25] mm and a base angle of 270°. The
+second trial places L1 [0, 0.001, 0] mm from its seat. The same
+supports block rays and enter the collision and STEP calculations. The
+offset is a modelled optical error. Check the retaining geometry separately
+before assuming the optic can move that far in the cell.
+
+To model a deliberate adjustment, choose a control from
+`bench.adjustment_limits`. For example, `bench.evaluate({"L1.adjust_height_mm": 1})`
+raises the post and cell together. In each assembly, `adjusters` gives the
+current setting, limits and remaining travel toward each limit in mm or degrees.
+Full-turn angles use a single revolution as their reporting interval.
+The same rules apply in `PreparedDesignGroup` and `optimize_design`. Use
+adjuster bounds for alignment and raw coordinates for tolerance cases.
+Rebuild the preparation to change the fixed obstacles or supports.
+
 ## A field and pupil grid
 
 `RayBundle.from_grid(origins, directions, wavelength_nm)` accepts directions with shape

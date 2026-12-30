@@ -25,6 +25,7 @@ bool falsity(const string& s) { return s == "no" || s == "false" || s == "off"; 
 class Reader {
     yaml_parser_t parser{};
     yaml_event_t event{};
+    bool scene_yaml;
 
     [[noreturn]] void fail(const string& message) const {
         throw std::invalid_argument(message + " at line " + std::to_string(event.start_mark.line + 1) +
@@ -45,6 +46,14 @@ class Reader {
             if (s.anchor || s.tag) fail("unsupported scalar tag or anchor");
             v.scalar.assign(reinterpret_cast<const char*>(s.value), s.length);
             v.plain = s.style == YAML_PLAIN_SCALAR_STYLE;
+            // PyYAML treats 1e-6 and 1.0e6 as strings. Only apply its
+            // exponent rules to user YAML, never generated JSON records.
+            if (scene_yaml && v.plain) {
+                const auto e = v.scalar.find_first_of("eE");
+                if (e != string::npos && v.scalar.find_first_not_of("0123456789.+-eE") == string::npos &&
+                    (v.scalar.find('.') >= e || v.scalar.find_first_of("+-", e+1) != e+1))
+                    v.plain = false;
+            }
             if (!(v.plain && (v.scalar.empty() || v.scalar == "~" || lower(v.scalar) == "null")))
                 v.kind = Value::Scalar;
         } else if (event.type == YAML_MAPPING_START_EVENT) {
@@ -75,7 +84,7 @@ class Reader {
     }
 
 public:
-    explicit Reader(const string& data) {
+    explicit Reader(const string& data, bool scene_yaml = false) : scene_yaml(scene_yaml) {
         if (!yaml_parser_initialize(&parser)) throw std::bad_alloc();
         yaml_parser_set_input_string(&parser, reinterpret_cast<const unsigned char*>(data.data()), data.size());
     }
@@ -102,6 +111,7 @@ public:
 } // namespace
 
 Value parse_yaml(const std::string& text) { return Reader(text).root(); }
+Value parse_scene_yaml(const std::string& text) { return Reader(text, true).root(); }
 
 
 const Value& Value::get(const std::string& key) const {

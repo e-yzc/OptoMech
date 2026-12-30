@@ -28,6 +28,13 @@ image = lens.irradiance(bins=(64, 64), size_mm=(0.5, 0.5))
 Use `trace(detailed=True)` to retain individual rays. This takes memory proportional
 to the ray count. The geometric image excludes diffraction.
 
+For a detector image, workers find each ray's pixel and calculate statistics
+in groups of 64 rays. The engine adds pixel power in launch order and merges
+the groups in a fixed order. Changing the batch size or worker count preserves
+the order of floating-point additions. At the default batch size of 65,536,
+the pixel indices, powers and group statistics use about 1.1 MiB on a 64-bit
+system. The detector grid is shared regardless of the worker count.
+
 ### Choose the focus and check the image
 
 The pair example lets the first radius and the air gap to the sensor vary.
@@ -72,6 +79,32 @@ grid after accounting for clipping and Fresnel transmission. Integrating
 `frequency_lp_mm`. Compare the Strehl ratio and encircled energy as you increase
 `--samples` and check that the PSF fits in the grid. Increasing `--rays` changes
 the geometric sampling only.
+
+### Image a field point
+
+For the singlet, a 2° field moves the chief ray about 1.72 mm from the
+axis at 587.6 nm. To inspect the image around that point, run
+
+```sh
+uv run optomech sequential examples/sequential/singlet.yaml --field-deg 2 0 --samples 256
+```
+
+Use `field_deg=[2, 0]` with `imaging()` or `sequential_design`. The two
+angles give the incident slopes by their tangents in detector x and y.
+The geometric trace and optimization remain axial. The field image uses
+a circular entrance pupil in the first vertex plane and a two-dimensional
+ray mesh through the curved surfaces.
+
+The PSF columns follow `tangential_axis` and the rows follow `sagittal_axis`.
+The common origin `reference_image_mm` is the chief intercept of the middle
+active wavelength in list order. Compare `chief_image_mm` across colours.
+Read the tangential response in `mtf` and the perpendicular response in
+`sagittal_mtf`. Each colour reports peak-to-valley and power-weighted RMS
+optical path difference in waves relative to the common reference sphere.
+The RMS removes piston and retains tilt. Off-axis Strehl uses the brightest
+sample relative to the ideal peak. Check `pupil_power_error`, the fractional
+power mismatch before normalizing the PSF, and double `--samples` to check convergence.
+The model requires a clear chief ray, a single-valued pupil and small angles.
 
 ### Convert to a bench
 

@@ -5,6 +5,7 @@
 #include <algorithm>
 #include <cstddef>
 #include <cmath>
+#include <limits>
 #include <stdexcept>
 #include <utility>
 #include <vector>
@@ -53,11 +54,11 @@ struct PixelGrid {
     PixelAxis cols, rows;
     double *image;
 
-    bool add(double x, double y, double power) const {
+    static constexpr std::size_t outside = std::numeric_limits<std::size_t>::max();
+
+    std::size_t pixel(double x, double y) const {
         auto col = cols.bin(x), row = rows.bin(y);
-        if (col >= cols.count || row >= rows.count) return false;
-        image[row*cols.count + col] += power;
-        return true;
+        return col >= cols.count || row >= rows.count ? outside : row*cols.count + col;
     }
 };
 
@@ -69,15 +70,27 @@ struct Image : om::transport::HitSink {
     PixelGrid grid{};
     reduction::Accumulator excluded;
 
-    bool outside(std::size_t id, double nm, double dz, double x, double y, double power) const {
+    // A filtered hit contributes neither pixel power nor excluded power.
+    static constexpr std::size_t skipped = PixelGrid::outside - 1;
+
+    std::size_t pixel(std::size_t id, double nm, double dz, double x, double y) const {
         if (id < first || id >= stop || (wavelength && nm != wavelength) ||
-            (direction && !(direction * dz > 0))) return false;
-        return !grid.add(x, y, power);
+            (direction && !(direction * dz > 0))) return skipped;
+        return grid.pixel(x, y);
+    }
+
+    bool outside(std::size_t index, double power) const {
+        if (index < skipped) grid.image[index] += power;
+        return index == PixelGrid::outside;
+    }
+
+    void accumulate(std::size_t index, double power) {
+        if (outside(index, power)) excluded.add(power);
     }
 
     void add(const om::transport::Hit &h) override {
-        if (!h.order && h.surface == surface && outside(h.id, h.wavelength_nm, h.dir[2], h.x, h.y, h.power))
-            excluded.add(h.power);
+        if (!h.order && h.surface == surface)
+            accumulate(pixel(h.id, h.wavelength_nm, h.dir[2], h.x, h.y), h.power);
     }
 };
 
@@ -87,7 +100,7 @@ inline double bin_power(std::size_t n, const double* x, const double* y, const d
                         const Image::I* id, const double* nm, const double* dir, const Image& image) {
     std::vector<double> excluded;
     for (std::size_t i=0; i<n; ++i) {
-        if (image.outside(id[i], nm[i], dir[3*i+2], x[i], y[i], power[i])) {
+        if (image.outside(image.pixel(id[i], nm[i], dir[3*i+2], x[i], y[i]), power[i])) {
             // Keep the pairwise reduction order of the original selected powers.
             excluded.push_back(power[i]);
         }

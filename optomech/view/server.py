@@ -93,8 +93,10 @@ def drawing_bytes(drawing: dict) -> tuple[bytes, str]:
     if isinstance(drawing["segments"], np.ndarray) and isinstance(drawing["ghost_segments"], np.ndarray):
         metadata = dict(drawing)
         segments, ghosts = metadata.pop("segments"), metadata.pop("ghost_segments")
-        return b"".join((struct.pack("<II", len(segments), len(ghosts)), segments.tobytes(), ghosts.tobytes(),
-                         json.dumps(clean_drawing(metadata)).encode())), RAY_FORMAT
+        # join accepts contiguous array buffers directly. Avoid two full
+        # temporary byte strings for each interactive ray refresh.
+        return b"".join((struct.pack("<II", len(segments), len(ghosts)), np.ascontiguousarray(segments),
+                         np.ascontiguousarray(ghosts), json.dumps(clean_drawing(metadata)).encode())), RAY_FORMAT
     plain = {k: v.tolist() if isinstance(v, np.ndarray) else v for k, v in drawing.items()}
     return json.dumps(clean_drawing(plain)).encode(), "application/json"
 
@@ -225,19 +227,9 @@ def _local_origins(port: int) -> set[str]:
 def _handler(library: Workspace | None, single: _SceneDoc | _SessionDoc | None,
              device: str, rays: int | None, allow_large: bool):
     """Share workspace routing between the local server and the browser worker."""
-    meshes: dict[str, bytes] = {}
-    mesh_lock = threading.Lock()
+    from .meshes import MeshStore
 
-    def part_mesh(part_number: str) -> bytes:
-        with mesh_lock:  # OpenCascade loads once; each part is tessellated once
-            if part_number not in meshes:
-                from ..mechanics import cad
-
-                try:
-                    meshes[part_number] = json.dumps(cad.vendor_mesh(part_number)).encode()
-                except (catalog.CatalogError, RuntimeError, OSError, ImportError) as e:
-                    return json.dumps({"error": str(e)}).encode()
-            return meshes[part_number]
+    meshes = MeshStore()
 
     class Handler(BaseHTTPRequestHandler):
         timeout = 10  # bound idle browser connections while draining requests
@@ -370,22 +362,12 @@ def _handler(library: Workspace | None, single: _SceneDoc | _SessionDoc | None,
                     kinds = set(HARDWARE.values()) | {"breadboard"}
                     self._json([{key: p[key] for key in ("part_number", "kind", "vendor", "description")}
                                 for p in catalog.list_parts() if p["kind"] in kinds])
-                elif route == "/api/model":
-                    from ..mechanics import cad
-
-                    record = catalog.load_part(arg("part") or "")
-                    with mesh_lock:
-                        try:
-                            solid = cad.model_body(record, table_holes=False)
-                            model = cad.mesh(solid, 0.04)
-                        except (ImportError, RuntimeError, ValueError, catalog.CatalogError) as exc:
-                            raise SceneError(f"Model unavailable: {exc}") from None
-                    self._json(model)
+                elif route in ("/api/model", "/api/mesh"):
+                    data = meshes.get(arg("part") or "", measured=route == "/api/mesh")
+                    self._send(data, "application/json")
                 elif route.endswith((".js", ".css")) and (asset := interface_files().get(route)):
                     mime = "text/css" if asset.suffix == ".css" else "text/javascript"
                     self._send(asset.read_bytes(), mime + "; charset=utf-8")
-                elif route == "/api/mesh":
-                    self._send(part_mesh(arg("part") or ""), "application/json")
                 elif route == "/api/ray":
                     t = doc.traced_at(step, version)
                     ray = int(arg("id"))

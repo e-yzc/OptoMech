@@ -8,7 +8,7 @@ import numpy as np
 
 from ..scene import GHOST_ORDER_MAX, Scene, SceneError
 from ..wave.attach import differential_maps
-from ..wave.launch import DIFFERENTIAL, field_keys
+from ..wave.launch import DIFFERENTIAL, PATH_MODULUS, field_keys
 from .trace import CLIP_CHUNK_BYTES, TraceResult, _launch_batches, _LaunchWindow, _Stream, _trace_batch, trace_many
 
 
@@ -104,7 +104,11 @@ class _Replay(_Stream):
 
     def start(self, ray, copy):
         if self.window.first == 0:
-            self.launch_state = (np.empty(self.total), np.empty(self.total))
+            # The launch optical path is immutable, including during retraces.
+            # A single source already owns the exact array in global ID order.
+            launches = self.launches[0][0]
+            opl = [launch.opl0 for launch in launches.values()]
+            self.launch_state = (np.empty(self.total), opl[0] if len(opl) == 1 else np.concatenate(opl))
         self.crossing_bytes = 0
         # Primary order is source, polarization copy, then global launch ID.
         self.order = [(0, i) for i in range(len(self.ends) * 2)]
@@ -141,8 +145,7 @@ class _Replay(_Stream):
 
     def collect(self, hits_by, state, count, weight, body_rays, body_power, tirs, at_limit, escaped,
                 chief_of, escape, lost):
-        for column, values in zip(self.launch_state, state[0]):
-            column[self.window.first:self.window.stop] = values
+        self.launch_state[0][self.window.first:self.window.stop] = state[0][0]
         arrays = [*count.values(), *weight.values(), body_rays, body_power, tirs, at_limit, escaped]
         for current, old in zip(arrays, self.previous):
             current += old
@@ -154,6 +157,16 @@ class _Replay(_Stream):
             saved.extend(chunks)
             chunks[:] = saved if self.window.stop == self.total else []
         for name, h in hits_by[0].items():
+            if self.retry:
+                # This scalar result is discarded after the Jones retrace.
+                # Keep one illuminated witness per source and optical path
+                # per batch so paths_meet still sees cross-batch interference.
+                live = np.flatnonzero(h["power"] > 0)
+                owner = np.searchsorted(self.ends, h["ray"][live], side="right")
+                path = h.get("optical_path", h["path"])[live]
+                _, pick = np.unique(owner * PATH_MODULUS + path, return_index=True)
+                keep = live[pick]
+                h = {key: value[keep] for key, value in h.items()}
             # Include output, differential maps and global wave-attachment scratch.
             self.used += 4096 * len(h["ray"]) + 8192
             self.guard(0)

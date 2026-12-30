@@ -23,7 +23,7 @@ def test_mcp_server_offers_the_engine_as_tools():
             return client.instructions, (await client.list_tools()).tools, await client.read_resource("optomech://scene-guide")
 
     instructions, tools, guide = asyncio.run(go())
-    assert {t.name for t in tools} == {"scene_guide", "list_parts", "get_part", "check_scene", "check_convergence", "trace_scene", "beam_profile", "parts_list",
+    assert {t.name for t in tools} == {"scene_guide", "audit_dimensions", "list_parts", "get_part", "check_scene", "check_convergence", "trace_scene", "beam_profile", "parts_list",
                                        "suggest_mounts", "save_scene", "export_step", "view_scene", "fetch_vendor_files", "audit_parts",
                                        "optimize_scene", "sequential_design", "detector_irradiance", "physical_optics",
                                        "pupil_diffraction", "fiber_scan", "audit_lens_file", "import_lens_file"}

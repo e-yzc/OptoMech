@@ -47,13 +47,27 @@ OptoMech/bin/optomech --help
 
 Both traces count the 323 rays stopped by the hardware. For a quick detector report,
 `geometric` runs entirely in C++ with the catalog compiled into the executable.
-The `parts` command reads a compiled listing and checks the installed catalog for edits.
-If the records have changed, the Python loader validates them before listing the parts.
-Fixed `sequential` traces, bench conversion and supported geometric `irradiance`
-reports also run in C++. The launcher uses the bundled interpreter for sequential
-optimization, diffraction imaging and requests outside the native command subset.
-Use `trace` for the full report, including diagnostics and collision checks.
-It and the remaining [commands](commands.md) use a private Python runtime. The archive
+The `parts` command reads a compiled listing. `audit-dimensions` reads the same
+catalog's recorded STEP measurements, checked at build time at the default
+0.05 mm tolerance. The complete CLI checks for edits and uses the Python
+loader when the records change or you request a custom tolerance.
+Fixed `sequential` traces, bench conversion, sequential detector images and
+supported scalar `stream` and `irradiance` requests also run in C++.
+For scalar scenes with inline optics and no mounts, the launcher can produce
+a full `trace --no-collisions` report, including `--rays` and `--max-bounces`.
+With `--no-cad` it must also establish that the primitive bounds are disjoint.
+
+Native `optimize` can translate the last detector along one coordinate.
+Use a source-grouped RMS radius objective with `aggregation: max` or
+`aggregation: mean` and an optional upper bound on the worst source.
+The detector may follow fixed inline lenses, mirrors and filters. The
+native search requires separated bodies and full ray coverage at every
+trial. The complete driver handles clipping, general constraints and
+writing solved scenes.
+
+The complete CLI uses its private Python runtime for general bench reports,
+sequential optimization, diffraction imaging, viewer sessions, MCP and
+requests beyond the native command subset. The archive
 includes STEP export, CAD checks, diffraction and fibre scans. You can run them without
 installing Python, `uv` or any extras.
 
@@ -68,6 +82,17 @@ platform with the compiler listed above. On Linux use Ubuntu with GCC and libgom
 The archive goes in `dist/cli`. Run `uv run --no-project --python 3.12 tests/cli_smoke.py`
 to extract and test it in a temporary directory.
 
+For a smaller archive, pass the same option to both the build and smoke test.
+
+| Build option | Directory | What runs after extraction |
+|---|---|---|
+| Default | `dist/cli` | Complete CLI, including CAD and STEP |
+| `--without-cad` | `dist/cli-optics` | Optical commands, MCP and viewer with approximate primitive collisions |
+| `--native-only` | `dist/cli-native` | C++ commands only, with the embedded catalog and no interpreter |
+
+All three archives run without a system Python installation. Use the
+complete archive when the design needs vendor meshes or solid clearances.
+
 ## Standalone geometric command
 
 The wheel includes [`optomech geometric`](commands.md#geometric). To run the same calculation on
@@ -81,12 +106,20 @@ build/geometric-install/bin/optomech-native trace examples/achromat.yaml --ghost
 build/geometric-install/bin/optomech-native trace examples/michelson.yaml
 build/geometric-install/bin/optomech-native trace examples/fiber_to_fiber.yaml
 build/geometric-install/bin/optomech-native trace examples/showcase/confocal_spectrometer.yaml
+build/geometric-install/bin/optomech-native trace examples/achromat.yaml --no-collisions --rays 500
+build/geometric-install/bin/optomech-native audit-dimensions LA1509-A BA1S/M
+build/geometric-install/bin/optomech-native optimize examples/worst_field.yaml
+build/geometric-install/bin/optomech-native stream examples/beam_expander.yaml -o hits.jsonl
+build/geometric-install/bin/optomech-native irradiance examples/sequential/pair.yaml image --sequential
 ```
 
 The executable reads a YAML scene at each launch and uses the parts and materials compiled into
 it. Rebuild after editing a catalog record. Keep the licences in `share/optomech` with the executable.
-Linux builds use the system OpenMP runtime. The executable follows the
-[`geometric` command's field limits](commands.md#geometric) and skips collision checks.
+Source builds on Linux use the system OpenMP runtime. The archive includes
+libgomp. Plain `optomech-native trace` returns the
+[`geometric` report](commands.md#geometric) without collisions. Explicit
+`--no-cad` and `--no-collisions` select the inline report. When the native
+build cannot handle a request it returns a JSON error and exits with code 2.
 
 ## Catalog loading
 

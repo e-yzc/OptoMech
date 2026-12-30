@@ -97,3 +97,18 @@ def test_sequential_spectral_power_and_focus():
     assert p.exit_pupil(486.1)["opd_mm"][0] == 0
     with pytest.raises(SceneError, match="undersampled"):
         p.imaging(defocus_mm=[10])
+
+
+def test_off_axis_chief_and_tangential_frame():
+    # The chief goes through the vertex of the spherical face. Its normals
+    # at both interfaces are axial, so Snell gives the chief intercept exactly.
+    lens = dict(name="pcx", r1=50, r2=".inf", thickness=3, diameter=12, material=1.5, gap_after=98)
+    spec = prescription_from_dict(dict(kind="sequential", name="pcx", lenses=[lens], wavelengths_nm=[550],
+                                      entrance_pupil_mm=4))
+    image = PreparedPrescription(spec).imaging(field_deg=[0., 2.], samples=128)
+    theta = np.deg2rad(2.)
+    height = 98*np.tan(theta)+3*np.tan(np.arcsin(np.sin(theta)/1.5))
+    np.testing.assert_allclose(image["reference_image_mm"], [0, height], atol=1e-12)
+    assert image["tangential_axis"] == [0, 1]
+    assert image["mtf"][0] == image["sagittal_mtf"][0] == pytest.approx(1)
+    assert 0 < image["by_source"]["source_1"]["opd_rms_waves"] < .1

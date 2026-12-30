@@ -36,6 +36,13 @@ class _Trials:
         self.initial = np.array([getattr(lenses[name], attr) for name, attr in self.variables], dtype=float)
         self.targets = plan.objectives or (Objective("rms_radius_mm"),)
         self.rejected = 0
+        self.spectra = []
+        for source in prepared.scene.sources:
+            goals = [g for g in self.targets if g.wavelength_nm in (None, source.wavelength_nm)]
+            if goals:
+                args = np.array([(_MEASURES.index(g.measure), g.target, g.weight / (
+                    len(prepared.scene.sources) if g.wavelength_nm is None else 1)) for g in goals], dtype=float)
+                self.spectra.append((source, goals, args))
 
     def prescription(self, x: np.ndarray) -> Prescription:
         change: dict[str, dict[str, Any]] = {}
@@ -47,7 +54,7 @@ class _Trials:
     def _geometry(self, x):
         return self.prepared._geometry(validate_geometry(self.prescription(x)))
 
-    def evaluate(self, x, derivatives):
+    def evaluate(self, x, derivatives, *, accepted=None):
         p = self.prepared
         geometries = [self._geometry(x)]
         spans = []
@@ -68,20 +75,21 @@ class _Trials:
                 spans.append(points[1]-points[0])
 
         blocks, values = [], []
+        remaining = None
+        if accepted is not None:
+            # The accepted candidate has already passed the pupil checks.
+            # Reuse its residuals in wavelength order while checking both slopes.
+            remaining, values = accepted
         entries = 0
-        for source in p.scene.sources:
-            goals = [g for g in self.targets if g.wavelength_nm in (None, source.wavelength_nm)]
-            if not goals:
-                continue
+        spans_array = np.asarray(spans, dtype=float)
+        for source, goals, args in self.spectra:
             # Mechanical variables leave all evaluated material indices unchanged.
             tables = np.repeat(p._tables[source.name][None], len(geometries), axis=0)
             tables[:, :, :3] = geometries
-            args = np.array([(_MEASURES.index(g.measure), g.target, g.weight / (
-                len(p.scene.sources) if g.wavelength_nm is None else 1)) for g in goals], dtype=float)
             try:
                 block, measured = native.ordered_equations(
                     tables, source.position[0], p.spec.entrance_pupil_mm, p.rays, self.batch_size,
-                    workers(), args, np.asarray(spans, dtype=float))
+                    workers(), args, spans_array, remaining)
             except ValueError as exc:
                 raise SceneError(str(exc)) from None
             entries += block.size
@@ -90,8 +98,11 @@ class _Trials:
             if not np.isfinite(block).all():
                 raise SceneError("Non-finite merit or slope at this prescription")
             blocks.append(block)
-            values.extend({**asdict(g), "wavelength_nm": source.wavelength_nm, "value": float(v)}
-                          for g, v in zip(goals, measured, strict=True))
+            if remaining is not None:
+                remaining = remaining[block.shape[1]:]
+            else:
+                values.extend({**asdict(g), "wavelength_nm": source.wavelength_nm, "value": float(v)}
+                              for g, v in zip(goals, measured, strict=True))
         matrix = np.concatenate(blocks, axis=1) if len(blocks) > 1 else blocks[0]
         return matrix[0], matrix[1:].T, values
 
@@ -116,15 +127,10 @@ def solve(prepared: PreparedPrescription, batch_size: int) -> tuple[Prescription
             break
         active = jac[:, free]
         hessian = active.T @ active
-        accepted = False
-        for attempt in range(12):
-            step = _damped_step(hessian, gradient[free], damping)
-            candidate = x.copy()
-            candidate[free] += step * scale[free]
-            candidate = np.clip(candidate, problem.lo, problem.hi)
-            if np.max(np.abs((candidate-x)/scale)) < 1e-10:
-                converged = attempt == 0
-                break
+        g = gradient[free]
+
+        def evaluate(candidate):
+            nonlocal values, residual, jac, converged, x
             try:
                 trial, _, measurements = problem.evaluate(candidate, False)
                 score = float(trial @ trial)
@@ -132,14 +138,18 @@ def solve(prepared: PreparedPrescription, batch_size: int) -> tuple[Prescription
                     converged = merit - score < 1e-10 * merit or score <= 1e-24
                     if not converged and iterations < problem.plan.max_iterations:
                         # Check the same pupil survives both perturbations before accepting.
-                        residual, jac, measurements = problem.evaluate(candidate, True)
-                    x, merit, values = candidate, score, measurements
-                    damping = max(1e-12, damping/3)
-                    accepted = True
-                    break
+                        residual, jac, measurements = problem.evaluate(candidate, True, accepted=(trial, measurements))
+                    x, values = candidate, measurements
+                return score
             except SceneError:
                 problem.rejected += 1
-            damping *= 10
+                return float("inf")
+
+        accepted, _, attempts, _, damping, merit = native.damped_search(
+            x, problem.lo, problem.hi, scale, free, damping, merit, True, lambda d: _damped_step(hessian, g, d),
+            evaluate, lambda: True)
+        if not attempts:  # The first step was already below the resolution of the bounds.
+            converged = True
         if converged or not accepted:
             break
     return problem.prescription(x), {

@@ -1,6 +1,7 @@
 #pragma once
 
 #include "ordered.h"
+#include <exception>
 
 namespace om::ordered {
 // A zero spread target uses signed deviations, retaining the slope at focus.
@@ -80,14 +81,33 @@ inline void equations(const std::vector<std::vector<Face>>& tables, double launc
                       std::size_t rays, std::size_t batch, std::size_t workers,
                       const std::vector<Objective>& goals, std::size_t rows, const double* spans,
                       double* result, double* measured) {
-    residuals(tables[0], launch, pupil, rays, batch, workers, goals, result, measured);
-    std::vector<double> other(rows), scratch(goals.size());
-    for (std::size_t j=0; j<tables.size()/2; ++j) {
-        auto* column = result + (j+1)*rows;
-        if (!(spans[j] > 0)) throw std::invalid_argument("Jacobian needs a positive trial interval");
-        residuals(tables[2*j+1], launch, pupil, rays, batch, workers, goals, other.data(), scratch.data());
-        residuals(tables[2*j+2], launch, pupil, rays, batch, workers, goals, column, scratch.data());
-        for (std::size_t i=0; i<rows; ++i) column[i] = (column[i]-other[i])/spans[j];
+    // With an accepted trial the caller already has the nominal residual.
+    if (measured) residuals(tables[0], launch, pupil, rays, batch, workers, goals, result, measured);
+    const auto variables = tables.size()/2;
+    if (!variables) return;
+    // Small pupils run serially inside trace. Give each task independent
+    // Jacobian columns instead. Cap aggregate extra row storage at 1 MiB.
+    const auto jobs = rays < parallel_threshold ? std::min(workers, std::max<std::size_t>(1, 131072/rows)) : 1;
+    auto columns = [&](std::size_t first, std::size_t stop) {
+        std::vector<double> other(rows), scratch(goals.size());
+        for (auto j=first; j<stop; ++j) {
+            auto* column = result + (j+1)*rows;
+            if (!(spans[j] > 0)) throw std::invalid_argument("Jacobian needs a positive trial interval");
+            residuals(tables[2*j+1], launch, pupil, rays, batch, workers, goals, other.data(), scratch.data());
+            residuals(tables[2*j+2], launch, pupil, rays, batch, workers, goals, column, scratch.data());
+            for (std::size_t i=0; i<rows; ++i) column[i] = (column[i]-other[i])/spans[j];
+        }
+    };
+    if (jobs <= 1 || variables == 1) return columns(0, variables);
+    // Exceptions cannot cross dispatch, OpenMP or std::execution boundaries.
+    // Report the first invalid perturbation in the original variable order.
+    std::vector<std::exception_ptr> failures(variables);
+    parallel_for(variables, jobs, [&](auto first, auto stop) {
+        try { columns(first, stop); }
+        catch (...) { failures[first] = std::current_exception(); }
+    });
+    for (const auto& failure : failures) {
+        if (failure) std::rethrow_exception(failure);
     }
 }
 } // namespace om::ordered

@@ -117,6 +117,72 @@ def checks(record: dict) -> dict:
     return {"body_audit": body}
 
 
+_DIMENSIONS = frozenset("""
+    diameter edge_thickness thickness width axis_height clear_aperture optic_diameter size cube_side
+    max_optic_thickness height seat_depth post_offset front_plate_thickness pitch hole_inset length
+    tap_offset body_offset bore_depth bore_diameter max_optic_height base_height top_height seat_x seat_y
+    body_x body_y hole_from_end reach_min reach_max r1 r2 radii thicknesses radius hole_diameter hole_range
+""".split())
+
+
+def _dimensions(record: dict, tolerance_mm: float) -> dict:
+    source, mech = record["source"], record["mechanical"]
+    step = mech.get("step") or {}
+    stored = recorded(record)
+    measured = {}
+    if source.get("synthetic"):
+        status = "synthetic"
+    elif record["kind"] == catalog.FIBER_KIND:
+        status = "no_body"
+    elif not stored:
+        status = "not_recorded"
+    elif stored["stale"]:
+        status = "stale"
+    else:
+        status = "not_measured"
+        # Keep infinite radii as numbers until the comparison is complete.
+        for key, value in step["audit"].get("measured", {}).items():
+            if key in ("asphere1 sag", "asphere2 sag"):
+                side = key.removeprefix("asphere").removesuffix(" sag")
+                measured["profile" + side] = (value["error"], value["samples"])
+            else:
+                measured[key] = value
+    rows = vendor.compare_dimensions(record, measured, tolerance_mm, recorded=True)
+    if rows:
+        status = ("differs" if any(r["agrees"] is False for r in rows) else
+                  "uncertain" if any(r["agrees"] is None for r in rows) else "agrees")
+    dimensions = _DIMENSIONS.intersection(mech.keys() | record.get("optical", {}).keys())
+    return {
+        "part_number": record["part_number"], "vendor": record["vendor"], "kind": record["kind"],
+        "source_url": source.get("url"), "source_checked": str(source["checked"]) if source.get("checked") else None,
+        "step_url": step.get("url"), "record_digest": vendor.record_digest(record),
+        "recorded": {k: v for k, v in stored.items() if k != "measured"} if stored else None,
+        "status": status, "checks": _plain(rows),
+        "unchecked_fields": sorted(dimensions.difference(row["field"] for row in rows)),
+    }
+
+
+def audit_catalog_dimensions(part_numbers: list[str] | None = None, *, tolerance_mm: float = .05) -> dict:
+    """Compare recorded STEP measurements without accessing vendor files or importing CAD.
+
+    The status applies only to the measured dimensions. A stale audit cannot
+    certify an edited record. Values straddling a tolerance after rounding are uncertain.
+    """
+    from collections import Counter
+
+    if (isinstance(tolerance_mm, bool) or not isinstance(tolerance_mm, (int, float))
+            or not math.isfinite(tolerance_mm) or tolerance_mm < 0):
+        raise catalog.CatalogError("tolerance_mm must be a finite, nonnegative number")
+    if part_numbers is None:
+        records = catalog.list_parts()
+    else:
+        records = [catalog.load_part(pn) for pn in dict.fromkeys(part_numbers)]
+    parts = [_dimensions(record, tolerance_mm) for record in records]
+    return {"parts": parts, "summary": dict(Counter(p["status"] for p in parts)),
+            "tolerance_mm": tolerance_mm, "profile_tolerance_mm": vendor.PROFILE_TOLERANCE_MM,
+            "scope": "Recorded STEP dimensions only. Verify unchecked fields against the current vendor drawing."}
+
+
 def listing_row(record: dict) -> dict:
     """Public catalog summary shared by the CLI and the standalone catalog build."""
     return {

@@ -74,11 +74,11 @@ class PreparedPrescription:
 
         return exit_pupil(self, wavelength_nm)
 
-    def imaging(self, *, samples: int = 128, defocus_mm=None, weights=None) -> dict:
-        """Scalar on-axis diffraction at the sensor and optional through-focus offsets."""
+    def imaging(self, *, samples: int = 128, defocus_mm=None, weights=None, field_deg=None) -> dict:
+        """Scalar diffraction at the sensor. Optional field_deg gives horizontal and vertical incident angles."""
         from .imaging import imaging
 
-        return imaging(self, samples=samples, defocus_mm=defocus_mm, weights=weights)
+        return imaging(self, samples=samples, defocus_mm=defocus_mm, weights=weights, field_deg=field_deg)
 
     def _run(self, source, batch_size: int, detailed: bool = False, image: tuple | None = None):
         from .._native import native, workers
@@ -126,10 +126,10 @@ class PreparedPrescription:
 
 def run_design(spec: Prescription, *, optimize: bool = False, imaging: bool = False,
                export_only: bool = False, rays: int = 200, batch_size: int = 65536,
-               samples: int = 128, defocus_mm=None, weights=None) -> tuple[Prescription, dict]:
+               samples: int = 128, defocus_mm=None, weights=None, field_deg=None) -> tuple[Prescription, dict]:
     """Optimize when requested, then evaluate the chosen prescription."""
     if export_only:
-        if optimize or imaging or defocus_mm is not None or weights is not None:
+        if optimize or imaging or defocus_mm is not None or weights is not None or field_deg is not None:
             raise SceneError("export_only cannot be combined with optimization or imaging")
         return spec, {"kind": "sequential", "name": spec.name, "entrance_pupil_mm": spec.entrance_pupil_mm,
                       "image_gap_mm": spec.lenses[-1].gap_after}
@@ -141,6 +141,6 @@ def run_design(spec: Prescription, *, optimize: bool = False, imaging: bool = Fa
     if optimize:
         report.pop("warning", None)
         report["optimization"] = solution
-    if imaging or defocus_mm is not None or weights is not None:
-        report["imaging"] = prepared.imaging(samples=samples, defocus_mm=defocus_mm, weights=weights)
+    if imaging or defocus_mm is not None or weights is not None or field_deg is not None:
+        report["imaging"] = prepared.imaging(samples=samples, defocus_mm=defocus_mm, weights=weights, field_deg=field_deg)
     return spec, report

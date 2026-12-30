@@ -71,11 +71,24 @@ void bind_attach(nb::module_& m) {
         return nb::make_tuple(amp.array(),q.array());
     });
     m.def("beamlet_select", [](Spec params, double waist, XY sample, Col area, Col weight, XY p,
-                               Array<const double,-1,4,4> jac, Unit unit, Array<const bool,-1> kink,
+                               Array<const double,-1,4,4> jac, nb::object residuals, Array<const bool,-1> kink,
                                const std::vector<double>& choices) {
         const auto n=area.size();
         if (choices.empty()) throw nb::value_error("Missing beamlet widths");
-        om::check_rows(n,sample,area,weight,p,jac,unit,kink);
+        om::check_rows(n,sample,area,weight,p,jac,kink);
+        // A generator recovers a tile on demand from the global adjacency
+        // table. Keep the same score reductions over the entire pupil.
+        const bool tiled = PyCallable_Check(residuals.ptr());
+        const auto tile = tiled ? std::size_t(4096) : n;
+        auto load = [&](std::size_t first) {
+            auto count = std::min(n-first,tile);
+            Unit data = nb::cast<Unit>(tiled ? residuals(first, first+count) : residuals);
+            om::check_rows(count,data);
+            return data;
+        };
+        Unit unit = load(0);
+        const auto neighbours = unit.shape(1);
+        std::size_t start = 0;
         auto l=spec(params);
         l.z_waist=waist;
         om::Owned<Complex> amp(n), q0(n,4), q(n,4), factor(n);
@@ -97,7 +110,16 @@ void bind_attach(nb::module_& m) {
                 regular[i]=trial.detector.regular;
                 spread[i]=trial.spread;
             };
-            width=select_width(l,n,read,write,choices,unit.data(),unit.shape(1)).width;
+            auto residual = [&](std::size_t i) {
+                if (i < start || i >= start+tile) {
+                    nb::gil_scoped_acquire acquire;
+                    unit = load(i);
+                    if (unit.shape(1) != neighbours) throw nb::value_error("Inconsistent neighbour count");
+                    start = i;
+                }
+                return unit.data()+(i-start)*neighbours*4;
+            };
+            width=select_width(l,n,read,write,choices,residual,neighbours).width;
         }
         return nb::make_tuple(width,amp.array(),q.array(),factor.array(),regular.array(),spread.array(),q0.array());
     });

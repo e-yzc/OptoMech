@@ -2,6 +2,7 @@
 where paths meet, line foci in an arm, and the optimizer on a port."""
 
 import math
+from importlib import import_module
 
 import numpy as np
 import pytest
@@ -27,12 +28,33 @@ def _port_powers(scene, names):
     return out
 
 
-def test_coherent_replay_keeps_global_neighbours_and_the_dark_port():
+def test_replay_reuses_small_residuals_across_width_trials(monkeypatch):
+    attach = import_module("optomech.wave.attach")
+    inverse = attach._inverse_each
+    rows = []
+
+    def counted(maps):
+        rows.append(len(maps))
+        return inverse(maps)
+
+    # This oblique detector forces several width trials on the same pupil.
+    scene = scene_from_dict(dict(sources=[gaussian(.02, rays=8193)], elements=[
+        dict(name="D", type="detector", position=[1, 0, 0], axis=[1, 1, 0], diameter=20)]))
+    monkeypatch.setattr(attach, "_inverse_each", counted)
+    trace_coherent(scene, batch_size=2048, fallback=False)
+    assert sum(rows) == 8193
+
+
+def test_coherent_replay_keeps_global_neighbours_and_the_dark_port(monkeypatch):
     from optomech import wave
 
-    scene = _michelson(d1=LAM / 4)
+    # Four contributions per launch put the last rays in a second width tile.
+    # Exercise both cached and tiled residuals on the same pupil.
+    attach = import_module("optomech.wave.attach")
+    scene = _michelson(d1=LAM / 4, rays=1025)
     reference = trace(scene, record_segments=False)
-    for size in (19, 53):
+    for size, budget in ((97, attach._REPLAY_RESIDUAL_BYTES), (271, 0)):
+        monkeypatch.setattr(attach, "_REPLAY_RESIDUAL_BYTES", budget)
         result = trace_coherent(scene, batch_size=size, fallback=False)
         assert result.rays_traced == reference.rays_traced
         assert result.unpolarized_interference == reference.unpolarized_interference

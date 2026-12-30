@@ -1,6 +1,7 @@
 #include "prescription.h"
 #include "geometric.h"
 #include "ordered.h"
+#include "irradiance.h"
 #include <algorithm>
 #include <charconv>
 #include <cmath>
@@ -183,6 +184,43 @@ std::string Prescription::bench() const {
     return out.str();
 }
 
+// A validated ordered bench has exactly two faces per lens, followed by
+// the sensor. The summary and direct image routes use the same surface table.
+static om::ordered::Summary trace_colour(const Scene& scene, std::size_t i, double pupil,
+                                         std::size_t rays, std::size_t batch, std::size_t workers, Image* image) {
+    using namespace physics;
+    const auto& src = scene.sources[i];
+    // The general scene appends barrel edges after the detector. Those
+    // blockers are not part of the ordered path.
+    const auto n = 2*scene.elements.size()-1;
+    check(n <= scene.packed.names.size() && scene.packed.si[(n-1)*NI+I_KIND]==KIND_DETECTOR,
+          "expected two lens faces per singlet followed by the sensor");
+    std::vector<om::ordered::Face> faces;
+    faces.reserve(n);
+    for (std::size_t k=0; k<n; ++k) {
+        auto f = scene.packed.sf.data()+k*NF;
+        auto t = scene.packed.ntab.data()+(k*scene.sources.size()+i)*NTAB_COLS;
+        faces.push_back({f[O], f[C], square(f[APRAD]), t[0], k+1==n ? 1. : t[0]/t[1]});
+    }
+    return om::ordered::trace(faces,src.position[0],pupil,src.power,src.wavelength_nm,rays,batch,workers,
+                              nullptr,image);
+}
+
+void ordered_image(const Scene& scene, double pupil, const std::string& source, Image& image,
+                   std::size_t rays, std::size_t batch, std::size_t workers) {
+    check(rays && rays <= 100000000, "expected 1 to 100000000 rays per wavelength");
+    bool matched = false;
+    image.stop = rays;
+    for (std::size_t i=0; i<scene.sources.size(); ++i) {
+        const auto& src = scene.sources[i];
+        if ((!source.empty() && source!=src.name) ||
+            (image.wavelength && image.wavelength!=src.wavelength_nm)) continue;
+        matched = true;
+        trace_colour(scene, i, pupil, rays, batch, workers, &image);
+    }
+    check(matched, "unknown source or wavelength");
+}
+
 std::string fixed_report(const Prescription& p, Records& records, std::size_t rays,
                          std::size_t batch, std::size_t workers, bool export_only) {
     using namespace physics;
@@ -195,13 +233,7 @@ std::string fixed_report(const Prescription& p, Records& records, std::size_t ra
     out << R"(,"rays_per_wavelength":)" << rays << R"(,"by_source":{)";
     for (std::size_t i=0; i<scene.sources.size(); ++i) {
         const auto& src = scene.sources[i];
-        std::vector<om::ordered::Face> faces;
-        for (std::size_t k=0; k<=2*p.lenses.size(); ++k) {
-            auto f = scene.packed.sf.data()+k*NF;
-            auto t = scene.packed.ntab.data()+(k*scene.sources.size()+i)*NTAB_COLS;
-            faces.push_back({f[O], f[C], square(f[APRAD]), t[0], k==2*p.lenses.size() ? 1. : t[0]/t[1]});
-        }
-        auto s = om::ordered::trace(faces,src.position[0],p.pupil,src.power,src.wavelength_nm,rays,batch,workers);
+        auto s = trace_colour(scene, i, p.pupil, rays, batch, workers, nullptr);
         auto [w,x,y,rms,opl] = s.metrics();
         if (i) out << ',';
         out << quote(src.name) << R"(:{"wavelength_nm":)" << src.wavelength_nm

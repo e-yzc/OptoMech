@@ -1,11 +1,14 @@
+#include "optimize_bind.h"
 #include "geometric.h"
 #include "image_bind.h"
 #include "image_cli.h"
 #include "records.h"
+#include "report.h"
 #include "spot.h"
 #include "owned.h"
 #include <map>
 #include <nanobind/stl/array.h>
+#include <nanobind/stl/map.h>
 #include <nanobind/stl/optional.h>
 #include <nanobind/stl/string.h>
 #include <nanobind/stl/tuple.h>
@@ -16,7 +19,17 @@ using namespace optomech;
 using Column = om::Array<const double, -1>;
 
 void bind_geometric(nb::module_& m) {
+    bind_damped_search(m);
+    m.def("default_depths", &default_depths);
     using namespace nb::literals;
+    m.def("missed_message", &missed_message);
+    m.def("clipped_message", &clipped_message);
+    m.def("inline_report", [](const std::string& text, nb::callable part, nb::callable material,
+                               std::size_t workers, bool primitives) {
+        Records records([&](const std::string& key){return nb::cast<std::string>(part(key));},
+                        [&](const std::string& key){return nb::cast<std::string>(material(key));});
+        return inline_report(parse_scene_yaml(text), records, workers, primitives);
+    });
     m.def("image_edges", [](double center, double size, std::size_t n) {
         if (n > 16384) throw nb::value_error("Too many image bins");
         om::Owned<double> edges(n+1);
@@ -124,11 +137,11 @@ void bind_geometric(nb::module_& m) {
         }
         return out.array();
     });
-    m.def("measure_spot", [](Column x, Column y, om::Array<const double,-1,3> d, Column w, Column opl) {
-        om::check_rows(w.size(),x,y,d,w,opl);
+    m.def("ray_report", [](Column x, Column y, om::Array<const double,-1,3> d, Column w, Column opl,
+                           Column nm, std::size_t count, bool fit) {
+        om::check_rows(w.size(),x,y,d,w,opl,nm);
         nb::gil_scoped_release release;
-        auto s=measure_spot(w.size(),x.data(),y.data(),d.data(),w.data(),opl.data());
-        return std::make_tuple(s.power,s.x,s.y,s.rms,s.radius,s.divergence,s.tilt_x,s.tilt_y,s.mean_opl,
-                               s.collimated,s.shift,s.focused_radius);
+        auto r=ray_report(w.size(),x.data(),y.data(),d.data(),w.data(),opl.data(),nm.data(),fit);
+        return ray_json(count,r,fit && r.waves.has_value());
     });
 }

@@ -13,6 +13,15 @@ from ..scene import SceneError, _is_number
 from .angular import AngularGrid, _norm2
 
 
+def check_planes(planes, solver, output, samples, wavelength, padding):
+    if not isinstance(planes, dict) or not all(isinstance(k, str) and k for k in planes):
+        raise SceneError("plane_widths_mm must map element names to positive widths")
+    if planes and (solver not in ("auto", "scaled") or output is None):
+        raise SceneError("Intermediate widths need solver auto or scaled and an explicit output_width_mm")
+    for width in planes.values():
+        AngularGrid(width, samples, wavelength, padding)
+
+
 def _axis(values: np.ndarray, name: str) -> tuple[np.ndarray, float]:
     axis = np.asarray(values, dtype=float)
     if axis.ndim != 1 or not 2 <= len(axis) <= 2048 or not np.isfinite(axis).all():

@@ -341,9 +341,24 @@ def _mount_model(m: dict):
     if m.get("style") == "platform":  # a slab under the optic; the origin is the centre of the optic it carries
         return bd.Pos(0, 0, m["height"] / 2 - m["axis_height"]) * bd.Box(m["thickness"], m["width"], m["height"])
     ri, ro, t, ah = m["optic_diameter"] / 2, m["width"] / 2, m["thickness"], m["axis_height"]
-    bore = bd.Rot(0, 90, 0) * bd.Cylinder(ri, t + 2)
     if "seat_depth" in m:
-        return bd.Pos(0, 0, ro - ah) * bd.Box(t, 2 * ro, 2 * ro) - bore
+        from OCP.BRepAlgoAPI import BRepAlgoAPI_Cut
+        from OCP.BRepPrimAPI import BRepPrimAPI_MakeBox
+        from OCP.gp import gp_Pnt
+
+        # The optic loads from +x. Continue the minimum clear opening
+        # behind its seat, conservatively through both nominal plates.
+        clear = m.get("clear_aperture", 2*ri) / 2
+        shoulder, end = t/2 - m["seat_depth"], t/2 + 1
+        if 0 < clear < ri and 0 < m["seat_depth"] < t:
+            tool = _turned_profile(((0, -end), (clear, -end), (clear, shoulder),
+                                    (ri, shoulder), (ri, end), (0, end)))
+        else:
+            tool = bd.Cylinder(ri, t + 2)
+        bore = bd.Rot(0, 90, 0) * tool
+        body = BRepPrimAPI_MakeBox(gp_Pnt(-t/2, -ro, -ah), t, 2*ro, 2*ro).Solid()
+        return _wrap(_cut_result(BRepAlgoAPI_Cut(body, bore.wrapped).Shape()))
+    bore = bd.Rot(0, 90, 0) * bd.Cylinder(ri, t + 2)
     body = bd.Rot(0, 90, 0) * bd.Cylinder(ro, t)
     if ah > ro:
         body += bd.Pos(0, 0, -(ah + ro) / 2 + 0.5) * bd.Box(t, _STEM_WIDTH, ah - ro + 1)
@@ -378,6 +393,63 @@ def _model_settings(record: dict) -> dict:
     return {}
 
 
+def _turned_profile(section):
+    """Revolve an ordered section of (radius, z) pairs about the z axis."""
+    from OCP.BRepBuilderAPI import BRepBuilderAPI_MakeFace, BRepBuilderAPI_MakePolygon
+    from OCP.BRepPrimAPI import BRepPrimAPI_MakeRevol
+    from OCP.gp import gp_Ax1, gp_Dir, gp_Pnt
+    from OCP.TopoDS import TopoDS
+
+    profile = BRepBuilderAPI_MakePolygon()
+    for radius, z in section:
+        profile.Add(gp_Pnt(radius, 0, z))
+    profile.Close()
+    face = BRepBuilderAPI_MakeFace(profile.Wire(), True).Face()
+    axis = gp_Ax1(gp_Pnt(), gp_Dir(0, 0, 1))
+    return _wrap(TopoDS.Solid(BRepPrimAPI_MakeRevol(face, axis).Shape()))
+
+
+def _holder(m: dict):
+    height, outer = m["height"], m["diameter"]/2
+    bore, floor = m.get("bore_diameter", 12.8)/2, height - m["bore_depth"]
+    return _turned_profile(((0, 0), (outer, 0), (outer, height), (bore, height), (bore, floor), (0, floor)))
+
+
+def _slotted_base(m: dict, open_end: bool):
+    """Model the nominal M6 shank sweep. No thread, clearance or head recess is inferred."""
+    from OCP.BRepBuilderAPI import BRepBuilderAPI_MakeEdge, BRepBuilderAPI_MakeFace, BRepBuilderAPI_MakeWire
+    from OCP.BRepPrimAPI import BRepPrimAPI_MakePrism
+    from OCP.GC import GC_MakeArcOfCircle
+    from OCP.gp import gp_Ax2, gp_Circ, gp_Dir, gp_Pnt, gp_Vec
+    from OCP.TopoDS import TopoDS
+
+    left, half = -m["hole_from_end"], m["width"]/2
+    right, near, far, r = left + m["length"], m["reach_min"], m["reach_max"], 3.
+
+    def wire(points):
+        edges = BRepBuilderAPI_MakeWire()
+        for p, q in zip(points, points[1:] + points[:1], strict=True):
+            a, b = gp_Pnt(*p, 0), gp_Pnt(*q, 0)
+            if p == (near, -r) and q == (near, r):
+                edge = BRepBuilderAPI_MakeEdge(GC_MakeArcOfCircle(a, gp_Pnt(near-r, 0, 0), b).Value())
+            elif p == (far, r) and q == (far, -r):
+                edge = BRepBuilderAPI_MakeEdge(GC_MakeArcOfCircle(a, gp_Pnt(far+r, 0, 0), b).Value())
+            else:
+                edge = BRepBuilderAPI_MakeEdge(a, b)
+            edges.Add(edge.Edge())
+        return edges.Wire()
+
+    slot = [(near, -r), (near, r)]
+    notch = [(right, -r), *slot, (right, r)] if open_end else []
+    outline = [(left, -half), (right, -half), *notch, (right, half), (left, half)]
+    face = BRepBuilderAPI_MakeFace(wire(outline), True)
+    if not open_end:
+        face.Add(wire([*slot, (far, r), (far, -r)]))
+    hole = gp_Circ(gp_Ax2(gp_Pnt(), gp_Dir(0, 0, -1)), r)
+    face.Add(BRepBuilderAPI_MakeWire(BRepBuilderAPI_MakeEdge(hole).Edge()).Wire())
+    return _wrap(TopoDS.Solid(BRepPrimAPI_MakePrism(face.Face(), gp_Vec(0, 0, m["thickness"])).Shape()))
+
+
 def model_body(record: dict, table_holes: bool = True):
     """A body built from the record's dimensions, in the part frame."""
     import build123d as bd
@@ -395,10 +467,10 @@ def model_body(record: dict, table_holes: bool = True):
     if kind == "post":  # the origin is the bottom end
         return bd.Pos(0, 0, m["length"] / 2) * bd.Cylinder(m["diameter"] / 2, m["length"])
     if kind == "post_holder":  # the origin is the centre of the bottom face
-        h, depth = m["height"], m["bore_depth"]
-        bore = bd.Pos(0, 0, h - depth / 2 + 0.5) * bd.Cylinder(m.get("bore_diameter", 12.8) / 2, depth + 1)
-        return bd.Pos(0, 0, h / 2) * bd.Cylinder(m["diameter"] / 2, h) - bore
+        return _holder(m)
     if kind == "base":  # the origin is under the holder hole, x points along the slot
+        if record["part_number"] in ("BA1S/M", "GB-60"):
+            return _slotted_base(m, open_end=record["part_number"] == "BA1S/M")
         end = m.get("hole_from_end", m["width"] / 2)
         return bd.Pos(m["length"] / 2 - end, 0, m["thickness"] / 2) * bd.Box(m["length"], m["width"], m["thickness"])
     if kind == "breadboard":
@@ -640,9 +712,6 @@ def _drilled_box(s: mechanics.Shape, shapes):
     from OCP.BRepAlgoAPI import BRepAlgoAPI_Cut
     from OCP.BRepPrimAPI import BRepPrimAPI_MakeCylinder
     from OCP.gp import gp_Ax2, gp_Dir, gp_Pnt
-    from OCP.TopAbs import TopAbs_SOLID
-    from OCP.TopExp import TopExp_Explorer
-    from OCP.TopoDS import TopoDS
 
     body = _box_solid(s)
 
@@ -664,13 +733,21 @@ def _drilled_box(s: mechanics.Shape, shapes):
         origin = tuple(s.center[i] + bz * ez[i] + x0 * ex[i] for i in range(3))
         body = cut(origin, ex, s.bore_radius, s.size[0] + 2 if s.bore_end is None else s.bore_end - x0)
 
+    return _cut_result(body)
+
+
+def _cut_result(body):
+    """Extract a machined solid, preserving disconnected pieces as a compound."""
+    from OCP.TopAbs import TopAbs_SOLID
+    from OCP.TopExp import TopExp_Explorer
+    from OCP.TopoDS import TopoDS
+
     solids = TopExp_Explorer(body, TopAbs_SOLID)
     if solids.More():
         first = TopoDS.Solid(solids.Current())
         solids.Next()
         if not solids.More():
             return first
-    # A cut can split a plate into disconnected parts. Preserve every piece.
     import build123d as bd
 
     return bd.Compound(body)

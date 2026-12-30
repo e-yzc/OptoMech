@@ -44,6 +44,7 @@ Leave both widths out for automatic selection. Check `solver` in the report.
   solver can estimate both windows from the Gaussian beam parameter. Auto
   can select this method when the predicted widths differ by more than a
   factor of four. Check the phase warning at high angles.
+  Use `plane_widths_mm` to change the window at intermediate optics.
 - `surface` traces a meridian through the actual sag, uses local incidence
   angles for refraction and maps power between annuli. It supports one centred
   rotationally symmetric objective or axial focusing mirror, or two transmitting
@@ -106,6 +107,53 @@ spot and coupling. Hard edges can converge slowly. A folded or singular pupil
 cannot be represented by a single sheet. Avoid paths that cross an internal
 focus within a group. Split routes, separate stops and arbitrary hardware
 shadows are outside the mesh calculation.
+
+### Sampling an internal focus
+
+Consider a 4f relay with 100 mm lenses, a 633 nm Gaussian waist of radius
+0.4 mm at the input and a filter called `mid` at the common focus. The waist
+there has radius λf/(πw), about 0.050 mm. Use a narrow window at the filter,
+then widen it again at the second lens `B`. In the `field` block, set
+
+```yaml
+solver: scaled
+width_mm: 3.2
+plane_widths_mm: {mid: 0.42, B: 3.2}
+output_width_mm: 3.2
+samples: 256
+```
+
+The same map works in Python and MCP. On the CLI, repeat
+`--plane-width-mm mid=0.42 --plane-width-mm B=3.2`. Specify the detector
+window separately. A named width applies on arrival, on every visit.
+When the window changes the solver evaluates the complex Fresnel integral
+on the new grid. Other intermediate spans use angular spectrum propagation.
+Check `width_mm`, `propagation` and power at each step. With a clear relay,
+expect the original waist size at the image and a phase shift of π relative
+to the carrier. Curved faces use vertex phase screens in this calculation.
+
+For overlapping coherent branches with known phase, Python also accepts
+`PupilSheet` objects in `optomech.wave.mesh.propagate_sheets(sheets, grid, distance_mm)`.
+Register each branch in the same transverse frame on an air plane before
+the caustic. Give the mapped coordinates, validity mask, real amplitude
+before area correction, unwrapped optical path including relative phase
+offsets and original pitch in mm. When disconnected patches overlap, the
+solver separates them along invalid cells in the input mesh. It adds their
+complex amplitudes before diffracting through focus. Use an `AngularGrid`
+and optionally a second grid as `output` for scaled propagation.
+
+For a connected mesh that folds during free flight in air, give each sheet
+`directions` of shape `(rows, columns, 3)` in the common frame. Set
+`clear_air_mm` to the axial distance back to a plane before the first fold.
+The solver traces each forward unit vector back to that plane, subtracts
+its geometric flight from the optical path, then diffracts across the
+whole interval. For example, to measure the field on the supplied folded
+plane with 20 mm of clear air back to the pupil, use
+`propagate_sheets([sheet], grid, 0., clear_air_mm=20.)`.
+The input grid must cover the earlier pupil. Include only geometric flight
+phase for that interval. Diffraction supplies the focus phase. Check both
+grids' diagnostics. A fold before the earlier plane, an intervening optic
+or unknown relative phases invalidate this construction.
 
 ### Reading the optical path
 

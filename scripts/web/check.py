@@ -27,9 +27,11 @@ def check(engine):
         assert viewer.locator("#tab-scene").evaluate("e => getComputedStyle(e.parentNode).backgroundColor") == panel_color
         viewer.locator('.bottomDock [data-side="bottom2"] [data-tab="analysis"].on').wait_for()
         assert viewer.locator('.bottomDock [data-side="bottom2"] [data-tab="monitors"]').is_visible()
-        assert viewer.locator("#views .on").get_attribute("data-view") == "schematic"
+        active_view = viewer.locator('button[data-view][aria-pressed="true"]')
+        assert active_view.get_attribute("data-view") == "schematic"
+        viewer.locator("#viewTools").click()
         viewer.locator('#views [data-view="iso"]').click()
-        assert viewer.locator("#views .on").get_attribute("data-view") == "iso"
+        assert active_view.get_attribute("data-view") == "iso"
         assert viewer.locator("#sourcesOn").is_checked() and not viewer.locator("#labelsOn").is_checked()
         source = viewer.locator(".label.src").first
         source.wait_for()
@@ -65,7 +67,7 @@ def check(engine):
         assert x.input_value() == "52.5"
         # Mounting stays open for live checks. Only focused panel controls
         # should consume their own keys.
-        viewer.get_by_role("button", name="+ Mount & posts", exact=True).click()
+        viewer.locator("#mountTools").click()
         panel = viewer.get_by_role("dialog", name="Mounting")
         panel.get_by_role("button", name="Close mounting").press("ArrowRight")
         assert x.input_value() == "52.5"
@@ -139,12 +141,13 @@ def check(engine):
                 bar = viewer.locator(selector).first
                 assert bar.evaluate("e => e.scrollWidth <= e.clientWidth && e.clientHeight < 44")
         page.set_viewport_size({"width": 1280, "height": 800})
-        viewer.get_by_role("button", name="Commands and shortcuts").click()
+        viewer.locator("#moreTools").click()
+        viewer.locator("#keys").click()
         search = viewer.get_by_role("searchbox", name="Find a command")
-        search.fill("side")
+        search.fill("top")
         search.press("Enter")
         assert not viewer.locator("#commands").is_visible()
-        assert viewer.locator("#views .on").get_attribute("data-view") == "side"
+        assert active_view.get_attribute("data-view") == "top"
         result = page.evaluate("""async () => {
             const call = async (path, body) => {
                 const r = await fetch('/design/Focus.yaml/api/' + path,
