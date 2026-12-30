@@ -490,6 +490,7 @@ Favourites and recent parts update across open catalogs in the same workspace.
 Search and filters apply to all three lists. The browser remembers the current
 list and filters across designs. Choose **Clear filters** to reset the search and filters.
 
+Use **Component**, **Source** or **Monitor** on the toolbar to switch what you are adding.
 Select **Keep open** to place several components in succession. Each **Add & trace** saves one
 undoable edit and sets the new component as the next placement reference. Choose **Done** to finish.
 Right-click an optic and choose **Replace component** to swap its prescription in place. The picker
@@ -601,11 +602,13 @@ agent session step by step instead. The same memory check applies to live scenes
 Use `--rays N` to reduce sampling or `--allow-large` to accept the estimated memory use.
 The viewer opens in **Schematic**. Press **1** for Schematic, **2** for Top, **3** for 3D
 or **4** for Iso. The view buttons sit next to **Fit** in the viewer.
-Click **3D** for perspective or use its arrow for Top and Iso.
+Click **3D** for perspective. Hover over the view controls to bring them to full opacity.
 Click **Fit** at the top left of the viewer or press **F** to fit the bench.
 Toggle **Snap** in the bottom status bar or press **S**.
-**Analysis** and **Monitors** share the right panel.
-The other tabs sit on the left. Narrow windows group the tabs in a single panel.
+The upper right panel holds **Scene**, **Layers** and **Properties**.
+**Monitors** and **Analysis** sit below it. **Optimizer**, **Notes** and **Errors** sit under the bench.
+Narrow windows group the tabs in a single panel. Use the left and right arrow keys to switch
+tabs within a focused panel. Saved layouts stay in place until you reset them.
 The **Scene** tab contains the searchable component tree and parts list.
 Find detector results and clipping in **Analysis**. Press **?** to search commands and panels.
 **Errors** turns bold yellow for warnings and bold red for errors. Expand a row to see details.
@@ -644,7 +647,7 @@ on, dragging uses 1 mm increments between targets. A dragged component can snap 
 another centre, optical axis, ray or table hole without changing its orientation.
 On a constrained drag, aim near the point where the chosen axis crosses the ray.
 
-Use **M** or **Arrange → Move exactly** to enter signed X, Y and Z offsets in mm.
+Use **M** or the **Move** toolbar button to enter signed X, Y and Z offsets in mm.
 Offsets apply to the current selection, including unsaved positions. Set **Nudge step**
 here too. Apply with zero offsets to change just the step. In Select mode, arrow keys
 nudge in XY. Page Up and Page Down adjust Z from any view. Hold
@@ -674,9 +677,9 @@ rename or duplicate it. They do not change the YAML file.
 
 **Groups and assembly placement**
 
-Ctrl-click (⌘-click on Mac) to select multiple components. Choose **Arrange → Group**
+Ctrl-click (⌘-click on Mac) to select multiple components. Choose **Group** on the toolbar
 or press **Ctrl/⌘ G**. Matching G1, G2 and similar labels in Scene identify members.
-Click any member to select its whole group. **Ctrl/⌘ Shift G** ungroups the selection.
+Click any member to select its whole group. Click **Ungroup** or press **Ctrl/⌘ Shift G** to separate its members.
 Grouping several groups merges them into one. Undo restores the previous groups.
 Group membership stays in this browser's workspace and follows a design when you
 rename or duplicate it. Saving writes the resulting component positions and axes to YAML.

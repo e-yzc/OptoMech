@@ -18,7 +18,7 @@
 #partInfo { overflow-wrap:anywhere; }
 #specific { clear:both; }
 #replaceHint { margin:10px 0; line-height:1.5; overflow-wrap:anywhere; }
-#partDialog.replacing :is(#placement,#partTabs), #specific:empty { display:none; }
+#partDialog.replacing #placement, #specific:empty { display:none; }
 #partDialog #repeatLabel { display:flex; align-items:center; gap:5px; font-size:12px; cursor:pointer; }
 #partDialog #repeatAdd { margin:0; width:14px; height:14px; accent-color:var(--sel); }
 #partDialog.replacing #repeatLabel { display:none; }

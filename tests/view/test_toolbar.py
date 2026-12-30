@@ -15,18 +15,19 @@ def run_js(check):
     subprocess.run(["node", "--input-type=module", "-"], input=script + check, text=True, cwd=STATIC, check=True)
 
 
-def test_view_shortcuts_and_3d_submenu():
+def test_view_shortcuts_and_direct_views():
     run_js(r"""
 import {readFileSync} from 'node:fs';
 const html = readFileSync('index.html','utf8');
 const direct = html.split('id="viewGroup"')[1].split('id="focalGuides"')[0];
-const toolbarMarkup = html.split('id="toolbar"')[1].split('id="views" popover')[0];
+const toolbarMarkup = html.split('id="toolbar"')[1].split('id="moreMenu" popover')[0];
 assert.ok(!toolbarMarkup.includes('data-view='));
 assert.match(toolbarMarkup,/id="add".*id="addSource".*id="addMonitor".*id="mountTools".*id="measureTools".*id="arrange".*id="distributeTools"/s);
 assert.match(html.split('id="stage"')[1].split('<aside')[0],/id="fitView".*id="viewGroup"/s);
 assert.ok(!direct.includes('data-view="fit"'));
 assert.match(html.split('id="stage"')[1].split('<aside')[0],/data-view="fit"[^>]*aria-keyshortcuts="F"/);
-const submenu = html.split('id="views" popover>')[1].split('</div>')[0];
+assert.doesNotMatch(html,/id="(partTabs|viewTools|views)"/);
+assert.match(toolbarMarkup,/id="groupSelection".*id="lockSelection".*id="moveExactly"/s);
 assert.ok(html.split('<footer id="traceBar">')[1].split('</footer>')[0].includes('id="snapBtn"'));
 function buttons(markup) {
   return [...markup.matchAll(/<button data-view="(\w+)" aria-keyshortcuts="(\d)"[^>]*>([^<]+)/g)]
@@ -35,18 +36,14 @@ function buttons(markup) {
       getAttribute:k => k === 'aria-keyshortcuts' ? key : label,setAttribute(){}
     }));
 }
-const main = buttons(direct), menu = buttons(submenu), caption = {};
-const nodes = {viewGroup:{querySelectorAll:()=>main},views:{querySelectorAll:()=>menu,contains:b=>menu.includes(b)},
-  viewTools:{querySelector:()=>caption,setAttribute(){},classList:{toggle(){}}}};
-const controls = viewControls(id=>nodes[id]);
+const main = buttons(direct);
+const controls = viewControls(()=>({querySelectorAll:()=>main}));
 assert.deepEqual([...controls.keys].sort(),[['1','schematic'],['2','top'],['3','persp'],['4','iso']]);
 assert.equal(controls.has('side'),false);
-assert.deepEqual(main.map(b=>b.dataset.view),['schematic','persp']);
-assert.deepEqual(menu.map(b=>b.dataset.view),['top','iso']);
-for(const [view,label] of [['top','Top'],['persp',''],['iso','Iso'],['schematic','']]) {
+assert.deepEqual(main.map(b=>b.dataset.view),['schematic','top','persp','iso']);
+for(const view of controls.keys.values()) {
   controls.show(view);
-  assert.equal(caption.textContent,label);
-  assert.deepEqual([...main,...menu].filter(b=>b.classList.on).map(b=>b.dataset.view),[view]);
+  assert.deepEqual(main.filter(b=>b.classList.on).map(b=>b.dataset.view),[view]);
 }
 """)
 

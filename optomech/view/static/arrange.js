@@ -308,7 +308,6 @@ export function arrangement({$,h,state,drafts,begin,finish,preview,startSlide=be
     const {names,isLocked,enabled} = state();
     $('arrangeNote').textContent = names.some(isLocked) ? 'Unlock the selection to arrange it.' :
       items.length ? 'Reference '+items[0].entry.name+'  ('+items.length+' selected)' : 'Select a component to move or rotate.';
-    $('moveExactly').disabled = !enabled || !items.length || items.length !== names.length;
     $('turnSet').disabled = !enabled || !canTurn(items);
     const count = unitsOf(items).length;
     for (const id of ['align','matchHeight']) $(id).disabled = count < 2;

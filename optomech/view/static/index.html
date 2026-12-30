@@ -58,7 +58,8 @@
   .tab summary small.warn { color:var(--warn); }
   #tab-scene h1 { overflow-wrap:anywhere; }
   #stage { position: relative; min-width: 0; overflow: hidden; }
-  #viewCluster { position:absolute; top:12px; left:12px; z-index:6; display:flex; gap:6px; }
+  #viewCluster { position:absolute; top:12px; left:12px; z-index:6; display:flex; gap:6px; opacity:.5; }
+  #viewCluster:hover, #viewCluster:has(:focus-visible) { opacity:1; }
   #fitView { display:grid; place-items:center;
     width:34px; height:34px; padding:0; background:#151d27f5; color:#d4e0ed;
     border:1px solid #45586c; border-radius:9px; box-shadow:0 3px 10px #0003; cursor:pointer; }
@@ -282,8 +283,7 @@
   #partDialog.docked #partForm > .row:last-child { bottom:-12px; }
   #partDialog #partHeading { margin:0; }
   #partForm > .row:last-child { border-top:1px solid var(--line); }
-  #partTabs { display:flex; margin:10px 0; }
-  #partTabs button { flex:1; }
+  #partForm > .row:first-child { margin-bottom:10px; }
   #partChoice { position:relative; font-size:12px; overflow:auto; max-height:154px; margin:5px 0 8px; background:var(--bg); border:1px solid #344153; border-radius:5px; }
   #partChoice [role=option] { cursor:pointer; display:grid; grid-template-columns:1.2fr 1fr 1.2fr; padding:6px 8px; gap:5px; align-items:center; }
   #partChoice [role=option] > span { overflow:hidden; white-space:nowrap; text-overflow:ellipsis; }
@@ -365,8 +365,6 @@
   :is(#arrangeMenu,#distributeMenu) .arrangeSection { border-top:1px solid var(--line); margin-top:12px; padding-top:6px; }
   :is(#arrangeMenu,#distributeMenu) .meta { line-height:1.45; margin:6px 0; }
   :is(#arrangeMenu,#distributeMenu) .row { flex-wrap:nowrap; }
-  :is(#arrangeMenu,#distributeMenu) .arrangeActions { margin-top:10px; flex-wrap:wrap; }
-  :is(#arrangeMenu,#distributeMenu) .arrangeActions button { flex:auto; }
   #arrangeNote { overflow-wrap:anywhere; }
   #spacingValue { min-width:0; width:68px; }
   :is(#arrangeMenu,#distributeMenu) :disabled { opacity:.5; cursor:default; }
@@ -407,8 +405,13 @@
   <div class="toolGroup">
     <button class="btn" id="mountTools" hidden aria-haspopup="dialog" aria-controls="mountPanel" title="Edit mounts and breadboard">Mounts</button>
     <button class="btn dropdown" id="measureTools" popovertarget="measureMenu">Measure</button>
-    <button class="btn dropdown" id="arrange" hidden title="Group, move, rotate or align components">Arrange</button>
+    <button class="btn dropdown" id="arrange" hidden title="Rotate or align components">Arrange</button>
     <button class="btn dropdown" id="distributeTools" hidden title="Distribute evenly or set centre spacing">Distribute</button>
+  </div>
+  <div class="toolGroup" id="selectionTools" role="group" aria-label="Selection actions" hidden>
+    <button id="groupSelection" title="Group selection (Ctrl/⌘ G)" disabled>Group</button>
+    <button id="lockSelection" title="Lock selection (L)" aria-keyshortcuts="L" disabled>Lock</button>
+    <button id="moveExactly" title="Move exactly (M)" aria-label="Move exactly" aria-keyshortcuts="M Shift+M" disabled>Move</button>
   </div>
   <div class="toolGroup documentTools">
     <span id="history" class="seg" hidden>
@@ -418,10 +421,6 @@
     </span>
     <button class="btn" id="moreTools" popovertarget="moreMenu">More tools</button>
   </div>
-</div>
-<div class="toolMenu" id="views" popover>
-  <button data-view="top" aria-keyshortcuts="2" title="Top view">Top</button>
-  <button data-view="iso" aria-keyshortcuts="4" title="Isometric view">Iso</button>
 </div>
 <div class="toolMenu" id="moreMenu" popover>
   <button data-mode="note">Note <kbd>N</kbd></button>
@@ -445,11 +444,6 @@
 </div>
 <div id="arrangeMenu" popover>
   <strong id="arrangeNote"></strong>
-  <div class="row arrangeActions">
-    <button id="moveExactly" class="btn" aria-keyshortcuts="M Shift+M">Move exactly…</button>
-    <button id="groupSelection" class="btn" title="Group selection (Ctrl/⌘ G)">Group</button>
-    <button id="ungroupSelection" class="btn" title="Ungroup selection (Ctrl/⌘ Shift G)">Ungroup</button>
-  </div>
   <div class="arrangeSection">
   <label>Rotate about <select id="turnPivot"><option value="each">Individual centres</option><option value="centre">Selection centre</option><option value="first">First selected</option></select></label>
   <form id="turnForm">
@@ -562,8 +556,6 @@
     <div class="row"><h1 id="partHeading"></h1>
       <button type="button" class="btn" id="partDock" style="margin-left:auto">Expand</button>
     </div>
-    <div id="partTabs" class="seg"><button id="opticTab" type="button">Optics</button><button id="sourceTab" type="button">Sources</button><button id="monitorTab" type="button">Monitors</button>
-    </div>
     <div id="replaceHint" class="meta" hidden></div>
     <div id="pickerBody">
       <div>
@@ -633,10 +625,9 @@
       <button id="fitView" type="button" data-view="fit" aria-label="Fit" aria-keyshortcuts="F" title="Fit the scene (F)"></button>
       <div id="viewGroup" role="group" aria-label="View">
         <button data-view="schematic" aria-keyshortcuts="1" title="Schematic with projected rays">Schematic</button>
-        <div id="spatialViews" role="group" aria-label="3D views">
-          <button data-view="persp" aria-keyshortcuts="3" title="3D perspective">3D</button>
-          <button class="btn dropdown" id="viewTools" popovertarget="views" aria-label="Other 3D views" title="Top (2) and Iso (4)"></button>
-        </div>
+        <button data-view="top" aria-keyshortcuts="2" title="Top view">Top</button>
+        <button data-view="persp" aria-keyshortcuts="3" title="3D perspective">3D</button>
+        <button data-view="iso" aria-keyshortcuts="4" title="Isometric view">Iso</button>
       </div>
     </div>
     <div id="focalGuides" aria-hidden="true"></div>
@@ -2703,17 +2694,30 @@ const editAction = designKeys({
   search:() => { switchTab('scene'); $('search').focus(); $('search').select(); },
   add:() => $('add').click(), source:() => $('addSource').click()
 });
-for (const command of ['group','ungroup']) {
-  $(command+'Selection').onclick = () => {
-    $('arrangeMenu').hidePopover();
-    editAction(command);
-  };
+function updateSelectionTools() {
+  const editable = selectionNames.length > 0 && selectionNames.every(name =>
+    lastData.sources.some(s => s.name === name && s.entry) || lastData.elements.some(e => e.name === name && e.entry));
+  const group = $('groupSelection'), lock = $('lockSelection');
+  const canGroup = editable && groups.canGroup(selectionNames);
+  const ungroup = editable && !canGroup && groups.canUngroup(selectionNames);
+  const unlock = editable && selectionNames.every(locks.isLocked);
+  for (const [button,label,key] of [[group,ungroup ? 'Ungroup' : 'Group',ungroup ? 'Ctrl/⌘ Shift G' : 'Ctrl/⌘ G'],
+    [lock,unlock ? 'Unlock' : 'Lock','L']]) {
+    button.querySelector('span').textContent = label;
+    button.setAttribute('aria-label',label);
+    button.dataset.hint = label+' selection ('+key+')';
+  }
+  group.disabled = !canGroup && !ungroup;
+  group.classList.toggle('on',ungroup);
+  lock.classList.toggle('on',unlock);
+  lock.disabled = !editable;
+  $('moveExactly').disabled = !editable || selectionNames.some(locks.isLocked);
 }
+$('groupSelection').onclick = () => editAction(groups.canGroup(selectionNames) ? 'group' : 'ungroup');
+$('lockSelection').onclick = locks.toggle;
 $('arrangeMenu').addEventListener('beforetoggle', event => {
   if (event.newState !== 'open') return;
   const multiple = groups.canGroup(selectionNames);
-  $('groupSelection').hidden = !multiple;
-  $('ungroupSelection').hidden = !groups.canUngroup(selectionNames);
   $('alignmentTools').hidden = !multiple;
   $('arrangeHint').hidden = multiple;
 });
@@ -2774,7 +2778,8 @@ const showCommands = commandPalette($, key => {
 $('workspaceKeys').hidden = !window.frameElement;
 
 function workbench(data) {
-  $('mountTools').hidden = !data.editor;
+  $('selectionTools').hidden = $('mountTools').hidden = !data.editor;
+  updateSelectionTools();
   $('arrange').hidden = $('distributeTools').hidden = !data.editor;
   loadOptimizer(data);
   analysis.load(data);
@@ -3112,6 +3117,7 @@ function measurementTools(el) {
 }
 
 async function renderInspect() {
+  updateSelectionTools();
   $('opticTools').replaceChildren();
   const box = $('inspect'); box.replaceChildren();
   const data = lastData;
@@ -4166,7 +4172,7 @@ async function poll(force = false) {
     if (data.error) {
       $('rayCount').hidden = true;
       $('docState').textContent = 'Error';
-      $('mountTools').hidden = $('arrange').hidden = $('distributeTools').hidden = true;
+      $('selectionTools').hidden = $('mountTools').hidden = $('arrange').hidden = $('distributeTools').hidden = true;
       $('reviewCounts').hidden = $('addTools').hidden = $('addMonitor').hidden = $('addSource').hidden = $('add').hidden = $('history').hidden = true;
       $('editor')?.remove();
       $('opticTools').replaceChildren();

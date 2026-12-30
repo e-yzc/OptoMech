@@ -1,5 +1,27 @@
 import { raiseWindow, windowLeft } from './floating.js';
 
+// Each row starts with the tab to show on a fresh bench. One strip on
+// narrow screens keeps the same reading order and leaves the canvas wide.
+const defaults = {
+  right:['scene','layers','inspect'],
+  right2:['monitors','analysis'],
+  bottom:['optimizer','notes','errors','session']
+};
+
+function dockLayout(tabs,saved,slots,narrow) {
+  const left = new Set(tabs), layout = [];
+  for (const row of saved) {
+    if (row.tab !== 'session' && (slots.includes(row.side) || row.side === 'float') && left.delete(row.tab)) {
+      layout.push(row);
+    }
+  }
+  for (const [side,group] of Object.entries(defaults)) {
+    for (const tab of group) if (left.delete(tab)) layout.push({tab,side:narrow ? 'bottom' : side});
+  }
+  for (const tab of left) layout.push({tab,side:'bottom'});
+  return layout;
+}
+
 // Each tab owns one DOM subtree, even when moved between dock groups and windows.
 export function docks({$, h, changed}) {
   const app = $('app'), storage = 'optomech.panels.1:' + location.pathname;
@@ -14,6 +36,7 @@ export function docks({$, h, changed}) {
   const edge = side => side.replace(/[23]$/,'');
   const narrow = matchMedia('(max-width: 800px)');
   const hosts = {}, widths = {};
+  let lastTab;
   const clamp = (v,min,max) => Math.max(min,Math.min(max,v));
   const menu = h('div',{class:'dockMenu',popover:'auto',role:'group','aria-labelledby':'dockMenuTitle'});
   const ghost = h('div',{id:'dockGhost',hidden:''});
@@ -44,6 +67,12 @@ export function docks({$, h, changed}) {
     }
     if (host.dataset.side === 'float') raiseWindow(host);
   }
+  function visit(b) {
+    if (b.style.display === 'none') return;
+    lastTab = b;
+    activate(b);
+    changed();
+  }
   const region = side => [hosts[side],hosts[side+'3'],hosts[side+'2']];
   function size() {
     for (const side of rails) {
@@ -59,7 +88,7 @@ export function docks({$, h, changed}) {
       }
       rail.hidden = !visible;
       const extent = bottom ? clamp(widths.bottom || app.clientHeight*.29,56,app.clientHeight*.54)
-        : clamp(widths[side] || app.clientWidth*.22,Math.min(145,app.clientWidth*.2),app.clientWidth*.45);
+        : clamp(widths[side] || Math.max(288,app.clientWidth*.22),Math.min(145,app.clientWidth*.2),app.clientWidth*.45);
       app.style.setProperty('--'+side,(visible ? extent : 0)+'px');
     }
     for (const win of app.querySelectorAll('.floatDock')) fit(win,win.offsetLeft,win.offsetTop);
@@ -136,7 +165,14 @@ export function docks({$, h, changed}) {
     menu.replaceChildren(h('strong',{id:'dockMenuTitle',text:b.firstChild.textContent}),picker,
       h('div',{class:'dockActions'},
         action('Float panel',() => move(b,'float',{left:windowLeft(355)}),{disabled:current === 'float' || null}),
-        action('Reset layout',() => { layout(); save(); changed(); })));
+        action('Reset layout',() => {
+          // Saving a flattened mobile layout would pin all tabs to the
+          // bottom when the window becomes wide again.
+          try { localStorage.removeItem(storage); } catch {}
+          lastTab = null;
+          layout();
+          changed();
+        })));
     const r = anchor.getBoundingClientRect();
     menu.showPopover();
     menu.style.left = clamp(r.right-menu.offsetWidth,4,innerWidth-menu.offsetWidth-4)+'px';
@@ -145,17 +181,9 @@ export function docks({$, h, changed}) {
   }
   function layout(state={}) {
     Object.keys(widths).forEach(k => delete widths[k]);
-    Object.assign(widths,{bottomRatio:.59},state.widths);
-    const seen = new Set();
-    for (const row of state.layout || []) {
-      const b = buttons.find(btn => id(btn) === row.tab);
-      if (!b || seen.has(b) || id(b) === 'session' || ![...names,'float'].includes(row.side)) continue;
-      seen.add(b);
-      place(b,row.side,row);
-    }
-    for (const b of buttons) if (!seen.has(b)) {
-      const results = ['analysis','monitors'].includes(id(b));
-      place(b,results && !narrow.matches ? 'bottom2' : 'bottom');
+    Object.assign(widths,{bottomRatio:.59,rightRatio:.465},state.widths);
+    for (const row of dockLayout(buttons.map(id),state.layout || [],names,narrow.matches)) {
+      place(buttons.find(b => id(b) === row.tab),row.side,row);
     }
     for (const host of Object.values(hosts)) {
       const first = [...host.querySelectorAll('[data-tab]')].find(b => b.style.display !== 'none');
@@ -198,16 +226,44 @@ export function docks({$, h, changed}) {
   }
   restore();
   narrow.addEventListener('change',() => {
-    const active = buttons.filter(b => b.classList.contains('on'));
     restore();
-    for (const b of active) activate(b);
+    if (lastTab && lastTab.style.display !== 'none') activate(lastTab);
     changed();
+  });
+  // Optimizer and Session become available only after the scene loads.
+  // Never leave a dock displaying an inaccessible editor.
+  const visibility = new MutationObserver(() => {
+    for (const host of app.querySelectorAll('.dock')) {
+      const active = host.querySelector('[data-tab].on');
+      if (active && active.style.display !== 'none') continue;
+      const first = [...host.querySelectorAll('[data-tab]')].find(b => b.style.display !== 'none');
+      if (first) activate(first);
+      else if (active) {
+        active.classList.remove('on');
+        active.setAttribute('aria-pressed','false');
+        panel(active).classList.remove('on');
+      }
+    }
+    size();
   });
   window.addEventListener('resize',size);
   for (const b of buttons) {
+    visibility.observe(b,{attributes:true,attributeFilter:['style']});
+    b.setAttribute('aria-controls',panel(b).id);
     b.title = 'Drag to float or dock Right-click for layout options';
     b.oncontextmenu = e => { e.preventDefault(); showMenu(b,b); };
-    b.onclick = () => { activate(b); changed(); };
+    b.onclick = () => visit(b);
+    b.onkeydown = e => {
+      if (e.altKey || e.ctrlKey || e.metaKey || e.shiftKey ||
+          !['ArrowLeft','ArrowRight','Home','End'].includes(e.key)) return;
+      e.preventDefault();
+      const tabs = [...b.parentElement.querySelectorAll('[data-tab]')].filter(t => t.style.display !== 'none');
+      const index = tabs.indexOf(b), count = tabs.length;
+      const next = e.key === 'Home' ? 0 : e.key === 'End' ? count-1 :
+        (index + (e.key === 'ArrowRight' ? 1 : -1) + count) % count;
+      tabs[next].focus({preventScroll:true});
+      visit(tabs[next]);
+    };
     b.onpointerdown = e => {
       if (e.button || !e.isPrimary) return;
       const rect = b.getBoundingClientRect(), host = b.closest('.dock');
@@ -259,10 +315,9 @@ export function docks({$, h, changed}) {
   }
   return name => {
     const b = buttons.find(btn => id(btn) === name);
-    if (!b) return;
-    activate(b);
+    if (!b || b.style.display === 'none') return;
     panel(b).scrollTop = 0;
     if (name === 'session') size();
-    changed();
+    visit(b);
   };
 }

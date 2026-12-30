@@ -739,7 +739,6 @@ export function picker(api) {
     const source = next === 'source';
     for (const key of ['optic','source','monitor']) {
       $(key+'Fields').hidden = $(key+'Fields').disabled = next !== key;
-      $(key+'Tab').classList.toggle('on',next === key);
     }
     $('preview').hidden = source || mode === 'monitor';
     partError('');
@@ -772,11 +771,11 @@ export function picker(api) {
         else pose(plane,hint);
       }
       filter(false);
-      $('opticTab').focus({preventScroll:true});
     }
-  }
-  for (const key of ['optic','source','monitor']) {
-    $(key+'Tab').onclick = () => { if (mode !== key) switchMode(key); };
+    for (const [kind,id] of [['optic','add'],['source','addSource'],['monitor','addMonitor']]) {
+      $(id).classList.toggle('on',mode === kind);
+    }
+    $(source ? 'sourceType' : mode === 'monitor' ? 'crossings' : 'partQuery').focus({preventScroll:true});
   }
   $('partCancel').onclick = () => dialog.close();
   $('partDock').onclick = () => {
@@ -798,8 +797,9 @@ export function picker(api) {
     clearCue();
     marker(null);
     for (const node of paused.splice(0)) node.inert = false;
+    for (const id of ['add','addSource','addMonitor']) $(id).classList.remove('on');
   });
-  $('views').addEventListener('click', () => {
+  $('viewCluster').addEventListener('click', () => {
     if (!dialog.open) return;
     clearCue();
     if (!reference.value) absolute();
@@ -879,7 +879,11 @@ export function picker(api) {
     if (mode === 'optic') $('partQuery').select();
   }
   async function open(next,item) {
-    if (dialog.open || loading) return;
+    if (loading || busy) return;
+    if (dialog.open) {
+      if (!replacement && next !== 'replace' && mode !== next) switchMode(next);
+      return;
+    }
     replacement = next === 'replace' ? item : null;
     if (replacement && !api.canReplace(item)) return;
     try {
@@ -914,6 +918,7 @@ export function picker(api) {
       updateReferences(data());
       $('sourceNm').value = data().sources[0].wavelength_nm;
       for (const node of document.querySelectorAll('#toolbar .toolGroup,.dock,#turnHandle,#readouts,#labels,#profileDialog')) {
+        if (!replacement && node.id === 'addTools') continue;
         if (!node.inert) { paused.push(node); node.inert = true; }
       }
       dialog.show();

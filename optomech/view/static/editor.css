@@ -59,15 +59,12 @@ button:focus-visible { outline:2px solid var(--sel); outline-offset:-2px; }
   font:500 12px/1 system-ui,sans-serif; color:#cbd6e3; background:transparent;
   border:0; border-radius:4px; padding:0 8px; cursor:pointer;
 }
-#toolbar kbd, #views svg { display:none; }
-#spatialViews { display:flex; align-items:center; }
+#toolbar kbd { display:none; }
 #viewGroup {
   background:#151d27f5; border:1px solid #45586c; padding:1px; border-radius:9px;
   box-shadow:0 3px 10px #0003;
 }
 #viewGroup button { border-radius:6px; }
-#viewGroup #viewTools { padding-inline:7px; border-left:1px solid var(--line); }
-#viewTools span:empty { display:none; }
 #toolbar button:disabled { opacity:.44; cursor:default; }
 #toolbar #addTools button { color:var(--sel); }
 #toolbar #saveAll:not(:disabled) { background:#85cbff; color:#102034; }
@@ -79,8 +76,8 @@ button:focus-visible { outline:2px solid var(--sel); outline-offset:-2px; }
   content:""; width:5px; height:5px; border-right:1.5px solid; border-bottom:1.5px solid;
   margin:-3px 1px 0 2px; transform:rotate(45deg); opacity:.8;
 }
-#toolbar :is(#addTools,#mountTools,#moreTools) { position:relative; margin-left:6px; overflow:visible; }
-#toolbar :is(#addTools,#mountTools,#moreTools)::before {
+#toolbar :is(#addTools,#mountTools,#selectionTools,#moreTools) { position:relative; margin-left:6px; overflow:visible; }
+#toolbar :is(#addTools,#mountTools,#selectionTools,#moreTools)::before {
   content:""; position:absolute; left:-8px; top:5px; height:20px; width:1px; background:#394655;
 }
 #toolbar #moreTools::before { left:-4px; }
@@ -165,28 +162,31 @@ button:focus-visible { outline:2px solid var(--sel); outline-offset:-2px; }
 #snapBtn span { display:inline-block; min-width:3ch; }
 #snapBtn[aria-pressed=true] span { color:var(--sel); font-weight:600; }
 #snapBtn:hover { color:var(--text); }
-@media(max-width:1190px) {
+@media(max-width:1360px) {
+  #toolbar #selectionTools span { display:none; }
+}
+@media(max-width:1230px) {
   #toolbar { gap:6px; padding-inline:6px; }
   #toolbar button { padding-inline:6px; gap:4px; }
 }
-@media(max-width:1030px) {
+@media(max-width:1120px) {
   #toolbar :is([data-mode="select"],#saveAll) span { display:none; }
   #toolbar :is(#mountTools,#measureTools,#arrange,#distributeTools) svg { display:none; }
   #toolbar button { padding-inline:5px; }
   #toolbar { gap:3px; padding-inline:3px; }
-  #toolbar :is(#addTools,#mountTools,#moreTools)::before { left:-5px; }
+  #toolbar :is(#addTools,#mountTools,#selectionTools,#moreTools)::before { left:-5px; }
 }
 @media(max-width:760px) {
   #traceBar { gap:6px; font-size:11px; padding-inline:6px; }
 }
-@media(max-width:820px) {
+@media(max-width:900px) {
   #toolbar #addTools span { display:none; }
 }
 @media(max-width:720px) {
   #docState { font-size:0; gap:0; }
   #traceBar { font-size:10px; }
 }
-@media(max-width:640px) {
+@media(max-width:720px) {
   #toolbar :is(#measureTools,#arrange,#distributeTools) svg { display:block; }
   #toolbar :is(#measureTools,#arrange,#distributeTools) span { display:none; }
   #toolbar { flex-wrap:wrap; }

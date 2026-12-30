@@ -6,6 +6,9 @@ const paths = {
   addSource:'M2 6h9v8H2zM11 10h7m-3-3 3 3-3 3',
   addMonitor:'M2 3h16v11H2zM6 17h8m-4-3v3M5 9h2l2-3 2 5 2-3h2',
   distributeTools:'M2 3v14M18 3v14M8 5h4v10H8zM4 10h2m8 0h2',
+  groupSelection:'M2 6V2h4m8 0h4v4m0 8v4h-4m-8 0H2v-4M5 5h6v6H5zM11 9h4v6H9v-4',
+  lockSelection:'M4 9h12v9H4zM6 9V6a4 4 0 0 1 8 0v3M10 13v2',
+  moveExactly:'M2 10h16M10 2v16M2 10l3-3m-3 3 3 3m13-3-3-3m3 3-3 3M10 2 7 5m3-3 3 3m-3 13-3-3m3 3 3-3',
   select:'M3 2l14 8-6 1-3 6z',
   measureTools:'M2 13L13 2l5 5L7 18zM6 9l2 2m1-5 2 2m1-5 2 2',
   arrange:'M3 2v16M6 4h11v4H6zM6 12h7v4H6z',
@@ -31,9 +34,7 @@ export function icon(name) {
 }
 
 function viewControls($) {
-  const menu = $('views'), toggle = $('viewTools');
-  const items = [...$('viewGroup').querySelectorAll('[data-view]'),
-    ...menu.querySelectorAll('button')];
+  const items = [...$('viewGroup').querySelectorAll('[data-view]')];
   const keys = new Map(items.map(b => [b.getAttribute('aria-keyshortcuts'), b.dataset.view]));
   function show(view) {
     const active = items.find(b => b.dataset.view === view);
@@ -41,11 +42,6 @@ function viewControls($) {
       item.classList.toggle('on',item === active);
       item.setAttribute('aria-pressed',String(item === active));
     }
-    const label = active.getAttribute('aria-label');
-    const inMenu = menu.contains(active);
-    toggle.querySelector('span').textContent = inMenu ? label : '';
-    toggle.classList.toggle('on',inMenu);
-    toggle.setAttribute('aria-label',inMenu ? 'Other 3D views, current view '+label : 'Other 3D views');
   }
   return {keys,show,has:view => items.some(b => b.dataset.view === view)};
 }
@@ -57,20 +53,15 @@ export function toolbar($) {
   document.body.append(tip);
   let timer;
   function hide() { clearTimeout(timer); tip.hidden = true; }
-  for (const button of document.querySelectorAll('#toolbar button, #viewGroup button, #views button')) {
+  for (const button of document.querySelectorAll('#toolbar button, #viewGroup button')) {
     const name = button.id || button.dataset.mode || button.dataset.view;
     const caption = button.getAttribute('aria-label') || button.textContent;
     button.setAttribute('aria-label',caption);
     const label = document.createElement('span');
-    label.textContent = button.closest('#addTools') ? button.textContent : caption;
+    label.textContent = button.textContent || caption;
     button.replaceChildren(label);
     if (paths[name]) button.prepend(icon(name));
     const key = button.getAttribute('aria-keyshortcuts');
-    if (key && button.closest('#views')) {
-      const kbd = document.createElement('kbd');
-      kbd.textContent = key;
-      button.append(kbd);
-    }
     const hint = (button.title || caption) + (key && button.dataset.view ? ' ('+key+')' : '');
     button.removeAttribute('title');
     button.onfocus = button.onpointerenter = () => {
