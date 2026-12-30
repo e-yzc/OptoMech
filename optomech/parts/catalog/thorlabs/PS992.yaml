@@ -16,6 +16,16 @@ mechanical:
   size: [63.4, 15.0, 15.0]
   step:
     url: https://media.thorlabs.com/globalassets/items/p/ps/ps9/ps992/3214-e0w.step
+    audit:
+      checked: 2026-12-30
+      status: 'differs: size'
+      decimals: 6
+      sha256: 2e545d3cb16a3184de6c9d5b0a3bca1a4b8a8d991ac34876e401f106a3620d97
+      bytes: 59247
+      record: d556111416115dae
+      measured:
+        size: [63.6, 15.0, 15.0]
+        height: 15.0
 commercial:
   checked: 2026-12-15
   url: https://www.thorlabs.com/item/PS992

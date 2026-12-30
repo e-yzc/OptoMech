@@ -21,16 +21,17 @@ mechanical:
     x: [1, 0, 0]
     z: [0, 0, -1]
     audit:
-      checked: 2026-12-08
+      checked: 2026-12-30
       status: agrees
+      decimals: 6
       sha256: 617aee93bd70e445b20d5b49afb345d0fc83803815199e126bbcf745b32a9b43
       bytes: 19688
       record: 0f3d359ea85a47a7
       measured:
         diameter: 25.4
         thickness: 3.5
-        edge_thickness: 5.65
         r1: -38.59
+        edge_thickness: 5.649664
         r2: .inf
 nominal:
   wavelength_nm: 587.6

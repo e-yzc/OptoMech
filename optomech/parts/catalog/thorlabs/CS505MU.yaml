@@ -10,6 +10,14 @@ mechanical:
   # sensor only: the housing fields need the vendor body (see note)
   step:
     url: https://media.thorlabs.com/globalassets/items/c/cs/cs5/cs505mu/itn003345-e0w.step
+    audit:
+      checked: 2026-12-30
+      status: not measured
+      decimals: 6
+      sha256: 07655634b8bebfbbcc94eaafe12c0072974046609d362f2815f005bd9198406b
+      bytes: 7838957
+      record: 59da4bd1702bba78
+      measured: {}
 commercial:
   checked: 2026-12-15
   url: https://www.thorlabs.com/item/CS505MU
@@ -22,4 +30,6 @@ source:
     mm without saying which is which), so there is no width, thickness, height, axis_height, tap_offset or body_offset
     and a scene places the sensor without a mount. The removable AR-coated window and the quantum efficiency are not
     modelled. The vendor body is not used: the file does not model the sensor or its window seat, and the page does not
-    state the sensor's depth, so the sensor plane cannot be placed in it."
+    state the sensor's depth, so the sensor plane cannot be placed in it.
+    The 69 STEP shells span 60.325 x 47.625 x 76.7342 mm in file XYZ including protrusions. These extents do not
+    establish the sensor depth."

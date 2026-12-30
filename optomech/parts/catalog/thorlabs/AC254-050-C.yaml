@@ -15,6 +15,22 @@ mechanical:
   edge_thickness: 7.3
   step:
     url: https://media.thorlabs.com/globalassets/items/a/ac/ac2/ac254-050-c/7448-e0w.step
+    audit:
+      checked: 2026-12-30
+      status: 'differs: edge_thickness'
+      decimals: 6
+      sha256: 411a1221997950d006eec867579202b0e73bd68068a7728f1324daf8c302c94b
+      bytes: 322741
+      record: d22c641fca6df90f
+      measured:
+        diameter: 25.4
+        radii: [22.94, -25.88, 194.54]
+        thicknesses: [9.0, 1.8]
+        edge_thickness: 7.378743
+      measurement_frame:
+        origin: [0, 0, 0.20289215]
+        x: [1, 0, 0]
+        z: [0, 0, -1]
 nominal:
   wavelength_nm: 1330
   efl: 50
@@ -34,4 +50,5 @@ source:
     middle one and the Zemax entry''s primary wavelength. The family table names the glasses N-LAK22/N-SF6; the Zemax
     entry has N-LAK22/N-SF6HT, which the record follows, as AC254-050-A does. Coating 1050-1700 nm, Ravg < 0.5% per
     surface at 0 deg (ar_reflectance 0.005, the bound, as the AC254 records); clear aperture > 90% of the diameter
-    (0.9 x 25.4 mm). The cemented face is a bare step between the glasses (no cement layer, docs/known-limits.md).'
+    (0.9 x 25.4 mm). The cemented face is a bare step between the glasses (no cement layer, docs/known-limits.md).
+    The STEP edge check extends both outer spherical surfaces to the full 12.7 mm radius.'

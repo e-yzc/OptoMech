@@ -92,6 +92,7 @@ def test_nothing_measured_is_stored_and_shown_as_such(own_catalog, monkeypatch):
     monkeypatch.setattr(vendor, "compare", lambda r: [])  # as for a kind with no rule
     monkeypatch.setattr(audit, "part_audit", lambda pn, meshes=False: {"part_number": pn})  # no CAD kernel needed
 
+    previous = audit.listing()["summary"]["not_measured"]
     audit.record_audit("ID12/M")
     stored = yaml.safe_load(catalog.record_path("ID12/M").read_text())["mechanical"]["step"]["audit"]
     assert stored["status"] == "not measured" and stored["measured"] == {}
@@ -100,7 +101,7 @@ def test_nothing_measured_is_stored_and_shown_as_such(own_catalog, monkeypatch):
 
     listed = audit.listing()
     assert next(p for p in listed["parts"] if p["part_number"] == "ID12/M")["status"] == "not measured"
-    assert listed["summary"]["not_measured"] == 1
+    assert listed["summary"]["not_measured"] == previous + 1
 
 
 def test_the_catalog_page_names_every_kind():

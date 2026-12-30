@@ -18,6 +18,23 @@ mechanical:
   edge_thickness: 3.8
   step:
     url: https://media.thorlabs.com/globalassets/items/l/lk/lk1/lk1662l1-a/5795-e0w.step
+    audit:
+      checked: 2026-12-30
+      status: 'differs: edge_thickness'
+      decimals: 6
+      sha256: 785e54983bfff076bfb8f92f62f050f6e074d513df59c10c0be2a96c147d7dc9
+      bytes: 52266
+      record: 645b1c22ee459f3c
+      measured:
+        size: [20.0, 22.0]
+        thickness: 2.0
+        r1: -25.84
+        edge_thickness: 3.954565
+        r2: .inf
+      measurement_frame:
+        origin: [0, 0, -0.97728227]
+        x: [1, 0, 0]
+        z: [0, 0, -1]
 nominal:
   wavelength_nm: 587.6
   efl: -50
@@ -37,4 +54,5 @@ source:
     face is r1, as the page''s back focal length implies (measured from the plano face). Clear aperture > 90% of the
     surface dimensions per the page; a rectangular lens has no clear_aperture in the engine, so the whole outline
     passes light. The page''s edge thickness is the vendor''s nominal value; it is a little less than the full-height
-    sag of the printed radius gives.'
+    sag of the printed radius gives.
+    The STEP edge check runs from the end of the curved face beside the bevel to the plane face.'

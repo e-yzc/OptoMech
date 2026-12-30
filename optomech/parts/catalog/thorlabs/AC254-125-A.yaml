@@ -15,6 +15,22 @@ mechanical:
   edge_thickness: 5.0
   step:
     url: https://media.thorlabs.com/globalassets/items/a/ac/ac2/ac254-125-a/ttn005496-e0w.step
+    audit:
+      checked: 2026-12-30
+      status: 'differs: edge_thickness'
+      decimals: 6
+      sha256: e2764a3d0c0a4707cfb8dcdd9c0f23d856af5196d8a21ab9a4ce7f2a6033d84a
+      bytes: 271207
+      record: f63276df76e89ce8
+      measured:
+        diameter: 25.4
+        radii: [77.62981, -55.92032, -160.822]
+        thicknesses: [4.0, 2.833475]
+        edge_thickness: 5.28535
+      measurement_frame:
+        origin: [0, 0, 0.5832625]
+        x: [1, 0, 0]
+        z: [0, 0, -1]
 nominal:
   wavelength_nm: 587.6
   efl: 125
@@ -33,4 +49,5 @@ source:
     which prints the focal lengths to 0.1 mm. Design wavelengths 486.1, 587.6 and 656.3 nm (General Specifications);
     nominal values at 587.6 nm, the middle one and the Zemax entry''s primary wavelength. Coating 400-700 nm, Ravg <
     0.5% per surface at 0 deg (ar_reflectance 0.005, the bound, as the AC254 records); clear aperture > 90% of the
-    diameter (0.9 x 25.4 mm). The cemented face is a bare step between the glasses (no cement layer, docs/known-limits.md).'
+    diameter (0.9 x 25.4 mm). The cemented face is a bare step between the glasses (no cement layer, docs/known-limits.md).
+    The STEP edge check extends both outer spherical surfaces to the full 12.7 mm radius.'

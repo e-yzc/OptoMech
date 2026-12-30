@@ -18,6 +18,23 @@ mechanical:
   edge_thickness: 5.3
   step:
     url: https://media.thorlabs.com/globalassets/items/l/lk/lk1/lk1982l1-a/5879-e0w.step
+    audit:
+      checked: 2026-12-30
+      status: 'differs: edge_thickness'
+      decimals: 6
+      sha256: f67008ee3dbe7a17d5156cb377372fe9fe94d6d43cd99b3b472267f1e228c082
+      bytes: 52324
+      record: 9222bed0f0bc3542
+      measured:
+        size: [20.0, 22.0]
+        thickness: 2.0
+        r1: -15.5
+        edge_thickness: 5.539297
+        r2: .inf
+      measurement_frame:
+        origin: [0, 0, -1.76964827]
+        x: [1, 0, 0]
+        z: [0, 0, -1]
 nominal:
   wavelength_nm: 587.6
   efl: -29.99
@@ -37,4 +54,5 @@ source:
     page''s back focal length implies (measured from the plano face). Clear aperture > 90% of the surface dimensions
     per the page; a rectangular lens has no clear_aperture in the engine, so the whole outline passes light. The
     page''s edge thickness is the vendor''s nominal value; it is a little less than the full-height sag of the printed
-    radius gives.'
+    radius gives.
+    The STEP edge check runs from the end of the curved face beside the bevel to the plane face.'
