@@ -25,6 +25,7 @@ from ..engine import kernels as K
 from ..engine.trace import TraceResult
 from ..parts import catalog, materials, vendor
 from ..scene import POLARIZING_KINDS, Element, Scene, SceneError, surface_sag, surface_sag_xy
+from ..scene.articulation import adjustment_limits
 from .editing import editable_defaults
 
 # Use the CAD defaults for the glass. A monitor has no physical body.
@@ -895,7 +896,8 @@ def build_payload(scene: Scene, res: TraceResult, max_rays: int = 400, max_spot:
     coupling_targets = {t.at for t in scene.optimize.targets if t.measure == "coupling"} if scene.optimize else set()
     coupling_model = "paraxial" if scene.paraxial_coupling else "field"
     elements = []
-    split = {s.owner for s in mech["shapes"] if s.piece}  # mounts drawn as their two plates, not as the ring
+    split = {s.owner for s in mech["shapes"] if s.piece or s.role in ("xy_carriage", "axial_carriage")}
+    z0 = (mech["table"] or {}).get("top_z", 0.)
     for el in scene.elements:
         part = catalog.load_part(el.part) if el.part else None
         stack = assemblies.get(el.name)
@@ -925,6 +927,7 @@ def build_payload(scene: Scene, res: TraceResult, max_rays: int = 400, max_spot:
             # For the inspector: the entry as written, the axis as angles, the catalog record, the mount stack with
             # each part's record, the traced surfaces and the diagnostics that name the element.
             "entry": _clean(entries.get(el.name)),
+            "adjustment_limits": adjustment_limits(el, z0) if el.mount else {},
             "defaults": editable_defaults("elements", entries.get(el.name, {})),
             **({"optimizer_coupling_model": coupling_model} if el.name in coupling_targets else {}),
             "axis": list(el.axis),

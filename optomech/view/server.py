@@ -438,6 +438,11 @@ def _handler(library: Workspace | None, single: _SceneDoc | _SessionDoc | None,
                         self._json(library.create(request), 201)
                     return
                 doc, route = self._route(url.path)
+                if route == "/api/align" and isinstance(doc, _SceneDoc):
+                    from .alignment import align
+
+                    self._json(_clean(align(doc, request, version)))
+                    return
                 if route == "/api/optimize" and isinstance(doc, _SceneDoc):
                     self._json(_clean(doc.optimize(request, version)))
                     return
@@ -503,6 +508,10 @@ def _handler(library: Workspace | None, single: _SceneDoc | _SessionDoc | None,
                             drawing["readouts"]["elements"] = counts
                             drawing["rays_launched"] = preview.res.rays_launched
                             if any(el.mount for el in preview.scene.elements):
+                                drawing["installed_poses"] = {
+                                    el.name: {"position": list(el.position), "axis": list(el.axis),
+                                              "frame": [list(row) for row in el.surfaces[0].frame]}
+                                    for el in preview.scene.elements if el.mount}
                                 drawing["hardware"] = {**mount_geometry(preview.scene),
                                                        "updates": preview.mount_updates}
                             else:

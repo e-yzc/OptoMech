@@ -13,6 +13,7 @@ import yaml
 from . import mechanics
 from .engine.trace import TraceResult, rays_traced, trace_many
 from .scene import POLARIZATION_VARIES, Nominal, Scene, SceneError
+from .scene.articulation import ADJUSTMENT_FIELDS
 from .scene.yaml_input import load_yaml
 
 
@@ -78,7 +79,7 @@ class PreparedDesign:
                 coords = list(spec[position])
                 coords["xyz".index(attr)] = float(value)
                 spec[position] = coords
-            elif attr in ("yaw_deg", "pitch_deg", "wavelength_nm", *POLARIZATION_VARIES) and attr in spec:
+            elif attr in ("yaw_deg", "pitch_deg", "wavelength_nm", *POLARIZATION_VARIES, *ADJUSTMENT_FIELDS) and attr in spec:
                 spec[attr] = float(value)
             else:
                 raise SceneError(f"cannot vary {key!r}; use x, y, z or an explicit angle or wavelength in the scene")

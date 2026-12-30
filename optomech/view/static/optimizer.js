@@ -1,6 +1,8 @@
 // Rows represent independent variables. A scene-defined group can also move as one.
 const axes = {along_axis:'Along axis',x:'X',y:'Y',z:'Z',yaw_deg:'Yaw',pitch_deg:'Pitch',
-  fast_axis_deg:'Fast axis',transmission_axis_deg:'Transmission axis',rotation_deg:'Rotation'};
+  fast_axis_deg:'Fast axis',transmission_axis_deg:'Transmission axis',rotation_deg:'Rotation',
+  adjust_yaw_deg:'Tip / yaw',adjust_pitch_deg:'Tilt / pitch',adjust_height_mm:'Post lift',adjust_post_deg:'Post rotation',
+  adjust_x_mm:'Transverse',adjust_y_mm:'Vertical',adjust_axial_mm:'Axial',adjust_roll_deg:'Optic roll'};
 const members = v => [v.of].flat();
 const angle = key => key.endsWith('_deg');
 // A configured variable always retains its own limits. New motions use the
@@ -20,6 +22,14 @@ export function optimizerPanel({$,h,num,setIssues,getJSON,locks,ready,draftEntri
   const line = (text, cls='') => h('div',{class:cls,text});
   const option = (value,text) => h('option',{value,text});
   let version, config, items, rows = [], running = false, resultDraft;
+  const motion = $('optMotion');
+  const installed = v => v.vary.startsWith('adjust_');
+  let otherRows = [];
+  motion.onchange = () => {
+    [rows,otherRows] = [otherRows,rows];
+    renderRows();
+    update();
+  };
 
   function names() { return [...new Set(rows.flatMap(members))]; }
   function update() {
@@ -31,15 +41,22 @@ export function optimizerPanel({$,h,num,setIssues,getJSON,locks,ready,draftEntri
   }
   function choices(of) {
     if (Array.isArray(of)) return ['x','y','z'];
-    const entry = items.find(e => e.name === of)?.entry || {};
-    return Object.keys(axes).filter(key => !angle(key) ||
-      (['yaw_deg','pitch_deg'].includes(key) ? entry.axis || 'yaw_deg' in entry || 'pitch_deg' in entry : key in entry));
+    const item = items.find(e => e.name === of);
+    const entry = item?.entry || {};
+    return Object.keys(axes).filter(key => {
+      if (key.startsWith('adjust_')) {
+        const limits = item?.adjustment_limits?.[key];
+        return limits && limits[0] < limits[1] && (motion.value === 'mount' || rows.some(v=>v.of===of && v.vary===key));
+      }
+      if (motion.value === 'mount') return false;
+      return !angle(key) || (['yaw_deg','pitch_deg'].includes(key) ? entry.axis || 'yaw_deg' in entry || 'pitch_deg' in entry : key in entry);
+    });
   }
   let selection = [];
   const same = (a,b) => JSON.stringify(a) === JSON.stringify(b);
   function renderRows() {
     const targets = [...selection.filter(n => items.some(e => e.name === n)),
-      ...rows.map(v=>v.of), ...(config?.variables || []).filter(v=>Array.isArray(v.of)).map(v=>v.of)];
+      ...rows.map(v=>v.of), ...(config?.variables || []).filter(v=>motion.value!=='mount' && Array.isArray(v.of)).map(v=>v.of)];
     const unique = targets.filter((of,i) => targets.findIndex(other=>same(other,of)) === i);
     const panel = $('optVars');
     panel.replaceChildren(...unique.map(of => {
@@ -52,8 +69,10 @@ export function optimizerPanel({$,h,num,setIssues,getJSON,locks,ready,draftEntri
         check.onchange = () => {
           if (check.checked) {
             const saved = config?.variables.find(v => same(v.of,of) && v.vary === key);
-            const stack = items.find(e=>e.name===of)?.stack;
-            rows.push(saved ? structuredClone(saved) : newVariable(of,key,stack));
+            const item = items.find(e=>e.name===of);
+            const limits = item?.adjustment_limits?.[key];
+            rows.push(saved ? structuredClone(saved) : limits
+              ? {of,vary:key,min:limits[0],max:limits[1]} : newVariable(of,key,item?.stack));
           } else rows = rows.filter(v => v !== current);
           renderRows();
           update();
@@ -62,7 +81,8 @@ export function optimizerPanel({$,h,num,setIssues,getJSON,locks,ready,draftEntri
         return h('label',{},check,axes[key]);
       });
       return h('fieldset',{class:selection.includes(of)?'chosen':''},
-        h('legend',{text:label+(locked?' · Locked':'')}),h('div',{class:'motions'},boxes));
+        h('legend',{text:label+(locked?' · Locked':'')}),h('div',{class:'motions'},boxes.length ? boxes :
+          line('No supported adjusters on this component.','meta')));
     }));
     if (!unique.length) panel.append(line('Select a movable component to begin.','meta'));
     $('optCount').textContent = rows.length ? rows.length+' active · preview only' : 'Tick a motion to begin';
@@ -90,6 +110,8 @@ export function optimizerPanel({$,h,num,setIssues,getJSON,locks,ready,draftEntri
     $('optIterations').value = 40;
     goal.selectedIndex = 0;
     rows = config ? structuredClone(config.variables) : [];
+    otherRows = [];
+    motion.value = rows.length && rows.every(installed) ? 'mount' : 'layout';
     describe();
     renderRows();
   }
@@ -182,7 +204,7 @@ export function optimizerPanel({$,h,num,setIssues,getJSON,locks,ready,draftEntri
     const last = goal.value;
     goal.replaceChildren(...(config ? [option('scene','Scene targets')] : []),
       ...data.elements.filter(e=>['detector','monitor'].includes(e.type)).map(e=>option('det:'+e.name,'Minimize RMS radius · '+e.name)));
-    if (!changed && rows.length && names().every(name => items.some(e => e.name === name)) &&
+    if (!changed && (rows.length || otherRows.length) && [...rows,...otherRows].flatMap(members).every(name => items.some(e => e.name === name)) &&
         [...goal.options].some(o=>o.value===last)) {
       goal.value = last;
       describe();

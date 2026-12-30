@@ -13,6 +13,7 @@ import yaml
 from ..geometry import Frame
 from ..parts import catalog, materials
 from .aiming import PupilAim, aim_path
+from .articulation import ADJUSTMENT_FIELDS, articulated
 from .elements import _build_element
 from .model import C_MM_MHZ, Element, Scene, Source
 from .polarization import _source_polarization
@@ -595,16 +596,22 @@ def scene_from_dict(data: dict) -> Scene:
                   obstacles=obstacles, ghost_order=_ghost_order(data.get("fresnel")),
                   min_child_power=_min_child_power(data.get("children")),
                   coupling_model=_coupling_model(data.get("coupling")))
+    from .. import mechanics
+
+    # Resolve the installed hardware before applying any offsets. Tracing,
+    # aiming and the optimizer all see the resulting optical pose.
+    mechanics.validate(scene)
+    z0 = 0.0  # scene coordinates put the breadboard top at z = 0
+    for i, spec in enumerate(data["elements"] or []):
+        if not ADJUSTMENT_FIELDS.isdisjoint(spec):
+            elements[i] = articulated(elements[i], spec, z0)
     if "field" in data:
         scene.physical_field = _physical_field(scene, data["field"])
     for source in sources:
         if source.aim is not None:
             aim_path(scene, source)
     if data.get("optimize") is not None:
-        scene.optimize = _build_optimize(data["optimize"], data, sources, elements)
-    from .. import mechanics
-
-    mechanics.validate(scene)
+        scene.optimize = _build_optimize(data["optimize"], data, sources, elements, z0)
     if "cages" in data:
         from ..mechanics.cages import validate_cages
 

@@ -26,7 +26,7 @@ from typing import Any
 from .build import scene_from_dict
 from .model import Element, Scene, Surface
 from .prism import place_face
-from .values import _axis, _offset, _turned, _vec, frame_from_axis
+from .values import Vec, _axis, _offset, _turned, _vec, frame_from_axis
 
 POSE_KEYS = frozenset({"position", "axis", "yaw_deg", "pitch_deg"})
 
@@ -53,6 +53,26 @@ def _clone(obj):
     return out
 
 
+def reposed(el: Element, pos: Vec, axis: Vec) -> Element:
+    """Place an element, including every face and edge, at an absolute pose."""
+    frame = frame_from_axis(axis)
+    if el.turn_deg is not None:
+        frame = _turned(frame, el.turn_deg)
+    new = _clone(el)
+    new.position, new.axis = pos, axis
+    new.surfaces = []
+    for j, s in enumerate(el.surfaces):
+        t = _clone(s)
+        t.origin, t.frame = (pos if el.face_z is None else _offset(pos, axis, el.face_z[j])), frame
+        if el.face_local is not None:
+            t.origin, t.frame = place_face(pos, frame, *el.face_local[j])
+        new.surfaces.append(t)
+    if el.edge is not None:
+        new.edge = _clone(el.edge)
+        new.edge.origin, new.edge.frame = pos, frame
+    return new
+
+
 class Nominal:
     """A scene built from its data (scene_from_dict, as `scene`; a copy of the data is kept), from which copies that
     differ only in where elements stand are made (`copy`). `cache` belongs to packing (engine/packing.py)."""
@@ -68,6 +88,9 @@ class Nominal:
         """Whether element i's pose comes from its entry alone: its catalog part (merged under the entry by the
         builder) gives none of the pose keys."""
         el = self.scene.elements[i]
+        if el.adjustment:
+            # Recompute the pivot, post engagement and all adjustment limits.
+            return False
         if el.name not in self._placement_free:
             free = True
             if el.part is not None:
@@ -118,22 +141,7 @@ class Nominal:
             spec, el = data["elements"][i], nom.elements[i]
             who = f"element '{spec['name']}'"
             pos, axis = _vec(spec, "position", who), _axis(spec, who)
-            frame = frame_from_axis(axis)
-            if el.turn_deg is not None:
-                frame = _turned(frame, el.turn_deg)
-            new = _clone(el)
-            new.position, new.axis = pos, axis
-            new.surfaces = []
-            for j, s in enumerate(el.surfaces):
-                t = _clone(s)
-                t.origin, t.frame = (pos if el.face_z is None else _offset(pos, axis, el.face_z[j])), frame
-                if el.face_local is not None:  # a prism: each face has its own place in the element frame
-                    t.origin, t.frame = place_face(pos, frame, *el.face_local[j])
-                new.surfaces.append(t)
-            if el.edge is not None:
-                new.edge = _clone(el.edge)
-                new.edge.origin, new.edge.frame = pos, frame
-            elements[i] = new
+            elements[i] = reposed(el, pos, axis)
         scene = Scene(name=nom.name, sources=[_clone(s) for s in nom.sources], elements=elements,
                       table=data.get("table"), obstacles=list(nom.obstacles), ghost_order=nom.ghost_order,
                       min_child_power=nom.min_child_power, coupling_model=nom.coupling_model, nominal=self,

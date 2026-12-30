@@ -95,6 +95,10 @@
 #editor .alignmentTools .row[hidden] { display:none; }
 #editor .alignmentTools .row { flex-wrap:wrap; }
 #editor .alignmentTools .row input { flex:1; }
+#editor .adjustRange { display:flex; align-items:center; gap:5px; margin:0 0 8px; }
+#editor .adjustRange .meta { flex:1; font-variant-numeric:tabular-nums; }
+#editor .adjustRange .btn { min-width:30px; padding:1px 7px; font-size:15px; }
+#editor .fineAdjust input:invalid { border-color:var(--bad); }
 #editor input {
   text-align:right; height:25px; color:var(--text); font:12px ui-monospace,monospace;
   appearance:textfield; -moz-appearance:textfield;

@@ -108,12 +108,20 @@ def _candidates(el: Element, options: dict[str, list[dict]], locks: dict[str, st
                 reuse: Counter[str]) -> tuple[list[_Candidate], str | None]:
     from ..scene import SceneError
 
+    # Settings refer to the installed carrier's travel, pivot and seat.
+    # Swapping that part can invalidate a setting or shift the optical pose.
+    if el.adjustment and el.mount:
+        current = el.mount.get("optic_mount")
+        if (locks.get("optic_mount", current) or "").casefold() != (current or "").casefold():
+            return [], f"Reset the mount adjustments on '{el.name}' before changing its carrier."
+        locks = {**locks, "optic_mount": current}
     carriers = _role_options("optic_mount", options, locks, omit=True)
     posts = _role_options("post", options, locks)
     holders = _role_options("post_holder", options, locks)
     bases = _role_options("base", options, locks, omit=True)
     adapters = _role_options("adapter", options, locks, omit=True)
-    z = el.position[2]
+    # Vertical carriage travel changes the beam height independently of the post.
+    z = el.position[2] - el.adjustment.get("y_mm", 0.)
     tilt = math.degrees(math.asin(min(1.0, abs(el.axis[2]))))
     reachable: list[_Candidate] = []
     carrier_errors: list[str] = []

@@ -8,6 +8,12 @@ when the largest spot or an engineering limit determines the answer.
 Do not tune distances and angles by hand. Say what may move and what a detector should measure, and let
 `optimize` (the `optimize_scene` tool) solve for it. The parts stay as they are: only positions and angles change.
 
+For alignment on an installed mount, write the initial reading on the element, for
+example `adjust_yaw_deg: 0` on a KM100 mirror, then use
+`{of: M, vary: adjust_yaw_deg, min: -1, max: 1}` in `variables`. This keeps the
+base and holder fixed. Bounds must fit the available travel. See the
+[mount settings and worked example](../../../docs/installed-adjustments.md).
+
 ```yaml
 optimize:
   variables:

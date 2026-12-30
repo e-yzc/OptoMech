@@ -164,12 +164,18 @@ along a ray, pick its segment before selecting the optic. With the bench focused
 the selection 45° in the current plane. In 3D and Iso, **R** rotates yaw, **T** pitch and **Y**
 roll where the optic has an editable axial setting. Each turn is one undoable draft edit.
 
-Select a flat mirror and open **Properties → Auto-target**. Choose an incoming ray and a target
-center or point, then preview the reflection. Check the retraced path for obstructions.
-**Fine adjustment** previews optical offsets for supported mounts. The engine can refit
-supports, so check the resulting base position.
+Select a mounted optic and open **Properties → Fine adjustment**. Drag a label, nudge
+with + or −, or enter an exact reading. Hold Alt for finer steps. The base and holder
+stay fixed while the post, plate or carriage moves within its available travel.
+See [Adjusting installed optics](docs/installed-adjustments.md) for limits and assumptions.
 
-For a focus search, select parts, open **Optimizer**, tick the motions to vary and click
+In **Properties → Auto-target**, choose an incoming ray and a motion. Center an optic
+on the beam, align its axis, or aim through a mirror, splitter, grating, prism or lens
+at a component center or point. Choose the outgoing port for a splitter. Preview the
+alignment and inspect the whole beam and clearances before saving.
+
+In **Optimizer**, choose **Adjust mounts** to vary installed settings or **Move assemblies**
+to change the layout. Select parts, tick the motions to vary and click
 **Optimize**. Check the goal and use **Advanced** to adjust travel bounds. Review convergence
 and target status before accepting the draft or reverting it. **Save** writes the accepted
 placement along with other pending edits.

@@ -630,6 +630,7 @@
       <div id="optimizer">
         <form id="optForm">
           <div class="optSettings">
+            <label>Motion<select id="optMotion"><option value="layout">Move assemblies</option><option value="mount">Adjust mounts</option></select></label>
             <label>Goal<select id="optDetector" required></select></label>
             <span class="meta" id="optCount"></span>
             <button class="btn" id="optRun">Optimize</button>
@@ -2152,15 +2153,27 @@ function properties(item, group) {
     const saved = drafts.get(key)?.[prop];
     if (saved) inputs.forEach((input,i) => input.value = saved[i]);
   }
-  field('position', 'Position (mm)');
+  field('position', item.stack ? 'Installation position (mm)' : 'Position (mm)');
   field('axis', item.type === 'mirror' ? 'Surface normal' : 'Axis vector');
   if (item.type === 'monitor') field('size', 'Aperture (mm)');
   for (const [prop, caption] of Object.entries(scalarLabels)) {
     if (prop !== 'rays' || lastData.editor.rays == null) field(prop, caption);
   }
   if (!controls.size) return null;
-  if (group === 'elements' && !locks.isLocked(name) && (item.stack || item.type === 'mirror')) {
+  if (group === 'elements' && !locks.isLocked(name)) {
     const tools = alignmentTools({h,item,
+      field(prop,label) {
+        field(prop,label);
+        return form.lastElementChild;
+      },
+      async solve(request) {
+        const base = shownVersion, entries = draftEntries();
+        const result = await getJSON('./api/align?version='+encodeURIComponent(base),{
+          method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({...request,entries})});
+        if (!form.isConnected || base !== shownVersion || JSON.stringify(entries)!==JSON.stringify(draftEntries()))
+          throw Error('The bench changed. Select the ray again.');
+        return result;
+      },
       state:() => !drafts.size ? lastData : draftRays?.quality === 'full' ? draftRays : null,
       position:el => previewPosition('elements',el),
       apply(changes) {
@@ -2173,7 +2186,7 @@ function properties(item, group) {
         update();
         previewPositions();
       }});
-    tools.oninput = e => e.stopPropagation();
+    tools.oninput = e => { if (!e.target.dataset.prop) e.stopPropagation(); };
     form.prepend(tools);
   }
   const reset = h('button', {class:'btn', text:'Reset', type:'button', onclick:() => { remember(snapshotDrafts()); form.reset(); update(); previewPositions(); }});
@@ -2258,16 +2271,26 @@ function recordDeletion(names) {
   pendingHistory.blockRedo = false;
 }
 function previewPosition(group,item) {
+  if (item.livePose) return item.livePose.position;
   const values = drafts.get(JSON.stringify([group,item.name]))?.position;
-  return values?.every(x => x !== '' && Number.isFinite(+x)) ? values.map(Number) : item.position;
+  if (!values?.every(x => x !== '' && Number.isFinite(+x))) return item.position;
+  // Position fields locate the installation. Keep the optical offset while dragging.
+  return values.map((x,i) => +x + (item.position[i] - (item.entry?.position?.[i] ?? item.position[i])));
 }
 function previewPositions() {
   if (!lastData) return;
+  for (const item of lastData.elements) {
+    if (item.livePose && item.liveDraft !== JSON.stringify(drafts.get(JSON.stringify(['elements',item.name]))))
+      item.livePose = undefined;
+  }
   componentLabels.invalidate?.();
   mountUI.refresh();
   rayPreview.update(!!drag);
   if (!drafts.size) void loadGhostLayer(lastData);
   refreshLive();
+  displayPoses();
+}
+function displayPoses() {
   for (const group of ['elements','sources']) for (const item of lastData[group]) {
     const next = previewPosition(group,item);
     const shift = new THREE.Vector3(...place(next)).sub(new THREE.Vector3(...place(item.position)));
@@ -2780,7 +2803,11 @@ const rayPreview = liveRays({getJSON,stepQ,entries:draftEntries,
     if (quality === 'full' || error) refreshLive();
     const priorStops = (draftRays || lastData).schematic_stops;
     draftRays = result && {...lastData,...result,quality};
-    drawMeasures();
+    for (const item of lastData.elements) {
+      item.livePose = result?.installed_poses?.[item.name];
+      item.liveDraft = item.livePose && JSON.stringify(drafts.get(JSON.stringify(['elements',item.name])));
+    }
+    displayPoses();
     showCollisions(error ? [] :
       proposal?.collisions ?? result?.hardware?.collisions ?? result?.collisions ?? lastData.report.collisions);
     readouts.render(lastData, quality, result?.readouts);

@@ -41,6 +41,7 @@ export function placementScene(data, drafts) {
   const resolve = group => data[group].map(item => {
     const pending = drafts.get(JSON.stringify([group,item.name]));
     if (!pending || !item.entry) return item;
+    if (item.livePose) return {...item,...item.livePose};
     const values = pending.position;
     const position = values?.every(v => v !== '' && Number.isFinite(+v)) ? values.map(Number) : item.position;
     let axis = item.axis;
@@ -66,6 +67,11 @@ export function previewPose(obj, item, pending, center, shift, schematic) {
   if (obj.isCSS2DObject || !item.entry) return;
   const base = obj.userData.baseOrientation ??= obj.quaternion.clone();
   obj.quaternion.copy(base);
+  if (item.livePose && !schematic && !obj.userData.pick?.role) {
+    const [x,,z] = item.livePose.frame.map(v=>new THREE.Vector3(...v));
+    obj.quaternion.setFromRotationMatrix(new THREE.Matrix4().makeBasis(x,z,new THREE.Vector3().crossVectors(x,z)));
+    return;
+  }
   const field = !schematic && !obj.userData.pick?.role && rollField(item);
   const roll = field && pending?.[field]?.[0] ?
     +pending[field][0] - (item.entry[field] ?? item.defaults[field]) : 0;

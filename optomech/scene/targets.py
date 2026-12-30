@@ -35,6 +35,8 @@ POLARIZATION_VARIES = {"transmission_axis_deg": "polarizer", "fast_axis_deg": "w
                        "rotation_deg": "faraday_rotator"}
 
 def _build_variable(spec, placed: dict[str, dict], i: int) -> Variable:
+    from .articulation import ADJUSTMENT_FIELDS
+
     who = f"optimize variable {i + 1}"
     if not isinstance(spec, dict):
         raise SceneError(f"{who}: must be a mapping such as {{of: L1, vary: x, range: 2}}, got {spec!r}")
@@ -46,11 +48,13 @@ def _build_variable(spec, placed: dict[str, dict], i: int) -> Variable:
     who, vary = f"{who} ({', '.join(names)})", spec["vary"]
     if any("bundle" in placed[n] for n in names):
         raise SceneError(f"{who}: bundle origins and directions are in world coordinates; prepare a new bundle to move them")
-    if not isinstance(vary, str) or vary not in (*_COORDS, "along_axis", *_ANGLES, *POLARIZATION_VARIES):
+    if not isinstance(vary, str) or vary not in (*_COORDS, "along_axis", *_ANGLES, *POLARIZATION_VARIES, *ADJUSTMENT_FIELDS):
         raise SceneError(f"{who}: 'vary' must be one of x, y, z, along_axis, yaw_deg, pitch_deg (or, of a polarizer, "
                          f"waveplate or Faraday rotator, {', '.join(POLARIZATION_VARIES)}), got {vary!r}")
     if len(names) > 1 and vary not in _COORDS:
         raise SceneError(f"{who}: several names can only move together in x, y or z, not '{vary}'")
+    if vary in ADJUSTMENT_FIELDS and vary not in placed[names[0]]:
+        raise SceneError(f"{who}: write the installed setting '{vary}' on the element before optimizing it")
     if vary in POLARIZATION_VARIES and vary not in placed[names[0]]:
         raise SceneError(f"{who}: '{names[0]}' has no '{vary}' written in the scene to vary (an angle of a "
                          f"{POLARIZATION_VARIES[vary].replace('_', ' ')}"
@@ -147,7 +151,8 @@ def _build_target(spec, sources: list[Source], elements: list[Element], i: int) 
     return Target(spec["at"], name, tuple(float(v) for v in value), tolerance, source, reference)
 
 
-def _build_optimize(spec, data: dict, sources: list[Source], elements: list[Element]) -> Optimize:
+def _build_optimize(spec, data: dict, sources: list[Source], elements: list[Element], z0: float = 0.) -> Optimize:
+    from .articulation import ADJUSTMENT_FIELDS, adjustment_limits
     if not isinstance(spec, dict):
         raise SceneError("optimize: must be a mapping with 'variables' and 'targets'")
     scalar = "objective" in spec
@@ -164,6 +169,14 @@ def _build_optimize(spec, data: dict, sources: list[Source], elements: list[Elem
     variables = [_build_variable(v, placed, i) for i, v in enumerate(spec["variables"])]
     seen: set[tuple[str, str]] = set()
     for v in variables:
+        if v.vary in ADJUSTMENT_FIELDS:
+            el = next((e for e in elements if e.name == v.of[0]), None)
+            limits = adjustment_limits(el, z0).get(v.vary) if el and el.mount else None
+            if not limits:
+                raise SceneError(f"optimize: {v.of[0]} has no mount adjustment '{v.vary}'")
+            start = placed[v.of[0]][v.vary]
+            if start + v.lo < limits[0] - 1e-8 or start + v.hi > limits[1] + 1e-8:
+                raise SceneError(f"optimize: {v.of[0]} {v.vary} exceeds mount travel {limits[0]:g} to {limits[1]:g}")
         for name in v.of:
             if (name, v.vary) in seen:
                 raise SceneError(f"optimize: '{v.vary}' of '{name}' is varied by more than one variable")

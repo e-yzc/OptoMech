@@ -16,14 +16,15 @@ export function numericField(h, input, caption, unit, before, preview) {
     e.preventDefault();
     label.setPointerCapture(e.pointerId);
     const start = input.valueAsNumber;
-    const step = input.step === '1' ? 1 : ['axis','na'].includes(input.dataset.prop) ? .001 : .1;
+    const adjustment = input.dataset.prop?.startsWith('adjust_');
+    const step = input.step === '1' ? 1 : adjustment || ['axis','na'].includes(input.dataset.prop) ? .001 : .1;
     let moved = false;
     label.onpointermove = event => {
       const delta = event.clientX - e.clientX;
       if (!moved && Math.abs(delta) < 3) return;
       const scale = event.altKey ? .1 : event.shiftKey ? 10 : 1;
       const amount = step === 1 ? Math.round(delta * scale / 2) : Math.round(delta / 2) * step * scale;
-      const next = start + amount;
+      const next = adjustment ? Math.max(+input.min,Math.min(+input.max,start+amount)) : start+amount;
       if (next === input.valueAsNumber) return;
       if (!moved) before();
       moved = true;

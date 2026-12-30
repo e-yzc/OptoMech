@@ -9,6 +9,7 @@ import yaml
 
 from ..parts import catalog
 from ..scene import SceneError
+from ..scene.articulation import ADJUSTMENT_FIELDS
 from ..scene.build import _SOURCE_TYPES
 from ..scene.yaml_input import load_yaml
 
@@ -21,7 +22,7 @@ SCALARS = {"yaw_deg", "pitch_deg", "roll_deg", "rotation_deg", "diameter", "wave
            "order", "groove_deg", "sound_deg", "cylinder_deg", "rf_mhz",
            "fast_axis_deg", "transmission_axis_deg", "opening",
            "waist_position", "half_angle_deg", "waist_diameter", "divergence_deg", "na", "focal_length",
-           "thickness", "clear_aperture"}
+           "thickness", "clear_aperture", *ADJUSTMENT_FIELDS}
 
 
 def _mapping(node) -> dict:
@@ -77,6 +78,8 @@ def editable_defaults(group: str, entry: dict) -> dict[str, float]:
             if kind == "gaussian":
                 defaults["waist_position"] = 0
     else:
+        if "mount" in entry:
+            defaults.update(dict.fromkeys(ADJUSTMENT_FIELDS, 0.))
         params = catalog.element_params(entry["part"]) if entry.get("part") else {}
         kind = params.get("type", kind)
         if kind == "lens" and "cylinder_deg" in params:
@@ -308,7 +311,7 @@ def change_mounts(text: str, request: dict) -> str:
         seen.add(name)
         target = _element_node(_root(text), name)
         if mount is None:
-            for key in ("mount", "mount_locks", "base_deg"):
+            for key in ("mount", "mount_locks", "base_deg", *ADJUSTMENT_FIELDS):
                 text = _delete_key(text, _element_node(_root(text), name), key)
             continue
         if (not isinstance(mount, dict) or not {"post", "post_holder"} <= mount.keys()
@@ -468,7 +471,7 @@ def _replace_optic(text: str, root, request: dict) -> str:
             keep.add("order")
         if "cylinder_deg" in part.get("optical", {}):
             keep.add("cylinder_deg")
-        for key in fields.keys() - keep:
+        for key in fields.keys() - keep - ADJUSTMENT_FIELDS:
             text = _delete_key(text, node, key)
             node = _element_node(_root(text), name)
     if kind == "block":

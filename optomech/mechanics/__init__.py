@@ -8,13 +8,15 @@ The stack is vertical and the table top is z = 0. An element axis may tilt out o
 plane only as far as its mount's `adjust_range_deg`; turning about the post is free. A kinematic
 mount (one with `adjust_range_deg` and `front_plate_thickness`) holding a tilted optic is two
 boxes: the back plate stays upright on the post, the front plate turns with the optic about its
-centre. Every other body is upright.
+centre. A post adjustment raises or turns the carrier on its installed support. On a
+translation mount only the carriage (plus the guide on an XYZ slide) follows stage travel.
 
 The package is split by responsibility; this module is its entry point and re-exports every name of the parts:
 - `shapes`: `Shape`, the table's holes, and the geometry of boxes (overlap, segment hits, penetration depth);
 - `stacks`: mount entries checked against the catalog, post reach, mount offsets, clamp holders, kinematic plates,
   laser boxes;
 - `placement`: the hole and direction of each mounting base (`_placement`);
+- `articulation`: the installed reference and motion of individual mounted bodies;
 - `primitives`: the primitive collision check, optic envelopes, off-table bodies, blocked chief rays;
 - here: `build` (every stack resolved), `blockers`, the placement cache (`_place_bases`) and the parts list.
 """
@@ -28,6 +30,7 @@ from typing import Any
 from .._native import native
 from ..geometry import Frame
 from ..parts import catalog
+from .articulation import installed, moving_body
 from .placement import _angle_deg as _angle_deg
 from .placement import _base_shape as _base_shape
 from .placement import _overrun as _overrun
@@ -189,12 +192,21 @@ def build(scene, *, frozen_bases: dict | None = None, assembly_hardware: bool = 
         from .cages import add_cages
 
         add_cages(scene, out, claimed, frozen_bases)
-    bases = (_place_bases(scene, table, list(shapes) + lasers["shapes"], out["diagnostics"])
+    # Placement belongs to the installation, not to the current optical
+    # settings. Even a change in yaw alone can change which hole wins.
+    installation = scene
+    if any(getattr(el, "adjustment", None) for el in scene.elements):
+        installation = replace(scene, elements=[installed(el) for el in scene.elements])
+    bases = (_place_bases(installation, table, list(shapes) + lasers["shapes"], out["diagnostics"])
              if frozen_bases is None else frozen_bases)
 
-    for el in scene.elements:
+    for el, actual in zip(installation.elements, scene.elements):
         if el.mount is None:
             continue
+        first_body = len(shapes)
+        adjustments = getattr(actual, "adjustment", None)
+        if adjustments and (dz := adjustments.get("height_mm")):
+            el = replace(el, position=(*el.position[:2], el.position[2] + dz))
         rec = {key: catalog.load_part(pn) for key, pn in el.mount.items()}
         post, holder = (rec[k]["mechanical"] for k in ("post", "post_holder"))
         # What the post screws into: the optic mount, the element's own body when it has a tap, or a placeholder
@@ -224,7 +236,7 @@ def build(scene, *, frozen_bases: dict | None = None, assembly_hardware: bool = 
         if clamp:
             clamp_parts, (x, y) = _clamp_shapes(el, mount_pn, mount, across, up, z_axis - mount["axis_height"])
 
-        tilt = math.degrees(math.asin(min(1.0, abs(el.axis[2]))))
+        tilt = math.degrees(math.asin(min(1.0, abs(actual.axis[2]))))
         adjust = float(mount.get("adjust_range_deg", 0.0))
         if tilt > adjust + 1e-6:
             pn = mount_pn or "its placeholder holder"
@@ -312,7 +324,7 @@ def build(scene, *, frozen_bases: dict | None = None, assembly_hardware: bool = 
                 shapes.append(whole)
             else:
                 body_h = whole.size[2]
-                pitch = math.asin(max(-1.0, min(1.0, el.axis[2] / math.sqrt(sum(a * a for a in el.axis)))))
+                pitch = math.asin(max(-1.0, min(1.0, actual.axis[2] / math.sqrt(sum(a * a for a in actual.axis)))))
                 if "xy_travel" in mount:
                     from .xy import bodies as xy_bodies
 
@@ -324,7 +336,7 @@ def build(scene, *, frozen_bases: dict | None = None, assembly_hardware: bool = 
                                         (whole.size[0] + 2*rail["axial_mm"], whole.size[1], h), yaw))
                     shapes.append(Shape(el.name, "axial_carriage", mount_pn, (bx, by, mount_bottom + (body_h+h)/2),
                                         (*whole.size[:2], body_h-h), yaw, anchor=whole.anchor, bore_radius=whole.bore_radius))
-                elif adjust and "front_plate_thickness" in mount and (assembly_hardware or abs(pitch) > 1e-12):
+                elif adjust and "front_plate_thickness" in mount and (assembly_hardware or adjustments or abs(pitch) > 1e-12):
                     clearance = mount.get("gimbal_clearance_mm", 0.) if assembly_hardware else 0.
                     shapes += _kinematic_plates(whole, mount["front_plate_thickness"], pitch, el.position, clearance)
                 else:
@@ -341,6 +353,11 @@ def build(scene, *, frozen_bases: dict | None = None, assembly_hardware: bool = 
         }
         if base is not None:  # the way the base points from the post, as 'base_deg' takes it
             out["assemblies"][el.name]["base_deg"] = _angle_deg(bases[el.name][1])
+        if adjustments:
+            shapes[first_body:] = [moving_body(s, (x, y), actual) for s in shapes[first_body:]]
+            out["assemblies"][el.name].update(adjustment=dict(adjustments), carrier_height_mm=z_axis,
+                                              beam_height_mm=actual.position[2])
+            out["stacks"][el.name]["beam_height_mm"] = actual.position[2]
         if held_by_placeholder:  # no part number: the size of the block and of the body it carries
             out["assemblies"][el.name]["placeholder_holder"] = {
                 "block_mm": [round(mount["thickness"], 3), round(mount["width"], 3), mount["height"]],

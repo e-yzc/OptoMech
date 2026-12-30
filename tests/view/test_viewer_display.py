@@ -570,13 +570,23 @@ def test_optimizer_checkboxes_preserve_scene_limits_and_selected_motions():
       selectionNames:()=>['L1'],ready:()=>true,draftEntries:()=>[],
       getJSON:(_,req)=>{variables=JSON.parse(req.body).variables; return {entries:[],variables:[]}}});
     const config={variables:[{of:'L2',vary:'x',min:3,max:5}],targets:[{at:'D',measure:'rms_radius_mm'}]};
-    const lens = name=>({name,entry:{position:[4,0,0],axis:[1,0,0]}});
+    const lens = name=>({name,entry:{position:[4,0,0],axis:[1,0,0]},adjustment_limits:{adjust_x_mm:[-1,1]}});
     load({editor:{},version:'a',optimization:config,elements:[lens('L1'),lens('L2'),{name:'D',type:'detector'}],sources:[]});
     for(const name of ['L1 Yaw','L1 Z']) {
       const check=checks.get(name); check.checked=true; check.onchange();
     }
     load.selection(['L2']);
     assert(checks.get('L1 Yaw').checked && checks.get('L2 X').checked);
+    checks.clear();
+    $('optMotion').value='mount';
+    $('optMotion').onchange();
+    assert.deepEqual([...checks.keys()],['L2 Transverse']);
+    const slide = checks.get('L2 Transverse');
+    slide.checked=true;
+    slide.onchange();
+    assert.equal($('optCount').textContent,'1 active · preview only');
+    $('optMotion').value='layout';
+    $('optMotion').onchange();
     $('optForm').onsubmit({preventDefault(){}});
     assert.deepEqual(variables,[...config.variables,{of:'L1',vary:'yaw_deg',range:5},{of:'L1',vary:'z',range:10}]);
     assert.equal(config.variables.length,1);

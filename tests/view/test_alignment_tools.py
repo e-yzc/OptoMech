@@ -38,25 +38,24 @@ def test_catalog_specs_are_not_defaults():
 
 
 @pytest.mark.skipif(not shutil.which("node"), reason="Node.js needed for client-side alignment")
-def test_mirror_target_and_mount():
+def test_incident_rays_and_mount():
     static = Path(__file__).parents[2] / "optomech/view/static"
-    script = (static / "arrange.js").read_text().replace("import * as THREE from 'three';", "")
-    script += (static / "alignment.js").read_text().split("\n", 1)[1] + """
+    script = (static / "alignment.js").read_text() + """
 import assert from 'node:assert/strict';
-// The plane y=x turns horizontal rays upward, even off centre.
-for (const y of [0,1,-1]) {
-  const n = mirrorNormal([-5,y,0],[0,y,0],[0,0,0],[y,5,0],2);
-  assert.ok(norm(minus(n,[-Math.SQRT1_2,Math.SQRT1_2,0])) < 1e-12);
-}
-assert.throws(()=>mirrorNormal([-5,1,0],[0,1,0],[0,0,0],[1,5,0],1),/aperture/);
-assert.throws(()=>mirrorNormal([-5,0,0],[0,0,0],[0,0,0],[1,0,0],1),/reachable/);
+const data = {
+  sources:[{name:'laser',first_ray:0}],rays:[[0],[0]],surface_elements:['cube','cube','other'],
+  seg_info:[[0,0,0],[1,0,0],[0,1,1],[0,2,2],[0,-1,3]],
+  segments:[[0,0,0,3,0,0,633],[0,1,0,3,1,0,633],[3,0,0,4,0,0,633],
+            [4,0,0,8,0,0,633],[8,0,0,10,0,0,633]]
+};
+const rays = incoming(data,'cube');
+// The two directly incident rays come first, then unrelated chief segments.
+// Neither of the internal or departing cube segments is an input.
+assert.deepEqual(rays.map(r=>[r.id,r.bounce]),[[0,0],[1,0],[0,3]]);
+assert.deepEqual(rays[0].segment,data.segments[0]);
 assert.deepEqual(mountAxes({}),[]);
-const stack = {adjust_range_deg:4,parts:{optic_mount:{mechanical:{
-  xy_travel:{vertical_mm:.5,transverse_mm:.5}}}}};
-assert.deepEqual(mountAxes(stack).map(a=>a.key),['yaw','pitch','across','up']);
-const item = {entry:{yaw_deg:90},axis:[0,1,0],position:[1,2,3],stack};
-assert.deepEqual(mountChange(item,{up:.2,across:.5}).position,[.5,2,3.2]);
-assert.throws(()=>mountChange(item,{pitch:5}),/travel/);
-assert.deepEqual(mountChange(item,{pitch:2,yaw:1}),{yaw_deg:91,pitch_deg:2});
+const limits = {adjust_yaw_deg:[-4,4],adjust_pitch_deg:[-5,3],adjust_height_mm:[-4.2,10]};
+assert.deepEqual(mountAxes(limits).map(a=>a.key),Object.keys(limits));
+assert.deepEqual(mountAxes(limits).map(a=>a.unit),['°','°','mm']);
 """
     subprocess.run(["node", "--input-type=module", "-e", script], check=True)

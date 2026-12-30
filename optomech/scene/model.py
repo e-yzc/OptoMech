@@ -265,6 +265,11 @@ class Element:
     face_local: tuple | None = field(default=None, repr=False, compare=False)
     footprint: tuple[float, float] | None = None  # rectangular mirror's full width and height in its face frame
     mount_locks: tuple[str, ...] | None = None  # None for manual hardware, otherwise the locked roles
+    # Explicit mount settings leave the installation datum intact. Optics
+    # and tracing always see the adjusted position, axis and surface frames.
+    install_position: Vec | None = None
+    install_axis: Vec | None = None
+    adjustment: dict[str, float] = field(default_factory=dict)
 
     @property
     def outer_radius(self) -> float:

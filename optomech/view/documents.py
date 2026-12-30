@@ -23,6 +23,7 @@ import yaml
 from ..engine.trace import TraceResult, ghost_orders, trace
 from ..parts import catalog
 from ..scene import WAVE_MIN_RAYS, Scene, SceneError, check_rays, scene_from_dict, set_rays
+from ..scene.articulation import ADJUSTMENT_FIELDS
 from ..scene.derive import POSE_KEYS, Nominal, _same
 from ..scene.values import _axis
 from ..scene.yaml_input import load_yaml
@@ -201,6 +202,7 @@ def _pose_draft(traced: Traced, changes: list[dict]) -> bool:
     """Cages and solver bounds need validation at the new placement."""
     scene = traced.scene
     return (not scene.cages and scene.optimize is None and not any(s.bundle is not None for s in scene.sources)
+            and not any(e.adjustment for e in scene.elements)
             and all(e.get("group") == "elements" and isinstance(e.get("changes"), dict)
                     and e["changes"].keys() <= POSE_KEYS for e in changes))
 
@@ -276,7 +278,7 @@ def _selector_scene(data: dict, automatic: dict[str, dict]) -> Scene:
     except SceneError:
         if not automatic:
             raise
-    stripped = {"mount", "mount_locks", "base_deg"}
+    stripped = {"mount", "mount_locks", "base_deg", *ADJUSTMENT_FIELDS}
     scene = scene_from_dict({**data, "elements": [{k: v for k, v in spec.items() if k not in stripped}
                                                  if spec["name"] in automatic else spec for spec in data["elements"]]})
     for el in scene.elements:
@@ -293,7 +295,7 @@ def _resolve_auto_mounts(text: str, moved: set[str]) -> tuple[str, dict | None]:
         return text, None
     data = load_yaml(text)
     automatic = {spec["name"]: spec for spec in data["elements"]
-                 if spec["name"] in moved and "mount_locks" in spec}
+                 if spec["name"] in moved and "mount_locks" in spec and not ADJUSTMENT_FIELDS.intersection(spec)}
     if not automatic:
         return text, None
     from ..mechanics.selection import suggest_mounts
@@ -607,6 +609,13 @@ class _SceneDoc:
             # Solver angles must be explicit scalars. Work on a private copy so a
             # vector axis remains a vector when the draft is eventually saved.
             working = copy.deepcopy(before)
+            # The solver writes explicit numeric literals. Preserve the original YAML
+            # and insert only changed offsets when the operator accepts the draft.
+            mounted = {e["name"]: e for e in working["elements"] if e.get("mount")}
+            for v in variables:
+                if (isinstance(v.get("vary"), str) and v["vary"] in ADJUSTMENT_FIELDS
+                        and isinstance(v.get("of"), str) and v["of"] in mounted):
+                    mounted[v["of"]].setdefault(v["vary"], 0.)
             as_angles({"elements": [*working["elements"], *working["sources"]]}, variables)
             source = initial if working == before else yaml.safe_dump(working, sort_keys=False)
             remounted = False

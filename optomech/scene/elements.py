@@ -11,6 +11,7 @@ from typing import Any
 
 from ..parts import catalog, materials
 from .apodizer import _transmission_profile
+from .articulation import ADJUSTMENT_FIELDS
 from .coatings import plate_table
 from .model import POLARIZATION_TYPES, Aperture, Element, Surface, surface_sag, surface_sag_xy
 from .phase import _aom_surface, _phase_surface
@@ -35,7 +36,8 @@ from .values import (
     toroid_sag,
 )
 
-_PLACEMENT = {"name", "type", "part", "position", "axis", "yaw_deg", "pitch_deg", "mount", "base_deg", "mount_locks"}
+_PLACEMENT = {"name", "type", "part", "position", "axis", "yaw_deg", "pitch_deg",
+              "mount", "base_deg", "mount_locks", *ADJUSTMENT_FIELDS}
 _ASPHERE = {"conic1", "conic2", "asphere1", "asphere2"}
 _PLATE_KEYS = {"substrate", "rear_ar_reflectance", "wedge_deg", "wedge_azimuth_deg"}
 _IDENTITY = ((1., 0., 0.), (0., 1., 0.), (0., 0., 1.))

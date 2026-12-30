@@ -23,13 +23,13 @@ function frameFor(anchor,data,preview,drafts,hardware) {
   }
   const entry = {...item.defaults,...item.entry}, pending = drafts.get(JSON.stringify([anchor.group,item.name])) || {};
   const value = key => pending[key] ? pending[key].map(Number) : [entry[key] ?? 0].flat();
-  const axis = pending.axis?.map(Number) || entry.axis;
+  const axis = item.livePose?.axis || pending.axis?.map(Number) || (item.stack ? item.axis : entry.axis);
   const yaw = axis ? Math.atan2(axis[1],axis[0])*180/Math.PI : value('yaw_deg')[0];
   const pitch = axis ? Math.atan2(axis[2],Math.hypot(axis[0],axis[1]))*180/Math.PI : value('pitch_deg')[0];
   const body = [item.type,item.part,entry.flip,...['diameter','size','thickness','opening','clear_aperture'].map(value)];
   const rollKey = {lens:'cylinder_deg',grating:'groove_deg',waveplate:'fast_axis_deg',
     polarizer:'transmission_axis_deg',aom:'sound_deg'}[item.type] || 'roll_deg';
-  return {origin:preview(anchor.group,item),axes:basis(yaw,pitch,value(rollKey)[0]),body};
+  return {origin:preview(anchor.group,item),axes:basis(yaw,pitch,value(rollKey)[0]+value('adjust_roll_deg')[0]),body};
 }
 export function surfaceAnchor(p,data,preview,drafts,hardware) {
   if (p.kind!=='element' && !p.role) return;
