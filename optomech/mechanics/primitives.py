@@ -161,17 +161,11 @@ def _prism_box(el, yaw: float) -> Shape:
 def prism_footprint(el) -> tuple[tuple[float, float], float]:
     """Where a prism table sits under a prism: the middle of the prism's outline (its area centroid at the element's
     position, in the table plane) and the height of the prism's lowest corner, which rests on the table."""
-    from ..scene import prism_corners, prism_frame
+    from ..scene import prism_corners
 
-    pts = [p for p in el.surfaces[-2].aperture.points]  # the top end: (b, a), the outline in the element frame
-    area = cx = cy = 0.0
-    for (x0, y0), (x1, y1) in zip(pts, pts[1:] + pts[:1]):
-        w = x0 * y1 - x1 * y0
-        area, cx, cy = area + w, cx + (x0 + x1) * w, cy + (y0 + y1) * w
-    b, a = cx / (3 * area), cy / (3 * area)
-    ex, _, ez = prism_frame(el)
-    middle = [el.position[i] + b * ex[i] + a * ez[i] for i in range(3)]
-    return (middle[0], middle[1]), min(p[2] for p in prism_corners(el))
+    top = el.surfaces[-2]
+    x, y = native.prism_center(el.position, top.aperture.points, top.frame)
+    return (x, y), min(p[2] for p in prism_corners(el))
 
 
 def table_slab(built: dict) -> Shape | None:

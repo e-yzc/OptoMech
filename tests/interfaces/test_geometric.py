@@ -10,7 +10,11 @@ from optomech import geometric_trace, load_scene, trace, wave
 EXAMPLES = Path(__file__).resolve().parents[2] / "examples"
 
 
-@pytest.mark.parametrize("name", ["worst_field", "beam_expander", "clipped_beam", "achromat"])
+@pytest.mark.parametrize("name", [
+    "worst_field", "beam_expander", "clipped_beam", "achromat", "shaped_apertures",
+    "plates/wedge", "prism_pair", "templates/fourier_4f_edu_fop2", "aom_double_pass",
+    "cage_stack", "tilted_mount", "showcase/confocal_spectrometer",
+])
 def test_geometric_report(name):
     path = EXAMPLES / f"{name}.yaml"
     result = trace(load_scene(path))
@@ -36,8 +40,11 @@ def test_geometric_report(name):
 
 
 def test_geometric_never_downgrades_unsupported_physics(tmp_path):
-    with pytest.raises(ValueError, match="unsupported"):
-        geometric_trace(EXAMPLES / "slm_steering.yaml")
+    custom = tmp_path / "custom.yaml"
+    custom.write_text("coupling: {model: paraxial}\n" + (EXAMPLES / "fiber_to_fiber.yaml").read_text(encoding="utf-8"),
+                      encoding="utf-8")
+    with pytest.raises(ValueError, match="unsupported coupling model"):
+        geometric_trace(custom)
     path = tmp_path / "duplicate.yaml"
     path.write_text("elements: []\nelements: []\n", encoding="utf-8")
     with pytest.raises(ValueError, match="duplicate"):

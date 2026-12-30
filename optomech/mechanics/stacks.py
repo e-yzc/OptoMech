@@ -11,7 +11,7 @@ from typing import cast
 from .._native import native
 from ..parts import catalog
 from .primitives import HOUSED, POLARIZATION_BODIES, optic_envelope, optic_thickness
-from .shapes import _TOL, Shape, _corners, frame, upright
+from .shapes import _TOL, Shape, _corners, upright
 
 MIN_ENGAGEMENT_MM = 10.0  # least post length that must sit inside the holder
 MOUNT_KEYS = {"optic_mount": "mount", "post": "post", "post_holder": "post_holder", "base": "base", "adapter": "adapter"}
@@ -105,7 +105,7 @@ def holders(el) -> list[str]:
 
 # ---------------------------------------------------------------- placeholder holder
 
-PLACEHOLDER_HEIGHT_MM = 10.0  # the block under the body
+PLACEHOLDER_HEIGHT_MM = native.PLACEHOLDER_HEIGHT_MM  # the block under the body
 
 
 def placeholder(el) -> bool:
@@ -312,24 +312,10 @@ def _kinematic_plates(whole: Shape, front_t: float, pitch: float, pivot, clearan
     and turns with it by `pitch` about the optic centre (`pivot`). The front plate is the front `front_t` of the body;
     both keep the bore. A modeled gimbal clearance recesses the front of the fixed plate.
     With zero clearance and pitch their union is the original body."""
-    t = whole.size[0]
-    split = t / 2 - front_t  # part-frame x of the cut: the front plate is x in [split, t / 2]
-    ex0, ey, ez0 = frame(whole)
-    tilted = Shape(**{**whole.__dict__, "pitch": pitch})
-    ex, _, ez = frame(tilted)
-
-    def along(p, d):
-        return tuple(p[i] + d * ex0[i] for i in range(3))
-
-    def turned(p):  # p turned about the horizontal line through the pivot along local y
-        v = [p[i] - pivot[i] for i in range(3)]
-        a, b, c = (sum(v[i] * w[i] for i in range(3)) for w in (ex0, ey, ez0))
-        return tuple(pivot[i] + a * ex[i] + b * ey[i] + c * ez[i] for i in range(3))
-
-    size = whole.size
-    back = Shape(**{**whole.__dict__, "center": along(whole.center, -(front_t+clearance) / 2),
-                    "size": (t - front_t - clearance, *size[1:]), "piece": "back", "split": split-clearance})
-    front = Shape(**{**whole.__dict__, "center": turned(along(whole.center, (t - front_t) / 2)),
-                     "size": (front_t, *size[1:]), "anchor": turned(whole.anchor), "pitch": pitch,
-                     "piece": "front", "split": split})
-    return [back, front]
+    split = whole.size[0] / 2 - front_t
+    back, front = native.kinematic_plates(whole, front_t, pitch, pivot, clearance)
+    fixed = Shape(whole.owner, whole.role, whole.part, *back)
+    moving = Shape(whole.owner, whole.role, whole.part, *front)
+    fixed.piece, fixed.split = "back", split - clearance
+    moving.piece, moving.split = "front", split
+    return [fixed, moving]

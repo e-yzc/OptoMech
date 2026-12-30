@@ -9,6 +9,9 @@ from pathlib import Path
 def _part_json(record: dict) -> str:
     from .parts import catalog
 
+    if record["kind"] == "beamsplitter":
+        if model_data := catalog._splitter_substrate(record):
+            record = dict(record, substrate_model=model_data)
     if record["kind"] == "fiber":
         from .parts.fiber import MARCUSE_TERMS, V_CUTOFF, fit
 

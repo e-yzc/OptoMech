@@ -1,4 +1,7 @@
 #include "scene.h"
+#include "glass_geometry.h"
+#include "phase_geometry.h"
+#include "coating.h"
 #include "polarization.h"
 #include "owned.h"
 
@@ -12,11 +15,36 @@ namespace {
 nb::tuple coordinates(const optomech::Vec& v) {
     return nb::make_tuple(v[0], v[1], v[2]);
 }
+nb::tuple axes(const optomech::Frame& frame) {
+    return nb::make_tuple(coordinates(frame[0]), coordinates(frame[1]), coordinates(frame[2]));
+}
 } // namespace
 
 void bind_scene(nb::module_& m) {
     using namespace optomech;
     using Vectors = om::Array<const double, -1, 3>;
+    m.def("prism_faces", [](const glass::Outline& profile, double height) {
+        nb::list result;
+        for (const auto& face : glass::prism_faces(profile,height))
+            result.append(nb::make_tuple(coordinates(face.origin), axes(face.frame), face.size, face.polygon));
+        return result;
+    });
+    m.def("wedge", [](double z, double degrees, double azimuth) {
+        auto [frame,slope] = glass::wedge(z,degrees,azimuth);
+        return nb::make_tuple(axes(frame), nb::make_tuple(slope[0],slope[1]));
+    });
+    m.def("place_face", [](Vec pos, Frame frame, Vec origin, Frame rows) {
+        auto [o,f] = glass::place_face(pos,frame,origin,rows);
+        return nb::make_tuple(coordinates(o), axes(f));
+    });
+    m.def("turned_frame", [](Frame frame, double degrees) { return axes(glass::turned(frame,degrees)); });
+    m.def("phase_ramp", &phase::ramp);
+    m.def("acoustic_period_mm", &phase::acoustic_period);
+    m.def("littrow_tangent", &phase::littrow_tangent);
+    m.def("cone_deflection", &phase::cone_deflection);
+    m.def("axicon_slope", &phase::axicon_slope);
+    m.def("coating_samples", &coating_samples);
+    m.def("coating_shift", &coating_shift);
     m.def("phase_components", &phase_components);
     using Keys = om::Array<const physics::I, -1>;
     m.def("interfering_sources", [](Keys owner, Keys path, om::Array<const double, -1> power, std::size_t count) {
@@ -82,7 +110,7 @@ void bind_scene(nb::module_& m) {
     });
     m.def("frame_from_axis", [](const optomech::Vec& axis) {
         auto frame = optomech::frame_from_axis(axis);
-        return nb::make_tuple(coordinates(frame[0]), coordinates(frame[1]), coordinates(frame[2]));
+        return axes(frame);
     });
     m.def("sunflower", [](om::Array<double, -1> u, om::Array<double, -1> v) {
         om::check_rows(u.size(), u, v);

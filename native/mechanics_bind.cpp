@@ -95,6 +95,26 @@ void bind_mechanics(nb::module_& m) {
         auto u = along(axis);
         return nb::make_tuple(std::atan2(u[1], u[0]), shift(position, u, post), shift(position, u, body));
     });
+    m.attr("PLACEHOLDER_HEIGHT_MM") = placeholder_height;
+    m.attr("CAGE_DIMENSIONS") = nb::make_tuple(cage_width, cage_base, cage_top, cage_jaw);
+    m.def("cage_frame", [](XY center) {
+        nb::list result;
+        for (const auto& b : cage_frame(center)) result.append(shape(b));
+        return result;
+    });
+    m.def("cage_clamps", [](XY center, XYZ axis, double z, double radius) {
+        auto b = cage_clamps(center, axis, z, radius);
+        return nb::make_tuple(shape(b[0]), shape(b[1]));
+    });
+    m.def("prism_center", &prism_center);
+    m.def("kinematic_plates", [](nb::handle whole, double front, double pitch, XYZ pivot, double clearance) {
+        Body b = box(whole);
+        b.anchor = nb::cast<XYZ>(whole.attr("anchor"));
+        b.bore = nb::cast<double>(whole.attr("bore_radius"));
+        if (!whole.attr("bore_end").is_none()) b.end = nb::cast<double>(whole.attr("bore_end"));
+        auto plates = kinematic_plates(b, front, pitch, pivot, clearance);
+        return nb::make_tuple(shape(plates[0]), shape(plates[1]));
+    });
     m.def("height_range", &height_range);
     m.def("base_body", [](nb::dict b, XY p, double top, double angle) {
         return shape(base_body(base(b), p, top, angle));

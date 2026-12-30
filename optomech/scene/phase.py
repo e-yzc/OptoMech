@@ -7,6 +7,7 @@ import math
 
 import numpy as np
 
+from .._native import native
 from ..parts import materials
 from .model import Element, Surface
 from .spectra import _SPECTRUM_FORMS, Spectrum, _check_sum, _spectrum, _value_at
@@ -236,7 +237,7 @@ def _blaze(spec: dict, who: str, reflects: bool, period: float, orders: tuple[fl
         if sine / 2 >= 1:
             raise SceneError(f"{who}: 'blaze': {lam:g} nm in order {mb:g} has no Littrow angle on a grating of "
                              f"{period * 1e3:g} um period (|m| lambda / 2 d = {sine / 2:.3g} > 1)")
-        return math.copysign(math.tan(math.asin(sine / 2)), mb), peaks, material
+        return native.littrow_tangent(mb, lam, period), peaks, material
     # transmission at normal incidence: the facet's delay h (n_g - cos theta_m) is m lambda
     assert material is not None  # a transmission grating's blaze needs one (checked above)
     band = materials.valid_range_um(material)
@@ -276,11 +277,12 @@ def axicon_angle(spec, design_nm: float, who: str) -> float:
         raise SceneError(f"{who}: axicon: material {mat!r} has dispersion data for {band[0] * 1000:g}-"
                          f"{band[1] * 1000:g} nm only, not the design wavelength {design_nm:g} nm")
     alpha = math.radians(float(spec["cone_deg"]))
-    s = float(materials.refractive_index(mat, design_nm / 1000)) * math.sin(alpha)
+    index = float(materials.refractive_index(mat, design_nm / 1000))
+    s = index * math.sin(alpha)
     if s >= 1:
         raise SceneError(f"{who}: axicon: a cone of {spec['cone_deg']:g} deg in {mat!r} reflects all the light "
                          f"inside (n sin(alpha) = {s:.3g} >= 1); give a smaller 'cone_deg'")
-    return math.degrees(math.asin(s) - alpha)
+    return native.cone_deflection(spec["cone_deg"], index)
 
 
 def _reflects(spec: dict, kind: str, who: str) -> bool:
@@ -345,9 +347,9 @@ def _phase_surface(spec: dict, kind: str, name: str, pos: Vec, frame, radius: fl
                 raise SceneError(f"{who}: 'ramp' is {{period_um: 20, angle_deg: 0}}: a blazed ramp of 2 pi per period, "
                                  f"rising along local x turned by angle_deg toward local y; got {r!r}")
             period = _positive(r, "period_um", who + " ramp") / 1000
-            a = math.radians(_number(r, "angle_deg", who + " ramp", 0.0))
-            add((1, 0), 2 * math.pi * math.cos(a) / period)
-            add((0, 1), 2 * math.pi * math.sin(a) / period)
+            gx, gy = native.phase_ramp(period, _number(r, "angle_deg", who + " ramp", 0.0))
+            add((1, 0), gx)
+            add((0, 1), gy)
         if "lens" in phase:
             r = phase["lens"]
             if not (isinstance(r, dict) and set(r) == {"focal_length"} and _is_number(r["focal_length"])
@@ -382,7 +384,7 @@ def _phase_surface(spec: dict, kind: str, name: str, pos: Vec, frame, radius: fl
             vortex = float(ch)
         if "axicon" in phase:
             assert design is not None  # 'axicon' needs design_wavelength_nm (checked above)
-            axicon = -2 * math.pi * math.sin(math.radians(axicon_angle(phase["axicon"], design, who))) / (design * 1e-6)
+            axicon = native.axicon_slope(axicon_angle(phase["axicon"], design, who), design)
         if "polynomial" in phase:
             p = phase["polynomial"]
             if not (isinstance(p, list) and p and all(
@@ -403,7 +405,7 @@ def _phase_surface(spec: dict, kind: str, name: str, pos: Vec, frame, radius: fl
 
 def acoustic_period_mm(velocity_m_s: float, rf_mhz: float) -> float:
     """The period of an acousto-optic cell's sound wave, Lambda = v / f, in mm (v in m/s, f in MHz)."""
-    return velocity_m_s / (rf_mhz * 1e3)
+    return native.acoustic_period_mm(velocity_m_s, rf_mhz)
 
 
 def _aom_surface(spec: dict, name: str, pos: Vec, frame, radius: float, ap, el: Element, who: str) -> Surface:

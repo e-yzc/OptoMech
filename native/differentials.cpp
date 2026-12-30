@@ -107,7 +107,8 @@ void turns(const Result& main, const std::vector<LaunchRow>& launch, const std::
             if (next >= 0) active[key(s.id,next)] = turn;
         };
         if (s.continues) forward(s.next,s.reflected,false);
-        if (s.child >= 0) forward(s.child,true,true);
+        for (std::size_t j=0; j<s.children; ++j)
+            forward(main.wave_children[s.first_child+j],s.split || s.reflected,s.split);
     }
 }
 }

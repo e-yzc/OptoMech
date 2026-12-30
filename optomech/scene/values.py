@@ -45,10 +45,9 @@ def frame_from_axis(axis) -> tuple[Vec, Vec, Vec]:
 
 def _turned(frame, deg: float) -> tuple[Vec, Vec, Vec]:
     """A frame turned about its z axis by deg, from local x toward local y (exact at quarter turns)."""
-    a = math.radians(deg)
-    c, s = (round(math.cos(a)), round(math.sin(a))) if deg % 90 == 0 else (math.cos(a), math.sin(a))
-    x, y, z = frame
-    return (tuple(c * p + s * q for p, q in zip(x, y)), tuple(c * q - s * p for p, q in zip(x, y)), z)
+    from .._native import native
+
+    return native.turned_frame(frame, deg)
 
 
 # The largest magnitude a number in a scene may have (1e9 mm is 1000 km): past it a sag or a squared length overflows

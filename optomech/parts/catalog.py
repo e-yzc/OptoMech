@@ -421,7 +421,10 @@ def splitter_substrate(part_number: str) -> dict | None:
 
     The measured R and T are for the whole component, so the extra interfaces have no added loss.
     """
-    record = load_part(part_number)
+    return _splitter_substrate(load_part(part_number))
+
+
+def _splitter_substrate(record: dict) -> dict | None:
     nominal = record.get("nominal", {})
     if record["kind"] != "beamsplitter" or "substrate" not in nominal:
         return None

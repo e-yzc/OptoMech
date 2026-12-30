@@ -69,18 +69,10 @@ class Spectrum:
         if self.form == "table":
             nodes, vals = list(self.nodes), list(self.values)
         else:
-            h = self.width_nm / 2
-            nodes, vals = [], []
-            pairs = [(self.nodes[0], self.values)] if self.form == "edge" else \
-                [(self.nodes[0], (self.values[1], self.values[0])), (self.nodes[1], self.values)]
-            for e, (lo, hi) in pairs:
-                if h > 0:
-                    nodes += [e - h, e + h]
-                    vals += [lo, hi]
-                else:
-                    d = e * 1e-9
-                    nodes += [e - d, e, e + d]
-                    vals += [lo, 0.5 * (lo + hi), hi]
+            from .._native import native
+
+            end = self.nodes[1] if self.form == "band" else 0.0
+            nodes, vals = native.coating_samples(self.nodes[0], end, *self.values, self.width_nm)
         v = np.array(vals, dtype=float)
         return np.array(nodes, dtype=float), (1.0 - v if self.complement else v)
 

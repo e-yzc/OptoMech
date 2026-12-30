@@ -80,6 +80,12 @@ Body base_body(const Base&, XY post, double top, double angle);
 Body holder_body(const Support&, double top, double yaw);
 Body post_body(XY post, double bottom, double diameter, double length);
 Body mount_body(const Mount&, XYZ position, XY center, double yaw, double offset);
+std::array<Body, 2> kinematic_plates(const Body&, double front, double pitch, XYZ pivot, double clearance);
+XY prism_center(XYZ position, const std::vector<XY>& outline, const Axes& top);
+inline constexpr double cage_width = 44, cage_base = 6, cage_top = 150, cage_jaw = 4;
+std::array<Body, 5> cage_frame(XY center);
+std::array<Body, 2> cage_clamps(XY center, XYZ axis, double z, double radius);
+inline constexpr double placeholder_height = 10;
 Body laser_body(XYZ position, XYZ axis, XYZ size);
 std::optional<Body> stand(const Body& laser, double bottom, double top);
 std::vector<Placement> place(const Table&, const std::vector<Support>&, const std::vector<Body>& fixed,

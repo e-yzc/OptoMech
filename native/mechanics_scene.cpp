@@ -6,6 +6,7 @@
 
 #include <algorithm>
 #include <cmath>
+#include <set>
 #include <stdexcept>
 
 namespace optomech {
@@ -27,22 +28,86 @@ XY pair(const Value& value) {
 
 double dimension(const Value& m, const std::string& key) { return m.get(key).number(true); }
 
+using Labels = std::vector<std::pair<std::string, std::string>>;
+
+void add_cages(const Scene& scene, const std::optional<Table>& table, std::vector<Body>& fixed, Labels& labels) {
+    if (scene.cages.is_null()) return;
+    if (!table || !scene.cages.is_map()) throw std::invalid_argument("cages require a table and a mapping");
+    std::map<std::string, const Element*> elements;
+    for (const auto& e : scene.elements) elements.emplace(e.name, &e);
+    std::set<std::string> used{"table"};
+    for (const auto& src : scene.sources) used.insert(src.name);
+    for (const auto& [name, entry] : scene.cages.fields) {
+        if (elements.count(name) || !used.insert(name).second || name.find_first_not_of(" \t\n\r") == std::string::npos)
+            throw std::invalid_argument("invalid cage name: " + name);
+        const bool explicit_center = entry.is_map();
+        if (explicit_center) entry.keys({"members", "center"});
+        const auto& members = (explicit_center ? entry.get("members") : entry).list();
+        if (members.empty()) throw std::invalid_argument(name + ": empty cage");
+        XY xy{};
+        bool first = true;
+        for (const auto& item : members) {
+            const auto member = item.text();
+            if (!elements.count(member) || !used.insert(member).second)
+                throw std::invalid_argument(name + ": missing or repeated member " + member);
+            const auto& e = *elements.at(member);
+            const bool sensor = e.sensor_half_height > 0 && e.part.empty();
+            const bool mirror = e.type == "mirror" && !e.curvature_front;
+            if (!e.mount.is_null() || !(sensor || ((mirror || e.type == "lens") && std::abs(e.diameter-25.4) <= 2e-7)))
+                throw std::invalid_argument(member + ": expected an unmounted cage optic or rectangular sensor");
+            if (first) {
+                first = false;
+                xy = explicit_center ? pair(entry.get("center")) : XY{e.position[0], e.position[1]};
+                XY delta;
+                for (int i = 0; i < 2; ++i) {
+                    double at = std::round((xy[i]-table->first[i])/table->pitch);
+                    delta[i] = xy[i] - (table->first[i] + table->pitch*std::clamp(at, 0., table->count[i]-1.));
+                }
+                if (std::hypot(delta[0], delta[1]) > 10)
+                    throw std::invalid_argument(name + ": cage centre must be within 10 mm of a table hole");
+                auto bodies = cage_frame(xy);
+                for (size_t i = 0; i < bodies.size(); ++i) {
+                    fixed.push_back(bodies[i]);
+                    labels.emplace_back(name, i ? "cage_rod" : "cage_base");
+                }
+            }
+            const double tilt = std::abs(e.axis[2]);
+            const double distance = std::hypot(xy[0]-e.position[0], xy[1]-e.position[1]);
+            const double r = sensor ? e.sensor_half_height : e.diameter/2;
+            const double reach = tilt > 1e-8 ? 4 : r + cage_jaw;
+            if ((tilt > 1e-8 && (!mirror || std::abs(tilt-std::sqrt(.5)) > 1e-8 ||
+                 std::min(std::abs(e.axis[0]), std::abs(e.axis[1])) > 1e-8)) ||
+                distance > (explicit_center && tilt <= 1e-8 ? (cage_width-e.diameter)/2 : 1e-7) ||
+                e.position[2] < cage_base+reach || e.position[2] > cage_top-reach)
+                throw std::invalid_argument(member + ": invalid cage position or tilt");
+            for (const auto& jaw : cage_clamps(xy, e.axis, e.position[2], r)) {
+                fixed.push_back(jaw);
+                labels.emplace_back(name, "cage_clamp");
+            }
+        }
+    }
+}
+
 struct Stack {
     const Element& el;
     std::string part;
     double yaw, offset, length, diameter, bore_depth;
     XY center;
     Mount mount;
+    double pitch = 0, front = 0;
+    bool placeholder = false;
 };
 
 Stack resolve(const Element& e, Records& records, std::vector<Support>& supports) {
     const auto& spec = e.mount;
     spec.keys({"post", "post_holder", "base", "adapter", "optic_mount"});
     auto part = spec.str("optic_mount", e.part);
-    const bool camera = !spec.has("optic_mount");
+    const bool direct = !spec.has("optic_mount");
+    const bool placeholder = direct && e.type == "grating" && !part.empty();
+    const bool camera = direct && !placeholder;
     if (camera && (e.type != "detector" || part.empty()))
         throw std::invalid_argument(e.name + ": expected an optic mount or a self-mounted camera");
-    const auto& m = mechanical(records, part, camera ? "detector" : "mount");
+    const auto& m = mechanical(records, part, direct ? e.type : "mount");
     const auto& post = mechanical(records, spec.get("post").text(), "post");
     const auto& holder = mechanical(records, spec.get("post_holder").text(), "post_holder");
     if (spec.has("adapter")) mechanical(records, spec.str("adapter"), "adapter");
@@ -50,18 +115,23 @@ Stack resolve(const Element& e, Records& records, std::vector<Support>& supports
     const bool platform = style == "platform";
     if (camera && !m.has("tap_offset"))
         throw std::invalid_argument(e.name + ": missing self-mounted camera geometry");
-    if (m.has("xy_travel") || m.has("axial_travel") || (!style.empty() && !platform) || e.axis[2] != 0.)
+    const double pitch = std::asin(std::clamp(e.axis[2], -1., 1.));
+    const bool tilted = std::abs(pitch) > 1e-12;
+    const double adjust = m.num("adjust_range_deg", 0);
+    if (m.has("xy_travel") || m.has("axial_travel") || (!style.empty() && !platform) ||
+        (tilted && (!m.has("front_plate_thickness") || std::abs(pitch)*180/3.14159265358979323846 > adjust + 1e-6)))
         throw std::invalid_argument(e.name + ": unsupported mount style or tilt");
-    if (platform != (e.cube_side > 0.) || (platform && e.type != "beamsplitter"))
-        throw std::invalid_argument(e.name + ": the platform must carry a cube");
-    double diameter = camera ? 0. : dimension(m, "optic_diameter");
+    const bool prism = e.type == "prism";
+    if (platform != (e.cube_side > 0. || prism))
+        throw std::invalid_argument(e.name + ": the platform must carry a cube or prism");
+    double diameter = direct ? 0. : dimension(m, "optic_diameter");
     double aperture = m.num("clear_aperture", diameter);
-    if (!camera) {
+    if (!direct && !prism) {
         bool fits = std::abs(e.diameter - diameter) <= .1;
         if (m.has("also_holds"))
             for (const auto& d : m.get("also_holds").list()) fits |= std::abs(e.diameter - d.number(true)) <= .1;
         if (!fits) throw std::invalid_argument(e.name + ": wrong mount diameter");
-        if (!platform && m.has("max_optic_thickness")) {
+        if (!platform && e.type != "ideal_lens" && m.has("max_optic_thickness")) {
             double held = e.thickness;
             if (e.type == "lens") {
                 double outer = e.diameter/2, inner = std::min(outer, aperture/2);
@@ -77,15 +147,37 @@ Stack resolve(const Element& e, Records& records, std::vector<Support>& supports
                 throw std::invalid_argument(e.name + ": mount thickness fit cannot be confirmed");
         }
     }
-    Mount mount{{dimension(m, "thickness"), dimension(m, "width"),
-                 (camera || platform) ? dimension(m, "height") : 0.},
-                dimension(m, "axis_height"), aperture, camera, platform};
+    Mount mount{};
+    if (placeholder) {
+        // A rectangular grating has no circular mount. Sit its enclosing
+        // cylinder on a support block at the substrate midpoint.
+        const auto& optical = records.part(part).get("optical");
+        if (!optical.has("size") || m.has("axis_height"))
+            throw std::invalid_argument(e.name + ": unsupported grating holder");
+        mount = {{dimension(m, "thickness"), e.diameter, placeholder_height},
+                 placeholder_height + e.diameter/2, 0, false, true};
+    } else {
+        mount = {{dimension(m, "thickness"), dimension(m, "width"),
+                  (camera || platform) ? dimension(m, "height") : 0.},
+                 dimension(m, "axis_height"), aperture, camera, platform};
+    }
     auto [body_off, post_off] = offsets(mount.size[0], m.num("seat_depth", none),
                                         m.num("post_offset", mount.size[0]/2), m.num("tap_offset", none),
                                         m.num("body_offset", 0), e.type == "lens" ? 0. : e.thickness);
-    XY u = along(e.axis);
+    if (placeholder) {
+        const bool reflects = records.part(part).get("optical").get("reflects").boolean();
+        body_off = post_off = (reflects ? -.5 : .5)*mount.size[0];
+        part.clear();
+    }
+    XY u = along(e.axis), center = shift(e.position, u, body_off);
     Support s{e.name, shift(e.position, u, post_off), e.axis, dimension(holder, "diameter"),
               dimension(holder, "height"), {}, e.base_deg};
+    if (prism) {
+        s.post = center = prism_center(e.position, e.prism_outline, e.prism_frame);
+        double low = e.position[2];
+        for (const auto& p : e.prism_corners) low = std::min(low, p[2]);
+        mount.axis_height = mount.size[2] + e.position[2] - low;
+    }
     if (spec.has("base")) {
         const auto& b = mechanical(records, spec.str("base"), "base");
         double width = dimension(b, "width");
@@ -96,7 +188,8 @@ Stack resolve(const Element& e, Records& records, std::vector<Support>& supports
     }
     supports.push_back(s);
     return {e, part, std::atan2(u[1], u[0]), body_off, dimension(post, "length"), dimension(post, "diameter"),
-            dimension(holder, "bore_depth"), shift(e.position, u, body_off), mount};
+            dimension(holder, "bore_depth"), center, mount, pitch,
+            tilted ? dimension(m, "front_plate_thickness") : 0, placeholder};
 }
 } // namespace
 
@@ -114,7 +207,9 @@ std::vector<Assembly> pack_mechanics(const Scene& scene, Records& records, om::t
         slab_height = dimension(m, "thickness");
     }
     std::vector<Body> fixed;
-    std::vector<std::pair<std::string, std::string>> labels;
+    Labels labels;
+    add_cages(scene, t, fixed, labels);
+    const size_t cage_bodies = fixed.size();
     for (const auto& source : scene.sources) {
         if (source.body.is_null()) continue;
         source.body.keys({"size"});
@@ -152,6 +247,7 @@ std::vector<Assembly> pack_mechanics(const Scene& scene, Records& records, om::t
         packed.body_parts.push_back(part);
     };
     packed.body_stride = physics::NB;
+    for (size_t i = 0; i < cage_bodies; ++i) append(labels[i].first, labels[i].second, "", fixed[i]);
     std::vector<Assembly> out;
     if (t) {
         auto bases = place(*t, supports, fixed);
@@ -172,13 +268,18 @@ std::vector<Assembly> pack_mechanics(const Scene& scene, Records& records, om::t
             }
             append(e.name, "post_holder", e.mount.str("post_holder"), holder_body(s, t->top, stack.yaw));
             append(e.name, "post", e.mount.str("post"), post_body(s.post, bottom, stack.diameter, stack.length));
-            double yaw = stack.yaw + (m.platform ? 3.14159265358979323846/4 : 0.);
-            append(e.name, m.camera ? "camera" : "mount", stack.part,
-                   mount_body(m, e.position, stack.center, yaw, stack.offset));
+            double yaw = stack.yaw + (e.cube_side ? 3.14159265358979323846/4 : 0.);
+            auto body = mount_body(m, e.position, stack.center, yaw, stack.offset);
+            if (stack.front) {
+                for (const auto& plate : kinematic_plates(body, stack.front, stack.pitch, e.position, 0))
+                    append(e.name, "mount", stack.part, plate);
+            } else {
+                append(e.name, stack.placeholder ? "placeholder" : m.camera ? "camera" : "mount", stack.part, body);
+            }
             out.push_back(a);
         }
     }
-    for (size_t i = 0; i < fixed.size(); ++i) append(labels[i].first, labels[i].second, "", fixed[i]);
+    for (size_t i = cage_bodies; i < fixed.size(); ++i) append(labels[i].first, labels[i].second, "", fixed[i]);
     if (t) append("table", "table", scene.table.str("part"), slab(*t, slab_height));
     return out;
 }

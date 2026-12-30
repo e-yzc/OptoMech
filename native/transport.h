@@ -69,8 +69,10 @@ struct Params {
 struct WaveStep {
     Vec pos, dir;
     double distance;
-    I id, path, next, child;
-    bool reflected, recorded, continues;
+    I id, path, next;
+    std::size_t first_child;
+    std::uint8_t children = 0;
+    bool reflected, recorded, continues, split;
 };
 
 struct Segments {
@@ -85,6 +87,7 @@ struct Segments {
 
 struct Result {
     std::vector<WaveStep> wave_steps;
+    std::vector<I> wave_children;
     Branches decisions;
     std::vector<Hit> hits;
     I escaped = 0, blocked = 0, total_internal_reflections = 0, stopped_at_bounce_limit = 0;

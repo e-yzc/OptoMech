@@ -40,6 +40,10 @@ struct Element {
     std::string name, type, part;
     Vec position, axis;
     Value mount;
+    std::vector<mech::XY> prism_outline;
+    std::vector<Vec> prism_corners;
+    Frame prism_frame{};
+    double sensor_half_height = 0;
     double diameter = 0, thickness = 0, cube_side = 0;
     Profile front, back;
     bool cylinder = false;
@@ -52,7 +56,7 @@ struct Scene {
     std::string name;
     std::vector<Source> sources;
     std::vector<Element> elements;
-    Value table, mount_defaults;
+    Value table, mount_defaults, cages;
     std::vector<om::transport::Ray> rays;
     om::transport::Packed packed;
     std::vector<Assembly> assemblies;

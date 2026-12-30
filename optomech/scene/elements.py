@@ -634,13 +634,11 @@ def _plate(el: Element, spec: dict, who: str) -> None:
     if abs(angle) >= limit:
         raise SceneError(f"{who}: wedge_deg {angle:g} would close the glass at the rim. "
                          f"Use a magnitude below {limit:.10g} degrees or increase thickness")
-    a = math.radians(angle if z > 0 else -angle)
-    c, s = math.cos(a), math.sin(a)
-    u, v, _ = _turned(_IDENTITY, azimuth)
-    rear_frame = ((c*u[0], c*u[1], s), v, (-s*u[0], -s*u[1], c))
-    el.edge.edge_slope = (math.tan(a) * u[0], math.tan(a) * u[1])
+    from .._native import native
+
+    rear_frame, el.edge.edge_slope = native.wedge(z, angle, azimuth)
     rear = el.surfaces[1]
-    rear.aperture_cos = c
+    rear.aperture_cos = rear_frame[2][2]
     el.face_z = None
     el.face_local = (((0., 0., 0.), _IDENTITY), ((0., 0., z), rear_frame))
     rear.origin, rear.frame = place_face(el.position, front.frame, *el.face_local[1])

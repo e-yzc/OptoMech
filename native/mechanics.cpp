@@ -173,6 +173,84 @@ Body mount_body(const Mount& m, XYZ pos, XY center, double yaw, double offset) {
     return b;
 }
 
+// Rotate the moving plate, including its bore, about the optic centre. The
+// rear plate stays aligned to the post. Clearance is a recess in that plate.
+std::array<Body, 2> kinematic_plates(const Body& whole, double front, double pitch, XYZ pivot, double clearance) {
+    auto base = frame(whole.yaw, 0.), tilted = frame(whole.yaw, pitch);
+    auto translate = [&](double d) {
+        XYZ p = whole.center;
+        for (int i = 0; i < 3; ++i) p[i] += d*base[0][i];
+        return p;
+    };
+    auto turn = [&](XYZ p) {
+        XYZ result = pivot;
+        for (int j = 0; j < 3; ++j) {
+            double d = sum3({(p[0]-pivot[0])*base[j][0], (p[1]-pivot[1])*base[j][1],
+                             (p[2]-pivot[2])*base[j][2]});
+            for (int i = 0; i < 3; ++i) result[i] += d*tilted[j][i];
+        }
+        return result;
+    };
+    Body back = whole, moving = whole;
+    back.size[0] -= front + clearance;
+    back.center = translate(-(front+clearance)/2);
+    moving.size[0] = front;
+    moving.center = turn(translate((whole.size[0]-front)/2));
+    moving.anchor = turn(whole.anchor);
+    moving.pitch = pitch;
+    return {back, moving};
+}
+
+// The support post goes under the area centroid of the prism outline,
+// whose coordinates are given in the top end's local plane.
+XY prism_center(XYZ position, const std::vector<XY>& outline, const Axes& top) {
+    double area = 0, x = 0, y = 0;
+    for (size_t i = 0; i < outline.size(); ++i) {
+        const auto& a = outline[i];
+        const auto& b = outline[(i+1)%outline.size()];
+        double w = a[0]*b[1] - b[0]*a[1];
+        area += w;
+        x += (a[0]+b[0])*w;
+        y += (a[1]+b[1])*w;
+    }
+    if (!area) throw std::invalid_argument("Prism has zero base area");
+    x /= 3*area;
+    y /= 3*area;
+    return {position[0] + x*top[0][0] + y*top[1][0], position[1] + x*top[0][1] + y*top[1][1]};
+}
+
+std::array<Body, 5> cage_frame(XY center) {
+    constexpr double pitch = 36, rod = 4;
+    std::array<Body, 5> bodies;
+    bodies[0] = {{center[0], center[1], cage_base/2}, {cage_width, cage_width, cage_base}};
+    int i = 1;
+    for (double dx : {-pitch/2, pitch/2})
+        for (double dy : {-pitch/2, pitch/2})
+            bodies[i++] = {{center[0]+dx, center[1]+dy, (cage_top+cage_base)/2},
+                            {rod, rod, cage_top-cage_base}, 0, true};
+    return bodies;
+}
+
+std::array<Body, 2> cage_clamps(XY center, XYZ axis, double z, double radius) {
+    std::array<Body, 2> bodies;
+    for (int i = 0; i < 2; ++i) {
+        double sign = i ? 1 : -1;
+        Body& jaw = bodies[i];
+        jaw.center = {center[0], center[1], z};
+        if (std::abs(axis[2]) <= 1e-8) {
+            jaw.center[2] += sign*(radius+cage_jaw/2);
+            jaw.size = {cage_width, cage_width, cage_jaw};
+        } else {
+            // Side rails leave a clear path for the vertical beam.
+            int side = std::abs(axis[0]) > .5 ? 1 : 0;
+            jaw.center[side] += sign*(cage_width/2+radius)/2;
+            jaw.size = {cage_width, cage_width, 8};
+            jaw.size[side] = cage_width/2-radius;
+        }
+    }
+    return bodies;
+}
+
 Body laser_body(XYZ position, XYZ axis, XYZ size) {
     XY dir = along(axis);
     double n = std::sqrt(sum3({axis[0]*axis[0], axis[1]*axis[1], axis[2]*axis[2]}));

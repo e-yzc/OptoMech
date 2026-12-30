@@ -59,7 +59,8 @@ bool direct_plane(const Scene& scene, const om::transport::Result& result, WaveM
     if (scene.sources.size() != 1 || scene.elements.size() != 1 || !scene.packed.bf.empty()) return false;
     const auto& s = scene.sources.front();
     const auto& e = scene.elements.front();
-    if (s.type != "gaussian" || e.type != "detector" || !e.mode_radii.empty()) return false;
+    if (s.type != "gaussian" || e.type != "detector" || !e.mode_radii.empty() ||
+        scene.packed.si[physics::I_SHAPE] > 0) return false;
     for (const auto& h : result.hits) {
         if (h.id != 0) continue;
         const double waist = s.waist_position - (h.opl - scene.rays.front().opl);

@@ -246,6 +246,14 @@ std::string geometric_report(Scene&& scene, const ReportOptions& options, std::s
     auto crossings = [&](const std::vector<Hit>& rows) {
         out << '[';
         comma = {};
+        // Selective polarization keeps scalar rays in a mixed detector's
+        // Jones columns as zero vectors. A scalar-only detector omits them.
+        std::vector<bool> tracked;
+        if (scene.polarized) {
+            tracked.resize(p.names.size());
+            for (const auto& h : rows)
+                if (has_field(&h)) tracked[h.surface] = true;
+        }
         for (const auto& h : rows) {
             out << comma() << R"({"source":)" << quote(h.source) << R"(,"detector":)" << quote(h.detector)
                 << R"(,"ray":)" << h.id << R"(,"x":)" << number(h.x) << R"(,"y":)" << number(h.y)
@@ -256,7 +264,7 @@ std::string geometric_report(Scene&& scene, const ReportOptions& options, std::s
                 auto via = physics::unpack_via(h.via);
                 out << R"(,"order":)" << h.order << R"(,"via":[)" << via[0] << ',' << via[1] << ']';
             }
-            if (scene.polarized && has_field(&h)) {
+            if (scene.polarized && tracked[h.surface]) {
                 auto j = detector_jones(h, p);
                 out << R"(,"pol_copy":)" << int(h.copy) << R"(,"jones":[[)"
                     << number(j[0].real()) << ',' << number(j[0].imag()) << "],["

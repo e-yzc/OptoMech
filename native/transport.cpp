@@ -34,8 +34,13 @@ void validate(const Tables &t) {
     for (I k = 0; k < n; ++k) {
         const I kind = si(k, I_KIND);
         require(kind >= KIND_REFRACT && kind <= KIND_PBS &&
-                kind != KIND_PHASE && kind != KIND_PHASE_R && si(k, I_SP) >= 0 &&
-                si(k, I_SP) <= 1 && si(k, I_SHAPE) != 3, "Unsupported transport surface");
+                si(k, I_SP) >= 0 &&
+                si(k, I_SP) <= 1 && si(k, I_SHAPE) >= -1 && si(k, I_SHAPE) <= 4, "Unsupported transport surface");
+        if (kind == KIND_PHASE || kind == KIND_PHASE_R) {
+            const I phase = si(k, I_NPHASE);
+            require(si(k, I_NORD) > 0 && si(k, I_NORD) <= NORD_MAX && phase >= 0 &&
+                    phase <= sa.shape[1] && phase <= 2*sa.shape[1]/(phase+1), "Invalid diffraction table");
+        }
         require(si(k, I_NASPH) >= 0 && si(k, I_NASPH) <= sa.shape[1] &&
                 si(k, I_NPOLY) >= 0 && si(k, I_NPOLY) <= sp.shape[1], "Invalid asphere or polygon count");
         const I form = si(k, I_PROF), samples = si(k, I_NPROF);
@@ -282,7 +287,9 @@ Result propagate(std::vector<State> live, const Tables &t, const Params &params,
                 order_limit, rows, steps.data(), clipping.data(), scratch.data(), nhits);
             for (size_t i = 0; i < rows; ++i) {
                 const auto &r = live[offset + i];
-                const auto &[distance, k, h] = steps[i];
+                const auto distance = steps[i].distance;
+                const auto k = steps[i].object;
+                const auto &h = steps[i].hit;
                 if (k == -3) throw std::invalid_argument("monitor coincides with another surface or body");
                 std::int32_t first = -1;
                 for (I c = 0; !r.order && c < n; ++c) {
@@ -360,39 +367,61 @@ Result propagate(std::vector<State> live, const Tables &t, const Params &params,
                     }
                 }
                 const bool split = h.status == SPLIT || h.status == GHOST;
-                bool child = split && h.secondary.power > params.min_child_power * r.power;
+                const bool active = h.status == CONTINUES || h.status == DIFFRACTED;
+                const bool keep = split || active || h.status == MONITORED;
+                WaveStep* wave = nullptr;
                 if (params.wave_history && !r.order) {
-                    if (h.status == SPLIT) {
-                        const auto key = std::make_pair(r.id, h.secondary.path);
-                        if (params.decisions) {
-                            auto decision = params.decisions->find(key);
-                            if (decision != params.decisions->end()) child = decision->second;
-                        } else out.decisions.emplace(key, child);
-                    }
                     if (out.wave_steps.size() >= 4000000)
                         throw std::runtime_error("Field trace exceeds the differential history limit");
                     out.wave_steps.push_back({r.pos, r.dir, distance, r.id, r.path, h.path,
-                        h.status == SPLIT && child ? h.secondary.path : -1,
-                        h.tir || (h.status == CONTINUES && t.si(k, I_KIND) == KIND_MIRROR),
+                        out.wave_children.size(), 0,
+                        h.tir || (active && (t.si(k,I_KIND)==KIND_MIRROR || t.si(k,I_KIND)==KIND_PHASE_R)),
                         h.status == DETECTED || h.status == MONITORED,
-                        split || h.status == CONTINUES || h.status == MONITORED});
+                        keep, h.status == SPLIT});
+                    wave = &out.wave_steps.back();
                 }
-                if (split || h.status == CONTINUES || h.status == MONITORED) {
+                if (keep) {
                     const Vec pos{h.x, h.y, h.z};
-                    const auto &c = h.secondary;
-                    // A passive crossing cancels the entire path increment. A
-                    // split child advances the copy/monitor bias by two digits.
+                    // All children append two digits. The main ray also takes
+                    // two digits if its first diffraction order was evanescent.
+                    const I one = r.path_bias * multiplier % modulus;
+                    const I two = one * multiplier % modulus;
                     const I bias = h.status == MONITORED ? (r.path_bias+h.path-r.path+modulus)%modulus :
-                                   r.path_bias*multiplier%modulus;
-                    if (child) {
+                                   (h.lost & 1) ? two : one;
+                    auto add_child = [&](const Interaction::Secondary& c, double opl, const RayField& field) {
+                        bool made_cut = c.power > params.min_child_power * r.power;
+                        if (wave && h.status != GHOST) {
+                            const auto key = std::make_pair(r.id, c.path);
+                            if (params.decisions) {
+                                auto decision = params.decisions->find(key);
+                                if (decision != params.decisions->end()) made_cut = decision->second;
+                            } else out.decisions.emplace(key, made_cut);
+                            if (made_cut) {
+                                out.wave_children.push_back(c.path);
+                                ++wave->children;
+                            }
+                        }
+                        if (!made_cut) return;
                         const auto via = h.status == GHOST ? ghost_route(r.order, r.via, k, via_radix) : r.via;
-                        children[k].push_back({pos, {c.dx, c.dy, c.dz}, c.power, r.medium, h.opl,
+                        children[k].push_back({pos, {c.dx, c.dy, c.dz}, c.power, r.medium, opl,
                                                r.wavelength_nm, r.id, r.wi, c.path, k, r.chief,
                                                std::int8_t(r.order + (h.status == GHOST)), std::int32_t(via),
-                                               std::int32_t(bias*multiplier%modulus)});
+                                               std::int32_t(two)});
                         if (params.polarized)
-                            child_pol[k].push_back({h.child_field, pol[offset+i].copy, pol[offset+i].visited});
+                            child_pol[k].push_back({field, pol[offset+i].copy, pol[offset+i].visited});
                         ++made;
+                    };
+                    if (split) add_child(h.secondary, h.opl, h.child_field);
+                    if (h.status == DIFFRACTED) {
+                        const auto [a,b0,c,d,e,f] = params.polarized ? pol[offset+i].field : RayField{};
+                        const I path = (r.path*multiplier+k+1)%modulus;
+                        for (I slot=1; slot<t.si(k,I_NORD); ++slot) {
+                            const auto [flag,dx,dy,dz,power,opl,key,x0,x1,y0,y1,z0,z1] = physics::order(
+                                k,slot,h.x,h.y,h.z,r.dir[0],r.dir[1],r.dir[2],r.medium,r.power,
+                                r.opl+r.medium*distance,path,r.wi,multiplier,modulus,
+                                params.polarized && tracked(a,b0,c,d,e,f),a,b0,c,d,e,f,t.sf,t.si,t.sa,t.ntab);
+                            if (flag == 1) add_child({dx,dy,dz,power,key},opl,{x0,x1,y0,y1,z0,z1});
+                        }
                     }
                     // Compaction never overwrites an unvisited row.
                     if (params.polarized)
@@ -423,7 +452,7 @@ Result propagate(std::vector<State> live, const Tables &t, const Params &params,
         live.resize(kept);
         if (params.polarized) pol.resize(kept);
         if (made) {
-            // Append reflected children after transmitted rays, by surface then parent.
+            // Children follow primary rays, by surface, parent and order slot.
             for (auto &group : children) {
                 live.insert(live.end(), group.begin(), group.end());
                 group.clear();

@@ -2,14 +2,10 @@
 
 import math
 
+from .._native import native
 from .shapes import Shape, _holes, table_geometry
 
-WIDTH = 44.0
-BASE = 6.0
-TOP = 150.0
-PITCH = 36.0
-ROD = 4.0
-JAW = 4.0
+WIDTH, BASE, TOP, JAW = native.CAGE_DIMENSIONS
 
 
 def _bolt(table, xy):
@@ -90,24 +86,10 @@ def add_cages(scene, out, claimed, frozen_bases=None):
             claimed.setdefault(hole, []).append(name)
         out.setdefault("cages", {})[name] = {"members": members, "center_mm": [x, y],
                                             "bolt_hole_mm": None if hole is None else list(hole)}
-        shapes.append(Shape(name, "cage_base", None, (x, y, BASE / 2), (WIDTH, WIDTH, BASE), 0))
-        for dx in (-PITCH / 2, PITCH / 2):
-            for dy in (-PITCH / 2, PITCH / 2):
-                shapes.append(Shape(name, "cage_rod", None, (x + dx, y + dy, (TOP + BASE) / 2),
-                                    (ROD, ROD, TOP - BASE), 0, round=True))
+        for i, body in enumerate(native.cage_frame((x, y))):
+            shapes.append(Shape(name, "cage_rod" if i else "cage_base", None, *body))
         for member in members:
             out["unmounted"].remove(member)
             el = elements[member]
-            z, r = el.position[2], _half_height(el)
-            for sign in (-1, 1):
-                if abs(el.axis[2]) <= 1e-8:
-                    center = (x, y, z + sign * (r + JAW / 2))
-                    size = (WIDTH, WIDTH, JAW)
-                else:  # side rails leave the through path along z open
-                    offset = sign * (WIDTH / 2 + r) / 2
-                    span = WIDTH / 2 - r
-                    if abs(el.axis[0]) > 0.5:
-                        center, size = (x, y + offset, z), (WIDTH, span, 8.0)
-                    else:
-                        center, size = (x + offset, y, z), (span, WIDTH, 8.0)
-                shapes.append(Shape(name, "cage_clamp", None, center, size, 0))
+            for jaw in native.cage_clamps((x, y), el.axis, el.position[2], _half_height(el)):
+                shapes.append(Shape(name, "cage_clamp", None, *jaw))

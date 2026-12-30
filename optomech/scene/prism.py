@@ -32,11 +32,9 @@ _PROFILE_FORM = "a list of corners [[a, b], ...] in mm (a along the axis, b alon
 def place_face(pos: Vec, frame, origin: Vec, rows) -> tuple[Vec, tuple[Vec, Vec, Vec]]:
     """A face's origin and frame in the world, from its origin and frame rows in the element frame (rows of
     element-local vectors)."""
-    def world(v):
-        return tuple(v[0] * frame[0][i] + v[1] * frame[1][i] + v[2] * frame[2][i] for i in range(3))
+    from .._native import native
 
-    o = world(origin)
-    return (pos[0] + o[0], pos[1] + o[1], pos[2] + o[2]), (world(rows[0]), world(rows[1]), world(rows[2]))
+    return native.place_face(pos, frame, origin, rows)
 
 
 def _profile(spec: dict, who: str) -> list[tuple[float, float]]:
@@ -46,20 +44,7 @@ def _profile(spec: dict, who: str) -> list[tuple[float, float]]:
             isinstance(p, (list, tuple)) and len(p) == 2 and all(_is_number(c) and math.isfinite(c) for c in p)
             for p in v)):
         raise SceneError(f"{who}: 'profile' must be {_PROFILE_FORM}; got {v!r}")
-    pts = [(float(p[0]), float(p[1])) for p in v]
-    n = len(pts)
-    for k in range(n):
-        if math.dist(pts[k], pts[(k + 1) % n]) < 1e-6:
-            raise SceneError(f"{who}: 'profile' corners {k + 1} and {(k + 1) % n + 1} are the same point; drop one")
-    turns = [(pts[(k + 1) % n][0] - pts[k][0]) * (pts[(k + 2) % n][1] - pts[(k + 1) % n][1])
-             - (pts[(k + 1) % n][1] - pts[k][1]) * (pts[(k + 2) % n][0] - pts[(k + 1) % n][0]) for k in range(n)]
-    area = sum(a[0] * b[1] - b[0] * a[1] for a, b in zip(pts, pts[1:] + pts[:1])) / 2
-    if abs(area) < 1e-9 or not (all(t > -1e-12 for t in turns) or all(t < 1e-12 for t in turns)) \
-            or sum(1 for t in turns if abs(t) > 1e-12) < 3:
-        raise SceneError(f"{who}: 'profile' must be a convex outline enclosing an area, its corners in order around "
-                         f"it (either way); got {v!r}. A prism of another shape is two prisms cemented, which the "
-                         "engine does not model")
-    return pts
+    return [(float(p[0]), float(p[1])) for p in v]
 
 
 def _ground(spec: dict, n: int, who: str) -> set[int]:
@@ -88,32 +73,22 @@ def _prism(spec: dict, el: Element, frame, coat: float | None, band, who: str) -
     if "roll_deg" in spec:
         el.turn_deg = _number(spec, "roll_deg", who, 0.0)
         frame = _turned(frame, el.turn_deg)
-    n = len(pts)
-    area = sum(a[0] * b[1] - b[0] * a[1] for a, b in zip(pts, pts[1:] + pts[:1])) / 2
-    # Element-local coordinates (x, y, z) of a profile point (a, b) at height h: (b, h, a). Going round the outline
-    # with a positive area in (a, b), the inside lies to the left of each side in (a, b).
-    sense = 1.0 if area > 0 else -1.0
-    half = height / 2
-    local = []
-    for k in range(n):
-        (a0, b0), (a1, b1) = pts[k], pts[(k + 1) % n]
-        length = math.hypot(a1 - a0, b1 - b0)
-        ea, eb = (a1 - a0) / length, (b1 - b0) / length  # along the side, in (a, b)
-        ia, ib = -sense * eb, sense * ea  # into the glass, in (a, b)
-        z = (ib, 0.0, ia)  # element-local x = b, z = a
-        y = (0.0, 1.0, 0.0)
-        x = (y[1] * z[2] - y[2] * z[1], y[2] * z[0] - y[0] * z[2], y[0] * z[1] - y[1] * z[0])  # y x z
-        origin = ((b0 + b1) / 2, 0.0, (a0 + a1) / 2)
-        ap = Aperture("rectangle", (length / 2, half))
-        local.append((origin, (x, y, z), ap, k + 1 in ground, f"{el.name}.s{k + 1}"))
-    # The ends: local z into the glass; their (x, y) are (b, a) on the top and (b, -a) on the bottom.
-    top = ((0.0, half, 0.0), ((1.0, 0.0, 0.0), (0.0, 0.0, 1.0), (0.0, -1.0, 0.0)),
-           Aperture("polygon", points=tuple((b, a) for a, b in pts)), True, f"{el.name}.top")
-    bottom = ((0.0, -half, 0.0), ((1.0, 0.0, 0.0), (0.0, 0.0, -1.0), (0.0, 1.0, 0.0)),
-              Aperture("polygon", points=tuple((b, -a) for a, b in pts)), True, f"{el.name}.bottom")
-    local += [top, bottom]
+    from .._native import native
+
+    try:
+        local = native.prism_faces(pts, height)
+    except ValueError as exc:
+        raise SceneError(f"{who}: 'profile': {exc}") from None
     el.face_local = tuple((origin, rows) for origin, rows, *_ in local)
-    for origin, rows, ap, frosted, name in local:
+    for i, (origin, rows, size, polygon) in enumerate(local):
+        if polygon:
+            ap = Aperture("polygon", points=tuple((x, y) for x, y in polygon))
+            frosted = True
+            name = f"{el.name}.top" if i == len(pts) else f"{el.name}.bottom"
+        else:
+            ap = Aperture("rectangle", tuple(size))
+            frosted = i + 1 in ground
+            name = f"{el.name}.s{i + 1}"
         o, f = place_face(el.position, frame, origin, rows)
         if frosted:
             el.surfaces.append(Surface(name, el.name, "absorber", o, f, ap.radius, aperture=ap))

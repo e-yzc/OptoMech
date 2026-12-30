@@ -139,10 +139,14 @@ direction, power and optical path of each detector crossing. In Python, call
 
 Use explicit rays with directions, a point source, a collimated source or a Gaussian beam.
 The command handles spherical, aspheric and cylindrical lenses, cemented stacks, ideal lenses,
-mirrors, beamsplitters, polarizers, waveplates, Faraday rotators, simple filters, monitors
-and round or rectangular detectors. A monitor can record crossings in either direction or both.
-The command traces the specified placement, including supported post assemblies.
-It leaves any `optimize` block unevaluated.
+mirrors, prisms, beamsplitters, filters, polarizers, waveplates and Faraday rotators.
+It can trace through wedged plates and glass cubes and evaluate coating spectra at each ray's
+angle of incidence. A monitor can record crossings in either direction or both.
+
+For diffraction, specify grating orders and their efficiencies, a reflective Littrow blaze,
+a phase ramp, an axicon or an acousto-optic modulator. The command traces the specified
+placement, including supported post assemblies, tilted mounts and cage hardware. It leaves
+any `optimize` block unevaluated.
 The [standalone executable](native-backend.md#standalone-geometric-command) reads the same scenes.
 
 ```sh
@@ -151,7 +155,14 @@ uv run optomech geometric examples/polarization.yaml
 uv run optomech geometric examples/michelson.yaml
 uv run optomech geometric examples/michelson_fringes.yaml
 uv run optomech geometric examples/fiber_to_fiber.yaml
+uv run optomech geometric examples/shaped_apertures.yaml
+uv run optomech geometric examples/showcase/confocal_spectrometer.yaml
 ```
+
+In `shaped_apertures.yaml`, the polygonal pickoff sends 1,501 of 3,000 rays to `pickoff_cam`.
+The other 1,499 cross the elliptical monitor after the lens. Of those, 1,115 reflect off the
+annular mirror to `ring_cam` and 384 pass through its hole to `focus`. Adding the monitor
+counts to the camera counts would count the same light twice.
 
 `--ghosts N` overrides `fresnel.ghost_order` for this run. The default is zero reflections.
 The detector's `ghosts.by_order` gives the power at each order separately from the signal.
@@ -177,8 +188,8 @@ of the arriving field that couples into the fibre. Compare with `optomech trace`
 `coupling: {model: field}` in the scene. The native command reports field coupling only.
 Check convergence with more rays when `missing_power` or `edge_share` is appreciable.
 
-Use `optomech trace` for beam diameters and M², paraxial coupling, mechanical diagnostics
-and scenes with gratings, phase plates or wavelength-dependent splitter coatings.
+Use `optomech trace` for beam diameters and M², paraxial coupling, mechanical diagnostics,
+phase plates with Zernike terms and gratings with wavelength-dependent order efficiencies.
 To inspect just the rays of a supported scene, pass `--no-field`
 or use `geometric_trace(path, no_field=True, ghosts=2)`. The report marks the omitted wave
 calculation with `field_calculated: false`. Collision checks are skipped (`collisions: null`).

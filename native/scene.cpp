@@ -1,7 +1,11 @@
 #include "scene.h"
+#include "glass_geometry.h"
+#include "phase_geometry.h"
+#include "coating.h"
 #include "records.h"
 #include "polarization.h"
 #include "wave_scene.h"
+#include "interaction.h"
 
 #include <algorithm>
 #include <cmath>
@@ -186,7 +190,22 @@ struct Medium {
 };
 
 // The kernel expects optical faces in scene order followed by all lens rims.
+struct Diffraction {
+    std::vector<std::pair<double, double>> orders; // order, efficiency
+    double gx = 0, gy = 0, axicon = 0;
+    I response = 0;
+    std::array<double,3> parameters{}; // blaze tangent and peaks, or Bragg length, efficiency and index
+};
+
+double fraction(double x) {
+    require(x >= 0 && x <= 1, "power fraction must lie between 0 and 1");
+    return x;
+}
+
+#include "coating_scene.h"
+
 struct Surface {
+    Coating response;
     string name;
     I kind;
     Vec origin;
@@ -200,10 +219,15 @@ struct Surface {
     double refl_p = 0, trans_p = 0, sp_phase = 0;
     bool sp = false;
     Medium before, after;
+    double aperture_cos = 1;
+    glass::Point edge_slope{};
     Profile profile;
+    I shape = -1;
+    std::vector<std::array<double,2>> polygon;
     bool cylinder = false;
     double focal = 0, filter_radius = 0;
     std::int8_t monitor_direction = 0;
+    Diffraction phase;
 
     Surface(const Element& e, I type, double opening, double bezel)
         : name(e.name), kind(type), origin(e.position), frame(frame_from_axis(e.axis)),
@@ -220,11 +244,6 @@ double curvature(const Value& r) {
     if (radius == 0) return 0;
     require(std::abs(radius) >= 1e-9, "invalid surface radius");
     return 1 / radius;
-}
-
-double fraction(double x) {
-    require(x >= 0 && x <= 1, "power fraction must lie between 0 and 1");
-    return x;
 }
 
 double ratio(const Value& spec, const string& key, double fallback = Infinity) {
@@ -267,28 +286,57 @@ void transmission(Surface& s, const Value& params, bool catalog) {
     }
     require(!params.has("extinction_ratio") && !params.has("reflected_extinction_ratio"),
             "extinction ratios require a polarizing beamsplitter");
-    auto amount = [&](const string& key, const string& side, double fallback) {
+    bool separate = false;
+    auto amount = [&](const string& key, int j, double fallback) {
         if (!params.has(key)) return fallback;
-        auto& v = params.get(key);
+        const auto& spec = params.get(key);
+        const bool sp = spec.has("s") || spec.has("p");
+        if (sp) {
+            spec.keys({"s","p"});
+            separate = true;
+        }
+        const auto& v = sp ? spec.get(j < 2 ? "s" : "p") : spec;
         if (!v.is_map()) return fraction(v.number());
-        require(v.has("s") && v.has("p") && v.get(side).is_scalar(),
-                "unsupported spectral response: use optomech trace");
-        v.keys({"s","p"});
-        return fraction(v.get(side).number());
+        s.response.curves[j] = spectrum_curve(v, s.kind == KIND_FILTER ? 0 : 45);
+        return s.response.curves[j].samples.second.front();
     };
-    auto split = [&](const string& side, double& r, double& t) {
-        r = amount("reflectance", side, s.kind == KIND_SPLIT ? .5 : 1.);
-        t = amount("transmittance", side, 1-r);
-        require(r+t <= 1 + 1e-12, "reflectance + transmittance exceeds one");
+    auto split = [&](int j, double& r, double& t) {
+        r = amount("reflectance", j, s.kind == KIND_FILTER ? 0 : s.kind == KIND_SPLIT ? .5 : 1.);
+        t = amount("transmittance", j+1, 1-r);
+        auto& rc = s.response.curves[j];
+        auto& tc = s.response.curves[j+1];
+        if (s.kind == KIND_SPLIT && !params.has("transmittance")) {
+            tc = rc;
+            for (auto& y : tc.samples.second) y = 1-y;
+        }
+        if (!rc.samples.first.empty() && !tc.samples.first.empty())
+            require(rc.index == tc.index && rc.aoi == tc.aoi, "inconsistent angular response");
+        // The sum of two linear curves is bounded by its values at their knots.
+        require(r+t <= 1+1e-9, "reflectance + transmittance exceeds one");
+        for (const auto* curve : {&rc, &tc})
+            for (double nm : curve->samples.first)
+                require(rc.at(nm,r,false) + tc.at(nm,t,false) <= 1+1e-9,
+                        "reflectance + transmittance exceeds one");
     };
-    split("s", s.reflectance, s.transmittance);
-    split("p", s.refl_p, s.trans_p);
+    split(0, s.reflectance, s.transmittance);
+    if (separate) split(2, s.refl_p, s.trans_p);
+    else {
+        s.refl_p = s.reflectance;
+        s.trans_p = s.transmittance;
+    }
     s.sp_phase = dimension(params.num("sp_phase_deg", 0));
     // A nonzero p phase changes the splitter passivity bound. Only the
     // full scene validator currently checks this at both polarizations.
     require(s.kind != KIND_SPLIT || !s.sp_phase, "unsupported splitter sp_phase_deg");
-    s.sp = s.sp_phase != 0 || s.reflectance != s.refl_p || s.transmittance != s.trans_p;
+    s.sp = separate || s.sp_phase != 0;
+    if (s.sp && !separate) {
+        s.response.curves[2] = s.response.curves[0];
+        s.response.curves[3] = s.response.curves[1];
+    }
 }
+
+#include "substrate_scene.h"
+#include "diffraction_scene.h"
 
 Profile profile(const Value& spec, const string& suffix) {
     Profile p;
@@ -353,28 +401,10 @@ void lens(const Value& spec, Element& e, bool flip, double opening, double stop,
         face.curvature = cs[i];
         face.profile = profiles[i];
         face.cylinder = e.cylinder;
-        if (e.cylinder) {
-            auto [c,s] = phase_components(dimension(spec.get("cylinder_deg").number()));
-            auto [x,y,z] = face.frame;
-            for (int j=0; j<3; ++j) {
-                face.frame[0][j] = c*x[j]+s*y[j];
-                face.frame[1][j] = c*y[j]-s*x[j];
-            }
-        }
+        if (e.cylinder) face.frame = glass::turned(face.frame, dimension(spec.get("cylinder_deg").number()));
         if (i) face.before = media[i-1];
         if (i < ts.size()) face.after = media[i];
-        if (spec.has("ar_reflectance") && (i == 0 || i == ts.size())) {
-            face.coating = fraction(spec.get("ar_reflectance").number());
-            require(face.coating < 1, "ar_reflectance must be less than one");
-            const auto band = spec.has("ar_band_nm") ? "ar_band_nm" : "wavelength_range_nm";
-            if (spec.has(band)) {
-                const auto& values = spec.get(band).list();
-                require(values.size() == 2, "expected a coating band");
-                face.lo_nm = positive(values[0]);
-                face.hi_nm = positive(values[1]);
-                require(face.lo_nm < face.hi_nm, "invalid coating band");
-            }
-        }
+        if (i == 0 || i == ts.size()) exterior_coating(face,spec);
         faces.push_back(std::move(face));
     }
     Surface edge(e, KIND_EDGE, radius, 0);
@@ -407,19 +437,35 @@ void element(Scene& scene, Records& records, const Value& spec, std::vector<Surf
     Value params;
     if (spec.has("part")) {
         spec.keys({"name", "position", "axis", "yaw_deg", "pitch_deg", "mount", "base_deg", "part", "type", "flip",
-                   "transmission_axis_deg", "fast_axis_deg"});
+                   "transmission_axis_deg", "fast_axis_deg", "rf_mhz", "order", "orders", "sound_deg", "groove_deg",
+                   "trace_substrate", "wedge_azimuth_deg", "roll_deg"});
         e.part = spec.get("part").text();
         const auto& part = records.part(e.part);
         e.type = part.get("kind").text();
         require(spec.str("type", e.type) == e.type, "part and type disagree");
         params = part.get("optical");
-        for (const char* key : {"transmission_axis_deg", "fast_axis_deg"})
+        if (spec.has("roll_deg")) params.fields["roll_deg"] = spec.get("roll_deg");
+        if (spec.has("trace_substrate")) {
+            require(e.type == "beamsplitter", "trace_substrate requires a catalog splitter");
+            if (spec.get("trace_substrate").boolean()) {
+                require(part.has("substrate_model"), "no catalog substrate model for " + e.part);
+                const auto& model = part.get("substrate_model");
+                params.fields.insert(model.fields.begin(), model.fields.end());
+                if (model.has("wedge_deg")) {
+                    params.fields["wedge_azimuth_deg"] = spec.get("wedge_azimuth_deg");
+                }
+            }
+        }
+        require(!spec.has("wedge_azimuth_deg") || params.has("wedge_deg"), "unexpected wedge azimuth");
+        require(!spec.has("order") || e.type == "aom" || e.type == "grating", "unsupported order override");
+        for (const char* key : {"transmission_axis_deg", "fast_axis_deg", "rf_mhz", "order", "orders", "sound_deg", "groove_deg"})
             if (spec.has(key)) params.fields[key] = spec.get(key);
         const auto& mech = part.get("mechanical");
         for (const char* key : {"diameter", "cube_side"})
             if (mech.has(key)) params.fields[key] = mech.get(key);
         params.fields.erase("coating");
-        if (e.type == "lens" && params.has("ar_reflectance") && params.has("wavelength_range_nm"))
+        if ((e.type == "lens" || e.type == "prism") && params.has("ar_reflectance") &&
+            params.has("wavelength_range_nm"))
             params.fields["ar_band_nm"] = params.get("wavelength_range_nm");
         params.fields.erase("wavelength_range_nm");
         if (e.type != "lens") e.thickness = mech.num("thickness", 0);
@@ -430,6 +476,24 @@ void element(Scene& scene, Records& records, const Value& spec, std::vector<Surf
             params.fields.erase(key);
     }
     require(!spec.has("flip") || e.type == "lens", "only a lens can be flipped");
+    if (e.type == "prism") {
+        params.keys({"profile", "height", "material", "roll_deg", "ar_reflectance", "ar_band_nm", "ground_faces"});
+        require(!params.has("ar_band_nm") || params.has("ar_reflectance"), "missing ar_reflectance");
+        prism(e,params,faces);
+        scene.elements.push_back(std::move(e));
+        return;
+    }
+    Value aperture;
+    if (params.has("aperture")) {
+        require(e.type == "block" || e.type == "mirror" || e.type == "monitor" ||
+                e.type == "detector" || e.type == "filter" || e.type == "beamsplitter",
+                "unsupported shaped aperture on " + e.type);
+        require(!params.has("size") && !params.has("diameter") && !params.has("clear_aperture"),
+                "specify one aperture");
+        aperture = std::move(params.fields.at("aperture"));
+        params.fields.erase("aperture");
+        require(aperture.is_map() && aperture.fields.size() == 1, "expected one aperture shape");
+    }
     if (e.type == "lens") {
         params.keys({"diameter", "clear_aperture", "r1", "r2", "thickness", "material", "ar_reflectance",
                      "cylinder_deg", "asphere1", "asphere2", "conic1", "conic2", "ar_band_nm", "radii", "thicknesses", "materials"});
@@ -438,24 +502,35 @@ void element(Scene& scene, Records& records, const Value& spec, std::vector<Surf
         params.keys({"diameter", "clear_aperture", "reflectance", "radius", "thickness", "sp_phase_deg", "conic", "asphere"});
     } else if (e.type == "beamsplitter") {
         params.keys({"diameter", "clear_aperture", "reflectance", "transmittance", "cube_side", "thickness",
-                     "polarizing", "extinction_ratio", "reflected_extinction_ratio", "sp_phase_deg"});
+                     "polarizing", "extinction_ratio", "reflected_extinction_ratio", "sp_phase_deg", "substrate",
+                     "rear_ar_reflectance", "face_ar_reflectance", "wedge_deg", "wedge_azimuth_deg"});
     } else if (e.type == "polarizer") {
         params.keys({"diameter", "clear_aperture", "size", "transmission_axis_deg", "extinction_ratio",
                      "transmittance", "thickness"});
     } else if (e.type == "waveplate") {
         params.keys({"diameter", "clear_aperture", "size", "fast_axis_deg", "retardance", "order",
                      "design_wavelength_nm", "thickness"});
+    } else if (e.type == "grating") {
+        params.keys({"diameter", "size", "clear_aperture", "lines_per_mm", "period_um", "reflects",
+                     "order", "orders", "second_order", "efficiency", "groove_deg", "blaze"});
+    } else if (e.type == "aom") {
+        params.keys({"diameter", "size", "clear_aperture", "rf_mhz", "rf_band_mhz", "acoustic_velocity_m_s",
+                     "crystal_index", "interaction_length", "order", "efficiency", "sound_deg"});
+    } else if (e.type == "phase_plate") {
+        params.keys({"diameter", "size", "clear_aperture", "phase", "design_wavelength_nm", "dispersion",
+                     "reflects", "order", "orders", "second_order", "efficiency"});
     } else if (e.type == "faraday_rotator") {
         params.keys({"diameter", "clear_aperture", "rotation_deg", "transmittance", "thickness"});
     } else if (e.type == "monitor") {
         params.keys({"diameter","size","direction"});
         require(e.part.empty() && e.mount.is_null(), "a monitor cannot have a mount");
     } else if (e.type == "block") {
-        params.keys({"diameter","size"});
+        params.keys({"diameter","size","hole_diameter"});
     } else if (e.type == "ideal_lens") {
         params.keys({"diameter","focal_length","housing_diameter"});
     } else if (e.type == "filter") {
-        params.keys({"diameter","size","clear_aperture","thickness","transmittance","transmission_profile"});
+        params.keys({"diameter","size","clear_aperture","thickness","transmittance","transmission_profile",
+                     "substrate","rear_ar_reflectance","wedge_deg","wedge_azimuth_deg"});
     } else if (e.type == "detector") {
         params.keys({"diameter", "clear_aperture", "size", "pixel_um", "mode_field_diameter", "fiber"});
         if (params.has("fiber")) {
@@ -483,16 +558,53 @@ void element(Scene& scene, Records& records, const Value& spec, std::vector<Surf
     }
 
     const bool rectangular = params.has("size");
-    require(rectangular != params.has("diameter"), "specify size or diameter");
+    require(!aperture.is_null() || rectangular != params.has("diameter"), "specify size, aperture or diameter");
     double width = 0, height = 0;
-    if (rectangular) {
+    I shape = -1;
+    std::vector<std::array<double,2>> polygon;
+    if (aperture.has("polygon")) {
+        const auto& points = aperture.get("polygon").list();
+        require(points.size() >= 3, "polygon requires three or more vertices");
+        for (const auto& point : points) {
+            const auto& xy = point.list();
+            require(xy.size() == 2, "expected local x and y");
+            const double x = dimension(xy[0].number()), y = dimension(xy[1].number());
+            polygon.push_back({x,y});
+            e.diameter = std::max(e.diameter, 2*std::hypot(x,y));
+        }
+        double area = 0;
+        for (std::size_t j = 0; j < polygon.size(); ++j) {
+            const auto& a = polygon[j];
+            const auto& b = polygon[(j+1)%polygon.size()];
+            area += a[0]*b[1] - a[1]*b[0];
+        }
+        require(std::abs(area) > 2e-9, "degenerate polygon");
+    } else if (!aperture.is_null()) {
+        aperture.keys({"rectangle","ellipse","annulus"});
+        const auto& size = aperture.fields.begin()->second.list();
+        require(size.size() == 2, "expected a pair of aperture dimensions");
+        width = positive(size[0])/2;
+        height = positive(size[1])/2;
+        shape = aperture.has("annulus") ? 3 : aperture.has("ellipse") ? 1 : 0;
+        require(shape != 3 || width < height, "annulus hole must fit inside the opening");
+        e.diameter = 2*(shape == 0 ? std::hypot(width,height) : std::max(width,height));
+        if (shape == 0 && e.type == "detector") e.sensor_half_height = height;
+    } else if (rectangular) {
         const auto& size = params.get("size").list();
         require(size.size() == 2, "expected rectangular dimensions");
         width = positive(size[0]) / 2;
         height = positive(size[1]) / 2;
         e.diameter = 2 * std::hypot(width, height);
+        if (e.type == "detector") e.sensor_half_height = height;
     } else {
         e.diameter = positive(params.get("diameter"));
+    }
+    if (params.has("hole_diameter")) {
+        require(!e.part.empty(), "hole_diameter requires a catalog pinhole");
+        shape = 3;
+        width = positive(params.get("hole_diameter"))/2;
+        height = e.diameter/2;
+        require(width < height, "invalid hole diameter");
     }
     double opening = e.diameter / 2, stop = 0;
     if (params.has("clear_aperture")) {
@@ -514,7 +626,10 @@ void element(Scene& scene, Records& records, const Value& spec, std::vector<Surf
             height = e.cube_side / 2;
         }
         const bool pbs = params.has("polarizing") && params.get("polarizing").boolean();
-        const I kind = e.type == "ideal_lens" ? KIND_IDEAL :
+        const I kind = e.type == "aom" ? KIND_PHASE :
+                       (e.type == "grating" || e.type == "phase_plate") ?
+                           (params.get("reflects").boolean() ? KIND_PHASE_R : KIND_PHASE) :
+                       e.type == "ideal_lens" ? KIND_IDEAL :
                        e.type == "monitor" ? KIND_MONITOR : e.type == "block" ? KIND_ABSORBER :
                        e.type == "filter" ? KIND_FILTER : e.type == "mirror" ? KIND_MIRROR :
                        e.type == "beamsplitter" ? (pbs ? KIND_PBS : KIND_SPLIT) :
@@ -527,10 +642,13 @@ void element(Scene& scene, Records& records, const Value& spec, std::vector<Surf
                     "monitor direction must be forward, backward or both");
             face.monitor_direction = direction == "forward" ? 1 : direction == "backward" ? -1 : 0;
         }
+        face.shape = shape;
+        face.polygon = std::move(polygon);
         face.half_width = width;
         face.half_height = height;
         if (params.has("radius")) {
             face.curvature = curvature(params.get("radius"));
+            e.curvature_front = face.curvature;
         }
         if (kind == KIND_MIRROR) {
             face.profile = profile(params, "");
@@ -545,9 +663,11 @@ void element(Scene& scene, Records& records, const Value& spec, std::vector<Surf
                 require(face.stop > opening, "housing must be larger than the aperture");
             }
         }
-        if (kind == KIND_FILTER) {
-            face.reflectance = 0;
-            face.transmittance = fraction(params.get("transmittance").number());
+        if (kind == KIND_PHASE || kind == KIND_PHASE_R) {
+            diffraction(face, params, e, records);
+        } else if (kind == KIND_FILTER) {
+            require(params.has("transmittance"), "filter needs transmittance");
+            transmission(face, params, !e.part.empty());
             if (params.has("transmission_profile")) {
                 const auto& p = params.get("transmission_profile");
                 p.keys({"gaussian"});
@@ -558,6 +678,7 @@ void element(Scene& scene, Records& records, const Value& spec, std::vector<Surf
         scene.polarized |= face.sp || kind == KIND_PBS || kind == KIND_POLARIZER ||
                            kind == KIND_WAVEPLATE || kind == KIND_FARADAY;
         faces.push_back(std::move(face));
+        if (e.type == "beamsplitter" || e.type == "filter") substrate(e,params,faces,edges);
     }
     scene.elements.push_back(std::move(e));
 }
@@ -569,10 +690,19 @@ void pack(Records& records, const std::vector<Surface>& faces, const std::vector
     p.sf.resize(n * NF);
     p.si.resize(n * NI);
     for (const auto& s : faces) p.n_asph = std::max(p.n_asph, I(s.profile.terms.size()));
+    for (const auto& s : faces)
+        if (s.phase.gx || s.phase.gy) p.n_asph = std::max<I>(p.n_asph, 3);
     require(n <= 16000000 / std::size_t(p.n_asph), "asphere table too large");
     p.sa.resize(n * p.n_asph);
-    p.sp.resize(2 * n);
-    p.ss.resize(8);
+    for (const auto& s : faces) p.n_poly = std::max(p.n_poly, I(s.polygon.size()));
+    require(n <= 8000000 / std::size_t(p.n_poly), "polygon table too large");
+    p.sp.resize(2 * n * p.n_poly);
+    std::size_t samples = 0;
+    for (const auto& s : faces) samples += s.response.width();
+    require(samples <= 2000000, "coating table too large");
+    p.n_spectrum = std::max<I>(1, I(samples));
+    p.ss.resize(8 * p.n_spectrum);
+    I offset = 0;
     p.ntab.resize(n * w * NTAB_COLS, 1.);
     for (std::size_t k = 0; k < n; ++k) {
         const auto& s = faces[k];
@@ -581,15 +711,23 @@ void pack(Records& records, const std::vector<Surface>& faces, const std::vector
         auto* f = p.sf.data() + k * NF;
         auto* ints = p.si.data() + k * NI;
         ints[I_KIND] = s.kind;
-        ints[I_SHAPE] = s.half_width ? 0 : -1;
+        s.response.pack(p, offset, f, ints);
+        offset += I(s.response.width());
+        ints[I_SHAPE] = !s.polygon.empty() ? 4 : s.shape >= 0 ? s.shape : s.half_width ? 0 : -1;
+        ints[I_NPOLY] = I(s.polygon.size());
+        for (std::size_t i = 0; i < s.polygon.size(); ++i)
+            std::copy_n(s.polygon[i].begin(), 2, p.sp.data() + 2*(k*p.n_poly+i));
         for (int j = 0; j < 3; ++j) {
             f[O+j] = s.origin[j];
             for (int a = 0; a < 3; ++a) f[R0 + 3*j + a] = s.frame[a][j];
         }
         f[K1] = 1 + s.profile.conic;
         f[WY] = s.cylinder ? 0 : 1;
-        f[AP_COS] = 1;
+        f[AP_COS] = s.aperture_cos;
+        f[EDGE_X] = s.edge_slope[0];
+        f[EDGE_Y] = s.edge_slope[1];
         f[FOCAL] = s.focal;
+        if (!s.phase.orders.empty()) pack_phase(s, f, ints, p.sa.data() + k*p.n_asph);
         if (s.filter_radius) {
             ints[I_PROF] = 1;
             f[PR_W] = s.filter_radius;
@@ -622,8 +760,10 @@ void pack(Records& records, const std::vector<Surface>& faces, const std::vector
         }
         double r = s.half_width ? std::hypot(s.half_width, s.half_height) : std::max(s.radius, s.stop);
         double h = std::max(std::abs(s.edge_start), std::abs(s.edge_end));
-        if (s.kind != KIND_EDGE) {
-            r *= 2;
+        if (s.kind == KIND_EDGE) {
+            h += s.radius * std::hypot(s.edge_slope[0],s.edge_slope[1]);
+        } else {
+            r *= 2 / s.aperture_cos;
             double c = std::abs(s.curvature), d = 1-f[K1]*c*c*r*r;
             h = d > 0 ? c*r*r/(1+std::sqrt(d)) : (1+1e-6)/(c*f[K1]);
             for (std::size_t j=0; j<s.profile.terms.size(); ++j)
@@ -636,15 +776,19 @@ void pack(Records& records, const std::vector<Surface>& faces, const std::vector
             double nm = wavelengths[j];
             t[NT_WL] = nm * 1e-6;
             t[2] = nm >= s.lo_nm && nm <= s.hi_nm ? s.coating : BARE;
-            if (s.kind == KIND_REFRACT) {
+            if (!s.phase.orders.empty()) {
+                for (std::size_t slot = 0; slot < s.phase.orders.size(); ++slot)
+                    t[eff_col(I(slot))] = s.phase.orders[slot].second;
+            } else if (s.kind == KIND_REFRACT || s.kind == KIND_SPLIT || s.kind == KIND_FILTER) {
                 t[0] = s.before.index(records, nm);
                 t[1] = s.after.index(records, nm);
-            } else if (s.kind != KIND_DETECTOR && s.kind != KIND_EDGE) {
-                t[NT_REFL] = s.reflectance;
-                t[NT_TRANS] = s.transmittance;
+            }
+            if (s.phase.orders.empty() && s.kind != KIND_REFRACT && s.kind != KIND_DETECTOR && s.kind != KIND_EDGE) {
+                t[NT_REFL] = s.response.curves[0].at(nm, s.reflectance);
+                t[NT_TRANS] = s.response.curves[1].at(nm, s.transmittance);
                 if (s.sp) {
-                    t[NT_REFL_P] = s.refl_p;
-                    t[NT_TRANS_P] = s.trans_p;
+                    t[NT_REFL_P] = s.response.curves[2].at(nm, s.refl_p);
+                    t[NT_TRANS_P] = s.response.curves[3].at(nm, s.trans_p);
                 }
             }
         }
@@ -692,7 +836,7 @@ std::array<double, 2> sunflower(std::size_t i, std::size_t n) {
 }
 
 Scene build_scene(const Value& root, Records& records) {
-    root.keys({"name", "elements", "sources", "table", "mount_defaults", "optimize", "fresnel", "children", "coupling"});
+    root.keys({"name", "elements", "sources", "table", "mount_defaults", "optimize", "fresnel", "children", "coupling", "cages"});
     if (root.has("coupling")) {
         const auto& coupling = root.get("coupling");
         coupling.keys({"model"});
@@ -702,6 +846,7 @@ Scene build_scene(const Value& root, Records& records) {
     trace_settings(scene, root);
     scene.name = root.str("name", "untitled");
     if (root.has("table")) scene.table = root.get("table");
+    if (root.has("cages")) scene.cages = root.get("cages");
     if (root.has("mount_defaults")) {
         scene.mount_defaults = root.get("mount_defaults");
         require(scene.mount_defaults.is_map(), "expected mount_defaults mapping");

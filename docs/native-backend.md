@@ -45,6 +45,7 @@ build/geometric-install/bin/optomech-native trace examples/clipped_beam.yaml
 build/geometric-install/bin/optomech-native trace examples/achromat.yaml --ghosts 2
 build/geometric-install/bin/optomech-native trace examples/michelson.yaml
 build/geometric-install/bin/optomech-native trace examples/fiber_to_fiber.yaml
+build/geometric-install/bin/optomech-native trace examples/showcase/confocal_spectrometer.yaml
 ```
 
 The executable reads a YAML scene at each launch and uses the parts and materials compiled into
@@ -84,6 +85,9 @@ Calling `wave.field` directly still returns the full arrays requested.
 | Operation | Implementation |
 | --- | --- |
 | Nearest surface or body, direct and indexed search | [nearest.cpp](../native/nearest.cpp) and [intersection.h](../native/intersection.h) |
+| Prism faces and wedged plates | [glass_geometry.h](../native/glass_geometry.h) |
+| Coating samples and angular shifts | [coating.h](../native/coating.h) |
+| Phase ramps, axicons and grating geometry | [phase_geometry.h](../native/phase_geometry.h) |
 | Scalar and polarized surface response and additional diffraction orders | [interact.cpp](../native/interact.cpp) and [interaction.h](../native/interaction.h) |
 | Hit counts, power totals and child selection | [bookkeeping.cpp](../native/bookkeeping.cpp) |
 | Segment history and compact ghost segments | [segments.cpp](../native/segments.cpp) |

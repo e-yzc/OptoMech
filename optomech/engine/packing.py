@@ -518,9 +518,7 @@ def pack_spectra(surfaces, si: np.ndarray) -> tuple[np.ndarray, np.ndarray]:
     ss = np.zeros((8, max(1, int(widths.sum()))))
     for (k, j, x, nodes, values), (_, _, _, complement) in zip(samples, rows):
         assert x.n_eff is not None  # rows above keep only spectra with an n_eff
-        n2 = x.n_eff ** 2
-        cols[k, 2 * j] = 1.0 / n2
-        cols[k, 2 * j + 1] = math.sqrt(1.0 - math.sin(math.radians(x.aoi_deg)) ** 2 / n2)
+        cols[k, 2 * j:2 * j + 2] = native.coating_shift(x.n_eff, x.aoi_deg)
         start = si[k, I_SPEC_OFFSET]
         ss[2 * j, start:start + len(nodes)] = nodes * 1e-6
         ss[2 * j + 1, start:start + len(nodes)] = 1.0 - values if complement else values
