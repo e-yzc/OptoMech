@@ -1,7 +1,6 @@
 #include "optimize_bind.h"
 #include "geometric.h"
 #include "image_bind.h"
-#include "image_cli.h"
 #include "records.h"
 #include "report.h"
 #include "spot.h"
