@@ -339,15 +339,61 @@ assert.equal(selectHit([],null,false),undefined);
 """)
 
 
-def test_spatial_views_leave_pointer_drags_to_orbit_controls():
+def test_background_drags_select_in_plane_views_and_orbit_in_perspective():
     run_js(["interaction.js"], """
 const document = {getElementById:()=>({})};
-let view='front',picks=0;
-installDrag({canvas:window,state:()=>({enabled:true,view}),pick:()=>{picks++}});
-for(view of ['front','back','left','right','bottom','persp']) handlers.pointerdown({isPrimary:true});
+let view='persp',picks=0;
+const boxes=[];
+installDrag({canvas:window,state:()=>({enabled:true,view}),pick:()=>{picks++},
+  box:(event,data,plane)=>boxes.push(plane)});
+handlers.pointerdown({isPrimary:true});
 assert.equal(picks,0);
-for(view of ['schematic','top']) handlers.pointerdown({isPrimary:true});
-assert.equal(picks,2);
+const views=['schematic','top','bottom','left','right','front','back'];
+for(view of views) {
+  handlers.pointerdown({isPrimary:true});
+  handlers.pointerdown({isPrimary:true,button:2});
+}
+assert.deepEqual(boxes,views);
+""")
+
+
+def test_plane_drags_follow_screen_directions_and_keep_depth_during_snap():
+    run_js(["navigation.js", "interaction.js"], """
+const camera = new THREE.OrthographicCamera(-50,50,50,-50,.1,1000);
+const inputs = [10,5,75].map(value=>({value,get valueAsNumber(){return +this.value},
+  isConnected:true,dispatchEvent(){}}));
+const document = {getElementById:()=>({style:{}}),querySelectorAll:()=>inputs};
+const canvas = {...window,getBoundingClientRect:()=>({left:0,top:0,width:100,height:100}),
+  setPointerCapture(){}};
+const data = {elements:[{name:'A',entry:{position:[10,5,75]}}]};
+let view,offset,fixed,snapping=false;
+installDrag({canvas,state:()=>({camera,view,data,enabled:true,names:['A'],snapping,isLocked:()=>false}),
+  pick:()=>({kind:'element',name:'A',point:new THREE.Vector3(3,5,9)}),
+  start(){},select(){},end(){},move:(_,d)=>offset=d,
+  snapDrag:(p,f,s)=>{fixed=f;return s ? [11,7,78] : null}});
+const e = {isPrimary:true,pointerId:1,clientX:50,clientY:50,stopImmediatePropagation(){}};
+const moved = {...e,clientX:60,clientY:42};
+for(const [name,expected,depth] of [
+  ['top',[10,8,0],2],['bottom',[-10,8,0],2],
+  ['front',[10,0,8],1],['back',[-10,0,8],1],
+  ['right',[0,10,8],0],['left',[0,-10,8],0]
+]) {
+  view=name;
+  const [normal,up] = planes[view];
+  camera.up.set(...up);
+  camera.position.set(...normal).multiplyScalar(200);
+  camera.lookAt(0,0,0);
+  camera.updateMatrixWorld();
+  inputs.forEach((input,i)=>input.value=data.elements[0].entry.position[i]);
+  snapping=false;
+  handlers.pointerdown(e);
+  handlers.pointermove(moved);
+  assert.deepEqual(offset,expected,view);
+  assert.equal(fixed,depth);
+  snapping=true;
+  handlers.pointerup({...moved,type:'pointerup'});
+  assert.deepEqual(offset,[1,2,3].map((v,i)=>i===depth ? 0 : v),view);
+}
 """)
 
 

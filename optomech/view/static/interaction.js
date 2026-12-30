@@ -146,22 +146,24 @@ export function installDrag({canvas, state, box, pick, select, click, snapDrag, 
   // Capture before OrbitControls. Right clicks and tools keep their original actions.
   canvas.addEventListener('pointerdown', event => {
     const {view, camera, data, enabled} = state();
-    if (!enabled || active || event.button || !event.isPrimary || event.shiftKey ||
-        !['schematic','top'].includes(view)) return;
+    if (!enabled || active || event.button || !event.isPrimary || event.shiftKey || view === 'persp') return;
     const hit = pick(event, true);
     if (!['source','element'].includes(hit?.kind)) {
-      if (view === 'schematic' && event.pointerType !== 'touch') box?.(event,data);
+      if (event.pointerType !== 'touch') box?.(event,data,view);
       return;
     }
     const item = (hit.kind === 'source' ? data.sources : data.elements).find(e => e.name === hit.name);
     if (!Array.isArray(item?.entry?.position) || !item.entry.position.every(Number.isFinite)) return;
-    const normal = new THREE.Vector3(0,0,1);
+    // OrbitControls can leave a tiny tilt at a pole. Use an exact coordinate
+    // plane through the grab point so depth stays fixed even during snapping.
+    const normal = camera.getWorldDirection(new THREE.Vector3()).round();
+    const fixed = normal.toArray().findIndex(v => v !== 0);
     const plane = new THREE.Plane().setFromNormalAndCoplanarPoint(normal,hit.point);
     const from = point(event,plane,camera);
     if (!from || Math.abs(ray.ray.direction.dot(normal)) < 0.001) return;
     event.stopImmediatePropagation();
     canvas.setPointerCapture(event.pointerId);
-    active = {id:event.pointerId, x:event.clientX, y:event.clientY, hit, plane, from, view, data,
+    active = {id:event.pointerId, x:event.clientX, y:event.clientY, hit, plane, fixed, from, view, data,
       direction:ray.ray.direction.clone(),axis:-1};
   },true);
   canvas.addEventListener('pointermove', event => {
@@ -192,8 +194,7 @@ export function installDrag({canvas, state, box, pick, select, click, snapDrag, 
   function update(event) {
     if (!active.inputs[0].isConnected) return;
     const {view,camera,place,snapping} = state();
-    const {axis,origin,from} = active;
-    const fixed = 2;
+    const {axis,origin,from,fixed} = active;
     let delta;
     if (axis < 0) {
       const to = point(event,active.plane,camera);

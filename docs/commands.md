@@ -641,10 +641,13 @@ modules, installed packages and servers embedded in another process require a
 manual restart for Python changes.
 
 Select a source or element in **Scene** or on the canvas. **Properties** edits existing numeric
-fields. In Schematic, drag from empty space to select the components whose centers
+fields. In Schematic or any plane view, drag from empty space to select components whose centers
 fall inside the box. Ctrl/⌘-drag adds to the selection. Press Escape to cancel.
-Drag a source or optic directly in Schematic or the top plane. In other views,
-use the move handle. Press **X**, **Y** or **Z** during a drag to constrain movement to
+Drag a component to move the selection in the displayed plane. Top, bottom and Schematic
+move in XY, front and back in XZ, and left and right in YZ. Depth stays fixed unless
+you explicitly constrain movement to that axis. The bottom view hides the solid board
+so you can select assemblies from below. Its grid can be toggled independently in **Layers**.
+In perspective, drag to orbit and use the move handle to reposition components. Press **X**, **Y** or **Z** during a drag to constrain movement to
 one axis. Press the same key again to release it, or Escape to cancel the drag. When
 looking along the chosen axis, drag upward to increase the coordinate. With snapping
 on, dragging uses 1 mm increments between targets. A dragged component can snap to

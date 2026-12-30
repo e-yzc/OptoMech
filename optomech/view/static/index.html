@@ -499,7 +499,7 @@
   <button data-command="j">Add source <kbd>⌘ J</kbd></button>
   <button data-command="f">Find component <kbd>⌘ F</kbd></button>
   </div>
-  <p class="meta">Shift-click to cycle overlapping parts and rays. Drag empty space in Schematic to select parts. Ctrl/⌘-drag adds to the selection. Click a cube face for a plane view. Click 3D to orbit. M opens Move exactly.</p>
+  <p class="meta">Shift-click to cycle overlapping parts and rays. In Schematic and plane views, drag empty space to select or drag a part to move it. Ctrl/⌘-drag adds to the selection. Click a cube face for a plane view. Click 3D to orbit. M opens Move exactly.</p>
   <p class="meta">R rotates 45° in yaw. In 3D, T pitches and Y rolls supported optics. Nudge with arrows or Page Up/Down for Z. Hold Shift for 10×.</p>
   <p class="meta">Drag a tab onto the bench to float it. Drop onto a third of a side or bottom dock to split it, or onto its tab bar to join it. Use ⋯ for layout options. Drag a label to move it and double-click to reset.</p>
   <p class="meta">Use Ctrl on Windows and Linux, ⌘ on Mac. Press ? or Ctrl/⌘ Shift P for commands.</p>
@@ -857,7 +857,7 @@ const noteGroup = new THREE.Group(); scene.add(noteGroup);
 let grid = null;
 
 // Recompute the viewing area on dock/window resize, keeping the user's zoom and pan.
-let fittedSize = null;
+let fittedSize = null, fittedCentre = null;
 function orthoHeight(size,w,h) {
   const projected = planeSize(size,view);
   return Math.max(projected.y, projected.x*h/w) * .63 + 10;
@@ -1614,7 +1614,8 @@ function draw(data) {
   drawHardware(data, shapes, box, body, layout);
   const size = box.getSize(new THREE.Vector3()), centre = box.getCenter(new THREE.Vector3());
   let tableZ = box.min.z - 50;
-  if (view === 'schematic') { /* no table */ }
+  if (view === 'bottom' && data.table) tableZ = data.table.top_z; // Leave the optics pickable from below.
+  else if (view === 'schematic') { /* no table */ }
   else if (data.table && body(data.table)) {
     const plate = new THREE.Mesh(body(data.table), MATERIALS.table);
     plate.position.set(data.table.corner[0], data.table.corner[1], data.table.top_z);
@@ -1674,6 +1675,7 @@ function rayVisibleSource(data, rayId) {
 
 // ------------------------------------------------------------------ views
 let view = 'persp';
+let otherGrid = true; // The bottom view starts with a grid in place of the solid board.
 function fit(region = bounds) {
   const size = region.getSize(new THREE.Vector3()), centre = region.getCenter(new THREE.Vector3());
   const reach = Math.max(size.x, size.y, size.z, 50);
@@ -1684,6 +1686,7 @@ function fit(region = bounds) {
   } else {
     const w = Math.max(1,stage.clientWidth), hgt = Math.max(1,stage.clientHeight);
     fittedSize = size;
+    fittedCentre = region === bounds ? centre : null;
     const half = orthoHeight(size,w,hgt);
     ortho.top = half; ortho.bottom = -half; ortho.left = -half * w / hgt; ortho.right = half * w / hgt; ortho.zoom = 1;
     controlsO.target.copy(centre);
@@ -1725,11 +1728,12 @@ function setView(v) {
   // A fitted elevation can be much shorter than the bench is deep.
   // Refit on a change of plane unless the user zoomed or panned.
   if (fitted && view !== 'schematic') {
-    const fullPlane = camera === ortho && fittedSize && ortho.zoom === 1 &&
-      controls.target.distanceToSquared(bounds.getCenter(new THREE.Vector3())) < 1e-8;
+    const fullPlane = camera === ortho && fittedSize && fittedCentre && ortho.zoom === 1 &&
+      controls.target.distanceToSquared(fittedCentre) < 1e-8;
     worldFrame = fullPlane ? null : currentFrame();
   }
-  const redraw = (v === 'schematic') !== (view === 'schematic');
+  const redraw = [view,v].some(name => name === 'schematic' || name === 'bottom');
+  if (v === 'bottom' || view === 'bottom') [otherGrid,$('gridOn').checked] = [$('gridOn').checked,otherGrid];
   view = v;
   viewControls.show(v === 'schematic' ? v : 'persp');
   camera = v === 'persp' ? persp : ortho;
@@ -1911,7 +1915,7 @@ function updatePickTools() {
   if (!stepped(shown)) {
     const action = view === 'schematic' ? 'Drag to select · drag parts to move' :
       view === 'persp' ? 'Drag to orbit · click cube for plane views' :
-      view === 'top' ? 'Drag parts in XY · 3D to orbit' : '✥ to move · 3D to orbit';
+      'Drag to select · move in '+[...'XYZ'].filter((_,i) => !planes[view][0][i]).join('')+' · 3D to orbit';
     $('hint').textContent = (lastData?.editor ? action : view === 'persp' ? 'Drag to orbit' : 'Click cube for plane views') +
       ' Right-drag to pan ? for commands';
   }
@@ -2680,8 +2684,8 @@ function moveExactly() {
   openDisplacement();
 }
 $('moveExactly').onclick = moveExactly;
-const startBox = boxSelection(renderer.domElement,$('selectionBox'),(area,add,data) => {
-  if (data !== lastData || view !== 'schematic' || !editState().enabled) return;
+const startBox = boxSelection(renderer.domElement,$('selectionBox'),(area,add,{data,startView}) => {
+  if (data !== lastData || view !== startView || !editState().enabled) return;
   const names = new Set(add ? selectionNames : []);
   for (const group of ['elements','sources']) for (const item of data[group]) {
     if (!byName.get(item.name)?.some(obj => obj.visible)) continue;
@@ -2692,9 +2696,9 @@ const startBox = boxSelection(renderer.domElement,$('selectionBox'),(area,add,da
   selectNames([...names]);
 });
 const refreshDrag = installDrag({
-  box(event,data) {
+  box(event,data,startView) {
     down = [event.clientX,event.clientY];
-    startBox(event,data);
+    startBox(event,{data,startView});
   },
   canvas:renderer.domElement, pick:pickAt, click:pickSelection,
   select:hit => select(hit,selectionNames.includes(hit.name) ? selectionNames : undefined),
