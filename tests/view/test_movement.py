@@ -100,6 +100,35 @@ assert.deepEqual(drafts.get(a).position,['10.55','7.5','2.45']);
 """)
 
 
+def test_focal_snaps_in_world_space_with_capture_and_release():
+    run_js(["interaction.js"], """
+const lens = (name,x,f,z=75)=>({name,axis:[1,0,0],position:[x,0,z],focal_offsets:[-f,f]});
+const items = [lens('A',50,50),lens('B',180,100),{name:'cam',position:[90,0,75]}];
+const project = ([x,y])=>[x*2,y*2];
+const slide = focusDrag(items,['B']);
+const snap = (dx,on=true)=>slide.snap([dx,0,0],2,-1,project,on);
+assert.equal(snap(15),null);
+const hit = snap(17);
+assert.equal(hit.a.label,'B F');
+assert.equal(hit.b.label,'A F′');
+assert.deepEqual(hit.delta,[20,0,0]);
+assert.equal(snap(15).gap,10); // wider release threshold
+assert.equal(snap(13),null);
+assert.equal(snap(20,false),null);
+assert.equal(slide.match,null);
+assert.deepEqual(focusDrag(items,['cam']).snap([9,0,0],2,-1,project,true).delta,[10,0,0]);
+assert.equal(focusDrag(items,['A','B']).snap([20,0,0],2,-1,project,true),null);
+assert.equal(slide.snap([20,0,0],2,1,project,true),null);
+assert.deepEqual(slide.snap([20,0,0],-1,0,project,true).delta,[20,0,0]);
+const raised = focusDrag([items[0],lens('B',180,100,76)],['B']);
+assert.equal(raised.snap([20,0,0],2,-1,project,true),null);
+assert.deepEqual(raised.snap([20,0,0],1,-1,([x,y,z])=>[x,z],true).delta,[20,0,-1]);
+// The schematic squeezes distant foci. Do not pull the lens across a large screen distance.
+const compressed = ([x,y])=>[x<130 ? x*.05 : x,y];
+assert.equal(slide.snap([0,0,0],2,-1,compressed,true),null);
+""")
+
+
 def test_switch_drag_axes_and_cancel():
     run_js(["interaction.js"], """
 const camera = new THREE.OrthographicCamera(-50,50,50,-50,.1,1000);
@@ -373,6 +402,9 @@ $('moveHandle').onclick();
 axes.render(items,50,50);
 const e={isPrimary:true,pointerId:10,clientX:20,clientY:30};
 const x=children[0].child;
+x.onpointerdown(e);
+x.onpointerup(e);
+assert.equal(position,undefined);
 x.onpointerdown(e);
 x.onpointerup({...e,clientX:25,clientY:8});
 assert.deepEqual(position,[5,0,0]);

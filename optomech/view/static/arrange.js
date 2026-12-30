@@ -85,7 +85,7 @@ export function previewPose(obj, item, pending, center, shift, schematic) {
   obj.quaternion.premultiply(q);
 }
 
-export function arrangement({$,h,state,drafts,begin,finish,preview}) {
+export function arrangement({$,h,state,drafts,begin,finish,preview,startSlide=begin,snappedSlide}) {
   const button = $('arrange'), menu = $('arrangeMenu'), handle = $('turnHandle');
   const snap = $('turnStep'), angle = $('turnValue'), plane = $('turnPlane');
   const pivot = $('turnPivot'), spacing = $('spacingValue');
@@ -324,7 +324,7 @@ export function arrangement({$,h,state,drafts,begin,finish,preview}) {
     handle.style.top = Math.max(16,Math.min(stage.clientHeight-16,top))+'px';
     move.hidden = !spatial;
     if (spatial) {
-      axes ??= translationHandles({$,h,rows,begin,finish,preview,patch,state,pivotPoint});
+      axes ??= translationHandles({$,h,rows,begin:startSlide,finish,preview,patch,state,pivotPoint,snappedSlide});
       move.style.left = (left-half-20)+'px';
       move.style.top = handle.style.top;
       axes.render(items,x,y);
@@ -353,7 +353,7 @@ export function arrangement({$,h,state,drafts,begin,finish,preview}) {
 
 // Project a unit displacement at the pivot. Resolving drag pixels along that
 // screen direction keeps the other two world coordinates exactly unchanged.
-function translationHandles({$,h,rows,begin,finish,preview,patch,state,pivotPoint}) {
+function translationHandles({$,h,rows,begin,finish,preview,patch,state,pivotPoint,snappedSlide}) {
   const root = $('axisHandles'), move = $('moveHandle'), stage = $('stage');
   let drag, visible = false;
   move.onclick = () => {
@@ -381,13 +381,19 @@ function translationHandles({$,h,rows,begin,finish,preview,patch,state,pivotPoin
     button.onpointerdown = e => {
       if (drag || e.button || !e.isPrimary || !state().enabled) return;
       const items = rows();
-      if (!items.length || !begin()) return;
+      if (!items.length || !begin(items[0].entry?.name || items[0].item?.name)) return;
       button.setPointerCapture(e.pointerId);
       drag = {id:e.pointerId,x:e.clientX,y:e.clientY,items};
     };
     function update(e) {
       if (drag?.id !== e.pointerId) return;
-      const distance = rounded(((e.clientX-drag.x)*axis.dx+(e.clientY-drag.y)*axis.dy)/axis.scale);
+      // A click on an axis must not pull a nearby focus into alignment.
+      if (!drag.moved && Math.hypot(e.clientX-drag.x,e.clientY-drag.y)<2) return;
+      drag.moved = true;
+      const raw = rounded(((e.clientX-drag.x)*axis.dx+(e.clientY-drag.y)*axis.dy)/axis.scale);
+      const step = [0,0,0];
+      step[i] = raw;
+      const distance = snappedSlide?.(step,-1,i,state().snapping && !e.altKey)?.[i] ?? raw;
       for (const row of drag.items) {
         const position = row.position.slice();
         position[i] = rounded(position[i]+distance);

@@ -201,6 +201,9 @@ export function liveRays({entries, stepQ, getJSON, receive, pending, layers = ()
       if (current !== frame && !(quality === 'quick' && current.motion && current.motion === frame.motion)) return;
       if (current.settled) return;
       current.settled = quality === 'full';
+      // An intermediate ray drawing may lag the pointer. Never overwrite
+      // the current optical pose with the position from a prior request.
+      if (current !== frame) delete drawing.installed_poses;
       receive(drawing,quality);
     } catch (err) {
       if (current === frame && !frame.settled && frame.version === stepQ()) {

@@ -83,6 +83,56 @@ export function selectHit(hits, selected, cycle, rayId) {
   return order.length ? targets.get(order[i % order.length]) : hits[0];
 }
 
+// Freeze optical coordinates at pointer-down. A translation moves every
+// selected center and focus by exactly the same world-space displacement.
+export function focusDrag(items,names) {
+  const guides = [], anchors = [], targets = [];
+  for (const item of items) {
+    const moving = names.includes(item.name);
+    const center = {label:item.name,point:item.position,moving};
+    if (moving) anchors.push(center);
+    if (!item.focal_offsets) continue;
+    const axis = new THREE.Vector3(...item.axis).normalize().toArray();
+    item.focal_offsets.forEach((distance,i) => {
+      const point = item.position.map((v,k)=>v+distance*axis[k]);
+      const focus = {label:item.name+(i ? ' F′' : ' F'),point,moving,focus:true};
+      guides.push(focus);
+      (moving ? anchors : targets).push(focus);
+    });
+  }
+  const grabbed = items.find(item=>item.name===names[0])?.position;
+  let held;
+  function snap(delta,fixed,axis,project,enabled) {
+    if (!enabled || !grabbed || !targets.length || axis === fixed) return held = null;
+    const locked = k => axis < 0 ? k === fixed : k !== axis;
+    const trialPoint = point => point.map((v,k)=>v+(locked(k) ? 0 : delta[k]));
+    const [cx,cy] = project(trialPoint(grabbed));
+    let best = null;
+    for (const a of anchors) {
+      const [x,y] = project(trialPoint(a.point));
+      for (const b of targets) {
+        const shift = b.point.map((v,k)=>v-a.point[k]);
+        if (shift.some((v,k)=>locked(k) && Math.abs(v)>1e-7)) continue;
+        const [tx,ty,depth=0] = project(b.point);
+        if (Math.abs(depth)>1) continue;
+        const distance = Math.hypot(x-tx,y-ty);
+        const same = held?.a === a && held.b === b;
+        if (distance > (same ? 13 : 8)) continue;
+        // A compressed focal region can cover many millimeters in a pixel.
+        // Limit the pull at the grabbed item as well as at its optical focus.
+        const [sx,sy] = project(grabbed.map((v,k)=>v+shift[k]));
+        const gap = Math.max(distance,Math.hypot(cx-sx,cy-sy));
+        if (!Number.isFinite(gap) || gap > (same ? 13 : 8)) continue;
+        const match = {a,b,gap,delta:shift.map((v,k)=>locked(k) ? 0 : v)};
+        if (same) return held = match;
+        if (!best || gap < best.gap || (gap === best.gap && a.focus)) best = match;
+      }
+    }
+    return held = best;
+  }
+  return {guides,snap,get match() { return held; }};
+}
+
 export function installDrag({canvas, state, pick, select, click, snapDrag, start, move, end}) {
   let active;
   const ray = new THREE.Raycaster();
@@ -130,7 +180,7 @@ export function installDrag({canvas, state, pick, select, click, snapDrag, start
       if (inputs.length !== 3 || !inputs.every(i => Number.isFinite(i.valueAsNumber))) return;
       active.inputs = inputs;
       active.origin = inputs.map(i => i.valueAsNumber);
-      if (start() === false) { active.inputs = null; active.blocked = true; return; }
+      if (start(active.hit.name) === false) { active.inputs = null; active.blocked = true; return; }
     }
     // Keep coordinates independent of the original event's modifier state.
     active.pointer = {clientX:event.clientX,clientY:event.clientY,altKey:event.altKey};
@@ -165,7 +215,7 @@ export function installDrag({canvas, state, pick, select, click, snapDrag, start
     const position = view === 'schematic' && axis !== 2 ? unprojectDiagram(place,origin,delta)
       : origin.map((v,i) => v + delta[i]);
     const snap = snapping && !event.altKey;
-    const target = snapDrag(position,fixed,snap,axis);
+    const target = snapDrag(position,fixed,snap,axis,origin);
     position.forEach((v,i) => {
       // Restore the other coordinates when switching axes mid-drag.
       if (axis < 0 ? i === fixed : i !== axis) {
@@ -177,8 +227,8 @@ export function installDrag({canvas, state, pick, select, click, snapDrag, start
     });
     const offset = active.inputs.map((el,i) => el.valueAsNumber-origin[i]);
     hint.style.display = 'block';
-    hint.textContent = axis < 0 ? 'X / Y / Z to constrain Esc to cancel' :
-      'XYZ'[axis]+' axis '+(+offset[axis].toFixed(6))+' mm Esc to cancel';
+    hint.textContent = state().focusHint || (axis < 0 ? 'X / Y / Z to constrain Esc to cancel' :
+      'XYZ'[axis]+' axis '+(+offset[axis].toFixed(6))+' mm Esc to cancel');
     move(active.hit.name,offset);
     active.inputs[0].dispatchEvent(new Event('input',{bubbles:true}));
   }

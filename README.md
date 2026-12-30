@@ -164,7 +164,14 @@ along a ray, pick its segment before selecting the optic. With the bench focused
 the selection 45° in the current plane. In 3D and Iso, **R** rotates yaw, **T** pitch and **Y**
 roll where the optic has an editable axial setting. Each turn is one undoable draft edit.
 
-The viewer opens in schematic view. Select a mounted optic and open **Fine tune**
+The viewer opens in schematic view. While dragging, **F** and **F′** mark a lens's
+front and rear paraxial foci at the first source wavelength. With **Snap** on,
+bring a component center to a focus or bring two lens foci together. The matching
+markers turn gold. Hold Alt to bypass snapping. For a telescope, align the lens
+axes and bring the first lens's F′ to the second lens's F. Snapping preserves
+the hidden coordinate and any axis constraints.
+
+Select a mounted optic and open **Fine tune**
 in the viewer. Drag a slider or enter an exact reading. The base and holder
 stay fixed while the post, plate or carriage moves within its available travel.
 See [Adjusting installed optics](docs/installed-adjustments.md) for limits and assumptions.

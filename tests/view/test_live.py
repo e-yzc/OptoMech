@@ -189,5 +189,21 @@ const late = timers.get(16)();
 x = 0; preview.update(false);
 requests[4][2](); await late;
 assert.deepEqual(received,[[2,'quick'],[3,'quick'],[3,'full'],[undefined,'saved']]);
+// Older fast frames may refresh rays, but must never rewind the dragged optic.
+const poses = [];
+const motion = liveRays({
+  getJSON: (_,opts)=>new Promise(resolve=>requests.push(()=>resolve({
+    installed_poses:{L:JSON.parse(opts.body).entries[0].x}
+  }))),
+  entries:()=>[{x}], stepQ:()=>'&version=1', pending(){},
+  receive: drawing=>poses.push(drawing.installed_poses?.L)
+});
+x=5; motion.update(true);
+const previous = timers.get(16)();
+x=6; motion.update(true);
+requests.at(-1)(); await previous;
+const latest = timers.get(16)();
+requests.at(-1)(); await latest;
+assert.deepEqual(poses,[undefined,6]);
 """
     subprocess.run(["node", "--input-type=module", "-"], input=script, text=True, check=True)

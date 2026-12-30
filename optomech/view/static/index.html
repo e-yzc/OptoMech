@@ -397,7 +397,7 @@
     </span>
     <button class="btn dropdown" id="arrange" hidden title="Group, move, rotate or align components">Arrange</button>
   </div>
-  <button class="btn" id="snapBtn" aria-pressed="true" aria-keyshortcuts="S" title="Snap to rays, centres, axes and table holes (S) Hold Alt to bypass">Snap</button>
+  <button class="btn" id="snapBtn" aria-pressed="true" aria-keyshortcuts="S" title="Snap to lens foci, rays, centres, axes and table holes (S) Hold Alt to bypass">Snap</button>
   <button class="btn dropdown" id="viewTools" popovertarget="views">View</button>
   <span class="seg" id="views"><button data-view="persp" title="perspective (1)">3D</button><button data-view="top" title="orthographic, from above (2)">Top</button><button data-view="side" title="orthographic, from -y (3)">Side</button><button data-view="iso" title="orthographic, from a corner: drag to turn (5)">Iso</button><button data-view="schematic" title="Schematic projected rays (4)">Schematic</button><button data-view="fit" title="fit the scene (F)">Fit</button></span>
   <div class="toolGroup documentTools">
@@ -785,7 +785,7 @@ import { componentLocks, componentMenu, confirmRemoval } from './components.js';
 import { componentGroups } from './groups.js';
 import { dimensions, pointCount, positionOf, surfaceAnchor } from './measures.js';
 import { installMovement } from './movement.js';
-import { designKeys, installDrag, selectHit, wavelengths } from './interaction.js';
+import { designKeys, focusDrag, installDrag, selectHit, wavelengths } from './interaction.js';
 import { diagramTriangles, schematicPaths, splitWaists, lensProfile } from './schematic.js';
 import { docks } from './docks.js';
 import { optimizerPanel } from './optimizer.js';
@@ -2488,10 +2488,32 @@ const locks = componentLocks({h,state:selectionState,remember,status:statusText,
   }});
 const editState = () => {
   const state = selectionState();
-  return {...state,view,camera,place,snapping,members:groups.members,isLocked:locks.isLocked,enabled:mode === 'select' && state.enabled};
+  return {...state,view,camera,place,snapping,focusHint:drag?.focusHint,members:groups.members,isLocked:locks.isLocked,enabled:mode === 'select' && state.enabled};
 };
-// Project the two cardinal foci of each lens even when another component
-// is moving. Keep them out of the picking, fit and snapping geometry.
+function focusItems() {
+  const data = placementScene(lastData,drafts);
+  return ['elements','sources'].flatMap(group => data[group].map((item,i) => {
+    const original = lastData[group][i];
+    const f = item.type === 'ideal_lens' && Number(drafts.get(JSON.stringify([group,item.name]))?.focal_length?.[0]);
+    return {...item,position:previewPosition(group,original),focal_offsets:f ? [-f,f] : item.focal_offsets};
+  }));
+}
+function focusPixel(world) {
+  const p = new THREE.Vector3(...place(world)).project(camera);
+  return [(1+p.x)*lastWidth/2,(1-p.y)*lastHeight/2,p.z];
+}
+function startSlide(name) {
+  if (!beginTransform()) return false;
+  drag.slide = focusDrag(focusItems(),[name,...selectionNames.filter(n=>n!==name)]);
+  drag.offset = [0,0,0];
+  return true;
+}
+function snappedSlide(delta,fixed,axis,enabled) {
+  const match = drag.slide.snap(delta,fixed,axis,focusPixel,enabled);
+  drag.offset = match?.delta || delta;
+  drag.focusHint = match ? match.a.label+' ↔ '+match.b.label+' Alt to release' : '';
+  return match?.delta;
+}
 function drawFocalGuides() {
   const layer = $('focalGuides');
   if (!drag || !lastData) {
@@ -2501,36 +2523,35 @@ function drawFocalGuides() {
   const {left:ox,top:oy} = stage.getBoundingClientRect();
   const labels = [...$('labels').querySelectorAll('.label')].map(node => node.getBoundingClientRect());
   labels.push($('modehint').getBoundingClientRect(),$('opticTools').getBoundingClientRect());
+  const {guides,match} = drag.slide || focusDrag(focusItems(),[]);
   let count = 0;
-  for (const el of placementScene(lastData,drafts).elements) {
-    if (!el.focal_offsets) continue;
-    const f = el.type === 'ideal_lens' && Number(drafts.get(JSON.stringify(['elements',el.name]))?.focal_length?.[0]);
-    const axis = new THREE.Vector3(...el.axis).normalize();
-    const center = previewPosition('elements',el);
-    (f ? [-f,f] : el.focal_offsets).forEach((distance,i) => {
-      const world = center.map((x,k) => x+axis.getComponent(k)*distance);
-      const p = new THREE.Vector3(...place(world)).project(camera);
-      if (!(Math.abs(p.x)<=1 && Math.abs(p.y)<=1 && Math.abs(p.z)<=1)) return;
-      const x = (1+p.x)*lastWidth/2, y = (1-p.y)*lastHeight/2;
-      let node = layer.children[count++];
-      if (!node) {
-        node = h('div',{class:'focus'},h('span'));
-        layer.append(node);
-      }
-      node.style.transform = 'translate('+x+'px,'+y+'px) translate(-50%,-50%)';
-      const label = node.firstChild, text = el.name+(i ? ' F′' : ' F');
-      if (label.textContent !== text) label.textContent = text;
-      const w = label.offsetWidth, height = label.offsetHeight;
-      const left = Math.max(2,Math.min(lastWidth-w-2,x-w/2));
-      const top = [-36,16,-58,38,-80,60].map(dy => y+dy).find(t =>
-        t>=0 && t+height<=lastHeight && !labels.some(r => ox+left<r.right+2 && ox+left+w>r.left-2 &&
-          oy+t<r.bottom+2 && oy+t+height>r.top-2));
-      label.style.visibility = top === undefined ? 'hidden' : '';
-      if (top === undefined) return;
-      labels.push(new DOMRect(ox+left,oy+top,w,height));
-      label.style.left = left-x+4+'px';
-      label.style.top = top-y+4+'px';
-    });
+  for (const guide of guides) {
+    const point = guide.moving ? guide.point.map((v,k)=>v+drag.offset[k]) : guide.point;
+    const [x,y,z] = focusPixel(point);
+    let node = layer.children[count++];
+    if (!node) {
+      node = h('div',{class:'focus'},h('span'));
+      layer.append(node);
+    }
+    node.hidden = !(x>=0 && x<=lastWidth && y>=0 && y<=lastHeight && Math.abs(z)<=1);
+    if (node.hidden) continue;
+    node.classList.toggle('snapped',match?.a===guide || match?.b===guide);
+    node.style.transform = 'translate('+x+'px,'+y+'px) translate(-50%,-50%)';
+    const label = node.firstChild;
+    if (label.textContent !== guide.label) label.textContent = guide.label;
+    const w = label.offsetWidth, height = label.offsetHeight;
+    const left = Math.max(2,Math.min(lastWidth-w-2,x-w/2));
+    // Pick a lane once per drag. Crossing another label must not make the
+    // caption oscillate between opposite sides of its marker.
+    const lanes = guide.moving ? [-58,38,-80,60,-36,16] : [-36,16,-58,38,-80,60];
+    guide.lane ??= lanes.find(dy => y+dy>=0 && y+dy+height<=lastHeight &&
+      !labels.some(r => ox+left<r.right+2 && ox+left+w>r.left-2 &&
+        oy+y+dy<r.bottom+2 && oy+y+dy+height>r.top-2));
+    label.style.visibility = guide.lane === undefined ? 'hidden' : '';
+    if (guide.lane === undefined) continue;
+    labels.push(new DOMRect(ox+left,oy+y+guide.lane,w,height));
+    label.style.left = left-x+4+'px';
+    label.style.top = guide.lane+4+'px';
   }
   while (layer.childElementCount>count) layer.lastChild.remove();
 }
@@ -2541,7 +2562,8 @@ function beginTransform() {
 }
 function finishTransform(cancel) {
   if (!drag) return;
-  const {units,...before} = drag;
+  const {units,selection,names,drafts:prior} = drag;
+  const before = {selection,names,drafts:prior};
   drag = null;
   if (!before.selection) return;
   const changed = !groups.unchanged(before.names,units);
@@ -2553,7 +2575,7 @@ function finishTransform(cancel) {
   refreshLive();
   if (changed) statusText('Grouping changed in another window. Transform cancelled.',true);
 }
-const arrange = arrangement({$,h,state:editState,drafts,begin:beginTransform,
+const arrange = arrangement({$,h,state:editState,drafts,begin:beginTransform,startSlide,snappedSlide,
   finish:finishTransform,preview() { previewPositions(); historyButtons(); }});
 function movementDirections() {
   const scene = placementScene(lastData,drafts), choices = [];
@@ -2580,9 +2602,15 @@ const refreshDrag = installDrag({
   canvas:renderer.domElement, pick:pickAt, click:pickSelection,
   select:hit => select(hit,selectionNames.includes(hit.name) ? selectionNames : undefined),
   state:() => document.querySelector('#opticTools details[open] select[data-pick-centre]') ? {enabled:false} : editState(),
-  snapDrag:openPicker.snapDrag,
-  start:() => arrange.startGroup() && beginTransform(),
-  move:arrange.moveGroup, end(cancel) { openPicker.clearCue(); finishTransform(cancel); }
+  snapDrag(position,fixed,enabled,axis,origin) {
+    const match = snappedSlide(position.map((v,i)=>v-origin[i]),fixed,axis,enabled);
+    if (!match) return openPicker.snapDrag(position,fixed,enabled,axis);
+    openPicker.clearCue();
+    return origin.map((v,i)=>v+match[i]);
+  },
+  start:name => arrange.startGroup() && startSlide(name),
+  move(name,offset) { drag.offset = offset; arrange.moveGroup(name,offset); },
+  end(cancel) { openPicker.clearCue(); finishTransform(cancel); }
 });
 const editAction = designKeys({
   state:() => ({...selectionState(),view,drafts,groups:groups.units(selectionNames)}),
