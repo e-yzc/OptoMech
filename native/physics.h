@@ -10,6 +10,14 @@
 #include <tuple>
 #include <type_traits>
 
+#if defined(_MSC_VER)
+#define OM_RAY_INLINE __forceinline
+#elif defined(__GNUC__) || defined(__clang__)
+#define OM_RAY_INLINE inline __attribute__((always_inline))
+#else
+#define OM_RAY_INLINE inline
+#endif
+
 namespace physics {
 using RayField = std::tuple<double, double, double, double, double, double>;
 using I = std::int64_t;
@@ -197,6 +205,9 @@ inline constexpr I NT_EFFX = 6;
 inline constexpr I NT_FACET = 0;
 inline constexpr I ASPHERE_SAMPLES = 64;
 inline constexpr I ASPHERE_BISECTIONS = 60;
+
+// Scalar selection and its packed counterpart share the same tie and NaN rules.
+inline double choose(bool test, double a, double b) { return test ? a : b; }
 
 inline double larger(double a, double b) {
     // max(a, b) as Python takes it (b where b > a, else a), whatever the target's own max.

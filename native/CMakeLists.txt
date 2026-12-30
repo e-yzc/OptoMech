@@ -1,6 +1,7 @@
 cmake_minimum_required(VERSION 3.18)
 project(optomech_native LANGUAGES C CXX)
 option(OPTOMECH_STANDALONE "Build the standalone geometric CLI instead of the Python module" OFF)
+option(OPTOMECH_CHECK_SIMD "Build the ordered ray parity check alongside the standalone CLI" OFF)
 
 # Keep the parser private. In particular, don't expose libyaml symbols to PyYAML.
 set(yaml vendor/yaml)
@@ -29,7 +30,7 @@ if(CMAKE_CXX_COMPILER_ID STREQUAL "GNU")
     # The ordered ray loop uses masked roots and divisions. GCC cannot
     # vectorize these while preserving math errno and synchronous FP traps.
     # Preserve signed zeros, NaN/Inf checks and operation order. Keep FMA contraction off.
-    set_property(SOURCE prescription.cpp ordered_bind.cpp APPEND PROPERTY
+    set_property(SOURCE prescription.cpp ordered_bind.cpp ../tests/ordered_simd.cpp APPEND PROPERTY
         COMPILE_OPTIONS -fno-math-errno -fno-trapping-math)
 endif()
 
@@ -57,6 +58,11 @@ if(OPTOMECH_STANDALONE)
         return()
     endif()
     target_compile_definitions(om_core PUBLIC OPTOMECH_INSPECT_CANCEL)
+    if(OPTOMECH_CHECK_SIMD)
+        add_executable(ordered_simd ../tests/ordered_simd.cpp)
+        target_include_directories(ordered_simd PRIVATE "${CMAKE_CURRENT_SOURCE_DIR}")
+        target_link_libraries(ordered_simd PRIVATE om_core)
+    endif()
     add_executable(optomech-native main.cpp inspect.cpp runtime.cpp)
     if(WIN32)
         target_link_libraries(optomech-native PRIVATE ws2_32 shell32)

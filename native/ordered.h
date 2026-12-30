@@ -3,6 +3,7 @@
 #include "scene.h"
 #include "intersection.h"
 #include "interaction.h"
+#include "ordered_simd.h"
 #include "irradiance.h"
 #include "parallel.h"
 #include "reduction.h"
@@ -45,41 +46,38 @@ struct Face {
 };
 
 enum Status { detected, clipped, missed, tir };
-struct Ray {
-    double x, y, dx, dy, dz, power, opl;
+template<typename T> struct RayState {
+    T x, y, dx, dy, dz, power, opl;
     std::size_t surface;
-    Status status;
+    // Packed lanes need only flag a retry. The scalar pass classifies losses.
+    std::conditional_t<std::is_same_v<T,double>, Status, decltype(T{} > 0.)> status;
 };
+using Ray = RayState<double>;
 
 // Inline the shared surface math so the compiler can vectorize transmitted rays.
-template<bool dense = false, bool geometry_only = false>
-#if defined(__GNUC__) || defined(__clang__)
-__attribute__((always_inline))
-#endif
-inline Ray advance(const Face& f, std::size_t k, bool image, double& z, Ray r) {
+template<bool dense = false, bool geometry_only = false, typename T>
+OM_RAY_INLINE RayState<T> advance(const Face& f, std::size_t k, bool image, T& z, RayState<T> r) {
     using namespace physics;
+    using std::sqrt;
+    using Mask = decltype(T{} > 0.);
     auto [x, y, dx, dy, dz, power, opl, surface, status] = r;
-    const double c = f.curvature, lz = z - f.vertex;
-    double t = Infinity;
-    bool crosses=true;
-    if (!dense && f.profile) {
-        const auto& p=*f.profile;
-        const auto [hit,clip]=physics::surface(0,x,y,lz,dx,dy,dz,1e-9,p.sf(),p.si(),p.sa(),{});
-        if (!std::isfinite(hit))
-            return {x,y,dx,dy,dz,0,opl,k,std::isfinite(clip) ? clipped : missed};
-        t=hit;
-    } else {
+    const double c = f.curvature;
+    const T lz = z - f.vertex;
+    T t = Infinity;
+    Mask crosses{};
+    if (dense || !f.profile) {
         auto [a, b, disc] = quadric_roots(x, y, lz, dx, dy, dz, c, 1., 1.);
         // A sphere also has a far sheet. Choose the first forward crossing
         // of the vertex sheet inside the physical aperture.
         if constexpr (dense) {
             // Common transmitted path. Test both roots because the stable
             // quadratic can return them in either order.
-            const bool use_a = (a > 1e-9) & (c * (lz + a * dz) <= 1.000001);
-            const bool use_b = (b > 1e-9) & (c * (lz + b * dz) <= 1.000001);
-            // Select the nearer valid root with one mask. Taking min of
-            // two masked values forces GCC to narrow the SIMD predicates.
-            t = (use_a & (!use_b | (a <= b))) ? a : (use_b ? b : Infinity);
+            const Mask use_a = (a > 1e-9) & (c * (lz + a * dz) <= 1.000001);
+            const Mask use_b = (b > 1e-9) & (c * (lz + b * dz) <= 1.000001);
+            // Mask the second root before comparing. This keeps GCC's
+            // predicates at the same width as the ray coordinates.
+            const T candidate = choose(use_b, b, Infinity);
+            t = choose(use_a & (a <= candidate), a, candidate);
         } else {
             bool outside = false;
             for (double d : {a, b}) {
@@ -91,41 +89,54 @@ inline Ray advance(const Face& f, std::size_t k, bool image, double& z, Ray r) {
                 return {x, y, dx, dy, dz, 0, opl, k, outside ? clipped : missed};
         }
         crosses = (disc >= 0) & (t < Infinity);
-        if constexpr (dense) t = crosses ? t : 0.;
+        if constexpr (dense) t = choose(crosses, t, 0.);
+    } else if constexpr (!dense) {
+        const auto& p=*f.profile;
+        const auto [hit,clip]=physics::surface(0,x,y,lz,dx,dy,dz,1e-9,p.sf(),p.si(),p.sa(),{});
+        if (!std::isfinite(hit))
+            return {x,y,dx,dy,dz,0,opl,k,std::isfinite(clip) ? clipped : missed};
+        t=hit;
     }
-    x += t * dx;
-    y += t * dy;
-    z += t * dz;
-    if constexpr (!geometry_only) opl += t * f.index;
-    if (image)
-        return {x, y, dx, dy, dz, power, opl, k, detected};
+    x = x + t * dx;
+    y = y + t * dy;
+    z = z + t * dz;
+    if constexpr (!geometry_only) opl = opl + t * f.index;
+    if constexpr (!dense) {
+        if (image) return {x, y, dx, dy, dz, power, opl, k, detected};
+    }
 
-    double mx,my,mz;
-    if (!dense && f.profile) {
+    T mx,my,mz;
+    if (dense || !f.profile) {
+        // Incident-facing unit normal of the spherical cap (also a plane at c=0).
+        mx = c * x; my = c * y; mz = c * (z - f.vertex) - 1.;
+        const T norm = sqrt(mx * mx + my * my + mz * mz);
+        mx = mx / norm;
+        my = my / norm;
+        mz = mz / norm;
+    } else if constexpr (!dense) {
         const auto& p=*f.profile;
         const auto [nx,ny,nz]=normal_world(0,x,y,z-f.vertex,p.sf(),p.si(),p.sa());
         mx=-nx; my=-ny; mz=-nz;
-    } else {
-        // Incident-facing unit normal of the spherical cap (also a plane at c=0).
-        mx = c * x; my = c * y; mz = c * (z - f.vertex) - 1.;
-        const double norm = std::sqrt(mx * mx + my * my + mz * mz);
-        mx /= norm;
-        my /= norm;
-        mz /= norm;
     }
-    const double cosi = -(dz * mz + dx * mx + dy * my);
-    if (!dense && cosi <= 0) return {x, y, dx, dy, dz, 0, opl, k, missed};
-    const double sin2 = transmitted_sine_sq(f.ratio, cosi);
-    if (!dense && sin2 > 1.) return {x, y, dx, dy, dz, 0, opl, k, tir};
-    const double cost = std::sqrt(std::max(0., 1. - sin2));
-    if constexpr (!geometry_only) power *= 1. - reflectance(cosi, cost, f.ratio, -1.);
+    const T cosi = -(dz * mz + dx * mx + dy * my);
+    const T sin2 = transmitted_sine_sq(f.ratio, cosi);
+    if constexpr (!dense) {
+        if (cosi <= 0) return {x, y, dx, dy, dz, 0, opl, k, missed};
+        if (sin2 > 1.) return {x, y, dx, dy, dz, 0, opl, k, tir};
+    }
+    const T cos2 = 1. - sin2;
+    const T cost = sqrt(choose(cos2 > 0., cos2, 0.));
+    if constexpr (!geometry_only) power = power * (1. - reflectance(cosi, cost, f.ratio, -1.));
     std::tie(dx, dy, dz) = transmit(dx, dy, dz, mx, my, mz, f.ratio, cosi, cost);
-    const double length = std::sqrt(dz * dz + dx * dx + dy * dy);
-    dx /= length;
-    dy /= length;
-    dz /= length;
-    const bool ok = crosses & (x*x + y*y <= f.radius_sq) & (cosi > 0) & (sin2 <= 1.);
-    return {x, y, dx, dy, dz, power, opl, k, dense && !ok ? missed : detected};
+    const T length = sqrt(dz * dz + dx * dx + dy * dy);
+    dx = dx / length;
+    dy = dy / length;
+    dz = dz / length;
+    const Mask ok = crosses & (x*x + y*y <= f.radius_sq) & (cosi > 0.) & (sin2 <= 1.);
+    if constexpr (std::is_same_v<T,double>)
+        return {x, y, dx, dy, dz, power, opl, k, dense && !ok ? missed : detected};
+    else
+        return {x, y, dx, dy, dz, power, opl, k, !ok};
 }
 
 struct Summary {
@@ -180,6 +191,49 @@ struct Columns {
     }
 };
 
+// A stable function boundary for inspection of the production machine code.
+template<bool geometry_only>
+#ifdef _MSC_VER
+__declspec(noinline)
+#elif defined(__GNUC__) || defined(__clang__)
+__attribute__((noinline))
+#endif
+inline bool transmit_dense(const Face& face, std::size_t n, const Columns& before, Columns& after) {
+    std::size_t i=0;
+#ifdef OM_ORDERED_PACKED
+    using simd::Pair;
+    simd::Mask retry{};
+    for (; i+1<n; i+=2) {
+        const RayState<Pair> ray{Pair::load(before.x+i), Pair::load(before.y+i),
+                                 Pair::load(before.dx+i), Pair::load(before.dy+i), Pair::load(before.dz+i),
+                                 Pair::load(before.w+i), Pair::load(before.opl+i), 0, {}};
+        Pair z=Pair::load(before.z+i);
+        const auto r=advance<true,geometry_only>(face,0,false,z,ray);
+        r.x.store(after.x+i); r.y.store(after.y+i); z.store(after.z+i);
+        r.dx.store(after.dx+i); r.dy.store(after.dy+i); r.dz.store(after.dz+i);
+        r.power.store(after.w+i); r.opl.store(after.opl+i);
+        retry=retry|r.status;
+    }
+    unsigned bad = retry.any();
+    if (i<n) // A partial pair has exactly one scalar lane.
+#else
+    unsigned bad = 0;
+#if defined(__clang__) && defined(__aarch64__)
+    // Four independent vector groups hide the long dependency chain from
+    // the intersection through the two normalizations. No reassociation.
+#pragma clang loop interleave_count(4)
+#endif
+    for (; i<n; ++i)
+#endif
+    {
+        double z = before.z[i];
+        const auto r = advance<true,geometry_only>(face, 0, false, z, before.read(i));
+        after.write(i, r, z);
+        bad |= r.status;
+    }
+    return !bad;
+}
+
 template<bool geometry_only>
 inline bool transmit_strip(const Face& face, std::size_t n, const Columns& before, Columns& after) {
     if (face.profile) {
@@ -191,19 +245,7 @@ inline bool transmit_strip(const Face& face, std::size_t n, const Columns& befor
         }
         return true;
     }
-    unsigned bad = 0;
-#if defined(__clang__) && defined(__aarch64__)
-    // Four independent vector groups hide the long dependency chain from
-    // the intersection through the two normalizations. No reassociation.
-#pragma clang loop interleave_count(4)
-#endif
-    for (std::size_t i=0; i<n; ++i) {
-        double z = before.z[i];
-        const auto r = advance<true,geometry_only>(face, 0, false, z, before.read(i));
-        after.write(i, r, z);
-        bad |= r.status;
-    }
-    return !bad;
+    return transmit_dense<geometry_only>(face,n,before,after);
 }
 
 struct MeritSample {

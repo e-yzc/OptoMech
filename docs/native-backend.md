@@ -33,6 +33,33 @@ Set `OPTOMECH_NUM_THREADS` to a positive integer to limit parallel work.
 The engine uses system dispatch queues on macOS, the Windows thread pool on Windows
 and OpenMP on Linux. It caps the worker count at the available hardware concurrency.
 
+## Check sequential ray vectorization
+
+The ordered tracer processes up to 64 rays at a time. Plane and spherical
+faces use packed double arithmetic for the common transmitted path. Aspheres
+use the bench intersection routine. If a ray clips, misses or undergoes total
+internal reflection, the tracer retries the face from the saved input rays
+to classify each result.
+
+Windows x64 uses SSE2. Linux ARM64 uses explicit NEON with GCC 13 and
+earlier. GCC 14 and later on ARM64, GCC on x86-64 and Apple Clang vectorize
+the same equations automatically. The scalar loop covers other targets and
+partial vectors. No CPU-specific package is required.
+
+To repeat the CI check from a checkout, run
+
+```sh
+uv run scripts/build_geometric.py --check-simd
+uv run --no-project --python 3.12 scripts/check_ordered_simd.py
+```
+
+The check compares accepted strips bit for bit with single-ray calculations
+and verifies that exceptional rays trigger a retry. It then uses `objdump`
+(`llvm-objdump` on Windows) to inspect packed multiplication, division and
+square root instructions in the CLI's full and geometry-only kernels.
+The disassembler is needed only for this check. Measure throughput separately
+on the target CPU.
+
 ## Complete standalone CLI
 
 Start with the optical CLI. Extract the [CLI workflow](../.github/workflows/cli.yml)

@@ -21,21 +21,21 @@ inline double direction_sign(double x) {
     return x;
 }
 
-inline double transmitted_sine_sq(double mu, double cosi) {
+template<typename T>
+OM_RAY_INLINE T transmitted_sine_sq(double mu, T cosi) {
     return mu * mu * (1.0 - cosi * cosi);
 }
 
 // The unit normal m points into the incident medium. Normalize the result
 // at the caller, where polarization and ghost calculations also need it.
-inline std::tuple<double, double, double> transmit(double dx, double dy, double dz,
-                                                  double mx, double my, double mz,
-                                                  double mu, double cosi, double cost) {
-    const double g = mu * cosi - cost;
+template<typename T>
+OM_RAY_INLINE std::tuple<T, T, T> transmit(T dx, T dy, T dz, T mx, T my, T mz, double mu, T cosi, T cost) {
+    const T g = mu * cosi - cost;
     return {mu * dx + g * mx, mu * dy + g * my, mu * dz + g * mz};
 }
 
-inline double reflectance(double cosi, double cost, double mu, double coat) {
-    double ds, dp, rs, rp;
+template<typename T>
+OM_RAY_INLINE T reflectance(T cosi, T cost, double mu, double coat) {
     // The power fraction a refracting surface reflects: a coating's residual reflectance where it has one (coat >=
     // 0, from the index table), else the Fresnel reflectance of unpolarized light, the mean of the s and p
     // reflectances, at incidence cosine cosi, refraction cosine cost and index ratio mu = n1 / n2. Grazing
@@ -43,12 +43,18 @@ inline double reflectance(double cosi, double cost, double mu, double coat) {
     if (coat >= 0.0) {
         return coat;
     }
-    std::tie(ds, dp) = std::make_tuple(mu * cosi + cost, cosi + mu * cost);
-    if (ds <= 0.0 || dp <= 0.0) {
-        return 1.0;
+    T ds = mu * cosi + cost, dp = cosi + mu * cost;
+    const auto grazing = (ds <= 0.) | (dp <= 0.);
+    if constexpr (std::is_same_v<T,double>) {
+        if (grazing) return 1.;
+    } else {
+        ds = choose(grazing, 1., ds);
+        dp = choose(grazing, 1., dp);
     }
-    std::tie(rs, rp) = std::make_tuple((mu * cosi - cost) / ds, (cosi - mu * cost) / dp);
-    return 0.5 * (rs * rs + rp * rp);
+    const T rs = (mu * cosi - cost) / ds, rp = (cosi - mu * cost) / dp;
+    const T power = 0.5 * (rs * rs + rp * rp);
+    if constexpr (std::is_same_v<T,double>) return power;
+    else return choose(grazing, 1., power);
 }
 
 inline std::tuple<double, double, double> surface_phase(I k, double x, double y, View<const double, 2> sf,

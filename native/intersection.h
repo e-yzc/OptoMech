@@ -747,24 +747,25 @@ inline double asphere_root(I k, double px, double py, double pz, double dx, doub
     return Infinity;
 }
 
+inline double root_ratio(double numerator, double denominator) {
+    return std::abs(denominator)>0. ? numerator/denominator : Infinity;
+}
+
 // GCC can otherwise outline this into a tuple-returning call in large
 // translation units, blocking SIMD across independent ordered rays.
-#if defined(__GNUC__) && !defined(__clang__)
-__attribute__((always_inline))
-#endif
-inline std::tuple<double, double, double> quadric_roots(double lx, double ly, double lz,
-                                                         double ux, double uy, double uz,
-                                                         double c, double k1, double w) {
-    double A, B, Cc, disc, sq, q, r1, r2;
+template<typename T>
+OM_RAY_INLINE std::tuple<T, T, T> quadric_roots(T lx, T ly, T lz, T ux, T uy, T uz, double c, double k1, double w) {
+    using std::sqrt;
+    T A, B, Cc, disc, sq, q, r1, r2;
     // The quadric c (x^2 + w y^2 + k1 z^2) - 2 z = 0: a surface of revolution (w = 1) or a cylinder (w = 0).
     A = c * (ux * ux + w * uy * uy + k1 * uz * uz);
     B = 2.0 * c * (lx * ux + w * ly * uy + k1 * lz * uz) - 2.0 * uz;
     Cc = c * (lx * lx + w * ly * ly + k1 * lz * lz) - 2.0 * lz;
     disc = B * B - 4.0 * A * Cc;
-    sq = std::sqrt(larger(disc, 0.0));
-    q = -0.5 * (B + (B >= 0.0 ? sq : -sq));
-    r1 = std::abs(A) > 0.0 ? q / A : Infinity;
-    r2 = std::abs(q) > 0.0 ? Cc / q : Infinity;
+    sq = sqrt(choose(disc < 0., 0., disc));
+    q = -0.5 * (B + choose(B >= 0., sq, -sq));
+    r1 = root_ratio(q,A);
+    r2 = root_ratio(Cc,q);
     return {r1, r2, disc};
 }
 
