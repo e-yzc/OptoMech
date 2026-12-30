@@ -44,35 +44,36 @@ struct Selection {
 Candidate candidate(const Launch&, const TrialRay&, double width, double k,
                     const double* residuals, std::size_t neighbours);
 
-// Score every width on the entire pupil. Store only the two weighted errors
-// and write candidates directly into the caller's output columns. Only if no
-// trial meets the target and the best one is earlier do we replay its rows.
+// Accumulate both errors with the same pairwise tree as separate contiguous
+// columns, without keeping two more arrays as large as the entire detector.
+struct Errors {
+    double spread, tilt;
+    Errors& operator+=(Errors b) { spread+=b.spread; tilt+=b.tilt; return *this; }
+    Errors operator+(Errors b) const { return {spread+b.spread, tilt+b.tilt}; }
+};
+
 template<class Read, class Write, class Residual>
 Selection select_width(const Launch& l, std::size_t n, const Read& read, const Write& write,
                        const std::vector<double>& choices, const Residual& residual, std::size_t neighbours) {
     Selection best;
-    std::vector<double> tilt(n), spread(n);
     const double k=2*3.14159265358979323846/l.wavelength_mm;
-    auto run = [&](double width, bool score) {
-        for (std::size_t i=0; i<n; ++i) {
-            const auto& row=read(i);
-            auto ray=candidate(l,row,width,k,neighbours ? residual(i) : nullptr,neighbours);
-            write(i,ray);
-            if (score) {
-                spread[i]=row.weight*ray.spread;
-                tilt[i]=row.kinked ? 0 : row.weight*tilt_error(ray.detector.Q,row.px,row.py,k);
-            }
-        }
+
+    auto evaluate = [&](std::size_t i, double width) {
+        const auto& row=read(i);
+        auto ray=candidate(l,row,width,k,neighbours ? residual(i) : nullptr,neighbours);
+        write(i,ray);
+        return Errors{row.weight*ray.spread,
+                      row.kinked ? 0 : row.weight*tilt_error(ray.detector.Q,row.px,row.py,k)};
     };
     for (double width : choices) {
-        run(width,true);
-        Selection trial{width,reduction::sum(0,n,[&](auto i){return spread[i];}),
-                              reduction::sum(0,n,[&](auto i){return tilt[i];})};
+        const auto errors=reduction::sum<Errors>(0,n,[&](auto i){return evaluate(i,width);});
+        Selection trial{width,errors.spread,errors.tilt};
         if (trial.tilt <= tilt_target) return trial;
         if (!best.width || std::max(trial.tilt,trial.spread) < std::max(best.tilt,best.spread))
             best=trial;
     }
-    if (best.width != choices.back()) run(best.width,false);
+    if (best.width != choices.back())
+        for (std::size_t i=0; i<n; ++i) evaluate(i,best.width);
     return best;
 }
 }

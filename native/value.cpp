@@ -41,6 +41,7 @@ class Reader {
     Value node(int depth = 0) {
         if (depth >= 64) fail("excessive YAML nesting");
         Value v;
+        v.index = event.start_mark.index;
         if (event.type == YAML_SCALAR_EVENT) {
             const auto& s = event.data.scalar;
             if (s.anchor || s.tag) fail("unsupported scalar tag or anchor");

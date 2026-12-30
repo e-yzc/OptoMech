@@ -1,6 +1,7 @@
 // The native scene adapter decodes only supported mount styles. Placement,
 // envelope construction and ray blocker packing are shared with the Python API.
 #include "mechanics.h"
+#include "intersection.h"
 #include "records.h"
 #include "scene.h"
 
@@ -10,6 +11,58 @@
 #include <stdexcept>
 
 namespace optomech {
+// Axial range over the annulus in contact with a retaining ring. The
+// profile can turn between its endpoints, especially on a cylindrical
+// asphere where even a thin annulus sees every x from zero to the rim.
+std::array<double,2> Profile::span(double c, double inner, double outer, std::optional<double> sweep) const {
+    if (!(0 <= inner && inner <= outer)) throw std::invalid_argument("Invalid retaining annulus");
+    const double cy=sweep.value_or(0.);
+    if (sweep && !cy) inner=0;
+    auto a=height(c,inner), b=height(c,outer);
+    double low=std::min(a,b), high=std::max(a,b);
+    if (terms.empty() && !cy) return {low,high};
+    // For a toroid, at a fixed x the sweep is monotone in y². Thus
+    // extrema occur on the x axis or one of the two bounding circles.
+    auto k=[&](double z){return cy/(1.-cy*z);};
+    auto turn=[&](double z,double y2) {
+        if (!y2) return z;
+        const double kap=k(z), q=1.-kap*kap*y2;
+        if (!(q>=0 && 1.>cy*z)) throw std::invalid_argument("Invalid toroid at the retaining ring");
+        return z+kap*y2/(1.+std::sqrt(q));
+    };
+    auto include=[&](double z) {low=std::min(low,z); high=std::max(high,z);};
+    // Reuse the ray solver's interval derivatives. On a circle of fixed
+    // radius r, d(sag)/d(x²) has the sign of dz/d(x²)-k(z)/2.
+    int subdivisions=4096; // bound work even for a nearly flat derivative
+    auto refine=[&](auto&& self,double l,double h,double r2,int depth) -> void {
+        auto [zl,zh,gl,gh,ok]=physics::profile_range(l,h,c,1.+conic,terms.size(),
+                                                    [&](auto i){return terms[i];},0.);
+        if (!ok) throw std::invalid_argument("Invalid contact profile");
+        if (r2) {
+            if (std::max(cy*zl,cy*zh)>=1.) { gl=-1; gh=1; }
+            else {gl-=k(zh)/2; gh-=k(zl)/2;}
+        }
+        if (gl>=0 || gh<=0) return; // both endpoints already included
+        const double mid=(l+h)/2;
+        if (depth==0 || mid==l || mid==h || !subdivisions) {
+            include(turn(zl,r2 ? r2-(cy>0 ? h : l) : 0.));
+            include(turn(zh,r2 ? r2-(cy>0 ? l : h) : 0.));
+            return;
+        }
+        --subdivisions;
+        include(turn(height(c,std::sqrt(mid)),r2 ? r2-mid : 0.));
+        self(self,l,mid,r2,depth-1);
+        self(self,mid,h,r2,depth-1);
+    };
+    if (!terms.empty()) refine(refine,inner*inner,outer*outer,0.,32);
+    if (cy) for (double r : {inner,outer}) {
+        include(turn(0.,r*r));
+        // Circular profiles attain both extremes on the principal axes.
+        if (r && (conic || !terms.empty())) refine(refine,0.,r*r,r*r,32);
+    }
+    return {low,high};
+}
+
 namespace {
 using namespace mech;
 
@@ -135,13 +188,9 @@ Stack resolve(const Element& e, Records& records, std::vector<Support>& supports
             double held = e.thickness;
             if (e.type == "lens") {
                 double outer = e.diameter/2, inner = std::min(outer, aperture/2);
-                double front = std::numeric_limits<double>::infinity(), back = -std::numeric_limits<double>::infinity();
-                for (int i = 0; i <= 16 + int(e.cylinder); ++i) {
-                    double r = i == 17 ? 0. : inner + (outer-inner)*i/16;
-                    front = std::min(front, e.front.height(e.curvature_front, r));
-                    back = std::max(back, e.back.height(e.curvature_back, r));
-                }
-                held += back - front;
+                if (e.cylinder) inner=0;
+                held += e.back.span(e.curvature_back,inner,outer)[1] -
+                        e.front.span(e.curvature_front,inner,outer)[0];
             }
             if (!(held > 0 && held <= dimension(m, "max_optic_thickness") + .05))
                 throw std::invalid_argument(e.name + ": mount thickness fit cannot be confirmed");
@@ -208,8 +257,12 @@ std::vector<Assembly> pack_mechanics(const Scene& scene, Records& records, om::t
     }
     std::vector<Body> fixed;
     Labels labels;
+    for (const auto& [name, body] : scene.obstacles) {
+        fixed.push_back(body);
+        labels.emplace_back(name, "obstacle");
+    }
     add_cages(scene, t, fixed, labels);
-    const size_t cage_bodies = fixed.size();
+    const size_t upfront = fixed.size();
     for (const auto& source : scene.sources) {
         if (source.body.is_null()) continue;
         source.body.keys({"size"});
@@ -247,7 +300,7 @@ std::vector<Assembly> pack_mechanics(const Scene& scene, Records& records, om::t
         packed.body_parts.push_back(part);
     };
     packed.body_stride = physics::NB;
-    for (size_t i = 0; i < cage_bodies; ++i) append(labels[i].first, labels[i].second, "", fixed[i]);
+    for (size_t i = 0; i < upfront; ++i) append(labels[i].first, labels[i].second, "", fixed[i]);
     std::vector<Assembly> out;
     if (t) {
         auto bases = place(*t, supports, fixed);
@@ -279,7 +332,7 @@ std::vector<Assembly> pack_mechanics(const Scene& scene, Records& records, om::t
             out.push_back(a);
         }
     }
-    for (size_t i = cage_bodies; i < fixed.size(); ++i) append(labels[i].first, labels[i].second, "", fixed[i]);
+    for (size_t i = upfront; i < fixed.size(); ++i) append(labels[i].first, labels[i].second, "", fixed[i]);
     if (t) append("table", "table", scene.table.str("part"), slab(*t, slab_height));
     return out;
 }

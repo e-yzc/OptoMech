@@ -1,6 +1,6 @@
 #include "prescription.h"
 #include "geometric.h"
-#include "ordered.h"
+#include "aberrations.h"
 #include "irradiance.h"
 #include <algorithm>
 #include <charconv>
@@ -186,10 +186,8 @@ std::string Prescription::bench() const {
 
 // A validated ordered bench has exactly two faces per lens, followed by
 // the sensor. The summary and direct image routes use the same surface table.
-static om::ordered::Summary trace_colour(const Scene& scene, std::size_t i, double pupil,
-                                         std::size_t rays, std::size_t batch, std::size_t workers, Image* image) {
+static std::vector<om::ordered::Face> colour_faces(const Scene& scene, std::size_t i) {
     using namespace physics;
-    const auto& src = scene.sources[i];
     // The general scene appends barrel edges after the detector. Those
     // blockers are not part of the ordered path.
     const auto n = 2*scene.elements.size()-1;
@@ -202,8 +200,16 @@ static om::ordered::Summary trace_colour(const Scene& scene, std::size_t i, doub
         auto t = scene.packed.ntab.data()+(k*scene.sources.size()+i)*NTAB_COLS;
         faces.push_back({f[O], f[C], square(f[APRAD]), t[0], k+1==n ? 1. : t[0]/t[1]});
     }
+    return faces;
+}
+
+static om::ordered::Summary trace_colour(const Scene& scene, std::size_t i, double pupil,
+                                         std::size_t rays, std::size_t batch, std::size_t workers, Image* image,
+                                         std::array<double,2> field = {}) {
+    const auto& src = scene.sources[i];
+    const auto faces = colour_faces(scene,i);
     return om::ordered::trace(faces,src.position[0],pupil,src.power,src.wavelength_nm,rays,batch,workers,
-                              nullptr,image);
+                              nullptr,image,0,nullptr,nullptr,field);
 }
 
 void ordered_image(const Scene& scene, double pupil, const std::string& source, Image& image,
@@ -221,24 +227,39 @@ void ordered_image(const Scene& scene, double pupil, const std::string& source, 
     check(matched, "unknown source or wavelength");
 }
 
-std::string fixed_report(const Prescription& p, Records& records, std::size_t rays,
-                         std::size_t batch, std::size_t workers, bool export_only) {
-    using namespace physics;
-    check(rays && rays <= 100000000 && batch, "expected 1 to 100000000 rays and positive batch size");
-    auto scene = build_scene(parse_yaml(p.bench()),records,true);
+static std::string field_report(const Prescription& p, const Scene& scene, std::size_t rays,
+                                std::size_t batch, std::size_t workers, bool export_only,
+                                const std::array<double,2>* field) {
     auto out = json_stream();
     out << R"({"kind":"sequential","name":)" << quote(p.name) << R"(,"entrance_pupil_mm":)" << p.pupil
         << R"(,"image_gap_mm":)" << p.lenses.back().gap;
     if (export_only) return out.str()+"}";
+    std::vector<om::ordered::FieldData> data;
+    if (field) for (std::size_t i=0;i<scene.sources.size();++i)
+        data.push_back(om::ordered::field_data(colour_faces(scene,i),scene.sources[i].position[0],p.pupil,*field));
+    if (field) out << R"(,"field_deg":[)" << (*field)[0] << ',' << (*field)[1] << ']';
     out << R"(,"rays_per_wavelength":)" << rays << R"(,"by_source":{)";
     for (std::size_t i=0; i<scene.sources.size(); ++i) {
         const auto& src = scene.sources[i];
-        auto s = trace_colour(scene, i, p.pupil, rays, batch, workers, nullptr);
+        auto s = trace_colour(scene, i, p.pupil, rays, batch, workers, nullptr,
+                              field ? *field : std::array<double,2>{});
         auto [w,x,y,rms,opl] = s.metrics();
         if (i) out << ',';
         out << quote(src.name) << R"(:{"wavelength_nm":)" << src.wavelength_nm
             << R"(,"hits":)" << s.counts[0] << R"(,"clipped":)" << s.counts[1]
             << R"(,"missed":)" << s.counts[2] << R"(,"tir":)" << s.counts[3] << R"(,"power":)" << w;
+        if (field) {
+            out << R"(,"aberrations":{)";
+            bool first=true;
+            for (const auto& [key,value] : om::ordered::aberrations(data[i],data[data.size()/2])) {
+                if (!first) out << ',';
+                first=false;
+                out << quote(key) << ':';
+                if (value) out << *value;
+                else out << "null";
+            }
+            out << '}';
+        }
         if (w) out << R"(,"centroid_mm":[)" << x << ',' << y << R"(],"rms_radius_mm":)" << rms << R"(,"mean_opl_mm":)" << opl;
         else out << R"(,"centroid_mm":null,"rms_radius_mm":null,"mean_opl_mm":null)";
         out << '}';
@@ -246,5 +267,21 @@ std::string fixed_report(const Prescription& p, Records& records, std::size_t ra
     out << '}';
     if (!p.variables.empty()) out << R"(,"warning":"Traced the fixed prescription. The optimize block was not applied.")";
     return out.str()+"}";
+}
+
+std::string fixed_report(const Prescription& p, Records& records, std::size_t rays,
+                         std::size_t batch, std::size_t workers, bool export_only,
+                         const std::vector<std::array<double,2>>& fields) {
+    check(rays && rays <= 100000000 && batch, "expected 1 to 100000000 rays and positive batch size");
+    check(!export_only || fields.empty(), "cannot trace fields during export only");
+    auto scene = build_scene(parse_yaml(p.bench()),records,LaunchMode::Batched);
+    if (fields.empty()) return field_report(p,scene,rays,batch,workers,export_only,nullptr);
+    auto out = json_stream();
+    out << R"({"kind":"sequential","name":)" << quote(p.name) << R"(,"fields":[)";
+    for (std::size_t i=0; i<fields.size(); ++i) {
+        if (i) out << ',';
+        out << field_report(p,scene,rays,batch,workers,false,&fields[i]);
+    }
+    return out.str()+"]}";
 }
 }

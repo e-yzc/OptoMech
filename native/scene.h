@@ -35,10 +35,12 @@ struct Profile {
     double conic = 0;
     std::vector<double> terms;
     double height(double curvature, double radius) const;
+    std::array<double,2> span(double curvature, double inner, double outer,
+                              std::optional<double> sweep = {}) const;
 };
 
 struct Element {
-    std::string name, type, part;
+    std::string name, type, part, fiber;
     Vec position, axis;
     Value mount;
     std::vector<mech::XY> prism_outline;
@@ -57,6 +59,7 @@ struct Scene {
     std::string name;
     std::vector<Source> sources;
     std::vector<Element> elements;
+    std::vector<std::pair<std::string, mech::Body>> obstacles;
     Value table, mount_defaults, cages;
     std::vector<om::transport::Ray> rays;
     om::transport::Packed packed;
@@ -73,9 +76,14 @@ Vec world_vector(const Frame& frame, const Vec& local);
 Frame frame_from_axis(const Vec& axis);
 std::pair<double, std::vector<double>> lens_vertices(const std::vector<double>& thicknesses);
 std::array<double, 2> sunflower(std::size_t i, std::size_t n);
+void pupil_columns(const Vec& origin, const Frame& frame, bool point, double size,
+                   std::size_t first, std::size_t stop, std::size_t total,
+                   const double* preview, double* positions, double* directions);
 // Deferred scenes support unpolarized collimated and point launches only.
 // The caller fills a bounded span of the original pupil before transport.
-Scene build_scene(const Value& root, Records& records, bool defer_launch = false);
+// Inventory validates the scene without sampling pupils or tracing fields.
+enum class LaunchMode { Full, Batched, Inventory };
+Scene build_scene(const Value& root, Records& records, LaunchMode mode = LaunchMode::Full);
 void emit_pupil(const Source& source, std::size_t first, std::size_t stop,
                 std::vector<om::transport::Ray>& rays);
 

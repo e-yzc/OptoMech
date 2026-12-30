@@ -83,6 +83,7 @@ inline Ray advance(const Face& f, std::size_t k, bool image, double& z, Ray r) {
 
 struct Summary {
     std::size_t counts[4]{};
+    double chief_x=0, chief_y=0;
     optomech::reduction::Accumulator weight, sx, sy, sr2, sopl;
 
     void merge(const Summary& s) {
@@ -98,7 +99,7 @@ struct Summary {
         const double w = weight.value();
         if (!w) return {};
         const double x = sx.value()/w, y = sy.value()/w;
-        return {w, x, y, std::sqrt(std::max(0., sr2.value()/w - x*x - y*y)), sopl.value()/w};
+        return {w, x+chief_x, y+chief_y, std::sqrt(std::max(0., sr2.value()/w - x*x - y*y)), sopl.value()/w};
     }
 
     void record(const Ray& r) {
@@ -154,10 +155,36 @@ struct Contribution {
     double power;
 };
 
+// Field angles are independent slopes in the detector-local XY axes.
+// Aim each plane wave at the centre of the first vertex plane. The
+// launch phase varies across that plane even though its depth is fixed.
+struct Illumination {
+    double x=0, y=0, dx=0, dy=0, dz=1;
+    bool tilted;
+    Illumination(std::array<double,2> field, double depth) : tilted(field[0]!=0 || field[1]!=0) {
+        if (!tilted) return;
+        if (!(std::abs(field[0]) < 90 && std::abs(field[1]) < 90))
+            throw std::invalid_argument("Field angles must lie strictly between -90 and 90 degrees");
+        constexpr double rad=3.14159265358979323846/180.;
+        const double tx=std::tan(field[0]*rad), ty=std::tan(field[1]*rad);
+        dz=1./std::sqrt(1.+tx*tx+ty*ty);
+        dx=tx*dz;
+        dy=ty*dz;
+        x=depth*tx;
+        y=depth*ty;
+    }
+
+    Ray start(double u, double v, double power) const {
+        if (!tilted) return {u,v,0.,0.,1.,power,0.,0,detected};
+        return {x+u,y+v,dx,dy,dz,power,u*dx+v*dy,0,detected};
+    }
+};
+
 inline Summary trace(const std::vector<Face>& faces, double launch, double pupil, double power,
                      double wavelength_nm, std::size_t count, std::size_t batch_size, std::size_t workers,
                      double* output = nullptr, optomech::Image* image = nullptr, std::size_t offset = 0,
-                     double* sphere = nullptr, MeritSample* merit = nullptr) {
+                     double* sphere = nullptr, MeritSample* merit = nullptr,
+                     std::array<double,2> field_deg = {}) {
     if (faces.empty() || !count || !batch_size || !workers)
         throw std::invalid_argument("Expected ordered faces and positive ray, batch and worker counts");
     batch_size = std::min({count, batch_size, std::size_t(262144)});
@@ -171,6 +198,19 @@ inline Summary trace(const std::vector<Face>& faces, double launch, double pupil
     Summary pending;
     Summary result;
     const double incident = power * (1. / count);
+    const Illumination beam(field_deg, launch-faces.front().vertex);
+    // Compute moments about the chief to avoid subtracting the square of
+    // a large image height from a nearly identical second moment.
+    if (beam.tilted) {
+        Ray chief=beam.start(0.,0.,incident);
+        double z=launch;
+        for (std::size_t j=0; j<faces.size() && chief.status==detected; ++j)
+            chief=advance(faces[j],j,j+1==faces.size(),z,chief);
+        if (chief.status==detected) {
+            result.chief_x=chief.x;
+            result.chief_y=chief.y;
+        }
+    }
     transport::for_launch_batches(count, batch_size, [&](std::size_t first, std::size_t last) {
         std::atomic<std::size_t> next{0};
         const auto stop = last-first;
@@ -182,7 +222,7 @@ inline Summary trace(const std::vector<Face>& faces, double launch, double pupil
                 const auto n = std::min(strip, stop-base);
                 for (std::size_t i=0; i<n; ++i) {
                     const auto [u, v] = optomech::sunflower(first+base+i, count);
-                    lanes[0].write(i, {u*pupil/2, v*pupil/2, 0., 0., 1., incident, 0, 0, detected}, launch);
+                    lanes[0].write(i, beam.start(u*pupil/2,v*pupil/2,incident), launch);
                 }
                 std::size_t k = 0;
                 // If any lane is exceptional, restart just this face from
@@ -195,16 +235,22 @@ inline Summary trace(const std::vector<Face>& faces, double launch, double pupil
                     Ray r = input.read(i);
                     for (auto j=k; j<faces.size() && r.status == detected; ++j) {
                         if (sphere && j+1 == faces.size()) {
-                            // Reference sphere centred on the on-axis image point in air.
+                            // Reference sphere centred on the chief image point in air.
                             const double d = faces[j].vertex-z;
-                            sphere[first+base+i] = r.opl + std::sqrt(d*d + r.x*r.x + r.y*r.y);
+                            const double x=r.x-result.chief_x, y=r.y-result.chief_y;
+                            sphere[first+base+i] = r.opl + std::sqrt(d*d + x*x + y*y);
                         }
                         r = advance(faces[j], j, j+1 == faces.size(), z, r);
                     }
-                    if (collect) local.record(r);
+                    auto relative=r;
+                    if (beam.tilted) {
+                        relative.x-=result.chief_x;
+                        relative.y-=result.chief_y;
+                    }
+                    if (collect) local.record(relative);
                     else {
                         // Sub-strip batches run on one thread and can straddle a global strip.
-                        pending.record(r);
+                        pending.record(relative);
                         if ((first+base+i+1)%strip == 0 || first+base+i+1 == count) {
                             result.merge(pending);
                             pending = {};

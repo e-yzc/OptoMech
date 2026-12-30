@@ -43,7 +43,7 @@ def _branch_signs(L: Launch, local: np.ndarray, keys: np.ndarray, first: int, c:
     found, j = _found(L, local, keys, first) if arrived is None else arrived
     order = np.argsort(-np.abs(c), kind="stable")
     sign = np.empty(m, dtype=np.int8)
-    native.arrival_signs(np.ascontiguousarray(found), np.ascontiguousarray(j, dtype=np.int64),
+    native.arrival_signs(np.ascontiguousarray(found), np.ascontiguousarray(j),
                          np.ascontiguousarray(c), order.astype(np.int64, copy=False), sign)
     return sign.astype(_F)
 

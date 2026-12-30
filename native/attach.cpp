@@ -188,7 +188,7 @@ Beam attach(const Launch& l, const Source& source, const Crossings& crossings) {
     if (n==0) throw std::invalid_argument("no differential ray map at detector");
     const std::size_t count=l.area.size();
     const auto k=std::min<std::size_t>(6,count-1);
-    std::vector<physics::I> neighbours(count*k);
+    std::vector<std::int32_t> neighbours(count*k);
     om::spatial::nearest(l.sample.data(),count,k,neighbours.data());
     std::vector<std::array<int,6>> links(n);
     for (std::size_t i=0; i<n; ++i) {
@@ -208,10 +208,18 @@ Beam attach(const Launch& l, const Source& source, const Crossings& crossings) {
     // Release both indices before allocating residuals. A crossing already
     // owns the Jacobian, so only the kink flag needs to survive the pass.
     index.clear();
-    std::vector<physics::I>().swap(neighbours);
-    std::vector<unsigned char> kinked(n);
-    std::vector<double> residuals(n*6*4);
-    for (std::size_t i=0; i<n; ++i) {
+    std::vector<std::int32_t>().swap(neighbours);
+    // Reuse the first 8 MiB across trials. Extra rays need just one
+    // scratch row and reuse the same global links across every trial.
+    constexpr std::size_t capacity = 8*1024*1024/(6*4*sizeof(double));
+    const std::size_t cached=std::min(n,capacity);
+    std::vector<unsigned char> kinked(cached+1);
+    std::vector<double> residuals((cached+1)*6*4);
+    auto prepare = [&](std::size_t i, std::size_t slot) {
+        if (slot==cached) {
+            kinked[slot]=0;
+            std::fill_n(residuals.data()+slot*24,24,0.);
+        }
         const auto& row=*beam.rows[i].row;
         const auto& hit=*row.hit;
         const auto id=hit.id-source.first_ray;
@@ -223,15 +231,16 @@ Beam attach(const Launch& l, const Source& source, const Crossings& crossings) {
             const auto nb=other.id-source.first_ray;
             Vector delta=apply_map(row.J,{l.pos[3*nb]-l.pos[3*id],l.pos[3*nb+1]-l.pos[3*id+1],
                                         l.dir[3*nb]-l.dir[3*id],l.dir[3*nb+1]-l.dir[3*id+1]});
-            kinked[i] |= !(std::abs(delta[2])<=1 && std::abs(delta[3])<=1);
+            kinked[slot] |= !(std::abs(delta[2])<=1 && std::abs(delta[3])<=1);
             double d2=square(l.sample[2*nb]-l.sample[2*id])+square(l.sample[2*nb+1]-l.sample[2*id+1]);
             if (!regular || !(d2>0)) continue;
             Vector err=apply_map(inv,{other.x-hit.x-delta[0],other.y-hit.y-delta[1],
                                       other.dir[0]-hit.dir[0]-delta[2],other.dir[1]-hit.dir[1]-delta[3]});
             if (std::all_of(err.begin(),err.end(),[](double e){return std::isfinite(e);}))
-                for (int k=0; k<4; ++k) residuals[(i*6+j)*4+k]=err[k]/std::max(d2,1e-300);
+                for (int k=0; k<4; ++k) residuals[(slot*6+j)*4+k]=err[k]/std::max(d2,1e-300);
         }
-    }
+    };
+    for (std::size_t i=0; i<cached; ++i) prepare(i,i);
     double total=reduction::sum(0,n,[&](auto i){return beam.rows[i].row->hit->power;});
     double path=reduction::sum(0,n,[&](auto i) {
         const auto& h=*beam.rows[i].row->hit;
@@ -243,8 +252,9 @@ Beam attach(const Launch& l, const Source& source, const Crossings& crossings) {
         const auto& row=*beam.rows[i].row;
         const auto& hit=*row.hit;
         const auto id=hit.id-source.first_ray;
+        if (i>=cached) prepare(i,cached);
         return TrialRay{l.sample[2*id],l.sample[2*id+1],l.area[id],total>0 ? hit.power/total : 1./n,
-                        hit.dir[0],hit.dir[1],row.J,bool(kinked[i])};
+                        hit.dir[0],hit.dir[1],row.J,bool(kinked[std::min(i,cached)])};
     };
     auto write = [&](std::size_t i,const Candidate& trial) {
         auto& b=beam.rows[i];
@@ -253,7 +263,7 @@ Beam attach(const Launch& l, const Source& source, const Crossings& crossings) {
         b.Q=trial.detector.Q;
         b.c=trial.launch.amp*trial.detector.factor*std::sqrt(b.row->hit->power/b.row->launch_power);
     };
-    auto residual = [&](std::size_t i) { return residuals.data()+i*6*4; };
+    auto residual = [&](std::size_t i) { return residuals.data()+std::min(i,cached)*6*4; };
     auto best=select_width(l,n,read,write,candidates(l,std::max(0.,path)),residual,6);
     std::vector<double>().swap(residuals);
     if (std::find(regular.begin(),regular.end(),0)!=regular.end())

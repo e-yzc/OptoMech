@@ -241,7 +241,9 @@ directions of the frame's `x` and `z` axes. y completes a right-handed frame.
 `optomech audit PART --record` stores the outcome in the record as `mechanical.step.audit`: `checked` (date),
 `status`, `measured` (the values read off the body; for an aspheric face its largest sag error and the number of
 points compared, `{error, samples}`), `sha256` and `bytes` of the file, and `record` (a digest of the record's
-numbers and frame at that time). Only that command writes it. `status` is:
+numbers and frame at that time). `decimals` gives the number of saved decimal places in mm. A record
+without that key uses three for dimensions and four for sag errors. Storage precision does not establish
+physical accuracy. Only that command writes the audit. `status` is:
 
 - `agrees`: at least one field was measured and every field measured is within tolerance (0.05 mm; 0.002 mm of sag
   for an aspheric face).

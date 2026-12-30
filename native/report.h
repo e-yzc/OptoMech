@@ -12,12 +12,14 @@ struct RayReport {
 };
 RayReport ray_report(std::size_t n, const double* x, const double* y, const double* direction,
                      const double* power, const double* opl, const double* nm, bool fit);
-std::string ray_json(std::size_t crossings, const RayReport& r, bool fit);
+std::string ray_json(std::size_t crossings, const RayReport& r, bool fit, double pixel_um=0);
 std::string missed_message(const std::string& name, std::optional<double> nearest);
+std::string stop_message(const std::string& name, const std::string& reason, std::size_t count,
+                         double power, double total, double diameter, bool bezel);
 std::string clipped_message(const std::string& name, const std::string& opening, std::size_t count,
                             double power, double total);
 std::string inline_report(Value root, Records& records, std::size_t workers, bool primitives,
                           int rays=0, int bounces=64);
 std::string inline_optimize(Value& root, Records& records, std::size_t workers, const std::string& collision_mode,
-                            int max_iterations);
+                            int max_iterations, std::string* solved=nullptr);
 }

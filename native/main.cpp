@@ -1,4 +1,5 @@
 #include "geometric.h"
+#include "bill.h"
 #include "records.h"
 #include "prescription.h"
 #include "image_cli.h"
@@ -13,6 +14,7 @@
 #include <iostream>
 #include <iterator>
 #include <set>
+#include <sstream>
 #include <stdexcept>
 #include <string_view>
 #include <thread>
@@ -192,14 +194,20 @@ using Path = std::filesystem::path;
 template<class Char>
 std::optional<std::string> bench_command(int argc, Char** argv, optomech::Records& records, bool optimize) {
     std::string mode="cad";
+    Path output;
     int rays=0, bounces=64, maximum=40;
+    bool blocking=true;
     for (int i=3; i<argc; ++i) {
         auto key=Path(argv[i]).u8string();
         if (key=="--no-cad" || key=="--no-collisions") {
             if (mode!="cad") return {};
             mode=key=="--no-cad" ? "primitives" : "skipped";
+        } else if (optimize && (key=="-o" || key=="--output")) {
+            if (!output.empty() || ++i==argc || argv[i][0]=='-') return {};
+            output=argv[i];
+            if (output.empty() || std::filesystem::exists(output)) return {};
         } else if ((optimize && key=="--installed") || (!optimize && key=="--no-blocking")) {
-            // The inline path has no hardware or supports.
+            if (!optimize) blocking=false;
             continue;
         } else {
             if (++i==argc) return {};
@@ -224,7 +232,27 @@ std::optional<std::string> bench_command(int argc, Char** argv, optomech::Record
     if (!in) throw std::invalid_argument("cannot open scene file");
     std::string text(std::istreambuf_iterator<char>(in), {});
     auto root=optomech::parse_scene_yaml(text);
-    if (optimize) return optomech::inline_optimize(root,records,workers(),mode,maximum);
+    if (optimize) {
+        auto report=optomech::inline_optimize(root,records,workers(),mode,maximum,output.empty()?nullptr:&text);
+        if (!output.empty()) {
+            report.pop_back();
+            report+=",\"solved_scene\":"+optomech::quote(output.u8string())+"}";
+            optomech::save_scene(output,text);
+        }
+        return report;
+    }
+    // The full driver adds clearance advice even with blocking disabled.
+#ifdef OPTOMECH_COMPLETE_CLI
+    if (root.has("optimize") && std::filesystem::exists(runtime_directory())) return {};
+    for (const auto& el : root.get("elements").list()) if (el.has("part")) {
+        if (!listing_current()) return {};
+        break;
+    }
+#endif
+    if (!blocking) {
+        if (root.has("obstacles")) return {};
+        for (const auto& src : root.get("sources").list()) if (src.has("body")) return {};
+    }
     return optomech::inline_report(std::move(root),records,workers(),mode=="primitives",rays,bounces);
 }
 
@@ -233,9 +261,19 @@ std::optional<std::string> sequential(int argc, Char** argv, optomech::Records& 
     std::size_t rays = 200, batch = 65536;
     bool export_only = false;
     Path input, bench;
+    std::vector<std::array<double,2>> fields;
     for (int i=2; i<argc; ++i) {
         auto arg = Path(argv[i]).u8string();
         if (arg == "--export-only") export_only = true;
+        else if (arg == "--trace-field-deg" && i+2<argc) {
+            std::array<double,2> field;
+            for (auto& angle : field) {
+                std::istringstream parser(Path(argv[++i]).u8string());
+                parser.imbue(std::locale::classic());
+                if (!(parser >> angle) || !parser.eof()) return {};
+            }
+            fields.push_back(field);
+        }
         else if (arg == "--bench" && i+1<argc) {
             bench = argv[++i];
             if (bench.empty() || bench.u8string().front() == '-') return {};
@@ -254,7 +292,7 @@ std::optional<std::string> sequential(int argc, Char** argv, optomech::Records& 
     if (!in) throw std::invalid_argument("cannot read prescription '" + input.u8string() + "'");
     std::string data(std::istreambuf_iterator<char>(in), {});
     auto spec = optomech::prescription(optomech::parse_scene_yaml(data));
-    auto report = optomech::fixed_report(spec,records,rays,batch,workers(),export_only);
+    auto report = optomech::fixed_report(spec,records,rays,batch,workers(),export_only,fields);
     if (!bench.empty()) {
         optomech::NewOutput file(bench);
         file.write(spec.bench()+"\n");
@@ -281,17 +319,26 @@ int main(int argc, char** argv) {
         const bool optimize = command=="optimize" && argc>=3 && argv[2][0]!='-';
         const bool stream = command=="stream";
         const bool fixed = command=="sequential";
-        if (report || optimize || stream || fixed || command=="irradiance") {
+        const bool bill = command=="bom" && argc==3 && argv[2][0]!='-';
+        if (report || optimize || stream || fixed || bill || command=="irradiance" || command=="physical") {
 #ifdef OPTOMECH_COMPLETE_CLI
-            if (!listing_current(true) || ((stream || command=="irradiance") && !listing_current()))
+            if (!listing_current(true) || ((stream || bill || command=="irradiance") && !listing_current()))
                 return run_runtime(argv);
 #endif
             std::optional<std::string> result;
             try {
-                if (report || optimize) result=bench_command(argc,argv,records,optimize);
+                if (bill) {
+                    std::ifstream in(Path(argv[2]),std::ios::binary);
+                    if (!in) throw std::invalid_argument("cannot open scene file");
+                    auto root=optomech::parse_scene_yaml(std::string(std::istreambuf_iterator<char>(in), {}));
+#ifdef OPTOMECH_COMPLETE_CLI
+                    if (root.has("optimize") && std::filesystem::exists(runtime_directory())) return run_runtime(argv);
+#endif
+                    result=optomech::bill_json(optomech::build_scene(root,records,optomech::LaunchMode::Inventory),records);
+                } else if (report || optimize) result=bench_command(argc,argv,records,optimize);
                 else if (stream) result = optomech::try_stream(argc,argv,records,workers());
                 else if (fixed) result = sequential(argc,argv,records);
-                else result = optomech::try_irradiance(argc,argv,records,workers());
+                else result = optomech::try_image(argc,argv,records,workers());
             } catch (const std::invalid_argument&) {
 #ifdef OPTOMECH_COMPLETE_CLI
                 // Python also supports YAML aliases and tagged input.
@@ -316,11 +363,13 @@ int main(int argc, char** argv) {
 #else
         constexpr auto usage = "Usage: optomech-native trace SCENE.yaml [--hits] [--ghosts N] [--no-field]\n"
                                "       optomech-native trace FILE --no-cad|--no-collisions [--rays N] [--max-bounces N]\n"
-                               "       optomech-native optimize FILE [--no-cad|--no-collisions] [--max-iterations N]\n"
+                               "       optomech-native optimize FILE [-o NEW.yaml] [--no-cad|--no-collisions] [--max-iterations N]\n"
                                "       optomech-native stream SCENE.yaml -o FILE [--batch-size N] [--ghosts N]\n"
                                "       optomech-native parts [--vendor NAME]\n"
+                               "       optomech-native bom SCENE.yaml\n"
                                "       optomech-native audit-dimensions [PART ...]\n"
-                               "       optomech-native sequential FILE [--rays N] [--batch-size N] [--bench FILE] [--export-only]\n"
+                               "       optomech-native sequential FILE [--rays N] [--batch-size N] [--trace-field-deg X Y]... [--bench FILE] [--export-only]\n"
+                               "       optomech-native physical FILE DETECTOR --source NAME --width-mm W [--samples N] [--padding N]\n"
                                "       optomech-native irradiance SCENE.yaml DETECTOR [--sequential] [--bins X Y] [--batch-size N]";
 #endif
         if ((argc == 2 && Path(argv[1]) == "--help") ||

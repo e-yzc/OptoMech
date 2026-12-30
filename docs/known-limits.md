@@ -64,7 +64,9 @@ for specific defects and workarounds and [the report guide](../optomech/scene/gu
   pupil map and represents a coaxial mount bore as a circular stop at the optic.
   Mesh propagation handles tilted and displaced lenses and mirrors on one route.
   It traces optical paths within each group and diffracts between reference planes.
-  A mesh group must end before a caustic. The Python pupil API can recover
+  A mesh group must end before a caustic. The focal solver can separate
+  two refracting elements across a detected focus in clear air. Its local
+  probe can miss peripheral folds. The Python pupil API can recover
   folds in clear air from known ray directions, geometric paths and the
   distance back to a regular pupil. Overlapping sheets need known relative phase.
   Check convergence at hard aperture edges and steep phase gradients.

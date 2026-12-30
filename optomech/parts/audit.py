@@ -151,13 +151,19 @@ def _dimensions(record: dict, tolerance_mm: float) -> dict:
     if rows:
         status = ("differs" if any(r["agrees"] is False for r in rows) else
                   "uncertain" if any(r["agrees"] is None for r in rows) else "agrees")
+    # Preserve vendor caveats where a result still needs human review.
+    # A STEP URL alone cannot locate the optic or the camera sensor.
+    review = {}
+    if status in ("not_recorded", "stale", "uncertain", "differs", "not_measured"):
+        review["source_note"] = source.get("note")
+        review["missing_step_frame"] = [k for k in ("origin", "x", "z") if k not in step]
     dimensions = _DIMENSIONS.intersection(mech.keys() | record.get("optical", {}).keys())
     return {
         "part_number": record["part_number"], "vendor": record["vendor"], "kind": record["kind"],
         "source_url": source.get("url"), "source_checked": str(source["checked"]) if source.get("checked") else None,
         "step_url": step.get("url"), "record_digest": vendor.record_digest(record),
         "recorded": {k: v for k, v in stored.items() if k != "measured"} if stored else None,
-        "status": status, "checks": _plain(rows),
+        "status": status, "checks": _plain(rows), **review,
         "unchecked_fields": sorted(dimensions.difference(row["field"] for row in rows)),
     }
 
@@ -235,7 +241,7 @@ def record_audit(part_number: str) -> dict:
     file = vendor.step_path(record)
     assert file is not None  # has_body
     checks = vendor.compare(record)
-    block = {"checked": datetime.date.today(), "status": verdict(checks),
+    block = {"checked": datetime.date.today(), "status": verdict(checks), "decimals": vendor.MEASUREMENT_DECIMALS,
              "sha256": vendor.file_sha256(file), "bytes": file.stat().st_size, "record": vendor.record_digest(record),
              "measured": {c["field"]: {"error": c["vendor_body"], "samples": c["samples"]} if "samples" in c
                           else c["vendor_body"] for c in checks if c["agrees"] is not None}}

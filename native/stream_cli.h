@@ -2,6 +2,7 @@
 #include "geometric.h"
 #include "launch_batches.h"
 #include <charconv>
+#include <chrono>
 #include <cstdio>
 #include <filesystem>
 #include <fstream>
@@ -30,11 +31,20 @@ public:
         if (std::fwrite(data.data(),1,data.size(),file)!=data.size())
             throw std::runtime_error("cannot write "+name.u8string());
     }
-    void finish() {
+    void finish(const std::filesystem::path& publish = {}) {
         auto result = std::fclose(file);
         file = nullptr;
         if (result) throw std::runtime_error("cannot close "+name.u8string());
-        committed = true;
+        if (publish.empty()) committed = true;
+        else {
+            // Atomically publish the staged file without replacing any file
+            // created during the solve. The destructor unlinks the staging name.
+            std::error_code ec;
+            std::filesystem::create_hard_link(name,publish,ec);
+            if (ec==std::errc::operation_not_supported || ec==std::errc::function_not_supported)
+                throw std::invalid_argument("filesystem lacks atomic no-replace publication for "+publish.u8string());
+            if (ec) throw std::runtime_error("cannot publish "+publish.u8string());
+        }
     }
     ~NewOutput() {
         if (file) std::fclose(file);
@@ -44,6 +54,13 @@ public:
         }
     }
 };
+
+inline void save_scene(const std::filesystem::path& target, const std::string& text) {
+    const auto token=std::chrono::steady_clock::now().time_since_epoch().count();
+    NewOutput stage(target.parent_path()/(".optomech-"+std::to_string(token)+".tmp"));
+    stage.write(text);
+    stage.finish(target);
+}
 
 inline void hit_columns(std::ostream& out, const std::vector<om::transport::Hit>& hits,
                         std::size_t first, bool ghosts, bool monitors) {
@@ -121,7 +138,7 @@ std::optional<std::string> try_stream(int argc, Char** argv, Records& records, s
     std::ifstream in(fs::path(argv[2]),std::ios::binary);
     if (!in) return {};
     std::string text(std::istreambuf_iterator<char>(in), {});
-    auto scene = build_scene(parse_scene_yaml(text),records,true);
+    auto scene = build_scene(parse_scene_yaml(text),records,LaunchMode::Batched);
     bool monitors = false;
     for (std::size_t i=physics::I_KIND;i<scene.packed.si.size();i+=physics::NI)
         monitors |= scene.packed.si[i]==physics::KIND_MONITOR;

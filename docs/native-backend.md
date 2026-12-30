@@ -51,19 +51,31 @@ The `parts` command reads a compiled listing. `audit-dimensions` reads the same
 catalog's recorded STEP measurements, checked at build time at the default
 0.05 mm tolerance. The complete CLI checks for edits and uses the Python
 loader when the records change or you request a custom tolerance.
-Fixed `sequential` traces, bench conversion, sequential detector images and
-supported scalar `stream` and `irradiance` requests also run in C++.
-For scalar scenes with inline optics and no mounts, the launcher can produce
-a full `trace --no-collisions` report, including `--rays` and `--max-bounces`.
-With `--no-cad` it must also establish that the primitive bounds are disjoint.
+The table describes the native routes in the CLI. The complete package
+dispatches requests outside these routes to its private runtime.
 
-Native `optimize` can translate the last detector along one coordinate.
-Use a source-grouped RMS radius objective with `aggregation: max` or
-`aggregation: mean` and an optional upper bound on the worst source.
-The detector may follow fixed inline lenses, mirrors and filters. The
-native search requires separated bodies and full ray coverage at every
-trial. The complete driver handles clipping, general constraints and
-writing solved scenes.
+| Command | Native coverage |
+| --- | --- |
+| `geometric` | Detector summaries and optional hits, polarization, ghosts and Gaussian fields |
+| `trace --no-collisions` | Scalar reports on supported unmounted inline and in-band catalog optics, including multiple sources, branch fits, source bodies and rotated box obstacles |
+| `trace --no-cad` | The same reports where conservative primitive bounds establish separation |
+| `bom` | Parts and prices for supported bench assemblies and cages |
+| `stream`, `irradiance` | Batched scalar ray hits and detector accumulation, including sequential detector images |
+| `sequential` | Fixed prescriptions, repeated `--trace-field-deg X Y`, aberrations and bench export |
+| `optimize` | Bounded translations of inline elements and a terminal detector, source-grouped mean or worst RMS radius, coverage and RMS constraints, new solved files |
+| `physical` | Centred circular ideal lenses and a detector in air, one Gaussian or collimated source, explicit `--width-mm`, fixed angular spectrum grid |
+
+For `physical`, choose at least twofold padding. The native route requires
+a resolved grid, at most 32 elements and at most 36,000 launch rays. It
+declines a result that requires sampling diagnostics. Use the complete
+package for detailed diagnostics, scaled windows, curved interfaces and
+fibre coupling. The small executable reports unsupported requests as errors.
+
+For multidimensional placement the native poll uses deterministic rotations.
+Custom Python callbacks can explore a different sequence of trial positions.
+Inspect feasibility and convergence on the returned solution. The complete
+driver handles target-based least squares, linked adjustments and mounted
+setups.
 
 The complete CLI uses its private Python runtime for general bench reports,
 sequential optimization, diffraction imaging, viewer sessions, MCP and

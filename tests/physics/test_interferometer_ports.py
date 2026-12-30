@@ -41,8 +41,16 @@ def test_replay_reuses_small_residuals_across_width_trials(monkeypatch):
     scene = scene_from_dict(dict(sources=[gaussian(.02, rays=8193)], elements=[
         dict(name="D", type="detector", position=[1, 0, 0], axis=[1, 1, 0], diameter=20)]))
     monkeypatch.setattr(attach, "_inverse_each", counted)
-    trace_coherent(scene, batch_size=2048, fallback=False)
+    baseline = trace_coherent(scene, batch_size=2048, fallback=False)
     assert sum(rows) == 8193
+    # Fit the first two 4096-row tiles exactly. Only the final ray needs
+    # recomputation during the other trials.
+    rows.clear()
+    monkeypatch.setattr(attach, "_REPLAY_RESIDUAL_BYTES", 8192 * 6 * 4 * 8)
+    bounded = trace_coherent(scene, batch_size=2048, fallback=False)
+    assert rows[:2] == [4096, 4096] and len(rows) > 3 and set(rows[2:]) == {1}
+    for key, column in baseline.detector_hits["D"].items():
+        np.testing.assert_array_equal(bounded.detector_hits["D"][key], column, err_msg=key)
 
 
 def test_coherent_replay_keeps_global_neighbours_and_the_dark_port(monkeypatch):

@@ -14,6 +14,7 @@ from ..scene.sequential import validate_geometry
 from .model import Objective, Prescription
 
 if TYPE_CHECKING:
+    from ..scene import Source
     from .design import PreparedPrescription
 
 # Same order as om::ordered::Measure.
@@ -21,7 +22,11 @@ _MEASURES = ("rms_radius_mm", "focal_position_mm", "effective_focal_length_mm", 
 
 
 class _Trials:
-    def __init__(self, prepared: PreparedPrescription, batch_size: int):
+    def __init__(self, prepared: PreparedPrescription, batch_size: int, fields_deg=None):
+        from .design import normalize_fields
+
+        fields = ((0., 0.),) if fields_deg is None else normalize_fields(fields_deg)
+        self.explicit_fields = fields_deg is not None
         plan = prepared.spec.optimize
         if not plan:
             raise SceneError("Sequential optimization requires an optimize block with bounded variables")
@@ -36,13 +41,14 @@ class _Trials:
         self.initial = np.array([getattr(lenses[name], attr) for name, attr in self.variables], dtype=float)
         self.targets = plan.objectives or (Objective("rms_radius_mm"),)
         self.rejected = 0
-        self.spectra = []
+        self.spectra: list[tuple[Source, list[Objective], np.ndarray, tuple[float, float]]] = []
         for source in prepared.scene.sources:
             goals = [g for g in self.targets if g.wavelength_nm in (None, source.wavelength_nm)]
             if goals:
                 args = np.array([(_MEASURES.index(g.measure), g.target, g.weight / (
                     len(prepared.scene.sources) if g.wavelength_nm is None else 1)) for g in goals], dtype=float)
-                self.spectra.append((source, goals, args))
+                args[:, 2] /= len(fields)
+                self.spectra.extend((source, goals, args, field) for field in fields)
 
     def prescription(self, x: np.ndarray) -> Prescription:
         change: dict[str, dict[str, Any]] = {}
@@ -82,14 +88,14 @@ class _Trials:
             remaining, values = accepted
         entries = 0
         spans_array = np.asarray(spans, dtype=float)
-        for source, goals, args in self.spectra:
+        for source, goals, args, field in self.spectra:
             # Mechanical variables leave all evaluated material indices unchanged.
             tables = np.repeat(p._tables[source.name][None], len(geometries), axis=0)
             tables[:, :, :3] = geometries
             try:
                 block, measured = native.ordered_equations(
                     tables, source.position[0], p.spec.entrance_pupil_mm, p.rays, self.batch_size,
-                    workers(), args, spans_array, remaining)
+                    workers(), args, spans_array, remaining, field)
             except ValueError as exc:
                 raise SceneError(str(exc)) from None
             entries += block.size
@@ -101,14 +107,15 @@ class _Trials:
             if remaining is not None:
                 remaining = remaining[block.shape[1]:]
             else:
-                values.extend({**asdict(g), "wavelength_nm": source.wavelength_nm, "value": float(v)}
+                label = {"field_deg": list(field)} if self.explicit_fields else {}
+                values.extend({**asdict(g), **label, "wavelength_nm": source.wavelength_nm, "value": float(v)}
                               for g, v in zip(goals, measured, strict=True))
         matrix = np.concatenate(blocks, axis=1) if len(blocks) > 1 else blocks[0]
         return matrix[0], matrix[1:].T, values
 
 
-def solve(prepared: PreparedPrescription, batch_size: int) -> tuple[Prescription, dict]:
-    problem = _Trials(prepared, batch_size)
+def solve(prepared: PreparedPrescription, batch_size: int, fields_deg=None) -> tuple[Prescription, dict]:
+    problem = _Trials(prepared, batch_size, fields_deg)
     x, scale = problem.initial, problem.hi - problem.lo
     damping = 1e-3
     converged = False

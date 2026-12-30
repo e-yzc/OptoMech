@@ -937,23 +937,20 @@ def summarize(scene: Scene, res: TraceResult, use_vendor: bool = False, collisio
                 "Set trace_substrate: true and give wedge_azimuth_deg for the thick edge of its 30 arcmin wedge.")
         if stopped:
             entry["rays_stopped_by_housing"] = stopped
-            housing_share = share(max(res.stopped_power[i] for i in idx))
+            stopped_power = max(res.stopped_power[i] for i in idx)
             if diagnostic_targets is not None:
-                diagnostic_targets[len(diagnostics)] = dict(element=el.name, summary=f"Housing stops {housing_share}")
-            diagnostics.append(f"{stopped} rays ({housing_share}) land on the housing of "
-                               f"'{el.name}' outside its {2 * el.surfaces[0].aperture_radius:g} mm "
-                               f"{'clear aperture (its bezel)' if el.clear_aperture else 'aperture'} and are stopped.")
+                diagnostic_targets[len(diagnostics)] = dict(element=el.name, summary=f"Housing stops {share(stopped_power)}")
+            diagnostics.append(native.stop_message(el.name, "housing", stopped, stopped_power, total_power,
+                                                   2 * el.surfaces[0].aperture_radius, bool(el.clear_aperture)))
         behind = sum(res.surface_from_behind[i] for i in idx) if res.surface_from_behind else 0
         if behind:
             entry["rays_from_behind"] = behind
-            diagnostics.append(f"{behind} rays ({share(sum(res.from_behind_power[i] for i in idx))}) reach detector '{el.name}' "
-                               "from behind, against its axis; its body takes them and they are not counted. "
-                               "Turn the detector round (yaw_deg + 180) if that light is the signal.")
+            diagnostics.append(native.stop_message(el.name, "behind", behind, sum(res.from_behind_power[i] for i in idx),
+                                                   total_power, 0, False))
         if edge:
             entry["rays_stopped_by_edge"] = edge
             edge_power = sum(res.hit_power[i] for i in edges)
-            diagnostics.append(f"{edge} rays ({share(edge_power)}) reach the ground edge of '{el.name}' "
-                               f"({el.diameter:g} mm) and are stopped there.")
+            diagnostics.append(native.stop_message(el.name, "edge", edge, edge_power, total_power, el.diameter, False))
         # Light through an annulus' hole (an open iris) meets nothing there: counted apart, and not a miss.
         holed = [i for i in idx if (ap := surfaces[i].aperture) is not None and ap.shape == "annulus"]
         through = max((res.surface_through[i] for i in holed), default=0) if res.surface_through else 0
@@ -976,10 +973,7 @@ def summarize(scene: Scene, res: TraceResult, use_vendor: bool = False, collisio
             diagnostics.append(native.clipped_message(el.name, opening, int(clipped),
                                                       max(res.clipped_power[i] for i in idx), total_power))
         if wrong:
-            diagnostics.append(
-                f"{wrong} rays met a surface of '{el.name}' from the wrong medium, "
-                "most likely after entering or leaving the lens past its edge."
-            )
+            diagnostics.append(native.stop_message(el.name, "medium", wrong, 0, total_power, 0, False))
         gone = [q for q in res.evanescent if q["surface"] in idx]
         if gone:  # diffraction orders of a grating or phase plate that do not propagate
             entry["evanescent_orders"] = [

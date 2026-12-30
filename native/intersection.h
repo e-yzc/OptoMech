@@ -117,19 +117,19 @@ inline double sag_reach(I k, double r2, View<const double, 2> sf, View<const I, 
     return z * (1 + 1e-06) + 1e-06;
 }
 
-inline std::tuple<double, double, double, double, bool> profile_range(I k, double ulo, double uhi,
-                                                                      View<const double, 2> sf, View<const I, 2> si,
-                                                                      View<const double, 2> sa) {
-    double c, k1, kc, qa, qb, ra, rb, za, zb, ga, gb, zlo, zhi, glo, ghi, pa, pb, a;
+template<class Term>
+inline std::tuple<double, double, double, double, bool> profile_range(double ulo, double uhi, double c,
+                                                                      double k1, I count, const Term& term,
+                                                                      double min_q=1e-12) {
+    double kc, qa, qb, ra, rb, za, zb, ga, gb, zlo, zhi, glo, ghi, pa, pb, a;
     I i;
     // Bounds (zlo, zhi, glo, ghi, ok) on the sag and on d(sag)/du of _asphere_terms for u in [ulo, uhi], 0 <= ulo.
     // Each of its terms (the conic's c u / (1 + root), its slope c / (2 root), a_i u^(i + 2), (i + 2) a_i u^(i +
     // 1)) is monotone in u >= 0, so each takes its extremes at the ends and their sums bound the whole; ok is False
     // where the base conic is not defined (or clamped) somewhere on it.
-    std::tie(c, k1) = std::make_tuple(sf(k, C), sf(k, K1));
     kc = k1 * c * c;
     std::tie(qa, qb) = std::make_tuple(1.0 - kc * ulo, 1.0 - kc * uhi);
-    if (!(smaller(qa, qb) > 1e-12)) {
+    if (!(smaller(qa, qb) > min_q)) {
         return std::make_tuple(0.0, 0.0, 0.0, 0.0, false);
     }
     std::tie(ra, rb) = std::make_tuple(std::sqrt(qa), std::sqrt(qb));
@@ -138,8 +138,8 @@ inline std::tuple<double, double, double, double, bool> profile_range(I k, doubl
     std::tie(zlo, zhi, glo, ghi) =
         std::make_tuple(smaller(za, zb), larger(za, zb), smaller(ga, gb), larger(ga, gb));
     std::tie(pa, pb) = std::make_tuple(ulo, uhi);
-    for (i = 0; i < si(k, I_NASPH); i += 1) {
-        a = sa(k, i);
+    for (i = 0; i < count; i += 1) {
+        a = term(i);
         std::tie(ga, gb) = std::make_tuple(double(i + 2) * a * pa, double(i + 2) * a * pb);
         std::tie(glo, ghi) = std::make_tuple(glo + smaller(ga, gb), ghi + larger(ga, gb));
         std::tie(pa, pb) = std::make_tuple(pa * ulo, pb * uhi);
@@ -147,6 +147,12 @@ inline std::tuple<double, double, double, double, bool> profile_range(I k, doubl
         std::tie(zlo, zhi) = std::make_tuple(zlo + smaller(za, zb), zhi + larger(za, zb));
     }
     return std::make_tuple(zlo, zhi, glo, ghi, true);
+}
+
+inline std::tuple<double, double, double, double, bool> profile_range(I k, double ulo, double uhi,
+                                                                      View<const double, 2> sf, View<const I, 2> si,
+                                                                      View<const double, 2> sa) {
+    return profile_range(ulo,uhi,sf(k,C),sf(k,K1),si(k,I_NASPH),[&](I i){return sa(k,i);});
 }
 
 inline std::tuple<double, double> aperture_chord(I k, double px, double py, double dx, double dy, double t0,

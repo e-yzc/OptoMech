@@ -38,10 +38,19 @@ def test_offline_dimensions_separate_tolerance_rounding_and_stale_provenance(mon
 
     assert check(.05)["status"] == "agrees"
     assert "clear_aperture" in check(.05)["unchecked_fields"]
-    assert check(.01)["status"] == "uncertain"
+    uncertain = check(.01)
+    assert uncertain["status"] == "uncertain"
+    limits = next(c["difference_interval_mm"] for c in uncertain["checks"] if c["agrees"] is None)
+    assert limits == pytest.approx([.0095, .0105])
+    assert not uncertain["missing_step_frame"] and uncertain["source_note"]
+    assert check(.0101)["status"] == "uncertain"
+    record["mechanical"]["step"]["audit"]["decimals"] = 6
+    assert check(.0101)["status"] == "agrees"
     assert check(.001)["status"] == "differs"
     record["mechanical"]["diameter"] += .1
     assert check(.05)["status"] == "stale" and not check(.05)["checks"]
+    del record["mechanical"]["step"]["audit"], record["mechanical"]["step"]["origin"]
+    assert check(.05)["missing_step_frame"] == ["origin"]
 
 
 def test_an_aspheric_face_with_nothing_sampled_is_not_measured(monkeypatch):

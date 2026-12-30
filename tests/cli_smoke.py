@@ -48,6 +48,8 @@ def check(folder: Path, *, cad: bool = True, native: bool = False) -> None:
             if int.from_bytes(header[4:8], "little") == 0:
                 assert int.from_bytes(header[8:12], "little") == int(source.stat().st_mtime), source
         runtime.rename(root / "offline")
+    bill = json.loads(run("bom", scene))
+    assert bill["total_parts"] == 31 and bill["unpriced"] and bill["total_cost_usd"] is None
     focus = json.loads(run("optimize", EXAMPLES / "worst_field.yaml", "--no-collisions"))
     assert focus["converged"] and focus["feasible"]
     achromat = EXAMPLES / "achromat.yaml"
@@ -62,11 +64,16 @@ def check(folder: Path, *, cad: bool = True, native: bool = False) -> None:
         assert ("error" in result) == (status == 2)
     (folder / "focus.yaml").write_text(achromat.read_text(encoding="utf-8") + """
 optimize:
-  variables: [{of: focus, vary: x, min: 148, max: 152}]
+  variables: [{of: focus, vary: x, min: 148, max: 152}, {of: doublet, vary: x, range: 1}]
   objective: {at: focus, measure: rms_radius_mm, group_by: source, aggregation: mean}
+  constraints:
+    - {at: focus, measure: coverage, min: 1}
+    - {at: focus, measure: rms_radius_mm, source: blue, max: 0.1}  # 100 µm
 """, encoding="utf-8")
-    fitted = json.loads(run("optimize", "focus.yaml", "--max-iterations", "30", "--no-cad"))
-    assert fitted["converged"] and fitted["objective"] < fitted["initial_objective"]
+    fitted = json.loads(run("optimize", "focus.yaml", "--max-iterations", "60", "--no-cad", "-o", "solved µ.yaml"))
+    assert fitted["converged"] and fitted["feasible"] and fitted["objective"] < fitted["initial_objective"]
+    assert len(fitted["variables"]) == 2 and len(fitted["constraints"]) == 2
+    assert "# 100 µm" in (folder / fitted["solved_scene"]).read_text(encoding="utf-8")
     audit = json.loads(run("audit-dimensions", "la1509-a", "BA1S/M", "la1509-a"))
     assert [r["part_number"] for r in audit["parts"]] == ["LA1509-A", "BA1S/M"]
     assert sum(audit["summary"].values()) == 2
@@ -90,6 +97,14 @@ optimize:
     assert json.loads(run("geometric", EXAMPLES / "clipped_beam.yaml"))["rays_blocked"] == 323
     parts = json.loads(run("parts", "--vendor", "tHoRlAbS"))["parts"]
     assert parts and all(p["vendor"] == "Thorlabs" for p in parts)
+    (folder / "physical.yaml").write_text("""sources:
+  - {name: beam, type: gaussian, position: [0,0,0], axis: [1,0,0], waist_diameter: 0.4, wavelength_nm: 633}
+elements:
+  - {name: L, type: ideal_lens, position: [20,0,0], axis: [1,0,0], focal_length: 100, diameter: 2}
+  - {name: D, type: detector, position: [120,0,0], axis: [1,0,0], diameter: 4}
+""", encoding="utf-8")
+    focus = json.loads(run("physical", "physical.yaml", "D", "--source", "beam", "--width-mm", "2", "--samples", "128"))
+    assert abs(focus["power"]-1) < 1e-10 and abs(focus["d4sigma_mm"][0]-.2014906141) < 1e-8
     if native:
         return
     assert "error" in json.loads(run("trace", scene, status=2))

@@ -29,7 +29,8 @@ void check_buffers(const Output &out, const Inputs &... inputs) {
         throw nb::value_error("Expected aligned phase buffers");
 }
 
-void arrival_signs(Array<const bool,-1,-1> found, Array<const Int,-1,-1> nbr,
+template<class Index>
+void arrival_signs(Array<const bool,-1,-1> found, Array<const Index,-1,-1> nbr,
                    Array<const Complex,-1> c, Indices order, Array<std::int8_t,-1> sign) {
     const size_t n = c.size();
     check_buffers(sign, found, nbr, c, order);
@@ -119,7 +120,9 @@ void bind_phases(nb::module_ &m) {
     m.def("phase_rows", &phase_rows, "maps"_a.noconvert(), "reflections"_a.noconvert(),
           "frames"_a.noconvert(), "counts"_a.noconvert(), "focus"_a, "fixed"_a,
           "angle"_a, "out"_a.noconvert());
-    m.def("arrival_signs", &arrival_signs, "found"_a.noconvert(), "nbr"_a.noconvert(),
+    m.def("arrival_signs", &arrival_signs<Int>, "found"_a.noconvert(), "nbr"_a.noconvert(),
+          "c"_a.noconvert(), "order"_a.noconvert(), "sign"_a.noconvert());
+    m.def("arrival_signs", &arrival_signs<std::int32_t>, "found"_a.noconvert(), "nbr"_a.noconvert(),
           "c"_a.noconvert(), "order"_a.noconvert(), "sign"_a.noconvert());
     m.def("flood_signs", &flood_signs, "start"_a.noconvert(), "nbr"_a.noconvert(), "c"_a.noconvert(),
           "order"_a.noconvert(), "sign"_a.noconvert());

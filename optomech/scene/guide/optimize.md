@@ -161,6 +161,13 @@ optimize:
     - {at: camera, measure: rms_radius_mm, group_by: source, weighting: uniform, max: 0.23}
 ```
 
+The standalone native solver can translate several inline optics and the
+terminal detector along x, y or z with `range` or `min` and `max`.
+It checks a conservative clearance envelope over the full travel.
+Use a new output path for the solved scene. The complete CLI handles
+existing destinations, linked variables, rotations, mounted components,
+least-squares targets and layouts needing more detailed collision checks.
+
 If the scene also contains a monitor named `stop`, add `- {at: stop, measure: coverage, min: 1}`
 to `constraints`. Rays can miss the monitor and still reach the camera.
 

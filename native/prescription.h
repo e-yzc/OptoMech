@@ -28,5 +28,6 @@ void ordered_image(const Scene& scene, double pupil, const std::string& source, 
                    std::size_t rays, std::size_t batch, std::size_t workers);
 Prescription prescription(const Value& root);
 std::string fixed_report(const Prescription& spec, Records& records, std::size_t rays,
-                         std::size_t batch, std::size_t workers, bool export_only);
+                         std::size_t batch, std::size_t workers, bool export_only,
+                         const std::vector<std::array<double,2>>& fields = {});
 }

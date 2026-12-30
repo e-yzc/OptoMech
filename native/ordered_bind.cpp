@@ -1,6 +1,10 @@
-#include "ordered_merit.h"
+#include "aberrations.h"
+#include <nanobind/stl/map.h>
+#include <nanobind/stl/vector.h>
+#include <nanobind/stl/string.h>
 #include "image_bind.h"
 #include <nanobind/stl/optional.h>
+#include <nanobind/stl/array.h>
 #include <nanobind/stl/tuple.h>
 
 namespace nb = nanobind;
@@ -8,10 +12,26 @@ namespace nb = nanobind;
 void bind_ordered(nb::module_& m) {
     using namespace om::ordered;
     using namespace nb::literals;
+    using Table = om::Array<const double, -1, 5>;
+    auto table=[](Table data) {
+        om::check_rows(data.shape(0), data);
+        std::vector<Face> faces;
+        for (std::size_t i=0; i<data.shape(0); ++i)
+            faces.push_back({data(i,0),data(i,1),physics::square(data(i,2)),data(i,3),data(i,3)/data(i,4)});
+        return faces;
+    };
+    m.def("ordered_aberrations", [table](const std::vector<Table>& tables, double launch, double pupil,
+                                         std::array<double,2> field) {
+        std::vector<FieldData> values;
+        for (const auto& t : tables) values.push_back(field_data(table(t),launch,pupil,field));
+        std::vector<Aberrations> rows;
+        for (const auto& value : values) rows.push_back(aberrations(value,values[values.size()/2]));
+        return rows;
+    });
     m.def("ordered_equations", [](om::Array<const double, -1, -1, 5> data, double launch, double pupil,
                                   std::size_t rays, std::size_t batch, std::size_t workers,
                                   om::Array<const double, -1, 3> targets, om::Array<const double, -1> spans,
-                                  std::optional<om::Array<const double, -1>> nominal) {
+                                  std::optional<om::Array<const double, -1>> nominal, std::array<double,2> field) {
         om::check_rows(data.shape(0), data);
         om::check_rows(targets.shape(0), targets);
         om::check_rows(spans.size(), spans);
@@ -43,32 +63,30 @@ void bind_ordered(nb::module_& m) {
         {
             nb::gil_scoped_release release;
             equations(tables, launch, pupil, rays, batch, workers, goals, rows,
-                      spans.data(), out.data(), nominal ? nullptr : measured.data());
+                      spans.data(), out.data(), nominal ? nullptr : measured.data(), field);
         }
         return nb::make_tuple(out.array(), measured.array());
     });
-    m.def("ordered_trace", [](om::Array<const double, -1, 5> data, double launch, double pupil,
+    m.def("ordered_trace", [table](Table data, double launch, double pupil,
                               double power, double wavelength, std::size_t rays, std::size_t batch,
                               std::size_t workers, std::size_t offset, bool detailed,
-                              std::optional<nb::tuple> image) {
-        om::check_rows(data.shape(0), data);
+                              std::optional<nb::tuple> image, std::array<double,2> field_deg) {
         if (!rays || rays > 100000000 || (detailed && rays > 5000000))
             throw nb::value_error("Invalid sequential ray count");
-        std::vector<Face> faces;
-        for (std::size_t i = 0; i < data.shape(0); ++i)
-            faces.push_back({data(i,0), data(i,1), physics::square(data(i,2)), data(i,3), data(i,3)/data(i,4)});
+        auto faces=table(data);
         auto pixels = image ? optomech::make_image(*image) : optomech::Image{};
         om::Owned<double> detail(detailed ? rays : 0, 9);
         Summary s;
         {
             nb::gil_scoped_release release;
             s = trace(faces, launch, pupil, power, wavelength, rays, batch, workers,
-                      detailed ? detail.data() : nullptr, image ? &pixels : nullptr, offset);
+                      detailed ? detail.data() : nullptr, image ? &pixels : nullptr, offset, nullptr, nullptr, field_deg);
         }
         const auto [w, x, y, rms, mean_opl] = s.metrics();
         return nb::make_tuple(s.counts[detected], s.counts[clipped], s.counts[missed], s.counts[tir],
                               w, x, y, rms, mean_opl, optomech::finish_image(pixels),
                               detail.array());
     }, "faces"_a.noconvert(), "launch"_a, "pupil"_a, "power"_a, "wavelength"_a, "rays"_a,
-       "batch"_a, "workers"_a, "offset"_a, "detailed"_a=false, "image"_a=nb::none());
+       "batch"_a, "workers"_a, "offset"_a, "detailed"_a=false, "image"_a=nb::none(),
+       "field_deg"_a=std::array<double,2>{});
 }

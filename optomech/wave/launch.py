@@ -83,7 +83,7 @@ class Launch:
     def neighbours(self) -> np.ndarray:
         """(n, NEIGHBOURS): for each sample, its nearest other samples, by index."""
         if self._neighbours is None:
-            self._neighbours = spatial.nearest(self.sample, NEIGHBOURS)
+            self._neighbours = spatial.nearest(self.sample, NEIGHBOURS, compact=True)
         return self._neighbours
 
 
@@ -155,10 +155,10 @@ def _found(L: Launch, local: np.ndarray, keys: np.ndarray, first: int) -> tuple[
     order = np.argsort(keys, kind="stable")
     sorted_keys = keys[order]
     found = np.empty((m, K), dtype=np.bool_)
-    rows = np.empty((m, K), dtype=order.dtype)
+    rows = np.empty((m, K), dtype=np.int32 if m <= 2**31 - 1 else order.dtype)
     for start in range(0, m, 4096):
         sl = slice(start, start + 4096)
-        nb = L.neighbours[local[sl]]
+        nb = L.neighbours[local[sl]].astype(np.int64, copy=False)
         path = keys[sl] - (local[sl] + first) * RAY_STRIDE
         want = (nb + first) * RAY_STRIDE + path[:, None]
         at = np.minimum(np.searchsorted(sorted_keys, want), keys.size - 1)

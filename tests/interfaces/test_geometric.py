@@ -1,5 +1,6 @@
 """Validate the native YAML-to-report path against ordinary scene construction and trace."""
 
+import json
 from pathlib import Path
 
 import numpy as np
@@ -8,6 +9,30 @@ import pytest
 from optomech import geometric_trace, load_scene, trace, wave
 
 EXAMPLES = Path(__file__).resolve().parents[2] / "examples"
+
+
+def test_bench_report_tracks_obstructions_and_separate_return_wavefronts(tmp_path):
+    from optomech._native import native
+    from optomech.analysis.report import summarize
+    from optomech.geometric import _material, _part
+
+    text = """
+sources:
+  - {name: laser, type: collimated, position: [0, 0, 0], yaw_deg: 0, diameter: 6, wavelength_nm: 633, rays: 51}
+elements:
+  - {name: plane, type: monitor, position: [10, 0, 0], yaw_deg: 0, diameter: 40}
+  - {name: split, type: beamsplitter, position: [40, 0, 0], yaw_deg: 0, diameter: 22}
+  - {name: sensor, part: CS235MU, position: [150, 0, 0], yaw_deg: 0}
+obstacles:
+  - {name: stop, center: [57, 0, 0], size: [1, 2, 6], yaw_deg: 21}
+"""
+    path = tmp_path / "bench.yaml"
+    path.write_text(text, encoding="utf-8")
+    scene = load_scene(path)
+    report = json.loads(native.inline_report(text, _part, _material, 2, False))
+    assert report["blocked"][0]["chief_ray_of"] == ["laser"]
+    assert len(report["detectors"]["plane"]["wavefront_by_path"]) == 2
+    assert report == summarize(scene, trace(scene, record_segments="report"), collisions="skipped")
 
 
 @pytest.mark.parametrize("name", [

@@ -80,6 +80,41 @@ grid after accounting for clipping and Fresnel transmission. Integrating
 `--samples` and check that the PSF fits in the grid. Increasing `--rays` changes
 the geometric sampling only.
 
+### Trace and optimize several field angles
+
+```sh
+uv run optomech sequential examples/sequential/pair.yaml --trace-field-deg 0 0 --trace-field-deg 2 0 --optimize solved.yaml
+```
+
+Repeat `--trace-field-deg X Y` for each field. The incident slopes along
+detector x and y are the tangents of the two angles in degrees. Each
+field uses the same entrance disk centred at the first vertex and the
+same rays per wavelength. The optimizer divides each objective's weight
+equally among the requested fields. Each spot uses its own centroid.
+OPD targets reference the chief image point of each colour and field.
+Optimization requires an unvignetted pupil at every sampled field.
+
+In Python, use `pair.trace_fields([(0, 0), (2, 0)])` and
+`pair.optimize(fields_deg=[(0, 0), (2, 0)])`. For MCP, pass
+`fields_deg=[[0, 0], [2, 0]]`. The report gives the fields in request order.
+The bench export describes the axial setup.
+
+For each field, look under `by_source` for each colour's `aberrations`.
+
+- `chief_height_mm` is the signed chief intercept along the field direction.
+  `distortion_percent` compares it to effective focal length times incident
+  slope. This sensor-plane estimate includes the effect of any defocus.
+- `tangential_curvature_mm` and `sagittal_curvature_mm` give axial focal shifts
+  from that colour's paraxial back focal plane. The solver traces two small
+  symmetric ray fans around the chief at two spacings. Positive shifts move
+  away from the lens.
+- `lateral_color_mm` and `longitudinal_color_mm` give differences in chief height
+  and paraxial back focal length relative to the middle wavelength in list
+  order (index `len(wavelengths_nm) // 2`).
+
+An undefined or unresolved value is null. Examples include distortion on
+axis, focal lengths of an afocal system, or a blocked differential ray.
+
 ### Image a field point
 
 For the singlet, a 2° field moves the chief ray about 1.72 mm from the
@@ -91,7 +126,7 @@ uv run optomech sequential examples/sequential/singlet.yaml --field-deg 2 0 --sa
 
 Use `field_deg=[2, 0]` with `imaging()` or `sequential_design`. The two
 angles give the incident slopes by their tangents in detector x and y.
-The geometric trace and optimization remain axial. The field image uses
+The imaging angle is independent of the geometric fields. The field image uses
 a circular entrance pupil in the first vertex plane and a two-dimensional
 ray mesh through the curved surfaces.
 

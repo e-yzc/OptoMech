@@ -467,6 +467,7 @@ def _measure_cemented(body, lo, hi) -> dict[str, float | list[float]]:
 
 
 PROFILE_TOLERANCE_MM = 0.002
+MEASUREMENT_DECIMALS = 6  # storage precision, independent of STEP accuracy
 
 
 def _profile_errors(record: dict, body) -> dict[str, tuple[float | None, int]]:
@@ -514,18 +515,27 @@ def compare_dimensions(record: dict, measured: dict[str, Any], tolerance: float,
     values = {**record.get("optical", {}), **record["mechanical"]}
     rows = []
 
-    def agrees(delta, limit, rounding):
-        if recorded and delta - rounding <= limit < delta + rounding:
-            return None
-        return delta <= limit
+    # Three decimals for lengths and four for sag errors in records
+    # without explicit precision. Keep the body comparison at full precision.
+    saved = ((record["mechanical"].get("step") or {}).get("audit") or {}) if recorded else {}
+    digits = saved.get("decimals") if recorded else MEASUREMENT_DECIMALS
+    if digits is not None and (type(digits) is not int or not 1 <= digits <= 12):
+        raise catalog.CatalogError("STEP audit decimals must be an integer from 1 to 12")
+
+    def comparison(delta, limit, places):
+        half = 0.5 * 10**(-places)
+        if recorded and delta - half <= limit < delta + half:
+            return {"agrees": None, "difference_interval_mm": [max(0., delta-half), delta+half]}
+        return {"agrees": delta <= limit}
 
     for field, got in measured.items():
         if field.startswith("profile"):  # aspheric face against the record's sag; the record's value is the sag itself
             error, samples = got
+            places = digits or 4
+            value = None if error is None else round(error, places)
+            verdict = {"agrees": None} if error is None else comparison(error, PROFILE_TOLERANCE_MM, places)
             rows.append({"field": f"asphere{field[-1]} sag", "record": "profile",
-                         "vendor_body": None if error is None else round(error, 4),
-                         "difference": None if error is None else round(error, 4),
-                         "agrees": None if error is None else agrees(error, PROFILE_TOLERANCE_MM, .00005), "samples": samples})
+                         "vendor_body": value, "difference": value, **verdict, "samples": samples})
             continue
         if field not in values:
             continue
@@ -536,7 +546,9 @@ def compare_dimensions(record: dict, measured: dict[str, Any], tolerance: float,
         delta = max((0.0 if w == g else abs(float(w) - g) for w, g in pairs), default=math.inf)
         if isinstance(want, list) and len(want) != len(got):  # a face more or fewer than the record has
             delta = math.inf
-        rows.append({"field": field, "record": want, "vendor_body": [round(g, 3) for g in got] if isinstance(got, list) else (got if math.isinf(got) else round(got, 3)),
-                     "difference": None if math.isinf(delta) else round(delta, 3),
-                     "agrees": agrees(delta, tolerance, .0005)})
+        places = digits or 3
+        body = [round(g, places) for g in got] if isinstance(got, list) else round(got, places)
+        rows.append({"field": field, "record": want, "vendor_body": body,
+                     "difference": None if math.isinf(delta) else round(delta, places),
+                     **comparison(delta, tolerance, places)})
     return rows

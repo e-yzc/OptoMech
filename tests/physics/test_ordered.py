@@ -105,10 +105,34 @@ def test_off_axis_chief_and_tangential_frame():
     lens = dict(name="pcx", r1=50, r2=".inf", thickness=3, diameter=12, material=1.5, gap_after=98)
     spec = prescription_from_dict(dict(kind="sequential", name="pcx", lenses=[lens], wavelengths_nm=[550],
                                       entrance_pupil_mm=4))
-    image = PreparedPrescription(spec).imaging(field_deg=[0., 2.], samples=128)
+    p = PreparedPrescription(spec, rays=1027)
+    image = p.imaging(field_deg=[0., 2.], samples=128)
     theta = np.deg2rad(2.)
     height = 98*np.tan(theta)+3*np.tan(np.arcsin(np.sin(theta)/1.5))
     np.testing.assert_allclose(image["reference_image_mm"], [0, height], atol=1e-12)
+    # All fields share the entrance pupil. The chief heights follow Snell.
+    fields = p.trace_fields([(0, 0), (0, 2), (-2, 0)], detailed=True)["fields"]
+    for field, expected in zip(fields, ([0, 0], [0, height], [-height, 0])):
+        rays = field["by_source"]["source_1"]["rays"]
+        np.testing.assert_allclose(rays[0, :2], expected, atol=1e-12)
+        other = p.trace(field_deg=field["field_deg"], batch_size=17, detailed=True)
+        np.testing.assert_array_equal(rays, other["by_source"]["source_1"]["rays"])
+    axial, tilted = (f["by_source"]["source_1"]["aberrations"] for f in fields[:2])
+    assert axial["back_focal_length_mm"] == pytest.approx(98.)
+    assert axial["distortion_percent"] is None
+    for axis in ("tangential", "sagittal"):
+        assert axial[f"{axis}_curvature_mm"] == pytest.approx(0., abs=1e-9)
+    assert tilted["distortion_percent"] == pytest.approx(100*(height/(100*np.tan(theta))-1))
     assert image["tangential_axis"] == [0, 1]
     assert image["mtf"][0] == image["sagittal_mtf"][0] == pytest.approx(1)
     assert 0 < image["by_source"]["source_1"]["opd_rms_waves"] < .1
+
+
+def test_multi_field_merit_is_mean_square_over_colours_and_fields():
+    p = PreparedPrescription(load_prescription("examples/sequential/pair.yaml"), rays=101)
+    fields = [[0, 0], [2, 0]]
+    solved, report = p.optimize(fields_deg=fields, batch_size=35)
+    assert report["converged"] and report["merit"] < report["initial_merit"]
+    chosen = PreparedPrescription(solved, rays=p.rays).trace_fields(fields)
+    values = [row["rms_radius_mm"]**2 for f in chosen["fields"] for row in f["by_source"].values()]
+    assert report["merit"] == pytest.approx(np.mean(values), rel=1e-10)

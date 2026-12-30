@@ -80,12 +80,17 @@ def _checked(a: PartRef, b: PartRef) -> bool:
     return "adapter" not in (a.role, b.role) and frozenset((a.role, b.role)) not in MATED
 
 
+def profile_span(face, inner: float, outer: float) -> tuple[float, float]:
+    """Axial extrema over a full disk or the annulus touched by a retaining ring."""
+    sweep = face.curvature_y if face.curvature_y is not None else (0. if face.cylinder else None)
+    lo, hi = native.profile_span(face.curvature, face.conic, face.asphere, inner, outer, sweep)
+    return lo, hi
+
+
 def optic_envelope(el) -> Shape | None:
     """An upright box around the glass (or body) of an element, None for a monitor. The glass is a cylinder about the
     element axis between two planes; the box is that cylinder's exact bounding box in the frame turned by the axis
     yaw, so it is tight for an axis in the table plane. A cube uses its actual corners."""
-    from ..scene import surface_sag
-
     if el.type == "monitor":
         return None
     if el.footprint is not None:
@@ -110,11 +115,13 @@ def optic_envelope(el) -> Shape | None:
         t = math.dist(s1.origin, s2.origin)
         z0, z1 = el.edge.edge_span
         z0, z1 = min(-t / 2, z0), max(t / 2, z1)
+        if s1.aperture is None and any(s.asphere or s.curvature_y is not None for s in (s1, s2)):
+            z0 = min(z0, -t / 2 + profile_span(s1, 0., a)[0])
+            z1 = max(z1, t / 2 + profile_span(s2, 0., a)[1])
     elif el.type in ("mirror", "beamsplitter") or reflecting_plate(el):
         depth = optic_thickness(el, _MIRROR_THICKNESS if el.type == "mirror" else _THIN[el.type])
-        # the face's sag over its radius (a conic's grows to the rim; aspheric terms may turn it back before)
-        sags = [surface_sag(s0, a * i / 16) for i in range(17)] if s0.asphere else [surface_sag(s0, a)]
-        z0, z1 = min(0.0, *sags) - depth, max(0.0, *sags)
+        z0, z1 = profile_span(s0, 0., a)
+        z0 -= depth
     elif el.type in CENTRED:  # a housing about its plane
         z1 = optic_thickness(el, _THIN[el.type]) / 2
         z0 = -z1

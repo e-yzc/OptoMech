@@ -15,6 +15,7 @@ from dataclasses import dataclass, replace
 
 import numpy as np
 
+from ..engine.packing import _sag_bound
 from ..scene import Element, SceneError, Source, Surface, _is_number
 from ..scene.values import frame_from_axis
 from .angular import AngularGrid
@@ -110,7 +111,8 @@ def _forward(sheet: _Sheet, amplitude: np.ndarray, grid: AngularGrid) -> tuple[n
     expected = float(weight.sum() * sheet.pitch**2)
     scale = np.divide(sheet.transmission, sheet.area, out=np.zeros_like(weight), where=sheet.valid)
     field = amplitude * np.sqrt(scale) * sheet.phase(lam, weight)
-    sampled = remap(sheet.x, sheet.y, sheet.valid, field, grid.x)
+    sampled = remap(sheet.x, sheet.y, sheet.valid, field, grid.x, opl=sheet.opl,
+                    live=weight > 1e-4 * weight.max(), half_wave=.5*lam)
     if expected:
         error = abs(grid.power(sampled) / expected - 1)
         if error > .001:
@@ -204,30 +206,6 @@ class PupilSheet:
             raise SceneError("Unresolved illuminated pupil cells. Refine the pre-focus mesh.")
         a = np.where(valid, a, 0.)
         opl = np.where(valid, opl, 0.)
-        # A resolved mesh edge can still compress below the grid pitch.
-        live = valid & (a > .01*a.max())
-        # Solve for the Cartesian OPL gradient on the same triangles as
-        # remap. Edge slopes alone miss aliasing on rotated or sheared grids.
-        for row, col in ((1, 1), (-1, -1), (1, -1), (-1, 1)):
-            mask = live[::row, ::col]
-            active = mask[:-1, :-1] & mask[1:, :-1] & mask[:-1, 1:]
-            if row != col:  # alternate diagonal only at a missing corner
-                active &= ~valid[::row, ::col][1:, 1:]
-            if not active.any():
-                continue
-
-            def edges(values):
-                v = values[::row, ::col]
-                origin = v[:-1, :-1][active]
-                return v[1:, :-1][active] - origin, v[:-1, 1:][active] - origin
-
-            dx, ex = edges(x)
-            dy, ey = edges(y)
-            dp, ep = edges(opl)
-            det = abs(dx*ey - dy*ex)
-            slope = np.maximum(abs(dp*ey - dy*ep), abs(dx*ep - dp*ex))
-            if np.any(slope*grid.pitch_mm >= det*(.5e-6*grid.wavelength_nm)):
-                raise SceneError("Projected pupil phase exceeds Nyquist. Increase grid sampling.")
         sheet = _Sheet(x, y, valid, opl, valid.astype(float), area, 0., self.pitch_mm)
         field, _ = _forward(sheet, a, grid)
         return field
@@ -347,14 +325,65 @@ def _receive(beam: np.ndarray, grid: AngularGrid, back: _Sheet, u: np.ndarray, v
     return out, focus, details
 
 
+def _clear_extent(face: Surface, axis: np.ndarray) -> float:
+    """Bound the axial extent of the whole face, including tilt and sag."""
+    r = face.aperture_radius
+    return float(r * np.linalg.norm(np.cross(face.frame[2], axis))) + _sag_bound(face, r)
+
+
+def _focus_gap(optics: list[Surface], src: Source) -> int | None:
+    """Find an interior focus between two complete refracting elements.
+
+    In air the transverse Jacobian of a narrow pencil is affine in z.
+    Its determinant is quadratic, so a point focus can have the same
+    orientation on both sides. Check the extremum as well as both ends.
+    """
+    split = next((i for i, s in enumerate(optics) if s.element != optics[0].element), None)
+    if split is None or any(s.kind != "refract" or s.element != optics[split].element for s in optics[split:]):
+        return None
+    front = optics[:split]
+    if any(s.kind != "refract" for s in front) or not any(s.curvature or s.curvature_y or s.asphere for s in front):
+        return None
+    base = np.asarray(front[-1].origin)
+    gap = np.asarray(optics[split].origin) - base
+    length = float(np.linalg.norm(gap))
+    if not length:
+        return None
+    frame = np.asarray(frame_from_axis(gap))
+    near = _clear_extent(front[-1], frame[2])
+    far = length - _clear_extent(optics[split], frame[2])
+    if far <= near:
+        return None
+    hit, rays, _, _, valid = _pencil(front, src)
+    dz = rays @ frame[2]
+    if not valid.all() or np.any(dz <= 1e-8):
+        return None
+    slopes = rays[0] @ frame[:2].T / dz[0, :, None]
+    xy = (hit[0]-base) @ frame[:2].T + (near - (hit[0]-base) @ frame[2])[:, None]*slopes
+    a = xy[1:] - xy[0]
+    b = (slopes[1:] - slopes[0]) * (far-near)
+    c0, c2 = np.linalg.det(a), np.linalg.det(b)
+    c1 = np.linalg.det(a+b) - c0 - c2
+    t = -c1/(2*c2) if c2 else 0.
+    if (c0 * (c0+c1+c2) <= 0 or
+            (0 < t < 1 and (c0 + t*(c1+t*c2))*np.sign(c0) <= abs(c0)*1e-10)):
+        return split
+    return None
+
+
+def _pencil(optics: list[Surface], src: Source):
+    frame = np.asarray(src.frame)
+    step = optics[0].aperture_radius * 1e-4
+    origins = np.asarray(src.position) + step * np.vstack((np.zeros(3), frame[:2]))
+    return trace_mesh(optics, origins[None], frame[2], src.wavelength_nm)
+
+
 def _near_focus(optics: list[Surface], src: Source, detector: Surface) -> bool:
     """Probe the local transverse magnification from a parallel pencil of rays."""
     if not any(s.curvature or s.curvature_y or s.asphere for s in optics):
         return False
-    frame = np.asarray(src.frame)
     step = optics[0].aperture_radius * 1e-4
-    origins = np.asarray(src.position) + step * np.vstack((np.zeros(3), frame[:2]))
-    hit, rays, _, _, valid = trace_mesh(optics, origins[None], frame[2], src.wavelength_nm)
+    hit, rays, _, _, valid = _pencil(optics, src)
     normal = np.asarray(detector.frame[2])
     dz = rays @ normal
     if not valid.all() or np.any(dz <= 1e-8):
@@ -365,9 +394,8 @@ def _near_focus(optics: list[Surface], src: Source, detector: Surface) -> bool:
     return bool(np.min(np.linalg.norm(points[0, 1:] - points[0, 0], axis=1)) < .25 * step)
 
 
-def _through(optics: list[Surface], initial: np.ndarray, src: Source, grid: AngularGrid,
-             detector: Surface) -> tuple[AngularGrid, np.ndarray, dict]:
-    """Carry a broad beam through a prescription and diffract to a non-focal plane."""
+def _incident(optics: list[Surface], initial: np.ndarray, src: Source, grid: AngularGrid,
+              origin: np.ndarray, axes: np.ndarray) -> tuple[_Sheet, np.ndarray]:
     frame = np.asarray(src.frame)
     base = np.asarray(src.position)
     # Keep the incident field and eikonal referenced to the same air plane.
@@ -375,8 +403,13 @@ def _through(optics: list[Surface], initial: np.ndarray, src: Source, grid: Angu
     lead = max(0., float((np.asarray(first.origin) - base) @ frame[2]) - 2*first.aperture_radius)
     beam = grid.propagate(initial, lead)
     origins = base + lead*frame[2] + grid.x[:, None]*frame[0] + grid.x[:, None, None]*frame[1]
-    sheet = _project(optics, origins, frame[2], grid.pitch_mm, np.asarray(detector.origin),
-                     np.asarray(detector.frame), grid)
+    return _project(optics, origins, frame[2], grid.pitch_mm, origin, axes, grid), beam
+
+
+def _through(optics: list[Surface], initial: np.ndarray, src: Source, grid: AngularGrid,
+             detector: Surface) -> tuple[AngularGrid, np.ndarray, dict]:
+    """Carry a broad beam through a prescription and diffract to a non-focal plane."""
+    sheet, beam = _incident(optics, initial, src, grid, np.asarray(detector.origin), np.asarray(detector.frame))
     if sheet.z > 0:
         raise SceneError("The detector overlaps the final pupil. Check its position and tilt.")
     pupil, projected = _forward(sheet, beam, grid)
@@ -426,6 +459,19 @@ def mesh_relay(faces: list[Surface], src: Source, target: Element, grid: Angular
             raise SceneError("Projected pupil power exceeds launch power. Refine the mesh.")
         path.append(dict(element=optics[0].element, kind="mesh_group", incident_power=sampled,
                          power=grid.power(beam), projected_power=projected))
+        receiver = optics[split:]
+    elif (split := _focus_gap(optics, src)) is not None:
+        # Preserve the complex launch field on the exit pupil. Only the
+        # homogeneous gap is crossed by diffraction, including its Gouy phase.
+        base = np.asarray(optics[split-1].origin)
+        frame = np.asarray(frame_from_axis(np.asarray(optics[split].origin) - base))
+        front, incident = _incident(optics[:split], initial, src, grid, base, frame)
+        sampled = grid.power(initial)
+        beam, projected = _forward(front, incident, grid)
+        z = front.z
+        del front
+        path.append(dict(element=optics[0].element, kind="mesh_group", incident_power=grid.power(incident),
+                         power=grid.power(beam), projected_power=projected, propagation="angular_spectrum"))
         receiver = optics[split:]
     else:
         beam = initial

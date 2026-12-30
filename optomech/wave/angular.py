@@ -60,17 +60,26 @@ class AngularGrid:
             raise SceneError("Field power exceeds the numerical range")
         return power
 
-    def _transfer(self, spectrum: np.ndarray, z: float, energy: float, index: float) -> None:
-        """Apply the Helmholtz transfer function to the padded FFT in place."""
-        size = len(spectrum)
+    def propagate(self, field: np.ndarray, distance_mm: float, *, index: float = 1.) -> np.ndarray:
+        """Advance in a homogeneous medium. Both carrier and diffraction use the in-medium wavelength."""
+        if not _is_number(index) or index <= 0:
+            raise SceneError("Refractive index must be finite and positive")
+        if not _is_number(distance_mm) or distance_mm < 0:
+            raise SceneError("distance_mm must be finite and nonnegative")
+        a = self._field(field)
+        z = distance_mm
         wavelength = self.wavelength_nm * 1e-6 / index
         phase = math.tau * z / wavelength
         if not math.isfinite(phase):
             raise SceneError("Propagation phase exceeds the numerical range")
-        high, aliased, evanescent = native.angular_transfer(
-            spectrum, phase, wavelength / self.pitch_mm, z, self.padding * self.width_mm, workers())
-        threshold = 1e-4 * energy * size**2  # Parseval for the unscaled forward FFT
-        if max(high, aliased) > .01 * energy * size**2:
+        try:
+            result, high, aliased, evanescent, edge = native.angular_step(
+                np.ascontiguousarray(a), self.samples * self.padding, phase, wavelength / self.pitch_mm,
+                z, self.padding * self.width_mm, workers())
+        except ValueError as exc:
+            raise SceneError(str(exc)) from exc
+        threshold = 1e-4
+        if max(high, aliased) > .01:
             self.unresolved = True
         if high > threshold:
             self.diagnostics.append("Field spectrum approaches Nyquist. Increase samples at fixed width_mm.")
@@ -79,35 +88,9 @@ class AngularGrid:
                                     "at fixed pitch.")
         if evanescent > threshold:
             self.diagnostics.append("Evanescent components decay with distance. Check sampling and scalar validity.")
-
-    def propagate(self, field: np.ndarray, distance_mm: float, *, index: float = 1.) -> np.ndarray:
-        """Advance in a homogeneous medium. Both carrier and diffraction use the in-medium wavelength."""
-        if not _is_number(index) or index <= 0:
-            raise SceneError("Refractive index must be finite and positive")
-        if not _is_number(distance_mm) or distance_mm < 0:
-            raise SceneError("distance_mm must be finite and nonnegative")
-        a = self._field(field)
-        energy = _norm2(a)
-        if not math.isfinite(energy):
-            raise SceneError("Field power exceeds the numerical range")
-        if distance_mm == 0 or energy == 0:
-            return a.copy()
-
-        n, size = self.samples, self.samples * self.padding
-        # Translation invariance permits all padding on the far side if the
-        # crop uses the same origin. Reuse a single full-size complex buffer.
-        work = np.zeros((size, size), dtype=np.complex128)
-        work[:n, :n] = a
-        threads = workers()
-        native.fft2(work, False, threads)
-        self._transfer(work, distance_mm, energy, index)
-        native.fft2(work, True, threads)
-        result = work[:n, :n].copy() if self.padding > 1 else work
-        rim = max(1, n // 32)
-        edge = max(energy - _norm2(a[rim:-rim, rim:-rim]), _norm2(work) - _norm2(result[rim:-rim, rim:-rim]))
-        if edge > .01 * energy:
+        if edge > .01:
             self.unresolved = True
-        if edge > 1e-4 * energy:
+        if edge > threshold:
             self.diagnostics.append(f"Field power reaches or leaves the grid edge over {distance_mm:g} mm. "
                                     "Increase width_mm and samples together.")
         return result

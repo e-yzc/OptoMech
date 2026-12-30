@@ -3,7 +3,7 @@
 import math
 from dataclasses import asdict
 
-from ..scene import SceneError
+from ..scene import SceneError, _is_number
 from .model import Prescription
 
 
@@ -30,6 +30,16 @@ def prescription_data(spec: Prescription) -> dict:
     else:
         del data["optimize"]
     return data
+
+
+def normalize_fields(fields_deg) -> tuple[tuple[float, float], ...]:
+    """Ordered horizontal and vertical angle pairs for geometric evaluation."""
+    if not isinstance(fields_deg, (list, tuple)) or not fields_deg:
+        raise SceneError("Give fields_deg as a nonempty sequence of field angles")
+    if any(not isinstance(pair, (list, tuple)) or len(pair) != 2 or
+           any(not _is_number(a) or abs(a) >= 90 for a in pair) for pair in fields_deg):
+        raise SceneError("Give field_deg as two angles strictly between -90 and 90 degrees")
+    return tuple((float(x), float(y)) for x, y in fields_deg)
 
 
 class PreparedPrescription:
@@ -62,11 +72,11 @@ class PreparedPrescription:
     def _geometry(scene):
         return [(f.origin[0], f.curvature, f.aperture_radius) for f in scene.surfaces]
 
-    def optimize(self, *, batch_size: int = 65536) -> tuple[Prescription, dict]:
+    def optimize(self, *, batch_size: int = 65536, fields_deg=None) -> tuple[Prescription, dict]:
         """Return a new prescription and convergence report. The prepared input stays fixed."""
         from .optimize import solve
 
-        return solve(self, batch_size)
+        return solve(self, batch_size, fields_deg)
 
     def exit_pupil(self, wavelength_nm: float) -> dict:
         """Radial complex field for unit incident amplitude, referenced to the axial image point."""
@@ -80,16 +90,25 @@ class PreparedPrescription:
 
         return imaging(self, samples=samples, defocus_mm=defocus_mm, weights=weights, field_deg=field_deg)
 
-    def _run(self, source, batch_size: int, detailed: bool = False, image: tuple | None = None):
+    def _run(self, source, batch_size: int, detailed: bool = False, image: tuple | None = None,
+             field_deg=(0., 0.)):
         from .._native import native, workers
 
         if type(batch_size) is not int or batch_size < 1:
             raise SceneError("batch_size must be a positive integer")
         return native.ordered_trace(self._tables[source.name], source.position[0], self.spec.entrance_pupil_mm,
                                     source.power, source.wavelength_nm, self.rays, min(batch_size, self.rays),
-                                    workers(), self.chief_ray_ids[source.name], detailed, image)
+                                    workers(), self.chief_ray_ids[source.name], detailed, image, field_deg)
 
-    def trace(self, *, batch_size: int = 65536, detailed: bool = False) -> dict:
+    def trace_fields(self, fields_deg, *, batch_size: int = 65536, detailed: bool = False) -> dict:
+        """Trace each (horizontal, vertical) field in degrees with the same pupil and lens tables."""
+        angles = normalize_fields(fields_deg)
+        if detailed and len(angles) * self.rays * len(self.scene.sources) > 5_000_000:
+            raise SceneError("Detailed sequential output supports at most 5000000 rays across all fields")
+        return {"kind": "sequential", "name": self.spec.name,
+                "fields": [self.trace(batch_size=batch_size, detailed=detailed, field_deg=f) for f in angles]}
+
+    def trace(self, *, batch_size: int = 65536, detailed: bool = False, field_deg=None) -> dict:
         """Summarize each wavelength. Optional ray rows are in global launch order within each source.
 
         Columns are detector-local x, y (mm), local dx, dy, dz, power, OPL (mm), zero-based
@@ -98,9 +117,11 @@ class PreparedPrescription:
         """
         if detailed and self.rays * len(self.scene.sources) > 5_000_000:
             raise SceneError("Detailed sequential output supports at most 5000000 rays across all wavelengths")
+        field = (0., 0.) if field_deg is None else normalize_fields([field_deg])[0]
         rows = {}
         for source in self.scene.sources:
-            hits, clipped, missed, tir, power, x, y, rms, opl, _, data = self._run(source, batch_size, detailed)
+            hits, clipped, missed, tir, power, x, y, rms, opl, _, data = self._run(
+                source, batch_size, detailed, field_deg=field)
             block = {"wavelength_nm": source.wavelength_nm, "hits": hits, "clipped": clipped,
                      "missed": missed, "tir": tir, "power": power, "centroid_mm": [x, y] if power else None,
                      "rms_radius_mm": rms if power else None, "mean_opl_mm": opl if power else None}
@@ -109,6 +130,14 @@ class PreparedPrescription:
             rows[source.name] = block
         report = {"kind": "sequential", "name": self.spec.name, "entrance_pupil_mm": self.spec.entrance_pupil_mm,
                   "image_gap_mm": self.spec.lenses[-1].gap_after, "rays_per_wavelength": self.rays, "by_source": rows}
+        if field_deg is not None:
+            from .._native import native
+
+            report["field_deg"] = list(field)
+            metrics = native.ordered_aberrations(list(self._tables.values()), self.scene.sources[0].position[0],
+                                                  self.spec.entrance_pupil_mm, field)
+            for row, data in zip(rows.values(), metrics, strict=True):
+                row["aberrations"] = data
         if self.spec.optimize:
             report["warning"] = "Traced the fixed prescription. The optimize block was not applied."
         return report
@@ -126,20 +155,24 @@ class PreparedPrescription:
 
 def run_design(spec: Prescription, *, optimize: bool = False, imaging: bool = False,
                export_only: bool = False, rays: int = 200, batch_size: int = 65536,
-               samples: int = 128, defocus_mm=None, weights=None, field_deg=None) -> tuple[Prescription, dict]:
+               samples: int = 128, defocus_mm=None, weights=None, field_deg=None, fields_deg=None) -> tuple[Prescription, dict]:
     """Optimize when requested, then evaluate the chosen prescription."""
     if export_only:
+        if fields_deg is not None:
+            raise SceneError("export_only cannot be combined with field tracing")
         if optimize or imaging or defocus_mm is not None or weights is not None or field_deg is not None:
             raise SceneError("export_only cannot be combined with optimization or imaging")
         return spec, {"kind": "sequential", "name": spec.name, "entrance_pupil_mm": spec.entrance_pupil_mm,
                       "image_gap_mm": spec.lenses[-1].gap_after}
     prepared = PreparedPrescription(spec, rays=rays)
     if optimize:
-        spec, solution = prepared.optimize(batch_size=batch_size)
+        spec, solution = prepared.optimize(batch_size=batch_size, fields_deg=fields_deg)
         prepared = PreparedPrescription(spec, rays=rays)
-    report = prepared.trace(batch_size=batch_size)
+    report = (prepared.trace(batch_size=batch_size) if fields_deg is None
+              else prepared.trace_fields(fields_deg, batch_size=batch_size))
     if optimize:
-        report.pop("warning", None)
+        for row in report.get("fields", [report]):
+            row.pop("warning", None)
         report["optimization"] = solution
     if imaging or defocus_mm is not None or weights is not None or field_deg is not None:
         report["imaging"] = prepared.imaging(samples=samples, defocus_mm=defocus_mm, weights=weights, field_deg=field_deg)

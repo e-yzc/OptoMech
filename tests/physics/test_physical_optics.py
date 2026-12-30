@@ -75,15 +75,22 @@ def test_flat_top_first_airy_minimum_and_encircled_energy():
     assert intensity[r < minimum].sum() * (2 / 384)**2 == pytest.approx(.8378, abs=.003)
 
 
-def test_multiscale_four_f_relay_retains_power_and_gouy_phase():
+@pytest.mark.parametrize("automatic", [False, True])
+def test_multiscale_four_f_relay_retains_power_and_gouy_phase(automatic):
     f, w = 100., .4
     mid = dict(name="mid", type="filter", diameter=2., transmittance=1., axis=[1, 0, 0], position=[2*f, 0, 0])
     scene = scene_from_dict(dict(sources=[gaussian(w, rays=256)],
                                  elements=[ideal(f, f), mid, ideal(3*f, f, name="B"), det(4*f)],
                                  field=dict(model="physical", source="src", detector="det", samples=256,
                                             width_mm=3.2, plane_widths_mm={"mid": .42, "B": 3.2}, output_width_mm=3.2)))
-    result = physical_optics(scene, **scene.physical_field)
-    assert [p["width_mm"] for p in result.report["path"]] == [3.2, .42, 3.2, 3.2]
+    result = (physical_optics(scene, "det", source="src", samples=256) if automatic
+              else physical_optics(scene, **scene.physical_field))
+    windows = [p["width_mm"] for p in result.report["path"]]
+    if automatic:
+        assert windows[1] == pytest.approx(8 * .000633 * f / (math.pi * w))
+        assert windows[0] == windows[2] == windows[3]
+    else:
+        assert windows == [3.2, .42, 3.2, 3.2]
     assert result.report["power"] == pytest.approx(1., abs=1e-9)
     assert result.report["d4sigma_mm"] == pytest.approx([2*w, 2*w], abs=1e-6)
     assert abs(np.angle(-result.field[128, 128]*np.exp(-2j*np.pi*4*f/.000633))) < 1e-5

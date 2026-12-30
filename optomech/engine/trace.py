@@ -224,22 +224,12 @@ def _launch(scene: Scene, launches: dict, role: int = 0, eps: tuple[float, float
                              else window.aimed[src.name][first:first + n])
             weight = rows[:, 6] / (rows[:, 6].sum() if window is None else window.totals[src.name])
         else:
-            if src.preview_pupil is not None:
-                u, v = src.preview_pupil[first:first + n].T
-            else:
-                # The chief ray sits at the centre of the sampled unit disk.
-                u, v = np.empty(n), np.empty(n)
-                native.sunflower(u, v, first, src.rays)
-            if src.type == "collimated":
-                local = np.stack([u * src.diameter / 2, v * src.diameter / 2, np.zeros_like(u)], -1)
-                pos.append(origin + local @ frame)
-                direc.append(np.tile(frame[2], (n, 1)))
-            else:
-                tan = math.tan(math.radians(src.half_angle_deg))
-                local = np.stack([u * tan, v * tan, np.ones_like(u)], -1)
-                local = local / np.linalg.norm(local, axis=-1, keepdims=True)
-                pos.append(np.tile(origin, (n, 1)))
-                direc.append(local @ frame)
+            point = src.type != "collimated"
+            p, d = native.pupil_columns(src.position, src.frame, point,
+                                        src.half_angle_deg if point else src.diameter,
+                                        first, first + n, src.rays, src.preview_pupil)
+            pos.append(p)
+            direc.append(d)
         wl.append(np.full(n, float(src.wavelength_nm)))
         power.append(src.power * weight)
         begin = chief[src.name] + first

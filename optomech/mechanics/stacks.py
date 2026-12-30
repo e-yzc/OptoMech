@@ -10,7 +10,7 @@ from typing import cast
 
 from .._native import native
 from ..parts import catalog
-from .primitives import HOUSED, POLARIZATION_BODIES, optic_envelope, optic_thickness
+from .primitives import HOUSED, POLARIZATION_BODIES, optic_envelope, optic_thickness, profile_span
 from .shapes import _TOL, Shape, _corners, upright
 
 MIN_ENGAGEMENT_MM = 10.0  # least post length that must sit inside the holder
@@ -146,18 +146,12 @@ def held_thickness(el, mount_mech: dict) -> tuple[float, str] | None:
     more than its edge thickness; a convex face bulges out through the opening). A flat optic (HELD_FLAT: a mirror, a
     plate beamsplitter, a filter, a photodiode's housing) is its whole thickness (optic_thickness: its own
     `thickness`, else mechanical.thickness in its record)."""
-    from ..scene import surface_sag
-
     if el.type == "lens":
         s1, s2 = el.surfaces[0], el.surfaces[-1]
         t = math.dist(s1.origin, s2.origin)
         outer = el.outer_radius
         inner = min(outer, mount_mech.get("clear_aperture", mount_mech["optic_diameter"]) / 2)
-        rs = [inner + (outer - inner) * i / 16 for i in range(17)]
-        # a cylinder's (or a toroid's) faces reach every sag from its profile's at r down to the vertex's around the ring
-        if s1.cylinder or s1.curvature_y is not None or s2.curvature_y is not None:
-            rs = rs + [0.0]
-        extent = max(t / 2 + surface_sag(s2, r) for r in rs) - min(-t / 2 + surface_sag(s1, r) for r in rs)
+        extent = t + (profile_span(s2, inner, outer)[1] - profile_span(s1, inner, outer)[0])
         return extent, f"its glass outside the mount's {2 * inner:g} mm opening spans {extent:.2f} mm"
     if el.type in HELD_FLAT:
         held = optic_thickness(el)

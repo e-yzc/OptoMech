@@ -417,6 +417,11 @@ Solves the scene's `optimize` block: moves and turns the elements it names, with
 targets are met. Parts are never changed. The block's format is in
 [the optimize guide](../optomech/scene/guide/optimize.md).
 
+For a scalar `objective`, inspect `valid`, `feasible` and `converged`
+separately. The native solver supports translations of multiple separated
+inline components and one sensor with RMS and coverage constraints.
+The complete CLI also handles linked movements and least-squares targets.
+
 Use `--installed` to align mounted optics with the available adjusters.
 For example, vary the mount's pitch reading within its travel. A free rotation
 of the mounted optic would describe a different experiment. For assembly
@@ -953,7 +958,11 @@ uv run optomech audit-dimensions LA1509-A --tolerance-mm 0.05
 This reads recorded STEP measurements offline. Omit the part numbers to
 check the entire catalog. Compare the values in `checks` and inspect
 `unchecked_fields` before choosing a part. A measurement that could fall
-on either side of the tolerance after rounding is `uncertain`. A changed
+on either side of the tolerance after rounding is `uncertain`. Its
+`difference_interval_mm` gives the range of possible differences due to
+rounding. For unresolved audits, check `source_note` for vendor caveats and
+`missing_step_frame` for the coordinates still needed to place the STEP
+body. A file URL alone does not establish the part's datum. A changed
 record can make an earlier audit `stale`. Check critical dimensions against
 the current vendor drawing. Use `audit` to measure a cached STEP body again.
 
@@ -1018,7 +1027,11 @@ the solved prescription in `prescription_yaml` when requested.
 
 Use `--field-deg 2 0` to image a field at 2° towards detector x. Compare
 `mtf` and `sagittal_mtf` and read each colour's `chief_image_mm` to check
-lateral colour. The geometric trace and optimization stay on axis.
+lateral colour. Specify geometric fields independently with repeated
+`--trace-field-deg X Y` arguments, for example `--trace-field-deg 0 0 --trace-field-deg 2 0`.
+MCP accepts `fields_deg=[[0, 0], [2, 0]]`. These fields share the optimization
+weight equally. Each field reports per-colour distortion, field curvature and
+chromatic shifts under `by_source` in its `aberrations` entries.
 MCP accepts `field_deg=[2, 0]`.
 
 ## physical

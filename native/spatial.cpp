@@ -11,7 +11,8 @@ using Plane = Array<const double, -1, 2>;
 using Points = Array<const double, -1, -1>;
 using Indices = Array<const I, -1>;
 
-void spatial_nearest(Plane pts, I k, Array<I, -1, -1> out) {
+template<class Index>
+void spatial_nearest(Plane pts, I k, Array<Index, -1, -1> out) {
     const I n = pts.shape(0);
     om::check_rows(n, pts, out);
     if (k < 0 || (k && k >= n) || out.shape(1) != size_t(k) || om::overlaps(pts, out))
@@ -41,7 +42,8 @@ size_t spatial_sweep(Points pts, Indices order, double radius, Array<I, -1, 2> o
 
 void bind_spatial(nb::module_ &m) {
     using namespace nb::literals;
-    m.def("spatial_nearest", &spatial_nearest, "pts"_a.noconvert(), "k"_a, "out"_a.noconvert());
+    m.def("spatial_nearest", &spatial_nearest<I>, "pts"_a.noconvert(), "k"_a, "out"_a.noconvert());
+    m.def("spatial_nearest", &spatial_nearest<std::int32_t>, "pts"_a.noconvert(), "k"_a, "out"_a.noconvert());
     m.def("spatial_sweep", &spatial_sweep, "pts"_a.noconvert(), "order"_a.noconvert(), "radius"_a,
           "out"_a.noconvert());
 }

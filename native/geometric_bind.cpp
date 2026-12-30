@@ -22,7 +22,16 @@ void bind_geometric(nb::module_& m) {
     m.def("default_depths", &default_depths);
     using namespace nb::literals;
     m.def("missed_message", &missed_message);
+    m.def("stop_message", &stop_message);
     m.def("clipped_message", &clipped_message);
+    m.def("inline_optimize", [](std::string text, nb::callable part, nb::callable material,
+                                 std::size_t workers, const std::string& mode, int maximum) {
+        Records records([&](const std::string& key){return nb::cast<std::string>(part(key));},
+                        [&](const std::string& key){return nb::cast<std::string>(material(key));});
+        auto root=parse_scene_yaml(text);
+        auto report=inline_optimize(root, records, workers, mode, maximum, &text);
+        return nb::make_tuple(report,text);
+    });
     m.def("inline_report", [](const std::string& text, nb::callable part, nb::callable material,
                                std::size_t workers, bool primitives) {
         Records records([&](const std::string& key){return nb::cast<std::string>(part(key));},
@@ -52,7 +61,7 @@ void bind_geometric(nb::module_& m) {
                                  std::size_t workers) {
         Records records([&](const std::string& key){return nb::cast<std::string>(part(key));},
                         [&](const std::string& key){return nb::cast<std::string>(material(key));});
-        auto scene = build_scene(parse_yaml(text), records, true);
+        auto scene = build_scene(parse_yaml(text), records, LaunchMode::Batched);
         nb::gil_scoped_release release;
         return geometric_image(std::move(scene), detector, options, workers);
     });

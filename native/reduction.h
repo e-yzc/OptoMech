@@ -16,16 +16,18 @@ public:
 };
 
 // Retain the pairwise reduction order of the original contiguous float64 measurements.
-template<class F> double sum(std::size_t start, std::size_t n, const F& value) {
+template<class T = double, class F> T sum(std::size_t start, std::size_t n, const F& value) {
     if (n > 128) {
         auto half = (n / 2) & ~std::size_t(7);
-        return sum(start, half, value) + sum(start + half, n - half, value);
+        // Evaluate leaves in launch order for streamed, tiled inputs.
+        auto left = sum<T>(start, half, value);
+        return left + sum<T>(start + half, n - half, value);
     }
-    double acc[8]{};
+    T acc[8]{};
     std::size_t i = 0;
     for (; i+8 <= n; i += 8)
         for (int j = 0; j < 8; ++j) acc[j] += value(start + i + j);
-    double out = ((acc[0]+acc[1]) + (acc[2]+acc[3])) + ((acc[4]+acc[5]) + (acc[6]+acc[7]));
+    T out = ((acc[0]+acc[1]) + (acc[2]+acc[3])) + ((acc[4]+acc[5]) + (acc[6]+acc[7]));
     for (; i < n; ++i) out += value(start+i);
     return out;
 }

@@ -5,11 +5,12 @@
 
 namespace om::spatial {
 using physics::I;
-inline void nearest(const double* xy, I n, I k, I* indices) {
-    if (k < 0 || (k && k >= n)) throw std::invalid_argument("Invalid neighbour count");
+template<class Index>
+inline void nearest(const double* xy, I n, I k, Index* indices) {
+    if (k < 0 || (k && k >= n) || n > std::numeric_limits<Index>::max()) throw std::invalid_argument("Invalid neighbour count");
     if (!k) return;
     physics::View<const double, 2> pts{xy, {n, 2}};
-    physics::View<I, 2> out{indices, {n, k}};
+    physics::View<Index, 2> out{indices, {n, k}};
     double x0 = pts(0, 0), y0 = pts(0, 1), x1 = x0, y1 = y0;
     for (I i = 0; i < n; ++i) {
         if (!std::isfinite(pts(i, 0)) || !std::isfinite(pts(i, 1)))
@@ -86,7 +87,7 @@ inline void nearest(const double* xy, I n, I k, I* indices) {
             const double reach = ring * h;
             if (found == k && best.back().first < reach * reach) break;
         }
-        for (I m = 0; m < k; ++m) out(i, m) = best[m].second;
+        for (I m = 0; m < k; ++m) out(i, m) = static_cast<Index>(best[m].second);
     }
 }
 

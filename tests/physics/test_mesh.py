@@ -39,3 +39,24 @@ def test_plate_shift_in_a_broad_beam_and_upstream_monitor():
     shift = 10 * math.sin(theta - refracted) / math.cos(refracted)
     assert report["mesh_method"] == "forward"
     assert report["centroid_mm"] == pytest.approx([shift, 0], abs=2e-6)
+
+
+def test_real_intermediate_image_uses_air_gap_diffraction():
+    # The first plano-convex lens Fourier transforms the input. The second
+    # images that waist at unit magnification (2f on each side). For n=1.5
+    # the rear principal plane lies 2t/3 before the plane exit face.
+    f, t, w = 100., 3., .25
+
+    def lens(name, x):
+        return dict(name=name, type="lens", position=[x+t/2, 0, 0], axis=[1, 0, 0],
+                    material=1.5, thickness=t, diameter=4, r1=f/2, r2=math.inf)
+
+    second = 4*f+t/3
+    scene = scene_from_dict(dict(sources=[gaussian(w, rays=256)],
+                                 elements=[lens("A", f), lens("B", second), det(second+2*f+t/3)]))
+    report = physical_optics(scene, "det", source="src", solver="mesh", width_mm=5,
+                             output_width_mm=1.6, samples=512).report
+    assert report["path"][0]["propagation"] == "angular_spectrum"
+    assert report["power"] == pytest.approx(.96**4, rel=.001)
+    assert report["d4sigma_mm"] == pytest.approx([2*.000633*f/(math.pi*w)]*2, rel=.001)
+    assert not report["diagnostics"]

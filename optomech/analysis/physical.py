@@ -11,6 +11,7 @@ from dataclasses import dataclass
 
 import numpy as np
 
+from .._native import native, workers
 from ..engine.packing import split_phase
 from ..engine.trace import TraceResult, trace
 from ..scene import Scene, SceneError
@@ -48,17 +49,16 @@ def _irradiance(components: tuple[np.ndarray, ...]) -> np.ndarray:
 
 
 def _launch(src: Source, grid: AngularGrid) -> np.ndarray:
-    r2 = grid.x**2 + grid.x[:, None]**2
     if src.type == "gaussian":
         wavelength, _, _, w, curvature = gaussian_beam(src)
-        amplitude = math.sqrt(2 * src.power / math.pi) / w
-        field = amplitude * np.exp(r2 * (-1 / w**2 + 1j * math.pi * curvature / wavelength))
+        field = native.scalar_launch(grid.samples, grid.pitch_mm, src.power, w,
+                                     math.pi * curvature / wavelength, True, workers())
         if 2 * w * abs(curvature) * grid.pitch_mm >= wavelength / 2:
             grid.unresolved = True
             grid.diagnostics.append("Source wavefront may be undersampled. Increase samples at fixed width_mm.")
     else:
         radius = src.diameter / 2
-        field = (r2 <= radius**2).astype(complex) * (math.sqrt(src.power / math.pi) / radius)
+        field = native.scalar_launch(grid.samples, grid.pitch_mm, src.power, radius, 0., False, workers())
         if grid.width_mm < src.diameter:
             raise SceneError("width_mm must contain the whole collimated source")
     if abs(grid.power(field) - src.power) > .01 * src.power:
@@ -91,9 +91,7 @@ def _fraction(value: float | Spectrum, wavelength: float, cosine: float) -> floa
 def _phase(s: Surface, x: np.ndarray, y: np.ndarray, wavelength_nm: float) -> np.ndarray:
     if s.kind == "ideal":
         # Same signed spherical path as the ray kernel, rationalized on axis.
-        f = s.focal_length
-        r2 = x*x + y*y
-        return (-math.copysign(math.tau, f) * 1e6 / wavelength_nm) * r2 / (np.sqrt(f*f + r2) + abs(f))
+        return native.ideal_phase(np.ascontiguousarray(x), np.ascontiguousarray(y), s.focal_length, wavelength_nm)
     phase = np.zeros_like(x)
     for i, j, coefficient in s.phase_terms:
         phase += coefficient * x**i * y**j
@@ -161,7 +159,7 @@ def _coordinates(step: PathStep, basis: np.ndarray, grid: AngularGrid) -> tuple[
 
 def _follow(steps: list[PathStep], initial: np.ndarray, grid: AngularGrid,
             src: Source, output: AngularGrid | None = None,
-            planes: dict[str, float] | None = None) -> tuple[np.ndarray, np.ndarray, list[dict]]:
+            planes: dict[str, float] | None = None, *, adaptive: bool = False) -> tuple[np.ndarray, np.ndarray, list[dict]]:
     # propagate() returns a fresh grid even for zero distance. The shared launch is immutable.
     field = initial
     basis = np.array(src.frame[:2], dtype=float)
@@ -176,6 +174,10 @@ def _follow(steps: list[PathStep], initial: np.ndarray, grid: AngularGrid,
             width = planes[step.element.name]
             if width != grid.width_mm:
                 destination = AngularGrid(width, grid.samples, grid.wavelength_nm, grid.padding)
+        if adaptive and destination is not None and grid.width_mm == destination.width_mm:
+            destination.diagnostics.extend(grid.diagnostics)
+            destination.unresolved |= grid.unresolved
+            grid, destination = destination, None
         if destination is not None:
             from ..wave.scaled import scaled_fresnel
 
@@ -260,8 +262,8 @@ def _relay_candidate(scene: Scene, src: Source, target: Element) -> bool:
                 and max(el.diameter for el in lenses) > 64 * src.waist_diameter)
 
 
-def _gaussian_windows(src: Source, routes: list[list[PathStep]]) -> tuple[float, float] | None:
-    """Estimate four beam diameters at the widest upstream plane and at the port."""
+def _gaussian_windows(src: Source, routes: list[list[PathStep]]) -> list[float] | None:
+    """Estimate four beam diameters at launch and every arrival plane."""
     if src.type != "gaussian" or len(routes) != 1:
         return None
     lam, _, zr, radius, _ = gaussian_beam(src)
@@ -275,7 +277,32 @@ def _gaussian_windows(src: Source, routes: list[list[PathStep]]) -> tuple[float,
         widths.append(8 * math.sqrt(-lam / (math.pi * (1 / q).imag)))
         if face.kind == "ideal":
             q = 1 / (1 / q - 1 / face.focal_length)
-    return max(widths[:-1]), widths[-1]
+    return widths
+
+
+def _intermediate_windows(widths: list[float], route: list[PathStep], grid: AngularGrid) -> list[float] | None:
+    """Reserve narrow grids for well separated waists on a single, clear Gaussian route."""
+    wide = max(widths)
+    if min(widths[:-1]) * 4 >= max(widths[:-1]):
+        return None
+    # Changing grid implies Fresnel quadrature. Keep similar widths on
+    # angular spectrum and decline short, undersampled or high-angle legs.
+    planned = [w if 4*w < wide else wide for w in widths]
+    names = set()
+    lam = grid.wavelength_nm * 1e-6
+    for i, step in enumerate(route):
+        face = step.surface
+        if (step.element.name in names or face.aperture or face.aperture_radius < widths[i+1]/2
+                or np.linalg.norm(step.offset_mm) > 1e-9):
+            return None
+        names.add(step.element.name)
+        a, b = planned[i:i+2]
+        if a != b:
+            z = step.distance_mm
+            if (z <= 0 or max(a, b)**2 > grid.samples * lam * z
+                    or math.tau * ((a+b)/2)**4 > .8 * lam * z**3):
+                return None
+    return planned
 
 
 def physical_optics(scene: Scene, detector: str, *, source: str, width_mm: float | None = None, samples: int = 512,
@@ -360,10 +387,21 @@ def physical_optics(scene: Scene, detector: str, *, source: str, width_mm: float
     else:
         routes = geometry.steps(width_mm)
     widths = _gaussian_windows(src, routes) if not plane_widths_mm and (infer_width or solver == "scaled") else None
-    if widths and automatic and max(widths) > 4 * min(widths) and src.waist_diameter > 50 * src.wavelength_nm * 1e-6:
+    planned = None
+    if widths and infer_width and output_width_mm is None and (automatic or solver == "scaled"):
+        if src.waist_diameter > 50 * src.wavelength_nm * 1e-6:
+            planned = _intermediate_windows(widths, routes[0], grid)
+    if planned:
+        routes = geometry.steps(max(planned))
+        plane_widths_mm = {step.element.name: planned[i+1] for i, step in enumerate(routes[0][:-1])}
+        grid = AngularGrid(planned[0], samples, src.wavelength_nm, padding)
+        width_mm, output_width_mm = planned[0], planned[-1]
         solver = "scaled"
-    if widths and infer_width:
-        width_mm = widths[0] if solver == "scaled" else max(widths)
+    elif (widths and automatic and src.waist_diameter > 50 * src.wavelength_nm * 1e-6
+          and (max(widths[:-1]) > 4 * widths[-1] or widths[-1] > 4 * max(widths[:-1]))):
+        solver = "scaled"
+    if widths and infer_width and not planned:
+        width_mm = max(widths[:-1]) if solver == "scaled" else max(widths)
         if width_mm > grid.width_mm:
             routes = geometry.steps(width_mm)
             grid = AngularGrid(width_mm, samples, src.wavelength_nm, padding)
@@ -373,10 +411,10 @@ def physical_optics(scene: Scene, detector: str, *, source: str, width_mm: float
         if output_width_mm is None:
             if not widths:
                 raise SceneError("Give output_width_mm for this scaled propagation")
-            output_width_mm = widths[1]
+            output_width_mm = widths[-1]
         output = AngularGrid(output_width_mm, samples, src.wavelength_nm, padding)
     launch = grid.power(initial)
-    field, basis, path = _follow(routes[0], initial, grid, src, output, plane_widths_mm)
+    field, basis, path = _follow(routes[0], initial, grid, src, output, plane_widths_mm, adaptive=bool(planned))
     end = routes[0][-1]
     paths = [path]
     channels = {0: field}

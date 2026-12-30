@@ -74,7 +74,8 @@ double power(const Value& node) {
     return node.has("power") ? positive(node.get("power")) : 1;
 }
 
-void launch(Scene& scene, const Value& spec, I wi, bool defer) {
+void launch(Scene& scene, const Value& spec, I wi, LaunchMode mode) {
+    const bool defer=mode==LaunchMode::Batched, inventory=mode==LaunchMode::Inventory;
     Source source{};
     source.name = spec.get("name").text();
     source.type = spec.get("type").text();
@@ -116,6 +117,7 @@ void launch(Scene& scene, const Value& spec, I wi, bool defer) {
         }
         for (auto i = first; i < scene.rays.size(); ++i)
             scene.rays[i].power = flux * (scene.rays[i].power / weights.total());
+        source.count=launches.size();
     } else if (source.type == "collimated" || source.type == "gaussian" || source.type == "point") {
         const bool gaussian = source.type == "gaussian", point = source.type == "point";
         if (gaussian) {
@@ -157,15 +159,14 @@ void launch(Scene& scene, const Value& spec, I wi, bool defer) {
         if (source.wave) {
             require(!defer, "wave sources require the full field driver");
             // The field sampler selects position or angle after the first optic is known.
-            scene.rays.resize(source.first_ray + n, {source.name, {}, {}, 0., source.wavelength_nm, 0., wi});
+            if (!inventory) scene.rays.resize(source.first_ray + n, {source.name, {}, {}, 0., source.wavelength_nm, 0., wi});
         } else {
             require(!point || diameter < 90, "half_angle_deg must be less than 90");
-            if (!defer) emit_pupil(source, 0, n, scene.rays);
+            if (!defer && !inventory) emit_pupil(source, 0, n, scene.rays);
         }
     } else {
         throw std::invalid_argument("unsupported source: " + source.type);
     }
-    if (!defer) source.count = scene.rays.size() - source.first_ray;
     scene.rays_launched += source.count;
     scene.sources.push_back(std::move(source));
 }
@@ -532,7 +533,8 @@ void element(Scene& scene, Records& records, const Value& spec, std::vector<Surf
         params.keys({"diameter", "clear_aperture", "size", "pixel_um", "mode_field_diameter", "fiber"});
         if (params.has("fiber")) {
             require(!params.has("mode_field_diameter"), "specify either fiber or mode_field_diameter");
-            const auto& part = records.part(params.get("fiber").text());
+            e.fiber=params.get("fiber").text();
+            const auto& part = records.part(e.fiber);
             require(part.get("kind").text() == "fiber", "expected a catalog fibre");
             const auto& fit = part.get("mode_fit");
             const auto& band = part.get("optical").get("wavelength_range_nm").list();
@@ -806,7 +808,7 @@ Vec unit(const Vec& v) {
     Sum squares;
     for (double x : v) squares.add(x*x);
     const double norm = std::sqrt(squares.total());
-    require(norm > 0, "axis must not be the zero vector");
+    if (!(norm > 0)) throw std::invalid_argument("axis must not be the zero vector");
     return {v[0]/norm, v[1]/norm, v[2]/norm};
 }
 
@@ -832,24 +834,42 @@ std::array<double, 2> sunflower(std::size_t i, std::size_t n) {
     return {radius * std::cos(angle), radius * std::sin(angle)};
 }
 
-void emit_pupil(const Source& s, std::size_t first, std::size_t stop, std::vector<om::transport::Ray>& rays) {
-    const auto frame = frame_from_axis(s.axis);
-    const bool point = s.type == "point";
-    const double scale = point ? std::tan(s.waist_diameter * (pi / 180)) : s.waist_diameter;
-    const double weight = s.power * (1. / s.count);
+// One normalization and frame transform for streamed and in-memory pupils.
+// A preview supplies local samples, otherwise indices refer to the full disk.
+template<class Emit>
+static void launch_pupil(const Vec& origin, const Frame& frame, bool point, double size,
+                         std::size_t first, std::size_t stop, std::size_t total,
+                         const double* preview, Emit emit) {
+    const double scale = point ? std::tan(size * (pi / 180)) : size;
     for (std::size_t i = first; i < stop; ++i) {
-        const auto [u, v] = sunflower(i, s.count);
-        auto pos = s.position, dir = frame[2];
+        const auto [u,v] = preview ? std::array<double,2>{preview[2*i],preview[2*i+1]} : sunflower(i,total);
         if (point)
-            dir = world_vector(frame, unit({u * scale, v * scale, 1}));
+            emit(i, origin, world_vector(frame, unit({u * scale, v * scale, 1})));
         else
-            pos = offset(pos, world_vector(frame, {u * scale / 2, v * scale / 2, 0}), 1);
-        rays.push_back({s.name, pos, dir, weight, s.wavelength_nm, 0, s.wavelength_index});
+            emit(i, offset(origin, world_vector(frame, {u * scale / 2, v * scale / 2, 0}), 1), frame[2]);
     }
 }
 
-Scene build_scene(const Value& root, Records& records, bool defer_launch) {
-    root.keys({"name", "elements", "sources", "table", "mount_defaults", "optimize", "fresnel", "children", "coupling", "cages"});
+void pupil_columns(const Vec& origin, const Frame& frame, bool point, double size,
+                   std::size_t first, std::size_t stop, std::size_t total,
+                   const double* preview, double* positions, double* directions) {
+    launch_pupil(origin, frame, point, size, first, stop, total, preview,
+                 [&](std::size_t i, const Vec& pos, const Vec& dir) {
+        std::copy(pos.begin(), pos.end(), positions + (i-first)*3);
+        std::copy(dir.begin(), dir.end(), directions + (i-first)*3);
+    });
+}
+
+void emit_pupil(const Source& s, std::size_t first, std::size_t stop, std::vector<om::transport::Ray>& rays) {
+    const double weight = s.power * (1. / s.count);
+    launch_pupil(s.position, frame_from_axis(s.axis), s.type=="point", s.waist_diameter, first, stop, s.count,
+                 nullptr, [&](std::size_t, const Vec& pos, const Vec& dir) {
+        rays.push_back({s.name, pos, dir, weight, s.wavelength_nm, 0, s.wavelength_index});
+    });
+}
+
+Scene build_scene(const Value& root, Records& records, LaunchMode mode) {
+    root.keys({"name", "elements", "sources", "table", "mount_defaults", "optimize", "fresnel", "children", "coupling", "cages", "obstacles"});
     if (root.has("coupling")) {
         const auto& coupling = root.get("coupling");
         coupling.keys({"model"});
@@ -878,7 +898,7 @@ Scene build_scene(const Value& root, Records& records, bool defer_launch) {
         auto where = std::find(wavelengths.begin(), wavelengths.end(), nm);
         const auto wi = where - wavelengths.begin();
         if (where == wavelengths.end()) wavelengths.push_back(nm);
-        launch(scene, src, wi, defer_launch);
+        launch(scene, src, wi, mode);
     }
     require(!scene.sources.empty(), "scene has no sources");
     std::vector<Surface> faces, edges;
@@ -886,11 +906,21 @@ Scene build_scene(const Value& root, Records& records, bool defer_launch) {
         unique_name(spec);
         element(scene, records, spec, faces, edges);
     }
+    if (root.has("obstacles")) {
+        for (const auto& spec : root.get("obstacles").list()) {
+            spec.keys({"name", "center", "size", "yaw_deg"});
+            unique_name(spec);
+            mech::Body body{spec.get("center").vec(), spec.get("size").vec()};
+            for (auto d : body.size) require(d > 0, "obstacle dimensions must be positive");
+            body.yaw = dimension(spec.num("yaw_deg", 0)) * (pi / 180);
+            scene.obstacles.emplace_back(spec.get("name").text(), body);
+        }
+    }
     faces.insert(faces.end(), edges.begin(), edges.end());
     pack(records, faces, wavelengths, scene.packed);
-    require(!defer_launch || !scene.polarized, "polarization needs the full driver");
-    if (scene.wave) launch_wave(scene);
-    if (scene.polarized) polarize_launch(scene);
+    require(mode!=LaunchMode::Batched || !scene.polarized, "polarization needs the full driver");
+    if (mode==LaunchMode::Full && scene.wave) launch_wave(scene);
+    if (mode==LaunchMode::Full && scene.polarized) polarize_launch(scene);
     scene.assemblies = pack_mechanics(scene, records, scene.packed);
     return scene;
 }

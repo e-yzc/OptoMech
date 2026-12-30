@@ -13,6 +13,7 @@ namespace optomech {
 struct Value {
     enum Kind { Null, Scalar, Mapping, Sequence } kind = Null;
     bool plain = false;
+    std::size_t index = 0; // character offset in the original document
     std::string scalar;
     std::map<std::string, Value> fields;
     std::vector<Value> items;

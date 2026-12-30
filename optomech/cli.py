@@ -53,7 +53,8 @@ def _cmd_sequential(args) -> dict:
     spec, report = run_design(load_prescription(args.scene), optimize=args.optimize is not None,
                               imaging=args.imaging or args.png is not None, export_only=args.export_only,
                               rays=args.rays, batch_size=args.batch_size, samples=args.samples,
-                              defocus_mm=args.defocus_mm, weights=args.weights, field_deg=args.field_deg)
+                              defocus_mm=args.defocus_mm, weights=args.weights, field_deg=args.field_deg,
+                              fields_deg=args.trace_field_deg)
     outputs = {}
     if args.optimize:
         outputs["optimize"] = yaml.safe_dump(prescription_data(spec), sort_keys=False).encode()
@@ -452,8 +453,10 @@ def main(argv: list[str] | None = None) -> int:
     seq.add_argument("--optimize", metavar="OUTPUT.yaml", help="optimize and write a new prescription")
     seq.add_argument("--imaging", action="store_true", help="compute the diffraction PSF and MTF")
     seq.add_argument("--samples", type=int, default=128, help="pupil samples per side for imaging")
+    seq.add_argument("--trace-field-deg", type=float, nargs=2, action="append", metavar=("X", "Y"),
+                     help="trace and optimize this geometric field in degrees (repeat for multiple fields)")
     seq.add_argument("--field-deg", type=float, nargs=2, metavar=("X", "Y"),
-                     help="image a field tilted toward local x and y in degrees (geometric report stays axial)")
+                     help="image a field tilted toward local x and y in degrees")
     seq.add_argument("--defocus-mm", type=float, nargs="+", help="image plane offsets in mm")
     seq.add_argument("--weights", type=float, nargs="+", help="relative incident powers in wavelength order")
     seq.add_argument("--png", help="write the PSF image to a new PNG")

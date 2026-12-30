@@ -4,7 +4,9 @@
 #include <algorithm>
 #include <cmath>
 #include <complex>
+#include <optional>
 #include <vector>
+#include <nanobind/stl/optional.h>
 
 namespace nb = nanobind;
 namespace {
@@ -83,11 +85,18 @@ double phase_step(Complex a, Complex b) {
     return std::arg(std::conj(a) * b);
 }
 
-auto remap(Grid x, Grid y, Mask valid, Field field, double origin, double pitch, size_t n) {
+auto remap(Grid x, Grid y, Mask valid, Field field, double origin, double pitch, size_t n,
+           std::optional<Grid> opl, std::optional<Mask> live, double half_wave) {
     Mesh m(x, y, valid);
     om::check_rows(m.rows, field);
     if (m.cols != field.shape(1) || n < 2 || n > 4096 || !std::isfinite(origin) || !std::isfinite(pitch) || pitch <= 0)
         throw nb::value_error("Invalid pupil remap grid");
+    if (bool(opl) != bool(live) || (opl && (!(half_wave > 0) || !std::isfinite(half_wave)
+            || opl->shape(0) != m.rows || opl->shape(1) != m.cols
+            || live->shape(0) != m.rows || live->shape(1) != m.cols)))
+        throw nb::value_error("Invalid optical path or illumination grid");
+    const auto* path = opl ? opl->data() : nullptr;
+    const auto* lit = live ? live->data() : nullptr;
     om::Owned<Complex> output(n, n);
     {
         nb::gil_scoped_release release;
@@ -98,7 +107,16 @@ auto remap(Grid x, Grid y, Mask valid, Field field, double origin, double pitch,
         auto triangle = [&](size_t a, size_t b, size_t c) {
             const double bx = m.x[b]-m.x[a], by = m.y[b]-m.y[a];
             const double cx = m.x[c]-m.x[a], cy = m.y[c]-m.y[a];
-            const double inv = 1 / m.area(bx, by, cx, cy);
+            const double det = m.area(bx, by, cx, cy);
+            // Resolve the Cartesian gradient on the actual raster triangle.
+            // A rotated edge can hide an aliased phase ramp on the output grid.
+            if (lit && lit[a] && lit[b] && lit[c]) {
+                const double db = path[b]-path[a], dc = path[c]-path[a];
+                const double slope = std::max(std::abs(db*cy-by*dc),std::abs(bx*dc-db*cx));
+                if (!(slope*pitch < std::abs(det)*half_wave))
+                    throw std::invalid_argument("Projected pupil phase exceeds Nyquist. Increase grid sampling.");
+            }
+            const double inv = 1 / det;
             constexpr double eps = 1e-9;
             auto lo = [&](const double *axis) {
                 return std::max(0., std::ceil((std::min({axis[a], axis[b], axis[c]}) - origin) / pitch - eps));
@@ -159,5 +177,6 @@ void bind_mesh_map(nb::module_ &m) {
     using namespace nb::literals;
     m.def("mesh_jacobian", &jacobian, "x"_a.noconvert(), "y"_a.noconvert(), "valid"_a.noconvert(), "pitch"_a);
     m.def("mesh_remap", &remap, "x"_a.noconvert(), "y"_a.noconvert(), "valid"_a.noconvert(),
-          "field"_a.noconvert(), "origin"_a, "pitch"_a, "samples"_a);
+          "field"_a.noconvert(), "origin"_a, "pitch"_a, "samples"_a,
+          "opl"_a.noconvert() = nb::none(), "live"_a.noconvert() = nb::none(), "half_wave"_a = 0.);
 }

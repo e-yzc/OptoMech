@@ -32,7 +32,7 @@ inline std::pair<double,double> focal_lengths(const std::vector<Face>& faces) {
 
 inline void residuals(const std::vector<Face>& faces, double launch, double pupil, std::size_t rays,
                       std::size_t batch, std::size_t workers, const std::vector<Objective>& goals,
-                      double* residual, double* measured) {
+                      double* residual, double* measured, std::array<double,2> field = {}) {
     bool opd = false, focus = false, individual = false;
     for (const auto& goal : goals) {
         opd |= goal.measure == opd_rms;
@@ -43,7 +43,7 @@ inline void residuals(const std::vector<Face>& faces, double launch, double pupi
     std::vector<double> sphere(opd ? rays : 0);
     const auto summary = trace(faces, launch, pupil, 1., 0., rays, batch, workers,
                                nullptr, nullptr, 0, opd ? sphere.data() : nullptr,
-                               detail.empty() ? nullptr : detail.data());
+                               detail.empty() ? nullptr : detail.data(), field);
     const auto [w, x, y, rms, opl] = summary.metrics();
     if (!(w > 0) || summary.counts[detected] != rays)
         throw std::invalid_argument("Optimization requires an unvignetted pupil without misses or total internal reflection");
@@ -80,9 +80,9 @@ inline void residuals(const std::vector<Face>& faces, double launch, double pupi
 inline void equations(const std::vector<std::vector<Face>>& tables, double launch, double pupil,
                       std::size_t rays, std::size_t batch, std::size_t workers,
                       const std::vector<Objective>& goals, std::size_t rows, const double* spans,
-                      double* result, double* measured) {
+                      double* result, double* measured, std::array<double,2> field = {}) {
     // With an accepted trial the caller already has the nominal residual.
-    if (measured) residuals(tables[0], launch, pupil, rays, batch, workers, goals, result, measured);
+    if (measured) residuals(tables[0], launch, pupil, rays, batch, workers, goals, result, measured, field);
     const auto variables = tables.size()/2;
     if (!variables) return;
     // Small pupils run serially inside trace. Give each task independent
@@ -93,8 +93,8 @@ inline void equations(const std::vector<std::vector<Face>>& tables, double launc
         for (auto j=first; j<stop; ++j) {
             auto* column = result + (j+1)*rows;
             if (!(spans[j] > 0)) throw std::invalid_argument("Jacobian needs a positive trial interval");
-            residuals(tables[2*j+1], launch, pupil, rays, batch, workers, goals, other.data(), scratch.data());
-            residuals(tables[2*j+2], launch, pupil, rays, batch, workers, goals, column, scratch.data());
+            residuals(tables[2*j+1], launch, pupil, rays, batch, workers, goals, other.data(), scratch.data(), field);
+            residuals(tables[2*j+2], launch, pupil, rays, batch, workers, goals, column, scratch.data(), field);
             for (std::size_t i=0; i<rows; ++i) column[i] = (column[i]-other[i])/spans[j];
         }
     };

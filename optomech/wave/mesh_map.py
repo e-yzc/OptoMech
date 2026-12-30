@@ -29,7 +29,8 @@ def jacobian(x: np.ndarray, y: np.ndarray, valid: np.ndarray, pitch: float) -> n
         raise SceneError(str(exc)) from exc
 
 
-def remap(x: np.ndarray, y: np.ndarray, valid: np.ndarray, field: np.ndarray, axis: np.ndarray) -> np.ndarray:
+def remap(x: np.ndarray, y: np.ndarray, valid: np.ndarray, field: np.ndarray, axis: np.ndarray,
+          *, opl: np.ndarray | None = None, live: np.ndarray | None = None, half_wave: float = 0.) -> np.ndarray:
     """Interpolate a flux-corrected field onto equal, uniformly spaced output axes.
 
     The input amplitude must already include the inverse square root of the area ratio.
@@ -45,7 +46,9 @@ def remap(x: np.ndarray, y: np.ndarray, valid: np.ndarray, field: np.ndarray, ax
     pitch = (axis[-1] - axis[0]) / (len(axis) - 1)
     if pitch <= 0 or not np.allclose(np.diff(axis), pitch, rtol=1e-9, atol=0):
         raise SceneError("The output pupil needs a uniform increasing axis")
+    path = None if opl is None else np.ascontiguousarray(opl, dtype=float)
+    bright = None if live is None else np.ascontiguousarray(live, dtype=np.uint8)
     try:
-        return native.mesh_remap(*mesh, values, axis[0], pitch, len(axis))
+        return native.mesh_remap(*mesh, values, axis[0], pitch, len(axis), path, bright, half_wave)
     except ValueError as exc:
         raise SceneError(str(exc)) from exc

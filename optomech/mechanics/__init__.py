@@ -438,11 +438,6 @@ def blocked_advice(blocker: dict, built: dict, ray_z: float | None = None) -> st
 # ---------------------------------------------------------------- parts list
 
 
-# A fibre is priced per metre (unit "m" on its line) and a scene gives no fibre length: its line counts this many metres
-# per detector that uses it, and says so.
-FIBER_LENGTH_M = 1.0
-
-
 def parts_list(scene) -> dict:
     used: dict[str, list[str]] = {}
     unlisted = []
@@ -466,40 +461,17 @@ def parts_list(scene) -> dict:
     if scene.table:
         used.setdefault(scene.table["part"].upper(), []).append("table")
     items = []
-    assumptions = []
     for key, names in used.items():
         record = catalog.load_part(key)
         price = (record.get("commercial") or {}).get("price_usd")
         item = {
-            "part_number": record["part_number"], "vendor": record["vendor"], "quantity": len(names),
+            "part_number": record["part_number"], "vendor": record["vendor"],
             "kind": record["kind"], "description": record["description"], "used_by": names,
             "orderable": not record["source"].get("synthetic", False),
-            "price_usd": price, "cost_usd": None if price is None else round(price * len(names), 2),
-            "unit": "piece",
+            "price_usd": price,
         }
-        if record["kind"] == "fiber":  # sold by length, and a scene gives no fibre length
-            item["unit"] = "m"
-            priced = price is not None
-            item["note"] = (f"Fibre is sold by length and the scene gives none: quantity is {FIBER_LENGTH_M:g} m per "
-                            "detector that uses it" + (", price_usd is per metre" if priced else ", no list price")
-                            + ". Order the length the setup needs.")
-            assumptions.append(f"{record['part_number']}: {FIBER_LENGTH_M:g} m of fibre for each of "
-                               f"{', '.join(repr(n) for n in names)}, {FIBER_LENGTH_M * len(names):g} m in all; "
-                               + ("priced_subtotal_usd prices that length and " if priced else "")
-                               + "total_parts counts each metre as one")
         items.append(item)
-    order = ["breadboard", "lens", "prism", "mirror", "beamsplitter", "filter", "grating", "phase_plate", "polarizer",
-             "waveplate", "faraday_rotator", "aom", "detector", "fiber", "block", "mount", "adapter", "post", "post_holder", "base"]
-    items.sort(key=lambda i: (order.index(i["kind"]), i["part_number"]))
-    # A subtotal covers only priced records. Custom items also leave the complete cost unknown.
-    subtotal = round(sum(i["cost_usd"] for i in items if i["cost_usd"] is not None), 2)
-    unpriced = [i["part_number"] for i in items if i["price_usd"] is None]
-    return {"items": items, "total_parts": sum(i["quantity"] for i in items), "not_in_catalog": unlisted,
-            "not_orderable": [i["part_number"] for i in items if not i["orderable"]],
-            "priced_subtotal_usd": subtotal, "total_cost_usd": None if unpriced or unlisted else subtotal,
-            "unpriced": unpriced,
-            # what the totals take that the scene does not say (a fibre's length); empty where they take nothing
-            "assumptions": assumptions}
+    return native.parts_bill(items, unlisted)
 
 
 # Public layout queries for mount selectors and drawing extents.

@@ -764,6 +764,23 @@ def optimize(text: str, max_iterations: int = 40, use_vendor: bool = False, png:
 
         if png or gain_stop is not None:
             raise SceneError("optimization PNG and gain_stop require least-squares targets")
+        if (settings is None and rays is None and finalize is None and not use_vendor
+                and collision_mode in ("primitives", "skipped") and type(max_iterations) is int
+                and 0 < max_iterations <= 2147483647):
+            import json
+
+            from .._native import native, workers
+            from ..geometric import _material, _part
+
+            try:
+                report_text, solved_text = native.inline_optimize(
+                    text, _part, _material, workers(), collision_mode, max_iterations)
+            except ValueError:
+                pass  # Unsupported geometry or diagnostics need the complete driver.
+            else:
+                native_result = json.loads(report_text)
+                native_result.pop("collision_mode", None)
+                return native_result, solved_text
         result, _, _ = solve_placement(problem, max_iterations, use_vendor=use_vendor,
                                        collision_mode=collision_mode, verify_scene=verify_scene)
         return result, solved_text

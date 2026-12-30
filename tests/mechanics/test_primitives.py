@@ -137,6 +137,15 @@ def test_a_ring_mount_takes_the_glass_outside_its_opening():
         with pytest.raises(SceneError, match="up to 7.1 mm"):
             bench([_optic(**window, thickness=t)])
     bench([_optic(**window, thickness=7.0)])
+    # A saddle can protrude into the retaining lip on its weaker axis,
+    # even when the stronger curvature recedes into the glass.
+    saddle = {**window, "r1": [40, -80]}
+    with pytest.raises(SceneError, match="up to 7.1 mm"):
+        bench([_optic(**saddle, thickness=6.4)])
+    lens = bench([_optic(**saddle, thickness=6.)]).elements[0]
+    extent, _ = mechanics.held_thickness(lens, {"optic_diameter": 25.4, "clear_aperture": 22.9})
+    assert extent == pytest.approx(6 + 80 - math.sqrt(80**2 - 12.7**2), abs=1e-10)
+
 
 
 def test_a_curved_mirror_box_takes_its_face_from_vertex_to_rim():
@@ -153,4 +162,4 @@ def test_a_curved_mirror_box_takes_its_face_from_vertex_to_rim():
     zs = [(r := a * i / 1000) ** 2 / (100 + math.sqrt(100 ** 2 - r * r)) + a4 * r ** 4 for i in range(1001)]
     assert 0 < zs[-1] < max(zs) - 0.15  # the face rises to about 9 mm out, then turns back towards the rim
     lo, hi = span(type="mirror", diameter=25.4, radius=100, asphere=[a4])
-    assert hi == pytest.approx(max(zs), abs=0.01) and lo == pytest.approx(-6.0)
+    assert hi == pytest.approx(max(zs), abs=1e-6) and lo == pytest.approx(-6.0)

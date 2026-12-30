@@ -1,4 +1,6 @@
 #include "mechanics.h"
+#include "bill.h"
+#include "scene.h"
 #include "owned.h"
 #include "physics.h"
 
@@ -102,7 +104,45 @@ auto pack(nb::list bodies, size_t width) {
 } // namespace
 
 void bind_mechanics(nb::module_& m) {
+    m.def("parts_bill", [](nb::list items,nb::list missing) {
+        optomech::Bill bill;
+        for (auto item : items) {
+            auto names=nb::cast<nb::list>(item["used_by"]);
+            auto kind=nb::cast<std::string>(item["kind"]);
+            std::string users;
+            if (kind=="fiber") for (auto name : names) {
+                if (!users.empty()) users+=", ";
+                users+=nb::cast<std::string>(nb::repr(name));
+            }
+            bill.add(nb::cast<std::string>(item["part_number"]),kind,nb::len(names),
+                     nb::cast<std::optional<double>>(item["price_usd"]),nb::cast<bool>(item["orderable"]),users);
+        }
+        bill.finish(!nb::len(missing));
+        nb::list ordered;
+        for (const auto& line : bill.lines) {
+            auto row=nb::cast<nb::dict>(items[line.index]);
+            row["quantity"]=nb::len(nb::cast<nb::list>(row["used_by"]));
+            row["cost_usd"]=line.cost;
+            row["unit"]=line.note.empty() ? "piece" : "m";
+            if (!line.note.empty()) row["note"]=line.note;
+            ordered.append(row);
+        }
+        nb::dict result;
+        result["items"]=ordered;
+        result["total_parts"]=bill.count;
+        result["not_in_catalog"]=missing;
+        result["not_orderable"]=bill.not_orderable;
+        result["priced_subtotal_usd"]=bill.subtotal;
+        result["total_cost_usd"]=bill.total;
+        result["unpriced"]=bill.unpriced;
+        result["assumptions"]=bill.assumptions;
+        return result;
+    });
     using namespace optomech::mech;
+    m.def("profile_span", [](double c, double conic, const std::vector<double>& terms,
+                             double inner, double outer, std::optional<double> sweep) {
+        return optomech::Profile{conic,terms}.span(c,inner,outer,sweep);
+    });
     m.def("pack_bodies", &pack);
     m.def("place_bases", &bases);
     m.def("table_holes", [](XY corner, XY size, double pitch, double inset) {

@@ -23,15 +23,14 @@ def check(engine):
         page.locator("#name").fill("Focus")
         page.locator("#submit").click()
         viewer = page.frame_locator("iframe")
-        viewer.locator('.bottomDock [data-side="bottom"] [data-tab="scene"].on').wait_for()
+        viewer.locator('[data-side="right"] [data-tab="scene"].on').wait_for()
         assert viewer.locator("#tab-scene").evaluate("e => getComputedStyle(e.parentNode).backgroundColor") == panel_color
-        viewer.locator('.bottomDock [data-side="bottom2"] [data-tab="analysis"].on').wait_for()
-        assert viewer.locator('.bottomDock [data-side="bottom2"] [data-tab="monitors"]').is_visible()
+        viewer.locator('[data-side="right2"] [data-tab="monitors"].on').wait_for()
+        assert viewer.locator('[data-side="right2"] [data-tab="analysis"]').is_visible()
         active_view = viewer.locator('button[data-view][aria-pressed="true"]')
         assert active_view.get_attribute("data-view") == "schematic"
-        viewer.locator("#viewTools").click()
-        viewer.locator('#views [data-view="iso"]').click()
-        assert active_view.get_attribute("data-view") == "iso"
+        viewer.locator('#viewGroup [data-view="persp"]').click()
+        assert active_view.get_attribute("data-view") == "persp"
         assert viewer.locator("#sourcesOn").is_checked() and not viewer.locator("#labelsOn").is_checked()
         source = viewer.locator(".label.src").first
         source.wait_for()
@@ -87,7 +86,6 @@ def check(engine):
         viewer.locator("#undo").click()
         assert x.input_value() == "50"
         x.fill("60")
-        viewer.locator("#addTools").click()
         viewer.locator("#add").click()
         viewer.locator("#partX").wait_for()
         assert viewer.locator("#partX").input_value() == "85", viewer.locator("#partX").input_value()
@@ -144,10 +142,12 @@ def check(engine):
         viewer.locator("#moreTools").click()
         viewer.locator("#keys").click()
         search = viewer.get_by_role("searchbox", name="Find a command")
-        search.fill("top")
+        search.fill("schematic")
         search.press("Enter")
         assert not viewer.locator("#commands").is_visible()
-        assert active_view.get_attribute("data-view") == "top"
+        assert active_view.get_attribute("data-view") == "schematic"
+        viewer.locator('#axisKey [data-plane="top"]:visible').click()
+        viewer.locator('#axisKey .cubeFace.active[data-plane="bottom"]').wait_for()
         result = page.evaluate("""async () => {
             const call = async (path, body) => {
                 const r = await fetch('/design/Focus.yaml/api/' + path,

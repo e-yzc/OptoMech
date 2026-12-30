@@ -134,6 +134,19 @@ void bind_scene(nb::module_& m) {
         auto frame = optomech::frame_from_axis(axis);
         return axes(frame);
     });
+    m.def("pupil_columns", [](const Vec& origin, const Frame& frame, bool point, double size,
+                              std::size_t first, std::size_t stop, std::size_t total,
+                              std::optional<om::Array<const double, -1, 2>> preview) {
+        if (first > stop || stop > total) throw nb::value_error("invalid pupil range");
+        if (preview) om::check_rows(total, *preview);
+        om::Owned<double> pos(stop-first,3), dir(stop-first,3);
+        {
+            nb::gil_scoped_release release;
+            pupil_columns(origin, frame, point, size, first, stop, total,
+                          preview ? preview->data() : nullptr, pos.data(), dir.data());
+        }
+        return nb::make_tuple(pos.array(), dir.array());
+    });
     m.def("sunflower", [](om::Array<double, -1> u, om::Array<double, -1> v,
                            std::size_t first, std::size_t total) {
         om::check_rows(u.size(), u, v);

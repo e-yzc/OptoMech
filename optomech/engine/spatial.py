@@ -12,13 +12,13 @@ import numpy as np
 from .._native import native
 
 
-def nearest(points: np.ndarray, k: int) -> np.ndarray:
+def nearest(points: np.ndarray, k: int, *, compact=False) -> np.ndarray:
     """(n, min(k, n - 1)): for each of n points of a plane (n, 2), the indices of its k nearest other points,
     nearest first; among points equally far, the lower index first."""
     pts = np.require(points, dtype=np.float64, requirements=("C", "A"))
     n = pts.shape[0]
     k = max(min(k, n - 1), 0)
-    out = np.empty((n, k), dtype=np.int64)
+    out = np.empty((n, k), dtype=np.int32 if compact and n <= 2**31 - 1 else np.int64)
     if k:
         native.spatial_nearest(pts, k, out)
     return out

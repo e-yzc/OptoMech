@@ -126,7 +126,7 @@ def _arrivals(L: Launch, local: np.ndarray, keys: np.ndarray, first: int, state:
         return found, j, seam
     ray = local + first
     path = keys - ray * RAY_STRIDE
-    nb = L.neighbours[local[mi], mk]
+    nb = L.neighbours[local[mi], mk].astype(np.int64, copy=False)
     if copy is None:
         c = _other_path(ray, path, nb + first, mi, ray, path)
     else:  # each copy apart: ids 2 ray + copy
@@ -194,7 +194,25 @@ def _expansion_residuals(L: Launch, local: np.ndarray, keys: np.ndarray, state: 
         return np.where(good[..., None], e / np.maximum(d2, 1e-300)[..., None], 0.0)
 
     if tiled:
-        return tile
+        # Width trials visit tiles in ascending order. Cache a fixed prefix
+        # rather than evicting each tile just before the next trial needs it.
+        cached: dict[tuple[int, int], np.ndarray] = {}
+        # Spend at most the 40 bytes per hit freed by compact arrival
+        # indices and streamed scores on large pupils.
+        remaining = min(_REPLAY_RESIDUAL_BYTES, max(2 * 2**20, 40 * len(local)))
+
+        def replay(a, stop):
+            nonlocal remaining
+            key = (a, stop)
+            if key in cached:
+                return cached[key]
+            data = tile(a, stop)
+            if data.nbytes <= remaining:
+                cached[key] = data
+                remaining -= data.nbytes
+            return data
+
+        return replay
     if len(local) <= 4096:
         return tile(0, len(local))
     result = np.empty((*found.shape, 4), dtype=_F)
