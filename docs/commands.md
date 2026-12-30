@@ -601,7 +601,8 @@ agent session step by step instead. The same memory check applies to live scenes
 Use `--rays N` to reduce sampling or `--allow-large` to accept the estimated memory use.
 The viewer opens in **Schematic**. Press **1** for Schematic, **2** for Top, **3** for 3D
 or **4** for Iso. Click **3D** for perspective or use its arrow for Top and Iso.
-Press **F** to fit the bench. Toggle **Snap** in the bottom status bar or press **S**.
+Click **Fit** at the top left of the viewer or press **F** to fit the bench.
+Toggle **Snap** in the bottom status bar or press **S**.
 **Analysis** and **Monitors** share the right panel.
 The other tabs sit on the left. Narrow windows group the tabs in a single panel.
 The **Scene** tab contains the searchable component tree and parts list.

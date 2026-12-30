@@ -19,7 +19,9 @@ def test_view_shortcuts_and_3d_submenu():
     run_js(r"""
 import {readFileSync} from 'node:fs';
 const html = readFileSync('index.html','utf8');
-const direct = html.split('id="viewGroup"')[1].split('data-view="fit"')[0];
+const direct = html.split('id="viewGroup"')[1].split('id="history"')[0];
+assert.ok(!direct.includes('data-view="fit"'));
+assert.match(html.split('id="stage"')[1].split('<aside')[0],/data-view="fit"[^>]*aria-keyshortcuts="F"/);
 const submenu = html.split('id="views" popover>')[1].split('</div>')[0];
 assert.ok(html.split('<footer id="traceBar">')[1].split('</footer>')[0].includes('id="snapBtn"'));
 function buttons(markup) {

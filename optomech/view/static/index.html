@@ -58,13 +58,19 @@
   .tab summary small.warn { color:var(--warn); }
   #tab-scene h1 { overflow-wrap:anywhere; }
   #stage { position: relative; min-width: 0; overflow: hidden; }
-  #rayPreview { position:absolute; top:12px; left:12px; z-index:1; padding:5px 9px; pointer-events:none;
+  #fitView { position:absolute; top:12px; left:12px; z-index:6; display:grid; place-items:center;
+    width:34px; height:34px; padding:0; background:#151d27f5; color:#d4e0ed;
+    border:1px solid #45586c; border-radius:9px; box-shadow:0 3px 10px #0003; cursor:pointer; }
+  #fitView:is(:hover,:focus-visible) { background:#263746; color:white; border-color:var(--sel); }
+  #viewStatus { position:absolute; top:12px; left:54px; right:12px; z-index:1; pointer-events:none;
+    display:flex; flex-direction:column; align-items:flex-start; gap:6px; }
+  #rayPreview { padding:5px 9px;
     font-size:12px; font-variant-numeric:tabular-nums; border-radius:5px; background:#142537ed; color:#b8dcfc;
-    max-width:calc(100% - 24px); overflow-wrap:anywhere; }
+    max-width:100%; overflow-wrap:anywhere; }
   #rayPreview button { pointer-events:auto; color:inherit; background:none; font:inherit; border:none; padding:0; cursor:pointer; }
   #rayPreview button:hover { text-decoration:underline; }
   #rayPreview[data-quality=error] { color:#ffb1ab; background:#411b1bea; }
-  #mountStatus { position:absolute; top:48px; left:12px; z-index:1; max-width:min(420px,85%);
+  #mountStatus { max-width:min(420px,100%); overflow-wrap:anywhere;
     background:#142537ed; color:#aadeff; padding:6px 9px; border-radius:5px; font-size:12px; pointer-events:none; }
   #mountStatus.warn { color:var(--warn); background:#302816ed; }
   #stage canvas { display: block; }
@@ -402,7 +408,6 @@
       <button data-view="persp" aria-keyshortcuts="3" title="3D perspective">3D</button>
       <button class="btn dropdown" id="viewTools" popovertarget="views" aria-label="Other 3D views" title="Top (2) and Iso (4)"></button>
     </div>
-    <button data-view="fit" aria-keyshortcuts="F" title="Fit the scene">Fit</button>
   </div>
   <div class="toolGroup documentTools">
     <span id="history" class="seg" hidden>
@@ -624,6 +629,7 @@
   </form>
 </dialog>
   <div id="stage" tabindex="-1">
+    <button id="fitView" type="button" data-view="fit" aria-label="Fit" aria-keyshortcuts="F" title="Fit the scene (F)"></button>
     <div id="focalGuides" aria-hidden="true"></div>
     <div id="opticTools"></div>
     <button id="moveHandle" hidden title="Move along a world axis · M for offsets" aria-label="Show move handles" aria-pressed="false">✥</button>
@@ -637,8 +643,10 @@
     <div id="modehint"></div>
 
     <canvas id="axisKey" aria-label="World axes"></canvas>
-    <div id="rayPreview" hidden></div>
-    <div id="mountStatus" hidden></div>
+    <div id="viewStatus">
+      <div id="rayPreview" hidden></div>
+      <div id="mountStatus" hidden></div>
+    </div>
     <div id="hint">drag to orbit right-drag to pan scroll to zoom click to inspect redraws when the scene file is saved</div>
     <div id="scalebar"><div id="scaleline"></div><span id="scaletext"></span></div>
   </div>
@@ -890,6 +898,7 @@ function wavelengthRGB(nm) {
 const css = rgb => new THREE.Color(...rgb).getStyle();
 const $ = id => document.getElementById(id);
 const viewControls = toolbar($);
+$('fitView').append(icon('fit'));
 designStudio({$,h,background:scene.background});
 $('snapCue').prepend(icon('snapBtn'));
 if (window.frameElement) document.querySelector('header').hidden = true;
@@ -2568,7 +2577,7 @@ function drawFocalGuides() {
   }
   const {left:ox,top:oy} = stage.getBoundingClientRect();
   const labels = [...$('labels').querySelectorAll('.label')].map(node => node.getBoundingClientRect());
-  labels.push($('modehint').getBoundingClientRect(),$('opticTools').getBoundingClientRect());
+  labels.push($('modehint').getBoundingClientRect(),$('opticTools').getBoundingClientRect(),$('fitView').getBoundingClientRect());
   const {guides,match} = drag?.slide || placement || focusDrag(focusItems(),[]);
   let count = 0;
   for (const guide of guides) {

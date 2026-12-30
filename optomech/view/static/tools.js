@@ -29,7 +29,7 @@ export function icon(name) {
 
 function viewControls($) {
   const menu = $('views'), toggle = $('viewTools');
-  const items = [...$('viewGroup').querySelectorAll('[data-view]:not([data-view="fit"])'),
+  const items = [...$('viewGroup').querySelectorAll('[data-view]'),
     ...menu.querySelectorAll('button')];
   const keys = new Map(items.map(b => [b.getAttribute('aria-keyshortcuts'), b.dataset.view]));
   function show(view) {
