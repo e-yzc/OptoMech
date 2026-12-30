@@ -36,6 +36,9 @@
 }
 #mountPanel .mount-bar button { font-size:17px; line-height:17px; }
 #mountPanel .mount-scope { margin:3px 0 0; color:#b4c3d5; font-size:12px; overflow-wrap:anywhere; }
+#mountPanel .mount-scopes { display:flex; gap:4px; padding:10px 14px 0; }
+#mountPanel .mount-scopes button { flex:1; }
+#mountPanel .mount-scopes [aria-pressed=true] { color:var(--sel); border-color:currentColor; }
 #mountPanel .mount-content { padding:0 14px 12px; overflow:auto; min-height:0; }
 #mountPanel .mount-board { border-bottom:1px solid var(--line); padding:10px 0; }
 #mountPanel .mount-board-summary { display:flex; align-items:center; gap:8px; color:#b4c3d5; }
@@ -108,13 +111,15 @@
 #mountPanel .mount-footer {
   flex:none;
   display:flex;
-  justify-content:space-between;
-  align-items:center;
-  gap:10px;
+  flex-direction:column;
+  gap:6px;
   padding:10px 14px;
   border-top:1px solid var(--line);
   background:#171e27;
 }
-#mountPanel .mount-changes { font-size:11px; color:#adbdcf; }
-#mountPanel .mount-footer button { flex:none; }
+#mountPanel .mount-changes {
+  white-space:pre-line; overflow-wrap:anywhere; overflow:auto; max-height:10vh;
+  font-size:12px; line-height:1.45; color:#c9d6e5;
+}
+#mountPanel .mount-footer button { align-self:flex-end; }
 #mountPanel button:disabled { opacity:.5; cursor:default; }

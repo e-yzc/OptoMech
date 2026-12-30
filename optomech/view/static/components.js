@@ -174,7 +174,7 @@ export function componentMenu({$,h,stage,canvas,pick,select,inspectSelection,edi
       if (single && ['monitor','detector'].includes(item.type)) action('Beam profile',() => profile(item));
       if (group.every(name => data.elements.some(el => el.name === name && el.type !== 'monitor')) &&
           !Object.values(data.report.mechanics?.cages || {}).some(c => c.members.some(n => group.includes(n)))) {
-        action(single ? 'Edit hardware' : 'Mount selection',mount);
+        action(single ? 'Edit mount' : 'Edit mounts',mount);
       }
       if (single) {
         action('Pin a note',() => note(item));

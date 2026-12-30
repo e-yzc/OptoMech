@@ -1,0 +1,51 @@
+.dockMenu .dockPicker {
+  display:grid;
+  grid-template-areas:
+    "left  canvas canvas  canvas  right"
+    "left  canvas canvas  canvas  right"
+    "left3 canvas canvas  canvas  right3"
+    "left3 canvas canvas  canvas  right3"
+    "left2 bottom bottom3 bottom2 right2"
+    "left2 bottom bottom3 bottom2 right2";
+  grid-template-columns:32px repeat(3,minmax(0,1fr)) 32px;
+  grid-template-rows:repeat(6,17px);
+  gap:4px;
+  width:min(202px,calc(100vw - 36px));
+  padding:5px;
+  background:var(--bg);
+  border:1px solid var(--line);
+  border-radius:5px;
+}
+.dockPicker .dockCaption {
+  grid-area:canvas;
+  align-self:center;
+  text-align:center;
+  font-size:12px;
+  color:var(--muted);
+}
+.dockMenu .dockPicker button {
+  width:100%;
+  padding:0;
+  border:1px solid color-mix(in srgb,var(--muted) 45%,transparent);
+  background:var(--panel2);
+}
+.dockMenu .dockPicker button[aria-current=true] {
+  background:var(--active);
+  border-color:var(--sel);
+}
+.dockMenu .dockPicker button[aria-current=true]::before {
+  content:"";
+  display:block;
+  width:7px;
+  height:7px;
+  margin:auto;
+  border-radius:50%;
+  background:var(--sel);
+}
+.dockMenu .dockPicker button:is(:hover,:focus-visible) {
+  border-color:var(--sel);
+  background:color-mix(in srgb,var(--sel) 35%,var(--panel));
+}
+.dockMenu .dockActions { display:flex; gap:4px; margin-top:5px; }
+.dockMenu .dockActions button { flex:1; width:auto; padding:7px 4px; text-align:center; font-size:12px; }
+.dockMenu .dockActions button:disabled { opacity:.5; cursor:default; }

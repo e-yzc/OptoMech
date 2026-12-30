@@ -115,7 +115,7 @@ export function sceneTree({$,h,choose,hover,mount,sourceColor,locks,groups}) {
       const children = Object.entries(el.stack?.parts || {}).map(([role,part]) =>
         h('button',{class:'tree-part','data-component':el.name,onclick:() => choose({kind:'element',name:el.name,role})},
           h('span',{text:role.replaceAll('_',' ')}),h('small',{text:part?.part_number || el.stack[role]})));
-      if (data.editor && el.stack) children.push(h('button',{class:'tree-edit',text:'Edit hardware',onclick:() => mount(el.name)}));
+      if (data.editor && el.stack) children.push(h('button',{class:'tree-edit',text:'Edit mount',onclick:() => mount(el.name)}));
       const rows = el.type === 'detector' ? detectors : el.type === 'monitor' ? monitors : optics;
       rows.push(item('element',el.name,el.type,el.part || el.type.replaceAll('_',' '),children));
     }

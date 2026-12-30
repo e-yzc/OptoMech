@@ -102,6 +102,7 @@ const saved = [], commit = request => saved.push(request), data = () => ({table:
 const accepted = {key,version:1,request:{entries:[]}};
 const plan = {items:[{name:'L1',mount:null,remove:true},{name:'L2',mount:{post:'TR30/M'}}]};
 """
+    script += MOUNTS[MOUNTS.index("  function resetStack("):MOUNTS.index("  function alternativesControl(")]
     script += MOUNTS[MOUNTS.index("  function card("):MOUNTS.index("  function render()")]
     script += MOUNTS[MOUNTS.index("  function applyPlan()"):MOUNTS.index("  return {open,close,refresh")]
     run_js(script + """
@@ -124,4 +125,66 @@ actions.Reset();
 assert.ok(!edited.has('L2') && !choices.has('L2'));
 assert.ok(removals.has('L1'));
 assert.equal(saved.length,1);
+""")
+
+
+def test_auto_mount_scope_keeps_the_existing_draft_and_uses_explicit_targets():
+    script = """
+const elements = [{name:'M',stack:{}},{name:'L',stack:{}},{name:'U'},{name:'C'},{name:'D',type:'monitor'}];
+const data = () => ({editor:true,elements,report:{mechanics:{cages:{bench:{members:['C']}}}}});
+const elm = name => elements.find(el => el.name === name);
+const panel = {hidden:false}, selectedScope = {setAttribute(){}}, automaticScope = selectedScope, scope = {};
+const entries = () => [], stepQ = () => '', raiseWindow = () => {}, render = () => {};
+const arm = () => {}, feedback = () => {}, syncButtons = () => {}, browsing = new Map();
+let automatic=false, names=['M'], key, pending, vendor, saving=false, session=1;
+const edited = new Set(['M']), removals = new Set(['L']), choices = new Map();
+const locks = new Map([['M',{post:'TR30/M'}]]), board={part:'MB6090/M',corner:[1,2]};
+"""
+    script += MOUNTS[MOUNTS.index("  function refresh("):MOUNTS.index("  function propose(")]
+    script += MOUNTS[MOUNTS.index("  function visibleNames("):MOUNTS.index("  function chooseStack(")]
+    run_js(script + """
+await open(null);
+assert.deepEqual(pending.request.names,['U','M','L']);
+assert.deepEqual(pending.request.locks,{M:{post:'TR30/M'}});
+assert.deepEqual(pending.request.removals,['L']);
+assert.deepEqual(pending.request.table,board);
+selection(names);
+assert.deepEqual(pending.request.names,['M','L']);
+assert.deepEqual(pending.request.table,board);
+assert.deepEqual(pending.request.locks,{M:{post:'TR30/M'}});
+assert.deepEqual(pending.request.removals,['L']);
+""")
+
+
+def test_browsing_mount_alternatives_does_not_stage_a_replacement():
+    script = """
+const key='draft', session=1, saving=false, accepted={key,session,request:{entries:[],names:[]}};
+const pending=undefined, inflight=undefined, browsing=new Map(), choices=new Map(), edited=new Set();
+const alternatives=new Map(), locks=new Map(), saved=[], commit=request=>saved.push(request);
+const plan={boardChanged:true,table:{part:'MB6090/M'},items:[]};
+const elm=()=>({stack:{post:'TR20/M'}}), render=()=>{}, refresh=()=>{}, restoreLocks=()=>{};
+const dropdown=(label,items,value,onchange)=>({items,value,onchange}), option=(value,text)=>({value,text});
+const propose=async (job,request)=>{
+  assert.deepEqual(request.names,['M']);
+  return {items:[{name:'M',mount:{post:'TR30/M'},alternatives:[{mount:{post:'TR40/M'}}]}]};
+};
+"""
+    script += MOUNTS[MOUNTS.index("  function chooseStack("):MOUNTS.index("  function updateLock(")]
+    script += MOUNTS[MOUNTS.index("  async function findAlternatives("):MOUNTS.index("  function warnings(")]
+    script += MOUNTS[MOUNTS.index("  function applyPlan()"):MOUNTS.index("  return {open,close,refresh")]
+    run_js(script + """
+await findAlternatives('M');
+const control=alternativesControl({name:'M',installed:true});
+assert.equal(control.value,'installed');
+assert.equal(edited.size,0);
+assert.deepEqual(accepted.request.names,[]);
+applyPlan();
+assert.deepEqual(saved,[{op:'mounts',table:plan.table,items:[],entries:[]}]);
+control.onchange('');
+assert.ok(edited.has('M'));
+control.onchange('0');
+assert.deepEqual(choices.get('M'),{post:'TR40/M'});
+control.onchange('installed');
+assert.equal(edited.size,0);
+assert.equal(choices.size,0);
 """)

@@ -12,9 +12,9 @@ export function wavelengths(text) {
 
 // A small axial offset can put a copied splitter in both its own beam and its
 // original mount. Search nearby diagonal positions using conservative XY footprints.
-export function copyOffset(data,items,view,index) {
+export function copyOffset(data,items,index) {
   const side = Math.max(0,...items.map(item => item.cubeSide || 0));
-  if (!side) return view === 'side' ? [0,0,10*index] : [0,10*index,0];
+  if (!side) return [0,10*index,0];
   const disks = (data.shapes || []).map(s => ({p:s.center,r:Math.hypot(...s.size)/2,owner:s.owner}));
   for (const e of [...data.elements,...data.sources]) {
     if (e.position) disks.push({p:e.position,r:e.cube_side ? e.cube_side/Math.SQRT2 : (e.diameter || 0)/2,owner:e.name});
@@ -147,12 +147,12 @@ export function installDrag({canvas, state, pick, select, click, snapDrag, start
   canvas.addEventListener('pointerdown', event => {
     const {view, camera, data, enabled} = state();
     if (!enabled || active || event.button || !event.isPrimary || event.shiftKey ||
-        !['schematic','top','side'].includes(view)) return;
+        !['schematic','top'].includes(view)) return;
     const hit = pick(event, true);
     if (!['source','element'].includes(hit?.kind)) return;
     const item = (hit.kind === 'source' ? data.sources : data.elements).find(e => e.name === hit.name);
     if (!Array.isArray(item?.entry?.position) || !item.entry.position.every(Number.isFinite)) return;
-    const normal = view === 'side' ? new THREE.Vector3(0,1,0) : new THREE.Vector3(0,0,1);
+    const normal = new THREE.Vector3(0,0,1);
     const plane = new THREE.Plane().setFromNormalAndCoplanarPoint(normal,hit.point);
     const from = point(event,plane,camera);
     if (!from || Math.abs(ray.ray.direction.dot(normal)) < 0.001) return;
@@ -190,7 +190,7 @@ export function installDrag({canvas, state, pick, select, click, snapDrag, start
     if (!active.inputs[0].isConnected) return;
     const {view,camera,place,snapping} = state();
     const {axis,origin,from} = active;
-    const fixed = view === 'side' ? 1 : 2;
+    const fixed = 2;
     let delta;
     if (axis < 0) {
       const to = point(event,active.plane,camera);
@@ -315,7 +315,7 @@ export function designKeys({state, status, save, saveAll, history, remove, moveE
   }
   function paste(clip) {
     if (!clip?.items?.length || !clip.surfaces) return status('Copy a component first.',true);
-    const {data, view} = state();
+    const {data} = state();
     const names = new Set([...data.sources,...data.elements].map(x => x.name));
     for (const name of Object.keys(data.report?.mechanics?.cages || {})) names.add(name);
     for (const name of data.report?.obstacles || []) names.add(name);
@@ -331,7 +331,7 @@ export function designKeys({state, status, save, saveAll, history, remove, moveE
     const rename = name => renamed.get(name) ?? name;
     const faces = new Map(surfaces.map(pair => [pair[0],copiedFace(pair)]));
     const renameFace = name => faces.get(name) ?? name;
-    const offset = copyOffset(data,items,view,index);
+    const offset = copyOffset(data,items,index);
     for (const item of items) {
       const {entry} = item;
       item.name = rename(entry.name);

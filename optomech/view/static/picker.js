@@ -130,7 +130,7 @@ function benchPose(api,event,position,fixed = null,axisLock = -1) {
   const schematic = view === 'schematic', lines = schematic ? diagram : rayLines;
   const origin = new THREE.Vector3(...place(position));
   const plane = new THREE.Plane().setFromNormalAndCoplanarPoint(
-    view === 'side' ? new THREE.Vector3(0,1,0) : new THREE.Vector3(0,0,1),origin);
+    new THREE.Vector3(0,0,1),origin);
   const free = ray.ray.intersectPlane(plane,new THREE.Vector3());
   if (snapping && !event.altKey) {
     const moving = fixed === null ? [] : names;
@@ -241,7 +241,7 @@ function featureSnap(data,{ray,camera,place,view,rect,event,moving,locked,allowe
   // Use only the real board's finite grid. Catalogue clicks land on the plate,
   // while XY drags test the centre above a hole. Both retain the optical height.
   const table = data.table;
-  if (table && view !== 'schematic' && view !== 'side' && (!locked.length || locked.includes(2))) {
+  if (table && view !== 'schematic' && (!locked.length || locked.includes(2))) {
     const z = locked.length ? position[2] : table.top_z;
     const foot = ray.intersectPlane(new THREE.Plane(new THREE.Vector3(0,0,1),-z),new THREE.Vector3());
     if (foot) {
@@ -414,7 +414,7 @@ export function picker(api) {
     offset.disabled = true;
     const {view,snapping} = api.bench();
     const targets = view === 'schematic' ? 'centres, axes or chief rays'
-      : view === 'side' || !data().table ? 'centres, axes or rays' : 'centres, axes, rays or table holes';
+      : !data().table ? 'centres, axes or rays' : 'centres, axes, rays or table holes';
     $('placementHint').textContent = snapping
       ? (guides.length ? 'Click F or F′ to place at a focus. ' : '')+'Snap to '+targets+'. Alt-click for free placement.'
       : 'Free placement. Enable Snap (S) to align with the bench.';
@@ -913,7 +913,7 @@ export function picker(api) {
       } else restoreFilters();
       updateReferences(data());
       $('sourceNm').value = data().sources[0].wavelength_nm;
-      for (const node of document.querySelectorAll('#toolbar .toolGroup,.dock,#turnHandle,#readouts,#labels,#profileDialog')) {
+      for (const node of document.querySelectorAll('#toolbar .toolGroup,#measureTools,.dock,#turnHandle,#readouts,#labels,#profileDialog')) {
         if (!node.inert) { paused.push(node); node.inert = true; }
       }
       dialog.show();

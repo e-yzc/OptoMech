@@ -6,6 +6,7 @@
 <title>OptoMech viewer</title>
 <link rel="stylesheet" href="./instrument.css">
 <link rel="stylesheet" href="./mounts.css">
+<link rel="stylesheet" href="./docks.css">
 <link rel="icon" href="data:,">
 <style>
   * { box-sizing: border-box; }
@@ -390,26 +391,35 @@
 <div id="toolbar" role="group" aria-label="Bench tools">
   <div class="toolGroup">
     <button class="btn dropdown" id="addTools" popovertarget="addMenu" hidden>Add</button>
-    <span class="seg" id="modes">
-      <button data-mode="select" class="on" title="Inspect (Esc)">Select</button>
-      <button class="dropdown" id="measureTools" popovertarget="measureMenu">Measure</button>
-      <button data-mode="note" title="Pin a note (N)">Note</button>
-    </span>
+    <button data-mode="select" class="on" title="Select (Esc)">Select</button>
     <button class="btn dropdown" id="arrange" hidden title="Group, move, rotate or align components">Arrange</button>
-    <button class="btn" id="mountTools" hidden aria-haspopup="dialog" aria-controls="mountPanel" title="Edit mounts for selected optics or auto-mount the bench">Mounts</button>
+    <button class="btn" id="mountTools" hidden aria-haspopup="dialog" aria-controls="mountPanel" title="Edit mounts and breadboard">Mounts</button>
   </div>
   <button class="btn" id="snapBtn" aria-pressed="true" aria-keyshortcuts="S" title="Snap to lens foci, rays, centres, axes and table holes (S) Hold Alt to bypass">Snap</button>
-  <button class="btn dropdown" id="viewTools" popovertarget="views">View</button>
-  <span class="seg" id="views"><button data-view="persp" title="perspective (1)">3D</button><button data-view="top" title="orthographic, from above (2)">Top</button><button data-view="side" title="orthographic, from -y (3)">Side</button><button data-view="iso" title="orthographic, from a corner: drag to turn (5)">Iso</button><button data-view="schematic" title="Schematic projected rays (4)">Schematic</button><button data-view="fit" title="fit the scene (F)">Fit</button></span>
+  <button class="btn dropdown" id="measureTools" popovertarget="measureMenu">Measure</button>
+  <div id="viewGroup" role="group" aria-label="View">
+    <button class="btn dropdown" id="viewTools" popovertarget="views">Views</button>
+    <button data-view="fit" aria-keyshortcuts="F" title="Fit the scene">Fit</button>
+  </div>
   <div class="toolGroup documentTools">
     <span id="history" class="seg" hidden>
       <button id="undo" aria-label="Undo" title="Undo (Ctrl/Cmd Z)">↶</button>
       <button id="redo" aria-label="Redo" title="Redo (Ctrl/Cmd Shift Z)">↷</button>
       <button id="saveAll" title="Save all drafts and trace (Ctrl/Cmd S)">Save</button>
     </span>
-    <button class="btn" id="designStudio" title="Theme Picker" aria-label="Theme Picker" aria-haspopup="dialog">Theme Picker</button>
-    <button class="btn" id="keys" title="Commands and shortcuts (?)" aria-label="Commands and shortcuts">?</button>
+    <button class="btn" id="moreTools" popovertarget="moreMenu">More tools</button>
   </div>
+</div>
+<div class="toolMenu" id="views" popover>
+  <button data-view="schematic" aria-keyshortcuts="1" title="Schematic with projected rays">Schematic</button>
+  <button data-view="top" aria-keyshortcuts="2" title="Top view">Top</button>
+  <button data-view="persp" aria-keyshortcuts="3" title="3D perspective">3D</button>
+  <button data-view="iso" aria-keyshortcuts="4" title="Isometric view">Iso</button>
+</div>
+<div class="toolMenu" id="moreMenu" popover>
+  <button data-mode="note">Note <kbd>N</kbd></button>
+  <button id="designStudio" aria-haspopup="dialog">Theme Picker</button>
+  <button id="keys" aria-haspopup="dialog" hidden>Commands <kbd>?</kbd></button>
 </div>
 <div id="componentMenu" class="toolMenu" popover role="menu" aria-label="Bench actions"></div>
 <dialog id="deleteDialog" aria-labelledby="deleteTitle">
@@ -448,7 +458,7 @@
     </fieldset>
   </form>
   <label>Rotation snap <select id="turnStep"><option value="1">1°</option><option value="5" selected>5°</option><option value="15">15°</option><option value="30">30°</option><option value="45">45°</option></select></label>
-  <p class="meta">Shared pivots rotate positions and optical axes together. Drag ↻ for yaw, or pitch in Side view.</p>
+  <p class="meta">Shared pivots rotate positions and optical axes together. Drag ↻ for yaw.</p>
   </div>
   <div class="arrangeSection" id="alignmentTools">
   <fieldset class="row" id="align"><span>Align centres</span></fieldset>
@@ -491,9 +501,9 @@
   <button data-command="j">Add source <kbd>⌘ J</kbd></button>
   <button data-command="f">Find component <kbd>⌘ F</kbd></button>
   </div>
-  <p class="meta">Shift-click to cycle overlapping parts and rays. Drag in Top, Side or Schematic. X, Y or Z constrains a drag. In 3D or Iso, click ✥ to drag an axis. M opens Move exactly.</p>
-  <p class="meta">R rotates 45° (pitch in Side, yaw elsewhere). In 3D and Iso, T pitches and Y rolls supported optics. Nudge with arrows or Page Up/Down for Z. Hold Shift for 10×.</p>
-  <p class="meta">Drag a tab onto the bench to float it. Drop onto either half of a side or bottom dock to split it, or onto its tab bar to join it. Use ⋯ for layout options. Drag a label to move it and double-click to reset.</p>
+  <p class="meta">Shift-click to cycle overlapping parts and rays. Drag in Schematic or Top. X or Y constrains a drag. In 3D or Iso, click ✥ to drag an axis. M opens Move exactly.</p>
+  <p class="meta">R rotates 45° in yaw. In 3D and Iso, T pitches and Y rolls supported optics. Nudge with arrows or Page Up/Down for Z. Hold Shift for 10×.</p>
+  <p class="meta">Drag a tab onto the bench to float it. Drop onto a third of a side or bottom dock to split it, or onto its tab bar to join it. Use ⋯ for layout options. Drag a label to move it and double-click to reset.</p>
   <p class="meta">Use Ctrl on Windows and Linux, ⌘ on Mac. Press ? or Ctrl/⌘ Shift P for commands.</p>
   <form method="dialog"><button class="btn">Close</button></form>
 </dialog>
@@ -546,7 +556,7 @@
     <div class="row"><h1 id="partHeading"></h1>
       <button type="button" class="btn" id="partDock" style="margin-left:auto">Expand</button>
     </div>
-    <div id="partTabs" class="seg"><button id="opticTab" type="button">Optics</button><button id="sourceTab" type="button">Sources</button><button id="monitorTab" type="button">Analysis</button>
+    <div id="partTabs" class="seg"><button id="opticTab" type="button">Optics</button><button id="sourceTab" type="button">Sources</button><button id="monitorTab" type="button">Monitors</button>
     </div>
     <div id="replaceHint" class="meta" hidden></div>
     <div id="pickerBody">
@@ -679,6 +689,10 @@
         <div class="meta">These totals include every source and recorded crossing. They use port power when available and geometric power otherwise. Changes from the saved trace appear in parentheses. Throughput changes use percentage points (pp).</div>
       </section>
       <div class="row"><button class="btn" id="powerAdd" hidden>+ Monitor</button></div>
+      <div class="reports">
+        <details><summary>Detector results <small id="detCount"></small></summary><div id="detectors"></div></details>
+        <details><summary>Ray hits &amp; clipping</summary><div id="elements"></div></details>
+      </div>
       <details style="margin-top:12px"><summary>How power is measured</summary><div class="meta" id="powerInfo"></div></details>
     </div>
     <div class="tab" id="tab-scene">
@@ -687,16 +701,9 @@
     <div id="objects">
       <div class="scene-tools">
         <label id="sceneQuery"><input type="search" id="search" placeholder="Filter components" aria-label="Filter components"></label>
-        <div class="row" id="mountActions" hidden>
-          <button class="btn" id="mountBench" aria-label="Auto-mount bench">Auto-mount</button>
-          <button class="btn" id="mountSelected" hidden>Mount selected</button>
-        </div>
       </div>
       <div id="tree"><div class="meta" role="status">Loading the optical bench…</div></div></div>
-      <div id="sceneReports">
-
-        <details><summary>Detector results <small id="detCount"></small></summary><div id="detectors"></div></details>
-        <details><summary>Ray hits &amp; clipping</summary><div id="elements"></div></details>
+      <div class="reports">
         <details><summary>Parts list <small id="partTotal"></small></summary><div id="parts"></div></details>
       </div>
     </div>
@@ -844,8 +851,7 @@ let grid = null;
 // Recompute the viewing area on dock/window resize, keeping the user's zoom and pan.
 let fittedSize = null;
 function orthoHeight(size,w,h) {
-  const vertical = view === 'side' ? size.z : size.y;
-  return Math.max(vertical, size.x*h/w) * .63 + 10;
+  return Math.max(size.y, size.x*h/w) * .63 + 10;
 }
 let lastWidth = 0, lastHeight = 0;
 function resize() {
@@ -881,7 +887,7 @@ function wavelengthRGB(nm) {
 }
 const css = rgb => new THREE.Color(...rgb).getStyle();
 const $ = id => document.getElementById(id);
-toolbar($);
+const viewControls = toolbar($);
 designStudio({$,h,background:scene.background});
 $('snapCue').prepend(icon('snapBtn'));
 if (window.frameElement) document.querySelector('header').hidden = true;
@@ -1667,7 +1673,6 @@ function fit(region = bounds) {
     persp.near = reach / 500; persp.far = reach * 50; persp.updateProjectionMatrix();
   } else {
     const w = Math.max(1,stage.clientWidth), hgt = Math.max(1,stage.clientHeight);
-    const above = view === 'top' || view === 'schematic';
     fittedSize = size;
     const half = orthoHeight(size,w,hgt);
     ortho.top = half; ortho.bottom = -half; ortho.left = -half * w / hgt; ortho.right = half * w / hgt; ortho.zoom = 1;
@@ -1676,8 +1681,7 @@ function fit(region = bounds) {
       const r = region.getBoundingSphere(new THREE.Sphere()).radius * Math.max(0.76, 1.07 * hgt / w) + 10;
       ortho.top = r; ortho.bottom = -r; ortho.left = -r * w / hgt; ortho.right = r * w / hgt;
       ortho.up.set(0, 0, 1); ortho.position.copy(centre).add(new THREE.Vector3(-0.55, -1.0, 0.75).multiplyScalar(reach * 10));
-    } else if (above) { ortho.up.set(0, 1, 0); ortho.position.copy(centre).add(new THREE.Vector3(0, 0, reach * 10)); }
-    else { ortho.up.set(0, 0, 1); ortho.position.copy(centre).add(new THREE.Vector3(0, -reach * 10, 0)); }
+    } else { ortho.up.set(0, 1, 0); ortho.position.copy(centre).add(new THREE.Vector3(0, 0, reach * 10)); }
     ortho.lookAt(centre); ortho.updateProjectionMatrix();
   }
   controls.update();
@@ -1713,10 +1717,7 @@ function setView(v) {
   if (fitted && view !== 'schematic') worldFrame = currentFrame();
   const redraw = (v === 'schematic') !== (view === 'schematic');
   view = v;
-  const viewName = $('views').querySelector('[data-view="'+v+'"] span').textContent;
-  $('viewTools').querySelector('span').textContent = viewName;
-  $('viewTools').setAttribute('aria-label','View '+viewName);
-  document.querySelectorAll('#views button').forEach(b => b.classList.toggle('on', b.dataset.view === v));
+  viewControls.show(v);
   camera = v === 'persp' ? persp : ortho;
   controlsP.enabled = v === 'persp'; controlsO.enabled = v !== 'persp'; controlsO.enableRotate = v === 'iso';
   controls = v === 'persp' ? controlsP : controlsO;
@@ -1730,7 +1731,7 @@ function setView(v) {
   if (fitted && worldFrame && v !== 'schematic') restoreFrame(worldFrame);
   else fit();
 }
-document.querySelectorAll('#views button').forEach(b => b.addEventListener('click', () => setView(b.dataset.view)));
+document.querySelectorAll('button[data-view]').forEach(b => b.addEventListener('click', () => setView(b.dataset.view)));
 
 function updateScale() {
   if (view === 'schematic') return;  // no single scale applies to the compressed diagram
@@ -1895,8 +1896,8 @@ const MODE_HINT = { distance: 'Distance: click two points', angle: 'Angle: click
 function updatePickTools() {
   if (!stepped(shown)) $('hint').textContent = lastData?.editor
     ? (view === 'iso' || view === 'persp' ? 'Drag to orbit ✥ for axes' :
-      'Drag parts in ' + (view === 'side' ? 'XZ' : 'XY') + (snapping ? ' Alt to bypass snap' : ' S to enable snap')) + ' M to move Shift-click to cycle ? for commands'
-    : (view === 'schematic' ? 'Compressed spacing select to edit' : view === 'side' ? 'Side elevation' : 'Drag to orbit') + ' right-drag to pan scroll to zoom';
+      'Drag parts in XY' + (snapping ? ' Alt to bypass snap' : ' S to enable snap')) + ' M to move Shift-click to cycle ? for commands'
+    : (view === 'schematic' ? 'Compressed spacing select to edit' : view === 'top' ? 'Top view' : 'Drag to orbit') + ' right-drag to pan scroll to zoom';
   const schematic = view === 'schematic', snap = $('snapBtn');
   snap.setAttribute('aria-pressed',String(snapping));
   snap.classList.toggle('on',snapping);
@@ -1919,6 +1920,7 @@ function setMode(m) {
   const modeName = measuring ? m[0].toUpperCase()+m.slice(1) : 'Measure';
   $('measureTools').querySelector('span').textContent = modeName;
   $('measureTools').setAttribute('aria-label',modeName);
+  $('moreTools').classList.toggle('on',m === 'note');
   if (pending.length) { pending = []; drawMeasures(); }
   document.querySelectorAll('button[data-mode]').forEach(b => b.classList.toggle('on', b.dataset.mode === m));
   updatePickTools();
@@ -1979,7 +1981,7 @@ addEventListener('keydown', e => {
   else if (k === 'escape') { setMode('select'); select(null); }
   else if (k === 'd') setMode('distance'); else if (k === 'a') setMode('angle'); else if (k === 'h') setMode('height');
   else if (k === 'n') setMode('note'); else if (k === 'f') fit();
-  else if (k === '1') setView('persp'); else if (k === '2') setView('top'); else if (k === '3') setView('side'); else if (k === '4') setView('schematic'); else if (k === '5') setView('iso');
+  else if (viewControls.keys.has(k)) setView(viewControls.keys.get(k));
   else if (stepped(shown) && (k === 'arrowleft' || k === 'arrowright')) stepBy(k === 'arrowleft' ? -1 : 1);
 });
 
@@ -2717,20 +2719,41 @@ componentMenu({$,h,stage,canvas:renderer.domElement,pick:pickAt,select,inspectSe
     for (const name of names) box.union(boxOf(name));
     if (!box.isEmpty()) fit(box.expandByScalar(12));
   },
-  mount:() => mountUI.open(mountSelection()), profile:item => openProfile(item),
+  mount:() => openMounts(), profile:item => openProfile(item),
   note:item => startNote({kind:selected.kind,name:item.name,point:new THREE.Vector3(...item.position)}),
   fit:() => fit()});
 $('keys').onclick = () => editAction('?');
+function opticCommand(label,selector,aliases) {
+  const panel = () => $('opticTools').querySelector(selector);
+  return {label,aliases,enabled:() => !!panel(),run() {
+    const tool = panel();
+    if (!tool) return;
+    if (mode !== 'select') setMode('select');
+    tool.open = true;
+    tool.querySelector('summary').focus({preventScroll:true});
+  }};
+}
 const showCommands = commandPalette($, key => {
   if (['n','l','o'].includes(key)) window.parent.workspaceAction(key);
   else if (key === 'snap') $('snapBtn').click();
   else if (key === 'lock') locks.toggle();
   else editAction(key);
-});
+}, [
+  {label:'Mounts',aliases:'hardware post breadboard auto-mount',enabled:() => !$('mountTools').hidden,
+    run:() => openMounts()},
+  opticCommand('Fine tune','details.fineAdjust','adjust knobs pitch yaw height'),
+  opticCommand('Auto-target','details.autoTarget','aim align center beam'),
+  ...[...document.querySelectorAll('#app [data-tab]')].map(tab => ({
+    label:'Show '+tab.firstChild.textContent,
+    aliases:tab.dataset.tab === 'analysis' ? 'detectors clipping throughput' : '',
+    enabled:() => !tab.hidden && tab.style.display !== 'none' && !tab.disabled,
+    run:() => switchTab(tab.dataset.tab)
+  }))
+]);
 $('workspaceKeys').hidden = !window.frameElement;
 
 function workbench(data) {
-  $('mountTools').hidden = $('mountActions').hidden = !data.editor;
+  $('mountTools').hidden = !data.editor;
   $('arrange').hidden = !data.editor;
   loadOptimizer(data);
   analysis.load(data);
@@ -2761,7 +2784,6 @@ function select(p, names) {
   }
   selectionNames = groups.expand(names || (p?.name && ['source','element'].includes(p.kind) ? [p.name] : []));
   loadOptimizer.selection(selectionNames);
-  $('mountSelected').hidden = mountSelection().length < 2;
   $('arrange').querySelector('span').textContent = selectionNames.length > 1 ? 'Arrange ('+selectionNames.length+')' : 'Arrange';
   selected = p ? (p.kind === 'ray' ? { kind: 'ray', id: p.id, bounce: p.bounce, branch: p.branch, t: p.t } : { kind: p.kind, name: p.name, role: p.role }) : null;
   mountUI.selection(mountSelection());
@@ -2894,12 +2916,14 @@ function mountSelection() {
   return selectionNames.filter(name => lastData?.elements.some(el => el.name === name && el.type !== 'monitor' && el.entry)
     && !cages.some(cage => cage.members.includes(name)));
 }
-$('mountBench').onclick = () => mountUI.open(null);
-$('mountTools').onclick = () => {
-  if (mountUI.isOpen()) return raiseWindow($('mountPanel'));
-  mountUI.open(mountSelection());
-};
-$('mountSelected').onclick = () => mountUI.open(mountSelection());
+function openMounts(names) {
+  if (mode !== 'select') setMode('select');
+  const targeting = $('opticTools').querySelector('details[open] [data-pick-centre]');
+  if (targeting) targeting.closest('details').open = false;
+  if (!names && mountUI.isOpen()) return raiseWindow($('mountPanel'));
+  mountUI.open(names || mountSelection());
+}
+$('mountTools').onclick = () => openMounts();
 const beamURL = name => `./api/beam?detector=${encodeURIComponent(name)}${stepQ()}`;
 
 const profile = profiles({$,h,num,switchTab,setIssues,
@@ -3115,8 +3139,9 @@ async function renderInspect() {
   const blocked = (r.blocked || []).filter(b => b.element === el.name);
   const coll = (r.collisions || []).filter(c => c.a.element === el.name || c.b.element === el.name);
   box.append(h('div',{},componentHeading(el), h('div', { class: 'meta', text: `${el.type}${el.part ? ' ' + el.part : ''}${selected.role ? ' picked: ' + selected.role : ''}` }),
-    data.editor && el.entry && !support && el.type !== 'monitor' ? h('button', {class:'btn',style:'margin-top:10px',text:mountSelection().length > 1 ? 'Mount selection ('+mountSelection().length+')' :
-      el.stack ? 'Edit hardware' : '+ Mount & posts', onclick:() => mountUI.open(mountSelection())}) : null,
+    data.editor && el.entry && !support && mountSelection().includes(el.name) ? h('button', {
+      class:'btn',style:'margin-top:10px',text:mountSelection().length > 1 ? 'Edit mounts' : 'Edit mount',
+      onclick:() => openMounts(mountSelection())}) : null,
     replaceAction(el) ? h('button',{class:'btn',style:'margin:10px 0 0 6px',text:'Replace…',
       disabled:locks.isLocked(el.name) ? '' : null,onclick:replaceAction(el)}) : null,
     el.stack ? h('p',{id:'mountSummary',class:'meta',text:mountSummary(el)}) : null,
@@ -3728,7 +3753,7 @@ function panel(data) {
 }
 
 $('sceneQuery').prepend(icon('search'));
-const buildTree = sceneTree({$,h,locks,groups,hover:setHover,mount:name => mountUI.open([name]),
+const buildTree = sceneTree({$,h,locks,groups,hover:setHover,mount:name => openMounts([name]),
   sourceColor,
   choose:(hit,event) => {
     if (event) return pickSelection(hit,event);
@@ -4015,12 +4040,14 @@ function resumeInterface() {
       pendingHistory[op].push(entry.drafts ? {...entry,drafts:new Map(entry.drafts)} : entry);
     }
   }
-  setView(state.view);
-  camera.position.fromArray(state.position);
-  camera.zoom = state.zoom;
-  camera.updateProjectionMatrix();
-  controls.target.fromArray(state.target);
-  controls.update();
+  if (viewControls.has(state.view)) {
+    setView(state.view);
+    camera.position.fromArray(state.position);
+    camera.zoom = state.zoom;
+    camera.updateProjectionMatrix();
+    controls.target.fromArray(state.target);
+    controls.update();
+  }
   restorePending(state.current);
   for (const tab of state.tabs) if ($('tab-'+tab)) switchTab(tab);
   rulers.resume(state.measures);

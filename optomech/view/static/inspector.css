@@ -9,9 +9,9 @@
 #tab-scene h1, #inspect h1 { font-size:14px; line-height:1.35; margin:2px 0 3px; overflow-wrap:anywhere; }
 #tab-scene > .meta, #inspect > div > .meta { font-size:11px; line-height:1.5; overflow-wrap:anywhere; }
 #tab-scene .dot { width:6px; height:6px; }
-#sceneReports { margin-top:12px; }
-#sceneReports > details > summary, #inspect > details > summary { padding:7px 0; }
-#sceneReports > details > summary small { font-size:11px; font-variant-numeric:tabular-nums; }
+.reports { margin-top:12px; }
+.reports > details > summary, #inspect > details > summary { padding:7px 0; }
+.reports > details > summary small { font-size:11px; font-variant-numeric:tabular-nums; }
 #inspect > details { overflow-x:auto; }
 #inspect > div:first-child > button.btn { margin-top:7px; }
 #inspect .stack-selected { background:#233e55; color:#d8eeff; }
@@ -28,8 +28,7 @@
 }
 #sceneQuery #search { padding-left:26px; color-scheme:dark; }
 #search::placeholder { color:#8f9baa; }
-#mountActions .btn, #editor .btn { font-size:11.5px; padding:0 8px; height:26px; border-radius:4px; }
-#mountActions:has(#mountSelected:not([hidden])) #mountBench { display:none; }
+#editor .btn { font-size:11.5px; padding:0 8px; height:26px; border-radius:4px; }
 
 /* Native buttons keep each disclosure and each selection independently reachable. */
 #tree button {

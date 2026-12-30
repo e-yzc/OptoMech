@@ -554,20 +554,23 @@ Unsaved changes to removed components are discarded.
 Expand an optic in **Scene** to see its mount, post and base. Filter by component name,
 type, part number or hardware role. Selecting a post opens the stack in **Properties**.
 
-Choose **Scene → Auto-mount** for all unmounted optics, or select an optic and
-choose **Mount & posts** in Properties. Ctrl-click or ⌘-click several optics for
-**Mount selection**. Monitors and optics supported by cages don't need separate posts.
+Open **Mounts** and select an optic on the bench or in **Scene**. Ctrl-click or
+⌘-click to select several optics. Switch between **Selection** and **Auto-mount**
+to include unmounted optics while keeping pending hardware edits. Monitors and
+optics supported by cages don't need separate posts.
 The floating panel shows the suggested breadboard, each stack's reach and remaining
 vertical travel. Drag its title bar to move it. Blue translucent bodies preview the hardware.
 You can keep this panel open while moving an optic to check how the stack fits.
 Click the bench before using movement shortcuts if a panel control has focus.
 The optical trace includes newly proposed hardware once you apply the proposal.
 
-Use **Stack** to try alternatives. **Customize and lock parts** fixes individual roles,
+Expand the breadboard row to change the board or its corner independently.
+**Find alternatives** keeps **Installed** selected until you choose another stack.
+**Customize and lock parts** fixes individual roles,
 including omission of an optional part. **Apply** saves the proposed stacks together
 with any pending numeric edits in one undoable change. Check the per-component warnings.
 Components without a solution keep their previous state. Expand the stack in Scene
-or choose **Edit hardware** in Properties to replace or remove a stack.
+or choose **Edit mount** in Properties to replace or remove a stack.
 
 When you move a mounted optic, the quick preview uses its existing parts. Once movement
 stops, the workbench checks automatic stacks again and updates unlocked parts as needed.
@@ -584,20 +587,23 @@ Switch tabs or use **Home** to open another design. Closing a tab keeps its save
 Only saved edits survive a page reload. History is separate for each design during the server session.
 
 With a scene argument, the command serves a live 3D page of the scene at `http://localhost:PORT` (default 8765) and redraws it each time the file is
-saved. It shows elements, rays, detectors, top and side views and a schematic. Notes a person pins in the page are
+saved. It shows elements, rays and detectors in schematic and physical views. Notes a person pins in the page are
 written to `SCENE.notes.yaml` beside the scene (`beam_expander.notes.yaml` for `beam_expander.yaml`), never into the
 scene. Their format is in [the notes guide](../optomech/scene/guide/notes.md). `--session DIR` replays a recorded
 agent session step by step instead. The same memory check applies to live scenes and recorded steps.
 Use `--rays N` to reduce sampling or `--allow-large` to accept the estimated memory use.
-The viewer opens in **Iso**. Below the bench, **Analysis** and **Monitors** share the right panel.
+The viewer opens in **Schematic**. Press **1** for Schematic, **2** for Top, **3** for 3D
+or **4** for Iso. Press **F** to fit the bench. On smaller screens the view menu
+shows the current view. **Analysis** and **Monitors** share the right panel.
 The other tabs sit on the left. Narrow windows group the tabs in a single panel.
-The **Scene** tab contains the searchable component tree, detector results, clipping and parts list.
+The **Scene** tab contains the searchable component tree and parts list.
+Find detector results and clipping in **Analysis**. Press **?** to search commands and panels.
 **Errors** turns bold yellow for warnings and bold red for errors. Expand a row to see details.
 Dismiss individual warnings or all warnings, then choose **Restore** to bring them back.
 Drag a tab onto the bench to float it. Each side accepts three stacked panels and the bottom
 accepts three side by side. Drag a divider to resize the panels.
-The **⋯** menu offers the same destinations and **Reset layout**.
-The palette icon opens **Theme Picker**. Preview a preset or adjust the canvas,
+Use a panel's **⋯** menu to pick a dock position visually, float the panel or reset the layout.
+Open **Theme Picker** from the toolbar's **⋯** menu. Preview a preset or adjust the canvas,
 panels, highlights and logo accent. Reset returns to Carbon. Color preferences stay in your browser.
 Source labels match the rays. In **Layers**, toggle source and component labels independently.
 The axis indicator shows the positive X, Y and Z directions in both 3D and schematic views.
@@ -620,18 +626,18 @@ modules, installed packages and servers embedded in another process require a
 manual restart for Python changes.
 
 Select a source or element in **Scene** or on the canvas. **Properties** edits existing numeric
-fields. In Select mode, drag a source or optic directly. Side view moves in XZ and all other
-views move in XY. Press **X**, **Y** or **Z** during a drag to constrain movement to
+fields. In Select mode, drag a source or optic in XY in Schematic or Top. In 3D or
+Iso, use the move handle. Press **X**, **Y** or **Z** during a drag to constrain movement to
 one axis. Press the same key again to release it, or Escape to cancel the drag. When
 looking along the chosen axis, drag upward to increase the coordinate. With snapping
 on, dragging uses 1 mm increments between targets. A dragged component can snap to
 another centre, optical axis, ray or table hole without changing its orientation.
 On a constrained drag, aim near the point where the chosen axis crosses the ray.
 
-Use **Shift+M** or **Arrange → Move exactly** to enter signed X, Y and Z offsets in mm.
+Use **M** or **Arrange → Move exactly** to enter signed X, Y and Z offsets in mm.
 Offsets apply to the current selection, including unsaved positions. Set **Nudge step**
 here too. Apply with zero offsets to change just the step. In Select mode, arrow keys
-nudge in XY (XZ in Side view). Page Up and Page Down adjust Z from any view. Hold
+nudge in XY. Page Up and Page Down adjust Z from any view. Hold
 Shift or Ctrl for ten times the step. These edits can be undone before saving.
 
 **Layers** controls ray and hardware visibility.
@@ -667,7 +673,8 @@ rename or duplicate it. Saving writes the resulting component positions and axes
 
 Drag, nudge or use **Move exactly** to move an assembly. A locked member blocks
 the group movement. Numeric fields in **Properties** edit just the named member.
-Drag **↻** for yaw, or pitch in Side view. Hold Alt for 0.01° steps.
+Drag **↻** for yaw. Hold Alt for 0.01° steps. Press **R** for 45° yaw.
+In 3D and Iso, **T** pitches and **Y** rolls supported components.
 In **Arrange**, a group rotates around its centre by default. Choose **First selected**
 to pivot around its first member. A shared pivot applies the entered angle as a change
 to positions and optical axes together. It leaves component-specific roll settings alone.
@@ -688,8 +695,8 @@ its target, the new source aims at the corresponding face of the copied optic.
 References to optics outside the selection keep their original names.
 
 The editor chooses the first suffix available for the entire selection, including
-when an obstacle already uses a proposed name. Each suffix sets the offset along Y
-(Z in Side view). For example, `_copy` moves the assembly 10 mm and `_copy2` moves it 20 mm.
+when an obstacle already uses a proposed name. Each suffix normally sets the offset along Y.
+For example, `_copy` moves the assembly 10 mm and `_copy2` moves it 20 mm.
 
 Rays update in every view as you drag, rotate or edit a value. During a drag,
 **Preview** draws a chief ray and eight compass rays per generated source and wavelength.

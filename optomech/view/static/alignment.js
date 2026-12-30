@@ -18,7 +18,7 @@ export function incoming(data,name) {
 }
 
 function aimPanel(h,item,state,apply,solve) {
-  const panel = h('details',{},h('summary',{text:'Auto-target'}));
+  const panel = h('details',{class:'autoTarget'},h('summary',{text:'Auto-target'}));
   const option = (value,text) => h('option',{value,text});
   const label = (title,el) => h('label',{},title,el);
   const redirect = ['mirror','beamsplitter','lens','prism','grating','ideal_lens'].includes(item.type);

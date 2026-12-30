@@ -1,6 +1,3 @@
-#toolbar #designStudio { width:30px; padding:0; }
-#toolbar #designStudio span { display:none; }
-
 /* Keep the color picker legible even during very low-contrast previews. */
 #studioDialog {
   --bg:#0d1014; --panel:#151a21; --line:#384455; --text:#e6e9ee; --sel:#85cbff;
@@ -47,7 +44,7 @@
   /* The renderer owns the canvas color. Controls inherit a dark surface. */
   --bg:color-mix(in srgb,var(--panel) 70%,black);
 }
-.customPalette :is(.dockTabs,.floatDock .dockTabs,#toolbar,.dockMenu,.toolMenu,#views[popover],#toolTip) {
+.customPalette :is(.dockTabs,.floatDock .dockTabs,#toolbar,.dockMenu,.toolMenu,#toolTip) {
   background:var(--panel2); border-color:var(--line);
 }
 .customPalette :is(header,#traceBar) { background:var(--panel); border-color:var(--line); }
@@ -56,6 +53,6 @@
   background:var(--bg); border-color:var(--line);
 }
 .customPalette :is(#toolbar button.on,#toolbar #snapBtn.on,#tree .tree-i.sel,#commands [data-command].chosen,
-  #toolbar #views[popover] button.on,.toolMenu button.on) { background:var(--studio-active); color:white; }
+  .toolMenu button.on) { background:var(--studio-active); color:white; }
 .customPalette :is(#toolbar #addTools,#tree .tree-i svg,#tree .tree-edit) { color:var(--sel); }
 .customPalette :is(#toolbar #saveAll:not(:disabled),#moveForm button.primary) { background:var(--sel); }

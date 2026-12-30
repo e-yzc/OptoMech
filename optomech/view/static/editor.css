@@ -44,13 +44,13 @@ header svg { color:var(--sel); }
 
 input:focus-visible { outline:1px solid var(--sel); }
 button:focus-visible { outline:2px solid var(--sel); outline-offset:-2px; }
-#toolbar, .toolGroup, #traceBar { display:flex; align-items:center; }
+#toolbar, .toolGroup, #traceBar, #viewGroup { display:flex; align-items:center; }
 #toolbar {
   flex:none; gap:10px; padding:5px 10px; background:var(--panel2); border-bottom:1px solid var(--line);
   white-space:nowrap; overflow-x:auto; scrollbar-width:thin;
 }
 #toolbar > *, #toolbar svg { flex:none; }
-#toolbar .seg:not([popover]), #toolbar .toolGroup {
+#toolbar .seg, #toolbar .toolGroup, #viewGroup {
   align-items:center; gap:2px; border:0; border-radius:0; background:none;
 }
 #toolbar .documentTools { margin-left:auto; }
@@ -59,24 +59,23 @@ button:focus-visible { outline:2px solid var(--sel); outline-offset:-2px; }
   font:500 12px/1 system-ui,sans-serif; color:#cbd6e3; background:transparent;
   border:0; border-radius:4px; padding:0 8px; cursor:pointer;
 }
-#views kbd { margin-left:auto; font:11px system-ui; opacity:.75; padding:1px 3px; border:1px solid #788ba566; border-radius:3px; }
+#toolbar kbd, #views svg { display:none; }
 #toolbar button:disabled { opacity:.44; cursor:default; }
 #toolbar #addTools { color:var(--sel); }
 #toolbar #saveAll:not(:disabled) { background:#85cbff; color:#102034; }
 #toolbar #saveAll:not(:disabled):hover { background:#b3dfff; }
-#toolbar :is(#undo,#redo,#keys) { width:30px; padding:0; }
-#toolbar :is(#undo,#redo,#keys) span { display:none; }
+#toolbar :is(#undo,#redo,#moreTools) { width:30px; padding:0; }
+#toolbar :is(#undo,#redo,#moreTools) span { display:none; }
+#moreTools svg { width:20px; height:20px; stroke-width:2.8; }
 #toolbar .dropdown::after {
   content:""; width:5px; height:5px; border-right:1.5px solid; border-bottom:1.5px solid;
   margin:-3px 1px 0 2px; transform:rotate(45deg); opacity:.8;
 }
-#toolbar #modes, #toolbar > :is(#viewTools,#views:not([popover])), #toolbar #keys {
-  position:relative; margin-left:8px; overflow:visible;
+#toolbar :is(#measureTools,#viewGroup,#moreTools) { position:relative; margin-left:6px; overflow:visible; }
+#toolbar :is(#measureTools,#viewGroup,#moreTools)::before {
+  content:""; position:absolute; left:-8px; top:5px; height:20px; width:1px; background:#394655;
 }
-#toolbar #modes::before, #toolbar > :is(#viewTools,#views:not([popover]))::before, #toolbar #keys::before {
-  content:""; position:absolute; left:-6px; top:5px; height:20px; width:1px; background:#394655;
-}
-#toolbar #views:not([popover])::before, #toolbar #viewTools::before { left:-10px; }
+#toolbar #moreTools::before { left:-4px; }
 #toolTip {
   position:fixed; z-index:100; pointer-events:none; background:#263343; border:1px solid #48596e;
   color:var(--text); font-size:12px; border-radius:4px; padding:5px 8px;
@@ -86,18 +85,15 @@ button:focus-visible { outline:2px solid var(--sel); outline-offset:-2px; }
 #commands [data-command].chosen { background:#29445f; border-radius:3px; }
 #commands .meta { font-size:12px; line-height:1.5; }
 #commandSearch { margin-top:0; padding:10px; }
-.toolMenu, #views[popover] {
+.toolMenu {
   position:fixed; margin:0; inset:auto; width:180px; background:#1b232e; color:var(--text);
   padding:4px; border-radius:8px; border:1px solid #3c4c60; box-shadow:0 8px 24px #0007;
 }
-#views[popover]:not(:popover-open) { display:none; }
-#views[popover]:popover-open { display:block; }
-.toolMenu button, #toolbar #views[popover] button {
+.toolMenu button {
   display:flex; justify-content:space-between; width:100%; align-items:center; border:0;
   color:inherit; font:inherit; background:none; padding:8px 10px; border-radius:4px; cursor:pointer;
 }
-.toolMenu button:hover, #toolbar #views[popover] button:hover, #toolbar #views[popover] button.on,
-.toolMenu button.on { background:#2b465f; }
+.toolMenu button:hover, .toolMenu button.on { background:#2b465f; }
 .toolMenu kbd { color:#aec3d9; font:inherit; font-size:12px; }
 #measureOptions { position:absolute; z-index:2; top:12px; left:50%; transform:translateX(-50%); }
 
@@ -142,27 +138,30 @@ button:focus-visible { outline:2px solid var(--sel); outline-offset:-2px; }
   border-top:1px solid; border-left:1px solid; transform:rotate(45deg); }
 #reviewCounts { background:none; color:inherit; padding:4px 0 4px 10px; border:0; border-left:1px solid #374356; font:inherit; cursor:pointer; }
 #reviewCounts:hover { color:white; }
-#snapBtn svg { stroke-width:2.2; color:white; }
-#snapBtn span { display:none; }
-@media(max-width:1360px) {
+#snapBtn svg { stroke-width:2.2; }
+@media(max-width:1190px) {
   #toolbar { gap:6px; padding-inline:6px; }
   #toolbar button { padding-inline:6px; gap:4px; }
-  #toolbar #views:not([popover])::before, #toolbar #viewTools::before { left:-7px; }
+  #snapBtn span { display:none; }
 }
-@media(max-width:1250px) and (min-width:1021px), (max-width:920px) {
-  #toolbar :is([data-mode="select"], [data-mode="note"],#arrange,#mountTools) span { display:none; }
+@media(max-width:840px) {
+  #toolbar :is([data-mode="select"],#arrange,#saveAll,[data-view="fit"]) span { display:none; }
+  #toolbar button { padding-inline:5px; }
+  #toolbar { gap:3px; padding-inline:3px; }
+  #toolbar :is(#measureTools,#viewGroup,#moreTools)::before { left:-5px; }
 }
 @media(max-width:760px) {
   #traceBar { gap:6px; font-size:11px; padding-inline:6px; }
 }
 @media(max-width:720px) {
-  #toolbar :is(#saveAll,#measureTools,#viewTools) span { display:none; }
-  #toolbar button { padding-inline:5px; }
-  #toolbar { gap:2px; padding-inline:2px; }
-  #toolbar #modes, #toolbar #viewTools, #toolbar #keys { margin-left:4px; }
-  #toolbar #viewTools::before { left:-4px; }
+  #toolbar :is(#mountTools,#viewTools,#addTools,#measureTools) svg { display:none; }
   #docState { font-size:0; gap:0; }
   #traceBar { font-size:10px; }
+}
+@media(max-width:570px) {
+  #toolbar :is(#addTools,#measureTools) svg { display:block; }
+  #toolbar :is(#addTools,#measureTools) span { display:none; }
+  #toolbar { flex-wrap:wrap; }
 }
 #recoverFields { width:min(540px,95vw); }
 #recoverFields table { width:100%; margin:12px 0; font-size:12px; }

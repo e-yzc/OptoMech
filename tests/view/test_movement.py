@@ -65,8 +65,8 @@ assert.equal(history.length,1);
 press('ArrowRight');
 press('ArrowDown',{shiftKey:true});
 press('PageUp',{ctrlKey:true});
-current.view='side';
-press('ArrowDown');
+current.view='top';
+press('PageDown');
 assert.deepEqual(drafts.get(a).position,['6.55','4.5','2.45']);
 assert.deepEqual(drafts.get(b).position,['72.55','37.5','2.45']);
 assert.equal(history.length,5);
@@ -252,10 +252,10 @@ assert.equal(saves.length,1);
 assert.match(message,/Check B position/);
 current.data = {version:'v',sources:[],elements:[]};
 current.names=[];
-current.view='side';
+current.view='iso';
 shortcut('v');
 assert.equal(saves.length,2);
-assert.deepEqual(saves[1].items.map(i=>i.position),[[0,5,10],[30,10,12],[20,7,11]]);
+assert.deepEqual(saves[1].items.map(i=>i.position),[[0,15,0],[30,20,2],[20,17,1]]);
 assert.deepEqual(saves[1].items[0].entry.aim,{target:'B_copy',via:['C_copy']});
 assert.deepEqual(saves[1].groups,[['A_copy','B_copy']]);
 """)
@@ -296,7 +296,7 @@ const data = {elements:[],sources:[],shapes:[
   {center:[110,0,90],size:[32,32,32],owner:'BS_img'},
   {center:[145,35,90],size:[35,35,35],owner:'neighbour'}]};
 const items = [{entry:{name:'BS_img',position:[110,0,90]},cubeSide:25.4}];
-const [x,y,z] = copyOffset(data,items,'schematic',1);
+const [x,y,z] = copyOffset(data,items,1);
 assert.equal(z,0);
 assert.ok(Math.min(Math.abs(x),Math.abs(y)) > 25.4);
 assert.ok(Math.hypot(x-35,y-35) > 55);
@@ -346,8 +346,8 @@ let view='iso',picks=0;
 installDrag({canvas:window,state:()=>({enabled:true,view}),pick:()=>{picks++}});
 for(view of ['iso','persp']) handlers.pointerdown({isPrimary:true});
 assert.equal(picks,0);
-for(view of ['schematic','top','side']) handlers.pointerdown({isPrimary:true});
-assert.equal(picks,3);
+for(view of ['schematic','top']) handlers.pointerdown({isPrimary:true});
+assert.equal(picks,2);
 """)
 
 
@@ -379,8 +379,8 @@ current.enabled=true;
 prism.type='mirror';
 press('y');
 assert.equal(history.length,3);
-current.view='side';
-press('r');
+current.view='persp';
+press('t');
 assert.deepEqual(drafts.get('["elements","P"]').pitch_deg,['90']);
 assert.equal(history.length,4);
 """)
@@ -404,8 +404,8 @@ installMovement({$,h,state,arrange,status(msg){message=msg},showPitch(){opened++
 const press=key=>handlers.keydown({key,preventDefault(){},target:{closest:s=>s==='#stage'}});
 press('t');
 assert.match(message,/KM100.*±4/);
-current.view='side';
-press('r');
+current.view='persp';
+press('t');
 assert.equal(opened,2);
 current.names=['P','M'];
 assert.ok(!arrange.rotate45(1));

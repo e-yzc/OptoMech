@@ -15,7 +15,7 @@ export function docks({$, h, changed}) {
   const narrow = matchMedia('(max-width: 800px)');
   const hosts = {}, widths = {};
   const clamp = (v,min,max) => Math.max(min,Math.min(max,v));
-  const menu = h('div',{class:'dockMenu',popover:'auto'});
+  const menu = h('div',{class:'dockMenu',popover:'auto',role:'group','aria-labelledby':'dockMenuTitle'});
   const ghost = h('div',{id:'dockGhost',hidden:''});
   document.body.append(menu, ghost);
 
@@ -116,16 +116,32 @@ export function docks({$, h, changed}) {
   }
   function showMenu(b,anchor) {
     if (!b) return;
-    const action = (text,fn) => h('button',{text,onclick:() => {menu.hidePopover(); fn();}});
-    menu.replaceChildren(h('strong',{text:b.firstChild.textContent}),
-      action('Float panel',() => move(b,'float',{left:windowLeft(355)})),
-      ...names.map(side =>
-        action('Dock '+slots[side],() => move(b,side))),
-      action('Reset layout',() => { layout(); save(); changed(); }));
+    const current = b.closest('.dock').dataset.side;
+    const action = (text,fn,attrs={}) => h('button',{type:'button',text,...attrs,onclick:() => {
+      menu.hidePopover();
+      fn();
+      b.focus({preventScroll:true});
+    }});
+    const caption = h('span',{class:'dockCaption','aria-hidden':'true',text:'Dock panel'});
+    const picker = h('div',{class:'dockPicker',role:'group','aria-label':'Dock position'},caption);
+    for (const side of names) {
+      const label = 'Dock '+slots[side];
+      const button = action('',() => { if (side !== current) move(b,side); },{
+        style:'grid-area:'+side,'aria-label':label,'aria-current':String(side === current)
+      });
+      button.onpointerenter = button.onfocus = () => { caption.textContent = label; };
+      button.onpointerleave = button.onblur = () => { caption.textContent = 'Dock panel'; };
+      picker.append(button);
+    }
+    menu.replaceChildren(h('strong',{id:'dockMenuTitle',text:b.firstChild.textContent}),picker,
+      h('div',{class:'dockActions'},
+        action('Float panel',() => move(b,'float',{left:windowLeft(355)}),{disabled:current === 'float' || null}),
+        action('Reset layout',() => { layout(); save(); changed(); })));
     const r = anchor.getBoundingClientRect();
     menu.showPopover();
     menu.style.left = clamp(r.right-menu.offsetWidth,4,innerWidth-menu.offsetWidth-4)+'px';
     menu.style.top = clamp(r.bottom,4,innerHeight-menu.offsetHeight-4)+'px';
+    (picker.querySelector('[aria-current=true]') || picker.querySelector('button')).focus({preventScroll:true});
   }
   function layout(state={}) {
     Object.keys(widths).forEach(k => delete widths[k]);

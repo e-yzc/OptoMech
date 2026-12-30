@@ -294,7 +294,7 @@ export function arrangement({$,h,state,drafts,begin,finish,preview,startSlide=be
     const count = unitsOf(items).length;
     for (const id of ['align','matchHeight','spacing']) $(id).disabled = count < 2;
     $('distribute').disabled = count < 3;
-    plane.value = state().view === 'side' ? '1' : '0';
+    plane.value = '0';
     setAngle();
     menu.showPopover();
     menu.style.left = Math.max(4,Math.min(rect.left,innerWidth-menu.offsetWidth-4))+'px';
@@ -315,7 +315,7 @@ export function arrangement({$,h,state,drafts,begin,finish,preview,startSlide=be
     const items = rows();
     if (!canTurn(items) || !begin()) return;
     const [x,y] = center(items);
-    rotation = {items,x,y,id:e.pointerId,index:state().view === 'side' ? 1 : 0,startX:e.clientX,startY:e.clientY};
+    rotation = {items,x,y,id:e.pointerId,startX:e.clientX,startY:e.clientY};
     rotation.last = bearing(e,rotation);
     rotation.delta = 0;
     handle.setPointerCapture(e.pointerId);
@@ -328,22 +328,12 @@ export function arrangement({$,h,state,drafts,begin,finish,preview,startSlide=be
     const a = bearing(e,r);
     r.delta += (a-r.last+540)%360-180;
     r.last = a;
-    const constrained = r.index === 1 && r.items.some(row=>Number.isFinite(row.item.stack?.adjust_range_deg));
-    const step = e.altKey || !state().snapping ? .01 : constrained ? Math.min(.1,+snap.value) : +snap.value;
-    let delta = Math.round(r.delta/step)*step;
-    if (constrained && pivotMode(r.items)==='each') {
-      for (const row of r.items) {
-        const limit = row.item.stack?.adjust_range_deg;
-        if (!Number.isFinite(limit)) continue;
-        const current = row.angles[1]+Number(row.pending?.adjust_pitch_deg?.[0] ?? row.entry.adjust_pitch_deg ?? 0);
-        delta = Math.max(-limit-current,Math.min(limit-current,delta));
-      }
-    }
-    if (turnError(r.items,r.index,delta)) return;
-    turn(r.items,r.index,delta);
+    const step = e.altKey || !state().snapping ? .01 : +snap.value;
+    const delta = Math.round(r.delta/step)*step;
+    turn(r.items,0,delta);
     preview();
     const shared = pivotMode(r.items) !== 'each';
-    const display = shared ? delta : r.items[0].angles[r.index]+delta;
+    const display = shared ? delta : r.items[0].angles[0]+delta;
     handle.textContent = (shared ? 'Δ' : '')+String(+display.toFixed(2))+'°';
   };
   handle.onpointerup = handle.onlostpointercapture = e => {
@@ -368,8 +358,8 @@ export function arrangement({$,h,state,drafts,begin,finish,preview,startSlide=be
     if (x<0 || y<0 || x>stage.clientWidth || y>stage.clientHeight) return hide();
     handle.hidden = !canTurn(items);
     const roll = !grouped(items) && items.every(row => rollField(row.item));
-    const label = spatial ? 'Yaw R · Pitch T'+(roll ? ' · Roll Y' : '') : (view==='side'?'Pitch R':'Yaw R');
-    const title = label+' 45° per press Drag to rotate '+(view==='side'?'pitch':'yaw')+' Click for Arrange';
+    const label = spatial ? 'Yaw R · Pitch T'+(roll ? ' · Roll Y' : '') : 'Yaw R';
+    const title = label+' 45° per press Drag to rotate yaw Click for Arrange';
     if (handle.title !== title) handle.title = title;
     const half = handle.offsetWidth/2;
     const left = Math.max(half+(spatial ? 36 : 4),Math.min(stage.clientWidth-half-4,x+36));

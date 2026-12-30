@@ -1,12 +1,12 @@
 // Relative offsets are bench coordinates in mm, independent of zoom and
 // schematic compression. Both shortcuts and Move Exactly use the same draft.
-function nudgeDelta(key,view,step) {
+function nudgeDelta(key,step) {
   const delta = [0,0,0];
   switch (key) {
     case 'ArrowRight': delta[0] = step; break;
     case 'ArrowLeft': delta[0] = -step; break;
-    case 'ArrowUp': delta[view === 'side' ? 2 : 1] = step; break;
-    case 'ArrowDown': delta[view === 'side' ? 2 : 1] = -step; break;
+    case 'ArrowUp': delta[1] = step; break;
+    case 'ArrowDown': delta[1] = -step; break;
     case 'PageUp': delta[2] = step; break;
     case 'PageDown': delta[2] = -step; break;
     default: return null;
@@ -142,7 +142,7 @@ export function installMovement({$,h,state,arrange,status,directions=()=>[],show
     if (!event.shiftKey && !event.ctrlKey && !event.repeat && event.target.closest?.('#stage') &&
         (key === 'r' || (spatial && ['t','y'].includes(key)))) {
       event.preventDefault();
-      const index = key === 'y' ? 2 : (key === 't' || current.view === 'side') ? 1 : 0;
+      const index = key === 'y' ? 2 : key === 't' ? 1 : 0;
       const warning = blocked(current);
       const pitch = !warning && index === 1 && arrange.pitchWarning?.();
       if (pitch) {
@@ -155,7 +155,7 @@ export function installMovement({$,h,state,arrange,status,directions=()=>[],show
       else status('');
       return;
     }
-    const delta = nudgeDelta(event.key,current.view,step*(event.shiftKey || event.ctrlKey ? 10 : 1));
+    const delta = nudgeDelta(event.key,step*(event.shiftKey || event.ctrlKey ? 10 : 1));
     if (!delta) return;
     event.preventDefault();
     const warning = blocked(current);
