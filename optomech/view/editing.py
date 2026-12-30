@@ -9,6 +9,7 @@ import yaml
 
 from ..parts import catalog
 from ..scene import SceneError
+from ..scene.build import _SOURCE_TYPES
 from ..scene.yaml_input import load_yaml
 
 OPTIC_KINDS = {"lens", "mirror", "detector", "filter", "beamsplitter", "waveplate", "prism", "grating",
@@ -17,7 +18,8 @@ HARDWARE = {"optic_mount": "mount", "post": "post", "post_holder": "post_holder"
 SOURCE_FIELDS = {"collimated": "diameter", "gaussian": "waist_diameter", "point": "half_angle_deg"}
 VECTORS = {"position", "axis", "size"}
 SCALARS = {"yaw_deg", "pitch_deg", "roll_deg", "rotation_deg", "diameter", "wavelength_nm", "power", "rays",
-           "order", "groove_deg", "fast_axis_deg", "transmission_axis_deg", "opening",
+           "order", "groove_deg", "sound_deg", "cylinder_deg", "rf_mhz",
+           "fast_axis_deg", "transmission_axis_deg", "opening",
            "waist_position", "half_angle_deg", "waist_diameter", "divergence_deg", "na", "focal_length",
            "thickness", "clear_aperture"}
 
@@ -61,9 +63,38 @@ def _edit_fields(request: dict) -> tuple[str, str, dict]:
     return group, name, changes
 
 
+def editable_defaults(group: str, entry: dict) -> dict[str, float]:
+    """Only settings the scene may insert without overriding a part specification."""
+    defaults: dict[str, float] = {}
+    if "axis" not in entry and ("yaw_deg" in entry or "pitch_deg" in entry):
+        defaults.update(yaw_deg=0, pitch_deg=0)
+    kind = entry.get("type")
+    if group == "sources":
+        if kind in _SOURCE_TYPES:
+            defaults["power"] = 1
+            if kind != "rays":
+                defaults["rays"] = _SOURCE_TYPES[kind][2]
+            if kind == "gaussian":
+                defaults["waist_position"] = 0
+    else:
+        params = catalog.element_params(entry["part"]) if entry.get("part") else {}
+        kind = params.get("type", kind)
+        if kind == "lens" and "cylinder_deg" in params:
+            defaults["cylinder_deg"] = params["cylinder_deg"]
+        if kind == "prism":
+            defaults["roll_deg"] = params.get("roll_deg", 0)
+        if kind == "grating":
+            defaults["groove_deg"] = params.get("groove_deg", 0)
+        if kind == "aom":
+            defaults["sound_deg"] = params.get("sound_deg", 0)
+        if kind in ("aom", "phase_plate") and "orders" not in entry:
+            defaults["order"] = params.get("order", 1)
+    return {k: v for k, v in defaults.items() if k not in entry}
+
+
 def numeric_draft(data: dict, changes: list[dict], *, resolve_mounts: bool,
                   share_unchanged: bool = False) -> dict | None:
-    """Preview replacements of existing literals. Use the text editor for all other requests.
+    """Preview numeric literals and supported implicit settings.
 
     Keep the original type when numbers compare equal, just as patch_scene does. In particular,
     an unchanged integer ray count must not turn into a float during a multi-property edit.
@@ -95,7 +126,8 @@ def numeric_draft(data: dict, changes: list[dict], *, resolve_mounts: bool,
                 if not all(map(_numeric, old)) or not all(map(_numeric, value)):
                     return None
                 entry[key] = [a if a == b else b for a, b in zip(old, value, strict=True)]
-            elif key in SCALARS and _numeric(old) and _numeric(value):
+            elif key in SCALARS and _numeric(value) and (
+                    _numeric(old) or (key not in entry and key in editable_defaults(group, entry))):
                 if old != value:
                     entry[key] = value
             else:
@@ -119,14 +151,12 @@ def patch_scene(text: str, request: dict) -> str:
             if yaml.safe_load(text[node.start_mark.index:_value_end(node)]) != value:
                 edits.append((node.start_mark.index, _value_end(node), _literal(value).removesuffix("\n...")))
             continue
-        implicit_angle = (key in {"yaw_deg", "pitch_deg"} and "axis" not in matches[0]
-                          and {"yaw_deg", "pitch_deg"}.intersection(matches[0]))
-        implicit_budget = (group == "sources" and key == "rays"
-                           and getattr(matches[0].get("type"), "value", None) in {"collimated", "point", "gaussian"})
-        if node is None and (implicit_angle or implicit_budget) and _numeric(value):
-            target = next(n for n in entries.value if getattr(_mapping(n).get("name"), "value", None) == name)
-            text = _put(text, target, key, value)
-            return patch_scene(text, request)
+        if node is None and _numeric(value):
+            entry = {k: getattr(v, "value", None) for k, v in matches[0].items()}
+            if key in editable_defaults(group, entry):
+                target = next(n for n in entries.value if getattr(_mapping(n).get("name"), "value", None) == name)
+                text = _put(text, target, key, value)
+                return patch_scene(text, request)
         if key in VECTORS and isinstance(node, yaml.SequenceNode) and isinstance(value, list) and len(value) == (2 if key == "size" else 3):
             pairs = zip(node.value, value, strict=True)
         elif key in SCALARS:

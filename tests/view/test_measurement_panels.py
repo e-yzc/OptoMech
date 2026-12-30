@@ -104,3 +104,30 @@ assert.equal($('profileMetrics').children.length,0);
 assert.equal($('profilePlane').textContent,'');
 assert.deepEqual(issues.Profiler,[]);
 """)
+
+
+def test_coherent_default_and_cross_panel_power_settings():
+    run_panels("""
+scene.report.detectors.screen = {wave:{port_power:0}};
+const analysis = analysisPanel({...api,syncProfile:settings=>linked.selectPower(settings)});
+const linked = profiles({...api,powerSettings:analysis.settings,syncPower:analysis.selectPower});
+analysis.load(scene);
+linked.load(scene);
+assert.deepEqual(analysis.settings(),{source:'a',model:'field'});
+assert.equal(linked.query().model,'field');
+$('profileSource').value='b';
+$('profileSource').onchange({target:$('profileSource')});
+assert.deepEqual(analysis.settings(),{source:'b',model:'field'});
+$('powerModel').value='rays';
+$('powerModel').onchange();
+assert.equal(linked.query().model,'rays');
+assert.equal(linked.query().source,'b');
+analysis.load(scene);
+assert.equal(analysis.settings().model,'rays');
+analysis.receive({reference_power:1,rows:[]},false);
+assert.equal(analysis.needsBaseline(),false);
+$('powerSource').value='';
+$('powerSource').onchange();
+assert.equal(analysis.needsBaseline(),true);
+assert.equal(linked.query().source,'');
+""")

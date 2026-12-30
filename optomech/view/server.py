@@ -444,10 +444,24 @@ def _handler(library: Workspace | None, single: _SceneDoc | _SessionDoc | None,
                 if route == "/api/mounts" and isinstance(doc, _SceneDoc):
                     from ..mechanics.selection import installed_scene, suggest_mounts
 
-                    scene = doc.mount_scene({"op": "save", "entries": request.get("entries", [])}, version)
-                    plan = suggest_mounts(scene, request.get("names"), locks=request.get("locks"),
+                    names = request.get("names")
+                    removals = request.get("removals", [])
+                    draft = {"op": "save", "entries": request.get("entries", [])}
+                    if removals:
+                        if (not isinstance(removals, list) or not isinstance(names, list)
+                                or not all(isinstance(n, str) and n in names for n in removals)):
+                            raise SceneError("Select the components to unmount.")
+                        # Check fit and collisions with the removed stacks already absent.
+                        draft.update(op="mounts", items=[{"name": n, "mount": None} for n in removals])
+                    scene = doc.mount_scene(draft, version)
+                    targets = [n for n in names if n not in removals] if removals else names
+                    plan = suggest_mounts(scene, targets, locks=request.get("locks"),
                                           vendor=request.get("vendor"), table=request.get("table"))
                     geometry = mount_geometry(installed_scene(scene, plan))
+                    if removals:
+                        rows = {item["name"]: item for item in plan["items"]}
+                        plan["items"] = [rows.get(n, {"name": n, "mount": None, "remove": True})
+                                         for n in dict.fromkeys(names)]
                     self._json(_clean({**plan, **geometry}))
                     return
                 if route == "/api/preview" and isinstance(doc, _SceneDoc):
@@ -478,6 +492,15 @@ def _handler(library: Workspace | None, single: _SceneDoc | _SessionDoc | None,
                                                   schematic=budget is None or request.get("schematic") is not False)
                             drawing["ghosts_deferred"] = budget is None and ghosts is False
                             drawing["readouts"] = detector_readouts(preview.scene, preview.res)
+                            # Match the saved report's peak per-surface counts, excluding lens edges.
+                            counts: dict[str, dict[str, int]] = {}
+                            for i, face in enumerate(preview.scene.traced_surfaces):
+                                if face.kind == "edge":
+                                    continue
+                                stat = counts.setdefault(face.element, {"rays_hit": 0, "rays_clipped": 0})
+                                stat["rays_hit"] = max(stat["rays_hit"], preview.res.surface_hits[i])
+                                stat["rays_clipped"] = max(stat["rays_clipped"], preview.res.surface_clipped[i])
+                            drawing["readouts"]["elements"] = counts
                             drawing["rays_launched"] = preview.res.rays_launched
                             if any(el.mount for el in preview.scene.elements):
                                 drawing["hardware"] = {**mount_geometry(preview.scene),
@@ -508,6 +531,9 @@ def _handler(library: Workspace | None, single: _SceneDoc | _SessionDoc | None,
                         except SceneError as exc:
                             readings[kind] = {"error": str(exc)}
                     self._json(_clean(readings))
+                    return
+                if route == "/api/preview-replacement" and isinstance(doc, _SceneDoc):
+                    self._json(_clean(doc.preview_replacement(request, version)))
                     return
                 if route == "/api/check-delete" and isinstance(doc, _SceneDoc):
                     doc.check_delete(request.get("names"), version)

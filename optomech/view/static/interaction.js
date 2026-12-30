@@ -59,6 +59,30 @@ export function unprojectDiagram(place, origin, delta) {
   });
 }
 
+// One target per component or ray, even when the raycaster intersects many
+// triangles, mounting parts, or segments. Keep the nearest hit's hardware role.
+export function selectHit(hits, selected, cycle, rayId) {
+  if (!cycle || !selected) {
+    for (const hit of hits) {
+      const kind = hit.object.userData.pick.kind;
+      if (kind === 'table') break;
+      if (kind !== 'ray') return hit;
+    }
+    return hits[0];
+  }
+  const targets = new Map();
+  const key = p => p.kind === 'ray' ? 'ray:'+p.id : p.kind+':'+p.name;
+  for (const hit of hits) {
+    const p = hit.object.userData.pick;
+    if (p.kind === 'table') break;
+    const id = p.kind === 'ray' ? 'ray:'+rayId(hit) : key(p);
+    if (!targets.has(id)) targets.set(id,hit);
+  }
+  const order = [...targets.keys()].sort((a,b) => Number(a.startsWith('ray:'))-Number(b.startsWith('ray:')));
+  const i = order.indexOf(key(selected))+1;
+  return order.length ? targets.get(order[i % order.length]) : hits[0];
+}
+
 export function installDrag({canvas, state, pick, select, click, snapDrag, start, move, end}) {
   let active;
   const ray = new THREE.Raycaster();
@@ -72,7 +96,8 @@ export function installDrag({canvas, state, pick, select, click, snapDrag, start
   // Capture before OrbitControls. Empty space, right clicks and tools keep their original actions.
   canvas.addEventListener('pointerdown', event => {
     const {view, camera, data, enabled} = state();
-    if (!enabled || active || event.button || !event.isPrimary || event.shiftKey) return;
+    if (!enabled || active || event.button || !event.isPrimary || event.shiftKey ||
+        !['schematic','top','side'].includes(view)) return;
     const hit = pick(event, true);
     if (!['source','element'].includes(hit?.kind)) return;
     const item = (hit.kind === 'source' ? data.sources : data.elements).find(e => e.name === hit.name);

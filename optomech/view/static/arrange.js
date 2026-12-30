@@ -3,7 +3,7 @@ import * as THREE from 'three';
 const rad = Math.PI / 180;
 const rounded = n => +n.toFixed(12);
 
-function angles(axis) {
+export function angles(axis) {
   const [x,y,z] = axis;
   return [Math.atan2(y,x)/rad, Math.atan2(z,Math.hypot(x,y))/rad];
 }
@@ -11,7 +11,7 @@ function pose(entry, pending) {
   const values = key => pending?.[key]?.every(v => v !== '' && Number.isFinite(+v)) ? pending[key].map(Number) : entry[key];
   return entry.axis ? angles(values('axis')) : [Number(values('yaw_deg') ?? 0),Number(values('pitch_deg') ?? 0)];
 }
-function orientation(entry, yaw, pitch) {
+export function orientation(entry, yaw, pitch) {
   if (!entry.axis) return {yaw_deg:yaw,pitch_deg:pitch};
   return {axis:direction(yaw,pitch)};
 }
@@ -52,6 +52,13 @@ export function placementScene(data, drafts) {
   return {...data, sources:resolve('sources'), elements:resolve('elements')};
 }
 
+// Only fields that the scene actually permits can represent an axial turn.
+function rollField(item) {
+  const key = {prism:'roll_deg',lens:'cylinder_deg',grating:'groove_deg',waveplate:'fast_axis_deg',
+    polarizer:'transmission_axis_deg',aom:'sound_deg'}[item.type];
+  return key && Number.isFinite(item.entry?.[key] ?? item.defaults?.[key]) ? key : null;
+}
+
 // Preview every transform from its original frame so repeated redraws don't accumulate errors.
 export function previewPose(obj, item, pending, center, shift, schematic) {
   obj.userData.basePosition ??= obj.position.clone();
@@ -59,10 +66,15 @@ export function previewPose(obj, item, pending, center, shift, schematic) {
   if (obj.isCSS2DObject || !item.entry) return;
   const base = obj.userData.baseOrientation ??= obj.quaternion.clone();
   obj.quaternion.copy(base);
-  if (!(pending?.axis || pending?.yaw_deg || pending?.pitch_deg)) return;
+  const field = !schematic && !obj.userData.pick?.role && rollField(item);
+  const roll = field && pending?.[field]?.[0] ?
+    +pending[field][0] - (item.entry[field] ?? item.defaults[field]) : 0;
+  if (!(pending?.axis || pending?.yaw_deg || pending?.pitch_deg || roll)) return;
   const rotation = ([yaw,pitch]) => new THREE.Quaternion().setFromEuler(
     new THREE.Euler(0,schematic ? 0 : -pitch*rad,yaw*rad,'ZYX'));
   const q = rotation(pose(item.entry,pending)).multiply(rotation(pose(item.entry)).invert());
+  if (roll) q.premultiply(new THREE.Quaternion().setFromAxisAngle(
+    new THREE.Vector3(...direction(...pose(item.entry,pending))),roll*rad));
   obj.position.copy(obj.userData.basePosition).sub(center).applyQuaternion(q).add(center).add(shift);
   obj.quaternion.premultiply(q);
 }
@@ -84,12 +96,13 @@ export function arrangement({$,h,state,drafts,begin,finish,preview}) {
         for (const n of unit) units.set(n,unit);
       }
       const group = data.sources.some(s => s.name === name) ? 'sources' : 'elements';
-      const entry = data[group].find(s => s.name === name)?.entry;
+      const item = data[group].find(s => s.name === name);
+      const entry = item?.entry;
       if (!Array.isArray(entry?.position) || !entry.position.every(Number.isFinite)) return [];
       const key = JSON.stringify([group,name]), pending = drafts.get(key);
       if (pending?.position?.some(v => v === '' || !Number.isFinite(+v))) return [];
       const position = pending?.position?.map(Number) || entry.position;
-      items.push({entry,key,position,unit:units.get(name),angles:pose(entry,pending),
+      items.push({item,entry,key,position,unit:units.get(name),angles:pose(entry,pending),
         originalAxis:pending?.axis?.map(Number) || entry.axis, pending});
     }
     return items;
@@ -115,12 +128,12 @@ export function arrangement({$,h,state,drafts,begin,finish,preview}) {
   function pivotPoint(items) {
     return pivotMode(items) === 'centre' ? centroid(items) : items[0].position;
   }
-  function patch({key,entry}, changes) {
+  function patch({key,entry,item}, changes) {
     const next = {...drafts.get(key)};
     for (const [prop,v] of Object.entries(changes)) {
       const values = [v].flat();
       if (values.some(n => !Number.isFinite(n))) continue;
-      const original = [entry[prop] ?? 0].flat();
+      const original = [entry[prop] ?? item.defaults?.[prop] ?? 0].flat();
       if (values.every((n,i) => n === original[i])) delete next[prop];
       else next[prop] = values.map(String);
     }
@@ -161,6 +174,20 @@ export function arrangement({$,h,state,drafts,begin,finish,preview}) {
     preview();
     finish(false);
     menu.hidePopover();
+    return true;
+  }
+  function rotate45(index) {
+    if (index !== 2) return change(items => turn(items,index,45),canTurn);
+    return change(items => {
+      for (const row of items) {
+        const field = rollField(row.item);
+        const value = row.pending?.[field]?.[0] ?? row.entry[field] ?? row.item.defaults[field];
+        patch(row,{[field]:rounded(+value+45)});
+      }
+    },items => items.length && !grouped(items) && items.every(row => {
+      const field = rollField(row.item);
+      return field && row.pending?.[field]?.[0] !== '';
+    }));
   }
   function arrangeUnits(items,axis,type) {
     const units = unitsOf(items);
@@ -266,19 +293,36 @@ export function arrangement({$,h,state,drafts,begin,finish,preview}) {
     finish(e.type !== 'pointerup');
     if (open) button.click();
   };
+  let axes;
   function render() {
     const {enabled,names,view} = state();
-    if (rotation) return;
-    handle.hidden = !enabled || !names.length;
-    if (handle.hidden) return;
-    const items = rows();
-    if (!canTurn(items)) { handle.hidden = true; return; }
+    if (rotation || axes?.active()) return;
+    const spatial = view === 'persp' || view === 'iso';
+    const move = $('moveHandle');
+    const items = enabled && names.length ? rows() : [];
+    function hide() { handle.hidden = move.hidden = $('axisHandles').hidden = true; }
+    if (!items.length) return hide();
     const [x,y] = center(items);
     const stage = $('stage');
-    handle.hidden = x<0 || y<0 || x>stage.clientWidth || y>stage.clientHeight;
-    handle.style.left = (x+(x>stage.clientWidth-75 ? -54 : 54))+'px';
-    handle.style.top = Math.max(16,y-35)+'px';
-    handle.title = 'Drag to rotate '+(view==='side'?'pitch':'yaw')+' Alt for fine steps Click for Arrange';
+    if (x<0 || y<0 || x>stage.clientWidth || y>stage.clientHeight) return hide();
+    handle.hidden = !canTurn(items);
+    const roll = !grouped(items) && items.every(row => rollField(row.item));
+    const label = spatial ? 'Yaw R · Pitch T'+(roll ? ' · Roll Y' : '') : (view==='side'?'Pitch R':'Yaw R');
+    if (handle.textContent !== '↻ '+label) {
+      handle.textContent = '↻ '+label;
+      handle.title = label+' 45° per press Drag to rotate '+(view==='side'?'pitch':'yaw')+' Click for Arrange';
+    }
+    const half = handle.offsetWidth/2;
+    const left = Math.max(half+(spatial ? 36 : 4),Math.min(stage.clientWidth-half-4,x+36));
+    handle.style.left = left+'px';
+    handle.style.top = Math.max(16,y-40)+'px';
+    move.hidden = !spatial;
+    if (spatial) {
+      axes ??= translationHandles({$,h,rows,begin,finish,preview,patch,state,pivotPoint});
+      move.style.left = (left-half-20)+'px';
+      move.style.top = handle.style.top;
+      axes.render(items,x,y);
+    } else $('axisHandles').hidden = true;
   }
   handle.onclick = e => { if (!e.detail) button.click(); };
   function translate(delta) {
@@ -296,7 +340,80 @@ export function arrangement({$,h,state,drafts,begin,finish,preview}) {
     finish(false);
     return true;
   }
-  return {render, translate, startGroup() { group = rows(); return group.length > 0; }, moveGroup(name,delta) {
+  return {render, translate, rotate45, startGroup() { group = rows(); return group.length > 0; }, moveGroup(name,delta) {
     for (const row of group) if (row.entry.name !== name) patch(row,{position:row.position.map((n,i) => rounded(n+delta[i]))});
+  }};
+}
+
+// Project a unit displacement at the pivot. Resolving drag pixels along that
+// screen direction keeps the other two world coordinates exactly unchanged.
+function translationHandles({$,h,rows,begin,finish,preview,patch,state,pivotPoint}) {
+  const root = $('axisHandles'), move = $('moveHandle'), stage = $('stage');
+  let drag, visible = false;
+  move.onclick = () => {
+    visible = !visible;
+    move.setAttribute('aria-pressed',String(visible));
+    stage.focus();
+  };
+  function end(cancel) {
+    if (!drag) return;
+    drag = null;
+    finish(cancel);
+    stage.focus();
+  }
+  window.addEventListener('keydown',e => {
+    if (e.key !== 'Escape' || !drag) return;
+    e.preventDefault();
+    e.stopImmediatePropagation();
+    end(true);
+  },true);
+  const controls = [...'XYZ'].map((letter,i) => {
+    const button = h('button',{text:letter,'aria-label':'Drag along '+letter,title:'Drag along world '+letter+' · Esc cancels'});
+    const line = h('div',{class:'worldAxis'},button);
+    root.append(line);
+    const axis = {line,button};
+    button.onpointerdown = e => {
+      if (drag || e.button || !e.isPrimary || !state().enabled) return;
+      const items = rows();
+      if (!items.length || !begin()) return;
+      button.setPointerCapture(e.pointerId);
+      drag = {id:e.pointerId,x:e.clientX,y:e.clientY,items};
+    };
+    function update(e) {
+      if (drag?.id !== e.pointerId) return;
+      const distance = rounded(((e.clientX-drag.x)*axis.dx+(e.clientY-drag.y)*axis.dy)/axis.scale);
+      for (const row of drag.items) {
+        const position = row.position.slice();
+        position[i] = rounded(position[i]+distance);
+        patch(row,{position});
+      }
+      button.textContent = letter+' '+(+distance.toFixed(3))+' mm';
+      preview();
+    }
+    button.onpointermove = update;
+    button.onpointerup = e => { if (drag?.id === e.pointerId) { update(e); end(false); } };
+    button.onlostpointercapture = e => { if (drag?.id === e.pointerId) end(true); };
+    return axis;
+  });
+  return {active:()=>!!drag,render(items,x,y) {
+    root.hidden = !visible;
+    if (!visible) return;
+    root.style.left = x+'px';
+    root.style.top = y+'px';
+    const origin = pivotPoint(items);
+    controls.forEach((axis,i) => {
+      const p = new THREE.Vector3(...origin);
+      p.setComponent(i,origin[i]+1).project(state().camera);
+      const u = (p.x+1)*stage.clientWidth/2-x, v = (1-p.y)*stage.clientHeight/2-y;
+      axis.scale = Math.hypot(u,v);
+      axis.line.hidden = axis.scale < 1e-6;
+      if (axis.line.hidden) return;
+      axis.dx = u/axis.scale;
+      axis.dy = v/axis.scale;
+      const angle = Math.atan2(v,u);
+      axis.line.style.transform = 'rotate('+angle+'rad)';
+      axis.button.style.transform = 'translate(-50%,-50%) rotate('+(-angle)+'rad)';
+      if (axis.button.textContent !== 'XYZ'[i]) axis.button.textContent = 'XYZ'[i];
+    });
   }};
 }

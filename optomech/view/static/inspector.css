@@ -85,6 +85,16 @@
 #editor h2 + .field .scrub { padding-left:12px; }
 #editor .scrub { user-select:none; touch-action:none; cursor:ew-resize; }
 #editor .scrub:hover { color:var(--sel); }
+#editor .implicit:not(:has(.changed)) .scrub::after {
+  content:'Default'; display:block; font-size:10px; color:#97a9bc;
+}
+#editor .alignmentTools details { padding:6px 0; border-bottom:1px solid var(--line); }
+#editor .alignmentTools summary { color:var(--sel); cursor:pointer; }
+#editor .alignmentTools label { display:grid; gap:3px; margin:6px 0; }
+#editor .alignmentTools :is(input,select) { min-width:0; width:100%; box-sizing:border-box; }
+#editor .alignmentTools .row[hidden] { display:none; }
+#editor .alignmentTools .row { flex-wrap:wrap; }
+#editor .alignmentTools .row input { flex:1; }
 #editor input {
   text-align:right; height:25px; color:var(--text); font:12px ui-monospace,monospace;
   appearance:textfield; -moz-appearance:textfield;

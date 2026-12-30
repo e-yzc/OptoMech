@@ -4,10 +4,11 @@ export function captureFields(data, drafts) {
   const rows = [];
   for (const [key, props] of drafts) {
     const [group,name] = JSON.parse(key);
-    const entry = data[group].find(item => item.name === name)?.entry;
+    const item = data[group].find(item => item.name === name);
+    const entry = item?.entry;
     if (!entry) continue;
     for (const [prop,values] of Object.entries(props)) {
-      const original = prop === 'wavelength_nm' ? [String(entry[prop])] : [entry[prop] ?? 0].flat();
+      const original = prop === 'wavelength_nm' ? [String(entry[prop])] : [entry[prop] ?? item.defaults?.[prop] ?? 0].flat();
       values.forEach((value,i) => {
         if (String(original[i]) !== String(value)) rows.push({group,name,prop,i,value,original:original[i]});
       });
@@ -19,11 +20,12 @@ export function captureFields(data, drafts) {
 export function compareFields(data, rows) {
   return rows.flatMap(row => {
     const {group,name,prop,i,value,original} = row;
-    const entry = data[group]?.find(item => item.name === name)?.entry;
+    const item = data[group]?.find(item => item.name === name);
+    const entry = item?.entry;
     const angle = ['yaw_deg','pitch_deg'].includes(prop) && entry && !entry.axis &&
       ('yaw_deg' in entry || 'pitch_deg' in entry);
     const values = prop === 'wavelength_nm' && entry?.[prop] != null ? [String(entry[prop])] :
-      [entry?.[prop] ?? (angle ? 0 : null)].flat();
+      [entry?.[prop] ?? item?.defaults?.[prop] ?? (angle ? 0 : null)].flat();
     if (String(values[i]) === String(value)) return [];
     return [{...row, values, available:prop === 'wavelength_nm' ? values[i] != null : Number.isFinite(values[i]), conflict:values[i] !== original}];
   });

@@ -264,7 +264,10 @@ def test_save_all_is_one_validated_edit(tmp_path):
     version = doc.edit({"op": "save", "entries": [MOVE, source]}, version)
     assert doc.current()["elements"][0]["position"][0] == 70
     assert doc.current()["sources"][0]["diameter"] == 2
+    scope = {"action": "saved changes to", "names": ["D", "S"]}
+    assert doc.current()["editor"]["undo_scope"] == scope
     doc.edit({"op": "undo"}, version)
+    assert doc.current()["editor"]["redo_scope"] == scope
     assert path.read_bytes() == SCENE.encode()
 
 
@@ -396,3 +399,21 @@ def test_replace_pinhole_and_iris_applies_compatible_opening_and_undo(tmp_path, 
     assert doc.current()["elements"][0]["part"] == "P500K"
     doc.edit({"op": "undo"}, version)
     assert path.read_bytes() == iris
+
+
+def test_preview_replacement_reports_reset_without_writing(tmp_path):
+    path = tmp_path / "preview.yaml"
+    path.write_bytes(SCENE.replace("  - name: D", "  - {name: stop, part: ID12/M, opening: 11, "
+                                   "position: [10, 0, 0], axis: [1, 0, 0]}\r\n  - name: D").encode())
+    doc = _SceneDoc(path, None, "cpu")
+    version = doc.current()["version"]
+    original = path.read_bytes()
+    request = {"name": "stop", "part": "ID8/M"}
+    changes = doc.preview_replacement(request, version)
+    assert changes == [{"field": "opening", "before": 11, "after": 8, "requires_ack": True},
+                       {"field": "part", "before": "ID12/M", "after": "ID8/M", "requires_ack": False}]
+    assert doc.preview_replacement(dict(request, part="P500K"), version)[0]["after"] is None
+    assert path.read_bytes() == original
+    assert not doc.undo
+    with pytest.raises(StaleVersion):
+        doc.preview_replacement(request, "stale")

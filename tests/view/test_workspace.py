@@ -145,6 +145,7 @@ def test_one_server_two_designs(tmp_path):
         assert drawing["rays_launched"] == count
         readings = drawing["readouts"]
         assert readings["launched_power"] == 1
+        assert readings["elements"]["Camera"] == {"rays_hit": count, "rays_clipped": 0}
         assert readings["detectors"]["Camera"]["power"] > 0
         assert readings["detectors"]["Camera"]["rms_radius_mm"] > 0
         assert readings["spots"]["Camera"]["x"]
@@ -171,6 +172,16 @@ def test_one_server_two_designs(tmp_path):
                "items": [{"name": row["name"], "mount": row["mount"], "locks": []} for row in proposal["items"]]}
     mounted = api(second + "edit?version=" + focus["version"], request)["version"]
     assert api(second + "scene")["version"] == mounted
+    installed = (tmp_path / b).read_bytes()
+    mixed = api(second + "mounts?version=" + mounted, {"names": ["L1", "Camera"], "removals": ["L1"]})
+    assert mixed["items"][0] == {"name": "L1", "mount": None, "remove": True}
+    assert mixed["items"][1]["mount"]
+    assert {s["owner"] for s in mixed["shapes"] if s["role"] == "post"} == {"Camera"}
+    assert (tmp_path / b).read_bytes() == installed
+    changed = api(second + "edit?version=" + mounted, {"op": "mounts", "items": mixed["items"]})["version"]
+    assert "mount" not in api(second + "scene")["elements"][0]["entry"]
+    mounted = api(second + "edit?version=" + changed, {"op": "undo"})["version"]
+    assert (tmp_path / b).read_bytes() == installed
     with pytest.raises(urllib.error.HTTPError) as stale_plan:
         api(second + "mounts?version=" + focus["version"], {"names": ["L1"]})
     assert stale_plan.value.code == 409

@@ -33,6 +33,7 @@ export function mounting({h,setIssues,getJSON,stepQ,data,entries,preview,apply,p
   document.body.append(panel);
 
   let names, records = [], catalog, locks, choices, alternatives, expanded, vendor, board;
+  const removals = new Set();
   let plan, pending, accepted, inflight, saving, timer, key, session = 0, moved = false;
   let drag;
   function place(left,top) {
@@ -77,7 +78,7 @@ export function mounting({h,setIssues,getJSON,stepQ,data,entries,preview,apply,p
     info.classList.toggle('error',bad);
   }
   function syncButtons() {
-    const valid = !saving && accepted?.key === key && !!plan?.items.some(item => item.mount);
+    const valid = !saving && accepted?.key === key && !!plan?.items.some(item => item.mount || item.remove);
     saveButton.disabled = !valid;
     closeButton.disabled = !!saving;
     for (const control of panel.querySelectorAll('[data-mount-edit]')) control.disabled = !!saving;
@@ -96,6 +97,7 @@ export function mounting({h,setIssues,getJSON,stepQ,data,entries,preview,apply,p
         overrides.set(name,Object.fromEntries(roles.map(({key}) => [key,mount[key] ?? null])));
       }
       request = {names,entries:edits,locks:Object.fromEntries(overrides)};
+      if (removals.size) request.removals = [...removals];
       if (!data().table && vendor) request.vendor = vendor;
       if (!data().table && board) {
         if (!board.corner.every(Number.isFinite)) throw new Error('Enter both breadboard corner coordinates.');
@@ -133,6 +135,9 @@ export function mounting({h,setIssues,getJSON,stepQ,data,entries,preview,apply,p
       });
       if (session !== job.session || key !== job.key) return;
       if (next.error) throw new Error(next.error);
+      if (job.request.removals?.some(name => !next.items.some(item => item.name === name && item.remove))) {
+        throw new Error('The viewer did not preview the removals. Restart the server and try again.');
+      }
       plan = next;
       accepted = job;
       feedback('');
@@ -168,6 +173,7 @@ export function mounting({h,setIssues,getJSON,stepQ,data,entries,preview,apply,p
     names = next === null ? null : [...new Set(next)];
     locks = new Map();
     choices = new Map();
+    removals.clear();
     alternatives = new Map();
     expanded = new Set();
     vendor = board = plan = pending = accepted = undefined;
@@ -353,8 +359,17 @@ export function mounting({h,setIssues,getJSON,stepQ,data,entries,preview,apply,p
     const title = h('h3',{},item.name,element?.part ? h('small',{text:' '+element.part}) : null);
     const header = h('div',{class:'mount-card-title'},title);
     if (element?.entry?.mount) {
-      header.append(button('Remove',() => remove(item.name),{class:'btn danger','aria-label':'Remove mount from '+item.name,
-        'data-mount-edit':''}));
+      const removing = removals.has(item.name);
+      header.append(button(removing ? 'Keep' : 'Remove',() => {
+        if (removing) removals.delete(item.name);
+        else removals.add(item.name);
+        refresh(0);
+        render();
+      },{class:removing ? 'btn' : 'btn danger',
+        'aria-label':(removing ? 'Keep mount on ' : 'Remove mount from ')+item.name,
+        'data-mount-edit':'','data-focus':item.name+'removal'}));
+      if (removing) return h('article',{class:'mount-card'},header,
+        h('p',{text:'Mount will be removed when you apply changes.'}));
     }
     return h('article',{class:'mount-card'},header,
       item.error ? h('p',{class:'mount-error',text:item.error}) : null,
@@ -370,8 +385,11 @@ export function mounting({h,setIssues,getJSON,stepQ,data,entries,preview,apply,p
     else if (plan) list.append(h('p',{class:'mount-empty',text:'There are no eligible unmounted components.'}));
     else if (pending || inflight) list.append(h('p',{class:'mount-empty',text:'Looking for compatible stacks…'}));
     if (focus) [...panel.querySelectorAll('[data-focus]')].find(el => el.dataset.focus === focus)?.focus({preventScroll:true});
-    const count = plan?.items.filter(item => item.mount).length || 0;
-    saveButton.textContent = count > 1 ? `Apply ${count} mounts` : 'Apply mount';
+    const count = plan?.items.filter(item => item.mount && !removals.has(item.name)).length || 0;
+    const mounts = count === 1 ? '1 mount' : count+' mounts';
+    const removed = removals.size === 1 ? '1 removal' : removals.size+' removals';
+    saveButton.textContent = 'Apply '+(removals.size ? (count ? mounts+' and ' : '')+removed :
+      count > 1 ? mounts : 'mount');
     foot.hidden = !!plan && !rows.length;
     syncButtons();
   }
@@ -398,15 +416,12 @@ export function mounting({h,setIssues,getJSON,stepQ,data,entries,preview,apply,p
   }
   function applyPlan() {
     if (!accepted || accepted.key !== key) return;
-    const items = plan.items.filter(item => item.mount).map(item =>
-      ({name:item.name,mount:item.mount,locks:Object.keys(locks.get(item.name) || {})}));
+    const items = plan.items.filter(item => item.mount || item.remove).map(item =>
+      ({name:item.name,mount:item.mount,locks:item.remove ? [] : Object.keys(locks.get(item.name) || {})}));
     if (!items.length) return;
     const request = {op:'mounts',items,entries:accepted.request.entries};
     if (!data().table && plan.table) request.table = plan.table;
     commit(request,accepted.version);
-  }
-  function remove(name) {
-    commit({op:'mounts',items:[{name,mount:null,locks:[]}]},data().version);
   }
   return {open,close,refresh,isOpen:() => !panel.hidden};
 }

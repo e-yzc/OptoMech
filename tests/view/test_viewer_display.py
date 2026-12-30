@@ -396,17 +396,89 @@ def test_schematic_lens_profile():
 def test_selection_keeps_the_dock_until_properties_is_requested():
     _run(_function("select") + _function("inspectSelection") + """
     let selected, selectionNames, tab='analysis';
+    const document = {querySelector:()=>null};
+    let optimizerNames;
+    const loadOptimizer = {selection:names=>optimizerNames=names};
     const switchTab = name => tab=name, groups={expand:names=>names};
     const $ = () => ({querySelector:()=>({})}), mountSelection=()=>[];
     const refreshHighlights=()=>{}, renderInspect=()=>{};
     const lens={kind:'element',name:'L1'};
     select(lens);
     assert.deepEqual(selectionNames,['L1']);
+    assert.deepEqual(optimizerNames,['L1']);
     assert.equal(tab,'analysis');
     select(null);
+    assert.deepEqual(optimizerNames,[]);
     assert.equal(tab,'analysis');
     inspectSelection(lens);
     assert.equal(tab,'inspect');
+    """)
+
+
+def test_isolate_selection_tracks_labels_hardware_and_deselection():
+    _run(_function("applyIsolation") + """
+    const toggle={checked:true}, $=()=>toggle, componentLabels={invalidate(){}};
+    const byName=new Map([['A',[{}, {}, {}]],['B',[{},{}]]]);
+    let selectionNames=['A'];
+    applyIsolation();
+    assert(byName.get('A').every(o=>o.visible));
+    assert(byName.get('B').every(o=>!o.visible));
+    selectionNames=['B'];
+    applyIsolation();
+    assert(byName.get('A').every(o=>!o.visible));
+    selectionNames=[];
+    applyIsolation();
+    assert(byName.get('A').every(o=>o.visible));
+    assert(toggle.disabled && !toggle.checked);
+    """)
+    assert "pickables.filter(obj => obj.visible)" in HTML
+    assert "el.ring && drawRing && $('hardwareOn').checked" in HTML
+    assert "!$('hardwareOn').checked ? [] : shapes" in HTML
+
+
+def test_view_change_keeps_target_and_physical_scale():
+    _run(_function("currentFrame") + _function("restoreFrame") + """
+    class Vector {
+      constructor(x){this.x=x}
+      clone(){return new Vector(this.x)}
+      sub(v){this.x-=v.x;return this}
+      add(v){this.x+=v.x;return this}
+      distanceTo(v){return Math.abs(this.x-v.x)}
+      setLength(x){this.x=x}
+      copy(v){this.x=v.x;return this}
+    }
+    const controls={target:new Vector(32),update(){}};
+    const persp={position:new Vector(42),fov:35,near:1,far:50000,updateProjectionMatrix(){}};
+    const ortho={position:new Vector(100),top:100,bottom:-100,zoom:1,updateProjectionMatrix(){}};
+    let camera=persp,fittedSize={};
+    function fit(){controls.target.x=0; camera.position.x=100}
+    const original=currentFrame();
+    camera=ortho;
+    restoreFrame(original);
+    assert.equal(controls.target.x,32);
+    assert(Math.abs(currentFrame().half-original.half)<1e-10);
+    const back=currentFrame();
+    camera=persp;
+    restoreFrame(back);
+    assert.equal(controls.target.x,32);
+    assert(Math.abs(persp.position.x-42)<1e-10);
+    """)
+
+
+def test_coordinate_undo_groups_typing_until_focus_changes():
+    script = HTML[HTML.index("  let typing;"):HTML.index("  form.onkeydown", HTML.index("  let typing;"))]
+    _run("""
+    let value='0', drag=false, previews=0;
+    const form={addEventListener(k,f){this[k]=f}}, pendingHistory={undo:[]};
+    const snapshotDrafts=()=>({value}), remember=b=>pendingHistory.undo.push(b);
+    const update=()=>{}, previewPositions=()=>previews++;
+    """ + script + """
+    function type(target,v){form.oninput({target}); value=v}
+    type('x','1'); type('x','12'); type('x','125');
+    form.focusout();
+    type('x','8'); type('y','9');
+    assert.equal(previews,5);
+    assert.deepEqual(pendingHistory.undo.map(h=>h.value),['0','125','8']);
     """)
 
 
@@ -454,3 +526,58 @@ def test_interactive_large_beam_defers_only_grid_measurement(monkeypatch):
     assert not calls
     assert report.wave_report(hits)["m2"] == [1, 1]
     assert calls == [True]
+
+
+def test_linked_surface_follows_pose_and_invalidates_on_replacement():
+    script = viewer._PAGE.with_name("measures.js").read_text().replace("export ", "")
+    _run(script + """
+    const lens = {name:'lens',type:'lens',part:'first',entry:{axis:[1,0,0]},position:[4,0,1]};
+    const data = {elements:[lens]}, drafts = new Map();
+    const pose = (group,item) => item.position;
+    const pick = {kind:'element',name:'lens',point:{toArray:()=>[6,0,1]}};
+    const anchor = surfaceAnchor(pick,data,pose,drafts);
+    lens.position = [10,0,2];
+    drafts.set('["elements","lens"]',{axis:['0','1','0']});
+    const next = positionOf(anchor,data,pose,drafts);
+    assert(Math.hypot(next[0]-10,next[1]-2,next[2]-2)<1e-8);
+    lens.part = 'replacement';
+    assert.equal(positionOf(anchor,data,pose,drafts),undefined);
+    const path=[0,0,0,1,2,3,633], info=[0,1,2];
+    const ray={point:[0,0,0],ray:{segment:0,path,info}};
+    const rays={segments:[path],seg_info:[info]};
+    assert.deepEqual(positionOf(ray,data,pose,drafts,null,rays),ray.point);
+    rays.segments[0] = [0,0,0,5,2,3,633];
+    assert.equal(positionOf(ray,data,pose,drafts,null,rays),undefined);
+    """)
+
+
+def test_optimizer_checkboxes_preserve_scene_limits_and_selected_motions():
+    script = viewer._PAGE.with_name("optimizer.js").read_text().replace("export ", "")
+    _run(script + """
+    const nodes = {}, checks = new Map();
+    const mount={height_range_mm:[70,90],reachable:true,adjust_range_deg:3};
+    assert.deepEqual(newVariable('L1','pitch_deg',mount),{of:'L1',vary:'pitch_deg',min:-3,max:3});
+    assert.deepEqual(newVariable('L1','z',mount),{of:'L1',vary:'z',min:70,max:90});
+    const h = (tag,attrs={},...kids) => {
+      const el = {...attrs,style:{},addEventListener(){},focus(){},querySelectorAll(){return []},
+        replaceChildren(...children){ this.options=children; this.value=children[0]?.value; }};
+      if(attrs.type==='checkbox') checks.set(attrs['aria-label'],el);
+      return el;
+    };
+    const $ = id => nodes[id] ??= h('div');
+    let variables;
+    const load = optimizerPanel({$,h,num:String,setIssues(){},highlight(){},locks:{isLocked:()=>false,blocked:()=>false},
+      selectionNames:()=>['L1'],ready:()=>true,draftEntries:()=>[],
+      getJSON:(_,req)=>{variables=JSON.parse(req.body).variables; return {entries:[],variables:[]}}});
+    const config={variables:[{of:'L2',vary:'x',min:3,max:5}],targets:[{at:'D',measure:'rms_radius_mm'}]};
+    const lens = name=>({name,entry:{position:[4,0,0],axis:[1,0,0]}});
+    load({editor:{},version:'a',optimization:config,elements:[lens('L1'),lens('L2'),{name:'D',type:'detector'}],sources:[]});
+    for(const name of ['L1 Yaw','L1 Z']) {
+      const check=checks.get(name); check.checked=true; check.onchange();
+    }
+    load.selection(['L2']);
+    assert(checks.get('L1 Yaw').checked && checks.get('L2 X').checked);
+    $('optForm').onsubmit({preventDefault(){}});
+    assert.deepEqual(variables,[...config.variables,{of:'L1',vary:'yaw_deg',range:5},{of:'L1',vary:'z',range:10}]);
+    assert.equal(config.variables.length,1);
+    """)

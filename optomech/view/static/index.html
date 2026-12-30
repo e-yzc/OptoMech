@@ -103,25 +103,36 @@
   #optimizer { max-width:720px; margin:auto; line-height:1.45; }
   #optimizer h1 { margin:0; font-size:15px; }
   #optimizer .row { justify-content:space-between; gap:8px; }
-  #optimizer .optSettings { display:grid; grid-template-columns:minmax(0,1fr) 96px; gap:10px; margin:12px 0; }
-  #optVars { display:grid; gap:7px; margin:10px 0; }
-  #optVars .variable { display:grid; grid-template-columns:minmax(66px,1.4fr) minmax(67px,1fr) minmax(52px,.75fr) 22px;
-    border-left:2px solid #ffc15f; background:var(--panel2); padding:7px; gap:6px; align-items:end; border-radius:4px; }
-  #optVars .bounded { grid-template-columns:1fr 1fr 22px; }
-  #optVars .bounded button { grid-column:3; grid-row:1; }
-  #optVars button { background:none; border:0; color:var(--muted); height:30px; padding:0; cursor:pointer; font-size:18px; }
-  #optVars button:hover { color:var(--bad); }
+  #optimizer .optSettings { display:flex; flex-wrap:wrap; align-items:end; gap:8px; padding:4px 0; position:sticky; top:-7px; background:var(--panel); z-index:1; }
+  #optimizer .optSettings label { flex:1; min-width:115px; }
+  #optGoal { margin:4px 0; }
+  #optGoal:empty { display:none; }
+  #optVars { display:grid; gap:5px; margin:8px 0; }
+  #optVars fieldset { margin:0; padding:5px 8px; min-width:0; border:1px solid var(--line); border-radius:5px; }
+  #optVars legend { font-weight:600; overflow-wrap:anywhere; max-width:100%; }
+  #optVars .chosen { border-color:var(--sel); }
+  #optVars .motions { display:flex; flex-wrap:wrap; gap:3px 12px; }
+  #optVars .motions label { display:flex; align-items:center; gap:4px; padding:3px 0; cursor:pointer; color:var(--text); }
+  #optimizer input[type=checkbox] { width:14px; height:14px; margin:0; accent-color:var(--sel); }
+  #optBounds .limit { display:flex; gap:8px; align-items:center; margin:6px 0; }
+  #optBounds .limit span { flex:1; overflow-wrap:anywhere; }
+  #optBounds label, #optAdvanced>label { display:block; width:88px; }
+  #optAdvanced { margin-bottom:12px; }
+  #optResult .row { justify-content:flex-start; }
   #optRun { background:var(--sel); color:#101820; font-weight:600; }
   #optResult:not(:empty) { border-top:1px solid var(--line); padding-top:10px; }
   #axisKey { position:absolute; left:2px; bottom:clamp(2px,100% - 98px,29px);
     width:auto; height:min(94px,100% - 6px); aspect-ratio:1; pointer-events:none; z-index:1; }
   @media (max-height:380px) { #axisKey { max-height:72px; } }
 
-  @container (max-width:295px) {
-    #optVars .variable { grid-template-columns:1fr 1fr 22px; }
-    #optVars button { grid-column:3; grid-row:1; }
-  }
   #tab-optimizer { container-type:inline-size; }
+  @container (min-width:470px) {
+    #optVars fieldset { display:flex; align-items:center; gap:10px; padding-block:1px; }
+    #optVars legend { float:left; width:22%; }
+    #optVars .motions { flex:1; }
+    #optimizer .optSettings label { display:flex; align-items:center; gap:8px; }
+    #optimizer .optSettings select { margin:0; }
+  }
   #optimizer input { box-sizing:border-box; padding-left:6px; }
   #optimizer .row { align-items:flex-end; flex-wrap:wrap; }
   #optResult { line-height:1.5; overflow-wrap:anywhere; }
@@ -268,7 +279,12 @@
   #partChoice { position:relative; font-size:12px; overflow:auto; max-height:154px; margin:5px 0 8px; background:var(--bg); border:1px solid #344153; border-radius:5px; }
   #partChoice [role=option] { cursor:pointer; display:grid; grid-template-columns:1.2fr 1fr 1.2fr; padding:6px 8px; gap:5px; align-items:center; }
   #partChoice [role=option] > span { overflow:hidden; white-space:nowrap; text-overflow:ellipsis; }
-  #partChoice [role=option] > span:last-child { text-align:right; font-variant-numeric:tabular-nums; }
+  #partChoice [role=option] > .partSpecs { grid-column:1/-1; color:#afc5da; white-space:normal; font-variant-numeric:tabular-nums; }
+  #replacementChanges { overflow-wrap:anywhere; font-size:12px; line-height:1.5; }
+  #replacementChanges label { color:var(--note); display:block; }
+  #replacementChanges input { width:14px; vertical-align:middle; }
+  #partChoice .partSpecs:empty { display:none; }
+  #partChoice [role=option] > span:nth-child(3) { text-align:right; font-variant-numeric:tabular-nums; }
   #partChoice [role=option]:hover { background:#213043; }
   #partChoice [aria-selected=true] { background:#233f57; color:#bfdefc; box-shadow:inset 3px 0 #70c4ff; }
   #partChoice [aria-selected=true]:focus { outline:1px solid #70c4ff; outline-offset:-1px; }
@@ -350,6 +366,7 @@
     border-radius:18px; color:#cde9ff; background:#18364c; font-size:17px; min-width:28px; height:28px;
     padding:0 4px; cursor:grab; touch-action:none; }
   #turnHandle:active { cursor:grabbing; }
+  body:has(#editor details[open] [data-pick-centre]) #stage :is(#turnHandle,#moveHandle,#axisHandles) { display:none; }
 </style>
 <link rel="stylesheet" href="./editor.css">
 <link rel="stylesheet" href="./catalog.css">
@@ -416,7 +433,7 @@
 <div id="arrangeMenu" popover>
   <strong id="arrangeNote"></strong>
   <div class="row arrangeActions">
-    <button id="moveExactly" class="btn" aria-keyshortcuts="Shift+M">Move exactly…</button>
+    <button id="moveExactly" class="btn" aria-keyshortcuts="M Shift+M">Move exactly…</button>
     <button id="groupSelection" class="btn" title="Group selection (Ctrl/⌘ G)">Group</button>
     <button id="ungroupSelection" class="btn" title="Ungroup selection (Ctrl/⌘ Shift G)">Ungroup</button>
   </div>
@@ -463,7 +480,7 @@
   <button data-command="c">Copy selection <kbd>⌘ C</kbd></button>
   <button data-command="v">Paste & trace <kbd>⌘ V</kbd></button>
   <button data-command="snap">Toggle snapping <kbd>S</kbd></button>
-  <button data-command="move">Move exactly… <kbd>⇧ M</kbd></button>
+  <button data-command="move">Move exactly… <kbd>M</kbd></button>
   <button data-command="lock">Toggle selection lock <kbd>L</kbd></button>
   <button data-command="group">Group selection <kbd>⌘ G</kbd></button>
   <button data-command="ungroup">Ungroup selection <kbd>⌘ ⇧ G</kbd></button>
@@ -473,7 +490,8 @@
   <button data-command="j">Add source <kbd>⌘ J</kbd></button>
   <button data-command="f">Find component <kbd>⌘ F</kbd></button>
   </div>
-  <p class="meta">Nudge with arrows or Page Up/Down for Z. Hold Shift for 10×. Set the step in Move exactly. During a drag, press X, Y or Z to constrain movement.</p>
+  <p class="meta">Shift-click to cycle overlapping parts and rays. Drag in Top, Side or Schematic. X, Y or Z constrains a drag. In 3D or Iso, click ✥ to drag an axis. M opens Move exactly.</p>
+  <p class="meta">R rotates 45° (pitch in Side, yaw elsewhere). In 3D and Iso, T pitches and Y rolls supported optics. Nudge with arrows or Page Up/Down for Z. Hold Shift for 10×.</p>
   <p class="meta">Drag a tab onto the bench to float it. Drop onto either half of a side or bottom dock to split it, or onto its tab bar to join it. Use ⋯ for layout options. Drag a label to move it and double-click to reset.</p>
   <p class="meta">Use Ctrl on Windows and Linux, ⌘ on Mac. Press ? or Ctrl/⌘ Shift P for commands.</p>
   <form method="dialog"><button class="btn">Close</button></form>
@@ -535,13 +553,24 @@
         <fieldset id="opticFields">
           <details id="partFilters"><summary>Filters</summary>
           <div class="row"><label>Category<select id="category"></select></label><label>Size<select id="size"></select></label></div>
-          <div class="row"><label>Coating<select id="coat"></select></label><label>Band includes (nm)<input type="number" id="partBand" step="any" placeholder="Any wavelength"></label></div></details>
+          <div class="row"><label>Coating<select id="coat"></select></label><label>Band includes (nm)<input type="number" id="partBand" step="any" placeholder="Any wavelength"></label></div>
+          <div class="row" id="focalFilters">
+            <label>Min EFL (mm)<input type="number" step="any" id="eflMin"></label>
+            <label>Max EFL (mm)<input type="number" step="any" id="eflMax"></label>
+          </div></details>
           <input type="search" id="partQuery" aria-label="Search catalog" placeholder="Search optics or analysis components">
           <button id="analysisMatch" type="button" class="btn" hidden>Analysis › Monitor Beam profile and throughput</button>
           <div class="row"><span id="partCount" class="meta"></span><button id="clearFilters" type="button" class="btn">Clear filters</button></div>
+          <label>Sort by<select id="partSort">
+            <option value="">Collection order</option><option value="part_number">Part number</option>
+            <option value="efl">Focal length ↑</option><option value="-efl">Focal length ↓</option>
+            <option value="diameter">Diameter</option><option value="coating">Coating</option>
+            <option value="wavelength">Wavelength (lower bound)</option>
+          </select></label>
           <div role="listbox" id="partChoice" aria-label="Catalog part"></div>
           <div id="partInfo"></div><div class="meta" id="specs"></div>
           <div class="row" id="specific"></div>
+          <div id="replacementChanges" role="status"></div>
         </fieldset>
         <fieldset id="sourceFields">
           <label>Beam type<select id="sourceType"><option value="collimated">Collimated</option><option value="gaussian">Gaussian</option><option value="point">Point</option></select></label>
@@ -575,7 +604,9 @@
       <button class="btn primary" id="partSubmit">Add & trace</button></div>
   </form>
 </dialog>
-  <div id="stage">
+  <div id="stage" tabindex="-1">
+    <button id="moveHandle" hidden title="Move along a world axis · M for offsets" aria-label="Show move handles" aria-pressed="false">✥</button>
+    <div id="axisHandles" hidden></div>
     <button id="turnHandle" hidden title="Rotate selection" aria-label="Rotate selection">↻</button>
     <div id="labels"></div>
     <div class="seg" id="measureOptions" hidden>
@@ -598,15 +629,19 @@
     <div class="tab" id="tab-optimizer">
       <div id="optimizer">
         <form id="optForm">
-          <div class="row"><h1>Optimizer</h1><button type="button" class="btn" id="optReset">Reset settings</button></div>
           <div class="optSettings">
             <label>Goal<select id="optDetector" required></select></label>
-            <label>Max iterations<input type="number" id="optIterations" min="1" max="200" value="40" required></label>
+            <span class="meta" id="optCount"></span>
+            <button class="btn" id="optRun">Optimize</button>
           </div>
           <p class="meta" id="optGoal"></p>
-          <div class="row"><strong>Degrees of freedom</strong><button type="button" class="btn" id="optAdd">+ Add variable</button></div>
+          <div class="meta">Ctrl/⌘-click to add parts. Checked motions stay active.</div>
           <div id="optVars"></div>
-          <div class="row"><span class="meta">Applies to the draft</span><button class="btn" id="optRun">Run optimizer</button></div>
+          <details id="optAdvanced"><summary>Advanced</summary>
+            <div id="optBounds"></div>
+            <label>Max iterations<input type="number" id="optIterations" min="1" max="200" value="40" required></label>
+            <button type="button" class="btn" id="optReset">Reset settings</button>
+          </details>
         </form>
         <div id="optResult" aria-live="polite"></div>
       </div>
@@ -624,13 +659,13 @@
       <div id="powerTotals"></div>
       <div id="powerResults" aria-live="polite">Waiting for a trace…</div>
       <section id="readouts" hidden>
-        <div class="row"><h1>Detector measurements</h1><span class="meta" id="readingState"></span></div>
+        <div class="row"><h1>All-source measurements</h1><span class="meta" id="readingState"></span></div>
         <details id="metricOptions">
           <summary>Choose measurements</summary>
           <div id="metricChoices"></div>
         </details>
         <div id="readingDetails"></div>
-        <div class="meta">All sources. Changes from the saved trace appear in parentheses. Throughput changes use percentage points (pp).</div>
+        <div class="meta">These totals include every source and recorded crossing. They use port power when available and geometric power otherwise. Changes from the saved trace appear in parentheses. Throughput changes use percentage points (pp).</div>
       </section>
       <div class="row"><button class="btn" id="powerAdd" hidden>+ Monitor</button></div>
       <details style="margin-top:12px"><summary>How power is measured</summary><div class="meta" id="powerInfo"></div></details>
@@ -662,6 +697,8 @@
     <div class="tab" id="tab-monitors"><div id="monitorEmpty" class="meta">Add a monitor or detector to view its beam profile.</div></div>
     <div class="tab" id="tab-layers">
     <div id="toggles">
+      <label title="Hidden mounts and supports still affect tracing and collision checks."><input type="checkbox" id="hardwareOn" checked>Mounts and supports</label>
+      <label title="Clear the selection to show all components again. Rays remain visible."><input type="checkbox" id="isolateSelection" disabled>Isolate selection</label>
       <label id="vendorBodiesOption"><input type="checkbox" id="vendorBodies" checked>Vendor bodies</label>
       <label><input type="checkbox" id="gridOn">Grid (25 mm)</label>
       <label><input type="checkbox" id="labelsOn">Component labels</label>
@@ -739,12 +776,13 @@ import { lightScene } from './lighting.js';
 import { icon, toolbar, commandPalette } from './tools.js';
 import { sceneTree } from './scene-tree.js';
 import { numericField } from './fields.js';
+import { alignmentTools } from './alignment.js';
 import { fieldRecovery, captureFields } from './recovery.js';
 import { componentLocks, componentMenu, confirmRemoval } from './components.js';
 import { componentGroups } from './groups.js';
-import { dimensions, pointCount, positionOf } from './measures.js';
+import { dimensions, pointCount, positionOf, surfaceAnchor } from './measures.js';
 import { installMovement } from './movement.js';
-import { designKeys, installDrag, wavelengths } from './interaction.js';
+import { designKeys, installDrag, selectHit, wavelengths } from './interaction.js';
 import { diagramTriangles, schematicPaths, lensProfile } from './schematic.js';
 import { docks } from './docks.js';
 import { optimizerPanel } from './optimizer.js';
@@ -943,7 +981,7 @@ function buildElement(el, drawRing) {
     const outline = el.profile.map(([r, z]) => new THREE.Vector2(r, z));
     group.add(new THREE.Mesh(new THREE.LatheGeometry(outline, 72), MATERIALS[el.type]));
   }
-  if (el.ring && drawRing) {
+  if (el.ring && drawRing && $('hardwareOn').checked) {
     const { inner_radius: ri, outer_radius: ro, thickness: t, axis_height: ah, style, offset } = el.ring;
     if (style === 'plate') {  // square body with the optic bore; group Y is the element axis, group Z points down
       const plate = new THREE.Shape([[-ro, ah], [ro, ah], [ro, ah - 2 * ro], [-ro, ah - 2 * ro]].map(p => new THREE.Vector2(...p)));
@@ -1330,7 +1368,7 @@ function previewSurfaces(root) {
 function previewMounts(plan) {
   if (!plan && !proposal && !returnToDiagram) return;
   const hadProposal = !!proposal;
-  proposal = plan?.items.some(item => item.mount) ? plan : null;
+  proposal = plan?.items.some(item => item.mount || item.remove) ? plan : null;
   if (!lastData || (!hadProposal && !proposal && !returnToDiagram)) return;
   if (proposal && !hadProposal && view === 'schematic') {
     returnToDiagram = true;
@@ -1365,7 +1403,7 @@ function drawHardware(data, shapes, box, body, layout) {
   // Bodies named in a collision are drawn red.
   const clashing = new Set((layout?.collisions || data.report.collisions || []).flatMap(c => [c.a, c.b]).map(p => p.element + '|' + p.role));
   const ringOwners = new Set((layout ? [] : data.elements).filter(e => e.ring).map(e => e.name));
-  for (const s of view === 'schematic' ? [] : shapes) {  // the schematic draws the optics alone
+  for (const s of view === 'schematic' || !$('hardwareOn').checked ? [] : shapes) {
     const [lx, ly, lz] = s.size;
     const mat = clashing.has(s.owner + '|' + s.role) ? MATERIALS.clash : proposed.has(s.owner) ? proposedMaterial : s.role === 'post' ? MATERIALS.post : s.role === 'laser' ? MATERIALS.laser : MATERIALS.hardware;
     let mesh;
@@ -1403,6 +1441,7 @@ function drawHardware(data, shapes, box, body, layout) {
     if (!byName.has(s.owner)) byName.set(s.owner,[]);
     byName.get(s.owner).push(mesh);
   }
+  applyIsolation();
 }
 
 function showCollisions(collisions) {
@@ -1555,8 +1594,35 @@ function fit(region = bounds) {
   }
   controls.update();
 }
+// Schematic coordinates are compressed independently of world units.
+let worldFrame = null;
+function currentFrame() {
+  const centre = controls.target.clone();
+  const half = camera === persp
+    ? persp.position.distanceTo(centre) * Math.tan(persp.fov * Math.PI / 360)
+    : (ortho.top - ortho.bottom) / (2 * ortho.zoom);
+  return {centre,half};
+}
+function restoreFrame({centre,half}) {
+  fit();
+  const direction = camera.position.clone().sub(controls.target);
+  controls.target.copy(centre);
+  if (camera === persp) {
+    direction.setLength(half / Math.tan(persp.fov * Math.PI / 360));
+    persp.near = Math.min(persp.near,half / 500);
+    persp.far = Math.max(persp.far,half * 50);
+  } else {
+    ortho.zoom = (ortho.top - ortho.bottom) / (2 * half);
+    fittedSize = null;
+  }
+  camera.position.copy(centre).add(direction);
+  camera.updateProjectionMatrix();
+  controls.update();
+}
 function setView(v) {
   if (v === 'fit') { fit(); return; }
+  if (v === view) return;
+  if (fitted && view !== 'schematic') worldFrame = currentFrame();
   const redraw = (v === 'schematic') !== (view === 'schematic');
   view = v;
   const viewName = $('views').querySelector('[data-view="'+v+'"] span').textContent;
@@ -1573,7 +1639,8 @@ function setView(v) {
     draw(lastData); drawNotes();
     if (selected?.kind === 'ray') renderInspect();
   }
-  fit();
+  if (fitted && worldFrame && v !== 'schematic') restoreFrame(worldFrame);
+  else fit();
 }
 document.querySelectorAll('#views button').forEach(b => b.addEventListener('click', () => setView(b.dataset.view)));
 
@@ -1599,10 +1666,12 @@ function pickAt(ev, preferItem = false) {
   raycaster.setFromCamera(mouse, camera);
   const mmPerPx = camera === ortho ? (ortho.top - ortho.bottom) / ortho.zoom / r.height : null;
   raycaster.params.Line.threshold = mmPerPx ? mmPerPx * 4 : Math.max(bounds.getSize(new THREE.Vector3()).length() / 400, 0.3);
-  const hits = raycaster.intersectObjects(pickables, true).filter(x => x.object.userData.pick);
+  const hits = raycaster.intersectObjects(pickables.filter(obj => obj.visible), true).filter(x => x.object.userData.pick);
   // A ray drawn in front of a body wins; otherwise the nearest thing.
   const firstItem = preferItem && hits[0]?.object.userData.pick.kind !== 'table' && hits.find(x => ['element','source'].includes(x.object.userData.pick.kind));
-  let hit = firstItem || hits[0] || null;
+  let hit = mode === 'select'
+    ? selectHit(hits,selected,ev.shiftKey,h => (draftRays || lastData).seg_info[rayIndex[Math.floor(h.index/2)]]?.[0])
+    : firstItem || hits[0] || null;
   if (hit && hit.object.userData.pick.kind === 'ray') {
     // Reduced traces use different launch IDs. Only the final draft can be inspected.
     if (drafts.size && (draftRays?.quality !== 'full' || mode === 'note')) return null;
@@ -1629,7 +1698,7 @@ let hovered = null, selected = null, selectionNames = [];
 const extraBoxes = [], optimizerBoxes = [];
 let optimizerNames = [];
 function outlineOptimizer() {
-  const names = $('tab-optimizer').classList.contains('on') ? optimizerNames.filter(n => byName.has(n)) : [];
+  const names = $('tab-optimizer').classList.contains('on') ? optimizerNames.filter(n => byName.get(n)?.some(o => o.visible)) : [];
   while (optimizerBoxes.length < names.length) {
     const box = new THREE.Box3Helper(new THREE.Box3(),0xffc15f);
     box.material.depthTest = false;
@@ -1652,6 +1721,18 @@ function boxOf(name, role) {
   // A simplified mount may share the optic's mesh. Select its assembly in that case.
   return role && b.isEmpty() ? boxOf(name) : b;
 }
+function applyIsolation() {
+  const toggle = $('isolateSelection');
+  toggle.disabled = !selectionNames.length;
+  if (toggle.disabled) toggle.checked = false;
+  const visible = toggle.checked ? new Set(selectionNames) : null;
+  for (const [name,objects] of byName) {
+    const show = !visible || visible.has(name);
+    for (const obj of objects) obj.visible = show;
+  }
+  componentLabels.invalidate();
+}
+$('isolateSelection').onchange = () => { applyIsolation(); refreshHighlights(); };
 function refreshHighlights() {
   outlineOptimizer();
   const extra = selectionNames.filter(n => n !== selected?.name && byName.has(n));
@@ -1663,10 +1744,10 @@ function refreshHighlights() {
     box.visible = i < extra.length;
     if (box.visible) box.box.copy(boxOf(extra[i])).expandByScalar(1.5);
   });
-  hoverBox.visible = !!(hovered && hovered.name && byName.has(hovered.name) && (!selected || selected.name !== hovered.name));
+  hoverBox.visible = !!(hovered && hovered.name && byName.get(hovered.name)?.some(o => o.visible) && (!selected || selected.name !== hovered.name));
   if (hoverBox.visible) hoverBox.box.copy(boxOf(hovered.name)).expandByScalar(1);
   selBox.visible = !!(selected && selected.name && byName.has(selected.name));
-  if (selBox.visible) selBox.box.copy(boxOf(selected.name,selected.role)).expandByScalar(1.5);
+  if (selBox.visible) selBox.box.copy(boxOf(selected.name)).expandByScalar(1.5);
   if (rayHighlight) { overlay.remove(rayHighlight); rayHighlight.geometry.dispose(); rayHighlight = null; }
   if (ghostHighlight) { overlay.remove(ghostHighlight); ghostHighlight.geometry.dispose(); ghostHighlight = null; }
   if (selected && selected.kind === 'ray' && selected.ghosts && selected.ghosts.length && $('ghostRays').checked && view !== 'schematic') {  // all its ghost segments, fetched
@@ -1725,7 +1806,8 @@ const MODE_HINT = { distance: 'Distance: click two points', angle: 'Angle: click
   height: 'Height: click a point (z above the table top)', note: 'Note: click an element, a ray or the table to pin a note' };
 function updatePickTools() {
   if (!stepped(shown)) $('hint').textContent = lastData?.editor
-    ? 'Drag parts in ' + (view === 'side' ? 'XZ' : 'XY') + (snapping ? ' Alt to bypass snap' : ' S to enable snap') + ' Shift-drag to navigate Press ? for commands'
+    ? (view === 'iso' || view === 'persp' ? 'Drag to orbit ✥ for axes' :
+      'Drag parts in ' + (view === 'side' ? 'XZ' : 'XY') + (snapping ? ' Alt to bypass snap' : ' S to enable snap')) + ' M to move Shift-click to cycle ? for commands'
     : (view === 'schematic' ? 'Compressed spacing select to edit' : view === 'side' ? 'Side elevation' : 'Drag to orbit') + ' right-drag to pan scroll to zoom';
   const schematic = view === 'schematic', snap = $('snapBtn');
   snap.setAttribute('aria-pressed',String(snapping));
@@ -1735,7 +1817,7 @@ function updatePickTools() {
     ? (mode === 'note' ? 'Pin to an element or source centre. Switch views for surface, ray or table notes.'
       : 'Pick element or source centres. Measurements use 3D bench coordinates.')
     : (MODE_HINT[mode] || '') + (['distance','angle','height'].includes(mode)
-      ? (snapping ? ' Component centres' : ' Surface points') : '');
+      ? (snapping ? ' Centres · Alt for surface' : ' Linked surfaces') + ' · Ctrl/⌘ for fixed' : '');
 }
 function setMode(m) {
   mode = m;
@@ -1756,15 +1838,34 @@ function setMode(m) {
 }
 document.querySelectorAll('button[data-mode]').forEach(b => b.addEventListener('click', () => setMode(b.dataset.mode)));
 
-let down = null;
+let down = null, beamReference;
+renderer.domElement.tabIndex = -1;
+for (const type of ['pointerdown','pointerup']) renderer.domElement.addEventListener(type,e => {
+  if (!e.button && mode === 'select' && !$('partDialog').open) renderer.domElement.focus({preventScroll:true});
+},true);
 renderer.domElement.addEventListener('pointerdown', e => { down = [e.clientX, e.clientY]; });
 renderer.domElement.addEventListener('pointerup', e => {
   if (!down || Math.hypot(e.clientX - down[0], e.clientY - down[1]) > 4 || e.button !== 0) return;  // a drag orbits
   if ($('partDialog').open) return openPicker.place(e);
   const p = pickAt(e, !!pointCount[mode] && (view === 'schematic' || (snapping && !e.altKey)));
-  if (mode === 'select') select(p && p.kind !== 'point' && p.kind !== 'table' ? p : null);
+  if (mode === 'select') {
+    const target = document.querySelector('#editor details[open] select[data-pick-centre]');
+    if (target) {
+      if (p?.kind === 'element' && p.name !== selected?.name) select(p);
+      else if (p?.point && view !== 'schematic') {
+        target.dispatchEvent(new CustomEvent('targetpoint',{detail:p.point.toArray()}));
+      }
+      return;
+    }
+    if (p?.kind === 'ray') {
+      const rays = draftRays || lastData;
+      beamReference = {rays,id:p.id,bounce:p.bounce,segment:p.segment};
+    }
+    if (p?.kind === 'element' || p?.kind === 'source') pickSelection(p,e);
+    else select(p?.kind === 'ray' ? p : null);
+  }
   else if (mode === 'note') { if (p) startNote(p); }
-  else if (p) measurePick(p, snapping && !e.altKey);
+  else if (p) measurePick(p, snapping && !e.altKey, e.ctrlKey || e.metaKey);
 });
 let hoverQueued = null;
 renderer.domElement.addEventListener('pointermove', e => {
@@ -1775,6 +1876,7 @@ renderer.domElement.addEventListener('pointermove', e => {
 renderer.domElement.addEventListener('pointerleave', () => setHover(null));
 addEventListener('keydown', e => {
   if (document.querySelector('dialog:modal,#partDialog[open],:popover-open') || e.target.closest?.('textarea,input,select,#profileDialog,#mountPanel') || drag) return;
+  if (e.key === 'Escape' && $('moveDialog')?.open) { $('moveDialog').close(); return; }
   if (e.key === 'Escape' && mountUI.isOpen()) { mountUI.close(); return; }
   const k = e.key.toLowerCase();
   if (saving) return;
@@ -1808,6 +1910,7 @@ function dirty() {
   return sceneDirty() || !!draft?.textarea.value || editing.size > 0;
 }
 const scalarLabels = {
+  cylinder_deg:'Cylinder angle (°)', sound_deg:'Sound angle (°)', rf_mhz:'RF (MHz)',
   order:'Order', groove_deg:'Groove angle (°)', fast_axis_deg:'Fast axis (°)', opening:'Opening (mm)',
   transmission_axis_deg:'Transmission axis (°)', half_angle_deg:'Half-angle (°)', waist_position:'Waist position (mm)',
   rotation_deg:'Rotation (°)', yaw_deg: 'Yaw (°)', pitch_deg: 'Pitch (°)', roll_deg: 'Roll (°)', wavelength_nm: 'Wavelength (nm)',
@@ -1873,6 +1976,24 @@ $('rayCount').onclick = () => {
   dialog.showModal();
   rows.find(row => !row.input.disabled).input.select();
 };
+function historyLabel(op, next, saved, drafts) {
+  const verb = op === 'undo' ? 'Undo' : 'Redo';
+  const scope = names => {
+    const unique = [...new Set(names)];
+    return unique.length > 3 ? unique.length+' components' : unique.join(', ');
+  };
+  if (!next || next.saved) {
+    const action = saved ? saved.action+' '+scope(saved.names) : 'saved edit';
+    return verb+' '+action.trim()+' (writes scene file)';
+  }
+  if (next.lockChange) return verb+' lock change for '+scope(next.lockChange.names)+' (local)';
+  if (next.measureChange) return verb+' measurement change (local)';
+  if (next.groupChange) return verb+' grouping change for '+
+    scope([...next.groupChange.before,...next.groupChange.after].flat())+' (local)';
+  const keys = new Set([...drafts.keys(),...next.drafts.keys()]);
+  const changed = [...keys].filter(k => JSON.stringify(drafts.get(k)) !== JSON.stringify(next.drafts.get(k)));
+  return verb+' draft changes'+(changed.length ? ' to '+scope(changed.map(k=>JSON.parse(k)[1])) : '');
+}
 function historyButtons() {
   loadOptimizer.draftChanged();
   updateRayCount();
@@ -1885,6 +2006,10 @@ function historyButtons() {
     const available = next ? !next.saved || lastData?.editor?.[op] :
       !drafts.size && lastData?.editor?.[op] && !(op === 'redo' && pendingHistory.blockRedo);
     $(op).disabled = saving || !available;
+    const label = available ? historyLabel(op,next,lastData?.editor?.[op+'_scope'],drafts) : op === 'undo' ? 'Undo' : 'Redo';
+    $(op).setAttribute('aria-label',label);
+    $(op).dataset.hint = label+(op === 'undo' ? ' (Ctrl/Cmd Z)' : ' (Ctrl/Cmd Shift Z)');
+    $('commandList').querySelector('[data-command="'+(op === 'undo' ? 'z' : 'y')+'"]').firstChild.textContent = label+' ';
   }
   $('saveAll').disabled = saving || !drafts.size || version !== shownVersion;
   updateDocumentState();
@@ -1964,6 +2089,13 @@ const openPicker = picker({$, h, setIssues, getJSON, wavelengths, scene, canvas:
   mounts:item => mountUI.open(item ? [item.name] : null),
   plane:() => planeAt(placementScene(draftRays || lastData,drafts),selected),
   data:() => placementScene(lastData,drafts), save:saveEdit, status:statusText,
+  unsavedReference(name) {
+    if (name === null) return drafts.size > 0;
+    return ['sources','elements'].some(group => {
+      const pending = drafts.get(JSON.stringify([group,name]));
+      return pending && (pending.position || pending.axis || pending.yaw_deg || pending.pitch_deg);
+    });
+  },
   canReplace:item => {
     if (locks.blocked([item.name])) return false;
     const pending = drafts.get(JSON.stringify(['elements',item.name]));
@@ -1989,7 +2121,8 @@ function properties(item, group) {
   const form = h('form', {id:'editor'});
   const controls = new Map();
   function field(prop, caption) {
-    const original = entry[prop] ?? (['yaw_deg','pitch_deg'].includes(prop) && !entry.axis && ('yaw_deg' in entry || 'pitch_deg' in entry) ? 0 : undefined);
+    const angle = !entry.axis && ['yaw_deg','pitch_deg'].includes(prop) && ('yaw_deg' in entry || 'pitch_deg' in entry);
+    const original = entry[prop] ?? item.defaults?.[prop] ?? (angle ? 0 : undefined);
     if (prop === 'wavelength_nm' && original != null) {
       const input = h('input',{type:'text',required:'',value:[original].flat().join(', '),
         'aria-label':caption,'data-prop':prop,style:'width:100%;box-sizing:border-box'});
@@ -2010,7 +2143,7 @@ function properties(item, group) {
     const unit = caption.match(/\(([^)]+)\)$/)?.[1] || '';
     const label = unit ? caption.slice(0,-unit.length-3) : caption;
     if (vector) form.append(h('h2', {text:label}));
-    form.append(h('div', {class:'field'}, inputs.map((input,i) =>
+    form.append(h('div', {class:prop in (item.defaults || {}) ? 'field implicit' : 'field'}, inputs.map((input,i) =>
       numericField(h,input,vector ? 'XYZ'[i] : label,unit,() => remember(snapshotDrafts()),() => {
         update();
         previewPositions();
@@ -2020,12 +2153,29 @@ function properties(item, group) {
     if (saved) inputs.forEach((input,i) => input.value = saved[i]);
   }
   field('position', 'Position (mm)');
-  field('axis', 'Axis vector');
+  field('axis', item.type === 'mirror' ? 'Surface normal' : 'Axis vector');
   if (item.type === 'monitor') field('size', 'Aperture (mm)');
   for (const [prop, caption] of Object.entries(scalarLabels)) {
     if (prop !== 'rays' || lastData.editor.rays == null) field(prop, caption);
   }
   if (!controls.size) return null;
+  if (group === 'elements' && !locks.isLocked(name) && (item.stack || item.type === 'mirror')) {
+    const tools = alignmentTools({h,item,
+      state:() => !drafts.size ? lastData : draftRays?.quality === 'full' ? draftRays : null,
+      position:el => previewPosition('elements',el),
+      apply(changes) {
+        if (locks.blocked([name]) || version !== shownVersion) throw Error('Check the selection and lock state.');
+        if (Object.keys(changes).some(prop => !controls.has(prop))) throw Error('This pose is not editable.');
+        remember(snapshotDrafts());
+        for (const [prop,value] of Object.entries(changes)) {
+          controls.get(prop).forEach((input,i) => input.value = [value].flat()[i]);
+        }
+        update();
+        previewPositions();
+      }});
+    tools.oninput = e => e.stopPropagation();
+    form.prepend(tools);
+  }
   const reset = h('button', {class:'btn', text:'Reset', type:'button', onclick:() => { remember(snapshotDrafts()); form.reset(); update(); previewPositions(); }});
   const hint = h('div', {class:'meta'});
   form.append(h('div', {class:'row'}, reset, hint));
@@ -2041,8 +2191,15 @@ function properties(item, group) {
     reset.disabled = !dirty;
     hint.textContent = dirty ? 'Preview Save all edits with Ctrl/⌘ S' : 'Drag labels to adjust Alt for fine steps';
   }
-  form.oninput = () => {
-    if (!drag) remember(snapshotDrafts());
+  // Keep live previews per keystroke, but undo the complete field edit.
+  let typing;
+  form.addEventListener('focusout', () => { typing = null; });
+  form.oninput = event => {
+    if (!drag && (typing?.input !== event.target || typing.before !== pendingHistory.undo.at(-1))) {
+      const before = snapshotDrafts();
+      remember(before);
+      typing = {input:event.target,before};
+    }
     update();
     previewPositions();
   };
@@ -2050,10 +2207,10 @@ function properties(item, group) {
     if (e.key === 'Escape') reset.click();
     if (e.key === 'Enter' && e.target.matches('input')) {
       e.preventDefault();
-      if (form.reportValidity()) saveAll();
+      if (!e.isComposing && e.target.reportValidity()) e.target.blur();
     }
   };
-  form.onsubmit = e => { e.preventDefault(); saveAll(); };
+  form.onsubmit = e => e.preventDefault();
   update();
   if (locks.isLocked(name)) {
     form.classList.add('locked');
@@ -2230,6 +2387,7 @@ const groups = componentGroups({state:selectionState,remember,status:statusText,
 const locks = componentLocks({h,state:selectionState,remember,status:statusText,
   refresh(selectionChanged) {
     if (!lastData) return;
+    loadOptimizer.selection(selectionNames);
     $('componentMenu').hidePopover();
     tree(lastData);
     if (!drag && selectionChanged) renderInspect();
@@ -2259,7 +2417,22 @@ function finishTransform(cancel) {
 }
 const arrange = arrangement({$,h,state:editState,drafts,begin:beginTransform,
   finish:finishTransform,preview() { previewPositions(); historyButtons(); }});
-const openDisplacement = installMovement({$,h,state:editState,arrange,status:statusText});
+function movementDirections() {
+  const scene = placementScene(lastData,drafts), choices = [];
+  const reference = [...scene.sources,...scene.elements].find(el => el.name === selected?.name);
+  function offer(label,axis) {
+    const norm = Math.hypot(...axis);
+    if (Number.isFinite(norm) && norm > 0) choices.push({label,axis:axis.map(v => v/norm)});
+  }
+  if (reference?.axis) offer('Optical axis · '+reference.name,reference.axis);
+  if (beamReference?.rays === (draftRays || lastData) && (!drafts.size || draftRays?.quality === 'full')) {
+    const {rays,id,bounce,segment} = beamReference;
+    const s = rays.segments[segment];
+    if (s) offer('Ray '+id+' · bounce '+bounce,[0,1,2].map(i => s[i+3]-s[i]));
+  }
+  return choices;
+}
+const openDisplacement = installMovement({$,h,state:editState,arrange,status:statusText,directions:movementDirections});
 function moveExactly() {
   if (mode !== 'select') setMode('select');
   openDisplacement();
@@ -2268,7 +2441,8 @@ $('moveExactly').onclick = moveExactly;
 const refreshDrag = installDrag({
   canvas:renderer.domElement, pick:pickAt, click:pickSelection,
   select:hit => select(hit,selectionNames.includes(hit.name) ? selectionNames : undefined),
-  state:editState, snapDrag:openPicker.snapDrag,
+  state:() => document.querySelector('#editor details[open] select[data-pick-centre]') ? {enabled:false} : editState(),
+  snapDrag:openPicker.snapDrag,
   start:() => arrange.startGroup() && beginTransform(),
   move:arrange.moveGroup, end(cancel) { openPicker.clearCue(); finishTransform(cancel); }
 });
@@ -2353,10 +2527,19 @@ function inspectSelection(p) {
   switchTab('inspect');
 }
 function select(p, names) {
+  const target = document.querySelector('#editor details[open] select[data-pick-centre]');
+  if (target && p?.kind === 'element' && p.name !== selected?.name) {
+    target.value = p.name;
+    target.dispatchEvent(new Event('change'));
+    return;
+  }
   selectionNames = groups.expand(names || (p?.name && ['source','element'].includes(p.kind) ? [p.name] : []));
+  loadOptimizer.selection(selectionNames);
   $('mountSelected').hidden = mountSelection().length < 2;
   $('arrange').querySelector('span').textContent = selectionNames.length > 1 ? 'Arrange ('+selectionNames.length+')' : 'Arrange';
   selected = p ? (p.kind === 'ray' ? { kind: 'ray', id: p.id, bounce: p.bounce, branch: p.branch, t: p.t } : { kind: p.kind, name: p.name, role: p.role }) : null;
+  if ($('isolateSelection').checked) applyIsolation();
+  $('isolateSelection').disabled = !selectionNames.length;
   refreshHighlights(); renderInspect();
 }
 
@@ -2486,12 +2669,14 @@ $('mountBench').onclick = () => mountUI.open(null);
 $('mountSelected').onclick = () => mountUI.open(mountSelection());
 const beamURL = name => `./api/beam?detector=${encodeURIComponent(name)}${stepQ()}`;
 
-const profile = profiles({$,h,num,switchTab,setIssues,refresh:() => refreshLive(true),data:() => lastData});
+const profile = profiles({$,h,num,switchTab,setIssues,
+  powerSettings:() => analysis.settings(),syncPower:settings => analysis.selectPower(settings),refresh:() => refreshLive(true),data:() => lastData});
 const openProfile = profile.open;
-const loadOptimizer = optimizerPanel({$,h,num,setIssues,getJSON,locks,draftEntries,
+const loadOptimizer = optimizerPanel({$,h,num,setIssues,getJSON,locks,draftEntries,selectionNames:()=>selectionNames,
   highlight(names) { optimizerNames = names; outlineOptimizer(); },
   ready:base => lastData && base === version && base === shownVersion && !saving && !drag && !mountUI.isOpen(),
   apply(entries) {
+    const before = snapshotDrafts();
     const next = snapshotDrafts();
     for (const {group,name,changes} of entries) {
       const key = JSON.stringify([group,name]), pending = {...next.drafts.get(key)};
@@ -2503,11 +2688,38 @@ const loadOptimizer = optimizerPanel({$,h,num,setIssues,getJSON,locks,draftEntri
       if (Object.keys(pending).length) next.drafts.set(key,pending);
       else next.drafts.delete(key);
     }
-    remember(snapshotDrafts());
+    remember(before);
     restorePending(next);
+    return () => {
+      if (pendingHistory.undo.at(-1) === before) history('undo');
+      else {
+        remember(snapshotDrafts());
+        restorePending({...snapshotDrafts(), drafts:before.drafts});
+      }
+    };
   }});
 const readouts = detectorPanel({$,h,num,select,drawSpot});
-const analysis = analysisPanel({$,h,num,setIssues,refresh:() => refreshLive(true),openProfile,select:inspectSelection});
+const analysis = analysisPanel({$,h,num,setIssues,syncProfile:profile.selectPower,
+  inspecting:() => !!$('livePower') && $('tab-inspect').classList.contains('on'),
+  inspectPower(report,baseline,draft) {
+    const slot = $('livePower');
+    if (!slot) return;
+    if (!report) {
+      slot.style.opacity = '.55';
+      slot.firstChild.textContent = 'Updating…';
+      return;
+    }
+    slot.style.opacity = '';
+    const row = report.rows?.find(r => r.name === slot.dataset.name);
+    const before = baseline?.rows.find(r => r.name === slot.dataset.name)?.power;
+    const value = row?.power;
+    const change = Number.isFinite(value) && Number.isFinite(before) && before !== value ?
+      ' ('+(value > before ? '+' : '')+num(value-before)+')' : '';
+    const {model,source} = analysis.settings();
+    slot.replaceChildren(h('div',{class:'meta',text:(draft ? 'Draft' : 'Saved')+' · '+(source || 'All sources')}),
+      h('div',{text:value == null ? report.error || row?.message || 'Power unavailable' :
+        (model === 'field' ? 'Port power ' : 'Geometric power ')+num(value)+change}));
+  },refresh:() => refreshLive(true),openProfile,select:inspectSelection});
 const refreshLive = liveMeasurements({getJSON,stepQ,entries:draftEntries,moving:() => !!drag,
   waiting:() => rayPreview.waiting(),panels:{profile,throughput:analysis}});
 function rayStatus(quality,text,count) {
@@ -2559,7 +2771,7 @@ const rayPreview = liveRays({getJSON,stepQ,entries:draftEntries,
     $('mountStatus').hidden = true;
     // Retain the last confirmed collisions until the next preview replaces them.
     if (draftRays) draftRays.quality = 'pending';
-    if (!drag || !draftRays) readouts.pending();
+    readouts.pending();
     if (!drag || $('rayPreview').dataset.quality !== 'quick') rayStatus('pending','Tracing draft…');
   },
   receive(result,quality,error) {
@@ -2568,6 +2780,7 @@ const rayPreview = liveRays({getJSON,stepQ,entries:draftEntries,
     if (quality === 'full' || error) refreshLive();
     const priorStops = (draftRays || lastData).schematic_stops;
     draftRays = result && {...lastData,...result,quality};
+    drawMeasures();
     showCollisions(error ? [] :
       proposal?.collisions ?? result?.hardware?.collisions ?? result?.collisions ?? lastData.report.collisions);
     readouts.render(lastData, quality, result?.readouts);
@@ -2581,7 +2794,7 @@ const rayPreview = liveRays({getJSON,stepQ,entries:draftEntries,
     }
     const data = draftRays || lastData;
     const count = result?.rays_launched;
-    rayStatus(quality, result ? (quality === 'full' ? 'Live draft' : 'Preview') : '', count);
+    rayStatus(quality, result ? (quality === 'full' ? 'Live draft' : 'Reduced preview') : '', count);
     // Amber stop marks belong to the schematic optic, not the ray geometry.
     if (view === 'schematic' ? JSON.stringify(priorStops) !== JSON.stringify(data.schematic_stops)
         : !proposal && showingDraftHardware !== !!result?.hardware) draw(lastData);
@@ -2597,7 +2810,7 @@ const rayPreview = liveRays({getJSON,stepQ,entries:draftEntries,
     refreshHighlights();
   }
 });
-function measurementTools(el,d) {
+function measurementTools(el) {
   const buttons = h('div',{class:'row',style:'margin-top:10px'},
     h('button',{class:'btn',text:'Throughput',onclick:() => switchTab('analysis')}),
     h('button',{class:'btn primary',text:'Beam profile',onclick:() => openProfile(el)}));
@@ -2613,8 +2826,7 @@ function measurementTools(el,d) {
     };
     buttons.append(h('label',{class:'meta'}, 'Record ', choose));
   }
-  return h('div',{},buttons, d?.wave?.port_power != null ? dl([['Port power',d.wave.port_power],
-    ['Ray power',d.power],['Paths',d.wave.paths],['Visibility',d.wave.visibility]]) : null);
+  return h('div',{},buttons,h('div',{id:'livePower','data-name':el.name},h('div',{class:'meta',text:'Updating…'})));
 }
 
 async function renderInspect() {
@@ -2655,8 +2867,8 @@ async function renderInspect() {
       properties(src, 'sources')),
     h('details', {}, h('summary', {text:'Scene entry'}), entryBlock(src.entry)),
       ...section('As built', dl([['position', src.position], ['axis', src.axis], [Array.isArray(src.wavelength_nm) ? 'rays per wavelength' : 'rays', src.rays], ['ray ids', `${src.first_ray} – ${src.first_ray + src.rays*[src.wavelength_nm].flat().length - 1}`], ['power', src.power], ['diameter', src.diameter], ['field traced', src.wave]])),
-      ...section('Chief ray', chiefBlock(r.chief_rays[src.name])),
-      ...section('Diagnostics', h('div',{id:'itemDiagnostics'},diagBlock(src.diagnostics))),
+      ...section('Chief ray · saved', chiefBlock(r.chief_rays[src.name])),
+      ...section('Diagnostics · saved', h('div',{id:'itemDiagnostics'},diagBlock(src.diagnostics))),
       ...section('Notes', notesFor(n => n.anchor && n.anchor.element === src.name), addNote), deleteButton(src));
     return;
   }
@@ -2670,22 +2882,25 @@ async function renderInspect() {
     replaceAction(el) ? h('button',{class:'btn',style:'margin:10px 0 0 6px',text:'Replace…',
       disabled:locks.isLocked(el.name) ? '' : null,onclick:replaceAction(el)}) : null,
     el.stack ? h('p',{id:'mountSummary',class:'meta',text:mountSummary(el)}) : null,
-    ['monitor','detector'].includes(el.type) ? measurementTools(el,r.detectors[el.name]) : null,
+    h('div',{id:'liveElement','data-name':el.name},h('div',{class:'meta',text:'Updating…'})),
+    ['monitor','detector'].includes(el.type) ? measurementTools(el) : null,
     properties(el, 'elements')),
     h('details', {}, h('summary', {text:'Scene entry'}), entryBlock(el.entry)),
     ...section('As built', dl([['position', el.position], ['axis', el.axis.map(v => +v.toFixed(6))], ['yaw', `${num(el.yaw_deg)}°`], ['pitch', `${num(el.pitch_deg)}°`],
       ['flip', el.entry ? !!el.entry.flip : undefined], ['diameter', el.diameter], ['clear aperture', el.clear_aperture],
       ...Object.entries(el.polarization || {}).map(([k, v]) => [k.replace(/_/g, ' '), v])])),
     ...section('Catalog record', recordBlock(el.record)),
-    ...section('Mount stack', support ? h('button', { class: 'btn', text: 'Vertical cage ' + support[0],
+    ...section('Mount stack · saved', support ? h('button', { class: 'btn', text: 'Vertical cage ' + support[0],
       onclick: () => select({ kind: 'element', name: support[0] }) }) : stackBlock(el.stack)),
-    ...section('Trace', dl([['rays hit', stat.rays_hit], ['rays clipped', stat.rays_clipped]]),
+    ...section('Trace · saved', dl([['rays hit', stat.rays_hit], ['rays clipped', stat.rays_clipped]]),
       blocked.length ? h('div', {}, blocked.map(b => h('div', { class: 'diag', text: `${b.what || b.role + ' ' + b.part}: stopped ${b.rays} rays, power ${num(b.power, 4)}` }))) : null,
       h('div', {id:'itemCollisions'}, collisionRows(coll))),
-    ...section('Surfaces', surfacesBlock(el.surfaces)),
-    ...(el.type === 'detector' || el.type === 'monitor' ? section('Detector', detectorBlock(el.name, r.detectors[el.name], el)) : []),
-    ...section('Diagnostics', h('div',{id:'itemDiagnostics'},diagBlock(el.diagnostics))),
+    ...section('Surfaces · saved', surfacesBlock(el.surfaces)),
+    ...(el.type === 'detector' || el.type === 'monitor' ? section('Detector · saved', detectorBlock(el.name, r.detectors[el.name], el)) : []),
+    ...section('Diagnostics · saved', h('div',{id:'itemDiagnostics'},diagBlock(el.diagnostics))),
     ...section('Notes', notesFor(n => n.anchor && n.anchor.element === el.name), addNote), deleteButton(el));
+  readouts.inspect(el.name);
+  if ($('livePower')) refreshLive(true);
 }
 function collisionRows(collisions) {
   return collisions.map(c => h('div', { class: 'diag', text: `collision: ${c.a.element} ${c.a.role} × ${c.b.element} ${c.b.role}` + (c.depth_mm ? ` (${num(c.depth_mm)} mm)` : '') }));
@@ -2799,21 +3014,32 @@ function physicalPick(p, snap) {
   }
   return p;
 }
-function measurePick(hit, snap = snapping) {
-  const p = physicalPick(hit, snap);
+function measurePick(hit, snap = snapping, fixed = false) {
+  const p = physicalPick(hit, snap && !fixed);
   if (!p) return;
   const what = p.kind === 'ray' ? `ray ${p.id}` : p.name || (p.kind === 'table' ? 'table' : 'point');
-  pending.push(p.centre ? {group:p.centre,name:p.name} : {point:p.point.toArray(),what});
+  let anchor = {point:p.point.toArray(),what};
+  if (p.centre) anchor = {group:p.centre,name:p.name};
+  else if (!fixed && p.kind === 'ray') {
+    const rays = draftRays || lastData;
+    anchor.ray = {segment:p.segment,path:rays.segments[p.segment],info:rays.seg_info[p.segment]};
+  } else if (!fixed && (p.kind === 'element' || p.role)) {
+    anchor = surfaceAnchor(p,lastData,previewPosition,drafts,proposal || draftRays?.hardware) || anchor;
+  }
+  pending.push(anchor);
   if (pending.length < pointCount[mode]) return drawMeasures();
   const anchors = pending;
   pending = [];
   rulers.add(mode,anchors);
 }
 function reading({id,kind,anchors}) {
-  const positions = anchors.map(a => positionOf(a,lastData,previewPosition));
-  if (positions.some(p => !p)) return null;
+  const positions = anchors.map(a => positionOf(a,lastData,previewPosition,drafts,
+    a.role ? proposal || draftRays?.hardware : null,
+    a.ray ? (drafts.size ? draftRays?.quality === 'full' && draftRays : lastData) : null));
+  const types = anchors.map(a => a.ray ? 'path' : a.point ? 'fixed' : a.role || (a.local ? 'surface' : 'centre'));
+  const whats = anchors.map((a,i) => (a.point ? a.what : a.name)+' ('+types[i]+')');
+  if (positions.some(p => !p)) return {id,kind,whats,text:'Stale',detail:'Endpoint unavailable. Check the trace or pick again.'};
   const [a,b,c] = positions.map(p => new THREE.Vector3(...p));
-  const whats = anchors.map(anchor => anchor.point ? anchor.what+' (fixed)' : anchor.name);
   let m;
   if (kind === 'distance') {
     const d = b.clone().sub(a);
@@ -2829,7 +3055,7 @@ function reading({id,kind,anchors}) {
     const z0 = lastData.table ? lastData.table.top_z : 0;
     m = { pts: [a, new THREE.Vector3(a.x, a.y, z0)], text: `z ${num(a.z - z0, 5)} mm`, detail: `${lastData.table ? 'above the table top' : 'z (no table in this scene)'} at (${num(a.x)}, ${num(a.y)})` };
   }
-  return {id,kind,whats,...m};
+  return {id,kind,whats,types,...m};
 }
 // A source is drawn as a ball of 2.2 mm, but never more than SOURCE_MARKER_PX across on screen: zoomed in on a
 // sample a few mm wide, a fixed ball would hide it (and half sunk in a mirror's face, look like a dome on it).
@@ -2861,17 +3087,18 @@ function drawMeasures() {
     dot.position.copy(p); dot.scale.setScalar(size); dot.renderOrder = 11; measureGroup.add(dot);
   };
   for (const anchor of pending) {
-    const point = positionOf(anchor,lastData,previewPosition);
+    const point = positionOf(anchor,lastData,previewPosition,drafts,proposal || draftRays?.hardware,draftRays || lastData);
     if (point) mark(new THREE.Vector3(...place(point)));
   }
   for (const m of measures) {
-    if (!$('measuresOn').checked) continue;
+    if (!$('measuresOn').checked || !m.pts) continue;
     const pts = m.pts.map(displayed);
     const line = new THREE.Line(new THREE.BufferGeometry().setFromPoints(pts),rulerMaterial);
     line.computeLineDistances(); line.renderOrder = 11; measureGroup.add(line);
     pts.forEach(mark);
     const at = m.kind === 'angle' ? pts[1] : pts[0].clone().lerp(pts[1],0.5);
-    measureGroup.add(label(m.text,at,'meas'));
+    const types = [...new Set(m.types)];
+    measureGroup.add(label(m.text+' · '+types.join('/'),at,'meas'));
   }
   componentLabels.setDimensions(measureGroup.children.filter(o => o.isCSS2DObject));
   $('showMeasures').hidden = !measures.length;
@@ -3404,7 +3631,7 @@ $('ghostRays').onchange = () => {
   draw(lastData);
   if (selected?.kind === 'ray') renderInspect();
 };
-for (const id of ['vendorBodies', 'diffractedOn', 'gridOn', 'labelsOn', 'sourcesOn', 'chiefOn', 'edgeOn', 'realSizes']) $(id).addEventListener('change', () => { if (lastData) draw(lastData); });
+for (const id of ['hardwareOn', 'vendorBodies', 'diffractedOn', 'gridOn', 'labelsOn', 'sourcesOn', 'chiefOn', 'edgeOn', 'realSizes']) $(id).addEventListener('change', () => { if (lastData) draw(lastData); });
 document.querySelectorAll('[data-status]').forEach(cb => cb.addEventListener('change', () => { if (lastData) draw(lastData); }));
 
 // ------------------------------------------------------------------ recorded sessions

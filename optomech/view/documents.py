@@ -341,6 +341,29 @@ def _optimizer_changes(before: dict, after: dict, variables: list[dict]) -> list
 class SavedEdit(NamedTuple):
     text: str
     deletion: dict | None = None
+    scope: dict | None = None
+
+
+def _edit_scope(request: dict) -> dict:
+    """Describe the next file write even after a viewer reload."""
+    op = request["op"]
+    actions = {"add": "addition of", "paste": "paste of", "replace": "replacement of",
+               "delete": "deletion of", "mount": "mount change for", "mounts": "mount edit for",
+               "direction": "direction change for", "diffraction": "diffraction change for",
+               "optimize": "optimization"}
+    if op == "delete":
+        names = request["names"]
+    elif op == "paste":
+        names = [row["name"] for row in request.get("items", [request])]
+    elif op in ("save", "mounts"):
+        names = [row["name"] for row in request.get("entries") or []]
+        if op == "mounts":
+            names.extend(row["name"] for row in request["items"])
+    elif op == "optimize":
+        names = []
+    else:
+        names = [request["name"]] if "name" in request else []
+    return {"action": actions.get(op, "saved changes to"), "names": list(dict.fromkeys(names))}
 
 
 class _SceneDoc:
@@ -445,6 +468,8 @@ class _SceneDoc:
                                           "it with the scene file"}
             data = {"version": version, "mode": "scene", "file": self.path.name, **self.body,
                     "editor": {"undo": bool(self.undo), "redo": bool(self.redo), "rays": self.rays,
+                               "undo_scope": self.undo[-1].scope if self.undo else None,
+                               "redo_scope": self.redo[-1].scope if self.redo else None,
                                "design_id": self.design_id,
                                "deletions": [e.deletion for e in self.undo if e.deletion],
                                "restored": [e.deletion["id"] for e in self.redo if e.deletion]}}
@@ -456,6 +481,24 @@ class _SceneDoc:
         if (not version or version != self.traced_version or version != self.version
                 or str(path.stat().st_mtime_ns) != version or path.read_bytes() != self.original.encode()):
             raise StaleVersion("Scene changed on disk. Review the new version before editing.")
+
+    def _replacement(self, request: dict) -> str:
+        candidate = change_structure(self.original, {**request, "op": "replace"})
+        return _resolve_auto_mounts(candidate, {request["name"]})[0]
+
+    def preview_replacement(self, request: dict, version: str | None) -> list[dict]:
+        """Compare the actual candidate including automatically selected mount parts."""
+        def entry(text: str) -> dict:
+            return next(el for el in load_yaml(text)["elements"] if el["name"] == request["name"])
+
+        with self.lock:
+            self._check_disk(self.path, version)
+            candidate = self._replacement(request)
+            before, after = entry(self.original), entry(candidate)
+        return [{"field": key, "before": before.get(key), "after": after.get(key),
+                 "requires_ack": key in before and key != "part"}
+                for key in sorted(before.keys() | after.keys())
+                if key not in before or key not in after or before[key] != after[key]]
 
     def check_delete(self, names: list[str], version: str | None) -> None:
         """Resolve references before confirmation, without touching history or disk."""
@@ -615,8 +658,7 @@ class _SceneDoc:
             elif op == "delete":
                 candidate = delete_components(self.original, request.get("names", []))
             elif op == "replace":
-                candidate = change_structure(self.original, request)
-                candidate, _ = _resolve_auto_mounts(candidate, {request["name"]})
+                candidate = self._replacement(request)
             elif op == "paste":
                 candidate, moved = paste_components(self.original, request)
                 candidate, _ = _resolve_auto_mounts(candidate, moved)
@@ -634,6 +676,8 @@ class _SceneDoc:
             traced = _trace_yaml(candidate, str(path), "Expected a scene mapping.", self.rays, self.device,
                                  self.allow_large, drawing=self._drawing if op in ("save", "mounts") else None,
                                  defer_collisions=defer_collisions)
+            scope = (self.undo[-1].scope if op == "undo" else
+                     self.redo[-1].scope if op == "redo" else _edit_scope(request))
             with tempfile.NamedTemporaryFile(dir=path.parent, delete_on_close=False) as tmp:
                 tmp.write(candidate.encode())
                 tmp.close()
@@ -642,14 +686,14 @@ class _SceneDoc:
                 self._check_disk(path, version)
                 os.replace(tmp.name, path)
             if op == "undo":
-                self.redo.append(SavedEdit(self.original, self.undo.pop().deletion))
+                self.redo.append(SavedEdit(self.original, self.undo.pop().deletion, scope))
             else:
                 if op == "redo":
                     deletion = self.redo.pop().deletion
                 else:
                     self.redo.clear()
                     deletion = {"id": str(saved_mtime), "names": request["names"]} if op == "delete" else None
-                self.undo.append(SavedEdit(self.original, deletion))
+                self.undo.append(SavedEdit(self.original, deletion, scope))
             self.original = candidate
             self._drawing = None
             self.solution = None

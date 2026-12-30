@@ -92,6 +92,11 @@ export function liveMeasurements({getJSON, stepQ, entries, moving, panels, waiti
       let results = {};
       if (frame.error) throw frame.error;
       if (drafts.length && Object.keys(queries).length) {
+        if (queries.throughput && panels.throughput.needsBaseline?.()) {
+          const url = './api/throughput?'+new URLSearchParams(queries.throughput)+version;
+          frame.baseline = await getJSON(url).catch(() => null);
+          if (current !== frame) return;
+        }
         results = await getJSON('./api/preview?'+version.slice(1),{
           method:'POST', headers:{'Content-Type':'application/json'},
           body:JSON.stringify({entries:drafts,...queries,...(frame.quick && {moving:true})})
@@ -117,7 +122,7 @@ export function liveMeasurements({getJSON, stepQ, entries, moving, panels, waiti
         if (frame.quick && (result.deferred || result.error)) return;
         const canRefine = kind === 'profile' && !frame.quick && (result.provisional ||
           result.error && (frame.refining || queries.profile.field_quality === 'fast'));
-        panels[kind].receive(result, drafts.length > 0, false, canRefine ? () => refine(frame) : null);
+        panels[kind].receive(result, drafts.length > 0, false, canRefine ? () => refine(frame) : null, kind === 'throughput' ? frame.baseline : null);
       }
       if (frame.progressive && (results.profile?.provisional || results.profile?.error || error))
         automatic = setTimeout(() => refine(frame),350);

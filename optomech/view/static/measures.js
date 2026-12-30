@@ -1,17 +1,63 @@
-// A centre is bound to the named component. Unsnapped picks, including ray
-// hits, are fixed world points since the trace can change on every edit.
+// Linked surfaces use rigid local coordinates. A changed body or ray path
+// invalidates the pick instead of silently reporting the old world distance.
 export const pointCount = {distance:2, angle:3, height:1};
-
-export function positionOf(anchor, data, preview) {
+const triple = v => Array.isArray(v) && v.length === 3 && v.every(Number.isFinite);
+const dot = (u,v) => u.reduce((s,x,i)=>s+x*v[i],0);
+const diff = (a,b) => a.map((x,i)=>x-b[i]);
+const sum = (a,b) => a.map((x,i)=>x+b[i]);
+function basis(yaw,pitch,roll) {
+  const [a,b,c] = [yaw,pitch,roll].map(deg=>deg*Math.PI/180);
+  const x = [Math.cos(a)*Math.cos(b),Math.sin(a)*Math.cos(b),Math.sin(b)];
+  const y = [-Math.sin(a),Math.cos(a),0];
+  const z = [-Math.cos(a)*Math.sin(b),-Math.sin(a)*Math.sin(b),Math.cos(b)];
+  return [x,y.map((v,i)=>v*Math.cos(c)+z[i]*Math.sin(c)),z.map((v,i)=>v*Math.cos(c)-y[i]*Math.sin(c))];
+}
+function frameFor(anchor,data,preview,drafts,hardware) {
+  const item = data[anchor.group].find(e=>e.name===anchor.name);
+  if (!item) return;
+  if (anchor.role) {
+    const shapes = (hardware?.shapes || data.shapes || []).filter(s=>s.owner===item.name && s.role===anchor.role);
+    if (shapes.length!==1 || (!hardware && drafts.size)) return;
+    const s = shapes[0];
+    return {origin:s.center,axes:s.axes || basis(s.yaw||0,s.pitch||0,0),body:[s.part,s.size]};
+  }
+  const entry = {...item.defaults,...item.entry}, pending = drafts.get(JSON.stringify([anchor.group,item.name])) || {};
+  const value = key => pending[key] ? pending[key].map(Number) : [entry[key] ?? 0].flat();
+  const axis = pending.axis?.map(Number) || entry.axis;
+  const yaw = axis ? Math.atan2(axis[1],axis[0])*180/Math.PI : value('yaw_deg')[0];
+  const pitch = axis ? Math.atan2(axis[2],Math.hypot(axis[0],axis[1]))*180/Math.PI : value('pitch_deg')[0];
+  const body = [item.type,item.part,entry.flip,...['diameter','size','thickness','opening','clear_aperture'].map(value)];
+  const rollKey = {lens:'cylinder_deg',grating:'groove_deg',waveplate:'fast_axis_deg',
+    polarizer:'transmission_axis_deg',aom:'sound_deg'}[item.type] || 'roll_deg';
+  return {origin:preview(anchor.group,item),axes:basis(yaw,pitch,value(rollKey)[0]),body};
+}
+export function surfaceAnchor(p,data,preview,drafts,hardware) {
+  if (p.kind!=='element' && !p.role) return;
+  const a = {group:p.kind==='source'?'sources':'elements',name:p.name,role:p.role};
+  const frame = frameFor(a,data,preview,drafts,hardware);
+  if (!frame) return;
+  const delta = diff(p.point.toArray(),frame.origin);
+  return {...a,local:frame.axes.map(axis=>dot(axis,delta)),body:frame.body};
+}
+export function positionOf(anchor,data,preview,drafts,hardware,rays) {
+  if (anchor.ray) {
+    const {segment,path,info} = anchor.ray;
+    if (!rays || JSON.stringify([rays.segments?.[segment],rays.seg_info?.[segment]]) !== JSON.stringify([path,info])) return;
+  }
   if (anchor.point) return anchor.point;
+  if (anchor.local) {
+    const frame = frameFor(anchor,data,preview,drafts,hardware);
+    if (!frame || JSON.stringify(frame.body)!==JSON.stringify(anchor.body)) return;
+    const point = frame.axes.reduce((p,v,i)=>sum(p,v.map(x=>x*anchor.local[i])),frame.origin);
+    return triple(point) ? point : undefined;
+  }
   const item = data[anchor.group].find(item => item.name === anchor.name);
   return item && preview(anchor.group,item);
 }
 
 function validAnchor(a) {
-  if (a?.point) return Array.isArray(a.point) && a.point.length === 3 &&
-    a.point.every(Number.isFinite) && typeof a.what === 'string';
-  return ['sources','elements'].includes(a?.group) && typeof a.name === 'string';
+  if (a?.point) return triple(a.point) && typeof a.what === 'string';
+  return ['sources','elements'].includes(a?.group) && typeof a.name === 'string' && (!a.local || triple(a.local));
 }
 
 function parse(value) {

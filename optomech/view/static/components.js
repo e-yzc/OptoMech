@@ -165,7 +165,7 @@ export function componentMenu({$,h,stage,canvas,pick,select,inspectSelection,edi
       if (single) action('Properties',() => inspectSelection(target));
       action('Frame selection',() => frame(group));
       const locked = group.some(locks.isLocked);
-      if (!locked) action('Move exactly…',moveExactly,'Shift+M');
+      if (!locked) action('Move exactly…',moveExactly,'M');
       const replace = kind === 'element' && !locks.isLocked(item.name) && replaceAction(item);
       if (replace) action(single ? 'Replace component…' : 'Replace '+item.name+'…',replace);
       if (groups.canGroup(group)) action('Group selection',() => editAction('group'),command+'G');

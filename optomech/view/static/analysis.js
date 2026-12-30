@@ -17,10 +17,21 @@ function download(report, filename) {
   setTimeout(() => URL.revokeObjectURL(url), 1000);
 }
 
-export function analysisPanel({$,h,num,setIssues,refresh,openProfile,select}) {
+export function analysisPanel({$,h,num,setIssues,refresh,openProfile,select,syncProfile,inspectPower,inspecting}) {
   const source = $('powerSource'), ref = $('powerRef'), model = $('powerModel'), direction = $('powerDirection');
   const results = $('powerResults'), totals = $('powerTotals'), info = $('powerInfo'), save = $('exportPower');
-  let data, planes;
+  let data, planes, manual = false, baseline, baselineKey;
+  function settings() { return {source:source.value,model:model.value}; }
+  function selectPower(next) {
+    if (next.model === 'physical') {
+      // Physical propagation is a profile-only solver.
+      next = {source:next.source,model:(data.channels || data.sources).find(s=>s.name===next.source)?.wave ? model.value : 'rays'};
+    }
+    manual = true;
+    model.value = next.model;
+    choices();
+    source.value = next.source;
+  }
   function options(menu, choices) {
     const old = menu.value;
     menu.replaceChildren(...choices.map(([value,text]) => h('option',{value,text})));
@@ -28,6 +39,9 @@ export function analysisPanel({$,h,num,setIssues,refresh,openProfile,select}) {
   }
   const fmt = value => value == null ? '—' : num(value,5);
   function card(row) {
+    const prior = baseline?.rows.find(r => r.name === row.name);
+    const delta = (x,y,factor=1,suffix='') => Number.isFinite(x) && Number.isFinite(y) && x !== y ?
+      ' ('+(x>y ? '+' : '')+fmt((x-y)*factor)+suffix+')' : '';
     const el = planes.find(e => e.name === row.name);
     const inspect = h('button',{class:'plane',text:row.name,title:'Open properties',
       onclick:() => select({kind:'element',name:row.name})});
@@ -36,10 +50,10 @@ export function analysisPanel({$,h,num,setIssues,refresh,openProfile,select}) {
     const ratio = row.throughput;
     const loss = ratio === 0 ? '∞ dB' : row.loss_db == null ? '—' : fmt(row.loss_db)+' dB';
     return h('div',{class:'card'},
-      h('div',{class:'row'},inspect,h('strong',{text:ratio == null ? '—' : fmt(100*ratio)+'%'})),
+      h('div',{class:'row'},inspect,h('strong',{text:ratio == null ? '—' : fmt(100*ratio)+'%'+delta(ratio,prior?.throughput,100,' pp')})),
       h('div',{class:'meta',text:[row.type,row.direction,row.name === ref.value ? 'reference' : ''].filter(Boolean).join(' ')}),
       h('div',{class:'meter'},h('div',{style:'width:'+Math.min(100,100*ratio)+'%'})),
-      h('div',{class:'row'},h('div',{},h('div',{text:'Power '+fmt(row.power)}),
+      h('div',{class:'row'},h('div',{},h('div',{text:(model.value==='field' ? 'Port power ' : 'Geometric power ')+fmt(row.power)+delta(row.power,prior?.power)}),
         h('div',{class:'meta',text:'Loss '+loss})),profile),
       row.message ? h('p',{class:'meta',text:row.message}) : null);
   }
@@ -58,10 +72,17 @@ export function analysisPanel({$,h,num,setIssues,refresh,openProfile,select}) {
     results.textContent = 'Measuring…';
   }
   function query() {
-    if (!data || !planes.length || !$('tab-analysis').classList.contains('on')) return null;
+    if (!data || !planes.length || (!$('tab-analysis').classList.contains('on') && !inspecting?.())) return null;
     return {source:source.value,reference:ref.value,model:model.value,direction:direction.value};
   }
-  function receive(report,draft,waiting) {
+  function receive(report,draft,waiting,_,savedReport) {
+    const key = JSON.stringify(query());
+    if (!draft || key !== baselineKey) baseline = null;
+    if (!draft && !report.error) baseline = report;
+    if (savedReport?.rows) baseline = savedReport;
+    baselineKey = key;
+    if (results.style) results.style.opacity = '';
+    if (inspectPower) inspectPower(report,baseline,draft);
     totals.replaceChildren();
     $('powerDraft').hidden = !draft && !waiting;
     $('powerDraft').textContent = waiting ? 'Updating…' : 'Live draft Unsaved';
@@ -95,11 +116,23 @@ export function analysisPanel({$,h,num,setIssues,refresh,openProfile,select}) {
   function pending() {
     save.disabled = true;
     $('powerDraft').hidden = false;
-    $('powerDraft').textContent = 'Updating…';
+    $('powerDraft').textContent = 'Updating… Previous results shown until the trace finishes.';
+    if (results.style) results.style.opacity = '.55';
+    if (inspectPower) inspectPower(null);
   }
   $('powerAdd').onclick = () => $('addMonitor').click();
-  for (const menu of [source,ref,model,direction]) menu.onchange = () => { choices(); refresh(); };
-  return {query, receive, pending, load(scene) {
+  for (const menu of [source,ref,model,direction]) menu.onchange = () => {
+    choices();
+    if (menu === model || menu === source) {
+      manual = true;
+      syncProfile?.(settings());
+    }
+    refresh();
+  };
+  return {query, receive, pending, settings, selectPower,
+    needsBaseline: () => !baseline || baselineKey !== JSON.stringify(query()),
+    load(scene) {
+    baseline = null;
     data = scene;
     $('powerDraft').hidden = true;
     $('powerAdd').hidden = !data?.editor;
@@ -117,12 +150,17 @@ export function analysisPanel({$,h,num,setIssues,refresh,openProfile,select}) {
     if (!twoWay) direction.value = 'both';
     const wave = data.sources.some(s => s.wave);
     model.options[1].disabled = !wave;
+    if (!manual) model.value = wave && Object.values(data.report.detectors).some(d => d.wave?.port_power != null) ? 'field' : 'rays';
+    if (wave) {
+      $('fieldHint').hidden = false;
+      $('fieldHint').textContent = 'Geometric power excludes interference. Coherent power uses one wave source and one crossing direction per plane.';
+    }
     if (!wave) {
       model.value = 'rays';
       const lamp = data.sources.find(s => s.type === 'collimated');
       $('fieldHint').hidden = false;
       $('fieldHint').textContent = 'Coherent field needs a wave source. ' + (lamp
-        ? 'Set diffraction: true on '+lamp.name+' in the scene YAML and use at least 200 rays.'
+        ? 'Select '+lamp.name+' and enable diffraction in Properties. Use at least 200 rays.'
         : 'Use a Gaussian source or a collimated source with diffraction enabled.');
     }
     choices();
@@ -198,13 +236,47 @@ export function detectorPanel({$,h,num,select,drawSpot}) {
     panel.hidden = !details.childElementCount;
     render(data,quality);
   }
+  let frame;
+  function inspect(name) {
+    const slot = $('liveElement');
+    if (!slot || !frame || name !== slot.dataset.name) return;
+    const {data,quality,readings} = frame;
+    const saved = quality === 'saved';
+    const old = data.report.elements[name];
+    const stats = saved ? old : readings?.elements?.[name];
+    const state = {saved:'Saved trace',full:'Draft · changes from saved',quick:'Reduced preview',medium:'Reduced preview',
+      pending:'Updating… Previous values',error:'Trace unavailable'};
+    if (quality === 'pending') {
+      slot.firstChild.textContent = state.pending;
+      return;
+    }
+    slot.replaceChildren(h('div',{class:'meta',text:state[quality]}));
+    if (stats) {
+      const count = (key,label) => {
+        const n = stats[key], diff = n-old?.[key];
+        return label+' '+n+(diff && quality==='full' ? ' ('+(diff>0 ? '+' : '')+diff+')' : '');
+      };
+      slot.append(h('div',{text:count('rays_hit','Hits')+' · '+count('rays_clipped','Clipped')}));
+    }
+    const d = saved ? data.report.detectors[name] : readings?.detectors?.[name];
+    if (d) {
+      const launch = data.sources.reduce((sum,s)=>sum+s.power,0);
+      const m = detectorMetrics(d,saved ? launch : readings.launched_power,saved ? null : data.report.detectors[name],launch,num);
+      slot.append(h('div',{class:'meta',text:'All sources · '+[m.rms,m.centroid,m.dark].filter(Boolean).join(' · ')}));
+      if (quality==='quick' || quality==='medium') slot.append(h('div',{text:m.signal}));
+    }
+  }
   function pending() {
+    if (frame) frame.quality='pending';
+    inspect($('liveElement')?.dataset.name);
     panel.dataset.quality = 'pending';
     $('readingState').textContent = 'Updating…';
   }
   function render(data,quality,readings) {
+    frame = {data,quality,readings};
+    inspect($('liveElement')?.dataset.name);
     panel.dataset.quality = quality;
-    const state = {full:'Live draft',quick:'Preview',medium:'Preview',pending:'Updating…',error:'Unavailable'};
+    const state = {full:'Live draft',quick:'Reduced preview',medium:'Reduced preview',pending:'Updating…',error:'Unavailable'};
     $('readingState').textContent = state[quality] || 'Saved trace';
     const saved = quality === 'saved';
     const detectors = saved ? data.report.detectors : readings?.detectors;
@@ -229,5 +301,5 @@ export function detectorPanel({$,h,num,select,drawSpot}) {
     }
     applyChoices();
   }
-  return {load,render,pending,clear};
+  return {load,render,pending,clear,inspect};
 }

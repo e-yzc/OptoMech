@@ -3,9 +3,18 @@ const axes = {along_axis:'Along axis',x:'X',y:'Y',z:'Z',yaw_deg:'Yaw',pitch_deg:
   fast_axis_deg:'Fast axis',transmission_axis_deg:'Transmission axis',rotation_deg:'Rotation'};
 const members = v => [v.of].flat();
 const angle = key => key.endsWith('_deg');
+// A configured variable always retains its own limits. New motions use the
+// installed support's known absolute travel only for the relevant axis.
+function newVariable(of,vary,stack) {
+  const [min,max] = stack?.height_range_mm || [];
+  if (vary === 'z' && stack?.reachable && min < max) return {of,vary,min,max};
+  const tilt = stack?.adjust_range_deg;
+  if (vary === 'pitch_deg' && tilt > 0) return {of,vary,min:-tilt,max:tilt};
+  return {of,vary,range:angle(vary) ? 5 : 10};
+}
 const measure = name => name === 'rms_radius_mm' ? 'RMS radius (mm)' : String(name || '').replaceAll('_',' ');
 
-export function optimizerPanel({$,h,num,setIssues,getJSON,locks,ready,draftEntries,apply,highlight}) {
+export function optimizerPanel({$,h,num,setIssues,getJSON,locks,ready,draftEntries,apply,highlight,selectionNames}) {
   const form = $('optForm'), output = $('optResult'), run = $('optRun'), goal = $('optDetector');
   const fmt = value => Array.isArray(value) ? value.map(fmt).join(', ') : num(value) ?? '—';
   const line = (text, cls='') => h('div',{class:cls,text});
@@ -26,69 +35,91 @@ export function optimizerPanel({$,h,num,setIssues,getJSON,locks,ready,draftEntri
     return Object.keys(axes).filter(key => !angle(key) ||
       (['yaw_deg','pitch_deg'].includes(key) ? entry.axis || 'yaw_deg' in entry || 'pitch_deg' in entry : key in entry));
   }
+  let selection = [];
+  const same = (a,b) => JSON.stringify(a) === JSON.stringify(b);
   function renderRows() {
-    const groups = (config?.variables || []).filter(v => Array.isArray(v.of)).map(v => v.of);
-    const targets = [...items.map(e => e.name),...groups];
-    $('optVars').replaceChildren(...rows.map((v,i) => {
-      const who = h('select',{'aria-label':'Component '+(i+1)},targets.map((of,j) => option(j,[of].flat().join(' + '))));
-      who.selectedIndex = targets.findIndex(t => JSON.stringify(t) === JSON.stringify(v.of));
-      const dof = h('select',{'aria-label':'Degree of freedom '+(i+1)},choices(v.of).map(k=>option(k,axes[k])));
-      dof.value = v.vary;
+    const targets = [...selection.filter(n => items.some(e => e.name === n)),
+      ...rows.map(v=>v.of), ...(config?.variables || []).filter(v=>Array.isArray(v.of)).map(v=>v.of)];
+    const unique = targets.filter((of,i) => targets.findIndex(other=>same(other,of)) === i);
+    const panel = $('optVars');
+    panel.replaceChildren(...unique.map(of => {
+      const label = [of].flat().join(' + '), locked = [of].flat().some(locks.isLocked);
+      const boxes = choices(of).map(key => {
+        const current = rows.find(v => same(v.of,of) && v.vary === key);
+        const check = h('input',{type:'checkbox','aria-label':label+' '+axes[key]});
+        check.checked = !!current;
+        check.disabled = locked && !current;
+        check.onchange = () => {
+          if (check.checked) {
+            const saved = config?.variables.find(v => same(v.of,of) && v.vary === key);
+            const stack = items.find(e=>e.name===of)?.stack;
+            rows.push(saved ? structuredClone(saved) : newVariable(of,key,stack));
+          } else rows = rows.filter(v => v !== current);
+          renderRows();
+          update();
+          [...panel.querySelectorAll('input')].find(el => el.ariaLabel === check.ariaLabel)?.focus({preventScroll:true});
+        };
+        return h('label',{},check,axes[key]);
+      });
+      return h('fieldset',{class:selection.includes(of)?'chosen':''},
+        h('legend',{text:label+(locked?' · Locked':'')}),h('div',{class:'motions'},boxes));
+    }));
+    if (!unique.length) panel.append(line('Select a movable component to begin.','meta'));
+    $('optCount').textContent = rows.length ? rows.length+' active · preview only' : 'Tick a motion to begin';
+    $('optBounds').replaceChildren(...rows.map(v => {
+      const unit = angle(v.vary) ? '°' : 'mm', name = members(v).join(' + ')+' · '+axes[v.vary];
       const field = (key,title) => {
         const input = h('input',{type:'number',step:'any',required:'',value:v[key],
-          'aria-label':title+' '+(i+1),oninput:() => { v[key] = input.valueAsNumber; update(); }});
+          'aria-label':name+' '+title,oninput:() => { v[key] = input.valueAsNumber; update(); }});
         return h('label',{},title,input);
       };
-      function change(of,key) {
-        rows[i] = {of,vary:key,range:angle(key) === angle(v.vary) && v.range ? v.range : angle(key) ? 5 : 10};
-        renderRows();
-      }
-      who.onchange = () => {
-        const of = targets[who.selectedIndex], keys = choices(of);
-        change(of, keys.includes(v.vary) ? v.vary : keys[0]);
-      };
-      dof.onchange = () => change(v.of,dof.value);
-      const unit = angle(v.vary) ? '°' : 'mm';
-      return h('div',{class:'variable'+('range' in v ? '' : ' bounded')},
-        h('label',{},'Component',who),h('label',{},'Motion',dof),
-        'range' in v ? field('range','± '+unit) : [field('min','Min '+unit),field('max','Max '+unit)],
-        h('button',{type:'button',text:'×','aria-label':'Remove variable '+(i+1),
-          onclick:() => { rows.splice(i,1); renderRows(); }}));
+      return h('div',{class:'limit'},h('span',{text:name}),
+        'range' in v ? field('range','± '+unit) : [field('min','Min '+unit),field('max','Max '+unit)]);
     }));
-    $('optAdd').disabled = !items.length;
-    update();
   }
+  form.addEventListener('invalid',()=>{ $('optAdvanced').open = true; },true);
   function describe() {
     const goals = config?.targets || [config?.objective];
     $('optGoal').textContent = goal.value === 'scene' ?
       goals.map(t => [t.at,measure(t.measure)].join(' ')).join(', ') :
-      goal.value ? 'Minimize geometric RMS spot radius. Yaw turns about Z. Pitch tilts toward +Z.' :
+      goal.value ? '' :
         'Add a detector or define an optimize block in the scene.';
     update();
   }
   function reset() {
     $('optIterations').value = 40;
     goal.selectedIndex = 0;
-    rows = config ? structuredClone(config.variables) : items.length ? [{of:items[0].name,vary:'along_axis',range:10}] : [];
+    rows = config ? structuredClone(config.variables) : [];
     describe();
     renderRows();
   }
   $('optReset').onclick = reset;
   goal.onchange = describe;
   $('optIterations').oninput = update;
-  $('optAdd').onclick = () => {
-    const of = items.find(e => !names().includes(e.name))?.name ?? items[0].name;
-    const vary = choices(of).find(k => !rows.some(v => members(v).includes(of) && v.vary === k)) || 'x';
-    rows.push({of,vary,range:angle(vary) ? 5 : 10});
-    renderRows();
-    $('optVars').lastChild.querySelector('select').focus();
-  };
+  function showSelection(names) {
+    selection = [...names];
+    if (items) renderRows();
+  }
 
-  function render(result) {
+  function render(result, revert) {
     resultDraft = JSON.stringify(draftEntries());
     const {converged,valid,feasible,all_targets_met:met,variables} = result;
-    output.replaceChildren(line(result.entries.length ? 'Applied to draft' : valid === false || feasible === false ?
+    output.replaceChildren(line(result.entries.length ? 'Previewing in draft' : valid === false || feasible === false ?
       'Placement rejected' : 'No changes to apply'));
+    if (revert) {
+      const actions = h('div',{class:'row'},
+        h('button',{class:'btn primary',text:'Accept draft',onclick:()=>{
+          actions.remove();
+          output.firstChild.textContent = 'Accepted · Save to write changes';
+        }}),
+        h('button',{class:'btn',text:'Revert',onclick:()=>{
+          if (!ready(version) || locks.blocked(names())) return;
+          revert();
+          update();
+          output.append(line('Previous draft restored.'));
+        }}));
+      output.append(actions);
+    }
     output.append(line([converged ? 'Converged' : 'Did not converge',
       result.status === 'converged' ? '' : result.status?.replaceAll('_',' '),
       valid == null ? '' : valid ? 'Valid' : 'Invalid',feasible == null ? '' : feasible ? 'Feasible' : 'Infeasible',
@@ -126,32 +157,39 @@ export function optimizerPanel({$,h,num,setIssues,getJSON,locks,ready,draftEntri
       if (!ready(base) || locks.blocked(names()) || JSON.stringify(entries) !== JSON.stringify(draftEntries())) {
         return output.replaceChildren('The draft changed during optimization. Run again to use the latest edits.');
       }
-      if (result.entries.length) apply(result.entries);
-      render(result);
+      const revert = result.entries.length ? apply(result.entries) : null;
+      render(result,revert);
     } catch (error) {
       if (version === base) {
         output.replaceChildren(line(error.message,'miss'));
         setIssues('Optimizer',[{text:error.message,error:true}]);
       }
-    } finally { running = form.inert = false; run.disabled = !rows.length || !goal.value; }
+    } finally {
+      running = form.inert = false;
+      run.disabled = !rows.length || !goal.value;
+      if (version === base && output.offsetHeight) output.scrollIntoView({block:'nearest'});
+    }
   };
   function load(data) {
     $('optTab').style.display = data.editor ? '' : 'none';
     if (!data.editor) { highlight([]); return; }
     if (version === data.version) return;
+    const changed = !same(config,data.optimization);
     version = data.version;
+    selection = selectionNames();
     config = data.optimization;
     items = [...data.elements,...data.sources].filter(e => e.entry && !e.entry.bundle && e.entry.position);
     const last = goal.value;
     goal.replaceChildren(...(config ? [option('scene','Scene targets')] : []),
-      ...data.elements.filter(e=>e.type==='detector').map(e=>option('det:'+e.name,'Focus on '+e.name)));
-    if (rows.length && names().every(name => items.some(e => e.name === name)) &&
+      ...data.elements.filter(e=>['detector','monitor'].includes(e.type)).map(e=>option('det:'+e.name,'Minimize RMS radius · '+e.name)));
+    if (!changed && rows.length && names().every(name => items.some(e => e.name === name)) &&
         [...goal.options].some(o=>o.value===last)) {
       goal.value = last;
       describe();
       renderRows();
     } else reset();
   }
+  load.selection = showSelection;
   load.draftChanged = () => {
     if (!resultDraft) return;
     try {

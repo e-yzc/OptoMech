@@ -115,6 +115,10 @@ export function movableLabels(stage, boxOf) {
     }
     for (const i of items) {
       i.point.copy(i.caption.position);
+      if (i.caption.visible === false) {
+        i.leader?.remove();
+        continue;
+      }
       const pos = i.point.clone().applyMatrix4(projection);
       const box = i.dimension ? new THREE.Box3(i.point.clone(),i.point.clone()) : boxOf(i.name);
       // A collimated source is drawn as a point. Keep its label beyond the

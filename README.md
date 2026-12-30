@@ -142,10 +142,37 @@ scroll to **Detector measurements** in **Analysis** to see both camera readings 
 
 ![Beam expander in Iso view with M1 at 135° yaw and both camera centroids visible](examples/showcase/images/beam_expander_3d.png)
 
-In **Properties**, change **Yaw** from 135° to
-135.1° and click **Save**. This updates `bench.yaml`. Watch the spot centroids move in opposite
-directions under **Detector measurements** in **Analysis**. Switch to **3D** to inspect the same mirror on the bench.
-**Undo** restores the previous file. You can also edit the YAML externally and the viewer will reload it.
+In **Properties**, change **Yaw** from 135° to 135.1° and press Enter to finish typing.
+Watch the spot centroids move in opposite directions under **Detector measurements** in **Analysis**.
+Switch to **3D** to inspect the same mirror on the bench. Use **Fit** to see the entire bench again.
+
+**Save** writes all pending component edits to `bench.yaml`. Before saving, **Undo** reverses the last
+edit in the preview. Immediately after saving, **Undo** restores the previous file. Hover over **Undo**
+or **Redo** to check what will change. You can also edit the YAML externally and the viewer will reload it.
+
+To inspect a crowded assembly, select an optic and turn on **Isolate selection** in **Layers**.
+Clear **Mounts and supports** to see the optic by itself. These display options leave the ray trace
+and collision checks unchanged. To remove hardware from the design, use **Edit hardware** in
+**Properties**. Review the proposed removals and any pending component edits before clicking **Apply**.
+
+### Position and align components
+
+An optic and its support move together. Shift-click to cycle through overlapping objects.
+Drag components in **Top**, **Side** or **Schematic**. In **3D** and **Iso**, drag to orbit
+and use the Move handle for axis-constrained motion. Press **M** for exact offsets. To move
+along a ray, pick its segment before selecting the optic. With the bench focused, **R** turns
+the selection 45° in the current plane. In 3D and Iso, **R** rotates yaw, **T** pitch and **Y**
+roll where the optic has an editable axial setting. Each turn is one undoable draft edit.
+
+Select a flat mirror and open **Properties → Auto-target**. Choose an incoming ray and a target
+center or point, then preview the reflection. Check the retraced path for obstructions.
+**Fine adjustment** previews optical offsets for supported mounts. The engine can refit
+supports, so check the resulting base position.
+
+For a focus search, select parts, open **Optimizer**, tick the motions to vary and click
+**Optimize**. Check the goal and use **Advanced** to adjust travel bounds. Review convergence
+and target status before accepting the draft or reverting it. **Save** writes the accepted
+placement along with other pending edits.
 
 ### Measure the shift
 

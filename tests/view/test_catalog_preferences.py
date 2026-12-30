@@ -92,6 +92,7 @@ def test_only_successful_catalog_placements_enter_recent():
     submit = picker[picker.index("function partError(message)"):picker.index("async function open(next,item)")]
     run_catalog("""
 const nodes = {}, $ = id=>nodes[id] ??= {value:'name',querySelectorAll:()=>[]};
+const reference = {value:''};
 const api = {setIssues() {}};
 let replacement = null, mode = 'optic', busy = false, selected = optics[0], successful;
 const save = async () => successful, version = 1, number = () => 0, position = () => [0,0,0];
@@ -152,4 +153,51 @@ selected={part_number:'P500K'};
 $('specific').querySelectorAll=()=>[];
 await submit();
 assert.deepEqual(sent,[{op:'replace',name:'stop',part:'ID12/M',opening:4},{op:'replace',name:'stop',part:'P500K'}]);
+""")
+
+
+def test_lens_filter_and_numeric_sort_keep_unknowns_last():
+    picker = (STATIC / "picker.js").read_text()
+    run_catalog(picker[picker.index("function matchesFocalLength"):picker.index("// The placement marker")] + """
+const parts = [null,100,25,-25].map(efl=>({kind:'lens',efl}));
+assert.equal(parts.filter(p=>matchesFocalLength(p,25,25)).length,1);
+assert.equal(parts.filter(p=>matchesFocalLength(p,-25,25)).length,2);
+assert.equal(parts.filter(p=>matchesFocalLength(p,NaN,25)).length,2);
+assert.equal(matchesFocalLength({kind:'mirror',efl:25},10,30),false);
+sortParts(parts,'efl');
+assert.deepEqual(parts.map(p=>p.efl),[-25,25,100,null]);
+sortParts(parts,'-efl');
+assert.deepEqual(parts.map(p=>p.efl),[100,25,-25,null]);
+""")
+
+
+def test_preview_rechecks_acknowledgment_when_candidate_changes():
+    picker = (STATIC / "picker.js").read_text()
+    run_catalog(picker[picker.index("  let reviewId"):picker.index("  $('specific').oninput")] + """
+const nodes={}, $=id=>nodes[id]??={
+  querySelector(){return null}, replaceChildren(...items){this.items=items}, append(item){this.items.push(item)}
+};
+const h=(tag,attrs,...kids)=>({tag,attrs,kids}), parts=[], version=1, busy=false;
+const selected={part_number:'A'}, replacement={name:'iris',entry:{}};
+let run, resolve;
+const setTimeout=f=>{run=f}, clearTimeout=()=>{}, getJSON=()=>new Promise(done=>{resolve=done});
+reviewReplacement();
+const initial=run();
+resolve([{field:'opening',before:10,after:5,requires_ack:true}]);
+await initial;
+const box=$('replacementChanges');
+assert.equal(box.items[1].kids[0].attrs.required,'');
+reviewReplacement();
+assert.equal(box.items.length,0);
+assert.equal($('partSubmit').disabled,true);
+const stale=run();
+reviewReplacement();
+resolve([]);
+await stale;
+assert.equal($('partSubmit').disabled,true);
+const latest=run();
+resolve([{field:'part',before:'B',after:'A',requires_ack:false}]);
+await latest;
+assert.equal($('partSubmit').disabled,false);
+assert.equal(box.items.length,1);
 """)

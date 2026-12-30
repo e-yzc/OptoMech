@@ -25,6 +25,7 @@ from ..engine import kernels as K
 from ..engine.trace import TraceResult
 from ..parts import catalog, materials, vendor
 from ..scene import POLARIZING_KINDS, Element, Scene, SceneError, surface_sag, surface_sag_xy
+from .editing import editable_defaults
 
 # Use the CAD defaults for the glass. A monitor has no physical body.
 _BODY = {**mechanics._THIN, "mirror": mechanics._MIRROR_THICKNESS, "monitor": 0.3}
@@ -924,6 +925,7 @@ def build_payload(scene: Scene, res: TraceResult, max_rays: int = 400, max_spot:
             # For the inspector: the entry as written, the axis as angles, the catalog record, the mount stack with
             # each part's record, the traced surfaces and the diagnostics that name the element.
             "entry": _clean(entries.get(el.name)),
+            "defaults": editable_defaults("elements", entries.get(el.name, {})),
             **({"optimizer_coupling_model": coupling_model} if el.name in coupling_targets else {}),
             "axis": list(el.axis),
             "yaw_deg": round(math.degrees(math.atan2(el.axis[1], el.axis[0])), 4),
@@ -948,6 +950,7 @@ def build_payload(scene: Scene, res: TraceResult, max_rays: int = 400, max_spot:
                      "power": sum(c.power for c in lines[s.name]) if s.name in lines else s.power,
                      "diameter": s.diameter, "wave": s.wave, "first_ray": res.chief_ray_ids.get(s.name),
                      "entry": _clean(source_entries.get(s.name)),
+                     "defaults": editable_defaults("sources", source_entries.get(s.name, {})),
                      "diagnostics": [d for d in report["diagnostics"] if names_in(d, s.name)]}
                     for s in scene.sources if s.spectral_parent in (None, s.name)],
         **({"channels": [{"name": c.name, "wavelength_nm": c.wavelength_nm, "wave": c.wave,

@@ -65,7 +65,7 @@ export function toolbar($) {
       timer = setTimeout(() => {
         if (button.title || button.closest('[popover]') || document.querySelector(':popover-open,dialog:modal')) return;
         const rect = button.getBoundingClientRect();
-        tip.textContent = hint;
+        tip.textContent = button.dataset.hint || hint;
         tip.hidden = false;
         tip.style.left = Math.max(4,Math.min(innerWidth-tip.offsetWidth-4,rect.left))+'px';
         tip.style.top = rect.bottom+7+'px';

@@ -27,9 +27,10 @@ const window = {addEventListener(type,fn) { handlers[type] = fn; }};
 def test_move_exactly_and_nudge_share_group_transform_and_respect_locks():
     run_js(["arrange.js", "movement.js"], """
 const nodes = {}, drafts = new Map(), history = [];
-const $ = id => nodes[id] ??= {append(){},hidePopover(){}};
+const $ = id => nodes[id] ??= {append(){},hidePopover(){},getBoundingClientRect:()=>({right:500,top:0})};
+const innerWidth=1280,innerHeight=720;
 function h(tag,attrs) {
-  const node = {reset(){},select(){},showModal(){this.open=true},close(){this.open=false},
+  const node = {reset(){},select(){},replaceChildren(){},style:{},show(){this.open=true},close(){this.open=false},
     valueAsNumber:0,...attrs};
   if (attrs.id) nodes[attrs.id]=node;
   return node;
@@ -45,10 +46,13 @@ const arrange = arrangement({$,h,state,drafts,begin(){history.push(new Map(draft
   finish(){},preview(){}});
 const a = JSON.stringify(['sources','A']), b = JSON.stringify(['elements','B']);
 drafts.set(a,{position:['4','7','1'],rays:['100']});
-installMovement({$,h,state,arrange,status:s=>status=s});
+let axis=[.8,.6,0];
+installMovement({$,h,state,arrange,status:s=>status=s,directions:()=>[{label:'Ray 5',axis}]});
 const press = (key,opts={}) => handlers.keydown({key,preventDefault(){},target:{},...opts});
 press('M',{shiftKey:true});
 assert.equal($('moveDialog').open,true);
+assert.equal($('moveDistance').disabled,true);
+assert.equal($('moveX').disabled,false);
 $('moveX').valueAsNumber=2.5;
 $('moveY').valueAsNumber=-2;
 $('moveZ').valueAsNumber=1;
@@ -76,6 +80,23 @@ locked=false;
 drafts.set(b,{position:['','40','1']});
 assert.equal(arrange.translate([1,0,0]),false);
 assert.equal(history.length,5);
+drafts.delete(b);
+press('m');
+assert.equal($('moveDialog').open,true);
+$('moveBasis').value='1';
+$('moveBasis').onchange();
+assert.equal($('moveDistance').disabled,false);
+assert.equal($('moveX').disabled,true);
+$('moveDistance').valueAsNumber=5;
+axis=[0,0,1];
+$('moveForm').onsubmit({preventDefault(){}});
+assert.match($('moveError').textContent,/direction changed/);
+assert.equal(history.length,5);
+axis=[.8,.6,0];
+$('moveForm').onsubmit({preventDefault(){}});
+assert.equal(history.length,6);
+assert.deepEqual(drafts.get(b).position,['74','43','1']);
+assert.deepEqual(drafts.get(a).position,['10.55','7.5','2.45']);
 """)
 
 
@@ -271,3 +292,95 @@ assert.ok(x<=21 && x+size>25 && y<=6 && y+size>7 && size<10);
 assert.deepEqual(lineRange(grid[7]),{start:23,end:27,peak:.01});
 assert.deepEqual(lineRange(grid[0]),{start:0,end:30,peak:0});
 """, text=True, check=True)
+
+
+def test_selection_prefers_components_and_cycles_unique_targets():
+    run_js(["interaction.js"], """
+const hit = pick => ({object:{userData:{pick}}});
+const ray = hit({kind:'ray'}), mount = hit({kind:'element',name:'A',role:'mount'});
+const glass = hit({kind:'element',name:'A'}), source = hit({kind:'source',name:'B'});
+const hits = [ray,mount,glass,source,hit({kind:'table'}),hit({kind:'element',name:'C'})];
+const pick = (selected,cycle=true) => selectHit(hits,selected,cycle,()=>44);
+assert.equal(pick(null),mount);
+assert.equal(pick({kind:'element',name:'A'},false),mount);
+assert.equal(pick({kind:'element',name:'A'}),source);
+assert.equal(pick({kind:'source',name:'B'}),ray);
+assert.equal(pick({kind:'ray',id:44}),mount);
+assert.equal(selectHit([],null,false),undefined);
+""")
+
+
+def test_spatial_views_leave_pointer_drags_to_orbit_controls():
+    run_js(["interaction.js"], """
+const document = {getElementById:()=>({})};
+let view='iso',picks=0;
+installDrag({canvas:window,state:()=>({enabled:true,view}),pick:()=>{picks++}});
+for(view of ['iso','persp']) handlers.pointerdown({isPrimary:true});
+assert.equal(picks,0);
+for(view of ['schematic','top','side']) handlers.pointerdown({isPrimary:true});
+assert.equal(picks,3);
+""")
+
+
+def test_rotate_keys_update_only_selected_editable_drafts():
+    run_js(["arrange.js", "movement.js"], """
+const nodes = {}, drafts = new Map(), history = [];
+const $ = id => nodes[id] ??= {append(){},hidePopover(){}};
+const h = (tag, attrs) => ({...attrs});
+const document = {querySelector:()=>false,body:{append(){}}};
+const entry = {name:'P',position:[1,3,4],yaw_deg:5};
+const prism = {type:'prism',name:'P',entry,defaults:{roll_deg:10}};
+const current = {data:{elements:[prism],sources:[]},view:'iso',enabled:true,names:['P'],isLocked:()=>false};
+const state=()=>current;
+const arrange=arrangement({$,h,state,drafts,begin(){history.push(new Map(drafts));return true},
+  finish(){},preview(){}});
+installMovement({$,h,state,arrange,status(){}});
+const press = (key,opts={}) => handlers.keydown({key,preventDefault(){},target:{closest:s=>s==='#stage'},...opts});
+press('r');press('t');press('y');
+assert.deepEqual(drafts.get('["elements","P"]'),{yaw_deg:['50'],pitch_deg:['45'],roll_deg:['55']});
+assert.equal(history.length,3);
+press('r',{repeat:true});press('t',{target:{}});press('y',{ctrlKey:true});press('r',{shiftKey:true});
+press('r',{target:{closest:()=>true}});press('r',{altKey:true});press('r',{metaKey:true});
+current.isLocked=()=>true;
+press('t');
+current.isLocked=()=>false;
+current.enabled=false;
+press('r');
+current.enabled=true;
+prism.type='mirror';
+press('y');
+assert.equal(history.length,3);
+current.view='side';
+press('r');
+assert.deepEqual(drafts.get('["elements","P"]').pitch_deg,['90']);
+assert.equal(history.length,4);
+""")
+
+
+def test_world_axis_handles_move_one_axis_and_cancel():
+    run_js(["arrange.js"], """
+const camera = new THREE.OrthographicCamera(-50,50,50,-50,.1,1000);
+camera.position.z=200;
+camera.updateMatrixWorld();
+const nodes = {}, children = [], items=[{position:[0,0,0]}];
+const $ = id => nodes[id] ??= {style:{},clientWidth:100,clientHeight:100,focus(){},setAttribute(){},
+  append(node){children.push(node)}};
+const h = (tag,attrs,child) => ({...attrs,style:{},child,setPointerCapture(){}});
+let position,cancel;
+const axes=translationHandles({$,h,rows:()=>items,begin:()=>true,finish:c=>cancel=c,preview(){},
+  patch:(row,change)=>position=change.position,state:()=>({camera,enabled:true}),pivotPoint:()=>[0,0,0]});
+$('moveHandle').onclick();
+axes.render(items,50,50);
+const e={isPrimary:true,pointerId:10,clientX:20,clientY:30};
+const x=children[0].child;
+x.onpointerdown(e);
+x.onpointerup({...e,clientX:25,clientY:8});
+assert.deepEqual(position,[5,0,0]);
+assert.equal(cancel,false);
+const y=children[1].child;
+y.onpointerdown(e);
+y.onpointermove({...e,clientX:25,clientY:8});
+assert.deepEqual(position,[0,22,0]);
+handlers.keydown({key:'Escape',preventDefault(){},stopImmediatePropagation(){}});
+assert.equal(cancel,true);
+""")

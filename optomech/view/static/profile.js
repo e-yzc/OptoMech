@@ -77,7 +77,7 @@ function graph(canvas, values, color, start, end) {
   ctx.textAlign = 'right'; ctx.fillText(+end.toPrecision(4)+' mm',w,h-7);
 }
 
-export function profiles({$,h,num,refresh,data,switchTab,setIssues}) {
+export function profiles({$,h,num,refresh,data,switchTab,setIssues,powerSettings,syncPower}) {
   const dialog = $('profileDialog'), source = $('profileSource'), mode = $('profileModel'), direction = $('profileDirection');
   const opt = (value,text) => h('option',{value,text});
   const restore = floatingProfile(dialog);
@@ -157,7 +157,7 @@ export function profiles({$,h,num,refresh,data,switchTab,setIssues}) {
   function physicalSources() {
     return data().sources.filter(s => ['gaussian','collimated'].includes(s.type) && !Array.isArray(s.wavelength_nm));
   }
-  function update() {
+  function update(event) {
     // A different plane or filter must never inherit the previous plot while
     // waiting for a measurement, even if the dock is currently hidden.
     clearProfile();
@@ -169,6 +169,7 @@ export function profiles({$,h,num,refresh,data,switchTab,setIssues}) {
     const selected = source.value;
     source.replaceChildren(...(field ? [] : [opt('','All sources')]),...sources.map(s => opt(s.name,(s.label || s.name)+' '+s.wavelength_nm+' nm')));
     if (sources.some(s => s.name === selected)) source.value = selected;
+    if (event && event.target !== direction) syncPower?.(selection());
     refresh();
   }
   const info = $('profileInfo'), metrics = $('profileMetrics'), plane = $('profilePlane');
@@ -191,6 +192,7 @@ export function profiles({$,h,num,refresh,data,switchTab,setIssues}) {
       state.textContent = (previous ? label+' image and values · ' : '') +
         (refining ? 'Calculating full profile…' : 'Updating field…');
     }
+    if (mode.value === 'rays' && metrics.children.length) state.textContent = 'Previous image and values';
     if (!refining) plane.textContent = 'Updating…';
   }
   function receive(result,draft,waiting,calculateFull) {
@@ -232,7 +234,7 @@ export function profiles({$,h,num,refresh,data,switchTab,setIssues}) {
     const wave = result.wave || {};
     const metric = (title,value) => metrics.append(h('div',{},h('small',{text:title}),h('strong',{text:value})));
     if (field && wave.port_power != null) metric('Port power',num(wave.port_power,6));
-    metric(field && result.ray_power == null ? 'Power' : 'Ray power',num(result.ray_power ?? result.power,6));
+    metric(field && result.ray_power == null ? 'Field power' : 'Geometric power',num(result.ray_power ?? result.power,6));
     if (result.power != null && result.launched_power > 0) metric('Throughput launch',num(100*result.power/result.launched_power,5)+'%');
     if (wave.paths != null) metric('Paths',wave.paths);
     if (wave.coupling != null) metric('Fibre coupling',num(100*wave.coupling,5)+'%');
@@ -260,6 +262,7 @@ export function profiles({$,h,num,refresh,data,switchTab,setIssues}) {
   }
   mode.onchange = direction.onchange = source.onchange = update;
   function open(el, settings, reload=false) {
+    if (settings?.model !== 'physical' && powerSettings) settings = {...settings,...powerSettings()};
     current = el;
     target.value = el.name;
     body.hidden = false;
@@ -279,7 +282,7 @@ export function profiles({$,h,num,refresh,data,switchTab,setIssues}) {
       if (settings.model === 'physical') {
         if (!$('physicalOption').disabled) mode.value = 'physical';
       } else mode.value = hasWave ? settings.model : 'rays';
-      if (recorded === 'both') direction.value = settings.direction;
+      if (recorded === 'both' && settings.direction) direction.value = settings.direction;
       if (settings.source) source.append(opt(settings.source,settings.source));
     }
     if (!reload) {
@@ -310,5 +313,11 @@ export function profiles({$,h,num,refresh,data,switchTab,setIssues}) {
       if (dialog.open) dialog.close();
     }
   }
-  return {open,load,query,receive,pending};
+  function selectPower(settings) {
+    if (!current) return;
+    mode.value = settings.model;
+    source.replaceChildren(opt(settings.source,settings.source));
+    update();
+  }
+  return {open,load,query,receive,pending,selectPower};
 }
