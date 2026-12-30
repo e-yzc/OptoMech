@@ -34,7 +34,7 @@ struct Port {
     std::size_t paths = 0;
     std::optional<double> visibility;
     std::vector<double> path_powers;
-    double edge_share = 0;
+    double edge_share = 0, field_power = 0, delay = 0, path_spread = 0;
     double mode_power = 0;
     double carried = 0; // coherent port, excluding untraced power
 };
@@ -43,5 +43,5 @@ using Crossings = std::vector<Crossing>;
 using Groups = std::map<std::pair<std::string,std::string>, Crossings>; // source, detector
 Groups differentials(const Scene&, const om::transport::Result&, std::size_t workers);
 Beam attach(const Launch&, const Source&, const Crossings&);
-Port integrate(const Launch&, const Source&, const Beam&, std::size_t workers);
+Port integrate(const Launch&, const Source&, const Beam&, std::size_t workers, bool need_mode=false);
 }

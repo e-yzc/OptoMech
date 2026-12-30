@@ -232,6 +232,18 @@ std::optional<std::string> bench_command(int argc, Char** argv, optomech::Record
     if (!in) throw std::invalid_argument("cannot open scene file");
     std::string text(std::istreambuf_iterator<char>(in), {});
     auto root=optomech::parse_scene_yaml(text);
+    const bool hardware=root.has("table") || root.has("mount_defaults") || root.has("cages");
+#ifdef OPTOMECH_COMPLETE_CLI
+    if (!optimize && root.has("optimize") && std::filesystem::exists(runtime_directory())) return {};
+    bool uses_catalog=hardware || optimize;
+    if (!uses_catalog) {
+        for (const auto& el : root.get("elements").list()) if (el.has("part")) {
+            uses_catalog=true;
+            break;
+        }
+    }
+    if (uses_catalog && !listing_current()) return {};
+#endif
     if (optimize) {
         auto report=optomech::inline_optimize(root,records,workers(),mode,maximum,output.empty()?nullptr:&text);
         if (!output.empty()) {
@@ -242,15 +254,8 @@ std::optional<std::string> bench_command(int argc, Char** argv, optomech::Record
         return report;
     }
     // The full driver adds clearance advice even with blocking disabled.
-#ifdef OPTOMECH_COMPLETE_CLI
-    if (root.has("optimize") && std::filesystem::exists(runtime_directory())) return {};
-    for (const auto& el : root.get("elements").list()) if (el.has("part")) {
-        if (!listing_current()) return {};
-        break;
-    }
-#endif
     if (!blocking) {
-        if (root.has("obstacles")) return {};
+        if (hardware || root.has("obstacles")) return {};
         for (const auto& src : root.get("sources").list()) if (src.has("body")) return {};
     }
     return optomech::inline_report(std::move(root),records,workers(),mode=="primitives",rays,bounces);
@@ -259,47 +264,99 @@ std::optional<std::string> bench_command(int argc, Char** argv, optomech::Record
 template<class Char>
 std::optional<std::string> sequential(int argc, Char** argv, optomech::Records& records) {
     std::size_t rays = 200, batch = 65536;
-    bool export_only = false;
-    Path input, bench;
+    bool export_only = false, imaging=false, geometry_only=false;
+    optomech::ImagingOptions options;
+    auto number=[](const Path& value,double& v) {
+        std::istringstream parser(value.u8string());
+        parser.imbue(std::locale::classic());
+        return (parser >> v) && parser.eof() && std::isfinite(v);
+    };
+    Path input, bench, solved;
     std::vector<std::array<double,2>> fields;
     for (int i=2; i<argc; ++i) {
         auto arg = Path(argv[i]).u8string();
         if (arg == "--export-only") export_only = true;
-        else if (arg == "--trace-field-deg" && i+2<argc) {
-            std::array<double,2> field;
-            for (auto& angle : field) {
-                std::istringstream parser(Path(argv[++i]).u8string());
-                parser.imbue(std::locale::classic());
-                if (!(parser >> angle) || !parser.eof()) return {};
+        else if (arg=="--imaging") imaging=true;
+        else if (arg=="--geometry-only") geometry_only=true;
+        else if (arg=="--weights" || arg=="--defocus-mm") {
+            auto& values=arg=="--weights" ? options.weights : options.offsets;
+            values.clear();
+            double x;
+            while (i+1<argc && number(Path(argv[i+1]),x)) {
+                values.push_back(x);
+                ++i;
             }
-            fields.push_back(field);
+            if (values.empty()) return {};
+            imaging=true;
+        }
+        else if ((arg=="--trace-field-deg" || arg=="--field-deg") && i+2<argc) {
+            std::array<double,2> field;
+            for (auto& angle : field) if (!number(Path(argv[++i]),angle)) return {};
+            if (arg=="--trace-field-deg") fields.push_back(field);
+            else {
+                options.field=field;
+                imaging=true;
+            }
+        }
+        else if (arg == "--optimize" && i+1<argc) {
+            solved = argv[++i];
+            if (solved.empty() || solved.u8string().front()=='-') return {};
         }
         else if (arg == "--bench" && i+1<argc) {
             bench = argv[++i];
             if (bench.empty() || bench.u8string().front() == '-') return {};
         }
-        else if ((arg == "--rays" || arg == "--batch-size") && i+1<argc) {
+        else if ((arg == "--rays" || arg == "--batch-size" || arg == "--samples") && i+1<argc) {
             auto value = Path(argv[++i]).u8string();
             auto end = value.data()+value.size();
-            auto parsed = std::from_chars(value.data(),end,arg=="--rays" ? rays : batch);
+            auto parsed = std::from_chars(value.data(),end,arg=="--rays" ? rays : arg=="--samples" ? options.samples : batch);
             if (parsed.ec != std::errc{} || parsed.ptr != end) return {};
         } else if (arg.empty() || arg[0]=='-' || !input.empty()) return {};
         else input = argv[i];
     }
-    if (input.empty()) return {};
+    if (input.empty() || (export_only && imaging)) return {};
+    if (geometry_only && (export_only || imaging || !solved.empty()))
+        throw std::invalid_argument("Geometry-only tracing cannot be combined with imaging, export-only or optimization");
+    for (const auto& path : {solved,bench}) {
+        if (!path.empty() && (std::filesystem::exists(path) ||
+            (!path.parent_path().empty() && !std::filesystem::is_directory(path.parent_path()))))
+            throw std::invalid_argument("choose a new writable path for output: "+path.u8string());
+    }
     if (export_only && bench.empty()) throw std::invalid_argument("--export-only needs --bench OUTPUT.yaml");
     std::ifstream in(input, std::ios::binary);
     if (!in) throw std::invalid_argument("cannot read prescription '" + input.u8string() + "'");
     std::string data(std::istreambuf_iterator<char>(in), {});
     auto spec = optomech::prescription(optomech::parse_scene_yaml(data));
-    auto report = optomech::fixed_report(spec,records,rays,batch,workers(),export_only,fields);
-    if (!bench.empty()) {
-        optomech::NewOutput file(bench);
-        file.write(spec.bench()+"\n");
-        file.finish();
-        report.pop_back();
-        report += ",\"bench\":" + optomech::quote(bench.u8string()) + "}";
+    std::string optimization;
+    if (!solved.empty()) {
+        if (export_only || (!bench.empty() && std::filesystem::absolute(bench).lexically_normal() ==
+                                              std::filesystem::absolute(solved).lexically_normal())) return {};
+        optimization=optomech::optimize_prescription(spec,records,rays,batch,workers(),fields);
     }
+    auto fixed=spec;
+    if (!solved.empty()) fixed.variables.clear();
+    auto report = optomech::fixed_report(fixed,records,rays,batch,workers(),export_only,fields,geometry_only);
+    if (imaging) {
+        report.pop_back();
+        report+=R"(,"imaging":)"+optomech::image_prescription(spec,records,workers(),options)+"}";
+    }
+    // Reserve both names before writing. An existing output fails before
+    // either file is retained, including aliases of the same path.
+    std::optional<optomech::NewOutput> solution_file,bench_file;
+    if (!solved.empty()) solution_file.emplace(solved);
+    if (!bench.empty()) bench_file.emplace(bench);
+    if (solution_file) {
+        solution_file->write(spec.json()+"\n");
+        report.pop_back();
+        report+=R"(,"optimization":)"+optimization+R"(,"optimize":)"+optomech::quote(solved.u8string())+"}";
+    }
+    if (bench_file) {
+        bench_file->write(spec.bench()+"\n");
+        report.pop_back();
+        report+=R"(,"bench":)"+optomech::quote(bench.u8string())+"}";
+    }
+    if (solution_file) solution_file->finish();
+    if (bench_file) bench_file->finish();
     return report;
 }
 }
@@ -368,7 +425,7 @@ int main(int argc, char** argv) {
                                "       optomech-native parts [--vendor NAME]\n"
                                "       optomech-native bom SCENE.yaml\n"
                                "       optomech-native audit-dimensions [PART ...]\n"
-                               "       optomech-native sequential FILE [--rays N] [--batch-size N] [--trace-field-deg X Y]... [--bench FILE] [--export-only]\n"
+                               "       optomech-native sequential FILE [--rays N] [--batch-size N] [--trace-field-deg X Y]... [--geometry-only] [--optimize FILE] [--imaging] [--field-deg X Y] [--samples N] [--weights W...] [--defocus-mm D...] [--bench FILE] [--export-only]\n"
                                "       optomech-native physical FILE DETECTOR --source NAME --width-mm W [--samples N] [--padding N]\n"
                                "       optomech-native irradiance SCENE.yaml DETECTOR [--sequential] [--bins X Y] [--batch-size N]";
 #endif

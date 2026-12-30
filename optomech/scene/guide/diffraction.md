@@ -102,14 +102,14 @@ The detector origin is the centre of the image. Read `x_axis_world` and
   plane and propagates it to the detector by angular spectrum. Leave
   `output_width_mm` out for a plate or a detector away from focus.
 
-For a real intermediate focus between two refracting elements, the focal
-mesh solver probes the local ray Jacobian in the clear air gap. A focus
-can reverse both transverse axes together. The solver checks the interior
-extremum of the determinant as well as its endpoints. For a detected focus
-it transports the launch to the first exit pupil and diffracts to the second
-entrance pupil. This preserves the phase through focus. Check for two
-`mesh_group` entries and `propagation: angular_spectrum` on the first group.
-The probe follows a narrow pencil. It cannot exclude every peripheral fold.
+For intermediate foci in clear air the focal mesh solver probes ray pencils
+at the centre and across the pupil. A focus can reverse both transverse axes
+together, so the solver checks the interior extremum of the ray Jacobian
+determinant as well as its endpoints. At a detected focus the solver
+diffracts from the exit pupil of one group to the entrance pupil of the next.
+Inspect `mesh_group` entries and the reported propagation method.
+Successive groups require a smooth, resolved phase to recover local ray
+directions. Probes can miss a fold between samples.
 
 Repeat with more samples. Check the power in each `mesh_group` and the final
 spot and coupling. Hard edges can converge slowly. A folded or singular pupil

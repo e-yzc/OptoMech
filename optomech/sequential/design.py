@@ -91,45 +91,56 @@ class PreparedPrescription:
         return imaging(self, samples=samples, defocus_mm=defocus_mm, weights=weights, field_deg=field_deg)
 
     def _run(self, source, batch_size: int, detailed: bool = False, image: tuple | None = None,
-             field_deg=(0., 0.)):
+             field_deg=(0., 0.), geometry_only=False):
         from .._native import native, workers
 
         if type(batch_size) is not int or batch_size < 1:
             raise SceneError("batch_size must be a positive integer")
         return native.ordered_trace(self._tables[source.name], source.position[0], self.spec.entrance_pupil_mm,
                                     source.power, source.wavelength_nm, self.rays, min(batch_size, self.rays),
-                                    workers(), self.chief_ray_ids[source.name], detailed, image, field_deg)
+                                    workers(), self.chief_ray_ids[source.name], detailed, image, field_deg,
+                                    geometry_only)
 
-    def trace_fields(self, fields_deg, *, batch_size: int = 65536, detailed: bool = False) -> dict:
+    def trace_fields(self, fields_deg, *, batch_size: int = 65536, detailed: bool = False,
+                     geometry_only: bool = False) -> dict:
         """Trace each (horizontal, vertical) field in degrees with the same pupil and lens tables."""
         angles = normalize_fields(fields_deg)
         if detailed and len(angles) * self.rays * len(self.scene.sources) > 5_000_000:
             raise SceneError("Detailed sequential output supports at most 5000000 rays across all fields")
         return {"kind": "sequential", "name": self.spec.name,
-                "fields": [self.trace(batch_size=batch_size, detailed=detailed, field_deg=f) for f in angles]}
+                "fields": [self.trace(batch_size=batch_size, detailed=detailed, field_deg=f,
+                                      geometry_only=geometry_only) for f in angles]}
 
-    def trace(self, *, batch_size: int = 65536, detailed: bool = False, field_deg=None) -> dict:
+    def trace(self, *, batch_size: int = 65536, detailed: bool = False, field_deg=None,
+              geometry_only: bool = False) -> dict:
         """Summarize each wavelength. Optional ray rows are in global launch order within each source.
 
         Columns are detector-local x, y (mm), local dx, dy, dz, power, OPL (mm), zero-based
         terminal surface, and status (0 detected, 1 clipped, 2 missed, 3 TIR). For rejected
-        rays only the terminal surface and status are meaningful.
+        rays only the terminal surface and status are meaningful. Geometry-only
+        summaries weight each surviving ray equally and omit power and OPL.
         """
+        if type(geometry_only) is not bool or (geometry_only and detailed):
+            raise SceneError("geometry_only must be a boolean and requires summary output")
         if detailed and self.rays * len(self.scene.sources) > 5_000_000:
             raise SceneError("Detailed sequential output supports at most 5000000 rays across all wavelengths")
         field = (0., 0.) if field_deg is None else normalize_fields([field_deg])[0]
         rows = {}
         for source in self.scene.sources:
             hits, clipped, missed, tir, power, x, y, rms, opl, _, data = self._run(
-                source, batch_size, detailed, field_deg=field)
+                source, batch_size, detailed, field_deg=field, geometry_only=geometry_only)
             block = {"wavelength_nm": source.wavelength_nm, "hits": hits, "clipped": clipped,
                      "missed": missed, "tir": tir, "power": power, "centroid_mm": [x, y] if power else None,
                      "rms_radius_mm": rms if power else None, "mean_opl_mm": opl if power else None}
+            if geometry_only:
+                block["power"] = block["mean_opl_mm"] = None
             if detailed:
                 block["rays"] = data
             rows[source.name] = block
         report = {"kind": "sequential", "name": self.spec.name, "entrance_pupil_mm": self.spec.entrance_pupil_mm,
                   "image_gap_mm": self.spec.lenses[-1].gap_after, "rays_per_wavelength": self.rays, "by_source": rows}
+        if geometry_only:
+            report["geometry_only"] = True
         if field_deg is not None:
             from .._native import native
 
@@ -154,13 +165,16 @@ class PreparedPrescription:
 
 
 def run_design(spec: Prescription, *, optimize: bool = False, imaging: bool = False,
-               export_only: bool = False, rays: int = 200, batch_size: int = 65536,
+               export_only: bool = False, rays: int = 200, batch_size: int = 65536, geometry_only: bool = False,
                samples: int = 128, defocus_mm=None, weights=None, field_deg=None, fields_deg=None) -> tuple[Prescription, dict]:
     """Optimize when requested, then evaluate the chosen prescription."""
+    requested_image = imaging or defocus_mm is not None or weights is not None or field_deg is not None
+    if type(geometry_only) is not bool or (geometry_only and (optimize or requested_image or export_only)):
+        raise SceneError("geometry_only must be a boolean and requires a fixed trace without imaging or export_only")
     if export_only:
         if fields_deg is not None:
             raise SceneError("export_only cannot be combined with field tracing")
-        if optimize or imaging or defocus_mm is not None or weights is not None or field_deg is not None:
+        if optimize or requested_image:
             raise SceneError("export_only cannot be combined with optimization or imaging")
         return spec, {"kind": "sequential", "name": spec.name, "entrance_pupil_mm": spec.entrance_pupil_mm,
                       "image_gap_mm": spec.lenses[-1].gap_after}
@@ -168,12 +182,12 @@ def run_design(spec: Prescription, *, optimize: bool = False, imaging: bool = Fa
     if optimize:
         spec, solution = prepared.optimize(batch_size=batch_size, fields_deg=fields_deg)
         prepared = PreparedPrescription(spec, rays=rays)
-    report = (prepared.trace(batch_size=batch_size) if fields_deg is None
-              else prepared.trace_fields(fields_deg, batch_size=batch_size))
+    report = (prepared.trace(batch_size=batch_size, geometry_only=geometry_only) if fields_deg is None
+              else prepared.trace_fields(fields_deg, batch_size=batch_size, geometry_only=geometry_only))
     if optimize:
         for row in report.get("fields", [report]):
             row.pop("warning", None)
         report["optimization"] = solution
-    if imaging or defocus_mm is not None or weights is not None or field_deg is not None:
+    if requested_image:
         report["imaging"] = prepared.imaging(samples=samples, defocus_mm=defocus_mm, weights=weights, field_deg=field_deg)
     return spec, report

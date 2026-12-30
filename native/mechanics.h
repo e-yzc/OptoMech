@@ -18,8 +18,10 @@ struct Assembly {
     std::optional<double> base_deg;
     bool reachable;
     double inserted, lo, hi;
+    double holder_top = 0, mount_bottom = 0;
+    bool placement_clear = true;
 };
-std::vector<Assembly> pack_mechanics(const Scene&, Records&, om::transport::Packed&);
+std::vector<Assembly> pack_mechanics(Scene&, Records&, om::transport::Packed&);
 
 namespace mech {
 using XY = std::array<double, 2>;
@@ -36,6 +38,28 @@ struct Body {
     XYZ anchor{};
     double bore = 0, end = none, pitch = 0;
 };
+struct Component {
+    Body body;
+    std::string owner, role;
+};
+struct Collision {
+    std::size_t first, second; // second == bodies.size() is the breadboard
+    double depth;
+};
+// One assembly may include interlocking parts or a two-plate mount.
+inline constexpr std::array<const char*, 2> mated_roles[] = {
+    {"cage_rod","cage_clamp"}, {"optic","mount"}, {"optic","camera"}, {"post","mount"}, {"post","camera"},
+    {"optic","axial_carriage"}, {"post","axial_rail"}, {"axial_rail","axial_carriage"}, {"xyz_back","xy_foot"},
+    {"optic","xy_carriage"}, {"post","xy_foot"}, {"xy_back","xy_foot"}, {"post","post_holder"},
+    {"post_holder","base"}, {"laser","stand"}, {"mount","mount"}, {"optic","placeholder"}, {"post","placeholder"}
+};
+std::vector<std::array<std::size_t, 2>> near_pairs(const std::vector<Component>&, double tolerance);
+bool checked_pair(const std::string& owner_a, const std::string& role_a,
+                  const std::string& owner_b, const std::string& role_b);
+Body axial_box(XYZ position, XYZ axis, double radius, double z0, double z1);
+Body upright_body(Body);
+std::vector<Collision> primitive_collisions(const std::vector<Component>& bodies,
+                                           const std::optional<Body>& slab, double tolerance=touch);
 struct Table {
     XY corner, size, first;
     double pitch, top;

@@ -1,4 +1,6 @@
 #include "aberrations.h"
+#include "ordered_design.h"
+#include "ordered_tilt.h"
 #include <nanobind/stl/map.h>
 #include <nanobind/stl/vector.h>
 #include <nanobind/stl/string.h>
@@ -8,6 +10,40 @@
 #include <nanobind/stl/tuple.h>
 
 namespace nb = nanobind;
+
+namespace {
+// Python keeps its existing BLAS reductions and SVD rank decisions. The
+// prescription, trial geometry and acceptance policy are common to both hosts.
+struct PythonAlgebra {
+    nb::callable dot, gradient_fn, factor_fn;
+    template<class F> auto compute(F f) const {
+        nb::gil_scoped_release release;
+        return f();
+    }
+
+    static auto array(const double* a,std::size_t n,std::size_t width=0) {
+        om::Owned<double> out(n,width);
+        std::copy_n(a,n*(width?width:1),out.data());
+        return out.array();
+    }
+
+    double norm(const double* a,std::size_t n) const {
+        return nb::cast<double>(dot(array(a,n)));
+    }
+    auto gradient(const double* r,const double* j,std::size_t rows,std::size_t n) const {
+        auto g=nb::cast<std::vector<double>>(gradient_fn(array(j,n,rows),array(r,rows)));
+        if (g.size()!=n) throw nb::value_error("Expected one gradient per variable");
+        return g;
+    }
+    auto factor(const double* j,std::size_t rows,std::size_t n,const std::vector<std::size_t>& active,
+                const std::vector<double>& gradient) const {
+        auto fn=factor_fn(array(j,n,rows),active,gradient);
+        return [fn=std::move(fn)](double d) {
+            return nb::cast<std::vector<double>>(fn(d));
+        };
+    }
+};
+}
 
 void bind_ordered(nb::module_& m) {
     using namespace om::ordered;
@@ -20,6 +56,96 @@ void bind_ordered(nb::module_& m) {
             faces.push_back({data(i,0),data(i,1),physics::square(data(i,2)),data(i,3),data(i,3)/data(i,4)});
         return faces;
     };
+    using Meridian=std::tuple<std::string,double,double,double,double,double,Column,double,double,double,bool>;
+    m.def("radial_pupil", [](const std::vector<Meridian>& rows,double distance,std::size_t samples) {
+        std::vector<om::radial::Face> faces;
+        for (auto& [name,vertex,sign,rim,c,conic,terms,n1,n2,coat,mirror] : rows) {
+            if (!(rim>0)) throw nb::value_error("Expected positive radial pupil radius");
+            faces.push_back({name,vertex,sign,rim,c,conic,terms,n1,n2,coat,mirror});
+        }
+        auto p=[&] {
+            nb::gil_scoped_release release;
+            return om::radial::transport(faces,distance,samples);
+        }();
+        om::Owned<double> data(8,samples);
+        auto dst=data.data();
+        for (auto col : {&p.radius,&p.sine,&p.opl,&p.transmission,&p.amplitude,&p.launch,&p.exit_sine,&p.incidence})
+            dst=std::copy(col->begin(),col->end(),dst);
+        return nb::make_tuple(data.array(),p.distance);
+    });
+    using Vector=om::Array<const double,-1>;
+    using Matrix=om::Array<const double,-1,-1>;
+    auto side=[](const auto& a) {
+        auto n=a.shape(0);
+        om::check_rows(n,a);
+        if (!n || n!=a.shape(1)) throw nb::value_error("Expected a nonempty square pupil or image");
+        return n;
+    };
+    m.def("ordered_reference", [](Vector r,Vector opl,Vector amplitude,double z,double wave) {
+        om::check_rows(r.size(),r,opl,amplitude);
+        om::Owned<double> opd(r.size());
+        om::Owned<om::radial::Complex> field(r.size());
+        om::radial::reference(r.data(),opl.data(),amplitude.data(),r.size(),z,wave,opd.data(),field.data());
+        return nb::make_tuple(opd.array(),field.array());
+    });
+    m.def("ordered_diffraction", [side](om::Array<om::radial::Complex,-1,-1> field,std::size_t workers) {
+        const auto n=side(field);
+        om::Owned<double> image(n,n);
+        double peak;
+        {
+            nb::gil_scoped_release release;
+            peak=om::radial::diffraction(field.data(),image.data(),n,workers);
+        }
+        return nb::make_tuple(image.array(),peak);
+    });
+    m.def("ordered_transfer", [side](Matrix image,double pixel,std::optional<double> strehl,bool full) {
+        const auto n=side(image);
+        auto out=om::radial::output();
+        nb::gil_scoped_release release;
+        if (strehl) om::radial::report(out,image.data(),n,pixel,*strehl,full);
+        else om::radial::transfer(out,image.data(),n,pixel);
+        return "{"+out.str()+"}";
+    });
+    m.def("ordered_tilt", [table](const std::vector<Table>& data,const std::vector<std::string>& names,
+                                  const Column& waves,const Column& weights,const Column& offsets,
+                                  double launch,double pupil,double distance,Angles field,std::size_t n,
+                                  std::size_t workers) {
+        if (n<32 || n>1024) throw nb::value_error("Expected 32 to 1024 samples");
+        Tables tables;
+        for (const auto& t : data) tables.push_back(table(t));
+        om::Owned<double> psf(n,n);
+        std::string report;
+        {
+            nb::gil_scoped_release release;
+            report=om::radial::tilted(tables,names,waves,weights,offsets,launch,pupil,distance,field,n,workers,psf.data());
+        }
+        return nb::make_tuple(report,psf.array());
+    });
+    using Band=std::tuple<std::string,double,double,double,Vector,Vector,Vector,Vector,Vector>;
+    m.def("ordered_imaging", [](const std::vector<Band>& bands,double distance,double entrance,const Column& weights,
+                                const Column& offsets,std::size_t n,std::size_t workers) {
+        if (n<32 || n>1024) throw nb::value_error("Expected 32 to 1024 samples");
+        std::vector<om::radial::Spectrum> inputs;
+        for (const auto& [name,wave,weight,dz,r,opl,amplitude,launch,transmission] : bands) {
+            om::check_rows(r.size(),r,opl,amplitude,launch,transmission);
+            if (r.size()<2) throw nb::value_error("Invalid pupil map");
+            om::radial::Pupil p(r.size());
+            p.distance=dz;
+            std::copy_n(r.data(),r.size(),p.radius.data());
+            std::copy_n(opl.data(),r.size(),p.opl.data());
+            std::copy_n(amplitude.data(),r.size(),p.amplitude.data());
+            std::copy_n(launch.data(),r.size(),p.launch.data());
+            std::copy_n(transmission.data(),r.size(),p.transmission.data());
+            inputs.push_back(om::radial::spectrum(name,wave,weight,std::move(p),entrance));
+        }
+        om::Owned<double> psf(n,n);
+        std::string report;
+        {
+            nb::gil_scoped_release release;
+            report=om::radial::imaging(inputs,distance,weights,offsets,n,workers,psf.data());
+        }
+        return nb::make_tuple(report,psf.array());
+    });
     m.def("ordered_aberrations", [table](const std::vector<Table>& tables, double launch, double pupil,
                                          std::array<double,2> field) {
         std::vector<FieldData> values;
@@ -28,49 +154,34 @@ void bind_ordered(nb::module_& m) {
         for (const auto& value : values) rows.push_back(aberrations(value,values[values.size()/2]));
         return rows;
     });
-    m.def("ordered_equations", [](om::Array<const double, -1, -1, 5> data, double launch, double pupil,
-                                  std::size_t rays, std::size_t batch, std::size_t workers,
-                                  om::Array<const double, -1, 3> targets, om::Array<const double, -1> spans,
-                                  std::optional<om::Array<const double, -1>> nominal, std::array<double,2> field) {
-        om::check_rows(data.shape(0), data);
-        om::check_rows(targets.shape(0), targets);
-        om::check_rows(spans.size(), spans);
-        if (!targets.shape(0) || data.shape(1) < 3 || data.shape(0) != 1+2*spans.size() ||
-            rays < 2 || rays > 100000000)
-            throw nb::value_error("Invalid sequential optimization inputs");
-        std::vector<Objective> goals;
-        std::size_t rows = 0;
-        for (std::size_t i=0; i<targets.shape(0); ++i) {
-            double kind = targets(i,0);
-            if (!(kind >= 0 && kind <= 3 && kind == std::floor(kind) && targets(i,2) > 0))
-                throw nb::value_error("Invalid objective");
-            goals.push_back({Measure(static_cast<int>(kind)), targets(i,1), targets(i,2)});
-            rows += goals.back().rows(rays);
-        }
-        if (rows > 32000000/(spans.size()+1) || rays > 5000000)
-            throw nb::value_error("Reduce rays or variables to bound the sequential Jacobian");
-        std::vector<std::vector<Face>> tables(data.shape(0));
-        for (std::size_t t=0; t<tables.size(); ++t)
-            for (std::size_t i=0; i<data.shape(1); ++i)
-                tables[t].push_back({data(t,i,0), data(t,i,1), physics::square(data(t,i,2)),
-                                     data(t,i,3), data(t,i,3)/data(t,i,4)});
-        om::Owned<double> out(spans.size()+1, rows), measured(nominal ? 0 : goals.size());
-        if (nominal) {
-            om::check_rows(nominal->size(), *nominal);
-            if (nominal->size() < rows) throw nb::value_error("Missing nominal residuals");
-            std::copy_n(nominal->data(), rows, out.data());
-        }
-        {
-            nb::gil_scoped_release release;
-            equations(tables, launch, pupil, rays, batch, workers, goals, rows,
-                      spans.data(), out.data(), nominal ? nullptr : measured.data(), field);
-        }
-        return nb::make_tuple(out.array(), measured.array());
-    });
+    nb::class_<Design>(m, "OrderedDesign")
+        .def(nb::new_([table](const std::string& json, const std::vector<Table>& data, std::size_t rays,
+                              std::size_t batch,std::size_t workers,std::vector<Angles> fields) {
+            Tables tables;
+            for (const auto& t : data) tables.push_back(table(t));
+            return new Design(optomech::prescription(optomech::parse_yaml(json)),std::move(tables),
+                              rays,batch,workers,std::move(fields));
+        }))
+        .def_ro("initial",&Design::initial)
+        .def("evaluate", [](const Design& p,const Column& x,bool derivatives) {
+            Evaluation result;
+            {
+                nb::gil_scoped_release release;
+                result=p.evaluate(x,derivatives);
+            }
+            om::Owned<double> out(result.data.size()/p.rows,p.rows);
+            std::copy(result.data.begin(),result.data.end(),out.data());
+            return nb::make_tuple(out.array(),p.objectives_json(result.measured));
+        })
+        .def("solve", [](const Design& p,nb::callable dot,nb::callable gradient,nb::callable factor) {
+            PythonAlgebra math{dot,gradient,factor};
+            auto [x,report]=p.solve(math);
+            return nb::make_tuple(x,report);
+        });
     m.def("ordered_trace", [table](Table data, double launch, double pupil,
                               double power, double wavelength, std::size_t rays, std::size_t batch,
                               std::size_t workers, std::size_t offset, bool detailed,
-                              std::optional<nb::tuple> image, std::array<double,2> field_deg) {
+                              std::optional<nb::tuple> image, std::array<double,2> field_deg,bool geometry_only) {
         if (!rays || rays > 100000000 || (detailed && rays > 5000000))
             throw nb::value_error("Invalid sequential ray count");
         auto faces=table(data);
@@ -79,8 +190,9 @@ void bind_ordered(nb::module_& m) {
         Summary s;
         {
             nb::gil_scoped_release release;
-            s = trace(faces, launch, pupil, power, wavelength, rays, batch, workers,
-                      detailed ? detail.data() : nullptr, image ? &pixels : nullptr, offset, nullptr, nullptr, field_deg);
+            auto run=geometry_only ? trace<true> : trace<false>;
+            s = run(faces, launch, pupil, power, wavelength, rays, batch, workers,
+                      detailed ? detail.data() : nullptr, image ? &pixels : nullptr, offset, nullptr, nullptr, field_deg,nullptr);
         }
         const auto [w, x, y, rms, mean_opl] = s.metrics();
         return nb::make_tuple(s.counts[detected], s.counts[clipped], s.counts[missed], s.counts[tir],
@@ -88,5 +200,5 @@ void bind_ordered(nb::module_& m) {
                               detail.array());
     }, "faces"_a.noconvert(), "launch"_a, "pupil"_a, "power"_a, "wavelength"_a, "rays"_a,
        "batch"_a, "workers"_a, "offset"_a, "detailed"_a=false, "image"_a=nb::none(),
-       "field_deg"_a=std::array<double,2>{});
+       "field_deg"_a=std::array<double,2>{},"geometry_only"_a=false);
 }

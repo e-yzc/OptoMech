@@ -7,6 +7,7 @@ struct ReportOptions {
     bool no_field = false;
     std::optional<int> ghosts;
 };
+om::transport::Result trace_bench(Scene&, om::transport::Params&);
 std::string geometric_report(Scene&& scene, const ReportOptions& options, std::size_t workers);
 std::string physical_image(const Value& root, Records& records, const std::string& detector,
                            const std::vector<std::string>& options, std::size_t workers);

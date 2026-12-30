@@ -212,8 +212,7 @@ def upright(s: Shape) -> Shape:
         return Shape(s.owner, s.role, s.part, s.center, size, 0.0, anchor=s.anchor, piece=s.piece, number=s.number)
     if s.pitch == 0.0:
         return s
-    cp, sp = abs(math.cos(s.pitch)), abs(math.sin(s.pitch))
-    size = (cp * s.size[0] + sp * s.size[2], s.size[1], sp * s.size[0] + cp * s.size[2])
+    size = native.upright_size(s.size, s.pitch)
     return Shape(s.owner, s.role, s.part, s.center, size, s.yaw, s.round, s.anchor, s.bore_radius, s.bore_end,
                  piece=s.piece, split=s.split, number=s.number)
 

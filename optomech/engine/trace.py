@@ -162,6 +162,12 @@ def _launch_batches(scene: Scene, batch_size: int):
     """Retain scene-wide IDs and normalize each source once, before dividing its pupil."""
     if batch_size < 1 or any(s.wave for s in scene.sources):
         raise SceneError("batched launch requires a positive batch size and geometric sources")
+    for window in _launch_windows(scene, batch_size):
+        yield _launch(scene, {}, window=window)
+
+
+def _launch_windows(scene: Scene, batch_size: int):
+    """Shared normalization and aimed directions for geometric and mixed replay."""
     totals, aimed = {}, {}
     for src in scene.sources:
         if src.given is None:
@@ -176,7 +182,7 @@ def _launch_batches(scene: Scene, batch_size: int):
             aimed[src.name] = _aim_directions(scene, src, src.position + rows[:, :3] @ src.frame)
     total = sum(s.rays for s in scene.sources)
     for first in range(0, total, batch_size):
-        yield _launch(scene, {}, window=_LaunchWindow(first, first + batch_size, totals, aimed))
+        yield _LaunchWindow(first, min(first + batch_size, total), totals, aimed)
 
 
 def _launch(scene: Scene, launches: dict, role: int = 0, eps: tuple[float, float] = (0.0, 0.0),
@@ -235,6 +241,9 @@ def _launch(scene: Scene, launches: dict, role: int = 0, eps: tuple[float, float
         begin = chief[src.name] + first
         ray_id.append(np.arange(begin, begin + n, dtype=np.int64))
         opl.append(start)
+    if not pos and role and window is not None:
+        # This launch range only intersects geometric sources.
+        return np.empty((0, 3)), np.empty((0, 3)), np.empty(0), np.empty(0), np.empty(0, dtype=np.int64), np.empty(0), chief
     cat = np.concatenate
     return cat(pos), cat(direc), cat(wl), cat(power), cat(ray_id), cat(opl), chief
 
@@ -377,6 +386,11 @@ def rays_traced(scene: Scene, wave: bool | None = None, *, reserve_retrace: bool
 def chief_launch_count(scene: Scene) -> int:
     """Prealignment launches one ray per source, including explicit polarization copies."""
     return sum(_copies(s, scene.polarized, False) for s in scene.sources)
+
+
+def _monitor_rows(hits, direction):
+    z = hits["dir"][:, 2]
+    return z > 0 if direction == "forward" else z < 0
 
 
 def paths_meet(scene: Scene, detector_hits: dict[str, dict]) -> dict[str, list[str]]:
@@ -903,8 +917,14 @@ def _trace_batch(scenes: list[Scene], max_bounces: int, max_rays: int, escape_le
         parts.append(list(out[:6]))
         if role == 0:
             launch_state[g] = (out[3].copy(), out[5].copy())
-        if pol_scene[g]:
-            parts[-1] = _polarize_launch(launched[e], parts[-1], selective, offset=int(out[4][0]) if stream else 0)
+        if pol_scene[g] and len(out[4]):
+            launch_offset = 0
+            if stream:
+                # Neighbour entries omit geometric sources and their IDs
+                # can have gaps. Count only the sources in this entry.
+                launch_offset = int(out[4][0]) if not role else sum(
+                    min(s.rays, max(0, int(out[4][0]) - out[6][s.name])) for s in launched[e])
+            parts[-1] = _polarize_launch(launched[e], parts[-1], selective, offset=launch_offset)
         elif polarized:
             n0 = out[0].shape[0]
             parts[-1] += [np.zeros((n0, 3), dtype=np.complex128), np.zeros(n0, dtype=np.int8)]
@@ -1625,6 +1645,8 @@ def _trace_batch(scenes: list[Scene], max_bounces: int, max_rays: int, escape_le
                 "power": cols[4][sel].copy(), "ray": cols[5][sel].copy(),
                 "wavelength_nm": cols[6][sel].copy(), "path": cols[7][sel].copy()}
             for i, name in enumerate(extra[:len(cols) - 8], 8):
+                if replay is not None and e and name not in ("optical_path", "pol_copy"):
+                    continue
                 if name == "optical_path" and not has_monitor[ent_geo[e]]:
                     continue
                 if name == "via":
@@ -1680,7 +1702,7 @@ def _trace_batch(scenes: list[Scene], max_bounces: int, max_rays: int, escape_le
                     hits = packet.get(surface.name)
                     if hits is None:
                         continue
-                    keep_hit = hits["dir"][:, 2] > 0 if direction == "forward" else hits["dir"][:, 2] < 0
+                    keep_hit = _monitor_rows(hits, direction)
                     if keep_hit.any():
                         packet[surface.name] = {key: v[keep_hit] for key, v in hits.items()}
                     else:

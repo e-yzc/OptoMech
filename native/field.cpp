@@ -1,5 +1,7 @@
 #include "owned.h"
 #include "field_core.h"
+#include "beam_moments.h"
+#include <nanobind/stl/array.h>
 
 #include <nanobind/stl/optional.h>
 #include <memory>
@@ -76,6 +78,27 @@ nb::tuple wave_launch(std::size_t n, double wavelength, double diameter, double 
 
 void bind_field(nb::module_ &m) {
     using namespace nb::literals;
+    using Symmetric=std::array<double,3>;
+    auto tensor=[](Symmetric t){return iso::Tensor{t[0],t[1],t[2]};};
+    m.attr("ISO_ALIGNED")=iso::aligned;
+    m.attr("ISO_ROUND")=iso::round_beam;
+    m.attr("ISO_FAR")=iso::iso_far;
+    m.attr("ISO_WINDOW")=iso::iso_width;
+    m.def("iso_mixing",[=](Symmetric w,Symmetric x,Symmetric u,double phi){
+        return iso::mixing(tensor(w),tensor(x),tensor(u),phi);
+    });
+    m.def("iso_angle",[=](Symmetric w,Symmetric x,Symmetric u){
+        return iso::principal(tensor(w),tensor(x),tensor(u));
+    });
+    m.def("iso_planes",[](iso::Pair w,iso::Pair x,iso::Pair u){
+        auto p=iso::caustic_plan(w,x,u);
+        return nb::make_tuple(p.z,p.far);
+    });
+    m.def("iso_beam",[](iso::Pair here,iso::Pair z,iso::Pair a,iso::Pair x,iso::Pair u,double k){
+        iso::Summary result;
+        iso::finish(result,here,z,a,x,u,k);
+        return nb::make_tuple(result.diameter,result.waist,result.shift,result.rayleigh,result.m2);
+    });
     m.attr("WAVE_TRUNCATION") = truncation;
     m.def("gaussian_beam", [](double wavelength, double diameter, double waist) {
         const auto [lam, w0, zr, radius, curvature] = gaussian_beam(wavelength, diameter, waist);

@@ -74,6 +74,21 @@ def test_coherent_replay_keeps_global_neighbours_and_the_dark_port(monkeypatch):
         trace_coherent(scene, batch_size=19, memory_mb=1)
 
 
+def test_coherent_replay_with_mixed_launch_ranges_and_monitor_direction():
+    data = _michelson_data(rays=201)
+    # The first two batches contain no differentials. The monitor still
+    # counts both directions for the automatic polarization decision.
+    data["sources"].insert(0, dict(name="probe", type="collimated", diameter=.35, axis=[1, 0, 0],
+                                   position=[0, 0, 0], wavelength_nm=633, rays=37))
+    scene = scene_from_dict(data).with_direction("back", "forward")
+    full = trace(scene, record_segments=False)
+    replay = trace_coherent(scene, batch_size=17, fallback=False)
+    assert replay.rays_traced == full.rays_traced
+    assert replay.unpolarized_interference == full.unpolarized_interference
+    for key, column in full.detector_hits["back"].items():
+        np.testing.assert_array_equal(replay.detector_hits["back"][key], column, err_msg=key)
+
+
 def test_auto_polarization_builds_beamlets_only_for_retained_results(monkeypatch):
     from optomech import wave
     from optomech.engine.trace import as_unpolarized, trace_many

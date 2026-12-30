@@ -105,6 +105,30 @@ nb::tuple viewer_segments(Indices ray, Indices surface, Indices bounce, Points s
 
 void bind_viewer(nb::module_ &m) {
     using namespace nb::literals;
+    using Values = om::Array<const double,-1>;
+    m.def("viewer_parents", [](Indices bounce, Points start, Points end, Values opl, Values arrival) {
+        const auto n=bounce.size();
+        om::check_rows(n,bounce,start,end,opl,arrival);
+        om::Owned<Index> out(n);
+        {
+            nb::gil_scoped_release release;
+            om::viewer::parents(bounce.data(),start.data(),end.data(),opl.data(),arrival.data(),n,out.data());
+        }
+        return out.array();
+    });
+    m.def("viewer_spots", [](Values x, Values y, Values nm, std::size_t limit) {
+        const auto n=x.size();
+        om::check_rows(n,x,y,nm);
+        if (!limit) throw nb::value_error("Expected positive sample limit");
+        const auto step=n ? 1+(n-1)/limit : 1, count=n ? 1+(n-1)/step : 0;
+        om::Owned<double> u(count),v(count),w(count);
+        for (std::size_t i=0;i<count;++i) {
+            u[i]=om::viewer::spot_coordinate(x(i*step));
+            v[i]=om::viewer::spot_coordinate(y(i*step));
+            w[i]=nm(i*step);
+        }
+        return nb::make_tuple(u.array(),v.array(),w.array());
+    });
     m.def("viewer_summary", [](Indices ray, Indices surface, Status status, Clipped clip, Indices ids, Indices phase) {
         om::check_rows(ray.size(),ray,surface,status,clip);
         om::check_rows(ids.size(),ids);

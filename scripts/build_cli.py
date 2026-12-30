@@ -143,9 +143,15 @@ def main():
         name = f"OptoMech-CLI{suffix}-{platform.system()}-{platform.machine()}"
         if os.name == "nt":
             target = Path(shutil.make_archive(str(stage / name), "zip", root_dir=stage, base_dir=prefix.name))
-        else:
+        elif args.native_only:
             target = stage / f"{name}.tar.gz"
             with tarfile.open(target, "w:gz", compresslevel=6) as output:
+                output.add(prefix, arcname=prefix.name)
+        else:
+            # The runtime contains many similar extension modules and caches.
+            # Compress the whole tar stream so they share a dictionary.
+            target = stage / f"{name}.tar.xz"
+            with tarfile.open(target, "w:xz", preset=4) as output:
                 output.add(prefix, arcname=prefix.name)
         archive = destination / target.name
         os.replace(target, archive)

@@ -1,6 +1,7 @@
 """Build the self-contained browser workspace with uv run scripts/web/build.py."""
 
 import base64
+import gzip
 import io
 import json
 import os
@@ -55,6 +56,8 @@ def project():
         add_engine(archive)
         archive.writestr("optomech/parts/catalog/snapshot.json", snapshot_bytes())
         for path in sorted((ROOT / "optomech").rglob("*")):
+            if (ROOT / "optomech/parts/catalog") in path.parents:
+                continue  # The checked, immutable snapshot above contains every record.
             if path.suffix in (".yaml", ".py") and "frozen" not in path.parts:
                 archive.write(path, path.relative_to(ROOT))
         for path in Path(yaml.__file__).parent.glob("*.py"):
@@ -95,7 +98,7 @@ def build():
                 (STATIC / "three/LICENSE").read_text(encoding="utf8"),
                 distribution("PyYAML").read_text("licenses/LICENSE")]
     payload = dict(runtime=assets(), project=project(), worker=(HERE / "worker.js").read_text(encoding="utf8"),
-                   editor=editor(), notices="\n".join(licenses))
+                   editor=encoded(gzip.compress(editor().encode(), mtime=0)), notices="\n".join(licenses))
     home = styled_page("home.html")
     data = json.dumps(payload).replace("<", r"\u003c")
     script = f'<script id="bundle" type="application/json">{data}</script>\n'

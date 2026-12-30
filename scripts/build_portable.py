@@ -84,7 +84,6 @@ def build(*, with_cad=True):
         sys.executable, "-m", "PyInstaller", "--noconfirm", "--name", "OptoMech",
         "--specpath", str(work), "--workpath", str(work), "--distpath", str(dist),
         "--paths", str(ROOT), "--add-data", f"{ROOT / 'optomech/view/static'}:optomech/view/static",
-        "--add-data", f"{ROOT / 'optomech/parts/catalog'}:optomech/parts/catalog",
         "--add-data", f"{ROOT / 'optomech/parts/materials.yaml'}:optomech/parts",
         "--add-data", f"{stamp}:.",
         "--hidden-import", "_optomech_native",

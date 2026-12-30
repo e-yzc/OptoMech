@@ -153,17 +153,8 @@ void detector(std::ostream& out, const Rows& rows, const Scene& scene, const Row
 }
 }
 
-std::string geometric_report(Scene&& scene, const ReportOptions& options, std::size_t workers) {
-    om::transport::Params params;
-    params.workers = workers;
-    params.wave_history = scene.wave && !options.no_field;
-    params.polarized = scene.polarized;
-    params.min_child_power = scene.min_child_power;
-    params.ghost_order = options.ghosts.value_or(scene.ghost_order);
-    if (params.ghost_order < 0 || params.ghost_order > max_ghost_order)
-        throw std::invalid_argument("ghosts must be an integer from 0 to 8");
-    WaveMap waves;
-    const auto& p = scene.packed;
+om::transport::Result trace_bench(Scene& scene, om::transport::Params& params) {
+    const auto& p=scene.packed;
     auto result = om::transport::trace(scene.rays, p, params);
     if (scene.wave && !scene.polarized && !result.ray_limit && !result.stopped_at_bounce_limit) {
         // Match trace_many: retrace only interfering wave sources as two
@@ -183,6 +174,21 @@ std::string geometric_report(Scene&& scene, const ReportOptions& options, std::s
             result = om::transport::trace(scene.rays, p, params);
         }
     }
+    return result;
+}
+
+std::string geometric_report(Scene&& scene, const ReportOptions& options, std::size_t workers) {
+    om::transport::Params params;
+    params.workers = workers;
+    params.wave_history = scene.wave && !options.no_field;
+    params.polarized = scene.polarized;
+    params.min_child_power = scene.min_child_power;
+    params.ghost_order = options.ghosts.value_or(scene.ghost_order);
+    if (params.ghost_order < 0 || params.ghost_order > max_ghost_order)
+        throw std::invalid_argument("ghosts must be an integer from 0 to 8");
+    WaveMap waves;
+    const auto& p = scene.packed;
+    auto result=trace_bench(scene,params);
     if (result.ghost_budget_exceeded || result.ghost_dropped)
         throw std::runtime_error("ghost trace exceeded its budget");
     if (result.ray_limit || result.stopped_at_bounce_limit)

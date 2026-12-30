@@ -3,6 +3,7 @@
 #include "polarization.h"
 #include "field_core.h"
 #include "beam_mode.h"
+#include "beam_power.h"
 #include <algorithm>
 #include <cmath>
 #include <stdexcept>
@@ -39,7 +40,7 @@ void launch_wave(Scene& scene) {
         if (!s.wave) continue;
         auto& launch = s.launch;
         launch = field::launch(s.count, s.wavelength_nm, s.waist_diameter, s.waist_position,
-            field::first_optic(s, scene.packed), s.type == "gaussian");
+            field::first_optic(s, scene.packed,&s.monitor_only), s.type == "gaussian");
         field::launch_rays(s, scene.rays.data() + s.first_ray, 0);
     }
 }
@@ -79,9 +80,9 @@ bool direct_plane(const Scene& scene, const om::transport::Result& result, WaveM
 }
 }
 
-WaveMap detector_fields(const Scene& scene, const om::transport::Result& result, std::size_t workers) {
+WaveMap detector_fields(const Scene& scene, const om::transport::Result& result, std::size_t workers, bool measure) {
     WaveMap waves;
-    if (direct_plane(scene, result, waves)) return waves;
+    if (!measure && direct_plane(scene, result, waves)) return waves;
     std::map<std::string, const Source*> sources;
     std::map<std::string, const Element*> detectors;
     for (const auto& s : scene.sources) sources.emplace(s.name, &s);
@@ -89,7 +90,10 @@ WaveMap detector_fields(const Scene& scene, const om::transport::Result& result,
     for (const auto& [key, rows] : field::differentials(scene, result, workers)) {
         const auto& s = *sources.at(key.first);
         auto beam = field::attach(s.launch, s, rows);
-        auto port = field::integrate(s.launch, s, beam, workers);
+        if (measure && (beam.rows.size()>40000 || beam.missing>0 || s.launch.flat))
+            throw std::invalid_argument("This field requires the complete trace driver");
+        const auto& modes = detectors.at(key.second)->mode_radii;
+        auto port = field::integrate(s.launch, s, beam, workers, !modes.empty());
         auto& w = waves[key.second][key.first];
         w.paths = port.paths;
         w.beamlets = beam.rows.size();
@@ -99,8 +103,49 @@ WaveMap detector_fields(const Scene& scene, const om::transport::Result& result,
         w.edge_share = port.edge_share;
         w.spread = beam.spread_error;
         w.tilt = beam.tilt_error;
-        const auto& modes = detectors.at(key.second)->mode_radii;
+        if (measure) {
+            bool forward=false, backward=false;
+            for (const auto& row:rows) if (row.hit->power>0) {
+                forward |= row.hit->dir[2]>0;
+                backward |= row.hit->dir[2]<0;
+            }
+            w.both=forward && backward;
+            w.rays_per_radian=s.count*std::pow(field::overlap_spacing*s.launch.spacing/field::footprint(s.launch,beam.width),2)
+                                 *std::pow(w.spread,2./3.);
+            if (!w.both) w.moments=field::iso::summarize(beam,workers);
+            if (port.paths>1 && s.coherence_mm>0) {
+                w.line=true;
+                w.delay=port.delay;
+                w.coherence_mm=s.coherence_mm;
+                if (1-field::coherence(port.path_spread,s.coherence_mm,s.lorentzian)>.01)
+                    w.path_spread=port.path_spread;
+                w.degree=field::coherence(w.delay,s.coherence_mm,s.lorentzian);
+            }
+            if (port.paths>1 && w.moments && w.moments->stokes) {
+                w.moments->stokes.reset();
+                if (port.power>0 && port.field_power>0) {
+                    // Analyzer projections use the original Jones copies,
+                    // clipping and mutual coherence of this port.
+                    auto projected=rows;
+                    for (auto& b:beam.rows) b.row=&projected.at(size_t(b.row-rows.data()));
+                    Vec stokes{};
+                    for (int i=0;i<3;++i) {
+                        for (size_t j=0;j<rows.size();++j) {
+                            auto [x,y]=rows[j].pol;
+                            projected[j].pol={i==0 ? x : i==1 ? x+y : x+Complex(0,1)*y,0.};
+                        }
+                        auto power=field::integrate(s.launch,s,beam,workers).field_power;
+                        stokes[i]=(i==0 ? 2.:1.)*power/port.field_power-1;
+                    }
+                    w.moments->stokes=stokes;
+                    for (auto& b:beam.rows) b.row=&rows.at(size_t(b.row-projected.data()));
+                }
+            }
+        }
         if (!modes.empty()) {
+            for (const auto& r:rows)
+                if (r.valid && r.hit->id==s.first_ray)
+                    w.chief_J[{r.hit->optical_path,r.hit->copy}]=r.J;
             const bool polarized = std::any_of(rows.begin(), rows.end(),
                 [](const auto& row) { return row.pol != Jones{}; });
             w.coupling = field::coupling(beam, port, modes.at(s.wavelength_nm), polarized);

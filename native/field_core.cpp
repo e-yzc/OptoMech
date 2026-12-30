@@ -98,7 +98,7 @@ bool evaluate(const Field& columns, std::size_t m, std::size_t workers, bool gra
 
 // Source fields are sampled relative to the first optical surface, ignoring
 // hardware obstructions. A monitor would need the pass-through rule as well.
-double first_optic(const Source& source, const om::transport::Packed& p) {
+double first_optic(const Source& source, const om::transport::Packed& p, bool* monitor_only) {
     using namespace physics;
     auto [x, y, z] = source.position;
     const auto [dx, dy, dz] = frame_from_axis(source.axis)[2];
@@ -109,7 +109,10 @@ double first_optic(const Source& source, const om::transport::Packed& p) {
         auto [distance, index] = nearest_ray(x, y, z, dx, dy, dz, n, 0, 1e-9, true,
             {p.sf.data(), {n, NF}}, {p.si.data(), {n, NI}}, {p.sa.data(), {n, p.n_asph}},
             {p.sp.data(), {n, p.n_poly, 2}}, {}, {clip.data(), {n}}, {});
-        if (index < 0) return i ? total : distance;
+        if (index < 0) {
+            if (monitor_only) *monitor_only=i>0;
+            return i ? total : distance;
+        }
         total += distance;
         if (p.si[index * NI + I_KIND] != KIND_MONITOR) return total;
         x += dx * distance;

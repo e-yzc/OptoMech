@@ -11,6 +11,7 @@ from dataclasses import field as member
 
 import numpy as np
 
+from .._native import native
 from .beamlets import Beamlets, _beamlet_radius
 from .field import _field_power, _grid, _tiles, field, field_at, irradiance
 from .launch import MIN_FIELD_POWER, FieldError
@@ -179,14 +180,14 @@ def _stokes_field(b: Beamlets, n: int) -> tuple[np.ndarray, float]:
 # of ISO_WINDOW times the beam width (4 sigma) on each side, the width and the rectangle found together by iteration.
 # So a beam with wide wings (a hard cut's diffraction, whose angular second moment is not finite) has a finite width
 # that does not depend on how sharply the beamlets resolve the cut.
-ISO_WINDOW = 3.0
+ISO_WINDOW = native.ISO_WINDOW
 # The divergence (ISO 11146-1, far field): the widths ISO_FAR Rayleigh ranges either side of the waist.
-ISO_FAR = 20.0
+ISO_FAR = native.ISO_FAR
 # Mixed moments smaller than this, as a correlation (<xy> / sqrt(<x^2> <y^2>), and so for the other two), leave the
 # beam on the detector's x and y: turning to its principal axes would change its widths by this squared.
-ALIGNED = 1e-4
+ALIGNED = native.ISO_ALIGNED
 # A beam whose moments differ by less than this (relative) along any two axes is round: it stays on x and y.
-ROUND = 1e-2
+ROUND = native.ISO_ROUND
 
 
 def _turned_grid(c: np.ndarray, W: np.ndarray, sigmas: float, n: int,
@@ -238,22 +239,15 @@ def iso_window(b: Beamlets, c: np.ndarray, W: np.ndarray, fit: int = 40, final: 
     return _iso_window(b, c, W, final, far)
 
 
+def _symmetric(m: np.ndarray) -> tuple[float, float, float]:
+    return float(m[0, 0]), float(m[0, 1]), float(m[1, 1])
+
+
 def _mixing(W: np.ndarray, X: np.ndarray, U: np.ndarray, phi: float | np.ndarray) -> np.ndarray:
-    """On the axes turned phi from the detector's x: the largest mixed term of W, X and U, each as a correlation
-    against its diagonal (X against sqrt(W U) on each axis). 0 on a simple astigmatic beam's principal axes."""
-    c, s = np.cos(phi), np.sin(phi)
-
-    def turned(m):  # (R^T m R) entries 00, 11, 01
-        return (c * c * m[0, 0] + 2 * c * s * m[0, 1] + s * s * m[1, 1],
-                s * s * m[0, 0] - 2 * c * s * m[0, 1] + c * c * m[1, 1],
-                c * s * (m[1, 1] - m[0, 0]) + (c * c - s * s) * m[0, 1])
-
-    w, x, u = turned(W), turned(X), turned(U)
-    tiny = 1e-300
-    rw = np.abs(w[2]) / np.sqrt(np.maximum(np.abs(w[0] * w[1]), tiny))
-    ru = np.abs(u[2]) / np.sqrt(np.maximum(np.abs(u[0] * u[1]), tiny))
-    rx = np.abs(x[2]) / np.sqrt(np.maximum(np.sqrt(np.abs(w[0] * u[0] * w[1] * u[1])), tiny))
-    return np.maximum(np.maximum(rw, ru), rx)
+    """Maximum normalized cross term of the three second-moment tensors after rotation."""
+    tensors = (_symmetric(W), _symmetric(X), _symmetric(U))
+    angles = np.asarray(phi)
+    return np.asarray([native.iso_mixing(*tensors, float(a)) for a in angles.flat]).reshape(angles.shape)
 
 
 def principal_angle(W: np.ndarray, X: np.ndarray, U: np.ndarray) -> float:
@@ -261,29 +255,7 @@ def principal_angle(W: np.ndarray, X: np.ndarray, U: np.ndarray) -> float:
     11146-2, simple astigmatism): the turn that leaves the least mixed term in W <d d^T>, X (the symmetric part of
     <d theta^T>) and U <theta theta^T>, each against its diagonal (_mixing). 0 where on the detector's x and y none
     is above ALIGNED: the beam is on the detector's axes."""
-    if not float(_mixing(W, X, U, 0.0)) > ALIGNED:
-        return 0.0
-    # A round beam has no principal axes: what mixed moment it shows is noise, and its widths are the same along
-    # any axes to the square of its roundness. Kept on x and y unless W, X or U differs by ROUND along two axes.
-    scale = math.sqrt(abs(float(np.trace(W) * np.trace(U)))) / 2
-
-    def spread(m, of):
-        lam = np.linalg.eigvalsh(m)
-        return float(lam[1] - lam[0]) / of if of > 0 else 0.0
-
-    if max(spread(W, float(np.trace(W))), spread(U, float(np.trace(U))), spread(X, 2 * scale)) < ROUND:
-        return 0.0
-    phis = np.linspace(-math.pi / 4, math.pi / 4, 721)
-    i = int(np.argmin(_mixing(W, X, U, phis)))
-    lo, hi = phis[max(i - 1, 0)], phis[min(i + 1, phis.size - 1)]
-    for _ in range(60):  # golden section in the bracket
-        m1, m2 = hi - 0.618 * (hi - lo), lo + 0.618 * (hi - lo)
-        if _mixing(W, X, U, m1) < _mixing(W, X, U, m2):
-            hi = m2
-        else:
-            lo = m1
-    phi = float(0.5 * (lo + hi))
-    return phi if phi > -math.pi / 4 else phi + math.pi / 2
+    return float(native.iso_angle(_symmetric(W), _symmetric(X), _symmetric(U)))
 
 
 def _turn(m: np.ndarray, phi: float) -> np.ndarray:
@@ -323,14 +295,7 @@ def caustic(b: Beamlets) -> Caustic:
     W, X, U = mo.w, 0.5 * (mo.m + mo.m.T), mo.u
     angle = principal_angle(W, X, U)
     w, x, u = (_turn(m, angle) for m in (W, X, U))
-    u = np.maximum(u, 1e-30)
-    shift = -x / u
-    zr = np.sqrt(np.maximum(w - x * x / u, 1e-30)) / np.sqrt(u)
-    if float(zr.max()) < 3 * float(zr.min()) and abs(float(shift[0] - shift[1])) < 0.5 * float(zr.min()):
-        shift = np.full(2, float(shift.mean()))  # one waist and one far field for both axes
-        zr = np.full(2, float(zr.max()))
-    shift = np.where(np.abs(shift) < 0.01 * zr, 0.0, shift)
-    far = np.minimum(ISO_FAR * zr, 1e9)
+    shift, far = (np.asarray(column, dtype=_F) for column in native.iso_planes(w.tolist(), x.tolist(), u.tolist()))
     seen: dict[tuple, tuple] = {}
 
     def at(z: float, dist: float | None = None) -> tuple:
@@ -366,7 +331,7 @@ def beam(b: Beamlets) -> dict:
     the diffraction of a hard cut has wings whose second moments are not finite, and those of the blurred cut the
     beamlets make grow with the rays. Any other beam has finite moments, taken over its whole field in the detector
     plane (moments; for a Gaussian beam the same as over three widths, to e^-18)."""
-    z_c: np.ndarray | float
+    z_c: np.ndarray
     power: np.ndarray | float
     if b.share is not None:
         ca = caustic(b)
@@ -379,16 +344,14 @@ def beam(b: Beamlets) -> dict:
             a, x, u = mo.x2, mo.xt, mo.t2
         else:
             a, x, u = _turn(mo.w, angle), _turn(0.5 * (mo.m + mo.m.T), angle), _turn(mo.u, angle)
-        here, z_c, power = a, 0.0, mo.power
-    u = np.maximum(u, 1e-30)
-    invariant = np.sqrt(np.maximum(a * u - x * x, 0))
-    waist = np.sqrt(np.maximum(a - x * x / u, 0))
+        here, z_c, power = a, np.zeros(2), mo.power
+    columns = native.iso_beam(here.tolist(), z_c.tolist(), a.tolist(), x.tolist(), u.tolist(), float(b.k))
     return {
-        "beam_diameter_mm": 4 * np.sqrt(np.maximum(here, 0)),
-        "waist_diameter_mm": 4 * waist,
-        "waist_shift_mm": z_c - x / u,
-        "rayleigh_range_mm": waist / np.sqrt(u),
-        "m2": 2 * b.k * invariant,
+        "beam_diameter_mm": np.asarray(columns[0]),
+        "waist_diameter_mm": np.asarray(columns[1]),
+        "waist_shift_mm": np.asarray(columns[2]),
+        "rayleigh_range_mm": np.asarray(columns[3]),
+        "m2": np.asarray(columns[4]),
         "axes_deg": math.degrees(angle),
         "power_in_window": power,
     }

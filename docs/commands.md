@@ -295,8 +295,8 @@ Missing illumination breaks the sequence. Sampling stability alone cannot establ
 For a large coherent bundle, set `--batch-size` to trace the launches in groups
 while retaining the information needed for interference across groups. In Python
 use `optomech.trace_coherent(scene, batch_size=2048)`. The result normally omits
-segment history. Mixed sources, selected monitor crossings and physical propagation
-use the full trace. Set `--memory-mb` to budget estimated numeric storage in MiB,
+segment history. Replay supports mixed geometric and wave sources and selected
+monitor crossings. Physical propagation uses the full trace for its path history. Set `--memory-mb` to budget estimated numeric storage in MiB,
 including retained crossings and neighbour indices. This disables full-trace
 fallback. Process memory also includes the interpreter, libraries and report
 arrays. In MCP the corresponding arguments are `batch_size` and `memory_mb`.

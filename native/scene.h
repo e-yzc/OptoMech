@@ -24,7 +24,7 @@ struct Source {
     std::size_t first_ray = 0, count = 0;
     physics::I wavelength_index = 0;
     double waist_diameter = 0, waist_position = 0, power = 1;
-    bool wave = false;
+    bool wave = false, monitor_only = false;
     std::optional<Jones> polarization;
     field::Launch launch;
     double coherence_mm = 0;
@@ -46,6 +46,7 @@ struct Element {
     std::vector<mech::XY> prism_outline;
     std::vector<Vec> prism_corners;
     Frame prism_frame{};
+    std::size_t faces = 0, edges = 0;
     double sensor_half_height = 0;
     double diameter = 0, thickness = 0, cube_side = 0;
     Profile front, back;
@@ -64,6 +65,10 @@ struct Scene {
     std::vector<om::transport::Ray> rays;
     om::transport::Packed packed;
     std::vector<Assembly> assemblies;
+    std::vector<mech::Body> hardware;
+    std::optional<mech::Table> board;
+    std::map<std::string, std::pair<mech::XY, mech::XY>> cage_anchors;
+    bool support_clear = true;
     std::size_t rays_launched = 0;
     bool wave = false, polarized = false;
     int ghost_order = 0;

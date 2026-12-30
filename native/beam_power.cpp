@@ -379,7 +379,7 @@ Matrix products(const Beam& beam, const Indices& label, size_t m, const Edges& e
 }
 } // namespace
 
-Port integrate(const Launch& l, const Source& source, const Beam& b, size_t workers) {
+Port integrate(const Launch& l, const Source& source, const Beam& b, size_t workers, bool need_mode) {
     Port out;
     out.power = b.missing;
     const size_t n = b.rows.size();
@@ -408,14 +408,30 @@ Port integrate(const Launch& l, const Source& source, const Beam& b, size_t work
         out.path_powers.push_back(-rank[a].first);
         const auto& ids = by_path.at(rank[a].second);
         for (Int i : ids) label[i] = a;
-        if (source.coherence_mm > 0 && out.path_powers[a] > 0)
+        if (source.coherence_mm > 0 && out.path_powers[a] > 0) {
             delay[a] = reduction::sum(0,ids.size(),[&](size_t j){
                 auto i = ids[j];
                 return w(i)*(b.rows[i].row->hit->opl-origin);
             }) / out.path_powers[a];
+            if (m > 1) {
+                const double variance = reduction::sum(0,ids.size(),[&](size_t j){
+                    auto i = ids[j];
+                    const double d = (b.rows[i].row->hit->opl-origin) - delay[a];
+                    return w(i)*d*d;
+                }) / out.path_powers[a];
+                out.path_spread = std::max(out.path_spread,std::sqrt(variance));
+            }
+        }
     }
     const double power = reduction::sum(0,n,w);
     const auto edges = clipping(l,b,ray,label,m,workers);
+    // For one path the integrated port power is the transported power.
+    // Only a mode normalization or a lost-edge fraction needs its Gram matrix.
+    if (m==1 && !need_mode && edges.lost==0) {
+        out.carried=power;
+        out.power+=power;
+        return out;
+    }
     auto gram = products(b,label,m,edges,workers);
     if (!edges.support.empty()) {
         auto resolved = products(b,label,m,{},workers);
@@ -434,6 +450,8 @@ Port integrate(const Launch& l, const Source& source, const Beam& b, size_t work
         for (size_t a = 0; a < m; ++a)
             for (size_t c = 0; c < m; ++c)
                 gram[a*m+c] *= coherence(delay[a]-delay[c],source.coherence_mm,source.lorentzian);
+    out.delay=std::abs(delay[0]-delay[1]);
+    out.field_power=reduction::sum(0,m*m,[&](size_t i){ return gram[i].real(); });
     out.power += port_power(gram.data(),m,power);
     out.visibility = visibility(gram.data(),m);
     return out;

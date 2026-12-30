@@ -778,15 +778,12 @@ def ray_payload(scene: Scene, res: TraceResult, max_rays: int = 400, max_ghosts:
 
 
 def _spots(res: TraceResult, max_spot: int) -> dict:
+    from .._native import native
+
     spots = {}
     for name, hits in res.detector_hits.items():
-        step = max(1, math.ceil(hits["x"].size / max_spot))
-        spots[name] = {
-            "x": [round(v, 5) for v in hits["x"][::step].tolist()],
-            "y": [round(v, 5) for v in hits["y"][::step].tolist()],
-            "wavelength_nm": hits["wavelength_nm"][::step].tolist(),
-        }
-
+        x, y, nm = native.viewer_spots(hits["x"], hits["y"], hits["wavelength_nm"], max_spot)
+        spots[name] = {"x": x.tolist(), "y": y.tolist(), "wavelength_nm": nm.tolist()}
     return spots
 
 
@@ -1003,19 +1000,18 @@ def ray_path(scene: Scene, res: TraceResult, ray_id: int) -> dict:
             jones = np.array([np.cross(v, d) @ e, v @ e])
             row.update(field=[[round(float(x.real), 6) + 0.0, round(float(x.imag), 6) + 0.0] for x in e],
                        stokes=[round(float(x), 6) + 0.0 for x in analysis.ray_stokes(jones[None])[0]])
-        # The branch it continues: a segment of the bounce before that ends where it starts (of those, the one whose
-        # optical path there is nearest its own start: the two copies of an unpolarized ray share their geometry).
-        cands = [j for j in range(len(rows)) if rows[j]["bounce"] == row["bounce"] - 1
-                 and np.allclose(rows[j]["to_mm"], row["from_mm"], atol=1e-3)]
-        parent = min(cands, key=lambda j: (abs(ends_opl[j] - start_opl), -j)) if cands else None
-        row["parent"] = parent
-        # The optical path the tracer carries, at the segment's end; and what the surface it starts from added to it
-        # (an ideal lens, a phase surface) where that is not nothing.
-        row["path_opl_mm"] = round(start_opl + n * length, 5)
-        if parent is not None and abs(start_opl - ends_opl[parent]) > 1e-9:
-            row["added_opl_mm"] = round(start_opl - ends_opl[parent], 6)
         ends_opl.append(start_opl + n * length)
+        row["path_opl_mm"] = round(ends_opl[-1], 5)
         rows.append(row)
+    from .._native import native
+
+    starts = res.seg_opl[m]
+    parents = native.viewer_parents(res.seg_bounce[m], np.array([r["from_mm"] for r in rows]),
+                                    np.array([r["to_mm"] for r in rows]), starts, np.asarray(ends_opl))
+    for row, start_opl, parent in zip(rows, starts.tolist(), parents.tolist(), strict=True):
+        row["parent"] = parent if parent >= 0 else None
+        if parent >= 0 and abs(start_opl - ends_opl[parent]) > 1e-9:
+            row["added_opl_mm"] = round(start_opl - ends_opl[parent], 6)
     arrivals = []
     for name, h in res.detector_hits.items():
         for j in np.nonzero(h["ray"] == ray_id)[0].tolist():

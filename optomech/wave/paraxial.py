@@ -58,9 +58,6 @@ ROLES = 5
 ROUGH_WAVES = 0.25
 # A group needs this many rays to fit the six terms the beamlet holds and leave an error.
 MIN_FIT_RAYS = 8
-# The degree of the polynomial in launch coordinates a path's optical paths are fitted with (aberration_waves): its
-# terms above degree 2 are the aberration, and a higher degree keeps them from leaking into the paraxial ones.
-FIT_DEGREE = 6
 
 
 def gaussian_indices(scene) -> list[int]:
@@ -224,16 +221,6 @@ def beamlet(hits: dict, m: np.ndarray) -> Beamlets:
                     np.ones(1, dtype=_C), k, np.array([float(hits["power"][m].sum())]))
 
 
-def _monomials(rho: np.ndarray, degree: int) -> tuple[np.ndarray, int]:
-    """The monomials x^a y^b of the launch coordinates, a + b <= degree, those of degree 2 or less first; and how many
-    those are (6)."""
-    xp = np.cumprod(np.concatenate([np.ones((rho.shape[0], 1)), np.repeat(rho[:, :1], degree, 1)], 1), 1)
-    yp = np.cumprod(np.concatenate([np.ones((rho.shape[0], 1)), np.repeat(rho[:, 1:2], degree, 1)], 1), 1)
-    a = np.array([a for d in range(degree + 1) for a in range(d + 1)])
-    b = np.array([d - a for d in range(degree + 1) for a in range(d + 1)])
-    return xp[:, a] * yp[:, b], 6
-
-
 def aberration(hits: dict, m: np.ndarray) -> tuple[float | None, float]:
     """The wavefront error of a path's illuminated rays (rows m) beyond what its chief beam holds: (its power-weighted rms in
     waves, the share of the coupling it leaves). The share is |<exp(i 2 pi W)>|^2 over the rays, weighed by their
@@ -243,7 +230,7 @@ def aberration(hits: dict, m: np.ndarray) -> tuple[float | None, float]:
 
     Each ray's optical path to its closest approach to the chief ray's point on the face (a sphere about that point;
     for a beam that is not focused there, the plane through it) is fitted as a polynomial in the ray's launch
-    coordinates (chief_rho), of degree FIT_DEGREE (less where few rays arrive). The terms of degree 2 or less are the
+    coordinates (chief_rho), of degree six (less where few rays arrive). The terms of degree 2 or less are the
     Taylor terms of the path about the chief ray: piston, tilt and the paraxial focus and astigmatism, all of which the
     chief beam carries. The rest, the fitted higher terms and what the fit leaves, is the aberration. Fitting the
     quadratic terms on their own would take with them the focus shift that a higher term brings (a beam with
@@ -261,29 +248,9 @@ def aberration(hits: dict, m: np.ndarray) -> tuple[float | None, float]:
     centre = np.array([q0[0], q0[1], 0.0])
     pts = np.stack([hits["x"][m], hits["y"][m], np.zeros(count)], -1)
     path = hits["opl"][m] + (d * (centre - pts)).sum(-1)
-    path = (path - float(path[np.argmax(w)])) / lam
-    degrees = [(g, (g + 1) * (g + 2) // 2) for g in (FIT_DEGREE, 4, 3, 2)]
-    degree = next(g for g, n in degrees if n + 2 <= count)
-    basis, low = _monomials(hits["chief_rho"][m], degree)
-    root = np.sqrt(w / w.sum())
-    # Least squares by QR (the launch coordinates lie in the unit disk, so the basis is well enough conditioned):
-    # several times quicker than lstsq's SVD, which the optimizer pays on every trial.
-    qm, rm = np.linalg.qr(root[:, None] * basis)
-    # An apodizer can leave many nonzero samples but almost no weight off a
-    # line or a point. The constant column has unit norm. Keep complete degrees
-    # only, reusing the leading QR block when a higher term is unresolved.
-    weak = np.flatnonzero(np.abs(rm.diagonal()) <= np.finfo(_F).eps * count)
-    if weak.size:
-        if weak[0] < low:
-            return None, 1.0
-        terms = next(n for _, n in degrees if n <= weak[0])
-        qm, rm = qm[:, :terms], rm[:terms, :terms]
-    fit = np.linalg.solve(rm, qm.T @ (root * path))
-    error = path - basis[:, :low] @ fit[:low]
-    share = w / w.sum()
-    mean = float((share * error).sum())
-    rms = float(math.sqrt(max(float((share * (error - mean) ** 2).sum()), 0.0)))
-    return rms, float(abs(complex((share * np.exp(2j * math.pi * error)).sum())) ** 2)
+    from .._native import native
+
+    return native.fiber_fit(hits["chief_rho"][m], path, w, lam)
 
 
 def path_couplings(hits: dict) -> list[dict]:

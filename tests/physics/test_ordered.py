@@ -17,11 +17,15 @@ def test_normal_plate_and_total_internal_reflection():
     assert result["power"] == pytest.approx((1 - (0.5 / 2.5)**2)**2)
     assert result["mean_opl_mm"] == pytest.approx(10 + 1.5*6 + 12)
     np.testing.assert_allclose(result["rays"][:, :2] ** 2 @ np.ones(2), np.linspace(0, 25, 7))
+    geometric = p.trace(geometry_only=True)["by_source"]["source_1"]
+    assert geometric["power"] is None and geometric["mean_opl_mm"] is None
+    assert geometric["rms_radius_mm"] == pytest.approx(result["rms_radius_mm"])
     # At the spherical exit sin(i) = pupil radius / |R|, critical radius = 4 mm.
     plate["r2"] = -6
     p = PreparedPrescription(prescription_from_dict(data), rays=7)
     result = p.trace(batch_size=1)["by_source"]["source_1"]
     assert result["tir"] == 3 and result["hits"] == 4
+    assert p.trace(geometry_only=True)["by_source"]["source_1"]["tir"] == 3
 
 
 def test_ordered_hits_and_direct_image_match_bench():

@@ -15,7 +15,8 @@ EXAMPLES = ROOT / "examples"
 
 def check(folder: Path, *, cad: bool = True, native: bool = False) -> None:
     location = "cli-native" if native else "cli" if cad else "cli-optics"
-    archive, = (ROOT / "dist" / location).glob("OptoMech-CLI-*")
+    suffix = ".zip" if os.name == "nt" else ".tar.gz" if native else ".tar.xz"
+    archive, = (ROOT / "dist" / location).glob(f"OptoMech-CLI-*{suffix}")
     shutil.unpack_archive(archive, folder, **({} if os.name == "nt" else {"filter": "data"}))
     root = folder / "OptoMech"
     program = "optomech-native" if native else "optomech"
@@ -50,6 +51,11 @@ def check(folder: Path, *, cad: bool = True, native: bool = False) -> None:
         runtime.rename(root / "offline")
     bill = json.loads(run("bom", scene))
     assert bill["total_parts"] == 31 and bill["unpriced"] and bill["total_cost_usd"] is None
+    mounted = json.loads(run("trace", scene, "--no-cad"))
+    assert mounted["mechanics"]["assemblies"]["L1"] and mounted["collisions"] == []
+    assert mounted["mechanics"]["collision_bodies"]["mode"] == "primitives"
+    fiber = json.loads(run("trace", EXAMPLES / "fiber_to_fiber.yaml", "--no-collisions"))
+    assert abs(fiber["detectors"]["fiber_out"]["fiber"]["coupling"] - 0.408359) < 1e-5
     focus = json.loads(run("optimize", EXAMPLES / "worst_field.yaml", "--no-collisions"))
     assert focus["converged"] and focus["feasible"]
     achromat = EXAMPLES / "achromat.yaml"
@@ -74,6 +80,13 @@ optimize:
     assert fitted["converged"] and fitted["feasible"] and fitted["objective"] < fitted["initial_objective"]
     assert len(fitted["variables"]) == 2 and len(fitted["constraints"]) == 2
     assert "# 100 µm" in (folder / fitted["solved_scene"]).read_text(encoding="utf-8")
+    linked = (folder / "focus.yaml").read_text(encoding="utf-8").replace(
+        "{of: focus, vary: x, min: 148, max: 152}, {of: doublet, vary: x, range: 1}",
+        "{of: [doublet, focus], vary: y, range: 0.01}, {of: focus, vary: along_axis, range: 2}")
+    (folder / "linked.yaml").write_text(linked, encoding="utf-8")
+    translated = json.loads(run("optimize", "linked.yaml", "--no-cad", "--max-iterations", "2"))
+    assert translated["variables"][0]["of"] == ["doublet", "focus"]
+    assert translated["variables"][1]["vary"] == "along_axis"
     audit = json.loads(run("audit-dimensions", "la1509-a", "BA1S/M", "la1509-a"))
     assert [r["part_number"] for r in audit["parts"]] == ["LA1509-A", "BA1S/M"]
     assert sum(audit["summary"].values()) == 2
@@ -92,6 +105,12 @@ optimize:
         ordered = json.loads(run("sequential", EXAMPLES / f"sequential/{name}.yaml", "--rays", "31",
                                  "--batch-size", "7", "--bench", f"{name}.yaml"))
         assert len(ordered["by_source"]) == 3
+    design = json.loads(run("sequential", EXAMPLES / "sequential/pair.yaml", "--optimize", "pair-solved.yaml",
+                            "--imaging", "--samples", "64", "--defocus-mm", "-0.05", "0.05"))
+    assert design["optimization"]["merit"] < design["optimization"]["initial_merit"]
+    assert len(design["imaging"]["through_focus"]) == 2 and design["imaging"]["mtf"][0] == 1
+    chosen = json.loads(run("sequential", "pair-solved.yaml", "--geometry-only"))
+    assert chosen["geometry_only"] and chosen["image_gap_mm"] == design["image_gap_mm"]
     image = json.loads(run("irradiance", scene, "cam_reflected", "--bins", "8", "8", "--batch-size", "17"))
     assert image["binned_power"] > 0
     assert json.loads(run("geometric", EXAMPLES / "clipped_beam.yaml"))["rays_blocked"] == 323

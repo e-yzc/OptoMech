@@ -42,7 +42,7 @@ inline constexpr double truncation = 2.5;
 inline double ring_area(std::size_t i, std::size_t n) { return i == 0 || i + 1 == n ? .5 : 1.; }
 
 std::array<double, 5> gaussian_beam(double wavelength_nm, double diameter_mm, double waist_mm);
-double first_optic(const Source& source, const om::transport::Packed& packed);
+double first_optic(const Source& source, const om::transport::Packed& packed, bool* monitor_only=nullptr);
 Launch launch(std::size_t n, double wavelength_nm, double diameter_mm, double waist_mm,
               double first_optic_mm, bool gaussian, const double* preview = nullptr);
 } // namespace optomech::field

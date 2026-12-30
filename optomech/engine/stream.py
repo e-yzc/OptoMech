@@ -9,7 +9,16 @@ import numpy as np
 from ..scene import GHOST_ORDER_MAX, Scene, SceneError
 from ..wave.attach import differential_maps
 from ..wave.launch import DIFFERENTIAL, PATH_MODULUS, field_keys
-from .trace import CLIP_CHUNK_BYTES, TraceResult, _launch_batches, _LaunchWindow, _Stream, _trace_batch, trace_many
+from .trace import (
+    CLIP_CHUNK_BYTES,
+    TraceResult,
+    _launch_batches,
+    _launch_windows,
+    _monitor_rows,
+    _Stream,
+    _trace_batch,
+    trace_many,
+)
 
 
 @dataclass(frozen=True)
@@ -84,6 +93,7 @@ class _Replay(_Stream):
         # normalization. Reserve transient index construction as well.
         self.used = self.total * 384
         self.surfaces = len(scene.traced_surfaces)
+        self.selection = {s.name: s.monitor_selection for s in scene.traced_surfaces if s.monitor_selection}
         self.guard(0)
         super().__init__(scene, block)
         self.used += sum(a.nbytes for a in (*self.packed, *self.index, self.nt) if isinstance(a, np.ndarray))
@@ -91,6 +101,7 @@ class _Replay(_Stream):
         self.launches = None
         self.retry = False
         self.rows: dict[str, list] = {}
+        self.pending: dict[str, list] = {}
         self.keys: dict[tuple, int] = {}
         self.totals: dict[int, np.ndarray] = {}
         self.previous: list = []
@@ -104,11 +115,11 @@ class _Replay(_Stream):
 
     def start(self, ray, copy):
         if self.window.first == 0:
-            # The launch optical path is immutable, including during retraces.
-            # A single source already owns the exact array in global ID order.
+            # Share the immutable path of a single wave source. Mixed
+            # pupils include geometric launches with zero optical path.
             launches = self.launches[0][0]
-            opl = [launch.opl0 for launch in launches.values()]
-            self.launch_state = (np.empty(self.total), opl[0] if len(opl) == 1 else np.concatenate(opl))
+            opl = next(iter(launches.values())).opl0 if len(self.ends) == 1 else np.empty(self.total)
+            self.launch_state = (np.empty(self.total), opl)
         self.crossing_bytes = 0
         # Primary order is source, polarization copy, then global launch ID.
         self.order = [(0, i) for i in range(len(self.ends) * 2)]
@@ -143,9 +154,34 @@ class _Replay(_Stream):
         self.guard(self.crossing_bytes)
         return self.group[rows], np.full(len(chunk[0]), bounce)
 
+    @staticmethod
+    def attach_maps(hits, others, direction):
+        # Match only the selected monitor crossings, even across a seam.
+        # Preserve every primary crossing for the global path census until
+        # the automatic polarization decision has been made.
+        main = hits
+        if direction:
+            keep = _monitor_rows(hits, direction)
+            main = {k: v[keep] for k, v in hits.items()}
+            for i, other in enumerate(others):
+                if other:
+                    selected = _monitor_rows(other, direction)
+                    others[i] = {k: v[selected] for k, v in other.items()} if selected.any() else None
+        state = np.column_stack((main["x"], main["y"], main["dir"][:, :2]))
+        maps = differential_maps(main, others, DIFFERENTIAL, field_keys(main, main["ray"]),
+                                 main.get("optical_path", main["path"]), state)
+        for key, values in zip(("_maps", "_valid", "_across"), maps):
+            if direction and not keep.all():
+                hits[key] = np.zeros((len(keep), *values.shape[1:]), dtype=values.dtype)
+                hits[key][keep] = values
+            else:
+                hits[key] = values
+
     def collect(self, hits_by, state, count, weight, body_rays, body_power, tirs, at_limit, escaped,
                 chief_of, escape, lost):
         self.launch_state[0][self.window.first:self.window.stop] = state[0][0]
+        if len(self.ends) > 1:
+            self.launch_state[1][self.window.first:self.window.stop] = state[0][1]
         arrays = [*count.values(), *weight.values(), body_rays, body_power, tirs, at_limit, escaped]
         for current, old in zip(arrays, self.previous):
             current += old
@@ -162,6 +198,8 @@ class _Replay(_Stream):
                 # Keep one illuminated witness per source and optical path
                 # per batch so paths_meet still sees cross-batch interference.
                 live = np.flatnonzero(h["power"] > 0)
+                if not live.size:
+                    continue
                 owner = np.searchsorted(self.ends, h["ray"][live], side="right")
                 path = h.get("optical_path", h["path"])[live]
                 _, pick = np.unique(owner * PATH_MODULUS + path, return_index=True)
@@ -171,13 +209,23 @@ class _Replay(_Stream):
             self.used += 4096 * len(h["ray"]) + 8192
             self.guard(0)
             if not self.retry:
-                others = [entry.get(name) for entry in hits_by[1:]]
-                state_xy = np.column_stack((h["x"], h["y"], h["dir"][:, :2]))
-                h["_maps"], h["_valid"], h["_across"] = differential_maps(
-                    h, others, DIFFERENTIAL, field_keys(h, h["ray"]), h.get("optical_path", h["path"]), state_xy)
+                self.attach_maps(h, [entry.get(name) for entry in hits_by[1:]], self.selection.get(name))
             labels = np.array([self.keys.setdefault(k, len(self.keys)) for k in self.order])
             h["_group"] = labels[h["_group"]]
-            self.rows.setdefault(name, []).append(h)
+            chunks = self.rows.setdefault(name, [])
+            if len(h["ray"]) < 128:
+                # Bound the number of tiny ndarray headers even when the
+                # caller streams one launch at a time. Never reorder batches.
+                page = self.pending.setdefault(name, [])
+                page.append(h)
+                if len(page) < 64:
+                    continue
+                h = {key: np.concatenate([part[key] for part in page]) for key in h}
+                page.clear()
+                self.used -= 63 * 8192
+            elif name in self.pending:
+                chunks.extend(self.pending.pop(name))
+            chunks.append(h)
         self.guard(0)
         if self.window.stop < self.total:
             return False
@@ -186,22 +234,33 @@ class _Replay(_Stream):
         rank = np.empty(len(self.keys), dtype=np.int64)
         rank[[self.keys[k] for k in sorted(self.keys)]] = np.arange(len(rank))
         for name, chunks in self.rows.items():
+            chunks.extend(self.pending.pop(name, ()))
             bounce = np.concatenate([h.pop("_bounce") for h in chunks])
             group = np.concatenate([h.pop("_group") for h in chunks])
-            # Scatter directly to final storage without an unsorted copy of
-            # each full column (the 4 x 4 transfer matrices in particular).
-            dest = np.empty(len(group), dtype=np.intp)
-            dest[np.lexsort((rank[group], bounce))] = np.arange(len(group))
+            # A single unbranched path already has batch order. Otherwise
+            # restore stable bounce/branch order using one compact index.
+            n = len(group)
+            dest = None
+            if not (np.all(group == group[0]) and np.all(bounce == bounce[0])):
+                dest = np.empty(n, dtype=np.int32 if n <= 2**31-1 else np.intp)
+                dest[np.lexsort((rank[group], bounce))] = np.arange(n, dtype=dest.dtype)
+            del group, bounce
             out = hits_by[0][name] = {}
-            for column, sample in chunks[0].items():
-                out[column] = np.empty((len(group), *sample.shape[1:]), dtype=sample.dtype)
-            start = 0
-            for h in chunks:
-                stop = start + len(h["ray"])
-                for column, values in h.items():
-                    out[column][dest[start:stop]] = values
-                h.clear()
-                start = stop
+            # Release each column as soon as it is assembled. This avoids
+            # holding two copies of every detector while scattering maps.
+            for column in tuple(chunks[0]):
+                if dest is None:
+                    out[column] = np.concatenate([h.pop(column) for h in chunks])
+                else:
+                    sample = chunks[0][column]
+                    out[column] = np.empty((n, *sample.shape[1:]), dtype=sample.dtype)
+                    start = 0
+                    for h in chunks:
+                        values = h.pop(column)
+                        stop = start + len(values)
+                        out[column][dest[start:stop]] = values
+                        start = stop
+            chunks.clear()
         for entry in hits_by[1:]:
             entry.clear()
         return True
@@ -228,8 +287,8 @@ def trace_coherent(scene: Scene, *, batch_size: int = 2048, memory_mb: int | Non
         if replay.limit is not None:
             size = min(size, max(1, (replay.limit - replay.used) // (2048 * 10)))
             replay.guard(2048 * 5 * size)
-        for first in range(0, replay.total, size):
-            replay.window = _LaunchWindow(first, min(first + size, replay.total), {}, {})
+        for window in _launch_windows(batch[0], size):
+            replay.window = window
             result = _trace_batch(batch[:1], bounces, limit, 100., blocking, True, False,
                                   min_child_power=threshold, selective=selective, launch_counts=launch_counts,
                                   stream=replay, replay=replay)
@@ -240,8 +299,7 @@ def trace_coherent(scene: Scene, *, batch_size: int = 2048, memory_mb: int | Non
             launch_counts[1] = counts[0]
         return result
 
-    supported = (scene.physical_field is None and scene.sources and all(s.wave for s in scene.sources)
-                 and all(s.monitor_selection is None for s in scene.traced_surfaces))
+    supported = scene.physical_field is None and any(s.wave for s in scene.sources)
     if supported:
         if memory_mb is not None or sum(s.rays for s in scene.sources) > batch_size:
             try:
@@ -251,6 +309,6 @@ def trace_coherent(scene: Scene, *, batch_size: int = 2048, memory_mb: int | Non
                 if not fallback or memory_mb is not None:
                     raise
     elif not fallback or memory_mb is not None:
-        raise SceneError("Coherent replay requires only wave sources, no physical field or monitor selection")
+        raise SceneError("Coherent replay requires a wave source and no physical field")
     return trace_many([scene], block=block, max_bounces=max_bounces, max_rays=max_rays,
                       min_child_power=min_child_power, record_segments=scene.physical_field is not None)[0]

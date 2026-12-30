@@ -258,10 +258,11 @@ def sequential_design(scene_yaml: str | None = None, scene_path: str | None = No
                       imaging: bool = False, export_only: bool = False, rays: int = 200,
                       batch_size: int = 65536, samples: int = 128, defocus_mm: list[float] | None = None,
                       weights: list[float] | None = None, field_deg: list[float] | None = None,
-                      fields_deg: list[list[float]] | None = None) -> dict[str, Any]:
+                      fields_deg: list[list[float]] | None = None, geometry_only: bool = False) -> dict[str, Any]:
     """Trace a prescription in surface order and return bench_yaml. Use export_only to skip tracing.
     Set optimize for a solved prescription_yaml or imaging for PSF and MTF. Give relative incident
     powers in wavelength order as weights and image plane offsets in mm as defocus_mm.
+    Use geometry_only for equal-weight fixed traces without power or optical path measurements.
     field_deg=[x, y] tilts the imaged field in degrees. Use fields_deg=[[x,y], ...] for geometric tracing and optimization.
     """
     from .sequential.bench import to_bench
@@ -270,7 +271,7 @@ def sequential_design(scene_yaml: str | None = None, scene_path: str | None = No
     spec = _prescription(scene_yaml, scene_path)
     spec, report = run_design(spec, optimize=optimize, imaging=imaging, export_only=export_only,
                               rays=rays, batch_size=batch_size, samples=samples, defocus_mm=defocus_mm,
-                              weights=weights, field_deg=field_deg, fields_deg=fields_deg)
+                              weights=weights, field_deg=field_deg, fields_deg=fields_deg, geometry_only=geometry_only)
     if optimize:
         report["prescription_yaml"] = yaml.safe_dump(prescription_data(spec), sort_keys=False)
     report["bench_yaml"] = yaml.safe_dump(to_bench(spec), sort_keys=False)

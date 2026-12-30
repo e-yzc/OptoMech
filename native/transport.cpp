@@ -165,7 +165,7 @@ void reserve_history(Segments &s, size_t rows) {
 // Power totals are partial sums per bounce. Respect this addition order even
 // when rays are split across workers and scratch chunks.
 struct Totals {
-    std::vector<double> hit, ring, behind, body, clipped, met, passed;
+    std::vector<double> hit, ring, behind, body, clipped, met, passed, through;
     Totals(I n, I b, bool pol) : hit(n), ring(n), behind(n), body(b), clipped(n),
                                    met(pol ? n : 0), passed(pol ? n : 0) {}
 
@@ -177,6 +177,7 @@ struct Totals {
             }
         };
         add(out.hit_power, hit);
+        add(out.through_power, through);
         add(out.stopped_power, ring);
         add(out.from_behind_power, behind);
         add(out.body_power, body);
@@ -223,6 +224,14 @@ Result propagate(std::vector<State> live, const Tables &t, const Params &params,
     out.stopped_power.resize(n);
     out.from_behind_power.resize(n);
     out.body_power.resize(b);
+    std::vector<I> holes;
+    if (params.report_tallies) {
+        for (I k=0; k<n; ++k) if (t.si(k,I_SHAPE)==3) holes.push_back(k);
+        if (!holes.empty()) {
+            out.through.resize(n);
+            out.through_power.resize(n);
+        }
+    }
     std::vector<I> polarizer;
     if (params.polarized) {
         polarizer.resize(n);
@@ -232,6 +241,7 @@ Result propagate(std::vector<State> live, const Tables &t, const Params &params,
             if (t.si(k, I_KIND) == KIND_POLARIZER) polarizer[k] = I(1) << bit++;
     }
     Totals totals(n, b, params.polarized);
+    if (!holes.empty()) totals.through.resize(n);
     std::vector<std::vector<State>> children(n);
     std::vector<std::vector<Polarization>> child_pol(params.polarized ? n : 0);
     std::array<std::vector<Segment>, 3> segments;
@@ -308,10 +318,33 @@ Result propagate(std::vector<State> live, const Tables &t, const Params &params,
                 std::int32_t first = -1;
                 for (I c = 0; !r.order && c < n; ++c) {
                     if (clipping[i * n + c]) {
+                        if (params.solid && k>=0 && k<n && params.solid[k]>=0 &&
+                            params.solid[k]==params.solid[c]) continue;
                         ++out.surface_clipped[c];
                         totals.clipped[c] += r.power;
                         if (first < 0)
                             first = std::int32_t(c);
+                    }
+                }
+                // Crossing an opening makes no hit. Count the incoming
+                // segment exactly once, including a coincident monitor plane.
+                if (!holes.empty() && !r.order) for (I hole : holes) {
+                    if (k == hole) continue;
+                    const auto project = [&](int axis, const Vec& v) {
+                        return v[0]*t.sf(hole,R0+axis)+v[1]*t.sf(hole,R0+3+axis)+v[2]*t.sf(hole,R0+6+axis);
+                    };
+                    const double dz=project(2,r.dir);
+                    if (!dz) continue;
+                    Vec at{};
+                    for (int j=0;j<3;++j) at[j]=r.pos[j]-t.sf(hole,O+j);
+                    const double travel=-project(2,at)/dz;
+                    if (travel<=epsilon || (k>=0 && (h.status==MONITORED ?
+                        travel-distance>epsilon : travel>=distance))) continue;
+                    for (int j=0;j<3;++j) at[j]+=travel*r.dir[j];
+                    const double x=project(0,at),y=project(1,at),limit=t.sf(hole,AP0);
+                    if (x*x+y*y<limit*limit) {
+                        ++out.through[hole];
+                        totals.through[hole]+=r.power;
                     }
                 }
                 // The monitor gate changes recorded light only. Counting, carrying the
@@ -387,6 +420,20 @@ Result propagate(std::vector<State> live, const Tables &t, const Params &params,
                         fields[group].push_back({a, b0, c, d, e, f});
                     }
                 }
+                auto diffract = [&](I slot) {
+                    const auto [a,b0,c,d,e,f] = params.polarized ? pol[offset+i].field : RayField{};
+                    const I path = (r.path*multiplier+k+1)%modulus;
+                    return physics::order(k,slot,h.x,h.y,h.z,r.dir[0],r.dir[1],r.dir[2],r.medium,r.power,
+                        r.opl+r.medium*distance,path,r.wi,multiplier,modulus,
+                        params.polarized && tracked(a,b0,c,d,e,f),a,b0,c,d,e,f,t.sf,t.si,t.sa,t.ntab);
+                };
+                if (params.report_tallies && h.lost && !r.order) {
+                    for (I slot=0; slot<t.si(k,I_NORD); ++slot) if (h.lost & (1 << slot)) {
+                        auto& loss=out.evanescent[{k,slot,r.wavelength_nm}];
+                        ++loss.first;
+                        loss.second+=std::get<4>(diffract(slot));
+                    }
+                }
                 const bool split = h.status == SPLIT || h.status == GHOST;
                 const bool active = h.status == CONTINUES || h.status == DIFFRACTED;
                 const bool keep = split || active || h.status == MONITORED;
@@ -434,13 +481,8 @@ Result propagate(std::vector<State> live, const Tables &t, const Params &params,
                     };
                     if (split) add_child(h.secondary, h.opl, h.child_field);
                     if (h.status == DIFFRACTED) {
-                        const auto [a,b0,c,d,e,f] = params.polarized ? pol[offset+i].field : RayField{};
-                        const I path = (r.path*multiplier+k+1)%modulus;
                         for (I slot=1; slot<t.si(k,I_NORD); ++slot) {
-                            const auto [flag,dx,dy,dz,power,opl,key,x0,x1,y0,y1,z0,z1] = physics::order(
-                                k,slot,h.x,h.y,h.z,r.dir[0],r.dir[1],r.dir[2],r.medium,r.power,
-                                r.opl+r.medium*distance,path,r.wi,multiplier,modulus,
-                                params.polarized && tracked(a,b0,c,d,e,f),a,b0,c,d,e,f,t.sf,t.si,t.sa,t.ntab);
+                            const auto [flag,dx,dy,dz,power,opl,key,x0,x1,y0,y1,z0,z1] = diffract(slot);
                             if (flag == 1) add_child({dx,dy,dz,power,key},opl,{x0,x1,y0,y1,z0,z1});
                         }
                     }
@@ -499,7 +541,8 @@ Result propagate(std::vector<State> live, const Tables &t, const Params &params,
     return out;
 }
 
-Result trace(const std::vector<Ray> &rays, const Packed &p, const Params &params) {
+Result trace(const std::vector<Ray> &rays, const Packed &p, const Params &params,
+             const std::vector<bool>* selected_ids) {
     using namespace physics;
     const I n = I(p.names.size());
     auto rows = [](I count, I stride, size_t size) {
@@ -523,9 +566,10 @@ Result trace(const std::vector<Ray> &rays, const Packed &p, const Params &params
     std::unordered_map<std::string, I> chief;
     std::vector<const std::string *> sources(rays.size());
     for (const auto &r : rays) {
-        const I id = r.id == -1 ? I(live.size()) : r.id;
+        const I id = r.id == -1 ? I(&r-rays.data()) : r.id;
         require(size_t(id) < rays.size() && (r.copy == 0 || (params.polarized && r.copy == 1)),
                 "Invalid polarization launch id or copy");
+        if (selected_ids && !selected_ids->at(id)) continue;
         sources[id] = &r.source;
         live.push_back({r.pos, r.dir, r.power, r.medium, r.opl, r.wavelength_nm, id, r.wi,
                         r.copy * copy_seed, -1, chief.emplace(r.source, id).first->second == id,

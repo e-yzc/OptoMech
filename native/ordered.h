@@ -23,7 +23,7 @@ struct Ray {
 };
 
 // Inline the shared surface math so the compiler can vectorize transmitted rays.
-template<bool dense = false>
+template<bool dense = false, bool geometry_only = false>
 #if defined(__GNUC__) || defined(__clang__)
 __attribute__((always_inline))
 #endif
@@ -56,7 +56,7 @@ inline Ray advance(const Face& f, std::size_t k, bool image, double& z, Ray r) {
     x += t * dx;
     y += t * dy;
     z += t * dz;
-    opl += t * f.index;
+    if constexpr (!geometry_only) opl += t * f.index;
     if (image)
         return {x, y, dx, dy, dz, power, opl, k, detected};
 
@@ -71,7 +71,7 @@ inline Ray advance(const Face& f, std::size_t k, bool image, double& z, Ray r) {
     const double sin2 = transmitted_sine_sq(f.ratio, cosi);
     if (!dense && sin2 > 1.) return {x, y, dx, dy, dz, 0, opl, k, tir};
     const double cost = std::sqrt(std::max(0., 1. - sin2));
-    power *= 1. - reflectance(cosi, cost, f.ratio, -1.);
+    if constexpr (!geometry_only) power *= 1. - reflectance(cosi, cost, f.ratio, -1.);
     std::tie(dx, dy, dz) = transmit(dx, dy, dz, mx, my, mz, f.ratio, cosi, cost);
     const double length = std::sqrt(dz * dz + dx * dx + dy * dy);
     dx /= length;
@@ -133,11 +133,12 @@ struct Columns {
     }
 };
 
+template<bool geometry_only>
 inline bool transmit_strip(const Face& face, std::size_t n, const Columns& before, Columns& after) {
     unsigned bad = 0;
     for (std::size_t i=0; i<n; ++i) {
         double z = before.z[i];
-        const auto r = advance<true>(face, 0, false, z, before.read(i));
+        const auto r = advance<true,geometry_only>(face, 0, false, z, before.read(i));
         after.write(i, r, z);
         bad |= r.status;
     }
@@ -180,24 +181,40 @@ struct Illumination {
     }
 };
 
+using Coordinates = std::array<double,2>;
+
+// Balance the final group over all batches, keeping the strip merge order
+// and respecting the user's limit. Cap image scratch per active worker.
+inline std::size_t batch_limit(std::size_t count,std::size_t limit,std::size_t workers,bool image) {
+    auto cap=std::min(limit,std::size_t(262144));
+    if (image && workers>1) cap=std::min(cap,std::min(workers,std::size_t(16))*16384);
+    if (cap<strip || count<=cap) return std::min(count,cap);
+    cap-=cap%strip;
+    const auto groups=1+(count-1)/cap;
+    const auto balanced=1+(count-1)/groups;
+    return ((balanced+strip-1)/strip)*strip;
+}
+
+template<bool geometry_only=false>
 inline Summary trace(const std::vector<Face>& faces, double launch, double pupil, double power,
                      double wavelength_nm, std::size_t count, std::size_t batch_size, std::size_t workers,
                      double* output = nullptr, optomech::Image* image = nullptr, std::size_t offset = 0,
                      double* sphere = nullptr, MeritSample* merit = nullptr,
-                     std::array<double,2> field_deg = {}) {
+                     std::array<double,2> field_deg = {}, const Coordinates* pupil_cache=nullptr) {
     if (faces.empty() || !count || !batch_size || !workers)
         throw std::invalid_argument("Expected ordered faces and positive ray, batch and worker counts");
-    batch_size = std::min({count, batch_size, std::size_t(262144)});
+    if (geometry_only && (output || image || sphere || merit))
+        throw std::invalid_argument("Geometry-only tracing supports summaries only");
+    batch_size=batch_limit(count,batch_size,workers,image!=nullptr);
     // Merge in fixed global groups even when a user batch ends inside a group.
-    if (batch_size >= strip) batch_size -= batch_size % strip;
     const bool collect = batch_size >= strip;
-    std::vector<Summary> partial(collect ? batch_size/strip : 0);
+    std::vector<Summary> partial(collect ? (batch_size+strip-1)/strip : 0);
     // A single task already visits pixels in launch order.
     const bool buffered = image && batch_size >= parallel_threshold && workers > 1;
     std::vector<Contribution> hits(buffered ? batch_size : 0);
     Summary pending;
     Summary result;
-    const double incident = power * (1. / count);
+    const double incident = geometry_only ? 1. : power * (1. / count);
     const Illumination beam(field_deg, launch-faces.front().vertex);
     // Compute moments about the chief to avoid subtracting the square of
     // a large image height from a nearly identical second moment.
@@ -205,7 +222,7 @@ inline Summary trace(const std::vector<Face>& faces, double launch, double pupil
         Ray chief=beam.start(0.,0.,incident);
         double z=launch;
         for (std::size_t j=0; j<faces.size() && chief.status==detected; ++j)
-            chief=advance(faces[j],j,j+1==faces.size(),z,chief);
+            chief=advance<false,geometry_only>(faces[j],j,j+1==faces.size(),z,chief);
         if (chief.status==detected) {
             result.chief_x=chief.x;
             result.chief_y=chief.y;
@@ -221,13 +238,13 @@ inline Summary trace(const std::vector<Face>& faces, double launch, double pupil
                 if (base >= stop) break;
                 const auto n = std::min(strip, stop-base);
                 for (std::size_t i=0; i<n; ++i) {
-                    const auto [u, v] = optomech::sunflower(first+base+i, count);
+                    const auto [u, v] = pupil_cache ? pupil_cache[first+base+i] : optomech::sunflower(first+base+i,count);
                     lanes[0].write(i, beam.start(u*pupil/2,v*pupil/2,incident), launch);
                 }
                 std::size_t k = 0;
                 // If any lane is exceptional, restart just this face from
                 // intact input columns and classify each crossing separately.
-                while (k+1 < faces.size() && transmit_strip(faces[k], n, lanes[k%2], lanes[1-k%2])) ++k;
+                while (k+1 < faces.size() && transmit_strip<geometry_only>(faces[k], n, lanes[k%2], lanes[1-k%2])) ++k;
                 const auto& input = lanes[k%2];
                 Summary local;
                 for (std::size_t i=0; i<n; ++i) {
@@ -240,7 +257,7 @@ inline Summary trace(const std::vector<Face>& faces, double launch, double pupil
                             const double x=r.x-result.chief_x, y=r.y-result.chief_y;
                             sphere[first+base+i] = r.opl + std::sqrt(d*d + x*x + y*y);
                         }
-                        r = advance(faces[j], j, j+1 == faces.size(), z, r);
+                        r = advance<false,geometry_only>(faces[j], j, j+1 == faces.size(), z, r);
                     }
                     auto relative=r;
                     if (beam.tilted) {

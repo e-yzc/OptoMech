@@ -7,11 +7,15 @@ function decode(encoded) {
   return bytes;
 }
 
+function unpack(payload) {
+  const stream = new Response(decode(payload)).body.pipeThrough(new DecompressionStream('gzip'));
+  return new Response(stream);
+}
+
 async function initialize({runtime, project, files}) {
   const bundle = new Map();
   await Promise.all(Object.entries(runtime).map(async ([name, payload]) => {
-    const stream = new Response(decode(payload)).body.pipeThrough(new DecompressionStream('gzip'));
-    bundle.set(name, await new Response(stream).arrayBuffer());
+    bundle.set(name, await unpack(payload).arrayBuffer());
   }));
 
   // Pyodide resolves its standard library and wheels relative to an absolute URL.
@@ -48,8 +52,8 @@ self.onmessage = async ({data}) => {
   if (data.runtime) {
     ready = initialize(data);
     try {
-      await ready;
-      postMessage({ready: true});
+      const [, editor] = await Promise.all([ready, unpack(data.compressed).text()]);
+      postMessage({ready: true, editor});
     } catch (error) {
       postMessage({error: String(error)});
     }

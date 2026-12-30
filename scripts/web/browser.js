@@ -1,7 +1,7 @@
 // Run the regular workspace UI against a local worker, including all design frames.
 window.bench = (() => {
   const $ = id => document.getElementById(id);
-  const {editor, runtime, project, worker, notices} = JSON.parse($('bundle').textContent);
+  const {editor: compressed, runtime, project, worker, notices} = JSON.parse($('bundle').textContent);
   $('bundle').remove();
   const key = 'optomech.browser.files.v1';
   let files = {}, persistent = true;
@@ -50,6 +50,7 @@ window.bench = (() => {
   let next = 0;
   const url = 'data:text/javascript;charset=utf-8,' + encodeURIComponent(worker);
   const engine = new Worker(url,{type:'module'});
+  let editor;
   const ready = new Promise((resolve,reject) => {
     function fail(error) {
       status.textContent = 'Engine unavailable';
@@ -61,6 +62,7 @@ window.bench = (() => {
     engine.onmessage = ({data}) => {
       if (data.error) return fail(Error(data.error));
       if (data.ready) {
+        editor = data.editor;
         showState();
         return resolve();
       }
@@ -72,7 +74,7 @@ window.bench = (() => {
       pending.get(data.id)?.resolve(data);
       pending.delete(data.id);
     };
-    engine.postMessage({runtime, project, files});
+    engine.postMessage({runtime, project, files, compressed});
   });
   async function request(url, {method = 'GET',body} = {}) {
     await ready;
@@ -90,5 +92,5 @@ window.bench = (() => {
     return new Response(result.body,{status:result.status, headers:{'Content-Type':'application/json','X-OptoMech-UI':'offline'}});
   }
   window.fetch = request;
-  return {editor,request,select};
+  return {get editor() { return editor; }, request, select};
 })();

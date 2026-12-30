@@ -5,6 +5,7 @@
 #include <array>
 #include <cstdint>
 #include <string>
+#include <tuple>
 #include <vector>
 #include <map>
 
@@ -86,6 +87,8 @@ struct Params {
     I ghost_order = 0, ghost_budget = 1000000;
     bool polarized = false;
     bool wave_history = false;
+    bool report_tallies = false;
+    const I* solid = nullptr; // surfaces of one prism share a solid index
     const Branches* decisions = nullptr;
     HitSink* sink = nullptr;
     BatchBudget* budget = nullptr;
@@ -127,11 +130,16 @@ struct Result {
     std::vector<Hit> ghost_hits;
     Segments ghost_segments;
     std::vector<double> pol_met, pol_passed;
+    // (surface, order slot, wavelength) -> (count, incident power in that order)
+    std::map<std::tuple<I,I,double>,std::pair<I,double>> evanescent;
+    std::vector<I> through;
+    std::vector<double> through_power;
     bool ghost_budget_exceeded = false;
     I ghost_dropped = 0, light_at_drop = 0;
 };
 
-Result trace(const std::vector<Ray> &rays, const Packed &packed, const Params &params = {});
+Result trace(const std::vector<Ray> &rays, const Packed &packed, const Params &params = {},
+             const std::vector<bool>* selected_ids = nullptr);
 
 // Non-owning views for callers that already have packed numeric columns.
 // No Python objects are touched while the scheduler runs.

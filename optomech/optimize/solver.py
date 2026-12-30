@@ -460,83 +460,55 @@ def _solve(problem: _Problem, max_iterations: int, x0: np.ndarray | None = None,
     if not math.isfinite(start_merit):
         raise SceneError("optimize: the targets give no finite number in the scene as written (a measure of a beam "
                          "that is not there); trace the scene and act on its diagnostics first")
-    # status: 'converged' (no step lowers the merit, or the model's best would by less than gain_stop of it
-    # and meet no further target, or it is zero),
-    # 'iteration_limit', 'ray_limit' (the next step would pass the cap on rays: the best point so far is kept),
-    # 'numerical_error'
-    # (the trials gave no finite merit and the slopes were not all there, so the search stopped without a minimum),
-    # or 'no_slope' (a target that is not met does not change to first order with any variable: the search is blind
-    # to it here, and where it stopped is no minimum of it).
-    start, history, damping, status = run, [start_merit], 1e-3, "iteration_limit"
+    start = run
     bad_slopes = 0
-    # What the search still owes after its last step: the Jacobian at the result and the trace of the scene as
-    # written out (optimize_dict). The Jacobian of an iteration is that one when the search stops on it. (Owed
-    # without slopes_at_end too: an iteration's own Jacobian is held to it, and the search stops where it would
-    # with them, whichever way it is asked.)
+    # Reserve the end Jacobian and verification trace, even for rejected trials.
     owed = len(variables) + 1
-    J: np.ndarray | None = None  # the slopes at x, invalidated when x moves
-    for _ in range(max_iterations):
-        if history[-1] < 1e-12:
-            status = "converged"
-            break
-        if not problem.affords(0, owed):
-            status = "ray_limit"
-            break
+    J: np.ndarray | None = None
+    trial, trial_run, trial_blocks = x, run, blocks
+    rejected_before = problem.rejected
+    free_hessian: np.ndarray
+    free_gradient: np.ndarray
+
+    def linearize(merit):
+        nonlocal J, bad_slopes, free_hessian, free_gradient, rejected_before
         assert blocks is not None  # its merit is finite (checked at the start, and of every step taken)
         r = np.concatenate(blocks)
         J, bad = _finite(_jacobian(problem, x.tolist(), run, blocks) * scale)
         bad_slopes += bad
         if bad and bad == J.size:
-            status = "numerical_error"
-            break
+            return "numerical_error"
         if float(np.abs(J).max()) < _FLAT:  # nothing answers any variable: no step can be learnt, so try none
-            status = "no_slope"
-            break
+            return "no_slope"
         gradient, hessian = J.T @ r, J.T @ J
         # A variable at a limit that the slope pushes further out stays there for this step.
         free = ~(((x <= lo) & (gradient > 0)) | ((x >= hi) & (gradient < 0)))
         gained, model_step = _predicted_gain(gradient[free], hessian[free][:, free])
-        if gained < gain_stop * history[-1] ** 2 and (
-                gained < _GAIN_FLOOR * history[-1] ** 2 or not _meets_more(problem, blocks, r + J[:, free] @ model_step)):
+        if gained < gain_stop * merit ** 2 and (
+                gained < _GAIN_FLOOR * merit ** 2 or not _meets_more(problem, blocks, r + J[:, free] @ model_step)):
             # The linear model's best step would lower the merit by less than gain_stop of it, and would meet no target
             # not met yet (or gains less than _GAIN_FLOOR, digits of the merit, whatever it meets): a minimum to all
             # that matters. Where the residuals do not vanish there, Gauss-Newton only creeps on (linearly).
-            status = "converged"
-            break
+            return "converged"
         rejected_before = problem.rejected
-        trial = x
-        trial_run, trial_blocks = run, blocks
+        free_hessian, free_gradient = hessian[free][:, free], gradient[free]
+        return free
 
-        def evaluate(candidate):
-            nonlocal trial, trial_run, trial_blocks
-            trial = candidate
-            trial_run = problem.trial(candidate.tolist())
-            trial_blocks = _residuals(problem, trial_run)
-            return _merit(trial_blocks)
+    def evaluate(candidate):
+        nonlocal trial, trial_run, trial_blocks
+        trial = candidate
+        trial_run = problem.trial(candidate.tolist())
+        trial_blocks = _residuals(problem, trial_run)
+        return _merit(trial_blocks)
 
-        # Reserve a slope evaluation and end trace even for rejected trials.
-        h, g = hessian[free][:, free], gradient[free]
-        accepted, limited, trials, finite_trials, damping, trial_merit = native.damped_search(
-            x, lo, hi, scale, free, damping, history[-1], False, lambda d: _damped_step(h, g, d),
-            evaluate, lambda: bool(problem.affords(1, owed)))
-        if limited:
-            status = "ray_limit"
-        if not accepted:
-            # No step lowers the merit: a minimum, as far as the trace can tell. Unless no trial gave a finite
-            # merit at all: then the search cannot tell, and says so rather than claim a minimum.
-            if status != "ray_limit":
-                if trials and problem.rejected - rejected_before == trials:
-                    status = "collision_limit"
-                else:
-                    status = "numerical_error" if trials and not finite_trials else "converged"
-            break
-        gain = history[-1] - trial_merit
+    def accept():
+        nonlocal x, run, blocks, J
         x, run, blocks = trial, trial_run, trial_blocks
         J = None
-        history.append(trial_merit)
-        if gain < 1e-9 * max(history[-1], 1e-9):
-            status = "converged"
-            break
+
+    history, status = native.placement_search(
+        x, lo, hi, scale, start_merit, max_iterations, linearize, lambda d: _damped_step(free_hessian, free_gradient, d),
+        evaluate, lambda count: bool(problem.affords(count, owed)), accept, lambda: problem.rejected - rejected_before)
     if J is None and slopes_at_end:
         J, bad = _finite(_jacobian(problem, x.tolist(), run, blocks) * scale)
         bad_slopes += bad

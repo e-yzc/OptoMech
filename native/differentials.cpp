@@ -181,8 +181,12 @@ Groups differentials(const Scene& scene, const Result& main, std::size_t workers
     params.wave_history = true;
     params.decisions = &main.decisions;
     params.polarized = scene.polarized;
+    // Differential replay only needs wave sources. Retain original launch
+    // IDs so the main trace's branch decisions and both Jones copies match.
+    std::vector<bool> selected(launch.size());
+    for (std::size_t i=0;i<launch.size();++i) selected[i]=launch[i].source->wave;
     for (int role=0; role<4; ++role) {
-        auto other = trace(neighbours(scene,launch,role+1),scene.packed,params);
+        auto other = trace(neighbours(scene,launch,role+1),scene.packed,params,&selected);
         if (other.ray_limit || other.stopped_at_bounce_limit)
             throw std::runtime_error("Differential trace exceeded ray or bounce limit");
         for (const auto& s : other.wave_steps) {

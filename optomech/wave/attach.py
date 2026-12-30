@@ -452,6 +452,10 @@ def attach(hits: dict, launches: dict, sources: list, firsts: dict, launch_power
             # allow; wider ones (held so by their tilt error) do not narrow with more rays.
             if min(footprint(L, x) for x in widths) == footprint(L, width):
                 beam_edge_rays[mine] = src.rays
+    if len(launches) < len(sources):
+        # A geometric source launches no differentials. Unmatched lookup
+        # slots can point into a neighbouring wave source, never its own map.
+        J[beam_owner < 0] = 0.
     if beam_kinked.any():
         hits["beam_kinked"] = beam_kinked
     if cuts:  # what each beamlet holds of the launch field of its own piece of the cut beam (edge_power)

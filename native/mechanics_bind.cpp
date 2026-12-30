@@ -25,6 +25,14 @@ Body box(nb::handle s) {
             nb::cast<double>(s.attr("yaw")), nb::cast<bool>(s.attr("round"))};
 }
 
+std::vector<Component> components(nb::list shapes) {
+    std::vector<Component> result;
+    result.reserve(shapes.size());
+    for (auto s : shapes)
+        result.push_back({box(s), nb::cast<std::string>(s.attr("owner")), nb::cast<std::string>(s.attr("role"))});
+    return result;
+}
+
 struct Bounds {
     Body body;
     bool optic;
@@ -156,6 +164,36 @@ void bind_mechanics(nb::module_& m) {
     m.def("bounds_overlap", [](nb::handle a, nb::handle b) { return Bounds(a).overlaps(Bounds(b)); });
     m.def("body_corners", [](nb::handle s) { return corners(box(s)); });
     m.def("body_overrun", [](nb::handle s, nb::dict t) { return overrun(box(s), board(t)); });
+    nb::list mated;
+    for (auto& roles : mated_roles) mated.append(nb::make_tuple(roles[0],roles[1]));
+    m.attr("MATED_ROLES") = nb::tuple(mated);
+    m.def("checked_pair", &checked_pair);
+    m.def("axial_box", [](XYZ pos, XYZ axis, double radius, double z0, double z1) {
+        return shape(axial_box(pos,axis,radius,z0,z1));
+    });
+    m.def("upright_size", [](XYZ size, double pitch) {
+        Body b{{},size};
+        b.pitch = pitch;
+        return vec(upright_body(b).size);
+    });
+    m.def("primitive_pairs", [](nb::list shapes, double tolerance) {
+        nb::list pairs;
+        for (auto pair : near_pairs(components(shapes),tolerance)) pairs.append(nb::make_tuple(pair[0],pair[1]));
+        return pairs;
+    });
+    m.def("primitive_collisions", [](nb::list shapes, nb::handle table, double tolerance) {
+        auto bodies = components(shapes);
+        std::optional<Body> slab;
+        if (!table.is_none()) slab = box(table);
+        std::vector<Collision> contacts;
+        {
+            nb::gil_scoped_release release;
+            contacts = primitive_collisions(bodies,slab,tolerance);
+        }
+        nb::list result;
+        for (auto c : contacts) result.append(nb::make_tuple(c.first,c.second,c.depth));
+        return result;
+    }, nb::arg("shapes"), nb::arg("table").none(), nb::arg("tolerance"));
     m.def("body_penetration", [](nb::handle a, nb::handle b) { return penetration(box(a), box(b)); });
     m.def("body_frame", [](double yaw, double pitch) {
         auto axes = frame(yaw, pitch);

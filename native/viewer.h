@@ -6,12 +6,56 @@
 #include <cmath>
 #include <cstdint>
 #include <map>
+#include <limits>
+#include <stdexcept>
 #include <set>
 #include <unordered_map>
 #include <vector>
 
 namespace om::viewer {
 using Index = std::int64_t;
+
+// Match round(float, 5) at decimal half steps. The scaled product can
+// round to a half even when the input lies just to one side of it.
+inline double spot_coordinate(double v) {
+    if (!std::isfinite(v) || std::abs(v)>=68719476736.) return v;
+    const double scaled=std::abs(v)*100000.;
+    const double lower=std::floor(scaled);
+    bool up=scaled-lower>.5;
+    if (scaled-lower==.5) {
+        const double remainder=std::fma(std::abs(v),100000.,-scaled);
+        up=remainder>0 || (remainder==0 && (static_cast<Index>(lower)&1));
+    } else if (scaled>=4503599627370496.) {
+        // ULP of the product is already one. Its nearest integer is exact.
+        return std::copysign(scaled/100000.,v);
+    }
+    return std::copysign((lower+up)/100000.,v);
+}
+
+// A picked ray may have both polarization copies or several coincident
+// branches. Match the displayed endpoints, then minimize the OPL jump.
+// The input is sorted by bounce, with transport order preserved on ties.
+inline void parents(const Index* bounce, const double* start, const double* end,
+                    const double* opl, const double* arrival, std::size_t n, Index* out) {
+    std::size_t previous=0, first=0;
+    for (std::size_t i=0;i<n;++i) {
+        if (bounce[i]<0 || (i && bounce[i]<bounce[i-1]))
+            throw std::invalid_argument("Expected ordered nonnegative bounces");
+        if (bounce[i]!=bounce[first]) {previous=first;first=i;}
+        out[i]=-1;
+        if (!first || bounce[previous]!=bounce[i]-1) continue;
+        double nearest=std::numeric_limits<double>::infinity();
+        for (auto j=previous;j<first;++j) {
+            bool same=true;
+            for (int k=0;k<3;++k) {
+                const double v=start[3*i+k];
+                same &= std::abs(end[3*j+k]-v)<=1e-3+1e-5*std::abs(v);
+            }
+            const double delta=std::abs(arrival[j]-opl[i]);
+            if (same && delta<=nearest) {out[i]=Index(j);nearest=delta;}
+        }
+    }
+}
 
 // Use exact world endpoints, including the sign-insensitive equality of zero,
 // to join a branch to its parent before any display rounding.

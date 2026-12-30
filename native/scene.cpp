@@ -651,6 +651,7 @@ void element(Scene& scene, Records& records, const Value& spec, std::vector<Surf
         }
         if (kind == KIND_MIRROR) {
             face.profile = profile(params, "");
+            e.front = face.profile;
             require(face.curvature || !face.profile.conic, "conic requires a curved mirror");
             face.profile.height(face.curvature, e.diameter/2);
         }
@@ -904,7 +905,10 @@ Scene build_scene(const Value& root, Records& records, LaunchMode mode) {
     std::vector<Surface> faces, edges;
     for (const auto& spec : root.get("elements").list()) {
         unique_name(spec);
+        const auto before = faces.size(), rim = edges.size();
         element(scene, records, spec, faces, edges);
+        scene.elements.back().faces = faces.size()-before;
+        scene.elements.back().edges = edges.size()-rim;
     }
     if (root.has("obstacles")) {
         for (const auto& spec : root.get("obstacles").list()) {

@@ -245,16 +245,31 @@ def propagate_sheets(sheets: Iterable[PupilSheet], grid: AngularGrid, distance_m
     return scaled_fresnel(total, grid, output, distance_mm)
 
 
-def _sample(beam: np.ndarray, grid: AngularGrid, x: np.ndarray, y: np.ndarray) -> np.ndarray:
-    """Remove the mean phase ramp before cubic interpolation, then restore it.
+def _sample(beam: np.ndarray, grid: AngularGrid, x: np.ndarray, y: np.ndarray, *, refocus: bool) -> np.ndarray:
+    """Remove resolved phase ramps before interpolation, then restore them.
 
-    Even a small collimator displacement can produce many cycles across the
-    pupil. Interpolating the phasors directly would attenuate a tilted wave.
+    A pupil that crossed a real focus can have many cycles of quadratic
+    phase. Estimate its curvature from consecutive local phase steps and
+    accept it only if it reduces variation after linear tilt is removed.
     """
-    def slope(a: np.ndarray) -> float:
-        return float(np.angle(np.einsum("ij,ij->", a[:, 1:], a[:, :-1].conj())) / grid.pitch_mm)
+    def slope(a: np.ndarray) -> complex:
+        return complex(np.einsum("ij,ij->", a[:, 1:], a[:, :-1].conj()))
 
-    kx, ky = slope(beam), slope(beam.T)
+    def quadratic(a: np.ndarray) -> float:
+        return float(np.angle(slope(a[:, 1:]*a[:, :-1].conj())) / (2*grid.pitch_mm**2))
+
+    sx, sy = slope(beam), slope(beam.T)
+    qx = qy = 0.
+    if refocus:
+        qx, qy = quadratic(beam), quadratic(beam.T)
+        flat = beam * np.exp(-1j * (qx*grid.x**2 + qy*grid.x[:, None]**2))
+        tx, ty = slope(flat), slope(flat.T)
+        if abs(tx) + abs(ty) > abs(sx) + abs(sy):
+            beam, sx, sy = flat, tx, ty
+        else:
+            qx = qy = 0.
+        del flat
+    kx, ky = np.angle(sx) / grid.pitch_mm, np.angle(sy) / grid.pitch_mm
     envelope = beam * np.exp(-1j * (kx * grid.x + ky * grid.x[:, None]))
 
     def weights(z: np.ndarray) -> tuple[np.ndarray, tuple]:
@@ -272,12 +287,15 @@ def _sample(beam: np.ndarray, grid: AngularGrid, x: np.ndarray, y: np.ndarray) -
         for row, a in enumerate(wy, -1):
             for col, b in enumerate(wx, -1):
                 values += a*b * envelope[j+row, i+col]
-        sampled[sl] = values * np.exp(1j * (kx*x[sl] + ky*y[sl]))
+        phase = kx*x[sl] + ky*y[sl]
+        if qx or qy:
+            phase += qx*x[sl]**2 + qy*y[sl]**2
+        sampled[sl] = values * np.exp(1j * phase)
     return sampled
 
 
 def _receive(beam: np.ndarray, grid: AngularGrid, back: _Sheet, u: np.ndarray, v: np.ndarray,
-             target: Element, output_width_mm: float | None) -> tuple[AngularGrid, np.ndarray, dict]:
+             target: Element, output_width_mm: float | None, *, refocus: bool) -> tuple[AngularGrid, np.ndarray, dict]:
     lam = grid.wavelength_nm * 1e-6
     mode = target.mode_field
     mfd = float(mode.diameter_mm(grid.wavelength_nm)[0]) if mode else 0.
@@ -286,7 +304,7 @@ def _receive(beam: np.ndarray, grid: AngularGrid, back: _Sheet, u: np.ndarray, v
     if (back.valid & ~inside).any():
         raise SceneError("The mapped receiving pupil exceeds width_mm. Increase the pupil window.")
     x, y = np.where(back.valid, back.x, 0.), np.where(back.valid, back.y, 0.)
-    incident = _sample(beam, grid, x, y)
+    incident = _sample(beam, grid, x, y, refocus=refocus)
     angular = incident * np.sqrt(back.area * back.transmission)
     pupil = float(np.sum(abs(angular)**2) * back.pitch**2)
     angular *= back.phase(lam, abs(angular)**2)
@@ -331,51 +349,70 @@ def _clear_extent(face: Surface, axis: np.ndarray) -> float:
     return float(r * np.linalg.norm(np.cross(face.frame[2], axis))) + _sag_bound(face, r)
 
 
-def _focus_gap(optics: list[Surface], src: Source) -> int | None:
-    """Find an interior focus between two complete refracting elements.
+def _focus_gaps(optics: list[Surface], src: Source, *, point: bool = False) -> list[int]:
+    """Air gaps where at least one illuminated pencil crosses a caustic.
 
-    In air the transverse Jacobian of a narrow pencil is affine in z.
-    Its determinant is quadratic, so a point focus can have the same
-    orientation on both sides. Check the extremum as well as both ends.
+    Between complete elements the transverse Jacobian of a pencil is affine
+    in z. Its determinant is quadratic. Check its extremum as well as both
+    ends to detect a point focus with equal parity on either side.
     """
-    split = next((i for i, s in enumerate(optics) if s.element != optics[0].element), None)
-    if split is None or any(s.kind != "refract" or s.element != optics[split].element for s in optics[split:]):
-        return None
-    front = optics[:split]
-    if any(s.kind != "refract" for s in front) or not any(s.curvature or s.curvature_y or s.asphere for s in front):
-        return None
-    base = np.asarray(front[-1].origin)
-    gap = np.asarray(optics[split].origin) - base
-    length = float(np.linalg.norm(gap))
-    if not length:
-        return None
-    frame = np.asarray(frame_from_axis(gap))
-    near = _clear_extent(front[-1], frame[2])
-    far = length - _clear_extent(optics[split], frame[2])
-    if far <= near:
-        return None
-    hit, rays, _, _, valid = _pencil(front, src)
-    dz = rays @ frame[2]
-    if not valid.all() or np.any(dz <= 1e-8):
-        return None
-    slopes = rays[0] @ frame[:2].T / dz[0, :, None]
-    xy = (hit[0]-base) @ frame[:2].T + (near - (hit[0]-base) @ frame[2])[:, None]*slopes
-    a = xy[1:] - xy[0]
-    b = (slopes[1:] - slopes[0]) * (far-near)
-    c0, c2 = np.linalg.det(a), np.linalg.det(b)
-    c1 = np.linalg.det(a+b) - c0 - c2
-    t = -c1/(2*c2) if c2 else 0.
-    if (c0 * (c0+c1+c2) <= 0 or
-            (0 < t < 1 and (c0 + t*(c1+t*c2))*np.sign(c0) <= abs(c0)*1e-10)):
-        return split
-    return None
+    gaps = []
+    powered = False
+    for i, face in enumerate(optics[:-1], 1):
+        if face.curvature or face.curvature_y or face.asphere:
+            powered = True
+        if not powered or face.element == optics[i].element:
+            continue
+        base = np.asarray(face.origin)
+        gap = np.asarray(optics[i].origin) - base
+        length = float(np.linalg.norm(gap))
+        if not length:
+            continue
+        frame = np.asarray(frame_from_axis(gap))
+        near = _clear_extent(face, frame[2])
+        far = length - _clear_extent(optics[i], frame[2])
+        if far <= near:
+            continue
+        hit, rays, _, _, valid = _pencil(optics[:i], src, peripheral=True, point=point)
+        dz = rays @ frame[2]
+        ok = np.all(valid & (dz > 1e-8), axis=1)
+        if not ok.any():
+            continue
+        slopes = rays[ok] @ frame[:2].T / dz[ok, :, None]
+        delta = hit[ok] - base
+        xy = delta @ frame[:2].T + (near - delta @ frame[2])[..., None]*slopes
+        a = xy[:, 1:] - xy[:, :1]
+        b = (slopes[:, 1:] - slopes[:, :1]) * (far-near)
+        c0, c2 = np.linalg.det(a), np.linalg.det(b)
+        c1 = np.linalg.det(a+b) - c0 - c2
+        t = np.divide(-c1, 2*c2, out=np.zeros_like(c1), where=c2 != 0)
+        if np.any((c0 * (c0+c1+c2) <= 0) |
+                  ((0 < t) & (t < 1) & ((c0 + t*(c1+t*c2))*np.sign(c0) <= abs(c0)*1e-10))):
+            gaps.append(i)
+    return gaps
 
 
-def _pencil(optics: list[Surface], src: Source):
+def _pencil(optics: list[Surface], src: Source, *, peripheral: bool = False, point: bool = False):
     frame = np.asarray(src.frame)
     step = optics[0].aperture_radius * 1e-4
     origins = np.asarray(src.position) + step * np.vstack((np.zeros(3), frame[:2]))
-    return trace_mesh(optics, origins[None], frame[2], src.wavelength_nm)
+    if not peripheral:
+        return trace_mesh(optics, origins[None], frame[2], src.wavelength_nm)
+    radius = 2 * gaussian_beam(src)[3] if src.type == "gaussian" else src.diameter/2
+    if point:
+        lam, waist, _, _, _ = gaussian_beam(src)
+        distance = math.dist(src.position, optics[0].origin)
+        radius = 2 * distance * lam / (math.pi * waist)
+    radius = min(radius, optics[0].aperture_radius)
+    phi = np.arange(12) * (math.tau / 12)
+    ring = radius * (np.cos(phi)[:, None]*frame[0] + np.sin(phi)[:, None]*frame[1])
+    offsets = np.vstack((np.zeros(3), .5*ring, .95*ring))
+    mesh = origins[None] + offsets[:, None]
+    if point:
+        directions = mesh - np.asarray(src.position) + distance * frame[2]
+        directions /= np.linalg.norm(directions, axis=2, keepdims=True)
+        return trace_mesh(optics, np.asarray(src.position), directions, src.wavelength_nm)
+    return trace_mesh(optics, mesh, frame[2], src.wavelength_nm)
 
 
 def _near_focus(optics: list[Surface], src: Source, detector: Surface) -> bool:
@@ -406,20 +443,53 @@ def _incident(optics: list[Surface], initial: np.ndarray, src: Source, grid: Ang
     return _project(optics, origins, frame[2], grid.pitch_mm, origin, axes, grid), beam
 
 
-def _through(optics: list[Surface], initial: np.ndarray, src: Source, grid: AngularGrid,
-             detector: Surface) -> tuple[AngularGrid, np.ndarray, dict]:
-    """Carry a broad beam through a prescription and diffract to a non-focal plane."""
-    sheet, beam = _incident(optics, initial, src, grid, np.asarray(detector.origin), np.asarray(detector.frame))
-    if sheet.z > 0:
-        raise SceneError("The detector overlaps the final pupil. Check its position and tilt.")
-    pupil, projected = _forward(sheet, beam, grid)
-    if sum(s.kind == "mirror" for s in optics) % 2:
-        pupil *= -1
-    result = grid.propagate(pupil, -sheet.z)
-    step = dict(element=optics[-1].element, kind="mesh_group", surfaces=[s.name for s in optics],
-                incident_power=grid.power(beam), power=grid.power(pupil), projected_power=projected)
-    return grid, result, dict(path=[step], sampled_power=grid.power(initial), pupil_width_mm=grid.width_mm,
-                              pupil_power=grid.power(pupil), focus_power=grid.power(result), mesh_method="forward")
+def _next_group(optics: list[Surface], beam: np.ndarray, grid: AngularGrid, base: np.ndarray,
+                frame: np.ndarray, z: float, origin: np.ndarray, axes: np.ndarray) -> tuple[_Sheet, np.ndarray]:
+    """Restart a ray sheet from a diffracted field just before the next lens.
+
+    The wrapped phase between adjacent pixels gives the local transverse
+    direction cosines. Carry the incident eikonal into the output sheet so
+    both its projected slope and its accumulated phase include that tilt.
+    """
+    first = optics[0]
+    lead = float((np.asarray(first.origin)-base) @ frame[2]) - _clear_extent(first, frame[2]) - 1e-6
+    if lead <= z:
+        raise SceneError("No clear air to restart the pupil mesh before the next lens.")
+    incident = grid.propagate(beam, lead-z)
+    lam = grid.wavelength_nm * 1e-6
+    amplitude = abs(incident)
+    # Anchor each unwrapped row at the brightest column. A phase singularity
+    # inside the illuminated pupil cannot define a single incident sheet.
+    col = int(np.argmax(amplitude) % grid.samples)
+    phase = np.unwrap(np.angle(incident), axis=1)
+    anchor = phase[:, col:col+1]
+    phase += np.unwrap(anchor, axis=0) - anchor
+    live = amplitude > .001 * amplitude.max()
+    for axis in (0, 1):
+        adjacent = live[1:] & live[:-1] if axis == 0 else live[:, 1:] & live[:, :-1]
+        if np.any(abs(np.diff(phase, axis=axis)[adjacent]) >= .9*math.pi):
+            raise SceneError("Intermediate pupil phase approaches Nyquist. Increase samples or separate wavefront sheets.")
+    opl = phase * (lam / math.tau)
+    dy, dx = np.gradient(opl, grid.pitch_mm)
+    # Do not infer a normal from a dark node or noisy discarded tail.
+    valid = live.copy()
+    valid[:, 1:] &= live[:, :-1]
+    valid[:, :-1] &= live[:, 1:]
+    valid[1:] &= live[:-1]
+    valid[:-1] &= live[1:]
+    if np.sum(amplitude[~valid]**2) > 1e-4 * np.sum(amplitude**2):
+        raise SceneError("Intermediate pupil has unresolved internal edges. Refine the mesh.")
+    dx[~valid] = dy[~valid] = 0.
+    r2 = dx**2 + dy**2
+    if np.any(r2 >= 1):
+        raise SceneError("Intermediate pupil has non-propagating directions. Refine the mesh.")
+    rays = np.sqrt(1-r2)[..., None]*frame[2]
+    rays += dx[..., None]*frame[0] + dy[..., None]*frame[1]
+    origins = base + lead*frame[2] + grid.x[:, None]*frame[0] + grid.x[:, None, None]*frame[1]
+    del phase, incident, dx, dy, r2, live
+    sheet = _project(optics, origins, rays, grid.pitch_mm, origin, axes, grid, aperture=valid)
+    sheet.opl += opl
+    return sheet, amplitude
 
 
 def mesh_relay(faces: list[Surface], src: Source, target: Element, grid: AngularGrid, bores: dict[str, float],
@@ -430,12 +500,8 @@ def mesh_relay(faces: list[Surface], src: Source, target: Element, grid: Angular
         raise SceneError("A mount bore combined with a shaped pupil is unsupported")
     optics = [replace(s, aperture_radius=min(s.aperture_radius, used[s.element])) if s.element in used else s
               for s in faces[:-1]]
-    if (initial is not None and target.mode_field is None and output_width_mm is None
-            and not _near_focus(optics, src, faces[-1])):
-        out, image, details = _through(optics, initial, src, grid, faces[-1])
-        if used:
-            details["mount_bore_radius_mm"] = used
-        return out, image, details
+    forward = (initial is not None and target.mode_field is None and output_width_mm is None
+               and not _near_focus(optics, src, faces[-1]))
     path = []
     position = np.asarray(src.position)
     frame = np.asarray(src.frame)
@@ -459,24 +525,46 @@ def mesh_relay(faces: list[Surface], src: Source, target: Element, grid: Angular
             raise SceneError("Projected pupil power exceeds launch power. Refine the mesh.")
         path.append(dict(element=optics[0].element, kind="mesh_group", incident_power=sampled,
                          power=grid.power(beam), projected_power=projected))
-        receiver = optics[split:]
-    elif (split := _focus_gap(optics, src)) is not None:
-        # Preserve the complex launch field on the exit pupil. Only the
-        # homogeneous gap is crossed by diffraction, including its Gouy phase.
-        base = np.asarray(optics[split-1].origin)
-        frame = np.asarray(frame_from_axis(np.asarray(optics[split].origin) - base))
-        front, incident = _incident(optics[:split], initial, src, grid, base, frame)
-        sampled = grid.power(initial)
-        beam, projected = _forward(front, incident, grid)
-        z = front.z
-        del front
-        path.append(dict(element=optics[0].element, kind="mesh_group", incident_power=grid.power(incident),
-                         power=grid.power(beam), projected_power=projected, propagation="angular_spectrum"))
-        receiver = optics[split:]
+        start = split
     else:
         beam = initial
         sampled = grid.power(beam)
-        receiver = optics
+        start = 0
+    gaps = [i for i in _focus_gaps(optics, src, point=initial is None) if i > start]
+    if forward:
+        gaps.append(len(optics))
+    for stop in gaps:
+        group = optics[start:stop]
+        if stop == len(optics):
+            origin = np.asarray(faces[-1].origin)
+            axes = np.asarray(faces[-1].frame)
+        else:
+            origin = np.asarray(group[-1].origin)
+            axes = np.asarray(frame_from_axis(np.asarray(optics[stop].origin) - origin))
+        if start == 0:
+            front, incident = _incident(group, beam, src, grid, origin, axes)
+        else:
+            front, incident = _next_group(group, beam, grid, base, frame, z, origin, axes)
+        base, frame, z = origin, axes, front.z
+        beam, projected = _forward(front, incident, grid)
+        del front
+        path.append(dict(element=group[-1].element, kind="mesh_group", surfaces=[s.name for s in group],
+                         incident_power=grid.power(incident), power=grid.power(beam), projected_power=projected,
+                         propagation="angular_spectrum"))
+        del incident
+        start = stop
+    if forward:
+        if z > 0:
+            raise SceneError("The detector overlaps the final pupil. Check its position and tilt.")
+        if sum(s.kind == "mirror" for s in optics) % 2:
+            beam *= -1
+        image = grid.propagate(beam, -z)
+        details = dict(path=path, sampled_power=sampled, pupil_width_mm=grid.width_mm,
+                       pupil_power=grid.power(beam), focus_power=grid.power(image), mesh_method="forward")
+        if used:
+            details["mount_bore_radius_mm"] = used
+        return grid, image, details
+    receiver = optics[start:]
     # Use the same focal reference as the radial solver in the axial limit.
     # A detector displacement translates the Fourier window, independently
     # of the lens prescription. A folded route has no common launch axis.
@@ -497,7 +585,7 @@ def mesh_relay(faces: list[Surface], src: Source, target: Element, grid: Angular
     beam = grid.propagate(beam, back.z - z)
     if sum(s.kind == "mirror" for s in optics) % 2:
         beam *= -1
-    out, focus, details = _receive(beam, grid, back, u, v, target, output_width_mm)
+    out, focus, details = _receive(beam, grid, back, u, v, target, output_width_mm, refocus=len(path) > 1)
     path.append(dict(element=receiver[-1].element, kind="mesh_group", surfaces=[s.name for s in receiver],
                      incident_power=grid.power(beam), power=details["pupil_power"], distance_mm=back.z - z))
     details.update(path=path, sampled_power=sampled, pupil_width_mm=grid.width_mm, mesh_method="focal")

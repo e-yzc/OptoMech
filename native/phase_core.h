@@ -2,6 +2,7 @@
 #include "complex_math.h"
 #include <cstdint>
 #include <numeric>
+#include <limits>
 #include <stdexcept>
 #include <vector>
 
@@ -33,9 +34,8 @@ inline void carry_one(const double *v, const double *in, const double *dest, boo
 }
 
 // Resolve phase branches on the launch-neighbour graph in stable order.
-template<class Start, class Neighbours, class Amplitudes, class Order, class Signs>
-void flood_signs(std::size_t n, const Start& start, const Neighbours& nbr, const Amplitudes& c,
-                 const Order& order, const Signs& sign) {
+template<class Visit, class Amplitudes, class Order, class Signs>
+void flood(std::size_t n, const Visit& visit, const Amplitudes& c, const Order& order, const Signs& sign) {
     std::vector<Int> queue(n);
     for (size_t i = 0; i < n; ++i)
         sign(i) = c(i) == Complex{} ? 1 : 0;
@@ -48,41 +48,62 @@ void flood_signs(std::size_t n, const Start& start, const Neighbours& nbr, const
         for (size_t head = 0; head < tail; ++head) {
             const Int i = queue[head];
             const Complex ci = c(i) * double(sign(i));
-            for (Int e = start(i); e < start(i+1); ++e) {
-                const Int j = nbr(e);
-                if (sign(j)) continue;
+            visit(i,[&](Int j) {
+                if (sign(j)) return;
                 sign(j) = c(j).real() * ci.real() + c(j).imag() * ci.imag() >= 0 ? 1 : -1;
                 queue[tail++] = j;
-            }
+            });
         }
     }
 }
 
-// Build the undirected adjacency in the exact traversal order of a
-// stable grouping of directed edges, then reverse edges. No edge sort or
-// second copy of the directed graph is needed.
+template<class Start, class Neighbours, class Amplitudes, class Order, class Signs>
+void flood_signs(std::size_t n, const Start& start, const Neighbours& nbr, const Amplitudes& c,
+                 const Order& order, const Signs& sign) {
+    flood(n,[&](Int i, const auto& add) {
+        for (Int e=start(i); e<start(i+1); ++e) add(nbr(e));
+    },c,order,sign);
+}
+
+// The arrival table already stores every forward edge. Only build reverse
+// edges when a phase cut might change a sign. Fill them from the back to
+// restore the stable row order while reusing the prefix sums as cursors.
 template<class Arrival, class Amplitudes, class Order, class Signs>
 void arrival_signs(std::size_t n, std::size_t k, const Arrival& arrival, const Amplitudes& c,
                    const Order& order, const Signs& sign) {
-    std::vector<Int> starts(n+1);
-    for (std::size_t i=0; i<n; ++i)
+    std::vector<std::size_t> starts(n+1);
+    bool cut = false;
+    for (std::size_t i=0; i<n; ++i) {
         for (std::size_t slot=0; slot<k; ++slot) {
             Int j = arrival(i,slot);
             if (j < 0) continue;
             if (std::size_t(j) >= n) throw std::invalid_argument("Beamlet neighbour out of range");
-            ++starts[i+1];
-            ++starts[j+1];
+            ++starts[j];
+            if (!cut && !(c(j).real()*c(i).real()+c(j).imag()*c(i).imag() >= 0)) cut = true;
         }
+    }
+    if (!cut) {
+        for (std::size_t i=0; i<n; ++i) sign(i)=1;
+        return;
+    }
     std::partial_sum(starts.begin(),starts.end(),starts.begin());
-    auto cursor = starts;
-    std::vector<Int> edges(starts.back());
-    for (bool reverse : {false,true})
-        for (std::size_t i=0; i<n; ++i)
-            for (std::size_t slot=0; slot<k; ++slot) {
+    auto walk = [&](auto index) {
+        std::vector<decltype(index)> reverse(starts.back());
+        for (std::size_t i=n; i-- > 0;)
+            for (std::size_t slot=k; slot-- > 0;) {
                 Int j = arrival(i,slot);
-                if (j >= 0) edges[cursor[reverse ? j : i]++] = reverse ? i : j;
+                if (j >= 0) reverse[--starts[j]]=static_cast<decltype(index)>(i);
             }
-    flood_signs(n,[&](Int i) { return starts[i]; },[&](Int i) { return edges[i]; },c,order,sign);
+        flood(n,[&](Int i, const auto& add) {
+            for (std::size_t slot=0; slot<k; ++slot) {
+                Int j=arrival(i,slot);
+                if (j >= 0) add(j);
+            }
+            for (auto e=starts[i]; e<starts[i+1]; ++e) add(reverse[e]);
+        },c,order,sign);
+    };
+    if (n <= std::numeric_limits<std::uint32_t>::max()) walk(std::uint32_t{});
+    else walk(Int{});
 }
 
 // Number of line foci on a main ray segment from its four launch differentials.

@@ -83,7 +83,7 @@ double dimension(const Value& m, const std::string& key) { return m.get(key).num
 
 using Labels = std::vector<std::pair<std::string, std::string>>;
 
-void add_cages(const Scene& scene, const std::optional<Table>& table, std::vector<Body>& fixed, Labels& labels) {
+void add_cages(Scene& scene, const std::optional<Table>& table, std::vector<Body>& fixed, Labels& labels) {
     if (scene.cages.is_null()) return;
     if (!table || !scene.cages.is_map()) throw std::invalid_argument("cages require a table and a mapping");
     std::map<std::string, const Element*> elements;
@@ -118,6 +118,7 @@ void add_cages(const Scene& scene, const std::optional<Table>& table, std::vecto
                 }
                 if (std::hypot(delta[0], delta[1]) > 10)
                     throw std::invalid_argument(name + ": cage centre must be within 10 mm of a table hole");
+                scene.cage_anchors[name] = {xy, XY{xy[0]-delta[0], xy[1]-delta[1]}};
                 auto bodies = cage_frame(xy);
                 for (size_t i = 0; i < bodies.size(); ++i) {
                     fixed.push_back(bodies[i]);
@@ -242,9 +243,9 @@ Stack resolve(const Element& e, Records& records, std::vector<Support>& supports
 }
 } // namespace
 
-std::vector<Assembly> pack_mechanics(const Scene& scene, Records& records, om::transport::Packed& packed) {
+std::vector<Assembly> pack_mechanics(Scene& scene, Records& records, om::transport::Packed& packed) {
     using namespace mech;
-    std::optional<Table> t;
+    auto& t = scene.board;
     double slab_height = 0;
     if (!scene.table.is_null()) {
         scene.table.keys({"part", "corner"});
@@ -274,6 +275,7 @@ std::vector<Assembly> pack_mechanics(const Scene& scene, Records& records, om::t
         labels.emplace_back(source.name, "laser");
         if (t) {
             if (laser.pitch != 0.) throw std::invalid_argument("unsupported pitched laser stand");
+            if (overrun(laser,*t)>0 || laser.center[2]-size[2]/2 < t->top-touch) scene.support_clear=false;
             if (auto base = stand(laser, laser.center[2]-size[2]/2, t->top)) {
                 fixed.push_back(*base);
                 labels.emplace_back(source.name, "stand");
@@ -295,6 +297,7 @@ std::vector<Assembly> pack_mechanics(const Scene& scene, Records& records, om::t
         auto offset = packed.bf.size();
         packed.bf.resize(offset + physics::NB);
         pack_body(packed.bf.data()+offset, body, frame(body.yaw, body.pitch));
+        scene.hardware.push_back(body);
         packed.body_names.push_back(owner);
         packed.body_roles.push_back(role);
         packed.body_parts.push_back(part);
@@ -314,6 +317,9 @@ std::vector<Assembly> pack_mechanics(const Scene& scene, Records& records, om::t
             auto [lo, hi] = height_range(t->top, bt, s.holder_height, stack.bore_depth, stack.length, m.axis_height);
             Assembly a{e.name, s.post, bases[i].hole, {}, lo-1e-6 <= height && height <= hi+1e-6,
                        t->top + bt + s.holder_height - (bottom - stack.length), lo, hi};
+            a.holder_top=t->top+bt+s.holder_height;
+            a.mount_bottom=bottom;
+            a.placement_clear=!bases[i].depth;
             if (s.base) {
                 double angle = bases[i].angle;
                 append(e.name, "base", e.mount.str("base"), base_body(*s.base, s.post, t->top, angle));

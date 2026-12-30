@@ -4,8 +4,8 @@ The CLI, Python API, MCP server and desktop viewer use the same C++17 extension.
 The offline HTML viewer compiles those sources to WebAssembly and runs them in one browser worker.
 The extension and the standalone geometric command share C++ ray transport, polarization,
 Fresnel reflections, Gaussian launch sampling, beamlet transfer, phase tracking and overlap
-integrals. Python coordinates the full report, including beam measurements, field diagnostics
-and CAD checks.
+integrals. The standalone CLI computes supported full reports, including bench mechanics, beam measurements,
+field diagnostics and primitive collisions. The complete package supplies the Python services and exact CAD.
 
 ## Installation
 
@@ -36,7 +36,8 @@ and OpenMP on Linux. It caps the worker count at the available hardware concurre
 ## Complete standalone CLI
 
 Extract the [CLI workflow](../.github/workflows/cli.yml) archive for your operating system and
-processor. Keep the whole `OptoMech` folder together. Add its `bin` directory to your
+processor. On Windows, extract the ZIP archive. On macOS or Linux, use
+`tar -xf` with the archive name. Keep the whole `OptoMech` folder together. Add its `bin` directory to your
 `PATH` or run the executable directly. On Windows the executable is `bin\optomech.exe`.
 
 ```sh
@@ -57,12 +58,12 @@ dispatches requests outside these routes to its private runtime.
 | Command | Native coverage |
 | --- | --- |
 | `geometric` | Detector summaries and optional hits, polarization, ghosts and Gaussian fields |
-| `trace --no-collisions` | Scalar reports on supported unmounted inline and in-band catalog optics, including multiple sources, branch fits, source bodies and rotated box obstacles |
-| `trace --no-cad` | The same reports where conservative primitive bounds establish separation |
+| `trace --no-collisions` | Reports for supported inline and catalog optics, mounts, tables, cages, Gaussian beams, polarization, fibre coupling, multiple sources and branches |
+| `trace --no-cad` | Full reports with primitive body checks, including contacts with the breadboard |
 | `bom` | Parts and prices for supported bench assemblies and cages |
 | `stream`, `irradiance` | Batched scalar ray hits and detector accumulation, including sequential detector images |
-| `sequential` | Fixed prescriptions, repeated `--trace-field-deg X Y`, aberrations and bench export |
-| `optimize` | Bounded translations of inline elements and a terminal detector, source-grouped mean or worst RMS radius, coverage and RMS constraints, new solved files |
+| `sequential` | Fixed prescriptions, geometry-only summaries, multi-field optimization, aberrations, PSF, MTF, through-focus imaging and bench export |
+| `optimize` | Bounded individual, linked and axial translations of inline elements and a terminal detector, source-grouped mean or worst RMS radius, coverage and RMS constraints, new solved files |
 | `physical` | Centred circular ideal lenses and a detector in air, one Gaussian or collimated source, explicit `--width-mm`, fixed angular spectrum grid |
 
 For `physical`, choose at least twofold padding. The native route requires
@@ -77,9 +78,10 @@ Inspect feasibility and convergence on the returned solution. The complete
 driver handles target-based least squares, linked adjustments and mounted
 setups.
 
-The complete CLI uses its private Python runtime for general bench reports,
-sequential optimization, diffraction imaging, viewer sessions, MCP and
-requests beyond the native command subset. The archive
+A full native report accepts up to 200,000 launches. Unsupported cases such as ghost
+reports, unresolved beamlet maps and some polarization configurations need the complete
+driver. The complete CLI also uses its private runtime for rank-sensitive solves, PNG
+rendering, exact CAD, viewer sessions, MCP and requests beyond the native command subset. The archive
 includes STEP export, CAD checks, diffraction and fibre scans. You can run them without
 installing Python, `uv` or any extras.
 

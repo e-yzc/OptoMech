@@ -1,6 +1,10 @@
+#include "bench_collision.h"
+#include "report_format.h"
+#include "fiber_report.h"
 // The inline report is a strict subset of the complete report contract.
 // Refuse any request for which the full driver owns additional information.
 #include "poll.h"
+#include "polarization.h"
 #include "report.h"
 #include "bill.h"
 #include "records.h"
@@ -32,33 +36,7 @@ using reduction::sum;
 using Hit = om::transport::Hit;
 using Rows = std::vector<const Hit*>;
 
-void supported(bool condition) {
-    if (!condition) throw std::invalid_argument("This scene requires the complete trace driver");
-}
-
-std::ostringstream stream() {
-    std::ostringstream out;
-    out.imbue(std::locale::classic());
-    out << std::boolalpha;
-    return out;
-}
-
-// Use the same decimal precision as Python round(), with a separate policy
-// below 1e-3 so a dim detector is distinguishable from an unlit one.
-string rounded(double x, int places=6) {
-    supported(std::isfinite(x));
-    auto out = stream();
-    out << std::fixed << std::setprecision(places) << x;
-    return out.str();
-}
-string power(double x) {
-    if (std::abs(x) >= 1e-3) return rounded(x);
-    supported(std::isfinite(x));
-    auto out = stream();
-    out << std::setprecision(6) << x;
-    return out.str();
-}
-
+using namespace report_format;
 double square(double x) { return x*x; }
 }
 
@@ -178,7 +156,7 @@ RayReport summarize_rows(const Rows& rows, bool fit) {
 using PathKey = std::pair<bool,physics::I>;
 PathKey path_key(const Hit* h) { return {h->dir[2]>0,h->optical_path}; }
 
-string branch_report(const Rows& rows, bool& branched, double pixel) {
+string branch_report(const Rows& rows, bool& branched, double pixel, bool port=false) {
     const auto first=path_key(rows.front());
     branched=std::any_of(rows.begin()+1, rows.end(), [&](auto h){return path_key(h)!=first;});
     auto result=ray_json(rows.size(),summarize_rows(rows,!branched),!branched,pixel);
@@ -202,22 +180,32 @@ string branch_report(const Rows& rows, bool& branched, double pixel) {
     }
     std::stable_sort(reports.begin(),reports.end(),[](const auto& a,const auto& b){return a.first>b.first;});
     result.pop_back();
-    result+=R"(,"power_basis":"ray_counted","power_note":"Ray powers add without interference. The wavefront fit removes piston per path.","wavefront_by_path":[)";
+    result+=port ? R"(,"power_basis":"ray_counted","power_note":"Power counts rays without interference. Use wave.port_power for the fringe and wavefront_by_path for individual wavefronts.","wavefront_by_path":[)" :
+        R"(,"power_basis":"ray_counted","power_note":"Ray powers add without interference. The wavefront fit removes piston per path.","wavefront_by_path":[)";
     for (size_t i=0; i<reports.size(); ++i) result+=(i?",":"")+reports[i].second;
     return result+"]}";
 }
 
-string detector_summary(const Rows& rows, bool split, double pixel) {
+string light_report(const Scene&,const Element&,const Rows&,const SourceWaves&,bool,std::vector<string>*);
+string detector_summary(const Rows& rows,const Scene& scene, const Element& el,const SourceWaves& waves,
+                        double pixel,std::vector<string>& notes) {
     if (rows.empty()) return R"({"rays":0,"power":0.0})";
     bool branched=false;
-    if (!split) return branch_report(rows,branched,pixel);
+    auto single=[&](const Rows& group,std::vector<string>* diagnostics){
+        auto w=waves.find(group.front()->source);
+        const bool port=w!=waves.end() && w->second.paths>1 && !w->second.both;
+        auto data=branch_report(group,branched,pixel,port);
+        data.pop_back();
+        return data+light_report(scene,el,group,waves,false,diagnostics)+"}";
+    };
+    if (scene.sources.size()==1) return single(rows,&notes);
     std::map<string,Rows> groups;
     for (auto h : rows) groups[h->source].push_back(h);
     const bool mixed=groups.size()>1;
     string result, sources;
     bool any_paths=false;
     for (const auto& [name,group] : groups) {
-        auto summary=branch_report(group,branched,pixel);
+        auto summary=single(group,mixed ? nullptr : &notes);
         any_paths|=branched;
         if (!mixed) result=summary;
         if (!sources.empty()) sources+=',';
@@ -225,6 +213,7 @@ string detector_summary(const Rows& rows, bool split, double pixel) {
     }
     if (mixed) result=ray_json(rows.size(),summarize_rows(rows,false),false,pixel);
     result.pop_back();
+    if (mixed) result+=light_report(scene,el,rows,waves,true,&notes);
     if (mixed && any_paths)
         result+=R"(,"power_basis":"ray_counted","power_note":"Power counts rays without interference. See by_source for each source's wavefronts.")";
     return result+R"(,"by_source":{)"+sources+"}}";
@@ -342,8 +331,358 @@ std::string stop_message(const string& name, const string& reason, size_t count,
     return text.str();
 }
 
-// Placement varies inline elements. Reports also accept unmounted catalog
-// optics when there is no extra housing, substrate or out-of-band diagnostic.
+namespace {
+std::string xy(const mech::XY& v, int digits=9) {
+    return "["+rounded(v[0],digits)+","+rounded(v[1],digits)+"]";
+}
+
+string piece(const om::transport::Packed& p, size_t i) {
+    if (p.body_roles[i]!="mount") return {};
+    auto pair=[&](size_t j) { return p.body_names[j]==p.body_names[i] && p.body_roles[j]=="mount"; };
+    if (i && pair(i-1)) return "front";
+    if (i+1<p.body_names.size() && pair(i+1)) return "back";
+    return {};
+}
+
+string blocker_label(const om::transport::Packed& p, size_t i) {
+    static const std::map<string,string> labels{{"mount","optic mount"},{"post","post"},
+        {"post_holder","post holder"},{"base","base"},{"placeholder","placeholder holder"},
+        {"camera","camera body"},{"laser","laser box"},{"stand","laser stand"}};
+    const auto& role=p.body_roles[i];
+    const auto& part=p.body_parts[i];
+    if (role=="obstacle") return "the keep-out obstacle '"+p.body_names[i]+"'";
+    if (role=="table") return "the breadboard ("+part+")";
+    supported(labels.count(role));
+    auto half=piece(p,i);
+    return "the "+(half.empty() ? "" : half+" plate of the ")+labels.at(role)+" of '"+p.body_names[i]+"'"+
+           (part.empty() ? "" : " ("+part+")");
+}
+
+string support_advice(const Scene& scene, const om::transport::Segments& seg, size_t k) {
+    const auto& name=scene.packed.body_names[k];
+    const auto& role=scene.packed.body_roles[k];
+    // Less common low-beam cases can need inventory suggestions.
+    supported(role!="base" && role!="post_holder");
+    if (role!="post") return {};
+    std::vector<double> z;
+    for (size_t i=0;i<seg.blocker.size();++i)
+        if (seg.blocker[i]==physics::I(k)) z.push_back(seg.end[i][2]);
+    supported(!z.empty());
+    auto mid=z.begin()+z.size()/2;
+    std::nth_element(z.begin(),mid,z.end());
+    double h=z.size()%2 ? *mid : (*mid+*std::max_element(z.begin(),mid))/2;
+    auto a=std::find_if(scene.assemblies.begin(),scene.assemblies.end(),[&](const auto& row){return row.name==name;});
+    supported(a!=scene.assemblies.end() && a->reachable);
+    return " They meet it at "+rounded(h,1)+" mm, between its holder's top at "+rounded(a->holder_top,1)
+         +" mm and its mount at "+rounded(a->mount_bottom,1)+" mm: move '"+name+"' out of their path.";
+}
+
+// The bench was already placed to build opaque blockers. Report those exact
+// anchors rather than repeating the placement search at reporting time.
+void bench_json(std::ostream& out,const Scene& scene, Records& records,std::vector<string>& notes) {
+    supported(scene.support_clear);
+    std::set<mech::XY> claimed;
+    std::set<string> held;
+    out << R"(,"mechanics":{"table":)";
+    if (!scene.board) out << "null";
+    else {
+        const auto& t=*scene.board;
+        const auto& board=records.part(scene.table.str("part"));
+        out << R"({"part":)" << quote(board.str("part_number")) << R"(,"corner":)" << xy(t.corner)
+            << R"(,"size":)" << xy(t.size) << R"(,"thickness":)" << board.get("mechanical").num("thickness",0)
+            << R"(,"pitch":)" << t.pitch << R"(,"first_hole":)" << xy(t.first)
+            << R"(,"holes":[)" << t.count[0] << ',' << t.count[1] << R"(],"top_z":)" << t.top << '}';
+    }
+    if (!scene.cage_anchors.empty()) {
+        out << R"(,"cages":{)";
+        bool first=true;
+        for (const auto& [name,anchors]:scene.cage_anchors) {
+            const auto& entry=scene.cages.get(name);
+            out << (first ? "" : ",") << quote(name) << R"(:{"members":[)";
+            first=false;
+            const auto& members=(entry.is_map() ? entry.get("members") : entry).list();
+            for (const auto& m:members) {
+                out << (&m==&members.front() ? "" : ",") << quote(m.text());
+                held.insert(m.text());
+            }
+            supported(claimed.insert(anchors.second).second);
+            out << R"(],"center_mm":)" << xy(anchors.first) << R"(,"bolt_hole_mm":)" << xy(anchors.second) << '}';
+        }
+        out << '}';
+    }
+    out << R"(,"assemblies":{)";
+    size_t j=0;
+    for (const auto& e:scene.elements) if (!e.mount.is_null()) {
+        const auto& a=scene.assemblies.at(j++);
+        const auto& t=*scene.board;
+        supported(a.name==e.name && a.reachable && a.placement_clear);
+        auto hole=a.bolt;
+        for (int i=0;i<2;++i)
+            supported(a.post[i]>=t.corner[i] && a.post[i]<=t.corner[i]+t.size[i]);
+        if (!e.mount.has("base")) {
+            mech::XY nearest;
+            for (int i=0;i<2;++i)
+                nearest[i]=t.first[i]+t.pitch*std::clamp(std::round((a.post[i]-t.first[i])/t.pitch),0.,t.count[i]-1.);
+            supported(std::hypot(nearest[0]-a.post[0],nearest[1]-a.post[1])<=mech::touch);
+            hole=nearest;
+        }
+        supported(hole && claimed.insert(*hole).second);
+        const auto& rec=records.part(e.mount.str("optic_mount",e.part));
+        const auto& m=rec.get("mechanical");
+        out << (j>1 ? "," : "") << quote(a.name) << ":{";
+        for (const auto& [role,pn]:e.mount.fields) out << quote(role) << ':' << quote(pn.text()) << ',';
+        out << R"("beam_height_mm":)" << std::setprecision(17) << e.position[2]
+            << R"(,"reachable":true,"post_inserted_mm":)" << rounded(a.inserted,3)
+            << R"(,"height_range_mm":)" << xy({a.lo,a.hi},2)
+            << R"(,"bolt_hole_mm":)" << xy(*hole) << R"(,"post_position_mm":)" << xy(a.post,3)
+            << R"(,"tilt_deg":)" << rounded(std::asin(std::min(1.,std::abs(e.axis[2])))*180/3.14159265358979323846,4)
+            << R"(,"adjust_range_deg":)" << m.num("adjust_range_deg",0);
+        if (a.base_deg) out << R"(,"base_deg":)" << *a.base_deg;
+        if (!e.mount.has("optic_mount") && e.type=="grating") {
+            double h=mech::placeholder_height;
+            auto w=rounded(e.diameter,3), d=rounded(e.thickness,3);
+            out << R"(,"placeholder_holder":{"block_mm":[)" << d << ',' << w << ',' << h
+                << R"(],"body_mm":[)" << d << ',' << w << ',' << w << "]}";
+            auto text=stream();
+            text << "'" << e.name << "': no " << rec.str("vendor") << " mount holds " << e.part
+                 << " (its body is " << reported_value(d) << " mm along the beam, " << reported_value(w)
+                 << " mm across and " << reported_value(w) << " mm tall), so it stands on a placeholder holder, a "
+                 << h << " mm block under it that is not a catalog part. Choose a holder for it; the parts list names it under not_in_catalog.";
+            notes.push_back(text.str());
+        }
+        out << '}';
+    }
+    out << R"(},"unmounted":[)";
+    bool first=true;
+    for (const auto& e:scene.elements) if (e.mount.is_null() && e.type!="monitor" && !held.count(e.name)) {
+        out << (first ? "" : ",") << quote(e.name);
+        first=false;
+    }
+    out << R"(],"collision_bodies":)";
+}
+
+// Wavelength checks use an unobstructed sample of each beam. A coating's
+// band matters only for light that reaches its element, before blocking.
+void band_report(std::ostream& out,const Scene& scene,Records& records,std::vector<string>& notes,size_t workers) {
+    std::map<size_t,std::set<size_t>> reach;
+    string rows;
+    size_t first=0;
+    for (const auto& e:scene.elements) {
+        auto index=first;
+        first+=e.faces;
+        if (e.part.empty()) continue;
+        const auto& spec=records.part(e.part).get("optical");
+        if (!spec.has("wavelength_range_nm")) continue;
+        const auto& band=spec.get("wavelength_range_nm").list();
+        supported(band.size()==2);
+        auto lo=band[0].number(),hi=band[1].number();
+        for (const auto& s:scene.sources) {
+            if (s.wavelength_nm>=lo && s.wavelength_nm<=hi) continue;
+            auto [it,added]=reach.try_emplace(s.first_ray);
+            if (added) {
+                Scene probe;
+                probe.packed=scene.packed;
+                probe.packed.body_names.clear();
+                probe.packed.bf.clear();
+                probe.sources.push_back(s);
+                auto& src=probe.sources.front();
+                src.first_ray=0;
+                if (s.type=="rays") {
+                    supported(!scene.polarized && s.count<=8192);
+                    probe.rays.assign(scene.rays.begin()+s.first_ray,scene.rays.begin()+s.first_ray+s.count);
+                } else {
+                    src.count=std::min<size_t>(19,s.count);
+                    if (src.wave) {
+                        probe.rays.resize(src.count,{src.name,{}, {},0.,src.wavelength_nm,0.,src.wavelength_index});
+                        launch_wave(probe);
+                    } else emit_pupil(src,0,src.count,probe.rays);
+                }
+                if (scene.polarized) polarize_launch(probe);
+                om::transport::Params settings;
+                settings.polarized=scene.polarized;
+                settings.min_child_power=scene.min_child_power;
+                settings.workers=workers;
+                settings.recording=om::transport::Recording::All;
+                auto segments=om::transport::trace(probe.rays,probe.packed,settings).segments;
+                for (size_t i=0;i<segments.surface.size();++i)
+                    if (segments.surface[i]>=0 && segments.power[i]>0) it->second.insert(segments.surface[i]);
+            }
+            auto pos=it->second.lower_bound(index);
+            if (pos==it->second.end() || *pos>=first) continue;
+            if (!rows.empty()) rows+=',';
+            rows+=R"({"element":)"+quote(e.name)+R"(,"part":)"+quote(e.part)+R"(,"source":)"+quote(s.name)
+                +R"(,"wavelength_nm":)"+rounded(s.wavelength_nm,9)+R"(,"range_nm":)"+xy({lo,hi})+"}";
+            auto msg=stream();
+            msg << "'" << e.name << "' (" << e.part;
+            if (spec.has("coating")) msg << ", " << spec.str("coating");
+            msg << ") is specified for " << lo << '-' << hi << " nm, but the light of source '" << s.name
+                << "' at " << s.wavelength_nm << " nm meets it. Use a part whose coating covers it.";
+            notes.push_back(msg.str());
+        }
+    }
+    if (!rows.empty()) out << R"(,"wavelength_mismatches":[)" << rows << ']';
+}
+
+string stokes_json(Vec s) {
+    auto e=polarization_ellipse(s);
+    return R"({"stokes_s1":)"+rounded(s[0])+R"(,"stokes_s2":)"+rounded(s[1])+
+        R"(,"stokes_s3":)"+rounded(s[2])+R"(,"dop":)"+rounded(std::min(1.,e.degree))+
+        R"(,"pol_angle_deg":)"+(e.angle_deg ? rounded(*e.angle_deg,4):"null")+
+        R"(,"ellipticity":)"+(e.ellipticity ? rounded(*e.ellipticity):"null")+"}";
+}
+
+string light_report(const Scene& scene,const Element& e,const Rows& rows,const SourceWaves& waves,
+                    bool combined,std::vector<string>* diagnostics) {
+    if (rows.empty()) return {};
+    const Wave* w=nullptr;
+    size_t count=0,sources=0;
+    double edge=0,error=0,spread=0,per=0,arrived=0,guided=0;
+    string names;
+    for (const auto& [name,source]:waves) {
+        if (!combined && rows.front()->source!=name) continue;
+        supported(!combined || !sources || (w->paths==1 && source.paths==1));
+        w=&source;
+        ++sources;
+        count+=w->beamlets;
+        edge=std::max(edge,w->edge_share);
+        spread=std::max(spread,w->spread);
+        per=std::max(per,w->rays_per_radian);
+        error=std::max({error,w->spread,w->tilt});
+        names+=(names.empty() ? "'" : ", '")+name+"'";
+        if (w->coupling) {
+            arrived+=w->coherent_power;
+            guided+=*w->coupling*w->coherent_power;
+        }
+    }
+    auto out=stream();
+    std::vector<string> notes;
+    if (w) {
+        supported(count<=40000);
+        out << R"(,"wave":{"beamlets":)" << count;
+        const bool both=std::any_of(rows.begin(),rows.end(),[](auto h){return h->power>0 && h->dir[2]<0;}) &&
+                        std::any_of(rows.begin(),rows.end(),[](auto h){return h->power>0 && h->dir[2]>0;});
+        if (both) {
+            string why="light crosses in both directions. Select direction: forward or backward on a monitor to measure one field";
+            out << R"(,"skipped":)" << quote(why);
+            notes.push_back("Field skipped at '"+e.name+"' ("+std::to_string(rows.size())+" crossings). "+why+".");
+        } else {
+            if (edge>0) {
+                out << R"(,"edge_power_share":)" << rounded(edge,4);
+                if (!e.mode_radii.empty()) {
+                    supported(w->coupling && sources==1);
+                    double residual=.25*(*w->coupling)*edge*edge;
+                    supported(residual<=.005);
+                    out << R"(,"edge_coupling_error":)" << rounded(residual,4);
+                }
+            }
+            if (sources>1) out << R"(,"sources":)" << sources;
+            else {
+                supported(w->moments.has_value());
+                const auto& m=*w->moments;
+                out << R"(,"beam_diameter_mm":)" << xy(m.diameter,7)
+                    << R"(,"waist_diameter_mm":)" << xy(m.waist,7)
+                    << R"(,"waist_shift_mm":)" << xy(m.shift,7)
+                    << R"(,"rayleigh_range_mm":)" << xy(m.rayleigh,7)
+                    << R"(,"m2":)" << xy(m.m2,4);
+                if (reported_value(rounded(m.angle,2))) out << R"(,"axes_deg":)" << rounded(m.angle,2);
+            }
+            if (!e.mode_radii.empty()) {
+                supported(arrived>0 && w->coupling);
+                out << R"(,"coupling":)" << rounded(guided/arrived) << R"(,"coupled_power":)" << power(guided);
+            }
+            if (error>.05) {
+                out << R"(,"beamlet_phase_error_rad":)" << rounded(error,3);
+                auto text=stream();
+                text << "The field at '" << e.name << "' is blurred: its beamlets are too wide ";
+                if (spread>.05 && per>0) {
+                    const auto need=std::ceil(per*std::pow(.03,-2./3.)/100)*100;
+                    out << R"(,"rays_needed":)" << rounded(need,0);
+                    text << "for how unevenly the optics bend the light, a " << reported_value(rounded(error,3))
+                         << " rad phase error. Give " << names << " about 'rays: " << rounded(need,0)
+                         << "', or put the detector where the beam is less divergent.";
+                } else {
+                    text << "there for a beam this divergent, a " << reported_value(rounded(error,3))
+                         << " rad phase error, and more rays would not resolve it. Make the beam less divergent where it meets '"
+                         << e.name << "' (for light focused onto it: put the focus on it, or focus more slowly), or move '"
+                         << e.name << "' if the design may.";
+                }
+                notes.push_back(text.str());
+            }
+            if (w->paths>1) {
+                supported(sources==1 && w->visibility.has_value());
+                out << R"(,"paths":)" << w->paths << R"(,"port_power":)" << power(w->port_power)
+                    << R"(,"visibility":)" << rounded(*w->visibility,4);
+                if (w->line) out << R"(,"path_difference_mm":)" << rounded(w->delay)
+                                 << R"(,"degree_of_coherence":)" << rounded(w->degree,4);
+                if (w->path_spread>0) {
+                    out << R"(,"path_opl_spread_mm":)" << rounded(w->path_spread);
+                    auto text=stream();
+                    text << std::setprecision(3) << "The optical path of one beam at '" << e.name
+                         << "' spreads by " << reported_value(rounded(w->path_spread)) << " mm rms "
+                         << "across it, against a coherence length of " << w->coherence_mm << " mm ("
+                         << names << "): port_power and visibility take each path as coherent "
+                         << "within itself, which this spread breaks: the fringe they show is deeper than the light's. Narrow the "
+                         << "linewidth, or put the detector square to the beam where the paths meet.";
+                    notes.push_back(text.str());
+                }
+            }
+        }
+        out << '}';
+    }
+    if (!e.mode_radii.empty()) out << fiber_json(scene,e,rows,waves,diagnostics);
+    if (diagnostics) diagnostics->insert(diagnostics->end(),notes.begin(),notes.end());
+    if (scene.polarized && std::any_of(rows.begin(),rows.end(),[](auto h){return std::apply(physics::tracked,h->field);})) {
+        auto p=stokes_json(stokes(rows,scene.packed));
+        if (w && w->moments && w->moments->stokes && w->port_power>0) {
+            supported(sources==1);
+            p.pop_back();
+            p+=R"(,"field":)"+stokes_json(*w->moments->stokes)+"}";
+        }
+        out << R"(,"polarization":)" << p;
+    }
+    return out.str();
+}
+
+}
+
+static void collision_report(std::ostringstream& out,const Scene& scene,Records& records,
+                             std::vector<string>& diagnostics) {
+    const mech::BenchBodies bench(scene,records);
+    const auto& p=scene.packed;
+    const auto& bodies=bench.bodies;
+    const auto collisions=mech::primitive_collisions(bodies,bench.slab);
+    out << R"({"mode":"primitives","checked":)" << bodies.size() << R"(}},"collisions":[)";
+    auto ref=[&](size_t i) {
+        const bool optic=i<bench.optics;
+        const size_t index=optic ? i : i-bench.optics;
+        const auto& part=optic ? bench.parts[i] : p.body_parts.at(index);
+        const auto& owner=optic ? bodies[i].owner : p.body_names.at(index);
+        auto role=optic ? "optic" : p.body_roles.at(index);
+        out << R"({"element":)" << quote(owner) << R"(,"role":)" << quote(role)
+            << R"(,"part":)" << (part.empty() ? "null" : quote(part)) << '}';
+        return optic ? "the optic of '"+owner+"'"+(part.empty() ? "" : " ("+part+")") : blocker_label(p,index);
+    };
+    bool first=true;
+    for (const auto& c:collisions) {
+        out << (first?"":",") << R"({"a":)";
+        first=false;
+        auto message=ref(c.first);
+        message[0]='T';
+        out << R"(,"b":)";
+        auto other=ref(c.second);
+        if (c.second==bodies.size()) {
+            const auto& b=bodies[c.first].body;
+            double low=bench.slab->center[2]+bench.slab->size[2]/2-(b.center[2]-b.size[2]/2);
+            message+=" reaches "+rounded(low,2)+" mm into "+other+". Raise it or lower what it stands on.";
+        } else {
+            message+=" and "+other+" overlap, "+rounded(c.depth,2)+" mm deep. Move one of them by at least that much.";
+        }
+        out << R"(,"overlap":true,"depth_mm":)" << rounded(c.depth,3) << R"(,"message":)" << quote(message) << '}';
+        diagnostics.push_back(message);
+    }
+    out << ']';
+}
+
 static Scene inline_scene(Value& root, Records& records, int rays, bool report=false) {
     const auto& elements=root.get("elements").list();
     supported(report || !elements.empty());
@@ -351,32 +690,21 @@ static Scene inline_scene(Value& root, Records& records, int rays, bool report=f
         supported(report || !el.has("part"));
         const auto* part=el.has("part") ? &records.part(el.str("part")) : nullptr;
         const string type=part ? part->str("kind") : el.str("type");
-        supported(type=="lens" || type=="detector" || type=="monitor" || type=="mirror" ||
+        supported(report || type=="lens" || type=="detector" || type=="monitor" || type=="mirror" ||
                   type=="filter" || type=="beamsplitter" || type=="block" || type=="ideal_lens");
-        for (auto key : {"mount","base_deg","trace_substrate"}) supported(!el.has(key));
+        if (!report) for (auto key : {"mount","base_deg","trace_substrate"}) supported(!el.has(key));
         const auto& optics=part ? part->get("optical") : el;
-        for (auto key : {"fiber","mode_field_diameter","cube_side","hole_diameter","aperture",
+        if (!report) for (auto key : {"fiber","mode_field_diameter","cube_side","hole_diameter","aperture",
                          "transmission_profile","substrate","polarizing"})
             supported(!optics.has(key));
         if (optics.has("pixel_um")) supported(report && optics.get("pixel_um").number(true)>0);
-        if (part) {
-            supported(part->str("part_number")!="BSN11" && !part->get("mechanical").has("cube_side"));
-            if (optics.has("wavelength_range_nm")) {
-                const auto& band=optics.get("wavelength_range_nm").list();
-                supported(band.size()==2);
-                for (const auto& src : root.get("sources").list()) {
-                    auto nm=src.get("wavelength_nm").number(true);
-                    supported(nm>=band[0].number() && nm<=band[1].number());
-                }
-            }
-        }
     }
     size_t launched=0;
     supported(root.get("sources").is_list());
     for (auto& src : root.fields.at("sources").items) {
         const auto type=src.str("type");
-        supported((type=="point" || type=="collimated" || type=="rays") &&
-                  (report || !src.has("body")) && !src.has("polarization") && !src.has("diffraction"));
+        supported((type=="point" || type=="collimated" || type=="rays" || (report && type=="gaussian")) &&
+                  (report || (!src.has("body") && !src.has("polarization") && !src.has("diffraction"))));
         if (rays && type!="rays") {
             // Check the original value before the CLI override, as in set_rays.
             if (src.has("rays")) {
@@ -388,39 +716,44 @@ static Scene inline_scene(Value& root, Records& records, int rays, bool report=f
             value.plain=true;
             value.scalar=std::to_string(rays);
         }
-        const double n=type=="rays" ? double(src.get("launch").list().size()) : src.num("rays",200);
+        const double n=type=="rays" ? double(src.get("launch").list().size()) : src.num("rays",type=="gaussian" ? 1000:200);
         supported(n>=1 && n<=200000-launched);
         launched+=size_t(n);
     }
     auto scene=build_scene(root,records);
-    supported(!scene.polarized && !scene.wave && !scene.ghost_order && scene.rays_launched==launched);
+    supported((report || (!scene.polarized && !scene.wave)) && !scene.ghost_order && scene.rays_launched==launched);
     return scene;
 }
 
 string inline_report(Value root, Records& records, size_t workers, bool primitives, int rays, int bounces) {
-    root.keys({"name","sources","elements","obstacles","optimize","children","fresnel"});
+
     auto scene=inline_scene(root,records,rays,true);
     const auto& elements=root.get("elements").list();
-    const auto bodies=scene.packed.body_names.size()+std::count_if(scene.elements.begin(),scene.elements.end(),
-                                    [](const auto& e){return e.type!="monitor";});
-    if (primitives && bodies>1) {
-        // A catalog camera can have a larger housing than its active area.
-        for (const auto& e : scene.elements) supported(e.part.empty() || e.type=="lens");
-        require_disjoint(scene,elements);
-    }
     om::transport::Params params;
     params.max_bounces=bounces;
-    params.recording=om::transport::Recording::Chief;
+    params.recording=om::transport::Recording::Report;
+    params.report_tallies=true;
+    std::vector<physics::I> solid;
+    size_t first_face=0;
+    for (const auto& e:scene.elements) {
+        if (e.type=="prism") {
+            if (solid.empty()) solid.assign(scene.packed.names.size(),-1);
+            std::fill_n(solid.begin()+first_face,e.faces,physics::I(first_face));
+            params.solid=solid.data();
+        }
+        first_face+=e.faces;
+    }
+    params.polarized=scene.polarized;
     params.workers=workers;
     params.min_child_power=scene.min_child_power;
     const auto& p=scene.packed;
-    auto r=om::transport::trace(scene.rays,p,params);
+    bool selective=scene.wave && !scene.polarized;
+    params.wave_history=scene.wave;
+    auto r=trace_bench(scene,params);
+    WaveMap fields;
+    if (scene.wave) fields=detector_fields(scene,r,workers,true);
     supported(!r.ray_limit);
-    auto blocker=[&](size_t k) {
-        const auto& role=p.body_roles.at(k);
-        supported(role=="obstacle" || role=="laser");
-        return (role=="laser" ? "the laser box of '" : "the keep-out obstacle '")+p.body_names[k]+"'";
-    };
+    auto blocker=[&](size_t k) { return blocker_label(p,k); };
     const auto& seg=r.segments;
     auto out=stream();
     out << R"({"scene":)" << quote(scene.name) << R"(,"device":"cpu","dtype":"float64","rays_launched":)"
@@ -450,7 +783,11 @@ string inline_report(Value root, Records& records, size_t workers, bool primitiv
     }
     out << R"(},"elements":{)";
     std::vector<string> diagnostics;
-    string unmounted="[";
+    for (const auto& s:scene.sources)
+        if (s.monitor_only && s.type=="gaussian")
+            diagnostics.push_back("Only monitors intersect the axis of Gaussian source '"+s.name+"'. The last monitor sets the "
+                "launch distance. Adding a distant monitor can change upstream ray power. Place a fixed "
+                "detector beyond the monitors to keep the launch distance constant.");
     size_t face=0;
     size_t edge=0;
     while (edge<p.names.size() && p.si[edge*physics::NI+physics::I_KIND]!=physics::KIND_EDGE) ++edge;
@@ -458,11 +795,20 @@ string inline_report(Value root, Records& records, size_t workers, bool primitiv
     for (size_t i=0; i<elements.size(); ++i) {
         const auto& e=scene.elements[i];
         const auto& spec=e.part.empty() ? elements[i] : records.part(e.part).get("optical");
-        const size_t count=e.type=="lens" ? (spec.has("radii") ? spec.get("radii").list().size() : 2) : 1;
+        const auto count=e.faces;
+        const auto start=face;
+        physics::I through=0;
+        bool annulus=false;
+        double passed=0;
         physics::I hits=0, clipped=0, stopped=0, behind=0, wrong=0;
         double loss=0, bezel=0, back=0;
         for (size_t j=0; j<count; ++j,++face) {
             supported(face<faces);
+            if (p.si[face*physics::NI+physics::I_SHAPE]==3) {
+                annulus=true;
+                through=std::max(through,r.through.at(face));
+                passed=std::max(passed,r.through_power.at(face));
+            }
             wrong+=r.surface_wrong_medium[face];
             stopped=std::max(stopped,r.surface_stopped[face]);
             behind+=r.surface_from_behind[face];
@@ -476,6 +822,16 @@ string inline_report(Value root, Records& records, size_t workers, bool primitiv
         out << quote(e.name) << R"(:{"type":)" << quote(e.type) << R"(,"part":)"
             << (e.part.empty() ? "null" : quote(e.part)) << R"(,"rays_hit":)" << hits
             << R"(,"rays_clipped":)" << clipped;
+        if (hits && e.part=="BSN11" && count==1)
+            diagnostics.push_back("'"+e.name+"' (BSN11) uses an ideal splitting plane. Its 5 mm fused silica substrate "
+                                  "would shift the transmitted beam about 1.6 mm at 45 degrees and 780 nm. "
+                                  "Set trace_substrate: true and give wedge_azimuth_deg for the thick edge of its 30 arcmin wedge.");
+        if (annulus) out << R"(,"rays_through_opening":)" << through << R"(,"power_through_opening":)" << rounded(passed);
+        if (e.type=="polarizer" && r.pol_met.at(start)>=1e-3*total) {
+            auto fraction=r.pol_passed[start]/r.pol_met[start];
+            supported(fraction>=1e-3);
+            out << R"(,"forward_transmission":)" << rounded(fraction);
+        }
         if (stopped) {
             out << R"(,"rays_stopped_by_housing":)" << stopped;
             diagnostics.push_back(stop_message(e.name,"housing",stopped,bezel,total,
@@ -485,32 +841,47 @@ string inline_report(Value root, Records& records, size_t workers, bool primitiv
             out << R"(,"rays_from_behind":)" << behind;
             diagnostics.push_back(stop_message(e.name,"behind",behind,back,total,0,false));
         }
-        if (e.type=="lens") {
-            supported(edge<p.names.size() && p.names[edge]==e.name+".edge");
+        for (size_t j=0;j<e.edges;++j) {
+            supported(edge<p.names.size() && e.edges==1);
             if (auto count_edge=r.surface_hits[edge]) {
                 out << R"(,"rays_stopped_by_edge":)" << count_edge;
                 diagnostics.push_back(stop_message(e.name,"edge",count_edge,r.hit_power[edge],total,e.diameter,false));
             }
             ++edge;
         }
-        out << '}';
-        if (e.type!="monitor") {
-            if (unmounted.size()>1) unmounted+=',';
-            unmounted+=quote(e.name);
-        }
-        if (!hits) {
+        if (!hits && !through) {
             std::optional<double> nearest;
             for (size_t k=0; k<seg.ray.size(); ++k) {
+                if (std::none_of(scene.sources.begin(),scene.sources.end(),[&](const auto& src){ return src.first_ray==size_t(seg.ray[k]); })) continue;
                 double d=distance(e.position,seg.start[k],seg.end[k]);
                 if (!nearest || d<*nearest) nearest=d;
             }
             diagnostics.push_back(missed_message(e.name,nearest));
         }
-        if (clipped) diagnostics.push_back(clipped_message(e.name,opening(spec,e),clipped,loss,total));
+        if (clipped) diagnostics.push_back(clipped_message(e.name,e.type=="prism" ? "faces" : opening(spec,e),clipped,loss,total));
         if (wrong) diagnostics.push_back(stop_message(e.name,"medium",wrong,0,total,0,false));
+        bool evanescent=false;
+        for (const auto& [key,value]:r.evanescent) {
+            const auto [surface,slot,nm]=key;
+            if (size_t(surface)<start || size_t(surface)>=face) continue;
+            const auto [rays,watts]=value;
+            const auto order=int(p.sf[surface*physics::NF+physics::PH_M+slot]);
+            out << (evanescent ? "," : R"(,"evanescent_orders":[)")
+                << R"({"order":)" << order << R"(,"wavelength_nm":)" << std::setprecision(17) << nm
+                << R"(,"rays":)" << rays << R"(,"power":)" << rounded(watts) << '}';
+            evanescent=true;
+            auto text=stream();
+            text << rays << " rays (" << rounded(100*watts/total,1) << "% of the launched power in that order) meet '"
+                 << e.name << "' at " << nm << " nm where its order " << order << " does not propagate (the grating "
+                 << "equation gives a sine above 1: an evanescent order), and that light is lost. Use a lower order, "
+                 << "a longer period (fewer lines per mm), or turn it so the light meets it less steeply.";
+            diagnostics.push_back(text.str());
+        }
+        if (evanescent) out << ']';
+        out << '}';
     }
     supported(face==faces && edge==p.names.size());
-    unmounted+=']';
+
     out << R"(},"detectors":{)";
     std::map<string,Rows> hits;
     for (const auto& h : r.hits) hits[h.detector].push_back(&h);
@@ -522,14 +893,38 @@ string inline_report(Value root, Records& records, size_t workers, bool primitiv
         first=false;
         const auto& spec=e.part.empty() ? elements[i] : records.part(e.part).get("optical");
         auto pixel=spec.num("pixel_um",0);
-        auto data=detector_summary(hits[e.name],scene.sources.size()>1,pixel);
+        auto data=detector_summary(hits[e.name],scene,e,fields[e.name],pixel,diagnostics);
         if (pixel && !hits[e.name].empty()) {
             data.pop_back();
             out << quote(e.name) << ':' << data << R"(,"pixel_um":)" << std::setprecision(17) << pixel << '}';
         } else out << quote(e.name) << ':' << data;
     }
-    out << R"(},"mechanics":{"table":null,"assemblies":{},"unmounted":)" << unmounted << R"(,"collision_bodies":)";
-    if (primitives) out << R"({"mode":"primitives","checked":)" << bodies << R"(}},"collisions":[])";
+    out << '}';
+    string ports,lines,interference;
+    for (const auto& src:scene.sources) {
+        if (src.coherence_mm>0) {
+            if (!lines.empty()) lines+=',';
+            lines+=quote(src.name)+R"(:{"linewidth_mhz":)"+rounded(299792.458/src.coherence_mm)
+                +R"(,"line_shape":)"+quote(src.lorentzian ? "lorentzian":"gaussian")
+                +R"(,"coherence_length_mm":)"+rounded(src.coherence_mm)+"}";
+        }
+        string seen;
+        for (const auto& el:scene.elements) if (fields.count(el.name) && fields.at(el.name).count(src.name)) {
+            const auto& w=fields.at(el.name).at(src.name);
+            if (w.paths<=1) continue;
+            if (ports.empty() && !w.both) ports=el.name;
+            if (!seen.empty()) seen+=',';
+            seen+=quote(el.name);
+        }
+        if (selective && !seen.empty()) {
+            if (!interference.empty()) interference+=',';
+            interference+=quote(src.name)+":["+seen+"]";
+        }
+    }
+    if (!interference.empty()) out << R"(,"unpolarized_interference":{)" << interference << '}';
+    if (!lines.empty()) out << R"(,"sources":{)" << lines << '}';
+    bench_json(out,scene,records,diagnostics);
+    if (primitives) collision_report(out,scene,records,diagnostics);
     else out << R"({"mode":"skipped"}},"collisions":null)";
     if (!scene.obstacles.empty()) {
         out << R"(,"obstacles":[)";
@@ -541,12 +936,15 @@ string inline_report(Value root, Records& records, size_t workers, bool primitiv
     std::stable_sort(blocked.begin(),blocked.end(),[&](size_t a,size_t b){return r.body_power[a]>r.body_power[b];});
     std::map<size_t,std::vector<string>> chiefs;
     for (size_t i=0;i<r.chief_body.size();++i)
-        chiefs[r.chief_body[i]].push_back(scene.rays.at(r.chief_ray[i]).source);
+        for (const auto& src:scene.sources)
+            if (size_t(r.chief_ray[i])==src.first_ray) chiefs[r.chief_body[i]].push_back(src.name);
     out << R"(,"blocked":[)";
     for (size_t k : blocked) {
         if (k!=blocked.front()) out << ',';
         out << R"({"element":)" << quote(p.body_names[k]) << R"(,"role":)" << quote(p.body_roles[k])
-            << R"(,"part":null,"rays":)" << r.body_hits[k] << R"(,"power":)" << rounded(r.body_power[k])
+            << R"(,"part":)" << (p.body_parts[k].empty() ? "null" : quote(p.body_parts[k]));
+        if (auto half=piece(p,k);!half.empty()) out << R"(,"piece":)" << quote(half);
+        out << R"(,"rays":)" << r.body_hits[k] << R"(,"power":)" << rounded(r.body_power[k])
             << R"(,"power_basis":"ray_counted","chief_ray_of":[)";
         std::set<string> seen;
         string names;
@@ -562,11 +960,16 @@ string inline_report(Value root, Records& records, size_t workers, bool primitiv
         if (r.body_power[k]>=5e-4*total || !names.empty()) {
             string msg=std::to_string(r.body_hits[k])+" rays ("+rounded(100*r.body_power[k]/total,1)
                       +"% of the launched power) are stopped by "+blocker(k)+".";
+            if (!ports.empty()) msg+=" This ray-counted share ignores interference. For fringe power at '"+ports+
+                "', read wave.port_power. Measure the blocked beam with a forward-facing monitor set to direction: forward before the obstruction.";
+            msg+=support_advice(scene,seg,k);
             if (!names.empty()) msg+=" This includes the chief ray of "+names+".";
             diagnostics.push_back(msg);
         }
     }
-    out << R"(],"parts_list":)" << bill_json(scene,records) << R"(,"diagnostics":[)";
+    out << ']';
+    band_report(out,scene,records,diagnostics,workers);
+    out << R"(,"parts_list":)" << bill_json(scene,records) << R"(,"diagnostics":[)";
     if (r.total_internal_reflections)
         diagnostics.push_back(std::to_string(r.total_internal_reflections)+" total internal reflections occurred.");
     if (r.stopped_at_bounce_limit)
@@ -591,9 +994,12 @@ struct Translation {
     const Value* token;
     double initial, low, high;
     std::vector<std::pair<size_t,double>> origins;
-    double position(double x) const {
-        return grid(initial+(x==1 ? high : std::clamp(low+(high-low)*x,low,high)));
+    size_t variable;
+    double factor;
+    double displacement(double x) const {
+        return x==1 ? high : std::clamp(low+(high-low)*x,low,high);
     }
+    double position(double x) const { return grid(initial+factor*displacement(x)); }
 };
 
 struct Measure {
@@ -763,44 +1169,58 @@ std::string inline_optimize(Value& root, Records& records, size_t workers, const
     double travel=0;
     for (const auto& var : variables) {
         var.keys({"of","vary","min","max","range"});
-        const auto axis=var.str("vary"), name=var.str("of");
-        const auto k=string("xyz").find(axis);
-        supported(axis.size()==1 && k<3);
-        for (const auto& m : moves) supported(m.name!=name || m.axis!=axis);
-        auto it=std::find_if(scene.elements.begin(),scene.elements.end(),[&](const auto& e){return e.name==name;});
-        supported(it!=scene.elements.end());
-        const auto& spec=elements.at(it-scene.elements.begin());
-        const double initial=it->position[k];
-        double lo,hi;
-        if (var.has("range")) {
-            supported(!var.has("min") && !var.has("max"));
-            hi=var.get("range").number(true); lo=-hi;
-        } else {
-            const double low=var.get("min").number(), high=var.get("max").number();
-            supported(grid(low)==low && grid(high)==high);
-            lo=low-initial; hi=high-initial;
+        const auto axis=var.str("vary");
+        const bool along=axis=="along_axis";
+        const auto coord=string("xyz").find(axis);
+        supported(along || (axis.size()==1 && coord<3));
+        const auto& of=var.get("of");
+        const size_t names=of.is_list()?of.list().size():1;
+        supported(names && (!along || names==1) && (var.has("range") || (!along && names==1)));
+        double lo=0,hi=0;
+        for (size_t n=0; n<names; ++n) {
+            const auto name=(of.is_list()?of.list()[n]:of).text();
+            auto it=std::find_if(scene.elements.begin(),scene.elements.end(),[&](const auto& e){return e.name==name;});
+            supported(it!=scene.elements.end());
+            const auto& spec=elements.at(it-scene.elements.begin());
+            if (var.has("range")) {
+                supported(!var.has("min") && !var.has("max"));
+                hi=var.get("range").number(true); lo=-hi;
+            } else {
+                const double low=var.get("min").number(), high=var.get("max").number();
+                supported(grid(low)==low && grid(high)==high);
+                lo=low-it->position[coord]; hi=high-it->position[coord];
+            }
+            supported(lo<=0 && hi>=0 && hi>lo && hi-lo<1e9);
+            // Expand one solver variable into all affected YAML coordinates.
+            // Overlapping variables need additive rounding in the complete driver.
+            for (size_t k=0; k<3; ++k) {
+                const double factor=along?it->axis[k]:double(k==coord);
+                if (!factor) continue;
+                const double initial=it->position[k];
+                supported(grid(initial)==initial && std::abs(initial)+std::max(-lo,hi)<=1e9);
+                const auto* token=&spec.get("position").list().at(k);
+                for (const auto& m : moves) supported(m.token!=token);
+                Translation m{name,axis,token,initial,lo,hi,{},start.size(),factor};
+                auto add=[&](const string& face,double offset) {
+                    const auto f=std::find(packed.names.begin(),packed.names.end(),face);
+                    supported(f!=packed.names.end() && std::count(packed.names.begin(),packed.names.end(),face)==1);
+                    const size_t j=(f-packed.names.begin())*physics::NF+physics::O+k;
+                    supported(packed.sf.at(j)==initial+offset);
+                    m.origins.emplace_back(j,offset);
+                };
+                if (it->type=="lens") {
+                    Point thickness;
+                    if (spec.has("thicknesses"))
+                        for (const auto& v : spec.get("thicknesses").list()) thickness.push_back(v.number());
+                    else thickness.push_back(it->thickness);
+                    if (spec.has("flip") && spec.get("flip").boolean()) std::reverse(thickness.begin(),thickness.end());
+                    const auto vertices=lens_vertices(thickness).second;
+                    for (size_t j=0;j<vertices.size();++j) add(name+".s"+std::to_string(j+1),vertices[j]*it->axis[k]);
+                    add(name+".edge",0);
+                } else add(name,0);
+                moves.push_back(std::move(m));
+            }
         }
-        supported(grid(initial)==initial && lo<=0 && hi>=0 && hi>lo && hi-lo<1e9 &&
-                  initial+lo>=-1e9 && initial+hi<=1e9);
-        Translation m{name,axis,&spec.get("position").list().at(k),initial,lo,hi,{}};
-        auto add=[&](const string& face,double offset) {
-            const auto f=std::find(packed.names.begin(),packed.names.end(),face);
-            supported(f!=packed.names.end() && std::count(packed.names.begin(),packed.names.end(),face)==1);
-            const size_t j=(f-packed.names.begin())*physics::NF+physics::O+k;
-            supported(packed.sf.at(j)==initial+offset);
-            m.origins.emplace_back(j,offset);
-        };
-        if (it->type=="lens") {
-            Point thickness;
-            if (spec.has("thicknesses"))
-                for (const auto& v : spec.get("thicknesses").list()) thickness.push_back(v.number());
-            else thickness.push_back(it->thickness);
-            if (spec.has("flip") && spec.get("flip").boolean()) std::reverse(thickness.begin(),thickness.end());
-            const auto vertices=lens_vertices(thickness).second;
-            for (size_t j=0;j<vertices.size();++j) add(name+".s"+std::to_string(j+1),vertices[j]*it->axis[k]);
-            add(name+".edge",0);
-        } else add(name,0);
-        moves.push_back(std::move(m));
         start.push_back(-lo/(hi-lo));
         travel+=std::max(-lo,hi);
     }
@@ -820,7 +1240,7 @@ std::string inline_optimize(Value& root, Records& records, size_t workers, const
         positions.clear();
         for (size_t i=0;i<moves.size();++i) {
             const auto& m=moves[i];
-            double p=point==start ? m.initial : m.position(point[i]);
+            double p=point==start ? m.initial : m.position(point[m.variable]);
             positions.push_back(p);
             for (auto [index,offset] : m.origins) packed.sf[index]=p+offset;
         }
@@ -898,9 +1318,15 @@ std::string inline_optimize(Value& root, Records& records, size_t workers, const
         << R"(,"iterations":)" << result.iterations << R"(,"evaluations":)" << evaluations
         << R"(,"rays_traced":)" << evaluations*count << R"(,"collision_rejections":0,"scene":)" << quote(scene.name)
         << R"(,"variables":[)";
-    for (size_t i=0;i<moves.size();++i)
-        out << (i?",":"") << R"({"of":[)" << quote(moves[i].name) << R"(],"vary":)" << quote(moves[i].axis)
-            << R"(,"shift":)" << positions[i]-moves[i].initial << '}';
+    for (size_t i=0,j=0;i<variables.size();++i) {
+        const auto& m=moves.at(j);
+        const double shift=m.axis=="along_axis" ? m.displacement(result.x[i]) : positions[j]-m.initial;
+        out << (i?",":"") << R"({"of":[)";
+        for (size_t first=j; j<moves.size() && moves[j].variable==i; ++j)
+            if (j==first || moves[j].name!=moves[j-1].name)
+                out << (j==first?"":",") << quote(moves[j].name);
+        out << R"(],"vary":)" << quote(m.axis) << R"(,"shift":)" << shift << '}';
+    }
     out << R"(],"scene_diagnostics":[)";
     if (final.diagnostic) out << quote(*final.diagnostic);
     out << R"(],"collisions":)" << (mode=="skipped" ? "null" : "[]");

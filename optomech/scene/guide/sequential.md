@@ -14,7 +14,8 @@ In the singlet example, all 200 rays at 486.1 nm reach the image plane. Look und
 Use a bench trace for reflected branches and hardware obstructions.
 
 Set `--rays` per wavelength and `--batch-size` to limit the number of pupil samples
-in flight. To reuse a prescription in Python, prepare it once.
+in flight. The engine balances the last batch across workers within this limit.
+To reuse a prescription in Python, prepare it once.
 
 ```python
 from optomech.scene import load_prescription
@@ -27,6 +28,13 @@ image = lens.irradiance(bins=(64, 64), size_mm=(0.5, 0.5))
 
 Use `trace(detailed=True)` to retain individual rays. This takes memory proportional
 to the ray count. The geometric image excludes diffraction.
+
+For a custom search based on ray positions, use `--geometry-only` or
+`trace(geometry_only=True)`. Geometric summaries weight all surviving rays
+equally. They retain clipping, misses and total internal reflection. Power
+and mean optical path are null. Trace the chosen geometry again with the
+default settings to check the Fresnel-weighted spot. Geometry-only mode
+requires a fixed trace without imaging, detailed rays or built-in optimization.
 
 For a detector image, workers find each ray's pixel and calculate statistics
 in groups of 64 rays. The engine adds pixel power in launch order and merges
@@ -47,6 +55,12 @@ uv run optomech sequential examples/sequential/pair.yaml --optimize solved.yaml 
 
 Check `optimization.converged`, the final variables and each objective. The command
 writes the chosen prescription even if the iteration limit stops the search.
+The standalone native CLI supports bounded prescription optimization and
+on-axis and off-axis diffraction including spectral weights and through-focus scans.
+It uses a guarded Cholesky solve for damped normal equations. The complete
+package delegates rank-sensitive cases and PNG plots to
+its bundled runtime. The Python API uses NumPy's least-squares factorization.
+Floating-point differences can change individual trial positions.
 In Python, prepare the pair with its bounded variables. The optimizer leaves
 the input unchanged. To inspect the complex field and optical path difference
 across the exit pupil, select a wavelength from the prescription.

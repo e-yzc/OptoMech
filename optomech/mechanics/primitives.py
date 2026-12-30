@@ -11,19 +11,12 @@ import numpy as np
 
 from .._native import native
 from ..parts import catalog
-from .shapes import _TOL, TOUCH_MM, PartRef, Shape, _corners, _segment_hits, describe, penetration, upright
+from .shapes import _TOL, TOUCH_MM, PartRef, Shape, _corners, _segment_hits, describe, upright
 
 # Parts of one element that are made to touch, shared by the primitive and CAD collision checks: the optic
 # sits in its mount (or camera), the post screws into the mount and slides in its holder, the holder stands on its
 # base, a laser box on its stand. A thread adapter sits inside what it joins.
-MATED = {frozenset(p) for p in [("cage_rod", "cage_clamp"),  # rods pass through fitted holes
-                                ("optic", "mount"), ("optic", "camera"), ("post", "mount"), ("post", "camera"),
-                                ("optic", "axial_carriage"), ("post", "axial_rail"), ("axial_rail", "axial_carriage"),
-                                ("xyz_back", "xy_foot"),
-                                ("optic", "xy_carriage"), ("post", "xy_foot"), ("xy_back", "xy_foot"),
-                                ("post", "post_holder"), ("post_holder", "base"), ("laser", "stand"),
-                                ("mount", "mount"),  # the two plates of a kinematic mount
-                                ("optic", "placeholder"), ("post", "placeholder")]}
+MATED = {frozenset(pair) for pair in native.MATED_ROLES}
 # Shared with the native broad phase for inline parts.
 _THIN: dict[str, float] = native.default_depths()
 _MIRROR_THICKNESS = _THIN.pop("mirror")
@@ -75,9 +68,7 @@ def reflecting_plate(el) -> bool:
 
 def _checked(a: PartRef, b: PartRef) -> bool:
     """Whether a pair of bodies should not overlap."""
-    if a.owner != b.owner:
-        return True
-    return "adapter" not in (a.role, b.role) and frozenset((a.role, b.role)) not in MATED
+    return native.checked_pair(a.owner, a.role, b.owner, b.role)
 
 
 def profile_span(face, inner: float, outer: float) -> tuple[float, float]:
@@ -98,8 +89,8 @@ def optic_envelope(el) -> Shape | None:
 
         return upright(_mirror_backing(el))
     u = el.axis
-    flat = math.hypot(u[0], u[1])
-    yaw = math.atan2(u[1], u[0]) if flat > 1e-9 else 0.0
+    if el.type == "prism" or el.cube_side is not None:
+        yaw = math.atan2(u[1], u[0]) if math.hypot(u[0], u[1]) > 1e-9 else 0.0
     if el.type == "prism":  # its corners' bounding box in the frame turned by the axis yaw
         return _prism_box(el, yaw)
     if el.cube_side is not None:
@@ -127,11 +118,7 @@ def optic_envelope(el) -> Shape | None:
         z0 = -z1
     else:  # detector, block, filter, transmitting grating or phase plate, ideal lens: the body lies behind the face
         z0, z1 = 0.0, body_depth(el, mech)
-    half, mid = (z1 - z0) / 2, (z0 + z1) / 2
-    centre = tuple(p + c * mid for p, c in zip(el.position, u))
-    up, along = abs(u[2]), flat  # the axis in the yawed frame is (flat, 0, u_z)
-    size = (2 * (along * half + a * up), 2 * a, 2 * (up * half + a * along))
-    return Shape(el.name, "optic", el.part, centre, size, yaw)
+    return Shape(el.name, "optic", el.part, *native.axial_box(el.position, u, a, z0, z1))
 
 
 def _tilted_cube_box(el, side: float) -> Shape:
@@ -214,31 +201,13 @@ def primitive_bodies(scene, built: dict | None = None, keepouts=()) -> list[Shap
     return bodies
 
 
-# The prefilter's slack (mm): a pair is dropped only when its bounds miss by more than this, far above the rounding
-# of the bound arithmetic (about 1e-13 mm on a bench of a metre), so it never drops a pair the full test reports.
-_PREFILTER_SLACK = 1e-6
-
-
 def _near_pairs(bodies: list[Shape], touch_mm: float) -> list[tuple[int, int]]:
     """The pairs (i < j, in the order of the pairwise loop) whose penetration could exceed touch_mm: their heights
     overlap by more than touch_mm and (for touch_mm >= 0) their bounding circles in the table plane meet. A dropped
     pair cannot collide: penetration is at most the height overlap, and two footprints whose bounding circles are
     apart are apart, so their penetration is < 0 (separating axes for rectangles, the distance for discs). A negative
     touch_mm (near misses asked for) keeps every pair the heights keep."""
-    n = len(bodies)
-    if n < 2:
-        return []
-    z0 = np.array([b.center[2] - b.size[2] / 2 for b in bodies])
-    z1 = np.array([b.center[2] + b.size[2] / 2 for b in bodies])
-    near = np.minimum(z1[:, None] - z0[None, :], z1[None, :] - z0[:, None]) > touch_mm - _PREFILTER_SLACK
-    if touch_mm >= 0:
-        cx = np.array([b.center[0] for b in bodies])
-        cy = np.array([b.center[1] for b in bodies])
-        r = np.array([b.size[0] / 2 if b.round else math.hypot(b.size[0] / 2, b.size[1] / 2) for b in bodies])
-        reach = r[:, None] + r[None, :] + _PREFILTER_SLACK
-        near &= (cx[:, None] - cx[None, :]) ** 2 + (cy[:, None] - cy[None, :]) ** 2 <= reach * reach
-    i, j = np.nonzero(np.triu(near, 1))  # row by row: the order of the pairwise loop
-    return list(zip(i.tolist(), j.tolist()))
+    return native.primitive_pairs(bodies, touch_mm)
 
 
 def primitive_collisions(scene, built: dict | None = None, keepouts=(), touch_mm: float = TOUCH_MM) -> dict:
@@ -261,31 +230,20 @@ def primitive_collisions(scene, built: dict | None = None, keepouts=(), touch_mm
                 "b": {"element": b.owner, "role": b.role, "part": b.part},
                 "overlap": True, "depth_mm": round(depth, 3), "message": text}
 
-    # Only the pairs the prefilter keeps are tested in full (_near_pairs: it drops none that could collide), in the
-    # order of the pairwise loop, so the result is that loop's.
-    for i, j in _near_pairs(bodies, touch_mm):
-        a, b = bodies[i], bodies[j]
-        if a.role == "obstacle" and b.role == "obstacle":
-            continue
-        if not _checked(a, b):
-            continue
-        depth = penetration(a, b)
-        if depth > touch_mm:
-            found.append(entry(a, b, depth, f"{describe(a)[0].upper()}{describe(a)[1:]} and {describe(b)} overlap, "
-                                            f"{depth:.2f} mm deep. Move one of them by at least that much."))
     slab = table_slab(built)
-    if slab is not None:
-        top = slab.center[2] + slab.size[2] / 2
-        for a in bodies:
-            if a.role == "obstacle":  # a keep-out marks space to stay out of; it may reach into the table
-                continue
-            if a.center[2] - a.size[2] / 2 > top - touch_mm + _PREFILTER_SLACK:  # in the slab less than touch_mm deep
-                continue
-            depth = penetration(a, slab)
-            if depth > touch_mm:
-                low = top - (a.center[2] - a.size[2] / 2)
-                found.append(entry(a, slab, depth, f"{describe(a)[0].upper()}{describe(a)[1:]} reaches {low:.2f} mm into "
-                                                   f"the breadboard ({slab.part}). Raise it or lower what it stands on."))
+    for i, j, depth in native.primitive_collisions(bodies, slab, touch_mm):
+        a = bodies[i]
+        label = describe(a)
+        label = label[0].upper() + label[1:]
+        if j < len(bodies):
+            b = bodies[j]
+            found.append(entry(a, b, depth, f"{label} and {describe(b)} overlap, "
+                                            f"{depth:.2f} mm deep. Move one of them by at least that much."))
+        else:
+            assert slab is not None
+            low = slab.center[2] + slab.size[2] / 2 - (a.center[2] - a.size[2] / 2)
+            found.append(entry(a, slab, depth, f"{label} reaches {low:.2f} mm into "
+                                               f"the breadboard ({slab.part}). Raise it or lower what it stands on."))
     return {"collisions": found, "bodies": len(bodies),
             "max_depth_mm": round(max((c["depth_mm"] for c in found), default=0.0), 3)}
 

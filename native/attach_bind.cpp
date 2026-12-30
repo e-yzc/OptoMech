@@ -1,3 +1,4 @@
+#include "fiber_fit.h"
 #include "attach.h"
 #include "beam_mode.h"
 #include "owned.h"
@@ -31,6 +32,19 @@ void write_matrix(om::Owned<Complex>& col, std::size_t i, const Matrix& m) {
 } // namespace
 
 void bind_attach(nb::module_& m) {
+    m.def("fiber_fit", [](XY uv, Col path, Col weight, double wavelength) {
+        const auto n=path.size();
+        om::check_rows(n,uv,path,weight);
+        if (!(wavelength>0)) throw nb::value_error("Expected positive wavelength");
+        std::optional<FiberFit> fit;
+        {
+            nb::gil_scoped_release release;
+            std::vector<FiberSample> samples(n);
+            for (std::size_t i=0;i<n;++i) samples[i]={uv(i,0),uv(i,1),path(i),weight(i)};
+            fit=fiber_fit(samples,wavelength);
+        }
+        return fit ? nb::make_tuple(fit->rms,fit->share) : nb::make_tuple(nb::none(),1.);
+    });
     m.def("beamlet_modes", [](XY q, XY p, Qs Q, Array<const Complex,-1> c, Col opl, double k, double w) {
         const auto n=opl.size();
         om::check_rows(n,q,p,Q,c,opl);
