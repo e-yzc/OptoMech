@@ -23,6 +23,30 @@ export function schematicPaths(data, chief, edges, sources, pathVisible) {
   return {rows,blocks,stoppedEdges};
 }
 
+// Split converging margins at their physical crossing before compressing
+// the diagram. Otherwise a lens focus and the drawn waist can drift apart.
+export function splitWaists(rows,stoppedEdges) {
+  const out = [];
+  for (let i=0;i<rows.length;i++) {
+    const a=rows[i], b=rows[i+1];
+    if (a[8]===1 && b?.[8]===1 && a[7]===b[7] && !stoppedEdges.has(a) && !stoppedEdges.has(b)) {
+      const dx=a[3]-a[0], dy=a[4]-a[1], ex=b[3]-b[0], ey=b[4]-b[1];
+      const det=dx*ey-dy*ex;
+      const t=((b[0]-a[0])*ey-(b[1]-a[1])*ex)/det;
+      const u=((b[0]-a[0])*dy-(b[1]-a[1])*dx)/det;
+      if (t>0 && t<1 && u>0 && u<1) {
+        const waist=a.slice(0,3).map((v,k)=>v+t*(a[k+3]-v));
+        for (const edge of [a,b]) out.push([...edge.slice(0,3),...waist,...edge.slice(6)]);
+        for (const edge of [a,b]) out.push([...waist,...edge.slice(3)]);
+        i++;
+        continue;
+      }
+    }
+    out.push(a);
+  }
+  return out;
+}
+
 // The payload groups each chief segment with its two projected margins.
 // Schematic distances are compressed. Compute the visible waist *after*
 // projection so the tint meets the drawn edges on both sides of a focus.

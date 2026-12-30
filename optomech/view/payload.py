@@ -364,6 +364,29 @@ def _index(material: str | float, wavelength_nm: float) -> float:
     return 1.0 if material == "air" else float(materials.refractive_index(material, wavelength_nm / 1000.0))
 
 
+def focal_offsets(el: Element, wavelength_nm: float) -> tuple[float, float] | None:
+    """Front and rear paraxial foci in air, signed distances from the placed lens center."""
+    if el.type == "ideal_lens":
+        f = el.surfaces[0].focal_length
+        return -f, f
+    if el.type != "lens" or not el.face_z:
+        return None
+    # Neither a line focus nor two different meridional foci are a point.
+    if any(s.cylinder or s.curvature_y is not None or s.kind != "refract" for s in el.surfaces):
+        return None
+    from ..parts.generic import focal_lengths
+
+    radii = [1 / s.curvature if s.curvature else math.inf for s in el.surfaces]
+    gaps = [b-a for a, b in zip(el.face_z, el.face_z[1:])]
+    indices = [_index(s.material_after, wavelength_nm) for s in el.surfaces[:-1]]
+    try:
+        _, rear = focal_lengths(radii, gaps, indices)
+        _, front = focal_lengths([-r for r in reversed(radii)], gaps[::-1], indices[::-1])
+    except ZeroDivisionError:  # afocal
+        return None
+    return el.face_z[0] - front, el.face_z[-1] + rear
+
+
 def _marginal_start(src) -> tuple[float, float]:
     """A source's marginal ray at its position, as height (mm) and slope across its axis: a Gaussian's at its 1/e^2
     far-field angle from its waist, a point source's at its half-angle, a collimated beam's at its radius."""
@@ -865,6 +888,7 @@ def build_payload(scene: Scene, res: TraceResult, max_rays: int = 400, max_spot:
             "part": el.part,
             "description": part["description"] if part else None,
             "position": list(el.position),
+            "focal_offsets": focal_offsets(el, scene.sources[0].wavelength_nm) if scene.sources else None,
             "frame": [list(row) for row in el.surfaces[0].frame],
             "diameter": el.diameter,
             "clear_aperture": el.clear_aperture,

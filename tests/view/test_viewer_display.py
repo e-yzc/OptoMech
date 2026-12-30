@@ -362,6 +362,12 @@ def test_schematic_beam_tint_crosses_at_the_projected_waist():
     assert.deepEqual(beams.positions.slice(15),[20,0,0]);
     assert.equal(arrows.positions.length,9);
     assert.ok(arrows.positions[0]>arrows.positions[3]);
+    const split = splitWaists(rows,new Set());
+    assert.equal(split.length,5);
+    assert.deepEqual(split[1].slice(3,6),[40,0,0]);
+    assert.deepEqual(split[4].slice(0,3),[40,0,0]);
+    const compressed = diagramTriangles(split,([x,y,z])=>[Math.sqrt(x),y,z],()=>[0,1,0]);
+    assert.ok(compressed.beams.positions.includes(Math.sqrt(40)));
     rows[1][4]=5;
     rows[2][4]=-5;
     const parallel = draw().beams.positions;

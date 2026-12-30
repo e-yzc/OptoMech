@@ -605,6 +605,7 @@
   </form>
 </dialog>
   <div id="stage" tabindex="-1">
+    <div id="focalGuides" aria-hidden="true"></div>
     <div id="opticTools"></div>
     <button id="moveHandle" hidden title="Move along a world axis · M for offsets" aria-label="Show move handles" aria-pressed="false">✥</button>
     <div id="axisHandles" hidden></div>
@@ -785,7 +786,7 @@ import { componentGroups } from './groups.js';
 import { dimensions, pointCount, positionOf, surfaceAnchor } from './measures.js';
 import { installMovement } from './movement.js';
 import { designKeys, installDrag, selectHit, wavelengths } from './interaction.js';
-import { diagramTriangles, schematicPaths, lensProfile } from './schematic.js';
+import { diagramTriangles, schematicPaths, splitWaists, lensProfile } from './schematic.js';
 import { docks } from './docks.js';
 import { optimizerPanel } from './optimizer.js';
 import { analysisPanel, detectorPanel, lengthLabel } from './analysis.js';
@@ -837,19 +838,27 @@ function orthoHeight(size,w,h) {
   const vertical = view === 'side' ? size.z : size.y;
   return Math.max(vertical, size.x*h/w) * .63 + 10;
 }
+let lastWidth = 0, lastHeight = 0;
 function resize() {
   const w = stage.clientWidth, h = stage.clientHeight;
   if (!w || !h) return;
-  renderer.setSize(w, h); labelRenderer.setSize(w, h);
+  const ratio = Math.min(devicePixelRatio,2);
+  if (w === lastWidth && h === lastHeight && renderer.getPixelRatio() === ratio) return;
+  lastWidth = w; lastHeight = h;
+  renderer.setDrawingBufferSize(w,h,ratio);
+  labelRenderer.setSize(w, h);
   stage.style.setProperty('--opticWidth',Math.max(0,w-24)+'px');
   stage.style.setProperty('--opticHeight',Math.max(0,h-70)+'px');
   persp.aspect = w / h; persp.updateProjectionMatrix();
-  const hh = fittedSize && camera === ortho && view !== 'iso'
-    ? orthoHeight(fittedSize,w,h) : (ortho.top - ortho.bottom) / 2;
+  let hh = (ortho.top - ortho.bottom) / 2;
+  if (fittedSize && camera === ortho) {
+    hh = view === 'iso' ? fittedSize.length()/2 * Math.max(.76,1.07*h/w)+10 : orthoHeight(fittedSize,w,h);
+  }
   ortho.top = hh; ortho.bottom = -hh;
   ortho.left = -hh * w / h; ortho.right = hh * w / h; ortho.updateProjectionMatrix();
 }
-new ResizeObserver(resize).observe(stage);
+// Setting the WebGL buffer clears it. Resize only immediately before painting,
+// never between the animation frame and browser compositing.
 
 // ------------------------------------------------------------------ helpers
 function wavelengthRGB(nm) {
@@ -1079,6 +1088,54 @@ function lineSegments(positions, options, colors) {
   return new THREE.LineSegments(geometry, new THREE.LineBasicMaterial(options));
 }
 
+// WebGL lines are one device pixel wide. Give visible chief rays a constant
+// screen-space stroke while retaining the original line geometry for picking.
+const viewport = new THREE.Vector2();
+function strokeChiefs(lines, isChief, width) {
+  const {position,color} = lines.geometry.attributes;
+  const starts = [], ends = [], colors = [];
+  for (let i=0;i<position.count;i+=2) {
+    if (!isChief(i/2)) continue;
+    starts.push(...position.array.subarray(3*i,3*i+3));
+    ends.push(...position.array.subarray(3*i+3,3*i+6));
+    colors.push(...color.array.subarray(3*i,3*i+3));
+  }
+  if (!starts.length) return;
+  const geo = new THREE.InstancedBufferGeometry();
+  geo.setAttribute('position',new THREE.Float32BufferAttribute([0,-1,0, 1,-1,0, 1,1,0, 0,1,0],3));
+  geo.setIndex([0,1,2,0,2,3]);
+  for (const [name,values] of Object.entries({startPoint:starts,endPoint:ends,tint:colors})) {
+    geo.setAttribute(name,new THREE.InstancedBufferAttribute(new Float32Array(values),3));
+  }
+  const material = new THREE.ShaderMaterial({
+    uniforms:{screenSize:{value:viewport},stroke:{value:width}},
+    transparent:true,depthWrite:false,side:THREE.DoubleSide,
+    vertexShader:`
+      attribute vec3 startPoint, endPoint, tint;
+      uniform vec2 screenSize;
+      uniform float stroke;
+      varying vec3 rgb;
+      void main() {
+        vec4 a = projectionMatrix * modelViewMatrix * vec4(startPoint,1.);
+        vec4 b = projectionMatrix * modelViewMatrix * vec4(endPoint,1.);
+        vec2 d = (b.xy*a.w - a.xy*b.w) * screenSize;
+        vec2 normal = vec2(-d.y,d.x) / max(length(d),1.e-7);
+        gl_Position = mix(a,b,position.x);
+        gl_Position.xy += normal * position.y * stroke * gl_Position.w / screenSize;
+        rgb = tint;
+      }`,
+    fragmentShader:`
+      varying vec3 rgb;
+      void main() {
+        gl_FragColor = vec4(rgb,1.);
+        #include <colorspace_fragment>
+      }`
+  });
+  const mesh = new THREE.Mesh(geo,material);
+  mesh.frustumCulled = false;
+  mesh.renderOrder = 1;
+  rayGroup.add(mesh);
+}
 function coloredRays(rows, sourceOf, opacity, bounds) {
   const positions = new Float32Array(rows.length * 6), colors = new Float32Array(rows.length * 6);
   rows.forEach((row, i) => {
@@ -1310,11 +1367,16 @@ function drawRays(data, box) {
   rayLines = coloredRays(rayIndex.map(i => data.segments[i]), (_, j) => {
     const ray = data.rays[data.seg_info[rayIndex[j]][0]];
     return data.sources[ray?.[0]];
-  }, view === 'schematic' ? 0.9 : 0.3);
+  }, data === draftRays ? .72 : .45);
   rayLines.userData.pick = { kind: 'ray' };
   rayGroup.add(rayLines); pickables.push(rayLines);
+  if (view !== 'schematic') strokeChiefs(rayLines,i => {
+    const id = data.seg_info[rayIndex[i]][0];
+    return data.sources[data.rays[id]?.[0]]?.first_ray === id;
+  },data === draftRays ? 2.4 : 1.6);
   if (view === 'schematic') {
-    const {rows,blocks,stoppedEdges} = schematicPaths(data,$('chiefOn').checked,$('edgeOn').checked,srcOn,pathVisible);
+    const {rows:paths,blocks,stoppedEdges} = schematicPaths(data,$('chiefOn').checked,$('edgeOn').checked,srcOn,pathVisible);
+    const rows = splitWaists(paths,stoppedEdges);
     if (blocks.length) showBlockages(blocks);
     const {beams,arrows} = diagramTriangles(rows,place,row => srcColor.get(data.sources[row[7]].name) || wavelengthRGB(row[6]),stoppedEdges);
     for (const layer of [beams,arrows]) {
@@ -1323,14 +1385,15 @@ function drawRays(data, box) {
       geo.setAttribute('position',new THREE.Float32BufferAttribute(layer.positions,3));
       geo.setAttribute('color',new THREE.Float32BufferAttribute(layer.colors,3));
       const material = new THREE.MeshBasicMaterial({vertexColors:true, transparent:true, side:THREE.DoubleSide,
-        depthWrite:false, opacity:layer === beams ? .075 : .95});
+        depthWrite:false, opacity:layer === beams ? (data === draftRays ? .24 : .14) : 1});
       const mesh = new THREE.Mesh(geo,material);
       mesh.renderOrder = layer === beams ? -1 : 2;
       rayGroup.add(mesh);
     }
-    const diagram = coloredRays(rows, row => data.sources[row[7]], 0.9, box);
+    const diagram = coloredRays(rows, row => data.sources[row[7]], 1, box);
     diagram.userData.rows = rows;
     rayGroup.add(diagram);
+    strokeChiefs(diagram,i => rows[i][8] === 0,data === draftRays ? 2.6 : 1.8);
   }
   // Ghost rays (Fresnel reflections at lens faces), fainter with each reflection.
   const ghosts = $('ghostRays').checked && view !== 'schematic' ? (data.ghost_segments || []).filter((s, i) => !data.ghost_info || rayVisibleSource(data, data.ghost_info[i][0])) : [];
@@ -2427,6 +2490,50 @@ const editState = () => {
   const state = selectionState();
   return {...state,view,camera,place,snapping,members:groups.members,isLocked:locks.isLocked,enabled:mode === 'select' && state.enabled};
 };
+// Project the two cardinal foci of each lens even when another component
+// is moving. Keep them out of the picking, fit and snapping geometry.
+function drawFocalGuides() {
+  const layer = $('focalGuides');
+  if (!drag || !lastData) {
+    if (layer.childElementCount) layer.replaceChildren();
+    return;
+  }
+  const {left:ox,top:oy} = stage.getBoundingClientRect();
+  const labels = [...$('labels').querySelectorAll('.label')].map(node => node.getBoundingClientRect());
+  labels.push($('modehint').getBoundingClientRect(),$('opticTools').getBoundingClientRect());
+  let count = 0;
+  for (const el of placementScene(lastData,drafts).elements) {
+    if (!el.focal_offsets) continue;
+    const f = el.type === 'ideal_lens' && Number(drafts.get(JSON.stringify(['elements',el.name]))?.focal_length?.[0]);
+    const axis = new THREE.Vector3(...el.axis).normalize();
+    const center = previewPosition('elements',el);
+    (f ? [-f,f] : el.focal_offsets).forEach((distance,i) => {
+      const world = center.map((x,k) => x+axis.getComponent(k)*distance);
+      const p = new THREE.Vector3(...place(world)).project(camera);
+      if (!(Math.abs(p.x)<=1 && Math.abs(p.y)<=1 && Math.abs(p.z)<=1)) return;
+      const x = (1+p.x)*lastWidth/2, y = (1-p.y)*lastHeight/2;
+      let node = layer.children[count++];
+      if (!node) {
+        node = h('div',{class:'focus'},h('span'));
+        layer.append(node);
+      }
+      node.style.transform = 'translate('+x+'px,'+y+'px) translate(-50%,-50%)';
+      const label = node.firstChild, text = el.name+(i ? ' F′' : ' F');
+      if (label.textContent !== text) label.textContent = text;
+      const w = label.offsetWidth, height = label.offsetHeight;
+      const left = Math.max(2,Math.min(lastWidth-w-2,x-w/2));
+      const top = [-36,16,-58,38,-80,60].map(dy => y+dy).find(t =>
+        t>=0 && t+height<=lastHeight && !labels.some(r => ox+left<r.right+2 && ox+left+w>r.left-2 &&
+          oy+t<r.bottom+2 && oy+t+height>r.top-2));
+      label.style.visibility = top === undefined ? 'hidden' : '';
+      if (top === undefined) return;
+      labels.push(new DOMRect(ox+left,oy+top,w,height));
+      label.style.left = left-x+4+'px';
+      label.style.top = top-y+4+'px';
+    });
+  }
+  while (layer.childElementCount>count) layer.lastChild.remove();
+}
 function beginTransform() {
   if (!editState().enabled) return false;
   drag = {...snapshotDrafts(), units:groups.units(selectionNames)};
@@ -4009,8 +4116,11 @@ function drawAxes() {
 }
 renderer.setAnimationLoop(() => {
   if (window.frameElement?.inert) return;
+  resize();
+  viewport.set(lastWidth,lastHeight);
   controls.update(); updateScale(); sizeSourceMarkers(); renderer.render(scene,camera);
   labelRenderer.render(scene,camera); componentLabels.layout(camera); arrange.render(); drawAxes();
+  drawFocalGuides();
 });
 window.optomechViewerStarted = true;  // the renderer and controls initialized (see the script above)
 </script>
