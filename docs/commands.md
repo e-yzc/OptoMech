@@ -597,7 +597,7 @@ Dismiss individual warnings or all warnings, then choose **Restore** to bring th
 Drag a tab onto the bench to float it. Each side accepts three stacked panels and the bottom
 accepts three side by side. Drag a divider to resize the panels.
 The **⋯** menu offers the same destinations and **Reset layout**.
-The palette icon opens **Color design studio**. Preview a preset or adjust the canvas,
+The palette icon opens **Theme Picker**. Preview a preset or adjust the canvas,
 panels, highlights and logo accent. Reset returns to Carbon. Color preferences stay in your browser.
 Source labels match the rays. In **Layers**, toggle source and component labels independently.
 The axis indicator shows the positive X, Y and Z directions in both 3D and schematic views.

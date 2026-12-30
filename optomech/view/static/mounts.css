@@ -38,8 +38,17 @@
 #mountPanel .mount-scope { margin:3px 0 0; color:#b4c3d5; font-size:12px; overflow-wrap:anywhere; }
 #mountPanel .mount-content { padding:0 14px 12px; overflow:auto; min-height:0; }
 #mountPanel .mount-board { border-bottom:1px solid var(--line); padding:10px 0; }
-#mountPanel .mount-board-summary { display:flex; justify-content:space-between; gap:8px; color:#b4c3d5; }
-#mountPanel .mount-board-summary strong { color:var(--text); overflow-wrap:anywhere; }
+#mountPanel .mount-board-summary { display:flex; align-items:center; gap:8px; color:#b4c3d5; }
+#mountPanel .mount-board-summary strong { margin-left:auto; color:var(--text); overflow-wrap:anywhere; }
+#mountPanel .mount-board details { margin:0; }
+#mountPanel .mount-board summary { list-style:none; }
+#mountPanel .mount-board summary::-webkit-details-marker { display:none; }
+#mountPanel summary .mount-board-summary::after {
+  content:""; width:6px; height:6px; flex:none; margin:0 3px 3px 0;
+  border:solid currentColor; border-width:0 1.5px 1.5px 0; transform:rotate(45deg);
+}
+#mountPanel details[open] .mount-board-summary::after { transform:rotate(225deg); margin-block:3px 0; }
+#mountPanel summary:is(:hover,:focus-visible) .mount-board-summary { color:var(--sel); }
 #mountPanel details { margin:8px 0 2px; }
 #mountPanel summary { font-size:12px; color:#adbdcf; padding:3px 0; }
 #mountPanel label { display:block; font-size:12px; color:#adbdcf; min-width:0; }

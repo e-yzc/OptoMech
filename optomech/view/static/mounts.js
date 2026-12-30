@@ -260,7 +260,7 @@ export function mounting({h,setIssues,getJSON,stepQ,data,entries,preview,apply,p
     return h('label',{},label,select);
   }
   function disclosure(id,label,body) {
-    const settings = h('details',{},h('summary',{text:label}));
+    const settings = h('details',{},h('summary',{},label));
     const renderBody = () => {
       if (settings.open && settings.childElementCount === 1) settings.append(body());
       else if (!settings.open) settings.children[1]?.remove();
@@ -280,7 +280,7 @@ export function mounting({h,setIssues,getJSON,stepQ,data,entries,preview,apply,p
     const proposed = board || current || plan?.table;
     const part = proposed?.part;
     const setting = current ? 'Breadboard' : 'Breadboard to add';
-    const heading = h('div',{class:'mount-board-summary'},h('span',{text:setting}),h('strong',{text:part || 'Automatic'}));
+    const heading = h('span',{class:'mount-board-summary'},h('span',{text:setting}),h('strong',{text:part || 'Automatic'}));
     if (!records.length) return heading;
     const vendors = [...new Set(records.map(record => record.vendor).filter(Boolean))].sort();
     const activeVendor = vendor || records.find(record => record.part_number === part)?.vendor;
@@ -315,7 +315,7 @@ export function mounting({h,setIssues,getJSON,stepQ,data,entries,preview,apply,p
       }
       controls.append(corner);
     }
-    return [heading,disclosure(boardSettings,current ? 'Change breadboard' : 'Breadboard and vendor settings',() => controls)];
+    return disclosure(boardSettings,heading,() => controls);
   }
   function lockControls(item) {
     const current = locks.get(item.name) || {};
@@ -428,7 +428,7 @@ export function mounting({h,setIssues,getJSON,stepQ,data,entries,preview,apply,p
   }
   function render() {
     const focus = panel.contains(document.activeElement) && document.activeElement.dataset.focus;
-    boards.replaceChildren(...[boardControls()].flat());
+    boards.replaceChildren(boardControls());
     const rows = names === null ? plan?.items || [] : visibleNames().map(name => {
       const stack = elm(name)?.stack;
       if (stack && !edited.has(name) && !removals.has(name)) return {...stack,name,mount:stack,installed:true};

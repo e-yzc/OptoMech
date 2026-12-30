@@ -67,7 +67,7 @@ export function designStudio({$,h,background}) {
     dialog.close();
   }});
   const dialog = h('dialog',{id:'studioDialog','aria-labelledby':'studioTitle'},
-    h('h1',{id:'studioTitle',text:'Color design studio'}),presetsRow,...rows,notice,
+    h('h1',{id:'studioTitle',text:'Theme Picker'}),presetsRow,...rows,notice,
     h('div',{class:'studioActions'},
       h('button',{class:'btn',text:'Reset',title:'Preview default colors',onclick:() => preview(presets.Carbon)}),
       h('button',{class:'btn',text:'Cancel',onclick:() => dialog.close()}),apply));
