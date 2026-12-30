@@ -395,10 +395,13 @@
     <button class="btn dropdown" id="arrange" hidden title="Group, move, rotate or align components">Arrange</button>
     <button class="btn" id="mountTools" hidden aria-haspopup="dialog" aria-controls="mountPanel" title="Edit mounts and breadboard">Mounts</button>
   </div>
-  <button class="btn" id="snapBtn" aria-pressed="true" aria-keyshortcuts="S" title="Snap to lens foci, rays, centres, axes and table holes (S) Hold Alt to bypass">Snap</button>
   <button class="btn dropdown" id="measureTools" popovertarget="measureMenu">Measure</button>
   <div id="viewGroup" role="group" aria-label="View">
-    <button class="btn dropdown" id="viewTools" popovertarget="views">Views</button>
+    <button data-view="schematic" aria-keyshortcuts="1" title="Schematic with projected rays">Schematic</button>
+    <div id="spatialViews" role="group" aria-label="3D views">
+      <button data-view="persp" aria-keyshortcuts="3" title="3D perspective">3D</button>
+      <button class="btn dropdown" id="viewTools" popovertarget="views" aria-label="Other 3D views" title="Top (2) and Iso (4)"></button>
+    </div>
     <button data-view="fit" aria-keyshortcuts="F" title="Fit the scene">Fit</button>
   </div>
   <div class="toolGroup documentTools">
@@ -411,9 +414,7 @@
   </div>
 </div>
 <div class="toolMenu" id="views" popover>
-  <button data-view="schematic" aria-keyshortcuts="1" title="Schematic with projected rays">Schematic</button>
   <button data-view="top" aria-keyshortcuts="2" title="Top view">Top</button>
-  <button data-view="persp" aria-keyshortcuts="3" title="3D perspective">3D</button>
   <button data-view="iso" aria-keyshortcuts="4" title="Isometric view">Iso</button>
 </div>
 <div class="toolMenu" id="moreMenu" popover>
@@ -761,6 +762,7 @@
   <span id="approximate" title="Collision checks use boxes and cylinders. Use the CAD edition to verify solid clearances." hidden>Approximate collisions</span>
   <button id="rayCount" aria-haspopup="dialog" title="Edit ray budget" hidden></button>
   <button id="reviewCounts" hidden></button>
+  <button aria-label="Snap" id="snapBtn" aria-pressed="true" aria-keyshortcuts="S" title="Snap to lens foci, rays, centres, axes and table holes (S) Hold Alt to bypass">Snap <span>on</span></button>
 </footer>
 <dialog id="rayBudget" aria-labelledby="budgetTitle">
   <form>
@@ -1900,7 +1902,7 @@ function updatePickTools() {
     : (view === 'schematic' ? 'Compressed spacing select to edit' : view === 'top' ? 'Top view' : 'Drag to orbit') + ' right-drag to pan scroll to zoom';
   const schematic = view === 'schematic', snap = $('snapBtn');
   snap.setAttribute('aria-pressed',String(snapping));
-  snap.classList.toggle('on',snapping);
+  snap.querySelector('span').textContent = snapping ? 'on' : 'off';
   $('modehint').style.display = mode === 'select' ? 'none' : 'block';
   $('modehint').textContent = schematic
     ? (mode === 'note' ? 'Pin to an element or source centre. Switch views for surface, ray or table notes.'

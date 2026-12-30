@@ -60,6 +60,9 @@ button:focus-visible { outline:2px solid var(--sel); outline-offset:-2px; }
   border:0; border-radius:4px; padding:0 8px; cursor:pointer;
 }
 #toolbar kbd, #views svg { display:none; }
+#spatialViews { display:flex; align-items:center; }
+#toolbar #viewTools { padding-inline:7px; border-left:1px solid var(--line); }
+#viewTools span:empty { display:none; }
 #toolbar button:disabled { opacity:.44; cursor:default; }
 #toolbar #addTools { color:var(--sel); }
 #toolbar #saveAll:not(:disabled) { background:#85cbff; color:#102034; }
@@ -138,13 +141,18 @@ button:focus-visible { outline:2px solid var(--sel); outline-offset:-2px; }
   border-top:1px solid; border-left:1px solid; transform:rotate(45deg); }
 #reviewCounts { background:none; color:inherit; padding:4px 0 4px 10px; border:0; border-left:1px solid #374356; font:inherit; cursor:pointer; }
 #reviewCounts:hover { color:white; }
-#snapBtn svg { stroke-width:2.2; }
+#snapBtn {
+  flex:none; padding:5px 0 5px 10px; border:0; border-left:1px solid var(--line);
+  font:inherit; background:none; color:inherit; cursor:pointer; white-space:nowrap;
+}
+#snapBtn span { display:inline-block; min-width:3ch; }
+#snapBtn[aria-pressed=true] span { color:var(--sel); font-weight:600; }
+#snapBtn:hover { color:var(--text); }
 @media(max-width:1190px) {
   #toolbar { gap:6px; padding-inline:6px; }
   #toolbar button { padding-inline:6px; gap:4px; }
-  #snapBtn span { display:none; }
 }
-@media(max-width:840px) {
+@media(max-width:940px) {
   #toolbar :is([data-mode="select"],#arrange,#saveAll,[data-view="fit"]) span { display:none; }
   #toolbar button { padding-inline:5px; }
   #toolbar { gap:3px; padding-inline:3px; }
@@ -154,14 +162,15 @@ button:focus-visible { outline:2px solid var(--sel); outline-offset:-2px; }
   #traceBar { gap:6px; font-size:11px; padding-inline:6px; }
 }
 @media(max-width:720px) {
-  #toolbar :is(#mountTools,#viewTools,#addTools,#measureTools) svg { display:none; }
+  #toolbar :is(#mountTools,#addTools,#measureTools,#viewGroup) svg { display:none; }
   #docState { font-size:0; gap:0; }
   #traceBar { font-size:10px; }
 }
-@media(max-width:570px) {
+@media(max-width:620px) {
   #toolbar :is(#addTools,#measureTools) svg { display:block; }
   #toolbar :is(#addTools,#measureTools) span { display:none; }
   #toolbar { flex-wrap:wrap; }
+  #traceBar { flex-wrap:wrap; gap:3px 6px; }
 }
 #recoverFields { width:min(540px,95vw); }
 #recoverFields table { width:100%; margin:12px 0; font-size:12px; }

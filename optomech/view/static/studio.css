@@ -52,7 +52,7 @@
   #partChoice,dialog:not(#studioDialog) input,dialog:not(#studioDialog) select) {
   background:var(--bg); border-color:var(--line);
 }
-.customPalette :is(#toolbar button.on,#toolbar #snapBtn.on,#tree .tree-i.sel,#commands [data-command].chosen,
+.customPalette :is(#toolbar button.on,#tree .tree-i.sel,#commands [data-command].chosen,
   .toolMenu button.on) { background:var(--studio-active); color:white; }
 .customPalette :is(#toolbar #addTools,#tree .tree-i svg,#tree .tree-edit) { color:var(--sel); }
 .customPalette :is(#toolbar #saveAll:not(:disabled),#moveForm button.primary) { background:var(--sel); }

@@ -15,36 +15,33 @@ def run_js(check):
     subprocess.run(["node", "--input-type=module", "-"], input=script + check, text=True, cwd=STATIC, check=True)
 
 
-def test_view_shortcuts_and_active_labels_survive_resize():
+def test_view_shortcuts_and_3d_submenu():
     run_js(r"""
 import {readFileSync} from 'node:fs';
-const compact = {matches:false}, matchMedia = () => compact;
-const html = readFileSync('index.html','utf8').split('id="views" popover>')[1].split('</div>')[0];
-const items = [...html.matchAll(/<button data-view="(\w+)" aria-keyshortcuts="(\d)"[^>]*>([^<]+)/g)]
-  .map(([,view,key,label]) => ({
-    dataset:{view},classList:{toggle(_,on){this.on=on},contains(){return this.on}},
-    getAttribute:k => k === 'aria-keyshortcuts' ? key : label,setAttribute(){}
-  }));
-const menu = new Set(items), caption = {};
-const views = {querySelectorAll:()=>items,contains:b=>menu.has(b),matches:()=>false,
-  append(...buttons){buttons.forEach(b=>menu.add(b))}};
-const toggle = {before(...buttons){buttons.forEach(b=>menu.delete(b))},dataset:{},
-  querySelector:()=>caption,setAttribute(){},classList:{toggle(){}}};
-const controls = viewControls(id=>id==='views' ? views : toggle);
-assert.deepEqual([...controls.keys],[['1','schematic'],['2','top'],['3','persp'],['4','iso']]);
+const html = readFileSync('index.html','utf8');
+const direct = html.split('id="viewGroup"')[1].split('data-view="fit"')[0];
+const submenu = html.split('id="views" popover>')[1].split('</div>')[0];
+assert.ok(html.split('<footer id="traceBar">')[1].split('</footer>')[0].includes('id="snapBtn"'));
+function buttons(markup) {
+  return [...markup.matchAll(/<button data-view="(\w+)" aria-keyshortcuts="(\d)"[^>]*>([^<]+)/g)]
+    .map(([,view,key,label]) => ({
+      dataset:{view},classList:{toggle(_,on){this.on=on}},
+      getAttribute:k => k === 'aria-keyshortcuts' ? key : label,setAttribute(){}
+    }));
+}
+const main = buttons(direct), menu = buttons(submenu), caption = {};
+const nodes = {viewGroup:{querySelectorAll:()=>main},views:{querySelectorAll:()=>menu,contains:b=>menu.includes(b)},
+  viewTools:{querySelector:()=>caption,setAttribute(){},classList:{toggle(){}}}};
+const controls = viewControls(id=>nodes[id]);
+assert.deepEqual([...controls.keys].sort(),[['1','schematic'],['2','top'],['3','persp'],['4','iso']]);
 assert.equal(controls.has('side'),false);
-assert.deepEqual([...menu].map(b=>b.dataset.view),['top','iso']);
-controls.show('persp');
-assert.equal(caption.textContent,'Views');
-compact.matches=true;
-compact.onchange();
-assert.equal(menu.size,4);
-assert.equal(caption.textContent,'3D');
-controls.show('iso');
-compact.matches=false;
-compact.onchange();
-assert.equal(caption.textContent,'Iso');
-assert.deepEqual(items.filter(b=>b.classList.on).map(b=>b.dataset.view),['iso']);
+assert.deepEqual(main.map(b=>b.dataset.view),['schematic','persp']);
+assert.deepEqual(menu.map(b=>b.dataset.view),['top','iso']);
+for(const [view,label] of [['top','Top'],['persp',''],['iso','Iso'],['schematic','']]) {
+  controls.show(view);
+  assert.equal(caption.textContent,label);
+  assert.deepEqual([...main,...menu].filter(b=>b.classList.on).map(b=>b.dataset.view),[view]);
+}
 """)
 
 

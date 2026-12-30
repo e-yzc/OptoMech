@@ -14,7 +14,6 @@ const paths = {
   redo:'M13 4l5 5-5 5m5-5H8a5 5 0 0 0-5 5v2',
   saveAll:'M3 2h11l3 3v13H3zM6 2v6h7V2M6 18v-6h8v6',
   search:'M14 8.5a5.5 5.5 0 1 1-11 0 5.5 5.5 0 1 1 11 0ZM13 13l5 5',
-  viewTools:'M2 10q8-13 16 0-8 13-16 0ZM13 10a3 3 0 1 1-6 0 3 3 0 1 1 6 0',
 };
 export function icon(name) {
   const ns = 'http://www.w3.org/2000/svg';
@@ -28,14 +27,11 @@ export function icon(name) {
   return svg;
 }
 
-// Move the same buttons between menu and toolbar, keeping their shortcuts,
-// selection and click handlers intact across window resizes.
 function viewControls($) {
-  const compact = matchMedia('(max-width: 1060px)');
   const menu = $('views'), toggle = $('viewTools');
-  const items = [...menu.querySelectorAll('button')];
+  const items = [...$('viewGroup').querySelectorAll('[data-view]:not([data-view="fit"])'),
+    ...menu.querySelectorAll('button')];
   const keys = new Map(items.map(b => [b.getAttribute('aria-keyshortcuts'), b.dataset.view]));
-  const direct = items.filter(b => ['schematic','persp'].includes(b.dataset.view));
   function show(view) {
     const active = items.find(b => b.dataset.view === view);
     for (const item of items) {
@@ -44,20 +40,10 @@ function viewControls($) {
     }
     const label = active.getAttribute('aria-label');
     const inMenu = menu.contains(active);
-    toggle.querySelector('span').textContent = inMenu ? label : 'Views';
+    toggle.querySelector('span').textContent = inMenu ? label : '';
     toggle.classList.toggle('on',inMenu);
-    toggle.setAttribute('aria-label',inMenu ? 'Views '+label : 'Views');
-    toggle.dataset.hint = 'Change view · '+label+' ('+active.getAttribute('aria-keyshortcuts')+')';
+    toggle.setAttribute('aria-label',inMenu ? 'Other 3D views, current view '+label : 'Other 3D views');
   }
-  function layout() {
-    if (menu.matches(':popover-open')) menu.hidePopover();
-    const current = items.find(b => b.classList.contains('on'));
-    if (compact.matches) menu.append(...items);
-    else toggle.before(...direct);
-    if (current) show(current.dataset.view);
-  }
-  compact.onchange = layout;
-  layout();
   return {keys,show,has:view => items.some(b => b.dataset.view === view)};
 }
 
