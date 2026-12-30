@@ -136,8 +136,9 @@ function benchPose(api,event,position,fixed = null,axisLock = -1) {
     const moving = fixed === null ? [] : names;
     const locked = axisLock >= 0 ? [0,1,2].filter(i => i !== axisLock) : fixed === null ? [] : [fixed];
     const allowed = point => locked.every(i => Math.abs(point[i]-position[i]) <= 1e-5);
-    const feature = featureSnap(api.data?.(),{ray:ray.ray,camera,place,view,rect,event,moving,locked,allowed,position});
-    if (feature?.target === 'centre') return feature;
+    const foci = fixed === null ? api.focusTargets?.() : null;
+    const feature = featureSnap(api.data?.(),{ray:ray.ray,camera,place,view,rect,event,moving,locked,allowed,position,foci});
+    if (feature?.target === 'centre' || feature?.target === 'focus') return feature;
     const span = camera.isOrthographicCamera ? (camera.top-camera.bottom)/camera.zoom :
       2*camera.position.distanceTo(free || origin)*Math.tan(camera.fov*Math.PI/360);
     // Raycaster sorts by depth. Rank candidates in screen pixels instead,
@@ -221,17 +222,18 @@ function benchPose(api,event,position,fixed = null,axisLock = -1) {
 // Evaluate distances in CSS pixels so all zoom levels have the same snap radius.
 // Resolve a point before an axis: otherwise an exact centre is nearly impossible
 // to acquire when the component sits on a beam.
-function featureSnap(data,{ray,camera,place,view,rect,event,moving,locked,allowed,position}) {
+function featureSnap(data,{ray,camera,place,view,rect,event,moving,locked,allowed,position,foci}) {
   if (!data) return;
   let best;
-  function offer(target,point,reference,offset,indicator = point) {
+  function offer(target,point,reference,offset,indicator = point,focus) {
     if (!allowed(point)) return;
     const screen = new THREE.Vector3(...place(indicator)).project(camera);
     if (screen.z < -1 || screen.z > 1) return;
     const x = (screen.x+1)*rect.width/2, y = (1-screen.y)*rect.height/2;
     const distance = Math.hypot(x+rect.left-event.clientX,y+rect.top-event.clientY);
-    if (distance < (best?.distance ?? 8)) best = {target,position:point,reference,offset,x,y,distance};
+    if (distance < (best?.distance ?? 8)) best = {target,position:point,reference,offset,x,y,distance,focus};
   }
+  for (const focus of foci || []) offer('focus',focus.position,null,null,focus.indicator,focus);
   const items = [...data.sources,...data.elements].filter(item => !moving.includes(item.name));
   for (const item of items) offer('centre',item.position,item.name,0);
   if (best) return best;
@@ -271,6 +273,20 @@ function featureSnap(data,{ray,camera,place,view,rect,event,moving,locked,allowe
   return best;
 }
 
+// Offer each real focus as a placement point. For a new lens also offer
+// the center positions that make one of its foci coincide with that point.
+function catalogFoci(guides,axis,offsets,anchor) {
+  return guides.flatMap(guide => {
+    const at = i => {
+      const position = guide.point.map((v,k)=>v-offsets[i]*axis[k]);
+      return {guide,position,label:(i ? 'Rear focus F′' : 'Front focus F')+' ↔ '+guide.label};
+    };
+    if (offsets && anchor !== 'center') return [{...at(+anchor),indicator:guide.point}];
+    const center = {guide,position:guide.point,label:'Center ↔ '+guide.label};
+    return offsets ? [center,at(0),at(1)] : [center];
+  });
+}
+
 function diagramAxis(dx,dy) {
   return Math.abs(dx)>Math.abs(dy) ? 0 : 1;
 }
@@ -308,12 +324,25 @@ export function picker(api) {
   const number = id => $(id).valueAsNumber;
   const position = () => ['X','Y','Z'].map(k => number('part'+k));
   const cue = $('snapCue');
+  let guides = [], offsets = null, hoverFocus, placedFocus, requestId = 0;
+  const anchor = $('focusAnchor');
+  api.focusTargets = () => {
+    const yaw = number('partYaw')*Math.PI/180, pitch = number('partPitch')*Math.PI/180;
+    if (![yaw,pitch].every(Number.isFinite)) return [];
+    const axis = [Math.cos(yaw)*Math.cos(pitch),Math.sin(yaw)*Math.cos(pitch),Math.sin(pitch)];
+    return catalogFoci(guides,axis,offsets,anchor.value);
+  };
   let hoverFrame;
   function clearCue() {
     cancelAnimationFrame(hoverFrame);
     cue.hidden = true;
+    if (hoverFocus) { hoverFocus = null; refresh(); }
   }
   function showCue(hit) {
+    if (hit?.focus) {
+      hoverFocus = hit.focus;
+      refresh();
+    }
     cue.hidden = !hit?.segment && !hit?.target;
     if (cue.hidden) return;
     cue.style.left = hit.x+'px';
@@ -353,10 +382,11 @@ export function picker(api) {
     const width = monitor ? number('planeWidth') : p.diameter || p.cube_side || p.size?.[0] || 10;
     const height = monitor && rect ? number('planeHeight') : p.size?.[1] || width;
     if (!(width>0 && height>0)) return marker(null);
-    const centre = previewPoint(api.bench(),point,reference.value === 'ray' ? segment : null);
+    const centre = previewPoint(api.bench(),hoverFocus?.position || point,!hoverFocus && reference.value === 'ray' ? segment : null);
     marker({position:centre,yaw,pitch},width,height,p.cube_side || p.thickness || 2,rect);
   }
   function pose({position,axis},hint) {
+    placedFocus = null;
     ['X','Y','Z'].forEach((k,i) => $('part'+k).value = +position[i].toFixed(8));
     if (axis) {
       $('partYaw').value = +(Math.atan2(axis[1],axis[0])*180/Math.PI).toFixed(8);
@@ -378,6 +408,7 @@ export function picker(api) {
     }
   }
   function absolute() {
+    placedFocus = null;
     reference.value = '';
     offsetRange(null);
     offset.disabled = true;
@@ -385,7 +416,7 @@ export function picker(api) {
     const targets = view === 'schematic' ? 'centres, axes or chief rays'
       : view === 'side' || !data().table ? 'centres, axes or rays' : 'centres, axes, rays or table holes';
     $('placementHint').textContent = snapping
-      ? 'Snap to '+targets+'. Alt-click for free placement.'
+      ? (guides.length ? 'Click F or F′ to place at a focus. ' : '')+'Snap to '+targets+'. Alt-click for free placement.'
       : 'Free placement. Enable Snap (S) to align with the bench.';
   }
   function relative() {
@@ -520,11 +551,37 @@ export function picker(api) {
     },120);
   }
   $('specific').oninput = reviewReplacement;
+  function resetFoci() {
+    ++requestId;
+    offsets = placedFocus = null;
+    anchor.value = 'center';
+    $('focusAnchorRow').hidden = true;
+    clearCue();
+  }
+  async function loadFoci() {
+    resetFoci();
+    if (replacement || !guides.length || selected?.kind !== 'lens') return;
+    const id = requestId;
+    try {
+      const result = await getJSON('./api/lens-foci?'+new URLSearchParams({part:selected.part_number,version}));
+      if (id !== requestId || !dialog.open) return;
+      offsets = result.offsets;
+      $('focusAnchorRow').hidden = !offsets;
+      hover();
+    } catch (error) {
+      if (id === requestId && dialog.open) status('Lens focus unavailable. '+error.message,true);
+    }
+  }
+  anchor.onchange = () => {
+    if (placedFocus) placeAtFocus(api.focusTargets().find(f=>f.guide===placedFocus.guide));
+    hover();
+  };
   function choose(row) {
     const previous = list.querySelector('[aria-selected=true]');
     if (previous) { previous.tabIndex = -1; previous.setAttribute('aria-selected','false'); }
     const last = selected;
     selected = row && optics.find(p => p.part_number === row.dataset.part);
+    loadFoci();
     if (row) {
       row.tabIndex = 0;
       row.setAttribute('aria-selected','true');
@@ -677,6 +734,7 @@ export function picker(api) {
     suggest(t);
   };
   function switchMode(next) {
+    resetFoci();
     mode = next;
     const source = next === 'source';
     for (const key of ['optic','source','monitor']) {
@@ -803,6 +861,7 @@ export function picker(api) {
     finally { busy = false; $('partSubmit').disabled = mode === 'optic' && !selected; $('partProgress').textContent = ''; }
   };
   function updateReferences(scene) {
+    guides = api.focalGuides();
     segment = null;
     references = [...scene.sources,...scene.elements];
     reference.replaceChildren(option('','Absolute'),...references.map((item,i)=>option(i,item.name)));
@@ -886,6 +945,24 @@ export function picker(api) {
     hover();
   };
   open.clearCue = clearCue;
+  open.foci = () => dialog.open && !replacement && api.bench().snapping ?
+    {guides,match:{b:(hoverFocus || placedFocus)?.guide}} : null;
+  function placeAtFocus(focus) {
+    if (!focus) return;
+    partError('');
+    absolute();
+    pose(focus,focus.label+' · '+focus.position.map(v=>+v.toFixed(3)).join(', ')+' mm');
+    placedFocus = focus;
+  }
+  open.previewFocus = (guide,event) => {
+    if (busy || event.altKey) return;
+    hoverFocus = api.focusTargets().find(f=>f.guide===guide);
+    refresh();
+  };
+  open.placeFocus = (guide,event) => {
+    if (busy || event.altKey) return;
+    placeAtFocus(api.focusTargets().find(f=>f.guide===guide));
+  };
   // Target the dragged component's centre, independent of where the user grabbed it.
   open.snapDrag = (position,fixed,enabled,axisLock = -1) => {
     if (!enabled) { clearCue(); return null; }
@@ -914,6 +991,7 @@ export function picker(api) {
       offset.value = +result.offset.toFixed(8);
       return relative();
     }
+    if (result.focus) return placeAtFocus(result.focus);
     absolute();
     const label = result.target === 'hole' ? 'Above table hole at ' : 'Positioned at ';
     pose(result,label+result.position.map(v=>+v.toFixed(3)).join(', ')+' mm.');

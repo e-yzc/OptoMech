@@ -230,6 +230,7 @@ def test_server_endpoints(expander_server):
 
     data = get("/api/scene")
     assert data["mode"] == "scene" and data["elements"][0]["entry"]["name"] == "L1"
+    assert get(f"/api/lens-foci?part=LA1131-A&version={data['version']}")["offsets"] == data["elements"][0]["focal_offsets"]
     assert get(f"/api/scene?have={data['version']}") == {"version": data["version"], "unchanged": True}
     assert get("/api/ray?id=0")["chief"] is True
     assert not data["ghost_segments"] and "ghost_order" not in data["report"]

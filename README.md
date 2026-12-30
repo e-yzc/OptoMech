@@ -171,6 +171,11 @@ markers turn gold. Hold Alt to bypass snapping. For a telescope, align the lens
 axes and bring the first lens's F′ to the second lens's F. Snapping preserves
 the hidden coordinate and any axis constraints.
 
+In **Add → Component**, click a focal marker or its label to place the new
+component there. For a catalog lens, choose **Front focus (F)** or **Rear
+focus (F′)** to align that focus with the clicked marker. The preview uses
+the placement angles and the lens prescription at the first source wavelength.
+
 Select a mounted optic and open **Fine tune**
 in the viewer. Drag a slider or enter an exact reading. The base and holder
 stay fixed while the post, plate or carriage moves within its available travel.

@@ -591,6 +591,13 @@
         <details id="preview"><summary>3D model</summary><canvas id="model"></canvas><div id="modelStatus" class="meta"></div></details>
         <fieldset id="placement">
           <div id="placementHint" class="meta"></div>
+          <label id="focusAnchorRow" hidden>At a focal marker, place the
+            <select id="focusAnchor">
+              <option value="center">Lens center</option>
+              <option value="0">Front focus (F)</option>
+              <option value="1">Rear focus (F′)</option>
+            </select>
+          </label>
           <label>Component name<input id="partName" required maxlength="80"></label>
           <div class="row"><label>Position from<select id="partReference"></select></label>
             <label><span id="offsetLabel">Axial offset (mm)</span><input type="number" id="partOffset" step="any" value="25" required disabled></label></div>
@@ -1180,7 +1187,9 @@ function rayVisible(data, i) {
 }
 
 // The schematic: the scene from above with its empty stretches squeezed, as a ray diagram is drawn. Each table
-// axis is mapped on its own through knots at the elements' and sources' positions: a gap of d mm between knots
+// axis is mapped on its own. Along a lens axis the scale is constant so the
+// lens, its two foci and a moving pointer always travel the same distance.
+// Elsewhere a gap of d mm between knots
 // becomes 8 d^(1/3) units (1200 mm draws about 4 times 20 mm). Within SCHEMATIC_ZONE mm of a knot, and across any
 // gap shorter than two zones, the scale is one fixed SCHEMATIC_SCALE units per mm, so optics and the beams through
 // them keep their true proportions, a cone stays symmetric about its chief, and a beam stays straight and its rays
@@ -1201,6 +1210,12 @@ function schematicPlace(data) {
       const d = kn[i] - kn[i - 1];
       at.push(at[i - 1] + (d <= 2 * Z ? S * d : Math.max(8 * Math.cbrt(d), 2 * S * Z)));
     }
+    if (kn.length>1 && data.elements.some(el=>el.focal_offsets && Math.abs(el.axis[k])>1e-9)) {
+      // Retain the fitted span, distributing the compression evenly. Inverting
+      // a piecewise map at the lens and reapplying it at F amplified motion.
+      const scale = at.at(-1)/(kn.at(-1)-kn[0]);
+      return x => (x-kn[0])*scale;
+    }
     return x => {
       if (!kn.length) return x;
       const n = kn.length - 1;
@@ -1215,7 +1230,9 @@ function schematicPlace(data) {
     };
   };
   const fx = axis(0), fy = axis(1);
-  return p => [fx(p[0]), fy(p[1]), p[2]];
+  const project = p => [fx(p[0]), fy(p[1]), p[2]];
+  project.lensLayout = data.elements.some(el=>el.focal_offsets);
+  return project;
 }
 // An element as a ray-diagram symbol: the line across its aperture in the table plane, mapped, and a shape on it,
 // drawn with borders SCHEMATIC_STROKE units wide (the mapped frame's units, as schematicPlace makes them).
@@ -1226,8 +1243,10 @@ function schematicSymbol(el, isStop) {
   let w = new THREE.Vector3(0, 0, 1).cross(n);
   if (w.lengthSq() < 1e-9) w = new THREE.Vector3(1, 0, 0); else w.normalize();
   const half = (el.cube_side || el.diameter || (el.size ? el.size[0] : 25.4)) / 2;
-  const at = v => new THREE.Vector3(...place([v.x, v.y, v.z]));
-  const m = at(c), real = $('realSizes').checked;
+  const m = new THREE.Vector3(...place(el.position)), real = $('realSizes').checked;
+  // The center follows the diagram scale. Keep symbols locally undistorted.
+  const at = place.lensLayout ? v => v.clone().sub(c).add(m) :
+    v => new THREE.Vector3(...place([v.x, v.y, v.z]));
   const dirOf = v => at(c.clone().add(v)).sub(m).normalize();  // a world direction as drawn at this element
   const H = at(c.clone().addScaledVector(w, SCHEMATIC_INCH / 2)).distanceTo(m);  // half of a 1 inch optic, drawn
   const a = real ? at(c.clone().addScaledVector(w, -half)) : m.clone().addScaledVector(dirOf(w), -H);
@@ -2151,6 +2170,7 @@ addEventListener('beforeunload', e => {
   if (!reloading && (dirty() || saving)) { e.preventDefault(); e.returnValue = true; }
 });
 const openPicker = picker({$, h, setIssues, getJSON, wavelengths, scene, canvas:renderer.domElement,
+  focalGuides:() => focusDrag(focusItems(),[]).guides,
   bench:() => ({camera, view, place, selected, names:selectionNames, snapping, rays:draftRays || lastData,
     diagram:rayGroup.children.find(line => line.userData.rows), rayLines, rayIndex}),
   mounts:item => mountUI.open(item ? [item.name] : null),
@@ -2516,23 +2536,37 @@ function snappedSlide(delta,fixed,axis,enabled) {
 }
 function drawFocalGuides() {
   const layer = $('focalGuides');
-  if (!drag || !lastData) {
+  const placement = openPicker.foci?.();
+  if (placement && layer.hasAttribute('aria-hidden')) layer.removeAttribute('aria-hidden');
+  if (!placement && !layer.hasAttribute('aria-hidden')) layer.setAttribute('aria-hidden','true');
+  if ((!drag && !placement) || !lastData) {
     if (layer.childElementCount) layer.replaceChildren();
     return;
   }
   const {left:ox,top:oy} = stage.getBoundingClientRect();
   const labels = [...$('labels').querySelectorAll('.label')].map(node => node.getBoundingClientRect());
   labels.push($('modehint').getBoundingClientRect(),$('opticTools').getBoundingClientRect());
-  const {guides,match} = drag.slide || focusDrag(focusItems(),[]);
+  const {guides,match} = drag?.slide || placement || focusDrag(focusItems(),[]);
   let count = 0;
   for (const guide of guides) {
     const point = guide.moving ? guide.point.map((v,k)=>v+drag.offset[k]) : guide.point;
     const [x,y,z] = focusPixel(point);
     let node = layer.children[count++];
+    if (node && (node.firstChild.tagName==='BUTTON') !== !!placement) {
+      layer.replaceChildren();
+      node = null;
+    }
     if (!node) {
-      node = h('div',{class:'focus'},h('span'));
+      const caption = placement ? h('button',{type:'button'}) : h('span');
+      node = h('div',{class:'focus'},caption);
+      if (placement) {
+        caption.onclick = e => openPicker.placeFocus(node.guide,e);
+        caption.onpointerenter = e => openPicker.previewFocus(node.guide,e);
+        caption.onpointerleave = openPicker.clearCue;
+      }
       layer.append(node);
     }
+    node.guide = guide;
     node.hidden = !(x>=0 && x<=lastWidth && y>=0 && y<=lastHeight && Math.abs(z)<=1);
     if (node.hidden) continue;
     node.classList.toggle('snapped',match?.a===guide || match?.b===guide);

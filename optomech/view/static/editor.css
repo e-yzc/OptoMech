@@ -206,8 +206,10 @@ button:focus-visible { outline:2px solid var(--sel); outline-offset:-2px; }
   border-radius:50%; box-shadow:0 0 0 1px #10272d, inset 0 0 0 1px #10272d; }
 #focalGuides .focus::before { content:''; position:absolute; width:2px; height:22px; left:50%;
   top:50%; transform:translate(-50%,-50%); background:#68fff0; }
-#focalGuides span { position:absolute; background:#10272deb; border-radius:4px;
+#focalGuides :is(span,button) { position:absolute; background:#10272deb; border-radius:4px;
   color:#8ffff4; font:600 11px system-ui; padding:2px 5px; white-space:nowrap; }
+#focalGuides button { pointer-events:auto; cursor:pointer; border:1px solid #54bdb1; }
+#focalGuides button:hover { border-color:#ffdc77; }
 #focalGuides .snapped { border-color:#ffdc77; box-shadow:0 0 0 4px #ffcc544d; }
 #focalGuides .snapped::before { background:#ffdc77; }
-#focalGuides .snapped span { color:#ffdc77; background:#322812; }
+#focalGuides .snapped :is(span,button) { color:#ffdc77; background:#322812; }

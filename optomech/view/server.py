@@ -355,6 +355,17 @@ def _handler(library: Workspace | None, single: _SceneDoc | _SessionDoc | None,
                     self._json(_clean(wave_report(hits, fields(result))))
                 elif route == "/api/optics":
                     self._json(catalog_items())
+                elif route == "/api/lens-foci" and isinstance(doc, _SceneDoc):
+                    from ..scene.elements import _build_element
+                    from .payload import focal_offsets
+
+                    part = arg("part")
+                    if not part or catalog.load_part(part)["kind"] != "lens":
+                        raise SceneError("Choose a catalog lens.")
+                    lens = _build_element({"name": "preview", "part": part,
+                                           "position": [0, 0, 0], "axis": [1, 0, 0]})
+                    wavelength = doc.traced_at(version=version).scene.sources[0].wavelength_nm
+                    self._json({"offsets": focal_offsets(lens, wavelength)})
                 elif route == "/api/mount-parts":
                     kinds = set(HARDWARE.values()) | {"breadboard"}
                     self._json([{key: p[key] for key in ("part_number", "kind", "vendor", "description")}

@@ -53,6 +53,20 @@ assert.equal(snap(20,0,2).target,undefined);
 assert.equal(snap(36,12,2).target,undefined);
 // Selected items still serve as references for a catalogue placement.
 assert.equal(snap(20,0).target,'centre');
+// A catalogue click can put a new center, or either focus, on a marker.
+const guide = {label:'L1 F′',point:[40,0,75]};
+const focus = anchor => catalogFoci([guide],[1,0,0],[-12,9],anchor);
+api.focusTargets = ()=>focus('center');
+assert.deepEqual(snap(40,0).position,guide.point);
+assert.deepEqual(snap(52,0).position,[52,0,75]);
+assert.equal(snap(52,0).focus.label,'Front focus F ↔ L1 F′');
+api.focusTargets = ()=>focus('0');
+assert.deepEqual(snap(40,0).position,[52,0,75]);
+api.focusTargets = ()=>focus('1');
+assert.deepEqual(snap(40,0).position,[31,0,75]);
+assert.equal(snap(40,0,2).focus,undefined);
+assert.equal(benchPose(api,{...event(40,0),altKey:true},centre).focus,undefined);
+delete api.focusTargets;
 scene.table = {holes:[3,2],first_hole:[5,-10],pitch:25,top_z:0};
 const hole = snap(30.4,-10.3);
 assert.equal(hole.target,'hole');
@@ -144,6 +158,16 @@ const camera = new THREE.OrthographicCamera(0,100,50,-50,.1,1000);
 camera.position.z=200;
 camera.updateMatrixWorld();
 // An off-axis optic compresses the two axes unequally.
+// Both foci must follow a powered lens pixel for pixel across gap boundaries.
+const lensMap = schematicPlace({sources:[{position:[0,0,75]}],elements:[
+  {position:[50,0,75],axis:[1,0,0],focal_offsets:[-52,49]},
+  {position:[198,0,75],axis:[1,0,0],focal_offsets:[-99,102]},
+  {position:[300,0,75]}]});
+for (const x of [20,100,188,208,250,299,325]) {
+  const p = [x,0,75], next = unprojectDiagram(lensMap,p,[5,0,0]);
+  for (const f of [-99,102])
+    assert.ok(Math.abs(lensMap([next[0]+f,0,75])[0]-lensMap([x+f,0,75])[0]-5)<1e-7);
+}
 const start=[0,0,75], end=[300,100,75];
 place=schematicPlace({sources:[{position:start}],elements:[{position:[100,0,75]},{position:end}]});
 const diagram = new THREE.LineSegments(new THREE.BufferGeometry().setFromPoints(
