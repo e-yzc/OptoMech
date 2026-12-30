@@ -2,7 +2,7 @@
 
 from .analysis.field_quality import Preview, check_field_quality
 from .analysis.physical import PhysicalResult
-from .analysis.report import summarize
+from .analysis.report import collision_mode, summarize
 from .engine.trace import TraceResult, ghost_orders, trace
 from .scene import Scene, check_rays
 
@@ -30,7 +30,7 @@ def physical_optics(scene: Scene, detector: str, *, source: str, width_mm: float
 
 
 def trace_report(scene: Scene, *, ghosts: int | None = None, allow_large: bool = False,
-                 field_quality: str = "full", on_preview: Preview | None = None) -> dict:
+                 field_quality: str = "full", on_preview: Preview | None = None, collisions: str = "auto") -> dict:
     """Run the standard trace command in Python, including its memory guard and ghost settings.
 
     Use the scene's fresnel.ghost_order (default zero) unless ghosts overrides it.
@@ -38,8 +38,9 @@ def trace_report(scene: Scene, *, ghosts: int | None = None, allow_large: bool =
     report to on_preview before returning the full report from the same trace.
     For raw ray arrays use trace instead, passing ghost_order explicitly to include ghosts.
     """
+    mode = collision_mode(collisions)
     check_field_quality(field_quality)
     check_rays(scene, allow_large)
     order = ghost_orders(scene) if ghosts is None else ghosts
     return summarize(scene, trace(scene, ghost_order=order, record_segments="report"),
-                     field_quality=field_quality, on_preview=on_preview)
+                     field_quality=field_quality, on_preview=on_preview, collisions=mode)

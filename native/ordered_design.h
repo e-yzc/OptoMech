@@ -156,6 +156,8 @@ struct Design {
     std::string report(const Column& x,const Column& values,bool converged,int iterations,
                        int rejected,double initial_merit,double merit) const;
 
+    std::pair<Column,std::string> solve_v() const;
+
     template<class Algebra>
     std::pair<Column,std::string> solve(Algebra& math) const {
         auto x=initial;
@@ -217,13 +219,10 @@ struct Design {
 
 struct NativeAlgebra {
     template<class F> auto compute(F f) const {return f();}
-    static double dot(const double* a, const double* b, std::size_t n) {
-        return optomech::reduction::sum(0,n,[&](auto i){return a[i]*b[i];});
-    }
-    double norm(const double* a,std::size_t n) const {return dot(a,a,n);}
+    double norm(const double* a,std::size_t n) const {return optomech::reduction::dot(a,a,n);}
     Column gradient(const double* r,const double* j,std::size_t rows,std::size_t n) const {
         Column g(n);
-        for (std::size_t k=0;k<n;++k) g[k]=dot(j+rows*k,r,rows);
+        for (std::size_t k=0;k<n;++k) g[k]=optomech::reduction::dot(j+rows*k,r,rows);
         return g;
     }
     auto factor(const double* j,std::size_t rows,std::size_t,
@@ -234,7 +233,7 @@ struct NativeAlgebra {
         for (std::size_t i=0;i<n;++i) {
             g[i]=gradient[active[i]];
             for (std::size_t k=0;k<=i;++k)
-                h[k*n+i]=h[i*n+k]=dot(j+rows*active[i],j+rows*active[k],rows);
+                h[k*n+i]=h[i*n+k]=optomech::reduction::dot(j+rows*active[i],j+rows*active[k],rows);
         }
         return [h=std::move(h),g=std::move(g)](double d) {
             return optomech::optimization::damped_step(h,g,d);

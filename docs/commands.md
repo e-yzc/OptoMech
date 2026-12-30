@@ -1,11 +1,18 @@
 # Commands
 
-Every command of the `optomech` command line, with the MCP tool that does the same work. Each example runs as
-written from the repository root.
+Start with the [optical CLI](native-backend.md#complete-standalone-cli). Add its `bin`
+directory to your PATH. Use the same command with the Tools or CAD package for additional capabilities.
 
-The [standalone CLI](native-backend.md#complete-standalone-cli) includes both the CAD and wave extras.
-With its `bin` directory on your `PATH`, start each example at `optomech` and omit the
-`uv run` prefix and any `--extra` options.
+```sh
+optomech trace examples/beam_expander.yaml
+optomech trace examples/beam_expander.yaml --collisions
+optomech sequential examples/sequential/pair.yaml --optimize solved.yaml
+```
+
+Use the first command for the optical report, the second to check approximate overlaps
+and the third to optimize a lens prescription. In a source checkout the Python command
+uses the prefix `uv run`. With a packaged command omit that prefix and any `--extra`
+options in the examples below.
 
 ## Lightweight installation and Python
 
@@ -18,10 +25,11 @@ and `uv run --no-dev --extra cad optomech ...` for solid collision checks and ST
 from optomech import load_scene, trace_report
 
 scene = load_scene("examples/beam_expander.yaml")
-report = trace_report(scene)
+report = trace_report(scene, collisions="skipped")
 ```
 
 `trace_report` uses the same memory guard and Fresnel settings as the trace command.
+The Python API defaults to `collisions="auto"` for the best available check.
 It honors `fresnel.ghost_order` and defaults to zero. Use `trace_report(scene, ghosts=2)`
 to follow up to two reflections or `ghosts=0` to disable them for a run. For raw arrays,
 pass `trace(scene, ghost_order=2)` explicitly. The lower-level function defaults to zero
@@ -98,7 +106,7 @@ returns the full result.
 | Command | MCP tool | Purpose |
 |---|---|---|
 | `trace` | `trace_scene` | Trace a scene and return the full report |
-| `geometric` | | Trace rays and beamlets, report detector spots, port power and obstructions |
+| `detectors` | | Trace rays and beamlets, report detector spots, port power and obstructions |
 | `converge` | `check_convergence` | Check a detector reading at increasing ray counts |
 | `beam` | `beam_profile` | The traced field at one detector: beam size, waist, M², fibre coupling |
 | `irradiance` | `detector_irradiance` | Geometric power per mm² on a detector or monitor |
@@ -129,12 +137,12 @@ An MCP tool takes the scene as exactly one of `scene_yaml` (the YAML text) or `s
 that runs the server). It returns the same JSON as its command, except where a section below says otherwise. A
 mistake the caller can fix comes back as a tool error with the same message the command would print.
 
-## geometric
+## detectors
 
 Which part of a mirror assembly intercepts the beam?
 
 ```sh
-uv run optomech geometric examples/clipped_beam.yaml
+uv run optomech detectors examples/clipped_beam.yaml
 ```
 
 Of 600 rays, the lens mount stops 135 and the mirror post stops 188. The `blocked` list gives the part
@@ -153,16 +161,16 @@ For diffraction, specify grating orders and their efficiencies, a reflective Lit
 a phase ramp, an axicon or an acousto-optic modulator. The command traces the specified
 placement, including supported post assemblies, tilted mounts and cage hardware. It leaves
 any `optimize` block unevaluated.
-The [standalone executable](native-backend.md#standalone-geometric-command) reads the same scenes.
+The [standalone executable](native-backend.md#complete-standalone-cli) reads the same scenes.
 
 ```sh
-uv run optomech geometric examples/achromat.yaml --ghosts 2 --hits
-uv run optomech geometric examples/polarization.yaml
-uv run optomech geometric examples/michelson.yaml
-uv run optomech geometric examples/michelson_fringes.yaml
-uv run optomech geometric examples/fiber_to_fiber.yaml
-uv run optomech geometric examples/shaped_apertures.yaml
-uv run optomech geometric examples/showcase/confocal_spectrometer.yaml
+uv run optomech detectors examples/achromat.yaml --ghosts 2 --hits
+uv run optomech detectors examples/polarization.yaml
+uv run optomech detectors examples/michelson.yaml
+uv run optomech detectors examples/michelson_fringes.yaml
+uv run optomech detectors examples/fiber_to_fiber.yaml
+uv run optomech detectors examples/shaped_apertures.yaml
+uv run optomech detectors examples/showcase/confocal_spectrometer.yaml
 ```
 
 In `shaped_apertures.yaml`, the polygonal pickoff sends 1,501 of 3,000 rays to `pickoff_cam`.
@@ -206,7 +214,7 @@ Unsupported features and YAML aliases give an error with exit status 2.
 ```
 optomech trace SCENE [--rays N] [--png FILE] [--irradiance DETECTOR FILE] [--ghosts N]
                        [--min-child-power X] [--no-blocking] [--max-bounces N]
-                       [--vendor-bodies | --no-cad | --no-collisions]
+                       [--collisions | --cad | --vendor-bodies]
                        [--field-quality progressive|fast|full]
 ```
 
@@ -227,9 +235,10 @@ Traces every source of the scene and prints the report.
   than the share X (0 <= X < 1) of its parent ray's power. The light dropped is lost. Default: the scene's
   `children: {min_power}`, else 0.
 - `--no-blocking`: mounts, posts and other hardware stop no light. Use it to see what the optics alone do.
-- `--no-cad` checks collisions with approximate boxes and cylinders even when CAD is installed.
-- `--no-collisions` skips collision checks. The report sets `collisions` to `null` and
-  `mechanics.collision_bodies.mode` to `skipped`. Hardware still blocks rays with either option.
+- By default hardware blocks light and final overlap checks are skipped. The report sets
+  `collisions` to `null` and `mechanics.collision_bodies.mode` to `skipped`.
+- `--collisions` checks approximate boxes and cylinders. Use `--cad` to check solids.
+  In MCP, pass `collisions="primitives"` or `collisions="cad"` respectively.
 - `--vendor-bodies`: check collisions against the vendor STEP bodies instead of the models built from the catalog
   records. Every body must be in the cache (`fetch`).
 - `--max-bounces N`: most interactions a ray may have (default 64).
@@ -410,7 +419,7 @@ direction, rays, pixel_roi, blocking, png_path)`.
 
 ```
 optomech optimize SCENE [-o SOLVED.yaml] [--png FILE] [--max-iterations N] [--installed]
-                          [--vendor-bodies | --no-cad | --no-collisions]
+                          [--collisions | --cad | --vendor-bodies]
 ```
 
 Solves the scene's `optimize` block: moves and turns the elements it names, within their ranges, until the detector
@@ -432,9 +441,8 @@ errors relative to a fixed support, use an
   `-o` the solved scene is not written or printed anywhere.
 - `--png FILE`: a before and after image of the target detectors.
 - `--max-iterations N`: default 40.
-- `--vendor-bodies`, `--no-cad` and `--no-collisions` apply to the solved scene as in `trace`.
-  The solver still enforces `avoid_collisions` during the search. The last two options add
-  `collision_mode` to the result with the value `primitives` or `skipped`, respectively.
+- `--collisions`, `--cad` and `--vendor-bodies` apply to the solved scene as in `trace`.
+  The solver always enforces requested `avoid_collisions` constraints during the search.
 
 Output keys: `converged`, `status`, `all_targets_met`, `iterations`, `merit`, `variables` (each one's `change`,
 `allowed` range and `at_limit`), `targets` (each one's `start`, `value`, `tolerance` and `met`), `sensitivity`,
@@ -459,6 +467,11 @@ kill or power loss between replacements can still leave the new plot alongside t
 Use fresh output names to keep the previous pair intact.
 
 ## view
+
+Run `optomech view FILE` with the optical CLI for a quick 3D inspection.
+Add `--no-open` to print the URL without opening a browser. Run `optomech edit FILE`
+with Tools or CAD to edit a file in the workspace. The Python package opens
+the workspace for both commands.
 
 ```
 optomech gui [--workspace DIR] [--port 8765] [--no-browser]
@@ -1007,6 +1020,9 @@ MCP: `import_lens_file(file_path, part_number, vendor, output_path, element, rev
 `--force`.
 
 ## sequential
+
+Use `optomech sequential FILE --optimize solved.yaml` for a bounded active-set solve.
+Add `--strategy projected` to compare with steps clipped to the permitted range.
 
 Trace a centred [prescription](../optomech/scene/guide/sequential.md) at its fixed image plane.
 Set `--rays` per wavelength (default 200) and `--batch-size` to limit working memory.

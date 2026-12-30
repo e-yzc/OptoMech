@@ -38,12 +38,12 @@ jobs:
       - uses: astral-sh/setup-uv@v10.4.2
         with:
           version: "0.11.1"
-      - run: uv run scripts/build_cli.py ${{ inputs.split_runtime && '--split-runtime' || '' }}
-      - run: uv run --no-project --python 3.12 tests/cli_smoke.py ${{ inputs.split_runtime && '--split-runtime' || '' }}
-      - run: uv run scripts/build_cli.py --native-only
-      - run: uv run --no-project --python 3.12 tests/cli_smoke.py --native-only
-      - run: uv run scripts/build_cli.py --without-cad ${{ inputs.split_runtime && '--split-runtime' || '' }}
-      - run: uv run --no-project --python 3.12 tests/cli_smoke.py --without-cad ${{ inputs.split_runtime && '--split-runtime' || '' }}
+      - run: uv run scripts/build_cli.py --with-cad ${{ inputs.split_runtime && '--split-runtime' || '' }}
+      - run: uv run --no-project --python 3.12 tests/cli_smoke.py --with-cad ${{ inputs.split_runtime && '--split-runtime' || '' }}
+      - run: uv run scripts/build_cli.py
+      - run: uv run --no-project --python 3.12 tests/cli_smoke.py
+      - run: uv run scripts/build_cli.py --with-tools ${{ inputs.split_runtime && '--split-runtime' || '' }}
+      - run: uv run --no-project --python 3.12 tests/cli_smoke.py --with-tools ${{ inputs.split_runtime && '--split-runtime' || '' }}
       - uses: actions/upload-artifact@v7
         if: github.event_name != 'pull_request'
         with:

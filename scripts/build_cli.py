@@ -2,7 +2,7 @@
 # requires-python = "==3.12.*"
 # dependencies = ["cmake>=3.18", "pyyaml>=6"]
 # ///
-"""Build the complete relocatable CLI on the target OS with uv run scripts/build_cli.py."""
+"""Build the optical CLI on the target OS with uv run scripts/build_cli.py."""
 
 import argparse
 import hashlib
@@ -135,15 +135,16 @@ def package(stage: Path, destination: Path, prefix: Path, name: str, *, native: 
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     mode = parser.add_mutually_exclusive_group()
-    mode.add_argument("--without-cad", action="store_true",
-                      help="bundle optics, viewer, MCP and wave tools without STEP and solid collisions")
-    mode.add_argument("--native-only", action="store_true", help="package only the commands that run without Python")
-    parser.add_argument("--split-runtime", action="store_true",
-                        help="package the native core and optional matching runtime as separate archives")
+    mode.add_argument("--with-tools", "--without-cad", action="store_true",
+                      help="include the editor, MCP, plotting and diffraction tools")
+    mode.add_argument("--with-cad", action="store_true", help="include all tools, solid checks and STEP export")
+    mode.add_argument("--native-only", action="store_true", help=argparse.SUPPRESS)
+    parser.add_argument("--split-runtime", action="store_true", help="separate the selected add-ons from the CLI")
     args = parser.parse_args()
-    if args.split_runtime and args.native_only:
-        parser.error("the native-only build has no runtime to split")
-    suffix = "-Native" if args.native_only else "-Optics" if args.without_cad else ""
+    basic = not (args.with_tools or args.with_cad)
+    if basic and args.split_runtime:
+        parser.error("--split-runtime requires --with-tools or --with-cad")
+    suffix = "-CAD" if args.with_cad else "-Tools" if args.with_tools else ""
     destination = DIST.with_name(DIST.name + suffix.lower())
     if args.split_runtime:
         destination = destination.with_name(destination.name + "-split")
@@ -152,15 +153,15 @@ def main():
     with tempfile.TemporaryDirectory(dir=WORK) as tmp:
         stage = Path(tmp)
         prefix = stage / "OptoMech"
-        build(WORK / ("standalone" if args.native_only else "native"), prefix, complete=not args.native_only)
+        build(WORK / "standalone", prefix)
         if sys.platform == "linux":
             lib = prefix / "lib"
             lib.mkdir()
             omp = subprocess.check_output(["gcc", "-print-file-name=libgomp.so.1"], text=True).strip()
             shutil.copy2(omp, lib)
             shutil.copy2("/usr/share/doc/libgomp1/copyright", prefix / "share/optomech/LICENSE.libgomp")
-        if not args.native_only:
-            runtime(stage, prefix, cad=not args.without_cad)
+        if not basic:
+            runtime(stage, prefix, cad=args.with_cad)
         name = f"OptoMech-CLI{suffix}-{platform.system()}-{platform.machine()}"
         if args.split_runtime:
             # Extracting both archives into the same folder restores the full
@@ -176,7 +177,7 @@ def main():
             package(stage, destination, prefix, name + "-Core")
             package(services.parent, destination, services, name + "-Runtime")
         else:
-            package(stage, destination, prefix, name, native=args.native_only)
+            package(stage, destination, prefix, name, native=basic)
 
 
 if __name__ == "__main__":

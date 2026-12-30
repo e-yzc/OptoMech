@@ -1,5 +1,6 @@
 #include "prescription.h"
 #include "ordered_design.h"
+#include "ordered_variant.h"
 #include "ordered_tilt.h"
 #include "geometric.h"
 #include "aberrations.h"
@@ -340,13 +341,13 @@ std::string image_prescription(const Prescription& p,Records& records,std::size_
 }
 
 std::string optimize_prescription(Prescription& p, Records& records, std::size_t rays, std::size_t batch,
-                                  std::size_t workers, const std::vector<std::array<double,2>>& fields) {
+                                  std::size_t workers, const std::vector<std::array<double,2>>& fields, bool variant_v) {
     auto scene=build_scene(parse_yaml(p.bench()),records,LaunchMode::Batched);
     om::ordered::Tables tables;
     for (std::size_t i=0;i<scene.sources.size();++i) tables.push_back(colour_faces(scene,i));
     om::ordered::Design problem(p,std::move(tables),rays,batch,workers,fields);
     om::ordered::NativeAlgebra math;
-    auto [x,report]=problem.solve(math);
+    auto [x,report]=variant_v ? problem.solve_v() : problem.solve(math);
     auto objectives=std::move(p.objectives);
     p=problem.prescription_at(x);
     p.objectives=std::move(objectives);
@@ -398,6 +399,10 @@ std::string Prescription::json() const {
 }
 
 namespace om::ordered {
+std::pair<Column,std::string> Design::solve_v() const {
+    return solve_variant(*this);
+}
+
 std::string Design::objectives_json(const Column& measured) const {
     auto out=optomech::json_stream();
     out << '[';

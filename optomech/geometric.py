@@ -67,7 +67,7 @@ def geometric_image(path: str | Path, detector: str, *options: str) -> dict:
 def main(args: list[str]) -> int:
     import argparse
 
-    parser = argparse.ArgumentParser(prog="optomech geometric", description=geometric_trace.__doc__)
+    parser = argparse.ArgumentParser(prog="optomech detectors", description=geometric_trace.__doc__)
     parser.add_argument("scene")
     parser.add_argument("--ghosts", type=int, help="Override fresnel.ghost_order (0 to 8).")
     parser.add_argument("--no-field", action="store_true", help="Trace wave sources as rays without detector fields.")

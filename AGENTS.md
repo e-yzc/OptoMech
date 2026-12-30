@@ -1,17 +1,29 @@
 # Instructions for agents
 
-This repository is an optical bench engine. A setup is one YAML scene file built from catalog parts; the engine
-places the hardware, traces the light in 3D and returns a JSON report. You can drive it through its MCP server or,
-with nothing set up, from a shell. Both give the same results.
+Start with `optomech trace FILE.yaml`. The command places the hardware, traces light in 3D
+and prints a JSON report. Run optical commands directly from the extracted CLI. In this
+checkout prefer `dist/cli/OptoMech/bin/optomech` when current. On Windows use `optomech.exe`.
+For the editor, MCP, PNG, diffraction or CAD use the same command from
+`dist/cli-cad/OptoMech/bin/`. For development with pending changes, run `uv run optomech`
+from the repository root. Rebuild packaged commands after changing their sources or catalog.
+
+- `trace FILE` includes hardware blocking and skips overlap checks. Add `--collisions` for
+  approximate checks or `--cad` for solid models. In MCP set `collisions="primitives"` or
+  `collisions="cad"`. A null collision list means unchecked.
+- `detectors FILE` gives a compact detector report. Add `--hits` for individual hits.
+- For ordered lenses run `sequential FILE --optimize solved.yaml`. The default active-set
+  solver respects bounds within each step. Use `--strategy projected` for comparison.
 
 ## Designing a setup
+
+Use the command selected above in place of `optomech` below.
 
 1. Read the scene format once: `optomech/scene/SCENE.md`. Topics with more detail are in `optomech/scene/guide/`
    (optimize, design, aiming, polarization, gratings, prisms, acousto-optics, the report, sequential prescriptions, pupil diffraction,
    detector imaging, notes).
-2. Find parts: `uv run optomech parts --vendor Thorlabs` lists them as JSON, and each record is a file in
+2. Find parts: `optomech parts --vendor Thorlabs` lists them as JSON, and each record is a file in
    `optomech/parts/catalog/<vendor>/`. Use catalog parts. Never invent a part number.
-3. Write the scene as YAML and trace it: `uv run optomech trace scene.yaml`. The report is JSON on stdout. A
+3. Write the scene as YAML and trace it: `optomech trace scene.yaml`. The report is JSON on stdout. A
    command that fails prints a JSON error and exits with status 2.
 4. **Optical checks.** Review `diagnostics`, confirm detector targets and verify numerical convergence.
    For interference read `wave.port_power`. Detector `power` counts rays geometrically. Report the fibre model
@@ -22,9 +34,9 @@ with nothing set up, from a shell. Both give the same results.
    and `assumptions`. A null `total_cost_usd` means unknown cost. Quote `priced_subtotal_usd` only as a subtotal.
    An empty diagnostics list does not establish buildability. Report outstanding work explicitly.
 6. Do not tune distances and angles by hand. Give the scene an `optimize` block and run
-   `uv run optomech optimize scene.yaml -o solved.yaml`. For a custom merit function use the Python optimizer
+   `optomech optimize scene.yaml -o solved.yaml`. For a custom merit function use the Python optimizer
    below. Trace the selected placement again and check every required limit.
-7. For the person you work with: `optomech view scene.yaml` opens a live 3D page, `optomech bom scene.yaml`
+7. For the person you work with: `optomech view scene.yaml` opens a 3D inspection page, `optomech edit scene.yaml` opens the workspace, `optomech bom scene.yaml`
    gives the parts list, `optomech step scene.yaml -o out.step` a CAD assembly (needs the `cad` extra).
 
 With MCP (`uv run optomech mcp`, registered in `.mcp.json`) the same steps are the tools `scene_guide`,
@@ -36,7 +48,7 @@ Request a guide topic as needed. Search parts by number or description and follo
 Start with [the two-field example](optomech/scene/guide/design.md) or `scene_guide(topic="design")`.
 Both examples use the same six rays. Run them from the repository root.
 
-- **Native optimization** — `uv run optomech optimize examples/worst_field.yaml -o solved.yaml`.
+- **Bench optimization** — `optomech optimize examples/worst_field.yaml -o solved.yaml`.
   Use `targets` for least-squares alignment. For worst-field blur use `objective` with `aggregation: max`
   and one-sided `constraints`. Check `valid`, `feasible` and `converged` separately. See `scene_guide(topic="optimize")`.
 - **Custom optimization** — `uv run python examples/custom_focus.py`. Use [prepare_scene](docs/repeated-design.md)
@@ -92,7 +104,7 @@ Both examples use the same six rays. Run them from the repository root.
 ## Updating local distributions
 
 For a routine macOS `dist` update, keep only `OptoMech.app`, `OptoMech.html`, `OptoMech-Optics.html`,
-`cli/` and `cli-native/`. Keep the archive and extracted `OptoMech/` together in each CLI directory.
+`cli/` and `cli-cad/`. Keep the archive and extracted `OptoMech/` together in each CLI directory.
 Build other variants only on explicit request or for release CI.
 
 Run this in a clean staging copy of the current working sources under ignored `build/`, with the
@@ -106,9 +118,9 @@ uv run --locked scripts/web/build.py
 uv run scripts/web/build_inspector.py
 uv run scripts/build_cli.py
 uv run --no-project --python 3.12 tests/cli_smoke.py
-uv run scripts/build_cli.py --native-only
-uv run --no-project --python 3.12 tests/cli_smoke.py --native-only
-for folder in dist/cli dist/cli-native; do
+uv run scripts/build_cli.py --with-cad
+uv run --no-project --python 3.12 tests/cli_smoke.py --with-cad
+for folder in dist/cli dist/cli-cad; do
     tar -xf "$folder"/OptoMech-CLI-*.tar.* -C "$folder"
 done
 ```

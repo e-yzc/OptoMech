@@ -38,7 +38,26 @@ All the code was written by various AI agents including Claude, ChatGPT and Gemi
 
 ## Installation
 
-### Native viewer with CAD
+### Command line for agents and scripts
+
+Use **OptoMech CLI** for optical design. Extract the archive for your platform, keep
+the folder together and put its `bin` directory on your PATH. Run `optomech.exe` on Windows.
+The first command below traces a bench. The second solves a lens prescription.
+
+```sh
+optomech trace examples/clipped_beam.yaml
+optomech sequential examples/sequential/pair.yaml --optimize solved.yaml
+```
+
+Hardware blocks light during tracing. Add `--collisions` for approximate overlaps.
+For exact solid checks use `--cad` with the CAD package. Unchecked collisions appear as
+`null`. Use `optomech detectors FILE` for compact readings or `optomech view FILE` to inspect the layout.
+
+The [CLI packages](docs/native-backend.md#complete-standalone-cli) use the same command.
+Choose **Tools** to add the editor, MCP, PNG and diffraction. Choose **CAD** to include
+all of those plus solid checks and STEP export. No Python installation is required.
+
+### Desktop editor with CAD
 
 Open the **Download OptoMech** page. It selects a launcher for your platform
 or asks you to choose if the browser hides the processor type. Extract the archive
@@ -64,7 +83,7 @@ WebAssembly runtime. No installation or local server is needed.
 keep a durable copy before moving the HTML file, switching browsers or clearing
 site data. Use **Import YAML** to reopen that copy. The browser runs the C++ tracing
 kernels in a single WebAssembly worker. Large scenes are slower, hardware uses
-approximate shapes, and solid CAD checks and PNG beam rendering require the native viewer.
+approximate shapes, and solid CAD checks and PNG beam rendering require the desktop editor.
 
 Developers can build the file with `uv run scripts/web/build.py`. The first build
 downloads the runtime and cross-compilation tools. Share only `dist/OptoMech.html`.
@@ -85,7 +104,7 @@ uv sync --locked
 
 OptoMech uses Python 3.12 or newer. The standard installation includes CAD for checking clearances
 and exporting STEP files. The [lighter installation](docs/commands.md#lightweight-installation-and-python)
-uses simplified shapes for collision checks.
+supports approximate checks with `--collisions`.
 
 ### Open the design workspace
 

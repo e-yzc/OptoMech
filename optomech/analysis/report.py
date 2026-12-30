@@ -14,7 +14,7 @@ import numpy as np
 from .. import mechanics, wave
 from ..engine.trace import TraceResult
 from ..mechanics import cad
-from ..scene import CAD_MODULES, Scene
+from ..scene import CAD_MODULES, Scene, SceneError
 from ..scene import POLARIZATION_MEASURES as POLARIZATION_MEASURES
 from ..wave.coupling import guided_power
 from ..wave.moments import _stokes_field
@@ -755,6 +755,17 @@ def _point_segment_distance(p: np.ndarray, a: np.ndarray, b: np.ndarray) -> np.n
 def cad_available() -> bool:
     """Check for the optional solid modeller without loading OpenCascade."""
     return find_spec("build123d") is not None
+
+
+def collision_mode(checks: str, vendor: bool = False) -> str:
+    """Resolve the requested checks before spending time tracing or optimizing."""
+    if checks not in ("auto", "skipped", "primitives", "cad"):
+        raise SceneError("Choose auto, skipped, primitives or cad for collisions")
+    if vendor or checks == "cad":
+        if not cad_available():
+            raise SceneError("Solid checks require CAD. Use primitives for approximate checks.")
+        return "cad"
+    return "cad" if checks == "auto" else checks
 
 
 def collision_check(scene: Scene, mech: dict, diagnostics: list[str], diagnostic_targets: dict[int, dict] | None,

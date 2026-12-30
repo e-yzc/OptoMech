@@ -45,6 +45,14 @@ system. The detector grid is shared regardless of the worker count.
 
 ### Choose the focus and check the image
 
+The default active-set solver enforces the bounds while solving each step.
+It tests a weakly damped first step and can refine later proposals with
+additional ray traces. To compare against a solver that clips each proposed
+step to the bounds, use `--strategy projected` with `--optimize`,
+`pair.optimize(strategy="projected")` in Python or `strategy="projected"`
+with `optimize=true` in MCP. Both use the same objectives and iteration
+limit. Compare final merit and convergence because they can reach different local minima.
+
 The pair example lets the first radius and the air gap to the sensor vary.
 To see how well the three colours share a focus, solve for the smallest RMS
 spots, then compare the modulation transfer at the sensor and 0.05 mm either side.

@@ -72,11 +72,11 @@ class PreparedPrescription:
     def _geometry(scene):
         return [(f.origin[0], f.curvature, f.aperture_radius) for f in scene.surfaces]
 
-    def optimize(self, *, batch_size: int = 65536, fields_deg=None) -> tuple[Prescription, dict]:
+    def optimize(self, *, batch_size: int = 65536, fields_deg=None, strategy: str = "active-set") -> tuple[Prescription, dict]:
         """Return a new prescription and convergence report. The prepared input stays fixed."""
         from .optimize import solve
 
-        return solve(self, batch_size, fields_deg)
+        return solve(self, batch_size, fields_deg, strategy)
 
     def exit_pupil(self, wavelength_nm: float) -> dict:
         """Radial complex field for unit incident amplitude, referenced to the axial image point."""
@@ -166,8 +166,11 @@ class PreparedPrescription:
 
 def run_design(spec: Prescription, *, optimize: bool = False, imaging: bool = False,
                export_only: bool = False, rays: int = 200, batch_size: int = 65536, geometry_only: bool = False,
-               samples: int = 128, defocus_mm=None, weights=None, field_deg=None, fields_deg=None) -> tuple[Prescription, dict]:
+               samples: int = 128, defocus_mm=None, weights=None, field_deg=None, fields_deg=None,
+               strategy: str | None = None) -> tuple[Prescription, dict]:
     """Optimize when requested, then evaluate the chosen prescription."""
+    if strategy is not None and not optimize:
+        raise SceneError("Selecting a sequential strategy requires optimization")
     requested_image = imaging or defocus_mm is not None or weights is not None or field_deg is not None
     if type(geometry_only) is not bool or (geometry_only and (optimize or requested_image or export_only)):
         raise SceneError("geometry_only must be a boolean and requires a fixed trace without imaging or export_only")
@@ -180,7 +183,8 @@ def run_design(spec: Prescription, *, optimize: bool = False, imaging: bool = Fa
                       "image_gap_mm": spec.lenses[-1].gap_after}
     prepared = PreparedPrescription(spec, rays=rays)
     if optimize:
-        spec, solution = prepared.optimize(batch_size=batch_size, fields_deg=fields_deg)
+        spec, solution = prepared.optimize(batch_size=batch_size, fields_deg=fields_deg,
+                                           strategy="active-set" if strategy is None else strategy)
         prepared = PreparedPrescription(spec, rays=rays)
     report = (prepared.trace(batch_size=batch_size, geometry_only=geometry_only) if fields_deg is None
               else prepared.trace_fields(fields_deg, batch_size=batch_size, geometry_only=geometry_only))

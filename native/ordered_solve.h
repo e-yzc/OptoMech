@@ -71,7 +71,8 @@ inline std::vector<double> minimum_norm(std::vector<double> a,const std::vector<
 // Bound the condition number by ||A||_inf * ||L^-1||_F^2 before
 // accepting the fast triangular solve. Use SVD on rank-sensitive systems.
 inline std::vector<double> damped_step(const std::vector<double>& hessian,
-                                       const std::vector<double>& gradient, double damping) {
+                                       const std::vector<double>& gradient, double damping,
+                                       decltype(&minimum_norm) fallback=minimum_norm, double rank_margin=1e-6) {
     const auto n=gradient.size();
     if (!n || n>4096 || hessian.size()!=n*n || !(damping>=0 && std::isfinite(damping)))
         throw std::invalid_argument("Invalid damped normal equations");
@@ -91,7 +92,7 @@ inline std::vector<double> damped_step(const std::vector<double>& hessian,
     auto retry=[&] {
         auto original=hessian;
         for (std::size_t i=0;i<n;++i) original[i*n+i]+=damping*std::max(original[i*n+i],1e-12);
-        return minimum_norm(std::move(original),gradient);
+        return fallback(std::move(original),gradient);
     };
     // Lower triangle stores L. Use the unused upper triangle for L^-T.
     double inverse=0;
@@ -115,7 +116,7 @@ inline std::vector<double> damped_step(const std::vector<double>& hessian,
         }
         x[i]/=diag;
     }
-    if (!(norm*inverse < 1e-6/(n*std::numeric_limits<double>::epsilon())))
+    if (!(norm*inverse < rank_margin/(n*std::numeric_limits<double>::epsilon())))
         return retry();
     for (std::size_t i=n;i--;) {
         for (std::size_t j=i+1;j<n;++j) x[i]-=a[j*n+i]*x[j];

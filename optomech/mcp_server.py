@@ -20,7 +20,7 @@ from mcp.server.mcpserver.exceptions import ToolError
 
 from . import mechanics
 from .analysis.field_quality import Preview, check_field_quality
-from .analysis.report import summarize
+from .analysis.report import collision_mode, summarize
 from .engine.trace import ghost_orders, trace
 from .parts import catalog, vendor
 from .scene import (
@@ -258,8 +258,10 @@ def sequential_design(scene_yaml: str | None = None, scene_path: str | None = No
                       imaging: bool = False, export_only: bool = False, rays: int = 200,
                       batch_size: int = 65536, samples: int = 128, defocus_mm: list[float] | None = None,
                       weights: list[float] | None = None, field_deg: list[float] | None = None,
-                      fields_deg: list[list[float]] | None = None, geometry_only: bool = False) -> dict[str, Any]:
+                      fields_deg: list[list[float]] | None = None, geometry_only: bool = False,
+                      strategy: str | None = None) -> dict[str, Any]:
     """Trace a prescription in surface order and return bench_yaml. Use export_only to skip tracing.
+    Optimization defaults to the active-set solver. Set strategy="projected" to clip steps to the bounds.
     Set optimize for a solved prescription_yaml or imaging for PSF and MTF. Give relative incident
     powers in wavelength order as weights and image plane offsets in mm as defocus_mm.
     Use geometry_only for equal-weight fixed traces without power or optical path measurements.
@@ -271,7 +273,8 @@ def sequential_design(scene_yaml: str | None = None, scene_path: str | None = No
     spec = _prescription(scene_yaml, scene_path)
     spec, report = run_design(spec, optimize=optimize, imaging=imaging, export_only=export_only,
                               rays=rays, batch_size=batch_size, samples=samples, defocus_mm=defocus_mm,
-                              weights=weights, field_deg=field_deg, fields_deg=fields_deg, geometry_only=geometry_only)
+                              weights=weights, field_deg=field_deg, fields_deg=fields_deg, geometry_only=geometry_only,
+                              strategy=strategy)
     if optimize:
         report["prescription_yaml"] = yaml.safe_dump(prescription_data(spec), sort_keys=False)
     report["bench_yaml"] = yaml.safe_dump(to_bench(spec), sort_keys=False)
@@ -294,7 +297,7 @@ def _preview(ctx: Context | None) -> Preview | None:
 def trace_scene(scene_yaml: str | None = None, scene_path: str | None = None, rays: int | None = None,
                 blocking: bool = True, vendor_bodies: bool = False, ghosts: int | None = None,
                 min_child_power: float | None = None, allow_large: bool = False, power_balance: bool = False,
-                field_quality: str = "full", ctx: Context | None = None) -> dict[str, Any]:
+                field_quality: str = "full", ctx: Context | None = None, collisions: str = "skipped") -> dict[str, Any]:
     """Trace a scene and return the report.
 
     power_balance=True checks ray power by source, including traced ghosts and pruned children.
@@ -310,7 +313,8 @@ def trace_scene(scene_yaml: str | None = None, scene_path: str | None = None, ra
     paths and diagnosing individual lost rays in Python. Use scene_guide(topic="aiming") for pupil sampling.
     rays changes the sample count for sampled sources. Explicit launch rows stay fixed. blocking=False lets light pass
     through mounts and posts, to see what the optics alone would do. Check mechanics.collision_bodies.mode.
-    With CAD the default checks catalog solids, otherwise it uses approximate boxes and cylinders.
+    Hardware blocks rays by default. Collision checks are separate. Set collisions="primitives" for approximate
+    overlaps, "cad" for solids or "auto" for the best available check.
     vendor_bodies=True needs CAD and all vendor hardware bodies cached (fetch_vendor_files).
     ghosts: maximum Fresnel reflections to follow at lens faces. Defaults to the scene's `fresnel.ghost_order`
     or 0 (off). With ghost tracing enabled, each detector reports the ghost light's power and its
@@ -323,6 +327,7 @@ def trace_scene(scene_yaml: str | None = None, scene_path: str | None = None, ra
     estimated from the ray counts); without it such a scene is refused, with the estimate, and nothing is traced.
     Give the scene as YAML text or as a file path, not both.
     """
+    mode = collision_mode(collisions, vendor_bodies)
     check_field_quality(field_quality)
     scene = _traceable(scene_yaml, scene_path, rays, allow_large)
     if ghosts is not None and not 0 <= ghosts <= GHOST_ORDER_MAX:
@@ -333,7 +338,7 @@ def trace_scene(scene_yaml: str | None = None, scene_path: str | None = None, ra
                          f"{min_child_power}")
     return summarize(scene, trace(scene, block=blocking, ghost_order=order, min_child_power=min_child_power,
                                   record_segments="report", record_power="summary" if power_balance else False),
-                     use_vendor=vendor_bodies, field_quality=field_quality, on_preview=_preview(ctx))
+                     use_vendor=vendor_bodies, field_quality=field_quality, on_preview=_preview(ctx), collisions=mode)
 
 
 @_tool
@@ -497,9 +502,10 @@ def beam_profile(detector: str, scene_yaml: str | None = None, scene_path: str |
 @_tool
 def optimize_scene(scene_yaml: str | None = None, scene_path: str | None = None, output_path: str | None = None,
                    max_iterations: int = 40, vendor_bodies: bool = False, allow_large: bool = False,
-                   installed: bool = False) -> dict[str, Any]:
+                   installed: bool = False, collisions: str = "skipped") -> dict[str, Any]:
     """Solve a scene's `optimize` block within the declared variable ranges.
 
+    Set collisions="primitives" or "cad" to check the solved layout. The default skips final overlap checks.
     Use `objective` for worst-field or mean spot radius with optional one-sided `constraints`. Read
     `objective`, `objective_limiting_field` and `feasible` separately from numerical `converged`.
     For least-squares alignment give `targets` instead. See scene_guide(topic="optimize").
@@ -529,9 +535,12 @@ def optimize_scene(scene_yaml: str | None = None, scene_path: str | None = None,
             raise SceneError(f"cannot read the scene file {scene_path}: {e}") from None
     assert scene_yaml is not None
     target = _user_path(output_path) if output_path is not None else None
+    mode = collision_mode(collisions, vendor_bodies)
     with scene_output(target, kind="solved scene", create_parents=True) as (staged, _):
         result, solved = optimize(scene_yaml, installed=installed, max_iterations=max_iterations, use_vendor=vendor_bodies,
-                                  allow_large=allow_large)
+                                  allow_large=allow_large, collision_mode=mode)
+        if mode != "cad":
+            result["collision_mode"] = mode
         if staged is not None:
             staged.write_text(solved, encoding="utf-8")
     if target is not None:

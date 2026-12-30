@@ -173,6 +173,13 @@ void bind_ordered(nb::module_& m) {
             std::copy(result.data.begin(),result.data.end(),out.data());
             return nb::make_tuple(out.array(),p.objectives_json(result.measured));
         })
+        .def("solve_v", [](const Design& p) {
+            auto [x,report]=[&] {
+                nb::gil_scoped_release release;
+                return p.solve_v();
+            }();
+            return nb::make_tuple(x,report);
+        })
         .def("solve", [](const Design& p,nb::callable dot,nb::callable gradient,nb::callable factor) {
             PythonAlgebra math{dot,gradient,factor};
             auto [x,report]=p.solve(math);

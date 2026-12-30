@@ -21,7 +21,7 @@ Open the address printed in the terminal. Follow the beam through the two lenses
 
 Stop the viewer with Ctrl+C and run `optomech trace beam_expander.yaml`. The same spot positions are available in the JSON report under `detectors`, in millimetres from each sensor's centre.
 
-The [examples](https://github.com/e-yzc/OptoMech/tree/main/examples) include single-mode fibre alignment, interferometers and a confocal spectrometer. You can specify Thorlabs part numbers or use synthetic components to sketch a layout. The base package checks collisions with simplified shapes. Install `optomech[cad]` for solid models and STEP export. Check the [model limits](https://github.com/e-yzc/OptoMech/blob/main/docs/known-limits.md) and current vendor dimensions before ordering parts.
+The [examples](https://github.com/e-yzc/OptoMech/tree/main/examples) include single-mode fibre alignment, interferometers and a confocal spectrometer. You can specify Thorlabs part numbers or use synthetic components to sketch a layout. Add `--collisions` for approximate checks or `--cad` for solid checks. Install `optomech[cad]` for solid models and STEP export. Check the [model limits](https://github.com/e-yzc/OptoMech/blob/main/docs/known-limits.md) and current vendor dimensions before ordering parts.
 
 The base package includes [physical optics](https://github.com/e-yzc/OptoMech/blob/main/docs/commands.md#physical)
 for monochromatic sources. It propagates scalar fields through stops and centred lenses,

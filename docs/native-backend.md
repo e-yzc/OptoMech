@@ -35,37 +35,30 @@ and OpenMP on Linux. It caps the worker count at the available hardware concurre
 
 ## Complete standalone CLI
 
-Extract the [CLI workflow](../.github/workflows/cli.yml) archive for your operating system and
-processor. On Windows, extract the ZIP archive. On macOS or Linux, use
-`tar -xf` with the archive name. Keep the whole `OptoMech` folder together. Add its `bin` directory to your
-`PATH` or run the executable directly. On Windows the executable is `bin\optomech.exe`.
+Start with the optical CLI. Extract the [CLI workflow](../.github/workflows/cli.yml)
+archive for your operating system and processor. Keep the entire `OptoMech` folder.
+Add its `bin` directory to your PATH. All packages use `optomech` (`optomech.exe` on Windows).
 
 ```sh
-OptoMech/bin/optomech geometric examples/clipped_beam.yaml
-OptoMech/bin/optomech trace examples/clipped_beam.yaml
-OptoMech/bin/optomech --help
+optomech trace examples/clipped_beam.yaml
+optomech detectors examples/clipped_beam.yaml --hits
+optomech trace examples/clipped_beam.yaml --collisions
 ```
 
-Both traces count the 323 rays stopped by the hardware. For a quick detector report,
-`geometric` runs entirely in C++ with the catalog compiled into the executable.
-The `parts` command reads a compiled listing. `audit-dimensions` reads the same
-catalog's recorded STEP measurements, checked at build time at the default
-0.05 mm tolerance. The complete CLI checks for edits and uses the Python
-loader when the records change or you request a custom tolerance.
-The table describes the native routes in the CLI. The complete package
-dispatches requests outside these routes to its private runtime.
+All three commands account for the 323 rays stopped by hardware. Only the last
+checks the layout for overlaps. For a solid check use `--cad` with the CAD package.
 
 | Command | Native coverage |
 | --- | --- |
-| `geometric` | Detector summaries and optional hits, polarization, ghosts and Gaussian fields |
-| `trace --no-collisions` | Reports for supported inline and catalog optics, mounts, tables, cages, Gaussian beams, polarization, fibre coupling, multiple sources, branches and ghost paths |
-| `trace --no-cad` | Full reports with primitive body checks, including contacts with the breadboard |
+| `detectors` | Detector summaries and optional hits, polarization, ghosts and Gaussian fields |
+| `trace` | Reports for supported inline and catalog optics, mounts, tables, cages, Gaussian beams, polarization, fibre coupling, multiple sources, branches and ghost paths |
+| `trace --collisions` | Full reports with primitive body checks, including contacts with the breadboard |
 | `bom` | Parts and prices for supported bench assemblies and cages |
 | `stream`, `irradiance` | Batched scalar ray hits and detector accumulation, including sequential detector images |
 | `sequential` | Fixed prescriptions, geometry-only summaries, multi-field optimization, aberrations, PSF, MTF, through-focus imaging and bench export |
 | `optimize` | Target-based least squares for supported detectors and placements, bounded scalar RMS objectives with source groups, coverage and RMS constraints, solved files |
 | `physical` | Angular spectrum, scaled Fresnel propagation and centred surface propagation for supported single-source paths, including interference and fibre overlap |
-| `view FILE --native` | Interactive YAML, 3D optical geometry, sampled rays, ghosts, primitive collision checks and full detector reports |
+| `view FILE` | Interactive YAML, 3D optical geometry, sampled rays, ghosts, primitive collision checks and full detector reports |
 
 For `physical`, use one Gaussian or collimated source in air and at most 36,000
 launch rays. Check the sampling diagnostics. Surface propagation covers a centred
@@ -95,43 +88,29 @@ readers and third-party test suites. It keeps precompiled Python modules so the 
 can start from a read-only installation. For Python scripts, install the wheel in your
 own environment.
 
-To build an archive from a checkout, run `uv run scripts/build_cli.py` on the target
-platform with the compiler listed above. On Linux use Ubuntu with GCC and libgomp.
-The archive goes in `dist/cli`. Run `uv run --no-project --python 3.12 tests/cli_smoke.py`
-to extract and test it in a temporary directory.
+To build an archive for the current platform, run `uv run scripts/build_cli.py`.
+Extract it to use the CLI. Each package includes the capabilities of the row above.
 
-For a smaller archive, pass the same option to both the build and smoke test.
+| Package | Build option | Output | Includes |
+|---|---|---|---|
+| CLI | default | `dist/cli` | Optical calculations, bench layout, inspection and approximate collisions |
+| CLI Tools | `--with-tools` | `dist/cli-tools` | Workspace editor, MCP, plotting, diffraction and fibre scans |
+| CLI CAD | `--with-cad` | `dist/cli-cad` | Solid collision checks, vendor meshes and STEP export |
 
-| Build option | Directory | What runs after extraction |
-|---|---|---|
-| Default | `dist/cli` | Complete CLI, including CAD and STEP |
-| `--without-cad` | `dist/cli-optics` | Optical commands, MCP and viewer with approximate primitive collisions |
-| `--native-only` | `dist/cli-native` | C++ commands only, with the embedded catalog and no interpreter |
-| `--split-runtime` | `dist/cli-split` | Core and Runtime archives for separate installation |
+All three run without a system Python installation. For separate downloads add
+`--split-runtime` to either optional build. Extract the matching Core and Runtime
+archives into the same parent directory. The command checks their build tags.
 
-Extract the Core archive first. Its `bin/optomech` executable uses the embedded
-catalog. Choose `trace FILE --no-cad` for primitive checks or
-`trace FILE --no-collisions` to skip them. To add the remaining services,
-extract the matching Runtime archive into the same parent directory, so
-`OptoMech/runtime` sits next to `OptoMech/bin`. The CLI checks the build tag
-before using a split installation. Combine `--split-runtime` with
-`--without-cad` for the optics runtime in `dist/cli-optics-split`.
+## Optical inspector
 
-All archives run without a system Python installation. Use the
-complete archive when the design needs vendor meshes or solid clearances.
-
-## Native optical inspector
-
-Run `optomech view examples/beam_expander.yaml --native` in the packaged CLI
-or `optomech-native view examples/beam_expander.yaml` in the standalone
-build. The command prints a private loopback URL. Pass `--no-open` to skip
-opening a browser. Stop the session with Ctrl+C.
+Run `optomech view examples/beam_expander.yaml`. The command prints a private loopback
+URL. Pass `--no-open` to skip opening a browser. Stop the session with Ctrl+C.
 
 Edit the YAML to see a geometric preview followed by the detector report.
 The drawing samples up to 400 primary launch IDs. Full measurements use the
 requested sampling. Hardware and optical bodies are schematic. Use **Export
 YAML** to keep a copy. The inspector never writes the input file. For the
-full design editor and CAD preview, use `optomech view FILE` in the complete
+full design editor and CAD preview, use `optomech edit FILE` in the CAD
 installation.
 
 For an offline inspector, activate the Emscripten SDK and run
@@ -139,33 +118,12 @@ For an offline inspector, activate the Emscripten SDK and run
 in a modern browser. The file contains the native engine compiled to WebAssembly,
 the catalog and the viewer. Neither a server nor an interpreter is required.
 
-## Standalone geometric command
+## Building from a checkout
 
-The wheel includes [`optomech geometric`](commands.md#geometric). To run the same calculation on
-a machine without Python, build the executable on the target platform with `uv`
-and the compiler listed above. The build script supplies CMake and uses PyYAML to validate the catalog.
-
-```sh
-uv run scripts/build_geometric.py
-build/geometric-install/bin/optomech-native trace examples/clipped_beam.yaml
-build/geometric-install/bin/optomech-native trace examples/achromat.yaml --ghosts 2
-build/geometric-install/bin/optomech-native trace examples/michelson.yaml
-build/geometric-install/bin/optomech-native trace examples/fiber_to_fiber.yaml
-build/geometric-install/bin/optomech-native trace examples/showcase/confocal_spectrometer.yaml
-build/geometric-install/bin/optomech-native trace examples/achromat.yaml --no-collisions --rays 500
-build/geometric-install/bin/optomech-native audit-dimensions LA1509-A BA1S/M
-build/geometric-install/bin/optomech-native optimize examples/worst_field.yaml
-build/geometric-install/bin/optomech-native stream examples/beam_expander.yaml -o hits.jsonl
-build/geometric-install/bin/optomech-native irradiance examples/sequential/pair.yaml image --sequential
-```
-
-The executable reads a YAML scene at each launch and uses the parts and materials compiled into
-it. Rebuild after editing a catalog record. Keep the licences in `share/optomech` with the executable.
-Source builds on Linux use the system OpenMP runtime. The archive includes
-libgomp. Plain `optomech-native trace` returns the
-[`geometric` report](commands.md#geometric) without collisions. Explicit
-`--no-cad` and `--no-collisions` select the inline report. When the native
-build cannot handle a request it returns a JSON error and exits with code 2.
+For a local executable without an archive, run `uv run scripts/build_geometric.py`.
+Then run `build/geometric-install/bin/optomech trace examples/clipped_beam.yaml`.
+Rebuild after editing the catalog. On Linux the checkout build uses the system
+OpenMP library. The packaged command includes it.
 
 ## Catalog loading
 

@@ -56,10 +56,16 @@ def _factor(transposed, active, gradient):
     return lambda damping: _damped_step(hessian, g, damping).tolist()
 
 
-def solve(prepared: PreparedPrescription, batch_size: int, fields_deg=None) -> tuple[Prescription, dict]:
+def solve(prepared: PreparedPrescription, batch_size: int, fields_deg=None,
+          strategy: str = "active-set") -> tuple[Prescription, dict]:
+    if strategy not in ("active-set", "projected", "classic", "v"):
+        raise SceneError("Expected sequential strategy active-set or projected")
     problem = _Trials(prepared, batch_size, fields_deg)
     try:
-        x, report = problem.engine.solve(lambda r: float(r @ r), lambda j, r: (j @ r).tolist(), _factor)
+        if strategy in ("active-set", "v"):
+            x, report = problem.engine.solve_v()
+        else:
+            x, report = problem.engine.solve(lambda r: float(r @ r), lambda j, r: (j @ r).tolist(), _factor)
     except ValueError as exc:
         raise SceneError(str(exc)) from None
     return problem.prescription(x), json.loads(report)

@@ -8,7 +8,7 @@ from pathlib import Path
 
 _DIRECTORY = Path(__file__).parent / "parts" / "catalog"
 _COMMANDS = {
-    "trace", "geometric", "converge", "physical", "fiber-scan", "diffraction", "irradiance",
+    "trace", "detectors", "geometric", "converge", "physical", "fiber-scan", "diffraction", "irradiance",
     "beam", "optimize", "bom", "mounts", "step", "parts", "stream", "sequential",
 }
 _pending: ContextVar[dict[str, bytes] | None] = ContextVar("catalog_files", default=None)
@@ -48,7 +48,7 @@ def main(argv: list[str] | None = None) -> int:
         except RuntimeError:
             worker = None
 
-    geometric = bool(args and args[0] == "geometric")
+    geometric = bool(args and args[0] in ("detectors", "geometric"))
     if geometric:
         from .geometric import main as report
     else:

@@ -42,7 +42,8 @@ def test_ordered_hits_and_direct_image_match_bench():
     np.testing.assert_allclose(actual["irradiance_per_mm2"], reference["irradiance_per_mm2"], rtol=1e-13)
 
 
-def test_ordered_focal_lengths_and_weighted_jacobian():
+@pytest.mark.parametrize("strategy", ["projected", "active-set"])
+def test_ordered_focal_lengths_and_weighted_jacobian(strategy):
     from optomech.sequential.optimize import _Trials
 
     lens = dict(name="pcx", r1=50, r2=".inf", thickness=3, diameter=12, material=1.5, gap_after=97)
@@ -63,7 +64,7 @@ def test_ordered_focal_lengths_and_weighted_jacobian():
     assert residual @ residual == pytest.approx(5 + 2*values[2]["value"]**2, abs=1e-12)
     plus, minus = (trials.evaluate(x+d, False)[0] for d in (1e-3, -1e-3))
     np.testing.assert_allclose(jac[:, 0], (plus-minus)/.002, atol=2e-10)
-    solved, report = p.optimize()
+    solved, report = p.optimize(strategy=strategy)
     assert report["converged"] and solved.lenses[0].r1 == pytest.approx(50.5)
     assert p.trace(batch_size=1) == p.trace()
 
@@ -132,10 +133,34 @@ def test_off_axis_chief_and_tangential_frame():
     assert 0 < image["by_source"]["source_1"]["opd_rms_waves"] < .1
 
 
-def test_multi_field_merit_is_mean_square_over_colours_and_fields():
+def test_variant_v_guarded_first_step_and_bound_release():
+    from optomech.sequential.model import Lens, Optimization, Prescription
+
+    lenses = (Lens("a", 24, -380, 3.26, 12, "N-SK16", 6),
+              Lens("b", -23, 21, 1, 12, "N-F2", 4.75),
+              Lens("c", 82, -19, 2.95, 12, "N-SK16", 42.21))
+    bounds = tuple((lens.name, key, radius - abs(radius)/4, radius + abs(radius)/4)
+                   for lens in lenses for key, radius in (("r1", lens.r1), ("r2", lens.r2)))
+    # Independent V replay. The speculative first step hits two bounds and skips
+    # correction. The next ordinary step releases both and improves the raw step.
+    for cap, rms in [(1, 0.048025365217), (2, 0.000979603950)]:
+        spec = Prescription("triplet", lenses, (587.6,), 6, Optimization(bounds, cap))
+        p = PreparedPrescription(spec, rays=1024)
+        chosen, report = p.optimize(fields_deg=[(0, 0), (3, 0), (6, 0)])
+        assert report["iterations"] == cap and not report["converged"]
+        assert np.sqrt(report["merit"]) == pytest.approx(rms, rel=1e-6)
+        a, _, c = chosen.lenses
+        if cap == 1:
+            assert a.r2 == -285 and c.r1 == 61.5
+        else:
+            assert a.r2 < -285 and c.r1 > 61.5
+
+
+@pytest.mark.parametrize("strategy", ["projected", "active-set"])
+def test_multi_field_merit_is_mean_square_over_colours_and_fields(strategy):
     p = PreparedPrescription(load_prescription("examples/sequential/pair.yaml"), rays=101)
     fields = [[0, 0], [2, 0]]
-    solved, report = p.optimize(fields_deg=fields, batch_size=35)
+    solved, report = p.optimize(fields_deg=fields, batch_size=35, strategy=strategy)
     assert report["converged"] and report["merit"] < report["initial_merit"]
     chosen = PreparedPrescription(solved, rays=p.rays).trace_fields(fields)
     values = [row["rms_radius_mm"]**2 for f in chosen["fields"] for row in f["by_source"].values()]

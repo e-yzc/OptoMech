@@ -5,7 +5,13 @@ description: Design, simulate and optimize free-space optical systems with OptoM
 
 # OptoMech
 
-Use an existing OptoMech MCP server or CLI when available. Otherwise, with [uv](https://docs.astral.sh/uv/)
+Use `optomech trace FILE` from the optical CLI for a full optical report. In a checkout with
+current packages, run `dist/cli/OptoMech/bin/optomech` directly (`optomech.exe` on Windows).
+Use the same command from `dist/cli-cad/OptoMech/bin/` for the editor, MCP, plotting and CAD.
+For sequential lenses use `optomech sequential FILE --optimize solved.yaml` with the default
+active-set strategy. An existing MCP server can also run these calculations.
+
+Otherwise, with [uv](https://docs.astral.sh/uv/)
 installed, copy [assets/clipped_beam.yaml](assets/clipped_beam.yaml) into your working directory and run
 
 ```sh
@@ -18,7 +24,7 @@ For example, run `uvx --python 3.12 --from optomech==0.1.0 optomech parts --vend
 
 For local MCP over stdio use command `uvx` with arguments
 `["--python", "3.12", "--from", "optomech==0.1.0", "optomech", "mcp"]`.
-The base package checks collisions with simplified shapes. For solid models and STEP export,
+Add `--collisions` for approximate overlap checks. For solid models and STEP export,
 use `"optomech[cad]==0.1.0"` after `--from`. In a [checkout](https://github.com/e-yzc/OptoMech),
 install a C++17 compiler, run `uv sync --locked` at the root and prefix CLI commands with `uv run`.
 
@@ -63,6 +69,9 @@ the user would need to reproduce your conclusion.
 - For scalar diffraction and coherent recombination use `physical_optics` or `optomech physical`.
   Check convergence in window width, samples and padding. On a fibre, distinguish
   `physical.coupled_power` from the fraction `physical.coupling`. Check `coupling_error`.
+- Hardware blocks rays during tracing. Check overlaps separately with `trace FILE --collisions`
+  for approximate shapes or `trace FILE --cad` for solids. For MCP use `collisions="primitives"`
+  or `collisions="cad"`. A null collision list means unchecked.
 - For a clearance question report `mechanics.collision_bodies.mode`. Check hardware overlap in
   `collisions` separately from beam obstruction. Before recommending a build, inspect solid models,
   unmounted parts, assemblies, cages, source supports and clearances.

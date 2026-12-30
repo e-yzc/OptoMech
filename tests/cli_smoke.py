@@ -16,13 +16,13 @@ EXAMPLES = ROOT / "examples"
 
 
 def check(folder: Path, *, cad: bool = True, native: bool = False, split: bool = False) -> None:
-    location = "cli-native" if native else "cli" if cad else "cli-optics"
+    location = "cli" if native else "cli-cad" if cad else "cli-tools"
     suffix = ".zip" if os.name == "nt" else ".tar.gz" if native else ".tar.xz"
     packages = ROOT / "dist" / (location + "-split" if split else location)
     archive, = packages.glob("OptoMech-CLI-*" + ("-Core" if split else "") + suffix)
     shutil.unpack_archive(archive, folder, **({} if os.name == "nt" else {"filter": "data"}))
     root = folder / "OptoMech"
-    program = "optomech-native" if native else "optomech"
+    program = "optomech"
     exe = root / "bin" / (program + (".exe" if os.name == "nt" else ""))
     env = dict(os.environ, PATH="", PYTHONHOME=str(folder), PYTHONPATH=str(folder),
                OPTOMECH_CACHE=str(folder / "cache"), MPLBACKEND="Agg")
@@ -38,7 +38,7 @@ def check(folder: Path, *, cad: bool = True, native: bool = False, split: bool =
     runtime = root / "runtime"
     if split:
         assert not runtime.exists()
-        assert "optical core" in run("--help").decode()
+        assert "Optical design" in run("--help").decode()
         assert json.loads(run("trace", scene, "--no-cad"))["rays_launched"] == 300
         services, = packages.glob("OptoMech-CLI-*-Runtime" + suffix)
         shutil.unpack_archive(services, folder, **({} if os.name == "nt" else {"filter": "data"}))
@@ -65,7 +65,11 @@ def check(folder: Path, *, cad: bool = True, native: bool = False, split: bool =
         runtime.rename(root / "offline")
     bill = json.loads(run("bom", scene))
     assert bill["total_parts"] == 31 and bill["unpriced"] and bill["total_cost_usd"] is None
-    mounted = json.loads(run("trace", scene, "--no-cad"))
+    assert "active-set" in run("--help").decode()
+    fast = json.loads(run("trace", scene))
+    assert fast["collisions"] is None and fast["mechanics"]["collision_bodies"]["mode"] == "skipped"
+    mounted = json.loads(run("trace", scene, "--collisions"))
+    assert fast["detectors"] == mounted["detectors"]
     assert mounted["mechanics"]["assemblies"]["L1"] and mounted["collisions"] == []
     assert mounted["mechanics"]["collision_bodies"]["mode"] == "primitives"
     assert json.loads(run("trace", scene, "--no-cad", "--ghosts", "2"))["ghost_order"] == 2
@@ -128,7 +132,7 @@ optimize:
     assert chosen["geometry_only"] and chosen["image_gap_mm"] == design["image_gap_mm"]
     image = json.loads(run("irradiance", scene, "cam_reflected", "--bins", "8", "8", "--batch-size", "17"))
     assert image["binned_power"] > 0
-    assert json.loads(run("geometric", EXAMPLES / "clipped_beam.yaml"))["rays_blocked"] == 323
+    assert json.loads(run("detectors", EXAMPLES / "clipped_beam.yaml"))["rays_blocked"] == 323
     parts = json.loads(run("parts", "--vendor", "tHoRlAbS"))["parts"]
     assert parts and all(p["vendor"] == "Thorlabs" for p in parts)
     (folder / "physical.yaml").write_text("""sources:
@@ -175,14 +179,14 @@ elements:
             process.terminate()
             process.wait(timeout=10)
         return
-    assert "error" in json.loads(run("trace", scene, status=2))
+    assert "error" in json.loads(run("trace", scene, "--cad", status=2))
     (root / "offline").rename(runtime)
     env["OPTOMECH_REQUIRE_NATIVE"] = "1"
     assert json.loads(run("trace", EXAMPLES / "michelson.yaml", "--no-cad"))["detectors"]["cam"]
     assert "native execution required" in json.loads(run("trace", scene, "--png", "plot.png", status=2))["error"]
     del env["OPTOMECH_REQUIRE_NATIVE"]
     assert "error" in json.loads(run("trace", "missing.yaml", status=2))
-    report = json.loads(run("trace", scene, "--ghosts", "2", "--png", "plot.png"))
+    report = json.loads(run("trace", scene, "--cad" if cad else "--collisions", "--ghosts", "2", "--png", "plot.png"))
     assert "mechanics" in report and "diagnostics" in report and "collisions" in report
     assert (folder / "plot.png").read_bytes().startswith(b"\x89PNG")
     if cad:
@@ -213,9 +217,14 @@ elements:
 if __name__ == "__main__":
     parser = argparse.ArgumentParser()
     mode = parser.add_mutually_exclusive_group()
-    mode.add_argument("--without-cad", action="store_true")
-    mode.add_argument("--native-only", action="store_true")
-    parser.add_argument("--split-runtime", action="store_true")
+    mode.add_argument("--with-tools", "--without-cad", action="store_true",
+                      help="include the editor, MCP, plotting and diffraction tools")
+    mode.add_argument("--with-cad", action="store_true", help="include all tools, solid checks and STEP export")
+    mode.add_argument("--native-only", action="store_true", help=argparse.SUPPRESS)
+    parser.add_argument("--split-runtime", action="store_true", help="separate the selected add-ons from the CLI")
     args = parser.parse_args()
+    basic = not (args.with_tools or args.with_cad)
+    if basic and args.split_runtime:
+        parser.error("--split-runtime requires --with-tools or --with-cad")
     with tempfile.TemporaryDirectory(prefix="CLI µ ") as tmp:
-        check(Path(tmp), cad=not args.without_cad, native=args.native_only, split=args.split_runtime)
+        check(Path(tmp), cad=args.with_cad, native=basic, split=args.split_runtime)

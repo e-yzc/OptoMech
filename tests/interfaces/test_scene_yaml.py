@@ -350,7 +350,7 @@ def test_cli_collision_modes_keep_hardware_blocking(monkeypatch, capsys):
     assert isinstance(approximate["collisions"], list)
 
     monkeypatch.setattr("optomech.analysis.report.collision_check", lambda *a, **kw: pytest.fail("unexpected check"))
-    assert cli.main([*args, "--no-collisions"]) == 0
+    assert cli.main(args) == 0
     skipped = json.loads(capsys.readouterr().out)
     assert skipped["mechanics"]["collision_bodies"]["mode"] == "skipped"
     assert skipped["collisions"] is None

@@ -31,4 +31,7 @@ template<class T = double, class F> T sum(std::size_t start, std::size_t n, cons
     for (; i < n; ++i) out += value(start+i);
     return out;
 }
+inline double dot(const double* a,const double* b,std::size_t n) {
+    return sum(0,n,[&](auto i){return a[i]*b[i];});
+}
 } // namespace optomech::reduction

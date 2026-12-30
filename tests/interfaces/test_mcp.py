@@ -47,7 +47,7 @@ def test_mcp_server_offers_the_engine_as_tools():
     trace_tool = next(t for t in tools if t.name == "trace_scene")
     assert set(trace_tool.input_schema["properties"]) == {"scene_yaml", "scene_path", "rays", "blocking", "vendor_bodies",
                                                                  "ghosts", "min_child_power", "allow_large", "power_balance",
-                                                                 "field_quality"}
+                                                                 "field_quality", "collisions"}
 
 
 def test_mcp_trace_matches_the_engine():
@@ -56,12 +56,12 @@ def test_mcp_trace_matches_the_engine():
     expected = json.loads(json.dumps(direct))
     assert trace_report(scene) == direct
     for arguments in ({"scene_yaml": EXAMPLE.read_text()}, SCENE_PATH):
-        got = call("trace_scene", arguments)
+        got = call("trace_scene", {**arguments, "collisions": "auto"})
         assert not got.is_error and got.structured_content == expected
     fewer = call("trace_scene", {**SCENE_PATH, "rays": 20}).structured_content
     assert fewer["rays_launched"] == 20
     ghosted = summarize(scene, trace(scene, ghost_order=2))
-    assert call("trace_scene", {**SCENE_PATH, "ghosts": 2}).structured_content == json.loads(json.dumps(ghosted))
+    assert call("trace_scene", {**SCENE_PATH, "ghosts": 2, "collisions": "auto"}).structured_content == json.loads(json.dumps(ghosted))
     scene.ghost_order = 1
     assert trace_report(scene) == summarize(scene, trace(scene, ghost_order=1))
     assert trace_report(scene, ghosts=2) == ghosted
@@ -82,19 +82,19 @@ def test_progressive_field_previews(tmp_path, capsys, monkeypatch):
     path = tmp_path / "beam.yaml"
     path.write_text(yaml.safe_dump({"sources": [gaussian(.5, rays=200)], "elements": [det(100)]}))
     scene = load_scene_file(path)
-    full = trace_report(scene)
+    full = trace_report(scene, collisions="skipped")
 
     def unexpected_fit(*_):
         raise AssertionError("Fast field reports must not compute beam fits.")
 
     with monkeypatch.context() as patch:
         patch.setattr(report, "measured_beam", unexpected_fit)
-        fast = trace_report(scene, field_quality="fast")
+        fast = trace_report(scene, field_quality="fast", collisions="skipped")
     assert fast["provisional"] and fast["field_quality"] == "fast"
     assert fast["detectors"]["det"]["wave"]["deferred_moments"]
     assert "m2" in full["detectors"]["det"]["wave"]
     previews = []
-    assert trace_report(scene, field_quality="progressive", on_preview=previews.append) == full
+    assert trace_report(scene, field_quality="progressive", on_preview=previews.append, collisions="skipped") == full
     assert previews == [fast]  # completing the fit must not mutate a saved preview
 
     async def compare(tool, args, **kwargs):

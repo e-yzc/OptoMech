@@ -10,7 +10,7 @@ from pathlib import Path
 
 from .analysis.convergence import READINGS, check_convergence
 from .analysis.field_quality import FIELD_QUALITIES
-from .analysis.report import summarize
+from .analysis.report import collision_mode, summarize
 from .engine.trace import ghost_orders, trace
 from .parts import catalog
 from .scene import CAD_MISSING, CAD_MODULES, Scene, SceneError, check_rays, load_scene, set_rays
@@ -54,7 +54,7 @@ def _cmd_sequential(args) -> dict:
                               imaging=args.imaging or args.png is not None, export_only=args.export_only,
                               rays=args.rays, batch_size=args.batch_size, samples=args.samples,
                               defocus_mm=args.defocus_mm, weights=args.weights, field_deg=args.field_deg,
-                              fields_deg=args.trace_field_deg, geometry_only=args.geometry_only)
+                              fields_deg=args.trace_field_deg, geometry_only=args.geometry_only, strategy=args.strategy)
     outputs = {}
     if args.optimize:
         outputs["optimize"] = yaml.safe_dump(prescription_data(spec), sort_keys=False).encode()
@@ -82,11 +82,13 @@ def _preview(report: dict) -> None:
 def _collision_options(parser: argparse.ArgumentParser) -> None:
     group = parser.add_mutually_exclusive_group()
     group.add_argument("--vendor-bodies", action="store_true", help=_VENDOR_BODIES)
-    group.add_argument("--no-cad", dest="collision_mode", action="store_const", const="primitives",
+    group.add_argument("--cad", dest="collision_mode", action="store_const", const="cad",
+                       help="Check solid models with the CAD tools.")
+    group.add_argument("--collisions", "--no-cad", dest="collision_mode", action="store_const", const="primitives",
                        help="Check final collisions with approximate boxes and cylinders.")
     group.add_argument("--no-collisions", dest="collision_mode", action="store_const", const="skipped",
                        help="Skip the final collision check. Hardware still blocks rays.")
-    parser.set_defaults(collision_mode="cad")
+    parser.set_defaults(collision_mode="skipped")
 
 
 def _cmd_stream(args) -> dict:
@@ -439,10 +441,10 @@ def main(argv: list[str] | None = None) -> int:
         options.set_defaults(func=handler)
         return options
 
-    sub.add_parser("geometric", help="native detector report with polarization and optional ghost rays",
+    sub.add_parser("detectors", help="detector readings with optional individual hits",
                                add_help=False)
     arguments = sys.argv[1:] if argv is None else argv
-    if arguments and arguments[0] == "geometric":
+    if arguments and arguments[0] in ("detectors", "geometric"):
         from .geometric import main as geometric_main
 
         return geometric_main(arguments[1:])
@@ -451,6 +453,8 @@ def main(argv: list[str] | None = None) -> int:
     seq.add_argument("scene")
     seq.add_argument("--rays", type=int, default=200, help="rays per wavelength (200)")
     seq.add_argument("--batch-size", type=int, default=65536, help="maximum rays per batch (65536)")
+    seq.add_argument("--strategy", choices=("active-set", "projected", "classic", "v"),
+                     metavar="{active-set,projected}", help="solver for --optimize (default active-set)")
     seq.add_argument("--optimize", metavar="OUTPUT.yaml", help="optimize and write a new prescription")
     seq.add_argument("--imaging", action="store_true", help="compute the diffraction PSF and MTF")
     seq.add_argument("--samples", type=int, default=128, help="pupil samples per side for imaging")
@@ -594,7 +598,7 @@ def main(argv: list[str] | None = None) -> int:
     _collision_options(o)
     o.add_argument("--allow-large", action="store_true", help=_ALLOW_LARGE)
 
-    v = sub.add_parser("view", aliases=["gui"], help="open the design workspace, a scene or a recorded session")
+    v = sub.add_parser("view", aliases=["edit", "gui"], help="open the design workspace, a scene or a recorded session")
     v.set_defaults(func=_cmd_view)
     v.add_argument("--workspace", type=Path, metavar="DIR", help="design library (default saved home or ~/OptoMech)")
     v.add_argument("--no-browser", action="store_true", help="serve the workspace without opening a browser")
@@ -670,6 +674,8 @@ def main(argv: list[str] | None = None) -> int:
     args = parser.parse_args(argv)
     args.standalone = argv is None
     try:
+        if hasattr(args, "collision_mode"):
+            args.collision_mode = collision_mode(args.collision_mode, args.vendor_bodies)
         out = args.func(args)
     except (SceneError, catalog.CatalogError, RuntimeError) as e:
         print(json.dumps({"error": str(e)}, indent=2))

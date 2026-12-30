@@ -106,7 +106,7 @@ def test_design_output_guards(tmp_path, capsys):
     path = tmp_path / "output.yaml"
     assert main(["sequential", str(PAIR), "--rays", "17", "--batch-size", "5"]) == 0
     assert json.loads(capsys.readouterr().out)["rays_per_wavelength"] == 17
-    for args in (["--optimize", str(path), "--bench", str(path)], ["--png", str(path)],
+    for args in (["--strategy", "v"], ["--optimize", str(path), "--bench", str(path)], ["--png", str(path)],
                  ["--export-only", "--bench", str(path), "--imaging"]):
         assert main(["sequential", str(PAIR), *args]) == 2
         assert "error" in json.loads(capsys.readouterr().out)
