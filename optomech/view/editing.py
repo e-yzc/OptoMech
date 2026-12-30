@@ -290,18 +290,31 @@ def _mount(text: str, root, request: dict) -> str:
 def change_mounts(text: str, request: dict) -> str:
     """Apply complete resolved stacks and their locks as one edit."""
     items = request.get("items")
-    if not isinstance(items, list) or not items:
+    if not isinstance(items, list) or (not items and request.get("table") is None):
         raise SceneError("Choose one or more elements to mount or unmount.")
     root = _root(text)
     table_field = _mapping(root).get("table")
     table_spec = request.get("table")
     board = _mapping(table_field).get("part")
     board_part = getattr(board, "value", None)
-    if table_spec is not None and (table_field is None or table_field.tag == "tag:yaml.org,2002:null"):
-        if not isinstance(table_spec, dict) or set(table_spec) - {"part", "corner"}:
+    if table_spec is not None:
+        if (not isinstance(table_spec, dict) or set(table_spec) - {"part", "corner"}
+                or not isinstance(table_spec.get("part"), str)):
             raise SceneError("Choose a breadboard and its corner.")
-        text = _put(text, root, "table", table_spec)
-        board_part = table_spec.get("part")
+        try:
+            replacement = catalog.load_part(table_spec["part"], "breadboard")
+        except catalog.CatalogError as exc:
+            raise SceneError(str(exc)) from exc
+        if board_part:
+            if catalog.load_part(board_part, "breadboard")["vendor"] != replacement["vendor"]:
+                raise SceneError("Choose a breadboard from the same vendor as the installed hardware.")
+            # Preserve comments, the board origin and the block/flow style.
+            text = _put(text, table_field, "part", replacement["part_number"])
+            if "corner" in table_spec:
+                text = _put(text, _mapping(_root(text))["table"], "corner", table_spec["corner"])
+        else:
+            text = _put(text, root, "table", table_spec)
+        board_part = replacement["part_number"]
     seen: set[str] = set()
     for item in items:
         if (not isinstance(item, dict) or not isinstance(item.get("name"), str) or "mount" not in item

@@ -173,6 +173,23 @@ def test_one_server_two_designs(tmp_path):
     mounted = api(second + "edit?version=" + focus["version"], request)["version"]
     assert api(second + "scene")["version"] == mounted
     installed = (tmp_path / b).read_bytes()
+    board = {"part": "MB6090/M", "corner": [-112.5, -137.5]}
+    preview = api(second + "mounts?version=" + mounted, {"names": [], "table": board})
+    assert preview["items"] == []
+    assert preview["board"]["part"] == preview["table"]["part"] == board["part"]
+    assert preview["board"]["corner"] == board["corner"]
+    assert {s["owner"] for s in preview["shapes"] if s["role"] == "post"} == {"L1", "Camera"}
+    assert (tmp_path / b).read_bytes() == installed
+    remounted = api(second + "mounts?version=" + mounted, {"names": ["L1"], "table": board})
+    assert remounted["items"][0]["mount"]
+    assert remounted["board"]["part"] == board["part"]
+    switched = api(second + "edit?version=" + mounted, {"op": "mounts", "items": [], "table": board})["version"]
+    updated = api(second + "scene")
+    assert updated["table"]["part"] == board["part"]
+    assert updated["editor"]["undo_scope"]["action"] == "breadboard change"
+    assert [e["entry"]["mount"] for e in updated["elements"]] == [item["mount"] for item in request["items"]]
+    mounted = api(second + "edit?version=" + switched, {"op": "undo"})["version"]
+    assert (tmp_path / b).read_bytes() == installed
     mixed = api(second + "mounts?version=" + mounted, {"names": ["L1", "Camera"], "removals": ["L1"]})
     assert mixed["items"][0] == {"name": "L1", "mount": None, "remove": True}
     assert mixed["items"][1]["mount"]

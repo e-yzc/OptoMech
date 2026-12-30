@@ -400,21 +400,29 @@ def test_schematic_lens_profile():
 
 
 def test_selection_keeps_the_dock_until_properties_is_requested():
-    _run(_function("select") + _function("inspectSelection") + """
+    _run(_function("select") + _function("inspectSelection") + _function("mountSelection") + """
     let selected, selectionNames, tab='analysis';
     const document = {querySelector:()=>null};
     let optimizerNames;
     const loadOptimizer = {selection:names=>optimizerNames=names};
     const switchTab = name => tab=name, groups={expand:names=>names};
-    const $ = () => ({querySelector:()=>({})}), mountSelection=()=>[];
+    const $ = () => ({querySelector:()=>({})});
+    const lastData = {elements:[{name:'L1',entry:{mount:{optic_mount:'LMR1/M'}}},
+      {name:'M1',entry:{}},{name:'D',type:'monitor',entry:{}}],report:{mechanics:{cages:{C:{members:['M1']}}}}};
+    let mountNames;
+    const mountUI = {selection:names=>mountNames=names};
     const refreshHighlights=()=>{}, renderInspect=()=>{};
     const lens={kind:'element',name:'L1'};
     select(lens);
     assert.deepEqual(selectionNames,['L1']);
     assert.deepEqual(optimizerNames,['L1']);
+    assert.deepEqual(mountNames,['L1']);
+    select(lens,['L1','M1','D']);
+    assert.deepEqual(mountNames,['L1']);
     assert.equal(tab,'analysis');
     select(null);
     assert.deepEqual(optimizerNames,[]);
+    assert.deepEqual(mountNames,[]);
     assert.equal(tab,'analysis');
     inspectSelection(lens);
     assert.equal(tab,'inspect');

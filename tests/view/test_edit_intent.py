@@ -94,6 +94,7 @@ assert.match(historyLabel('redo',undefined,scope),/^Redo .*writes scene file/);
 def test_remove_is_reversible_and_only_apply_commits_the_combined_plan():
     script = """
 const removals = new Set(), locks = new Map([['L2',{post:'TR30/M'}]]), key = 'plan';
+const edited = new Set(), choices = new Map(), alternatives = new Map(), restoreLocks = () => {};
 const actions = {}, button = (label,click) => {actions[label]=click;};
 const elm = () => ({entry:{mount:{}}}), h = () => ({append(){}}), refresh = () => {}, render = () => {};
 const stack = () => [], warnings = () => {}, alternativesControl = () => {}, disclosure = () => {};
@@ -116,4 +117,11 @@ applyPlan();
 assert.equal(saved.length,1);
 assert.deepEqual(saved[0].items,[{name:'L1',mount:null,locks:[]},
   {name:'L2',mount:{post:'TR30/M'},locks:['post']}]);
+edited.add('L2');
+choices.set('L2',plan.items[1].mount);
+card(plan.items[1]);
+actions.Reset();
+assert.ok(!edited.has('L2') && !choices.has('L2'));
+assert.ok(removals.has('L1'));
+assert.equal(saved.length,1);
 """)

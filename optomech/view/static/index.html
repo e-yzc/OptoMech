@@ -1456,7 +1456,7 @@ function previewSurfaces(root) {
 function previewMounts(plan) {
   if (!plan && !proposal && !returnToDiagram) return;
   const hadProposal = !!proposal;
-  proposal = plan?.items.some(item => item.mount || item.remove) ? plan : null;
+  proposal = plan && (plan.boardChanged || plan.items.some(item => item.mount || item.remove)) ? plan : null;
   if (!lastData || (!hadProposal && !proposal && !returnToDiagram)) return;
   if (proposal && !hadProposal && view === 'schematic') {
     returnToDiagram = true;
@@ -2764,6 +2764,7 @@ function select(p, names) {
   $('mountSelected').hidden = mountSelection().length < 2;
   $('arrange').querySelector('span').textContent = selectionNames.length > 1 ? 'Arrange ('+selectionNames.length+')' : 'Arrange';
   selected = p ? (p.kind === 'ray' ? { kind: 'ray', id: p.id, bounce: p.bounce, branch: p.branch, t: p.t } : { kind: p.kind, name: p.name, role: p.role }) : null;
+  mountUI.selection(mountSelection());
   if ($('isolateSelection').checked) applyIsolation();
   $('isolateSelection').disabled = !selectionNames.length;
   refreshHighlights(); renderInspect();
@@ -2889,14 +2890,14 @@ const stepQ = () => (stepped(shown) ? `&step=${stepped(shown).step}` : '') + (sh
 const mountUI = mounting({$, h, setIssues, getJSON, stepQ, data:() => lastData, entries:draftEntries,
   preview:previewMounts, apply:saveEdit, parts:() => getJSON('./api/mount-parts')});
 function mountSelection() {
-  return selectionNames.filter(name => lastData?.elements.some(el => el.name === name && el.type !== 'monitor'));
+  const cages = Object.values(lastData?.report.mechanics?.cages || {});
+  return selectionNames.filter(name => lastData?.elements.some(el => el.name === name && el.type !== 'monitor' && el.entry)
+    && !cages.some(cage => cage.members.includes(name)));
 }
 $('mountBench').onclick = () => mountUI.open(null);
 $('mountTools').onclick = () => {
   if (mountUI.isOpen()) return raiseWindow($('mountPanel'));
-  const cages = Object.values(lastData.report.mechanics?.cages || {});
-  const names = mountSelection().filter(name => !cages.some(cage => cage.members.includes(name)));
-  mountUI.open(names.length ? names : null);
+  mountUI.open(mountSelection());
 };
 $('mountSelected').onclick = () => mountUI.open(mountSelection());
 const beamURL = name => `./api/beam?detector=${encodeURIComponent(name)}${stepQ()}`;

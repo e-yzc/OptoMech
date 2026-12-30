@@ -468,6 +468,10 @@ def _handler(library: Workspace | None, single: _SceneDoc | _SessionDoc | None,
                             raise SceneError("Select the components to unmount.")
                         # Check fit and collisions with the removed stacks already absent.
                         draft.update(op="mounts", items=[{"name": n, "mount": None} for n in removals])
+                    if request.get("table") is not None:
+                        # Resolve retained stacks and table geometry on the proposed board too.
+                        draft.update(op="mounts", table=request["table"])
+                        draft.setdefault("items", [])
                     scene = doc.mount_scene(draft, version)
                     targets = [n for n in names if n not in removals] if removals else names
                     plan = suggest_mounts(scene, targets, locks=request.get("locks"),

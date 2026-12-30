@@ -361,6 +361,8 @@ def _edit_scope(request: dict) -> dict:
         names = [row["name"] for row in request.get("entries") or []]
         if op == "mounts":
             names.extend(row["name"] for row in request["items"])
+            if request.get("table"):
+                actions["mounts"] = "breadboard change" if not names else "breadboard and mount changes for"
     elif op == "optimize":
         names = []
     else:

@@ -34,6 +34,7 @@ export function mounting({h,setIssues,getJSON,stepQ,data,entries,preview,apply,p
 
   let names, records = [], catalog, locks, choices, alternatives, expanded, vendor, board;
   const removals = new Set();
+  const edited = new Set();
   let plan, pending, accepted, inflight, saving, timer, key, session = 0, moved = false;
   let drag;
   function place(left,top) {
@@ -78,7 +79,7 @@ export function mounting({h,setIssues,getJSON,stepQ,data,entries,preview,apply,p
     info.classList.toggle('error',bad);
   }
   function syncButtons() {
-    const valid = !saving && accepted?.key === key && !!plan?.items.some(item => item.mount || item.remove);
+    const valid = !saving && accepted?.key === key && (plan?.boardChanged || plan?.items.some(item => item.mount || item.remove));
     saveButton.disabled = !valid;
     closeButton.disabled = !!saving;
     for (const control of panel.querySelectorAll('[data-mount-edit]')) control.disabled = !!saving;
@@ -96,10 +97,12 @@ export function mounting({h,setIssues,getJSON,stepQ,data,entries,preview,apply,p
       for (const [name,mount] of choices) {
         overrides.set(name,Object.fromEntries(roles.map(({key}) => [key,mount[key] ?? null])));
       }
-      request = {names,entries:edits,locks:Object.fromEntries(overrides)};
+      // Inspect installed stacks without asking the selector to replace them.
+      const targets = names === null ? null : visibleNames().filter(n => edited.has(n) || removals.has(n) || !elm(n)?.stack);
+      request = {names:targets,entries:edits,locks:Object.fromEntries(overrides)};
       if (removals.size) request.removals = [...removals];
       if (!data().table && vendor) request.vendor = vendor;
-      if (!data().table && board) {
+      if (board) {
         if (!board.corner.every(Number.isFinite)) throw new Error('Enter both breadboard corner coordinates.');
         request.table = board;
       }
@@ -138,6 +141,13 @@ export function mounting({h,setIssues,getJSON,stepQ,data,entries,preview,apply,p
       if (job.request.removals?.some(name => !next.items.some(item => item.name === name && item.remove))) {
         throw new Error('The viewer did not preview the removals. Restart the server and try again.');
       }
+      const current = data().table, requested = job.request.table;
+      if (requested && (next.board?.part !== requested.part ||
+          requested.corner.some((v,i) => v !== next.board.corner[i]))) {
+        throw new Error('The server did not preview this breadboard. Restart the viewer server and try again.');
+      }
+      next.boardChanged = !!next.board && !!next.table && (!current || next.table.part !== current.part ||
+        next.board.corner.some((v,i) => v !== current.corner[i]));
       plan = next;
       accepted = job;
       feedback('');
@@ -166,28 +176,52 @@ export function mounting({h,setIssues,getJSON,stepQ,data,entries,preview,apply,p
     clearTimeout(timer);
     preview(null);
   }
+  function visibleNames() {
+    return [...new Set([...(names || []),...edited,...removals])];
+  }
+  function selection(next) {
+    if (panel.hidden || saving || JSON.stringify(names) === JSON.stringify(next)) return;
+    names = [...new Set(next)];
+    if (accepted?.request.names === null) plan = undefined;
+    setScope();
+    render();
+    refresh(0);
+  }
+  function restoreLocks(target) {
+    const entry = elm(target)?.entry;
+    locks.delete(target);
+    if (entry?.mount_locks?.length) {
+      locks.set(target,Object.fromEntries(entry.mount_locks.map(role => [role,entry.mount?.[role] ?? null])));
+    }
+  }
+  function setScope() {
+    for (const target of names || []) {
+      if (!locks.has(target)) restoreLocks(target);
+    }
+    scope.textContent = names === null ? 'Unmounted components' : !names.length ? 'Select components on the bench' :
+      names.length === 1 ? names[0] : `${names.length} selected components`;
+  }
   async function open(next) {
     const current = data();
     if (!current?.editor) return;
+    if (!panel.hidden && next !== null) {
+      selection(next);
+      raiseWindow(panel);
+      return;
+    }
     const opening = ++session;
     names = next === null ? null : [...new Set(next)];
     locks = new Map();
     choices = new Map();
     removals.clear();
+    edited.clear();
     alternatives = new Map();
     expanded = new Set();
     vendor = board = plan = pending = accepted = undefined;
     key = null;
     saving = false;
     clearTimeout(timer);
-    for (const target of names || []) {
-      const entry = elm(target)?.entry;
-      if (entry?.mount_locks?.length) {
-        locks.set(target,Object.fromEntries(entry.mount_locks.map(role => [role,entry.mount?.[role] ?? null])));
-      }
-    }
-    scope.textContent = names === null ? 'Unmounted components' :
-      names.length === 1 ? names[0] : `${names.length} selected components`;
+    setScope();
     panel.hidden = false;
     fit();
     raiseWindow(panel);
@@ -204,11 +238,13 @@ export function mounting({h,setIssues,getJSON,stepQ,data,entries,preview,apply,p
     }
   }
   function chooseStack(target,mount) {
+    edited.add(target);
     if (mount) choices.set(target,mount);
     else choices.delete(target);
     refresh(0);
   }
   function updateLock(target,role,value) {
+    edited.add(target);
     const next = {...locks.get(target)};
     if (!value) delete next[role];
     else next[role] = value === omitted ? null : value;
@@ -241,16 +277,16 @@ export function mounting({h,setIssues,getJSON,stepQ,data,entries,preview,apply,p
   }
   function boardControls() {
     const current = data().table;
-    const proposed = board || plan?.table;
-    const part = current?.part || proposed?.part;
+    const proposed = board || current || plan?.table;
+    const part = proposed?.part;
     const setting = current ? 'Breadboard' : 'Breadboard to add';
     const heading = h('div',{class:'mount-board-summary'},h('span',{text:setting}),h('strong',{text:part || 'Automatic'}));
-    if (current || !records.length) return heading;
+    if (!records.length) return heading;
     const vendors = [...new Set(records.map(record => record.vendor).filter(Boolean))].sort();
     const activeVendor = vendor || records.find(record => record.part_number === part)?.vendor;
     const available = records.filter(record => record.kind === 'breadboard' && (!activeVendor || record.vendor === activeVendor));
     const controls = h('div',{class:'mount-form'},
-      dropdown('Hardware vendor',[option('','Automatic'),...vendors.map(v => option(v,v))],vendor || '',v => {
+      current ? null : dropdown('Hardware vendor',[option('','Automatic'),...vendors.map(v => option(v,v))],vendor || '',v => {
         vendor = v || undefined;
         board = undefined;
         choices.clear();
@@ -258,29 +294,28 @@ export function mounting({h,setIssues,getJSON,stepQ,data,entries,preview,apply,p
         render();
         refresh(0);
       },'vendor'),
-      dropdown('Breadboard',[option('','Automatic'),...available.map(r => option(r.part_number,r.part_number))],board?.part || '',v => {
+      dropdown('Breadboard',[...(current ? [] : [option('','Automatic')]),
+        ...available.map(r => option(r.part_number,r.part_number+' '+r.description))],board?.part || current?.part || '',v => {
         board = v ? {part:v,corner:proposed?.corner || [0,0]} : undefined;
-        choices.clear();
-        alternatives.clear();
         render();
         refresh(0);
       },'board'));
-    if (board) {
+    if (board || current) {
       const corner = h('div',{class:'mount-coordinates'});
       for (const [index,axis] of ['X','Y'].entries()) {
-        const input = h('input',{type:'number',step:'any',value:board.corner[index],
+        const input = h('input',{type:'number',step:'any',value:proposed.corner[index],
           'data-mount-edit':'','data-focus':'corner'+axis});
         input.onchange = () => {
-          const values = board.corner.slice();
+          const values = (board || current).corner.slice();
           values[index] = input.valueAsNumber;
-          board = {...board,corner:values};
+          board = {part,corner:values};
           refresh(0);
         };
         corner.append(h('label',{},'Corner '+axis+' (mm)',input));
       }
       controls.append(corner);
     }
-    return [heading,disclosure(boardSettings,'Breadboard and vendor settings',() => controls)];
+    return [heading,disclosure(boardSettings,current ? 'Change breadboard' : 'Breadboard and vendor settings',() => controls)];
   }
   function lockControls(item) {
     const current = locks.get(item.name) || {};
@@ -305,6 +340,7 @@ export function mounting({h,setIssues,getJSON,stepQ,data,entries,preview,apply,p
     const actions = h('div',{class:'row'});
     if (item.mount && Object.keys(current).length < roles.length) {
       actions.append(button('Lock this stack',() => {
+        edited.add(item.name);
         locks.set(item.name,Object.fromEntries(roles.map(({key}) => [key,item.mount[key] ?? null])));
         choices.delete(item.name);
         alternatives.delete(item.name);
@@ -312,6 +348,7 @@ export function mounting({h,setIssues,getJSON,stepQ,data,entries,preview,apply,p
       },{'data-mount-edit':''}));
     }
     if (Object.keys(current).length) actions.append(button('Clear part locks',() => {
+      edited.add(item.name);
       locks.set(item.name,{});
       choices.delete(item.name);
       alternatives.delete(item.name);
@@ -358,6 +395,16 @@ export function mounting({h,setIssues,getJSON,stepQ,data,entries,preview,apply,p
     const element = elm(item.name);
     const title = h('h3',{},item.name,element?.part ? h('small',{text:' '+element.part}) : null);
     const header = h('div',{class:'mount-card-title'},title);
+    if (edited.has(item.name) && !removals.has(item.name)) {
+      header.append(button('Reset',() => {
+        edited.delete(item.name);
+        choices.delete(item.name);
+        alternatives.delete(item.name);
+        restoreLocks(item.name);
+        refresh(0);
+        render();
+      },{'data-mount-edit':'','aria-label':'Reset mount changes for '+item.name}));
+    }
     if (element?.entry?.mount) {
       const removing = removals.has(item.name);
       header.append(button(removing ? 'Keep' : 'Remove',() => {
@@ -373,16 +420,26 @@ export function mounting({h,setIssues,getJSON,stepQ,data,entries,preview,apply,p
     }
     return h('article',{class:'mount-card'},header,
       item.error ? h('p',{class:'mount-error',text:item.error}) : null,
-      ...stack(item),warnings(item.warnings),alternativesControl(item),
+      ...stack(item),warnings(item.warnings),item.installed ? button('Find alternatives',() => {
+        edited.add(item.name);
+        refresh(0);
+      },{'data-mount-edit':''}) : alternativesControl(item),
       disclosure(item.name,'Customize and lock parts',() => lockControls(item)));
   }
   function render() {
     const focus = panel.contains(document.activeElement) && document.activeElement.dataset.focus;
     boards.replaceChildren(...[boardControls()].flat());
-    const rows = plan?.items || (names || []).map(name => ({name}));
-    list.replaceChildren(warnings(plan?.warnings) || '');
+    const rows = names === null ? plan?.items || [] : visibleNames().map(name => {
+      const stack = elm(name)?.stack;
+      if (stack && !edited.has(name) && !removals.has(name)) return {...stack,name,mount:stack,installed:true};
+      return plan?.items.find(item => item.name === name) || {name};
+    });
+    const notes = rows.length || plan?.boardChanged ? [...(plan?.warnings || [])] : [];
+    if (plan?.boardChanged) notes.push(...(plan.diagnostics || []),...(plan.collisions || []).map(c => c.message));
+    list.replaceChildren(warnings(notes) || '');
     if (rows.length) list.append(...rows.map(card));
-    else if (plan) list.append(h('p',{class:'mount-empty',text:'There are no eligible unmounted components.'}));
+    else if (names !== null) list.append(h('p',{class:'mount-empty',text:'Select an optic to change its mount, or change the breadboard above.'}));
+    else if (plan) list.append(h('p',{class:'mount-empty',text:'All eligible components are mounted. Select one to edit its mount.'}));
     else if (pending || inflight) list.append(h('p',{class:'mount-empty',text:'Looking for compatible stacks…'}));
     if (focus) [...panel.querySelectorAll('[data-focus]')].find(el => el.dataset.focus === focus)?.focus({preventScroll:true});
     const count = plan?.items.filter(item => item.mount && !removals.has(item.name)).length || 0;
@@ -390,7 +447,8 @@ export function mounting({h,setIssues,getJSON,stepQ,data,entries,preview,apply,p
     const removed = removals.size === 1 ? '1 removal' : removals.size+' removals';
     saveButton.textContent = 'Apply '+(removals.size ? (count ? mounts+' and ' : '')+removed :
       count > 1 ? mounts : 'mount');
-    foot.hidden = !!plan && !rows.length;
+    if (plan?.boardChanged) saveButton.textContent = count || removals.size ? 'Apply changes' : 'Apply breadboard';
+    foot.hidden = !plan?.boardChanged && !count && !removals.size;
     syncButtons();
   }
   async function commit(request,version) {
@@ -418,10 +476,10 @@ export function mounting({h,setIssues,getJSON,stepQ,data,entries,preview,apply,p
     if (!accepted || accepted.key !== key) return;
     const items = plan.items.filter(item => item.mount || item.remove).map(item =>
       ({name:item.name,mount:item.mount,locks:item.remove ? [] : Object.keys(locks.get(item.name) || {})}));
-    if (!items.length) return;
+    if (!items.length && !plan.boardChanged) return;
     const request = {op:'mounts',items,entries:accepted.request.entries};
-    if (!data().table && plan.table) request.table = plan.table;
+    if (plan.boardChanged) request.table = plan.table;
     commit(request,accepted.version);
   }
-  return {open,close,refresh,isOpen:() => !panel.hidden};
+  return {open,close,refresh,selection,isOpen:() => !panel.hidden};
 }
