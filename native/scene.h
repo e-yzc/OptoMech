@@ -34,6 +34,9 @@ struct Source {
 struct Profile {
     double conic = 0;
     std::vector<double> terms;
+    static Profile parse(const Value& spec, const std::string& suffix);
+    bool spherical() const { return conic==0 && terms.empty(); }
+    double bound(double curvature, double radius) const;
     double height(double curvature, double radius) const;
     std::array<double,2> span(double curvature, double inner, double outer,
                               std::optional<double> sweep = {}) const;

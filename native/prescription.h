@@ -1,5 +1,6 @@
 #pragma once
 #include "records.h"
+#include "scene.h"
 #include <optional>
 #include <tuple>
 #include <variant>
@@ -9,8 +10,23 @@ struct Singlet {
     std::string name;
     double r1, r2, thickness, diameter, gap;
     std::variant<double, std::string> material;
+    Profile front, back;
+    std::array<double,2> vertices(double vertex) const {
+        const double mid=vertex+thickness/2;
+        return {mid-thickness/2,mid+thickness/2};
+    }
     double& variable(const std::string& attr);
 };
+
+struct FocalConstraint {
+    std::string measure;
+    double target, wavelength;
+    std::size_t lens;
+    std::string attr;
+    double lower, upper;
+};
+
+using Tolerance = std::optional<std::variant<double,std::vector<double>>>;
 
 struct Prescription {
     std::string name;
@@ -18,8 +34,9 @@ struct Prescription {
     std::vector<double> wavelengths;
     std::vector<Singlet> lenses;
     std::vector<std::tuple<std::string,std::string,double,double>> variables;
-    std::vector<std::tuple<std::string,double,double,std::optional<double>>> objectives;
+    std::vector<std::tuple<std::string,double,double,std::optional<double>,Tolerance>> objectives;
     int max_iterations = 40;
+    std::optional<FocalConstraint> focal_constraint;
     std::string bench() const;
     void check_clearance() const;
     std::string json() const;

@@ -7,12 +7,41 @@
 #include "parallel.h"
 #include "reduction.h"
 #include <atomic>
+#include <memory>
 
 namespace om::ordered {
+// A single bench surface in ray coordinates. Only non-spherical faces
+// need the packed intersection and normal data.
+struct Asphere {
+    std::array<double,physics::NF> f{};
+    std::array<physics::I,physics::NI> i{};
+    std::vector<double> terms;
+
+    Asphere(double c,double radius,const optomech::Profile& profile) : terms(profile.terms) {
+        using namespace physics;
+        f[R0]=f[R0+4]=f[R0+8]=1;
+        f[C]=c;
+        f[K1]=1+profile.conic;
+        f[AP_COS]=f[WY]=1;
+        f[APRAD]=radius;
+        f[BR2]=square(std::hypot(2*radius,profile.bound(c,2*radius))*(1+1e-9)+1e-6);
+        i[I_SHAPE]=-1;
+        i[I_NASPH]=I(terms.size());
+    }
+    physics::View<const double,2> sf() const { return {f.data(),{1,physics::NF}}; }
+    physics::View<const physics::I,2> si() const { return {i.data(),{1,physics::NI}}; }
+    physics::View<const double,2> sa() const { return {terms.data(),{1,physics::I(terms.size())}}; }
+};
+
 // All centred faces share the local frame (world Y, Z, X). The image plane
 // is the final row. Its diameter is the same as in the converted bench.
 struct Face {
     double vertex, curvature, radius_sq, index, ratio;
+    std::shared_ptr<const Asphere> profile{};
+
+    void shape(const optomech::Profile& p) {
+        if (!p.spherical()) profile=std::make_shared<const Asphere>(curvature,std::sqrt(radius_sq),p);
+    }
 };
 
 enum Status { detected, clipped, missed, tir };
@@ -31,28 +60,37 @@ inline Ray advance(const Face& f, std::size_t k, bool image, double& z, Ray r) {
     using namespace physics;
     auto [x, y, dx, dy, dz, power, opl, surface, status] = r;
     const double c = f.curvature, lz = z - f.vertex;
-    auto [a, b, disc] = quadric_roots(x, y, lz, dx, dy, dz, c, 1., 1.);
-    // A sphere also has a far sheet. Choose the first forward crossing
-    // of the vertex sheet inside the physical aperture.
     double t = Infinity;
-    if constexpr (dense) {
-        // Common transmitted path. Test both roots because the stable
-        // quadratic can return them in either order.
-        const bool use_a = (a > 1e-9) & (c * (lz + a * dz) <= 1.000001);
-        const bool use_b = (b > 1e-9) & (c * (lz + b * dz) <= 1.000001);
-        t = std::min(use_a ? a : Infinity, use_b ? b : Infinity);
+    bool crosses=true;
+    if (!dense && f.profile) {
+        const auto& p=*f.profile;
+        const auto [hit,clip]=physics::surface(0,x,y,lz,dx,dy,dz,1e-9,p.sf(),p.si(),p.sa(),{});
+        if (!std::isfinite(hit))
+            return {x,y,dx,dy,dz,0,opl,k,std::isfinite(clip) ? clipped : missed};
+        t=hit;
     } else {
-        bool outside = false;
-        for (double d : {a, b}) {
-            if (disc < 0 || !(d > 1e-9 && d < t) || c * (lz + d * dz) > 1.000001) continue;
-            if (square(x + d * dx) + square(y + d * dy) <= f.radius_sq) t = d;
-            else outside = true;
+        auto [a, b, disc] = quadric_roots(x, y, lz, dx, dy, dz, c, 1., 1.);
+        // A sphere also has a far sheet. Choose the first forward crossing
+        // of the vertex sheet inside the physical aperture.
+        if constexpr (dense) {
+            // Common transmitted path. Test both roots because the stable
+            // quadratic can return them in either order.
+            const bool use_a = (a > 1e-9) & (c * (lz + a * dz) <= 1.000001);
+            const bool use_b = (b > 1e-9) & (c * (lz + b * dz) <= 1.000001);
+            t = std::min(use_a ? a : Infinity, use_b ? b : Infinity);
+        } else {
+            bool outside = false;
+            for (double d : {a, b}) {
+                if (disc < 0 || !(d > 1e-9 && d < t) || c * (lz + d * dz) > 1.000001) continue;
+                if (square(x + d * dx) + square(y + d * dy) <= f.radius_sq) t = d;
+                else outside = true;
+            }
+            if (!std::isfinite(t))
+                return {x, y, dx, dy, dz, 0, opl, k, outside ? clipped : missed};
         }
-        if (!std::isfinite(t))
-            return {x, y, dx, dy, dz, 0, opl, k, outside ? clipped : missed};
+        crosses = (disc >= 0) & (t < Infinity);
+        if constexpr (dense) t = crosses ? t : 0.;
     }
-    const bool crosses = (disc >= 0) & (t < Infinity);
-    if constexpr (dense) t = crosses ? t : 0.;
     x += t * dx;
     y += t * dy;
     z += t * dz;
@@ -60,12 +98,19 @@ inline Ray advance(const Face& f, std::size_t k, bool image, double& z, Ray r) {
     if (image)
         return {x, y, dx, dy, dz, power, opl, k, detected};
 
-    // Incident-facing unit normal of the spherical cap (also a plane at c=0).
-    double mx = c * x, my = c * y, mz = c * (z - f.vertex) - 1.;
-    const double norm = std::sqrt(mx * mx + my * my + mz * mz);
-    mx /= norm;
-    my /= norm;
-    mz /= norm;
+    double mx,my,mz;
+    if (!dense && f.profile) {
+        const auto& p=*f.profile;
+        const auto [nx,ny,nz]=normal_world(0,x,y,z-f.vertex,p.sf(),p.si(),p.sa());
+        mx=-nx; my=-ny; mz=-nz;
+    } else {
+        // Incident-facing unit normal of the spherical cap (also a plane at c=0).
+        mx = c * x; my = c * y; mz = c * (z - f.vertex) - 1.;
+        const double norm = std::sqrt(mx * mx + my * my + mz * mz);
+        mx /= norm;
+        my /= norm;
+        mz /= norm;
+    }
     const double cosi = -(dz * mz + dx * mx + dy * my);
     if (!dense && cosi <= 0) return {x, y, dx, dy, dz, 0, opl, k, missed};
     const double sin2 = transmitted_sine_sq(f.ratio, cosi);
@@ -135,6 +180,15 @@ struct Columns {
 
 template<bool geometry_only>
 inline bool transmit_strip(const Face& face, std::size_t n, const Columns& before, Columns& after) {
+    if (face.profile) {
+        for (std::size_t i=0; i<n; ++i) {
+            double z=before.z[i];
+            const auto r=advance<false,geometry_only>(face,0,false,z,before.read(i));
+            if (r.status!=detected) return false;
+            after.write(i,r,z);
+        }
+        return true;
+    }
     unsigned bad = 0;
 #if defined(__clang__) && defined(__aarch64__)
     // Four independent vector groups hide the long dependency chain from

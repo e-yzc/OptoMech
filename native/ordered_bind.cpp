@@ -11,6 +11,8 @@
 
 namespace nb = nanobind;
 
+nb::list prescription_lenses(const optomech::Prescription& p);
+
 namespace {
 // Python keeps its existing BLAS reductions and SVD rank decisions. The
 // prescription, trial geometry and acceptance policy are common to both hosts.
@@ -48,12 +50,21 @@ struct PythonAlgebra {
 void bind_ordered(nb::module_& m) {
     using namespace om::ordered;
     using namespace nb::literals;
-    using Table = om::Array<const double, -1, 5>;
+    using Table = om::Array<const double, -1, -1>;
     auto table=[](Table data) {
         om::check_rows(data.shape(0), data);
         std::vector<Face> faces;
-        for (std::size_t i=0; i<data.shape(0); ++i)
+        const auto width=data.shape(1);
+        if (width!=5 && width<7) throw nb::value_error("Invalid ordered face columns");
+        for (std::size_t i=0; i<data.shape(0); ++i) {
             faces.push_back({data(i,0),data(i,1),physics::square(data(i,2)),data(i,3),data(i,3)/data(i,4)});
+            if (width==5) continue;
+            const auto count=data(i,6);
+            if (!(0<=count && count<=width-7 && std::floor(count)==count))
+                throw nb::value_error("Invalid ordered coefficient count");
+            const auto* terms=data.data()+i*width+7;
+            faces.back().shape({data(i,5),Column(terms,terms+std::size_t(count))});
+        }
         return faces;
     };
     using Meridian=std::tuple<std::string,double,double,double,double,double,Column,double,double,double,bool>;
@@ -163,6 +174,9 @@ void bind_ordered(nb::module_& m) {
                               rays,batch,workers,std::move(fields));
         }))
         .def_ro("initial",&Design::initial)
+        .def("lenses", [](const Design& p,const Column& x) {
+            return prescription_lenses(p.prescription_at(x));
+        })
         .def("evaluate", [](const Design& p,const Column& x,bool derivatives) {
             Evaluation result;
             {

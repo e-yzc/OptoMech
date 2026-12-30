@@ -25,15 +25,24 @@ nb::tuple axes(const optomech::Frame& frame) {
 }
 } // namespace
 
+nb::list prescription_lenses(const optomech::Prescription& p) {
+    nb::list lenses;
+    for (const auto& l : p.lenses)
+        lenses.append(nb::make_tuple(l.name,l.r1,l.r2,l.thickness,l.diameter,l.material,l.gap,
+                                     l.front.conic,l.back.conic,l.front.terms,l.back.terms));
+    return lenses;
+}
+
 void bind_scene(nb::module_& m) {
     using namespace optomech;
     m.def("prescription", [](const std::string& json) {
         auto p = prescription(parse_yaml(json));
-        nb::list lenses;
-        for (auto& l : p.lenses)
-            lenses.append(nb::make_tuple(l.name,l.r1,l.r2,l.thickness,l.diameter,l.material,l.gap));
-        return nb::make_tuple(p.name, lenses, p.wavelengths, p.pupil, p.variables,
-                              p.max_iterations, p.objectives, p.bench());
+        nb::object focal=nb::none();
+        if (const auto& c=p.focal_constraint)
+            focal=nb::make_tuple(c->measure,c->target,c->wavelength,p.lenses[c->lens].name,
+                                 c->attr,nb::make_tuple(c->lower,c->upper));
+        return nb::make_tuple(p.name, prescription_lenses(p), p.wavelengths, p.pupil, p.variables,
+                              p.max_iterations, p.objectives, focal, p.bench());
     });
     using Vectors = om::Array<const double, -1, 3>;
     m.def("prism_faces", [](const glass::Outline& profile, double height) {

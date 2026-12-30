@@ -1,4 +1,4 @@
-"""An ordered, centered train of air-spaced spherical singlets, all distances in mm."""
+"""An ordered, centered train of air-spaced singlets, all distances in mm."""
 
 from __future__ import annotations
 
@@ -14,6 +14,10 @@ class Lens:
     diameter: float
     material: str | float
     gap_after: float
+    conic1: float = 0.
+    conic2: float = 0.
+    asphere1: tuple[float, ...] = ()
+    asphere2: tuple[float, ...] = ()
 
 
 @dataclass(frozen=True)
@@ -22,6 +26,23 @@ class Objective:
     target: float = 0.
     weight: float = 1.
     wavelength_nm: float | None = None
+    tolerance_mm: float | tuple[float, ...] | None = None
+
+    def __post_init__(self):
+        if isinstance(self.tolerance_mm, list):
+            object.__setattr__(self, "tolerance_mm", tuple(self.tolerance_mm))
+
+
+@dataclass(frozen=True)
+class FocalConstraint:
+    """Set one paraxial focal length by solving a bounded dependent radius."""
+
+    measure: str
+    target: float
+    wavelength_nm: float
+    of: str
+    vary: str
+    bounds: tuple[float, float]
 
 
 @dataclass(frozen=True)
@@ -29,6 +50,7 @@ class Optimization:
     variables: tuple[tuple[str, str, float, float], ...]
     max_iterations: int
     objectives: tuple[Objective, ...] = ()
+    focal_constraint: FocalConstraint | None = None
 
 
 @dataclass(frozen=True)

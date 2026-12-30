@@ -58,6 +58,14 @@ def test_adjacent_faces_require_clearance():
     assert len(prescription_from_dict(data).lenses) == 2
 
 
+def test_aspheric_gap_can_close_inside_a_clear_rim():
+    data = yaml.safe_load(EXAMPLE.read_text())
+    # The exit face is 0.1 mm high at the rim but reaches 1.51 mm inside.
+    data["lenses"][0].update(r1=".inf", r2=".inf", diameter=20, asphere2=[.001, -9.9e-6], gap_after=1.)
+    with pytest.raises(SceneError, match="increase gap_after"):
+        prescription_from_dict(data)
+
+
 def test_yaml_error(tmp_path):
     path = tmp_path / "bad.yaml"
     path.write_text("lenses: [")

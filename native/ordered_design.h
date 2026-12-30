@@ -29,7 +29,7 @@ struct Design {
     std::vector<Coordinates> pupil_cache;
     bool explicit_fields;
     std::vector<std::size_t> lenses;
-    Column lo,hi,initial,scale;
+    Column lo,hi,initial,scale,limits;
     std::vector<Spectrum> spectra;
 
     Design(const optomech::Prescription& p, Tables tables, std::size_t count, std::size_t batch_size,
@@ -56,12 +56,12 @@ struct Design {
             hi.push_back(b);
             scale.push_back(b-a);
         }
-        if (spec.objectives.empty()) spec.objectives.emplace_back("rms_radius_mm",0.,1.,std::nullopt);
+        if (spec.objectives.empty()) spec.objectives.emplace_back("rms_radius_mm",0.,1.,std::nullopt,std::nullopt);
         for (std::size_t i=0;i<indices.size();++i) {
             if (indices[i].size()!=2*spec.lenses.size()+1) throw std::invalid_argument("Invalid sequential face table");
             Spectrum spectrum{i,{}, {}, {}};
             for (std::size_t j=0;j<spec.objectives.size();++j) {
-                const auto& [measure,target,weight,wavelength]=spec.objectives[j];
+                const auto& [measure,target,weight,wavelength,tolerance]=spec.objectives[j];
                 if (wavelength && *wavelength!=spec.wavelengths[i]) continue;
                 auto key=measure=="rms_radius_mm" ? spot_radius : measure=="opd_rms_mm" ? opd_rms :
                          measure=="focal_position_mm" ? focal_position : effective_focal_length;
@@ -70,8 +70,19 @@ struct Design {
                 spectrum.rows+=spectrum.goals.back().rows(rays);
             }
             if (spectrum.goals.empty()) continue;
-            for (auto field : fields) {
-                spectrum.field=field;
+            for (std::size_t k=0;k<fields.size();++k) {
+                spectrum.field=fields[k];
+                for (auto j:spectrum.targets) {
+                    const auto& tolerance=std::get<4>(spec.objectives[j]);
+                    if (!tolerance) continue;
+                    if (auto scalar=std::get_if<double>(&*tolerance)) limits.push_back(*scalar);
+                    else {
+                        const auto& list=std::get<Column>(*tolerance);
+                        if (list.size()!=fields.size())
+                            throw std::invalid_argument("Expected one tolerance_mm per requested field");
+                        limits.push_back(list[k]);
+                    }
+                }
                 spectra.push_back(spectrum);
                 rows+=spectrum.rows;
                 if (rows>32000000/(initial.size()+1))
@@ -80,28 +91,53 @@ struct Design {
         }
     }
 
-    optomech::Prescription prescription_at(const Column& x) const {
+    // Eliminate the dependent radius before geometry checks and every
+    // finite-difference trace. The Jacobian then follows the constraint.
+    double constrain_focus(optomech::Prescription& p) const {
+        const auto& c=*p.focal_constraint;
+        const auto colour=std::find(p.wavelengths.begin(),p.wavelengths.end(),c.wavelength)-p.wavelengths.begin();
+        auto faces=faces_of(p,true);
+        const auto& medium=indices.at(colour);
+        for (std::size_t i=0;i<faces.size();++i) faces[i].index=medium[i].index;
+        const auto k=2*c.lens+(c.attr=="r2");
+        const bool back=c.measure=="focal_position_mm";
+        const double radius=focal_radius(faces,k,back,c.target);
+        const double bounded=std::clamp(radius,c.lower,c.upper);
+        if (!std::isfinite(radius) || std::abs(radius-bounded)>64*std::numeric_limits<double>::epsilon()*std::abs(radius))
+            throw std::invalid_argument("Infeasible focal_constraint, solved radius outside bounds");
+        p.lenses[c.lens].variable(c.attr)=bounded;
+        faces[k].curvature=1/bounded;
+        const auto [bfl,efl]=focal_lengths(faces);
+        const double value=back ? bfl : efl;
+        if (!std::isfinite(value) || std::abs(value-c.target)>1e-12*std::max(1.,std::abs(c.target)))
+            throw std::invalid_argument("Ill-conditioned focal_constraint, choose another dependent radius");
+        return value;
+    }
+
+    optomech::Prescription prescription_at(const Column& x, double* focal=nullptr) const {
         auto p=spec;
         if (x.size()!=initial.size()) throw std::invalid_argument("Expected one value per variable");
         for (std::size_t i=0;i<x.size();++i)
             p.lenses[lenses[i]].variable(std::get<1>(spec.variables[i]))=x[i];
+        if (p.focal_constraint) {
+            const double value=constrain_focus(p);
+            if (focal) *focal=value;
+        }
         p.check_clearance();
         return p;
     }
 
-    std::vector<Face> geometry(const Column& x) const {
-        auto p=prescription_at(x);
+    static std::vector<Face> faces_of(const optomech::Prescription& p, bool paraxial=false) {
         std::vector<Face> faces;
+        faces.reserve(2*p.lenses.size()+1);
         double vertex=0, radius=p.lenses.back().gap;
         for (const auto& lens : p.lenses) {
             double r=lens.diameter/2, c1=1/lens.r1, c2=1/lens.r2;
-            // For two spherical faces the radial separation is monotone.
-            optomech::Profile profile;
-            if (!(lens.thickness-profile.height(c1,r)+profile.height(c2,r)>0 && lens.thickness<=1e9 && lens.gap<=1e9))
-                throw std::invalid_argument("Invalid sequential lens dimensions");
-            const double mid=vertex+lens.thickness/2;
-            faces.push_back({mid-lens.thickness/2,c1,r*r,0,0});
-            faces.push_back({mid+lens.thickness/2,c2,r*r,0,0});
+            auto [a,b]=lens.vertices(vertex);
+            faces.push_back({a,c1,r*r,0,0});
+            if (!paraxial) faces.back().shape(lens.front);
+            faces.push_back({b,c2,r*r,0,0});
+            if (!paraxial) faces.back().shape(lens.back);
             radius=std::max(radius,r);
             vertex+=lens.thickness+lens.gap;
         }
@@ -110,14 +146,16 @@ struct Design {
     }
 
     Evaluation evaluate(Column x, bool derivatives, Evaluation prior={}) const {
-        Tables tables{geometry(x)};
+        Tables tables{faces_of(prescription_at(x))};
         Column spans;
         if (derivatives) for (std::size_t j=0;j<x.size();++j) {
-            const double value=x[j], h=1e-5*std::max(1.,std::abs(value));
+            // Even coefficients can be many orders below one in mm units.
+            const auto& attr=std::get<1>(spec.variables[j]);
+            const double value=x[j], h=1e-5*(attr.rfind("asphere",0)==0 ? scale[j] : std::max(1.,std::abs(value)));
             double span=0;
             for (double sign : {-1.,1.}) {
                 x[j]=std::clamp(value+sign*h,lo[j],hi[j]);
-                try { tables.push_back(geometry(x)); }
+                try { tables.push_back(faces_of(prescription_at(x))); }
                 catch (const std::invalid_argument&) {
                     x[j]=value;
                     tables.push_back(tables.front());
@@ -152,6 +190,24 @@ struct Design {
         return prior;
     }
 
+    // Compare individual physical measurements before weighting or aggregation.
+    bool target_met(const Column& measured) const {
+        if (limits.empty()) return false;
+        std::size_t i=0;
+        for (const auto& s:spectra) for (const auto& goal:s.goals) {
+            if (!(std::abs(measured.at(i)-goal.target)<=limits[i])) return false;
+            ++i;
+        }
+        return true;
+    }
+
+    Evaluation start_search() const {
+        if (limits.empty()) return evaluate(initial,true);
+        auto first=evaluate(initial,false);
+        if (target_met(first.measured)) return first;
+        return evaluate(initial,true,std::move(first));
+    }
+
     std::string objectives_json(const Column& measured) const;
     std::string report(const Column& x,const Column& values,bool converged,int iterations,
                        int rejected,double initial_merit,double merit) const;
@@ -168,10 +224,10 @@ struct Design {
         auto run=[&](const Column& a, bool derivatives, Evaluation prior={}) {
             return math.compute([&]{return evaluate(a,derivatives,std::move(prior));});
         };
-        auto block=run(x,true);
+        auto block=math.compute([&]{return start_search();});
         double merit=math.norm(block.data.data(),rows), start=merit;
         auto free=std::make_unique<bool[]>(n);
-        for (int cycle=1;cycle<=spec.max_iterations;++cycle) {
+        for (int cycle=1;cycle<=spec.max_iterations && !target_met(block.measured);++cycle) {
             iterations=cycle;
             if (merit<=1e-24) {converged=true; break;}
             auto* jac=block.data.data()+rows;
@@ -195,7 +251,7 @@ struct Design {
                     const double score=math.norm(next.data.data(),rows);
                     if (score<merit) {
                         converged=merit-score<1e-10*merit || score<=1e-24;
-                        if (!converged && cycle<spec.max_iterations)
+                        if (!converged && cycle<spec.max_iterations && !target_met(next.measured))
                             next=run(candidate,true,std::move(next));
                         x=candidate;
                         block=std::move(next);

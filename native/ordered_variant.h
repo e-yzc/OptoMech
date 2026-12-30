@@ -149,7 +149,7 @@ struct IgnoreVariant { void operator()(const VariantEvent&) const {} };
 template<class Design, class Observer=IgnoreVariant>
 std::pair<Column,std::string> solve_variant(const Design& design,Observer&& observe={}) {
     auto x=design.initial;
-    auto block=design.evaluate(x,true);
+    auto block=design.start_search();
     using Block=decltype(block);
     auto score=[&](const Block& v){
         return variant::checked(variant::dot(v.data.data(),v.data.data(),design.rows));
@@ -175,7 +175,7 @@ std::pair<Column,std::string> solve_variant(const Design& design,Observer&& obse
     };
     emit("initial",x,merit);
     const int cap=design.spec.max_iterations;
-    for (int cycle=1;cycle<=cap;++cycle) {
+    for (int cycle=1;cycle<=cap && !design.target_met(block.measured);++cycle) {
         s.iteration=cycle;
         if (merit<=1e-24) {s.converged=true; s.status="merit"; break;}
         if (cycle==3 && !s.trigger) damping/=30;
@@ -263,7 +263,7 @@ std::pair<Column,std::string> solve_variant(const Design& design,Observer&& obse
                 s.rho=(merit-best)/s.pred;
                 if (best>=merit) return;
                 const bool done=merit-best<1e-10*merit || best<=1e-24;
-                if (!done && cycle<cap) {
+                if (!done && cycle<cap && !design.target_met(winner->measured)) {
                     try { *winner=design.evaluate(y,true,std::move(*winner)); }
                     catch (const std::invalid_argument&) {++rejected; return;}
                 }
@@ -287,6 +287,7 @@ std::pair<Column,std::string> solve_variant(const Design& design,Observer&& obse
         if (!s.accepted && !stop) s.status="failed search";
         if (!s.accepted || s.converged) break;
     }
+    if (design.target_met(block.measured)) s.status="target";
     emit("stop",x,merit);
     return {x,design.report(x,block.measured,s.converged,s.iteration,rejected,initial,merit)};
 }

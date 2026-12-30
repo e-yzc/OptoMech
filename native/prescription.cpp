@@ -60,19 +60,53 @@ double& Singlet::variable(const std::string& attr) {
     if (attr=="r2") return r2;
     if (attr=="gap_after") return gap;
     if (attr=="thickness") return thickness;
-    throw std::invalid_argument("vary r1, r2, thickness or gap_after");
+    if (attr=="conic1") return front.conic;
+    if (attr=="conic2") return back.conic;
+    for (auto* p : {&front,&back}) {
+        const string prefix=p==&front ? "asphere1.A" : "asphere2.A";
+        if (attr.compare(0,prefix.size(),prefix)!=0) continue;
+        for (std::size_t j=0;j<p->terms.size();++j)
+            if (attr==prefix+std::to_string(4+2*j)) return p->terms[j];
+        throw std::invalid_argument("List the even coefficient "+attr+" in the lens prescription");
+    }
+    throw std::invalid_argument("vary r1, r2, thickness, gap_after, a conic or an even asphere coefficient");
+}
+
+static bool separated(double gap,double r,const Profile& a,double c,const Profile& b,double d) {
+    if (!(gap>0 && gap<=1e9 && gap-a.height(c,r)+b.height(d,r)>0)) return false;
+    if (a.spherical() && b.spherical()) return true; // monotone separation
+    // Resolve interior crossings using the bench ray solver's sag bounds.
+    // An unresolved interval is unsafe, even if its sampled endpoints pass.
+    int remaining=4096;
+    auto clear=[&](auto&& self,double lo,double hi,int depth)->bool {
+        auto range=[&](const Profile& p,double k) {
+            return physics::profile_range(lo,hi,k,1+p.conic,p.terms.size(),
+                                          [&](auto j){return p.terms[j];},0.);
+        };
+        const auto [al,ah,agl,agh,ok1]=range(a,c);
+        const auto [bl,bh,bgl,bgh,ok2]=range(b,d);
+        if (!ok1 || !ok2) return false;
+        if (gap-ah+bl>0 || agh<=bgl || agl>=bgh) return true;
+        const double mid=(lo+hi)/2, radius=std::sqrt(mid);
+        return depth && remaining-- > 0 && gap-a.height(c,radius)+b.height(d,radius)>0 &&
+               self(self,lo,mid,depth-1) && self(self,mid,hi,depth-1);
+    };
+    return clear(clear,0,r*r,32);
 }
 
 void Prescription::check_clearance() const {
-    // Coaxial spherical faces have monotone separation over the shared aperture.
+    const Profile plane;
     for (std::size_t i=0; i<lenses.size(); ++i) {
         const auto& l = lenses[i];
+        if (!i && !l.front.spherical())
+            check(separated(std::max(1.,l.diameter),l.diameter/2,plane,0,l.front,1/l.r1),
+                  "First lens reaches the source plane");
+        check(separated(l.thickness,l.diameter/2,l.front,1/l.r1,l.back,1/l.r2),
+              "Invalid sequential lens dimensions for " + l.name);
         auto next = i+1 < lenses.size() ? &lenses[i+1] : nullptr;
         double r = (next ? std::min(l.diameter,next->diameter) : l.diameter)/2;
-        double gap = l.gap - Profile{}.height(1/l.r2,r);
-        if (next) gap += Profile{}.height(1/next->r1,r);
-        check(gap > 0, l.name + " reaches " + (next ? next->name : "the image plane") +
-              " at the rim, increase gap_after");
+        check(separated(l.gap,r,l.back,1/l.r2,next ? next->front : plane,next ? 1/next->r1 : 0),
+              l.name + " reaches " + (next ? next->name : "the image plane") + ", increase gap_after");
     }
 }
 
@@ -89,9 +123,10 @@ Prescription prescription(const Value& root) {
     check(!p.wavelengths.empty(), "wavelengths_nm must be a nonempty list");
     std::set<string> names;
     for (auto& v : root.get("lenses").list()) {
-        v.keys({"name","r1","r2","thickness","diameter","gap_after","flip","material"});
+        v.keys({"name","r1","r2","thickness","diameter","gap_after","flip","material",
+                "conic1","conic2","asphere1","asphere2"});
         Singlet l{name_of(v),radius(v.get("r1")),radius(v.get("r2")),positive(v.get("thickness")),
-                  positive(v.get("diameter")),positive(v.get("gap_after")),{}};
+                  positive(v.get("diameter")),positive(v.get("gap_after")),{},Profile::parse(v,"1"),Profile::parse(v,"2")};
         check(names.insert(l.name).second, "duplicate lens name: " + l.name);
         auto& mat = v.get("material");
         if (mat.plain && mat.scalar.find_first_not_of("0123456789.+-eE") == string::npos)
@@ -99,6 +134,8 @@ Prescription prescription(const Value& root) {
         else l.material = mat.text();
         if (v.has("flip") && v.get("flip").boolean()) {
             std::swap(l.r1, l.r2);
+            std::swap(l.front,l.back);
+            for (auto* p : {&l.front,&l.back}) for (auto& a : p->terms) a=-a;
             l.r1 = -l.r1;
             l.r2 = -l.r2;
         }
@@ -109,7 +146,7 @@ Prescription prescription(const Value& root) {
     p.check_clearance();
     if (!root.has("optimize")) return p;
     const auto& plan = root.get("optimize");
-    plan.keys({"variables","max_iterations","objectives"});
+    plan.keys({"variables","max_iterations","objectives","focal_constraint"});
     if (plan.has("max_iterations")) {
         auto& v = plan.get("max_iterations");
         auto end = v.scalar.data()+v.scalar.size();
@@ -128,14 +165,35 @@ Prescription prescription(const Value& root) {
         auto& bounds = row.get("bounds").list();
         check(bounds.size()==2,"expected two variable bounds");
         double lo=bounds[0].number(), hi=bounds[1].number(), initial=it->variable(attr);
-        check(lo < hi && (lo>0 || hi<0) && lo<=initial && initial<=hi,
-              "bounds must increase, exclude zero and contain " + name + "." + attr);
+        const bool shape=attr.rfind("conic",0)==0 || attr.rfind("asphere",0)==0;
+        check(lo < hi && lo<=initial && initial<=hi,"bounds must increase and contain " + name + "." + attr);
+        if (shape) check(lo>=-1e9 && hi<=1e9,"profile bounds exceed 1e9");
+        else check(lo>0 || hi<0,"bounds must exclude zero for "+name+"."+attr);
         p.variables.emplace_back(name,attr,lo,hi);
     }
     check(!p.variables.empty(),"optimize.variables must be nonempty");
+    if (plan.has("focal_constraint")) {
+        const auto& row=plan.get("focal_constraint");
+        row.keys({"measure","target","wavelength_nm","of","vary","bounds"});
+        auto measure=row.get("measure").text(), name=row.get("of").text(), attr=row.get("vary").text();
+        check(measure=="effective_focal_length_mm" || measure=="focal_position_mm",
+              "focal_constraint requires effective_focal_length_mm or focal_position_mm");
+        const auto target=row.get("target").number(), nm=row.get("wavelength_nm").number(true);
+        check(target!=0 || measure=="focal_position_mm","effective focal length cannot be zero");
+        check(wavelengths.count(nm),"focal_constraint wavelength_nm must be in wavelengths_nm");
+        check(attr=="r1" || attr=="r2","focal_constraint must solve for r1 or r2");
+        check(!seen.count({name,attr}),"focal_constraint radius cannot also be a free variable");
+        auto lens=std::find_if(p.lenses.begin(),p.lenses.end(),[&](auto& l){return l.name==name;});
+        check(lens!=p.lenses.end(),"unknown focal_constraint lens " + name);
+        const auto& bounds=row.get("bounds").list();
+        check(bounds.size()==2,"expected two focal_constraint radius bounds");
+        const auto lo=bounds[0].number(), hi=bounds[1].number();
+        check(lo<hi && (lo>=1e-9 || hi<=-1e-9),"focal_constraint radius bounds must increase and exclude zero");
+        p.focal_constraint=FocalConstraint{measure,target,nm,std::size_t(lens-p.lenses.begin()),attr,lo,hi};
+    }
     if (plan.has("objectives")) {
         for (const auto& obj : plan.get("objectives").list()) {
-            obj.keys({"measure","target","weight","wavelength_nm"});
+            obj.keys({"measure","target","weight","wavelength_nm","tolerance_mm"});
             auto measure = obj.get("measure").text();
             bool rms = measure=="rms_radius_mm" || measure=="opd_rms_mm";
             check(rms || measure=="focal_position_mm" || measure=="effective_focal_length_mm",
@@ -148,7 +206,20 @@ Prescription prescription(const Value& root) {
                 nm = obj.get("wavelength_nm").number(true);
                 check(wavelengths.count(*nm), "objective wavelength_nm must be in wavelengths_nm");
             }
-            p.objectives.emplace_back(measure,target,weight,nm);
+            Tolerance tolerance;
+            if (obj.has("tolerance_mm")) {
+                const auto& limit=obj.get("tolerance_mm");
+                if (limit.is_list()) {
+                    std::vector<double> limits;
+                    for (const auto& v:limit.list()) limits.push_back(v.number(true));
+                    check(!limits.empty(),"tolerance_mm requires a positive limit for each field");
+                    tolerance=std::move(limits);
+                } else tolerance=limit.number(true);
+            }
+            if (!p.objectives.empty())
+                check(bool(std::get<4>(p.objectives.front()))==bool(tolerance),
+                      "Set tolerance_mm on every objective or omit it on all objectives");
+            p.objectives.emplace_back(measure,target,weight,nm,std::move(tolerance));
         }
         check(!p.objectives.empty(),"optimize.objectives must be nonempty");
     }
@@ -206,6 +277,10 @@ static std::vector<om::ordered::Face> colour_faces(const Scene& scene, std::size
         auto f = scene.packed.sf.data()+k*NF;
         auto t = scene.packed.ntab.data()+(k*scene.sources.size()+i)*NTAB_COLS;
         faces.push_back({f[O], f[C], square(f[APRAD]), t[0], k+1==n ? 1. : t[0]/t[1]});
+        if (k+1<n) {
+            const auto& lens=scene.elements[k/2];
+            faces.back().shape(k%2 ? lens.back : lens.front);
+        }
     }
     return faces;
 }
@@ -330,8 +405,9 @@ std::string image_prescription(const Prescription& p,Records& records,std::size_
         std::vector<om::radial::Face> faces;
         for (std::size_t k=0;k+1<tables.size();++k) {
             const auto& f=tables[k];
+            const auto& profile=k%2 ? p.lenses[k/2].back : p.lenses[k/2].front;
             faces.push_back({scene.packed.names[k],f.vertex-tables.front().vertex,1.,std::sqrt(f.radius_sq),
-                             f.curvature,0.,{},f.index,tables[k+1].index,-1.,false});
+                             f.curvature,profile.conic,profile.terms,f.index,tables[k+1].index,-1.,false});
         }
         faces.front().rim=std::min(faces.front().rim,p.pupil/2);
         auto pupil=om::radial::transport(faces,std::numeric_limits<double>::infinity(),2048);
@@ -358,9 +434,28 @@ static void lens_parameters(std::ostringstream& out, const Singlet& l) {
     auto face = [&](double r) { if (std::isinf(r)) out << "\".inf\""; else out << r; };
     out << R"(,"r1":)"; face(l.r1);
     out << R"(,"r2":)"; face(l.r2);
+    for (const auto* p : {&l.front,&l.back}) {
+        const auto side=p==&l.front ? "1" : "2";
+        if (p->conic) out << R"(,"conic)" << side << R"(":)" << p->conic;
+        if (p->terms.empty()) continue;
+        out << R"(,"asphere)" << side << R"(":[)";
+        for (std::size_t i=0;i<p->terms.size();++i) out << (i ? "," : "") << p->terms[i];
+        out << ']';
+    }
     out << R"(,"thickness":)" << l.thickness << R"(,"diameter":)" << l.diameter << R"(,"material":)";
     if (auto m=std::get_if<string>(&l.material)) out << quote(*m);
     else out << std::get<double>(l.material);
+}
+
+static void write_constraint(std::ostringstream& out,const Prescription& p,std::optional<double> value={}) {
+    const auto& c=*p.focal_constraint;
+    const auto& lens=p.lenses[c.lens];
+    out << R"(,"focal_constraint":{"measure":)" << quote(c.measure) << R"(,"target":)" << c.target
+        << R"(,"wavelength_nm":)" << c.wavelength << R"(,"of":)" << quote(lens.name)
+        << R"(,"vary":)" << quote(c.attr) << R"(,"bounds":[)" << c.lower << ',' << c.upper << ']';
+    if (value) out << R"(,"value":)" << *value << R"(,"error_mm":)" << *value-c.target
+                   << R"(,"radius_mm":)" << (c.attr=="r1" ? lens.r1 : lens.r2);
+    out << '}';
 }
 
 std::string Prescription::json() const {
@@ -383,13 +478,24 @@ std::string Prescription::json() const {
             << R"(,"bounds":[)" << lo << ',' << hi << "]}";
     }
     out << ']';
+    if (focal_constraint) write_constraint(out,*this);
     if (!objectives.empty()) {
         out << R"(,"objectives":[)";
         for (std::size_t i=0;i<objectives.size();++i) {
-            const auto& [measure,target,weight,nm]=objectives[i];
+            const auto& [measure,target,weight,nm,tolerance]=objectives[i];
             if (i) out << ',';
             out << R"({"measure":)" << quote(measure) << R"(,"target":)" << target << R"(,"weight":)" << weight;
             if (nm) out << R"(,"wavelength_nm":)" << *nm;
+            if (tolerance) {
+                out << R"(,"tolerance_mm":)";
+                if (auto scalar=std::get_if<double>(&*tolerance)) out << *scalar;
+                else {
+                    const auto& limits=std::get<std::vector<double>>(*tolerance);
+                    out << '[';
+                    for (std::size_t j=0;j<limits.size();++j) out << (j?",":"") << limits[j];
+                    out << ']';
+                }
+            }
             out << '}';
         }
         out << ']';
@@ -409,10 +515,11 @@ std::string Design::objectives_json(const Column& measured) const {
     std::size_t n=0;
     for (const auto& s : spectra) for (auto index : s.targets) {
         if (n) out << ',';
-        const auto& [measure,target,weight,nm]=spec.objectives[index];
+        const auto& [measure,target,weight,nm,tolerance]=spec.objectives[index];
         out << R"({"measure":)" << optomech::quote(measure) << R"(,"target":)" << target
             << R"(,"weight":)" << weight << R"(,"wavelength_nm":)" << spec.wavelengths[s.colour];
         if (explicit_fields) out << R"(,"field_deg":[)" << s.field[0] << ',' << s.field[1] << ']';
+        if (tolerance) out << R"(,"tolerance_mm":)" << limits.at(n);
         out << R"(,"value":)" << measured.at(n++) << '}';
     }
     return out.str()+"]";
@@ -421,7 +528,9 @@ std::string Design::objectives_json(const Column& measured) const {
 std::string Design::report(const Column& x,const Column& values,bool converged,int iterations,
                            int rejected,double initial_merit,double merit) const {
     auto out=optomech::json_stream();
-    out << R"({"converged":)" << (converged?"true":"false") << R"(,"iterations":)" << iterations
+    out << '{';
+    if (!limits.empty()) out << R"("target_met":)" << (target_met(values)?"true":"false") << ',';
+    out << R"("converged":)" << (converged?"true":"false") << R"(,"iterations":)" << iterations
         << R"(,"initial_merit":)" << initial_merit << R"(,"merit":)" << merit
         << R"(,"rejected":)" << rejected << R"(,"objectives":)" << objectives_json(values)
         << R"(,"variables":[)";
@@ -431,6 +540,13 @@ std::string Design::report(const Column& x,const Column& values,bool converged,i
         out << R"({"of":)" << optomech::quote(name) << R"(,"vary":)" << optomech::quote(attr)
             << R"(,"initial":)" << initial[i] << R"(,"value":)" << x[i] << '}';
     }
-    return out.str()+"]}";
+    out << ']';
+    if (spec.focal_constraint) {
+        double value;
+        auto p=prescription_at(x,&value);
+        optomech::write_constraint(out,p,value);
+        out << R"(,"feasible":true)";
+    }
+    return out.str()+"}";
 }
 }

@@ -69,6 +69,50 @@ def test_ordered_focal_lengths_and_weighted_jacobian(strategy):
     assert p.trace(batch_size=1) == p.trace()
 
 
+def test_back_focus_eliminates_radius_through_thickness_trials():
+    from optomech.scene import SceneError
+    from optomech.sequential.design import prescription_data
+
+    lens = dict(name="L", r1=40, r2=-60, thickness=3, diameter=12, material=1.5, gap_after=50)
+    constraint = dict(measure="focal_position_mm", target=50, wavelength_nm=550, of="L", vary="r2", bounds=[-80, -50])
+    plan = dict(variables=[dict(of="L", vary="thickness", bounds=[2, 7])], focal_constraint=constraint,
+                objectives=[dict(measure="effective_focal_length_mm", target=52)])
+    data = dict(kind="sequential", name="L", lenses=[lens], wavelengths_nm=[550], entrance_pupil_mm=4, optimize=plan)
+    solved, report = PreparedPrescription(prescription_from_dict(data)).optimize(strategy="projected")
+    # For the unit-height ray, h at the exit face is BFL/EFL.
+    h = 50/52
+    assert solved.lenses[0].thickness == pytest.approx((1-h)*1.5*40/.5)
+    assert solved.lenses[0].r2 == pytest.approx(.5*h/(.5/40-1/52))
+    assert abs(report["focal_constraint"]["error_mm"]) < 1e-12
+    assert prescription_from_dict(prescription_data(solved)) == solved
+    constraint["bounds"] = [-65, -50]
+    with pytest.raises(SceneError, match="outside bounds"):
+        PreparedPrescription(prescription_from_dict(data)).optimize()
+
+
+def test_jacobian_bitwise_across_ray_and_column_schedules(monkeypatch):
+    from dataclasses import replace
+
+    from optomech.sequential.model import Objective, Optimization
+    from optomech.sequential.optimize import _Trials
+
+    pair = load_prescription("examples/sequential/pair.yaml")
+    variables = (("front", "r1", 46., 54.), ("front", "thickness", 2., 6.),
+                 ("front", "gap_after", 3., 14.), ("rear", "gap_after", 40., 48.))
+    plan = Optimization(variables, 1, (Objective("rms_radius_mm"), Objective("opd_rms_mm")))
+    p = PreparedPrescription(replace(pair, optimize=plan), rays=2051)
+
+    def evaluate(workers, batch):
+        monkeypatch.setenv("OPTOMECH_NUM_THREADS", str(workers))
+        trials = _Trials(p, batch, fields_deg=[(0, 0), (2, -1)])
+        matrix, measured = trials.engine.evaluate(trials.initial, True)
+        return matrix.tobytes(), measured
+
+    # A single large batch uses ray parallelism. Shorter batches queue
+    # more column pairs than workers, with a partial strip at the end.
+    assert evaluate(1, p.rays) == evaluate(2, p.rays) == evaluate(2, 1024)
+
+
 def test_sequential_pupil_transfer():
     from optomech.sequential.imaging import _diffraction, _transfer
 
@@ -165,3 +209,58 @@ def test_multi_field_merit_is_mean_square_over_colours_and_fields(strategy):
     chosen = PreparedPrescription(solved, rays=p.rays).trace_fields(fields)
     values = [row["rms_radius_mm"]**2 for f in chosen["fields"] for row in f["by_source"].values()]
     assert report["merit"] == pytest.approx(np.mean(values), rel=1e-10)
+
+
+@pytest.mark.parametrize("strategy", ["active-set", "projected"])
+def test_quality_stop_checks_every_field_and_colour(strategy):
+    from dataclasses import replace
+
+    from optomech.scene import SceneError
+    from optomech.sequential.design import prescription_data
+    from optomech.sequential.model import Objective
+
+    pair = load_prescription("examples/sequential/pair.yaml")
+    fields = [(0, 0), (2, 0)]
+
+    def optimize(limits, *others):
+        goals = (Objective("rms_radius_mm", tolerance_mm=limits), *others)
+        spec = replace(pair, optimize=replace(pair.optimize, objectives=goals))
+        return PreparedPrescription(spec).optimize(fields_deg=fields, strategy=strategy)
+
+    solved, report = optimize((1., .03))
+    assert report["target_met"] and not report["converged"] and report["iterations"] == 1
+    assert prescription_from_dict(prescription_data(solved)) == solved
+    assert [o["tolerance_mm"] for o in report["objectives"]] == [1., .03] * 3
+    _, initial = optimize(1.)
+    assert initial["target_met"] and initial["iterations"] == 0
+    _, strict = optimize(1., Objective("opd_rms_mm", tolerance_mm=1e-12))
+    assert strict["converged"] and not strict["target_met"]
+    with pytest.raises(SceneError, match="per requested field"):
+        optimize((1.,))
+    with pytest.raises(SceneError, match="every objective"):
+        optimize(1., Objective("opd_rms_mm"))
+
+
+def test_nine_field_focal_constraint_at_higher_sampling():
+    from dataclasses import replace
+
+    from optomech.sequential.model import FocalConstraint, Optimization
+
+    pair = load_prescription("examples/sequential/pair.yaml")
+    variables = (("front", "thickness", 2., 6.), ("rear", "thickness", 2., 6.),
+                 ("front", "gap_after", 3., 14.), ("rear", "gap_after", 36., 50.),
+                 ("front", "r1", 40., 65.))
+    constraint = FocalConstraint("effective_focal_length_mm", 50., 587.6, "rear", "r1", (40., 65.))
+    spec = replace(pair, optimize=Optimization(variables, 60, focal_constraint=constraint))
+    fields = [(x, y) for x in (0, 4, -4) for y in (0, 4, -4)]
+    solved, report = PreparedPrescription(spec, rays=512).optimize(fields_deg=fields)
+    assert report["feasible"] and report["converged"]
+    a, b = solved.lenses
+    # Two plano-convex lenses separated by the reduced distance between powered faces.
+    check = PreparedPrescription(solved, rays=4096)
+    n = check._tables["source_2"][1, 3]
+    p, q = (n-1)/a.r1, (n-1)/b.r1
+    assert 1/(p+q-(a.thickness/n+a.gap_after)*p*q) == pytest.approx(50., abs=1e-11)
+    radii = [s["rms_radius_mm"] for f in check.trace_fields(fields)["fields"] for s in f["by_source"].values()]
+    assert len(radii) == 27 and max(radii) < .0175
+    assert np.sqrt(np.mean(np.square(radii))) == pytest.approx(.009767, abs=1e-5)

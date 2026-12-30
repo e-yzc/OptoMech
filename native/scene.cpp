@@ -336,13 +336,26 @@ void transmission(Surface& s, const Value& params, bool catalog) {
 #include "substrate_scene.h"
 #include "diffraction_scene.h"
 
-Profile profile(const Value& spec, const string& suffix) {
+} // namespace
+
+Profile Profile::parse(const Value& spec, const std::string& suffix) {
     Profile p;
     p.conic = dimension(spec.num("conic"+suffix, 0));
     if (spec.has("asphere"+suffix))
         for (const auto& v : spec.get("asphere"+suffix).list()) p.terms.push_back(dimension(v.number()));
     return p;
 }
+
+double Profile::bound(double curvature, double r) const {
+    double c = std::abs(curvature), d = 1-(1+conic)*c*c*r*r;
+    double h = d > 0 ? c*r*r/(1+std::sqrt(d)) : (1+1e-6)/(c*(1+conic));
+    for (std::size_t j=0; j<terms.size(); ++j)
+        h += std::abs(terms[j])*std::pow(r,4.+2*j);
+    require(std::isfinite(h), "invalid asphere bound");
+    return h;
+}
+
+namespace {
 
 void lens(const Value& spec, Element& e, bool flip, double opening, double stop,
           std::vector<Surface>& faces, std::vector<Surface>& edges) {
@@ -367,7 +380,7 @@ void lens(const Value& spec, Element& e, bool flip, double opening, double stop,
         require(!spec.has("conic1") && !spec.has("conic2") && !spec.has("asphere1") && !spec.has("asphere2"),
                 "asphere requires a single lens");
     } else {
-        profiles = {profile(spec, "1"), profile(spec, "2")};
+        profiles = {Profile::parse(spec, "1"), Profile::parse(spec, "2")};
     }
     if (flip) {
         std::reverse(profiles.begin(), profiles.end());
@@ -661,7 +674,7 @@ void element(Scene& scene, Records& records, const Value& spec, std::vector<Surf
             e.curvature_front = face.curvature;
         }
         if (kind == KIND_MIRROR) {
-            face.profile = profile(params, "");
+            face.profile = Profile::parse(params, "");
             e.front = face.profile;
             require(face.curvature || !face.profile.conic, "conic requires a curved mirror");
             face.profile.height(face.curvature, e.diameter/2);
@@ -775,11 +788,7 @@ void pack(Records& records, const std::vector<Surface>& faces, const std::vector
             h += s.radius * std::hypot(s.edge_slope[0],s.edge_slope[1]);
         } else {
             r *= 2 / s.aperture_cos;
-            double c = std::abs(s.curvature), d = 1-f[K1]*c*c*r*r;
-            h = d > 0 ? c*r*r/(1+std::sqrt(d)) : (1+1e-6)/(c*f[K1]);
-            for (std::size_t j=0; j<s.profile.terms.size(); ++j)
-                h += std::abs(s.profile.terms[j])*std::pow(r,4.+2*j);
-            require(std::isfinite(h), "invalid asphere bound");
+            h = s.profile.bound(s.curvature,r);
         }
         f[BR2] = square(std::hypot(r, h) * (1 + 1e-9) + 1e-6);
         for (std::size_t j = 0; j < w; ++j) {

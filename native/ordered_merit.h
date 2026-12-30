@@ -17,17 +17,39 @@ struct Objective {
     }
 };
 
-inline std::pair<double,double> focal_lengths(const std::vector<Face>& faces) {
-    // Propagate a parallel unit-height ray with reduced slope n*theta.
-    double height = 1., slope = 0.;
-    for (std::size_t i=0; i+1<faces.size(); ++i) {
-        const auto& f = faces[i];
-        const double after = faces[i+1].index;
-        slope -= (after - f.index)*f.curvature*height;
-        if (i+2 < faces.size()) height += slope*(faces[i+1].vertex-f.vertex)/after;
+struct ParaxialRay {
+    double height, slope; // reduced slope n*theta
+
+    void propagate(const std::vector<Face>& faces, std::size_t first, std::size_t stop) {
+        for (std::size_t i=first; i<stop; ++i) {
+            const auto& f = faces[i];
+            const double after = faces[i+1].index;
+            slope -= (after - f.index)*f.curvature*height;
+            if (i+2 < faces.size()) height += slope*(faces[i+1].vertex-f.vertex)/after;
+        }
     }
-    if (slope == 0) throw std::invalid_argument("Afocal prescription has no finite focal length");
-    return {-height/slope, -1./slope};
+};
+
+inline std::pair<double,double> focal_lengths(const std::vector<Face>& faces) {
+    ParaxialRay ray{1.,0.};
+    ray.propagate(faces,0,faces.size()-1);
+    if (ray.slope == 0) throw std::invalid_argument("Afocal prescription has no finite focal length");
+    return {-ray.height/ray.slope, -1./ray.slope};
+}
+
+// With one free curvature c the outgoing ray is affine in c. Split it
+// into the ray for a plane interface and the response to unit curvature.
+inline double focal_radius(std::vector<Face>& faces, std::size_t k, bool back, double target) {
+    faces[k].curvature=0;
+    ParaxialRay base{1.,0.};
+    base.propagate(faces,0,k);
+    ParaxialRay response{0.,(faces[k].index-faces[k+1].index)*base.height};
+    base.propagate(faces,k,faces.size()-1);
+    response.propagate(faces,k,faces.size()-1);
+    const double a=(back ? base.height : 1.)+target*base.slope;
+    const double b=(back ? response.height : 0.)+target*response.slope;
+    if (a==0 || b==0) throw std::invalid_argument("Singular focal_constraint, choose another dependent radius");
+    return -b/a;
 }
 
 inline void residuals(const std::vector<Face>& faces, double launch, double pupil, std::size_t rays,
@@ -86,26 +108,40 @@ inline void equations(const std::vector<std::vector<Face>>& tables, double launc
     if (measured) residuals(tables[0], launch, pupil, rays, batch, workers, goals, result, measured, field,pupil_cache);
     const auto variables = tables.size()/2;
     if (!variables) return;
-    // Small pupils run serially inside trace. Give each task independent
-    // Jacobian columns instead. Cap aggregate extra row storage at 1 MiB.
-    const auto jobs = rays < parallel_threshold ? std::min(workers, std::max<std::size_t>(1, 131072/rows)) : 1;
-    auto columns = [&](std::size_t first, std::size_t stop) {
+    // Dispatching both signs of every variable to the ray pool is costly
+    // for short batches. For longer batches keep the cores on one trace,
+    // especially if there are only two columns to share.
+    const auto size = batch_limit(rays,batch,workers,false);
+    const auto cutoff = parallel_threshold * (variables > 2 ? 4 : 2);
+    // Bound simultaneous scratch to 1 MiB, including the worst case with
+    // individual samples, OPD reference sphere and per-strip summaries.
+    const auto bytes = (rows + goals.size())*sizeof(double) + rays*(sizeof(MeritSample)+sizeof(double))
+                       + ((size+strip-1)/strip)*sizeof(Summary);
+    const auto jobs = size <= cutoff ? std::min({workers,variables,1048576/bytes}) : 1;
+    const auto inner = jobs > 1 ? 1 : workers;
+    std::atomic<std::size_t> next{0};
+    auto columns = [&](std::size_t& j) {
         std::vector<double> other(rows), scratch(goals.size());
-        for (auto j=first; j<stop; ++j) {
+        for (; j<variables; j=jobs>1 ? next.fetch_add(1,std::memory_order_relaxed) : j+1) {
             auto* column = result + (j+1)*stride;
             if (!(spans[j] > 0)) throw std::invalid_argument("Jacobian needs a positive trial interval");
-            residuals(tables[2*j+1], launch, pupil, rays, batch, workers, goals, other.data(), scratch.data(), field,pupil_cache);
-            residuals(tables[2*j+2], launch, pupil, rays, batch, workers, goals, column, scratch.data(), field,pupil_cache);
+            residuals(tables[2*j+1], launch, pupil, rays, batch, inner, goals, other.data(), scratch.data(), field,pupil_cache);
+            residuals(tables[2*j+2], launch, pupil, rays, batch, inner, goals, column, scratch.data(), field,pupil_cache);
             for (std::size_t i=0; i<rows; ++i) column[i] = (column[i]-other[i])/spans[j];
         }
     };
-    if (jobs <= 1 || variables == 1) return columns(0, variables);
+    if (jobs <= 1) {
+        std::size_t j=0;
+        return columns(j);
+    }
     // Exceptions cannot cross dispatch, OpenMP or std::execution boundaries.
     // Report the first invalid perturbation in the original variable order.
     std::vector<std::exception_ptr> failures(variables);
-    parallel_for(variables, jobs, [&](auto first, auto stop) {
-        try { columns(first, stop); }
-        catch (...) { failures[first] = std::current_exception(); }
+    parallel_for(jobs, jobs, [&](auto, auto) {
+        auto j=next.fetch_add(1,std::memory_order_relaxed);
+        if (j>=variables) return;
+        try { columns(j); }
+        catch (...) { failures[j] = std::current_exception(); }
     });
     for (const auto& failure : failures) {
         if (failure) std::rethrow_exception(failure);

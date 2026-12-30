@@ -4,7 +4,7 @@ from __future__ import annotations
 
 import json
 from dataclasses import replace
-from typing import TYPE_CHECKING, Any
+from typing import TYPE_CHECKING
 
 import numpy as np
 
@@ -34,11 +34,12 @@ class _Trials:
         self.initial = np.array(self.engine.initial)
 
     def prescription(self, x) -> Prescription:
-        changes: dict[str, dict[str, Any]] = {}
-        assert self.spec.optimize is not None
-        for (name, attr, *_), value in zip(self.spec.optimize.variables, x, strict=True):
-            changes.setdefault(name, {})[attr] = float(value)
-        return replace(self.spec, lenses=tuple(replace(lens, **changes.get(lens.name, {})) for lens in self.spec.lenses))
+        from ..scene.sequential import prescription_lenses
+
+        try:
+            return replace(self.spec, lenses=prescription_lenses(self.engine.lenses(x)))
+        except ValueError as exc:
+            raise SceneError(str(exc)) from None
 
     def evaluate(self, x, derivatives):
         try:

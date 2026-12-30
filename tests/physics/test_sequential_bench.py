@@ -8,8 +8,35 @@ import yaml
 
 from optomech import scene_from_dict, trace
 from optomech.analysis.report import detector_report
+from optomech.scene.sequential import prescription_from_dict
 from optomech.sequential.bench import to_bench
+from optomech.sequential.design import PreparedPrescription, prescription_data
 from optomech.sequential.model import Lens, Prescription
+
+
+def test_even_asphere_marginal_ray_and_coefficient_fit():
+    # Flip a paraboloid with an A4 departure onto the back of a plano lens.
+    # The entrance face then leaves each ray at its original pupil radius.
+    lens = dict(name="L", r1=50., r2=".inf", thickness=4., diameter=12., material=1.5, gap_after=90.,
+                conic1=-1., asphere1=[-1.e-6], flip=True)
+    variables = [dict(of="L", vary="asphere2.A4", bounds=[-1.e-5, 1.e-5]),
+                 dict(of="L", vary="gap_after", bounds=[85., 110.])]
+    spec = prescription_from_dict(dict(kind="sequential", name="asphere", lenses=[lens],
+                                       wavelengths_nm=[550.], entrance_pupil_mm=10., optimize=dict(variables=variables)))
+    prepared = PreparedPrescription(spec, rays=257)
+    row = prepared.trace(detailed=True)["by_source"]["source_1"]["rays"][-1]
+    r = 5.
+    sag = -r*r/100 + 1.e-6*r**4
+    normal = math.atan(-r/50 + 4.e-6*r**3)
+    angle = math.asin(1.5*math.sin(normal)) - normal
+    assert math.hypot(*row[:2]) == pytest.approx(r+(90-sag)*math.tan(angle), abs=1e-11)
+    assert row[6] == pytest.approx(12+1.5*(4+sag)+(90-sag)/math.cos(angle), abs=1e-11)
+    solved, report = prepared.optimize()
+    assert prescription_from_dict(prescription_data(solved)) == solved
+    assert solved.lenses[0].asphere2 != spec.lenses[0].asphere2
+    rms = PreparedPrescription(solved, rays=257).trace()["by_source"]["source_1"]["rms_radius_mm"]
+    assert rms < 1e-4
+    assert rms**2 == pytest.approx(report["merit"], rel=1e-8, abs=1e-18)
 
 
 def test_thick_lens_back_focus_and_defocused_spot():

@@ -14,10 +14,19 @@ def prescription_data(spec: Prescription) -> dict:
     data["wavelengths_nm"] = list(spec.wavelengths_nm)
     data["lenses"] = list(data["lenses"])
     for row in data["lenses"]:
+        for key in ("conic1", "conic2", "asphere1", "asphere2"):
+            if not row[key]:
+                del row[key]
+            elif key.startswith("asphere"):
+                row[key] = list(row[key])
         for key in ("r1", "r2"):
             if math.isinf(row[key]):
                 row[key] = ".inf"
     if spec.optimize:
+        if spec.optimize.focal_constraint is None:
+            del data["optimize"]["focal_constraint"]
+        else:
+            data["optimize"]["focal_constraint"]["bounds"] = list(spec.optimize.focal_constraint.bounds)
         data["optimize"]["variables"] = [
             {"of": name, "vary": attr, "bounds": [lo, hi]} for name, attr, lo, hi in spec.optimize.variables
         ]
@@ -60,11 +69,20 @@ class PreparedPrescription:
         self.chief_ray_ids = {s.name: i * rays for i, s in enumerate(scene.sources)}
         surfaces = scene.surfaces
         geometry = self._geometry(scene)
+        # Preserve the compact five-column table for spherical prescriptions.
+        profiles = None
+        if any(f.conic or f.asphere for f in surfaces):
+            profiles = np.zeros((len(surfaces), 2+max(len(f.asphere) for f in surfaces)))
+            for row, face in zip(profiles, surfaces, strict=True):
+                row[:2] = face.conic, len(face.asphere)
+                row[2:2+len(face.asphere)] = face.asphere
         indices = index_table(surfaces, np.array(spec.wavelengths_nm))
         self._tables = {}
         for i, source in enumerate(scene.sources):
             source.rays = rays
             table = np.column_stack((geometry, indices[:, i, :2]))
+            if profiles is not None:
+                table = np.column_stack((table, profiles))
             table.flags.writeable = False
             self._tables[source.name] = table
 

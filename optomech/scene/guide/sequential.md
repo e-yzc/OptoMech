@@ -84,14 +84,55 @@ image = chosen.imaging(samples=256, defocus_mm=[-0.05, 0, 0.05])
 With MCP, set `optimize=true` and `imaging=true` in `sequential_design`
 and read `prescription_yaml` and `imaging`.
 
-Each entry in `optimize.variables` names a lens with `of`, a dimension with `vary`
-(`r1`, `r2`, `thickness` or `gap_after`) and two finite `bounds` in mm. Keep each
-radius on one side of zero. The solver rejects intersecting lenses. By default
+Each entry in `optimize.variables` names a lens with `of`, a parameter with `vary`
+and two finite `bounds`. Use mm for `r1`, `r2`, `thickness` and `gap_after`.
+For `conic1`, `conic2` and even asphere coefficients, see the shape parameters
+below. Keep each radius on one side of zero. The solver rejects intersecting lenses. By default
 it targets zero geometric RMS spot radius at every wavelength. To specify
 `optimize.objectives`, give each entry a `measure`, a `target` in mm and a positive
 `weight`. Add `wavelength_nm` to select one colour. Choose `rms_radius_mm`,
 `opd_rms_mm`, `focal_position_mm` (paraxial back focal distance from the last
 vertex) or `effective_focal_length_mm`.
+
+### Hold the focal length and stop at a specified spot size
+
+For the pair, suppose the effective focal length must be 50 mm at 587.6 nm.
+Add the following entries inside its `optimize` block, alongside `variables`.
+
+```yaml
+  focal_constraint:
+    measure: effective_focal_length_mm
+    target: 50
+    wavelength_nm: 587.6
+    of: rear
+    vary: r1
+    bounds: [40, 65]
+  objectives:
+    - {measure: rms_radius_mm, tolerance_mm: 0.020}
+```
+
+The solver sets the front radius of the rear singlet at each trial, including
+the initial evaluation and the perturbations used for derivatives. Choose one
+dependent radius (`r1` or `r2`) and leave it out of `variables`. Its bounds must
+stay on one side of zero. For a specified back focal distance, use
+`focal_position_mm`. Check `optimization.feasible`, the solved `radius_mm` and
+`error_mm` under `optimization.focal_constraint`. If the initial prescription
+has no valid solution within bounds, the command returns an error. A focal
+length in `objectives` alone allows a trade-off with the other objectives.
+
+Here `target_met` means every colour has a geometric RMS radius of at most
+20 µm. The search can stop at the initial evaluation, so `iterations` can be
+zero and `converged` can be false. For two fields, `tolerance_mm: [0.015, 0.020]`
+sets separate limits in the order you supplied the fields. Each limit is a
+positive absolute deviation from the objective target, checked before weighting.
+Supply tolerances on every objective or omit them all for the default numerical
+search. Retrace the result with more rays to check sampling near a limit.
+
+In Python, pass `FocalConstraint` to `Optimization(focal_constraint=...)` and
+set `Objective("rms_radius_mm", tolerance_mm=0.020)`. These classes are in
+`optomech.sequential.model`.
+
+### Check the on-axis image
 
 The scalar on-axis image uses the transmitted exit pupil and a reference sphere.
 The focal transform assumes small angles. `--weights` sets relative incident powers
@@ -175,10 +216,18 @@ uv run optomech trace singlet_bench.yaml
 With MCP, `sequential_design` returns the ordered report and `bench_yaml` for `trace_scene`.
 Set `export_only=true` to skip the ordered trace.
 
-A `kind: sequential` file describes centred, air-spaced spherical singlets. Each lens has
+A `kind: sequential` file describes centred, air-spaced singlets. Each lens has
 `name`, `r1`, `r2`, `thickness`, `diameter`, `material` and `gap_after`. The last gap runs
 from the rear vertex to the image plane. Conversion respects `flip` and uses the specified
 dimensions unless you also request `--optimize`.
+
+For a conic or even asphere, set `conic1` and `asphere1` on the first face or
+`conic2` and `asphere2` on the second. The coefficient list starts at A4 and
+continues with A6, A8 and higher even powers of radial height in mm. To vary
+A4, include its starting value in the lens, for example `asphere1: [0.0]`,
+and use `vary: asphere1.A4` with bounds in mm⁻³. Conic constants are
+dimensionless. Shape bounds may straddle zero. Check that the faces stay
+separated across the clear aperture.
 
 The first vertex is at the origin and the optical axis runs along +x. Each lens position
 is the midpoint between its vertices. The converter creates one collimated source per entry
