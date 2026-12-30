@@ -98,18 +98,10 @@ class AngularGrid:
         # crop uses the same origin. Reuse a single full-size complex buffer.
         work = np.zeros((size, size), dtype=np.complex128)
         work[:n, :n] = a
-        # Both transfer factors and the wrap checks are invariant under x-y
-        # exchange. Keep the column FFT contiguous in the transposed frame.
-        np.fft.fft(work, out=work)
-        axis = 1 if size >= 256 else 0
-        if axis:
-            native.transpose_field(work, workers())
-        np.fft.fft(work, axis=axis, out=work)
+        threads = workers()
+        native.fft2(work, False, threads)
         self._transfer(work, distance_mm, energy, index)
-        np.fft.ifft(work, axis=axis, out=work)
-        if axis:
-            native.transpose_field(work, workers())
-        np.fft.ifft(work, out=work)
+        native.fft2(work, True, threads)
         result = work[:n, :n].copy() if self.padding > 1 else work
         rim = max(1, n // 32)
         edge = max(energy - _norm2(a[rim:-rim, rim:-rim]), _norm2(work) - _norm2(result[rim:-rim, rim:-rim]))

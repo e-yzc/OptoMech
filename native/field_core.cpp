@@ -19,6 +19,16 @@ struct Evaluator : Field {
     void sum(size_t begin, size_t end) const {
         for (size_t j = begin; j < end; ++j) {
             Complex value[Channels]{}, ex[Channels]{}, ey[Channels]{};
+            if (resume) {
+                for (size_t h = 0; h < Channels; ++h) {
+                    const size_t out = j * stride + offset + h;
+                    value[h] = E[out];
+                    if constexpr (Grad) {
+                        ex[h] = dE[2*out];
+                        ey[h] = dE[2*out+1];
+                    }
+                }
+            }
             for (size_t i = 0; i < n; ++i) {
                 const double dx = pts[2*j] - q[2*i], dy = pts[2*j+1] - q[2*i+1];
                 const Complex xx = Q[4*i], xy = Q[4*i+1], yy = Q[4*i+3];
@@ -43,8 +53,8 @@ struct Evaluator : Field {
                 const size_t out = j * stride + offset + h;
                 E[out] = value[h];
                 if constexpr (Grad) {
-                    dE[2*out] = ex[h] * Complex(0, k);
-                    dE[2*out+1] = ey[h] * Complex(0, k);
+                    dE[2*out] = finish ? ex[h] * Complex(0, k) : ex[h];
+                    dE[2*out+1] = finish ? ey[h] * Complex(0, k) : ey[h];
                 }
             }
         }
@@ -71,7 +81,7 @@ bool evaluate(const Field& columns, std::size_t m, std::size_t workers, bool gra
     if (!workers || (paired && !pol) || field.offset > stride ||
         stride - field.offset < (paired ? 4u : pol ? 2u : 1u))
         throw std::invalid_argument("Invalid field layout or worker count");
-    if (!pol && stride == 1 && n >= 32 && m >= 32*32) {
+    if (!field.resume && field.finish && !pol && stride == 1 && n >= 32 && m >= 32*32) {
         auto grid = grad ? om::field_grid<true> : om::field_grid<false>;
         if (grid(field.q, field.p, field.opl, field.Q, field.c, k, field.pts,
                  field.E, field.dE, n, m, workers))

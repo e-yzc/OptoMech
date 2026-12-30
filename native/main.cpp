@@ -1,5 +1,9 @@
 #include "geometric.h"
 #include "records.h"
+#include "prescription.h"
+#include "image_cli.h"
+#include <cstdio>
+#include <filesystem>
 #include <algorithm>
 #include <charconv>
 #include <cstdlib>
@@ -9,9 +13,6 @@
 #include <stdexcept>
 #include <string_view>
 #include <thread>
-#if defined(_WIN32) || defined(OPTOMECH_COMPLETE_CLI)
-#include <filesystem>
-#endif
 #ifdef OPTOMECH_COMPLETE_CLI
 #include "catalog_files.h"
 #include <cstdint>
@@ -30,7 +31,7 @@ struct Entry { std::string_view key, value; };
 #ifdef OPTOMECH_COMPLETE_CLI
 // An audit can update an installed YAML file. On any change let the ordinary
 // catalog loader validate the new records and recompute the audit summaries.
-bool listing_current() {
+bool listing_current(bool glass = false) {
     try {
         auto root = runtime_directory();
         if (!std::filesystem::exists(root)) return true;  // standalone embedded catalog
@@ -40,7 +41,12 @@ bool listing_current() {
         root /= "lib/python3.12";
 #endif
         Files files;
-        scan((root / "site-packages/optomech/parts/catalog").u8string().c_str(), files);
+        root /= "site-packages/optomech/parts";
+        if (glass) {
+            std::ifstream in(root / "materials.yaml", std::ios::binary);
+            if (!in) return false;
+            files.emplace_back("materials.yaml", std::string(std::istreambuf_iterator<char>(in), {}));
+        } else scan((root / "catalog").u8string().c_str(), files);
         std::sort(files.begin(), files.end());
         std::uint64_t hash = 14695981039346656037ULL;
         for (const auto& [name, data] : files) {
@@ -49,7 +55,7 @@ bool listing_current() {
                 hash *= 1099511628211ULL;  // NUL separator
             }
         }
-        return hash == listing_fingerprint;
+        return hash == (glass ? glass_fingerprint : listing_fingerprint);
     } catch (const std::runtime_error&) {
         return false;
     }
@@ -118,11 +124,50 @@ unsigned workers() {
     return cores;
 }
 
-#ifdef _WIN32
 using Path = std::filesystem::path;
+
+template<class Char>
+std::optional<std::string> sequential(int argc, Char** argv, optomech::Records& records) {
+    std::size_t rays = 200, batch = 65536;
+    bool export_only = false;
+    Path input, bench;
+    for (int i=2; i<argc; ++i) {
+        auto arg = Path(argv[i]).u8string();
+        if (arg == "--export-only") export_only = true;
+        else if (arg == "--bench" && i+1<argc) {
+            bench = argv[++i];
+            if (bench.empty() || bench.u8string().front() == '-') return {};
+        }
+        else if ((arg == "--rays" || arg == "--batch-size") && i+1<argc) {
+            auto value = Path(argv[++i]).u8string();
+            auto end = value.data()+value.size();
+            auto parsed = std::from_chars(value.data(),end,arg=="--rays" ? rays : batch);
+            if (parsed.ec != std::errc{} || parsed.ptr != end) return {};
+        } else if (arg.empty() || arg[0]=='-' || !input.empty()) return {};
+        else input = argv[i];
+    }
+    if (input.empty()) return {};
+    if (export_only && bench.empty()) throw std::invalid_argument("--export-only needs --bench OUTPUT.yaml");
+    std::ifstream in(input, std::ios::binary);
+    if (!in) throw std::invalid_argument("cannot read prescription '" + input.u8string() + "'");
+    std::string data(std::istreambuf_iterator<char>(in), {});
+    auto spec = optomech::prescription(optomech::parse_yaml(data));
+    auto report = optomech::fixed_report(spec,records,rays,batch,workers(),export_only);
+    if (!bench.empty()) {
+        auto text = spec.bench() + "\n"; // JSON is also a YAML document.
+#ifdef _WIN32
+        auto file = _wfopen(bench.c_str(),L"wbx");
 #else
-using Path = std::string;
+        auto file = std::fopen(bench.c_str(),"wbx");
 #endif
+        if (!file) throw std::runtime_error("choose a new writable path for --bench");
+        bool written = std::fwrite(text.data(),1,text.size(),file) == text.size();
+        if (std::fclose(file) || !written) throw std::runtime_error("could not write bench file");
+        report.pop_back();
+        report += ",\"bench\":" + optomech::quote(bench.u8string()) + "}";
+    }
+    return report;
+}
 }
 
 #ifdef _WIN32
@@ -131,13 +176,41 @@ int wmain(int argc, wchar_t** argv) {
 int main(int argc, char** argv) {
 #endif
     try {
+        optomech::Records records(
+            [](const std::string& name){ return lookup(parts, name, false); },
+            [](const std::string& name){ return lookup(materials, name, true); });
+        if (argc >= 2 && (Path(argv[1]) == "sequential" || Path(argv[1]) == "irradiance")) {
+            const bool fixed = Path(argv[1]) == "sequential";
+#ifdef OPTOMECH_COMPLETE_CLI
+            if (!listing_current(true) || (!fixed && !listing_current())) return run_runtime(argv);
+#endif
+            std::optional<std::string> result;
+            try {
+                result = fixed ? sequential(argc,argv,records) : optomech::try_irradiance(argc,argv,records,workers());
+            } catch (const std::invalid_argument&) {
+#ifdef OPTOMECH_COMPLETE_CLI
+                // Python also supports YAML aliases and tagged input.
+                if (std::filesystem::exists(runtime_directory())) return run_runtime(argv);
+#endif
+                throw;
+            }
+            if (result) {
+                std::cout << *result << '\n';
+                return 0;
+            }
+#ifndef OPTOMECH_COMPLETE_CLI
+            throw std::invalid_argument("unsupported native arguments");
+#endif
+        }
 #ifdef OPTOMECH_COMPLETE_CLI
         if (argc >= 2 && Path(argv[1]) == "parts") return list_parts(argc, argv);
         if (argc < 2 || Path(argv[1]) != "geometric")
             return run_runtime(argv);
         constexpr auto usage = "Usage: optomech geometric SCENE.yaml [--hits] [--ghosts N] [--no-field]";
 #else
-        constexpr auto usage = "Usage: optomech-native trace SCENE.yaml [--hits] [--ghosts N] [--no-field]";
+        constexpr auto usage = "Usage: optomech-native trace SCENE.yaml [--hits] [--ghosts N] [--no-field]\n"
+                               "       optomech-native sequential FILE [--rays N] [--batch-size N] [--bench FILE] [--export-only]\n"
+                               "       optomech-native irradiance SCENE.yaml DETECTOR [--bins X Y] [--batch-size N]";
 #endif
         if ((argc == 2 && Path(argv[1]) == "--help") ||
             (argc == 3 && (Path(argv[1]) == "trace" || Path(argv[1]) == "geometric")
@@ -165,9 +238,6 @@ int main(int argc, char** argv) {
         std::ifstream in(path, std::ios::binary);
         if (!in) throw std::runtime_error("cannot open scene file");
         std::string data(std::istreambuf_iterator<char>(in), {});
-        optomech::Records records(
-            [](const std::string& name){ return lookup(parts, name, false); },
-            [](const std::string& name){ return lookup(materials, name, true); });
         auto scene = optomech::build_scene(optomech::parse_yaml(data), records);
         std::cout << optomech::geometric_report(std::move(scene), options, workers()) << '\n';
     } catch (const std::exception& e) {

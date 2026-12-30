@@ -16,8 +16,8 @@ behind an optical face. These bench calculations use the standard installation.
 ## Sequential prescriptions
 
 Use `optomech sequential FILE` to trace a `kind: sequential` prescription in surface order.
-See [sequential tracing](guide/sequential.md) for the fixed image plane, pupil sampling
-and conversion to a bench scene.
+See [sequential tracing](guide/sequential.md) for pupil sampling, bounded optimization,
+PSF and MTF calculations and conversion to a bench scene.
 
 ## Conventions
 

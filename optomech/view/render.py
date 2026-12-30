@@ -223,6 +223,19 @@ def render_optimization(problem, start, end, history, path: str | Path) -> Path:
     return _save_figure(plt, fig, path)
 
 
+def trace_beam(scene: Scene, batch_size: int | None, memory_mb: int | None, *, block: bool,
+               device: str = "auto") -> TraceResult:
+    """Share the beam command's trace selection with MCP."""
+    if batch_size is None and memory_mb is None:
+        from ..engine.trace import trace
+
+        return trace(scene, device=device, block=block, wave=True)
+    from ..engine.stream import trace_coherent
+
+    return trace_coherent(scene, batch_size=2048 if batch_size is None else batch_size,
+                          memory_mb=memory_mb, block=block)
+
+
 def beam_hits(scene: Scene, res: TraceResult, detector: str, source: str | None = None) -> dict:
     """The hits at a detector that carry the traced field, of one source if named. Raises SceneError if none do."""
     names = [e.name for e in scene.elements if e.type in ("detector", "monitor")]

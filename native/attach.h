@@ -1,5 +1,7 @@
 #pragma once
 #include "field_core.h"
+#include "reduction.h"
+#include <algorithm>
 
 namespace optomech::field {
 using Matrix = std::array<Complex,4>;
@@ -37,9 +39,40 @@ struct Candidate {
     double spread;
 };
 struct Selection {
-    std::vector<Candidate> rays;
     double width = 0, spread = 0, tilt = 0;
 };
-Selection select_width(const Launch&, const std::vector<TrialRay>&, const std::vector<double>& widths,
-                       const double* residuals, std::size_t neighbours);
+Candidate candidate(const Launch&, const TrialRay&, double width, double k,
+                    const double* residuals, std::size_t neighbours);
+
+// Score every width on the entire pupil. Store only the two weighted errors
+// and write candidates directly into the caller's output columns. Only if no
+// trial meets the target and the best one is earlier do we replay its rows.
+template<class Read, class Write>
+Selection select_width(const Launch& l, std::size_t n, const Read& read, const Write& write,
+                       const std::vector<double>& choices, const double* unit, std::size_t neighbours) {
+    Selection best;
+    std::vector<double> tilt(n), spread(n);
+    const double k=2*3.14159265358979323846/l.wavelength_mm;
+    auto run = [&](double width, bool score) {
+        for (std::size_t i=0; i<n; ++i) {
+            const auto& row=read(i);
+            auto ray=candidate(l,row,width,k,neighbours ? unit+i*neighbours*4 : nullptr,neighbours);
+            write(i,ray);
+            if (score) {
+                spread[i]=row.weight*ray.spread;
+                tilt[i]=row.kinked ? 0 : row.weight*tilt_error(ray.detector.Q,row.px,row.py,k);
+            }
+        }
+    };
+    for (double width : choices) {
+        run(width,true);
+        Selection trial{width,reduction::sum(0,n,[&](auto i){return spread[i];}),
+                              reduction::sum(0,n,[&](auto i){return tilt[i];})};
+        if (trial.tilt <= tilt_target) return trial;
+        if (!best.width || std::max(trial.tilt,trial.spread) < std::max(best.tilt,best.spread))
+            best=trial;
+    }
+    if (best.width != choices.back()) run(best.width,false);
+    return best;
+}
 }

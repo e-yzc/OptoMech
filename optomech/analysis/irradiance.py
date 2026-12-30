@@ -35,12 +35,12 @@ def _pair(values, name: str) -> tuple[float, float]:
 
 
 def _edges(center: float, size: float, count: int) -> np.ndarray:
-    low, high = center - size / 2, center + size / 2
-    if math.isfinite(high - low) and low < high:
-        edges = np.linspace(low, high, count + 1)
-        if (np.diff(edges) > 0).all():
-            return edges
-    raise SceneError("irradiance window cannot resolve individual bins. Increase size_mm or reduce center_mm")
+    from .._native import native
+
+    try:
+        return native.image_edges(center, size, count)
+    except ValueError:
+        raise SceneError("irradiance window cannot resolve individual bins. Increase size_mm or reduce center_mm") from None
 
 
 def _pixel_window(el: Element, roi) -> tuple[int, int, int, int, int, int]:
@@ -130,6 +130,8 @@ def sensor_irradiance(scene: Scene, result: TraceResult | ImageTrace | None, det
 
 def _bin(scene, result, detector, interval, wavelength_nm, effective, x_edges, y_edges, include_right, include_top,
          area, batch_size, blocking):
+    from .._native import native
+
     if type(batch_size) is not int or not 1 <= batch_size <= 2**31 - 1:
         raise SceneError("batch_size must be a positive integer up to 2147483647")
     ny, nx = len(y_edges) - 1, len(x_edges) - 1
@@ -153,14 +155,9 @@ def _bin(scene, result, detector, interval, wavelength_nm, effective, x_edges, y
         else:
             excluded = result.accumulate_image(request, batch_size)
     if isinstance(result, TraceResult) and (hits := result.detector_hits.get(detector)) is not None:
-        from .._native import native
-
         excluded = native.bin_power(hits["x"], hits["y"], hits["power"], hits["ray"], hits["wavelength_nm"],
                                     hits["dir"], request)
-    binned = float(image.sum())
-    with np.errstate(over="ignore"):
-        image /= area
-    peak = float(image.max())
+    binned, peak = native.normalize_image(image, area)
     if not math.isfinite(peak) or not math.isfinite(binned + excluded):
         raise SceneError(f"irradiance at '{detector}' overflowed. Increase size_mm or reduce source power")
     return image, binned, excluded, peak, notes

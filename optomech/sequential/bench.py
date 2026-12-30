@@ -1,49 +1,28 @@
-"""Place air-spaced singlets and an on-axis collimated pupil in a native bench scene."""
+"""Shared parsing and bench conversion for centred prescriptions."""
 
-from __future__ import annotations
+import json
 
-import math
-
+from .._native import native
+from ..scene.values import SceneError
 from .model import Prescription
 
 
+def unpack(data: dict):
+    """Normalize radii, clearances and bench coordinates with the CLI's C++ parser."""
+    if not isinstance(data, dict) or not all(isinstance(k, str) for k in data):
+        raise SceneError("sequential prescription must be a mapping with named keys")
+    if not isinstance(data.get("lenses"), list) or not isinstance(data.get("wavelengths_nm"), list):
+        raise SceneError("lenses and wavelengths_nm must be nonempty lists")
+    try:
+        return native.prescription(json.dumps(data, ensure_ascii=False))
+    except (TypeError, ValueError, OverflowError) as exc:
+        raise SceneError(str(exc)) from None
+
+
 def to_bench(spec: Prescription) -> dict:
-    """Return editable scene data in mm, with the first front vertex at the origin and light along +x.
+    """Place air-spaced singlets along +x with the first vertex at zero and equal power per wavelength."""
+    from .design import prescription_data
 
-    Each gap runs from a rear vertex to the next front vertex, or to the sensor for the final gap.
-    Lens positions in a bench are vertex midpoints. Radius signs already agree with the bench convention.
-
-    Parallel rays keep the same pupil diameter in air. Launch one first-lens diameter upstream (at
-    least 1 mm) to clear even a concave front face. This extra air path counts towards the reported OPL.
-    Each wavelength gets equal power, totalling one. The round sensor spans the largest optic or twice
-    the final gap, whichever is larger. Enlarge it for very divergent light.
-    """
-    names = {lens.name for lens in spec.lenses}
-
-    def unique(name: str) -> str:
-        while name in names:
-            name += "_"
-        names.add(name)
-        return name
-
-    launch = -max(1.0, spec.lenses[0].diameter)
-    sources = [
-        {"name": unique(f"source_{i}"), "type": "collimated", "position": [launch, 0, 0], "axis": [1, 0, 0],
-         "wavelength_nm": wavelength, "power": 1.0 / len(spec.wavelengths_nm), "diameter": spec.entrance_pupil_mm}
-        for i, wavelength in enumerate(spec.wavelengths_nm, start=1)
-    ]
-    elements: list[dict] = []
-    front = 0.0
-    for lens in spec.lenses:
-        elements.append({
-            "name": lens.name, "type": "lens", "axis": [1, 0, 0],
-            "position": [front + lens.thickness / 2, 0, 0],
-            "r1": ".inf" if math.isinf(lens.r1) else lens.r1,
-            "r2": ".inf" if math.isinf(lens.r2) else lens.r2,
-            "thickness": lens.thickness, "diameter": lens.diameter, "material": lens.material,
-        })
-        front += lens.thickness + lens.gap_after
-    diameter = max(max(lens.diameter for lens in spec.lenses), 2 * spec.lenses[-1].gap_after)
-    elements.append({"name": unique("image"), "type": "detector", "axis": [1, 0, 0],
-                     "position": [front, 0, 0], "diameter": diameter})
-    return {"name": spec.name, "sources": sources, "elements": elements}
+    # Give each caller a fresh mapping. Material lookup and scene validation
+    # still run against the current catalog when the bench is prepared.
+    return json.loads(spec._bench_json or unpack(prescription_data(spec))[-1])

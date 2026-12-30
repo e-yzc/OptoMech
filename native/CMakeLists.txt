@@ -11,7 +11,7 @@ target_include_directories(om_yaml PUBLIC ${yaml})
 target_compile_definitions(om_yaml PUBLIC YAML_DECLARE_STATIC PRIVATE
     YAML_VERSION_MAJOR=0 YAML_VERSION_MINOR=2 YAML_VERSION_PATCH=7 YAML_VERSION_STRING="0.2.7")
 
-add_library(om_core STATIC transport.cpp value.cpp records.cpp dispersion.cpp scene.cpp mechanics.cpp
+add_library(om_core STATIC image_core.cpp fft.cpp prescription.cpp transport.cpp value.cpp records.cpp dispersion.cpp scene.cpp mechanics.cpp
     mechanics_scene.cpp geometric.cpp spot.cpp polarization.cpp field_core.cpp wave_scene.cpp
     attach.cpp beam_power.cpp differentials.cpp)
 set_target_properties(om_core PROPERTIES POSITION_INDEPENDENT_CODE ON CXX_VISIBILITY_PRESET hidden)
@@ -48,7 +48,7 @@ if(OPTOMECH_STANDALONE)
     target_include_directories(optomech-native PRIVATE "${CMAKE_CURRENT_BINARY_DIR}")
     target_link_libraries(optomech-native PRIVATE om_core)
     install(TARGETS optomech-native RUNTIME DESTINATION bin)
-    install(FILES ../LICENSE DESTINATION share/optomech)
+    install(FILES ../LICENSE LICENSE.pocketfft DESTINATION share/optomech)
     install(FILES vendor/yaml/License DESTINATION share/optomech RENAME LICENSE.libyaml)
     return()
 endif()
@@ -56,7 +56,7 @@ endif()
 find_package(Python 3.12 REQUIRED COMPONENTS Interpreter Development.Module ${SKBUILD_SABI_COMPONENT})
 find_package(nanobind CONFIG REQUIRED)
 nanobind_add_module(_optomech_native STABLE_ABI NOMINSIZE
-    module.cpp catalog.cpp field.cpp physical_bind.cpp turn.cpp interact.cpp nearest.cpp clip.cpp phases.cpp power.cpp focus.cpp
+    module.cpp fft_bind.cpp catalog.cpp field.cpp physical_bind.cpp turn.cpp interact.cpp nearest.cpp clip.cpp phases.cpp power.cpp focus.cpp
     trace_power.cpp spatial.cpp bookkeeping.cpp segments.cpp regroup.cpp mesh_map.cpp owned.h
     transport_bind.cpp scene_bind.cpp mechanics_bind.cpp geometric_bind.cpp attach_bind.cpp viewer_bind.cpp
     ordered_bind.cpp)

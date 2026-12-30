@@ -82,13 +82,17 @@ def _kinked(L: Launch, local: np.ndarray, J: np.ndarray, found: np.ndarray) -> n
     of one of its launch neighbours that arrives by the same path by more than a direction cosine can change (1),
     which smooth optics do only with a focal length shorter than the spacing of the rays. Such a ray gets no
     beamlet, as one at a caustic does, and its power counts as having none."""
-    nb = L.neighbours[local]
-    if nb.shape[1] == 0:
+    if L.neighbours.shape[1] == 0:
         return np.zeros(local.shape[0], dtype=np.bool_)
     launch = np.concatenate([L.pos[:, :2], L.dir[:, :2]], 1).astype(_F)
-    turn = np.einsum("mij,mkj->mki", J[:, 2:, :], launch[nb] - launch[local][:, None])
+    result = np.empty(len(local), dtype=np.bool_)
     with np.errstate(invalid="ignore", over="ignore"):
-        return (found & ~(np.abs(turn) <= 1).all(-1)).any(-1)
+        for a in range(0, len(local), 4096):
+            sl = slice(a, a + 4096)
+            ids = local[sl]
+            turn = np.einsum("mij,mkj->mki", J[sl, 2:, :], launch[L.neighbours[ids]] - launch[ids][:, None])
+            result[sl] = (found[sl] & ~(np.abs(turn) <= 1).all(-1)).any(-1)
+    return result
 
 
 @np.errstate(divide="ignore", invalid="ignore", over="ignore")
@@ -167,21 +171,25 @@ def _expansion_residuals(L: Launch, local: np.ndarray, keys: np.ndarray, state: 
     the map, per unit squared footprint, in launch coordinates (m, NEIGHBOURS, 4). Zero for a neighbour that is
     missing here or took another path. arrived: _arrivals' found and rows, where known (a neighbour across a seam
     counts as found)."""
-    nb = L.neighbours[local]  # (m, K) launch indices
-    m, K = nb.shape
-    if K == 0:
-        return np.zeros((m, 0, 4), dtype=_F)
     found, j = _found(L, local, keys, first) if arrived is None else arrived
-    launch = np.concatenate([L.pos[:, :2], L.dir[:, :2]], 1).astype(_F)
-    ds = launch[nb] - launch[local][:, None]
-    dd = state[j] - state[:, None]
-    r = dd - np.einsum("mij,mkj->mki", J, ds)
-    inv, invertible = _inverse_each(J)
-    e = np.einsum("mij,mkj->mki", inv, r)
+    launch = np.concatenate([L.pos[:, :2], L.dir[:, :2]], 1)
     sample = np.asarray(L.sample, dtype=_F)
-    d2 = ((sample[nb] - sample[local][:, None]) ** 2).sum(-1)
-    good = found & invertible[:, None] & (d2 > 0) & np.isfinite(e).all(-1)
-    return np.where(good[..., None], e / np.maximum(d2, 1e-300)[..., None], 0.0)
+    result = np.empty((*found.shape, 4), dtype=_F)
+    # Each row reads the global arrival index, including neighbours outside
+    # its tile. Only the residual tensor survives the pass.
+    for a in range(0, len(local), 4096):
+        sl = slice(a, a + 4096)
+        ids = local[sl]
+        nb = L.neighbours[ids]
+        ds = launch[nb] - launch[ids][:, None]
+        dd = state[j[sl]] - state[sl, None]
+        r = dd - np.einsum("mij,mkj->mki", J[sl], ds)
+        inv, invertible = _inverse_each(J[sl])
+        e = np.einsum("mij,mkj->mki", inv, r)
+        d2 = ((sample[nb] - sample[ids][:, None]) ** 2).sum(-1)
+        good = found[sl] & invertible[:, None] & (d2 > 0) & np.isfinite(e).all(-1)
+        result[sl] = np.where(good[..., None], e / np.maximum(d2, 1e-300)[..., None], 0.0)
+    return result
 
 
 @np.errstate(divide="ignore", invalid="ignore", over="ignore")
@@ -193,6 +201,45 @@ def _spread_error(unit: np.ndarray, Q0: np.ndarray, k: float, reach: float) -> n
     R x to (I / 2 k)^1/2); a direction error that grows as the square of the distance adds a third of that, in
     radians of phase, at the edge. The largest over the neighbours."""
     return native.beamlet_spread(unit, Q0, k, reach)
+
+
+@np.errstate(divide="ignore", invalid="ignore", over="ignore")
+def differential_maps(hits, neighbours, eps, key, branch, state):
+    """Match each launch tree's differential rays before releasing its neighbours."""
+    n = len(key)
+    J = np.zeros((n, 4, 4), dtype=_F)
+    ok = np.ones(n, dtype=np.bool_)
+    # At a phase plate edge the offset ray can take another optical path. Accept its column
+    # of J only if the launch neighbours agree (_seam_maps). Track these columns in across.
+    across = np.zeros((n, 4), dtype=np.bool_)
+    for role, other in enumerate(neighbours):
+        if other is None:
+            ok[:] = False
+            break
+        okey = field_keys(other, other["ray"])
+        if okey.size == 0:
+            ok[:] = False
+            break
+        order = np.argsort(okey, kind="stable")
+        okey = okey[order]
+        at = np.minimum(np.searchsorted(okey, key), okey.size - 1)
+        same = okey[at] == key
+        j = order[at]
+        miss = np.nonzero(~same)[0]
+        if miss.size:
+            ident = hits["ray"] * 2 + hits.get("pol_copy", 0)
+            other_ident = other["ray"] * 2 + other.get("pol_copy", 0)
+            c = _other_path(ident, branch, ident[miss], miss, other_ident, other.get("optical_path", other["path"]))
+            got = c >= 0
+            # the light's own only where it carries the ray's power, to SEAM_POWER (the offset ray's launch power is
+            # the ray's to the offset): another path that lands there is not (_arrivals)
+            got[got] = _power_match(np.asarray(other["power"])[c[got]], np.asarray(hits["power"])[miss[got]])
+            j[miss[got]] = c[got]
+            across[miss[got], role] = True
+        ok &= same | across[:, role]
+        ostate = np.stack([other["x"][j], other["y"][j], other["dir"][j, 0], other["dir"][j, 1]], -1)
+        J[:, :, role] = (ostate - state) / (eps[0] if role < 2 else eps[1])
+    return J, ok, across
 
 
 @np.errstate(divide="ignore", invalid="ignore", over="ignore")
@@ -243,38 +290,10 @@ def attach(hits: dict, launches: dict, sources: list, firsts: dict, launch_power
     key = field_keys(hits, hits["ray"])
     branch = hits.get("optical_path", hits["path"])
     state = np.stack([hits["x"], hits["y"], hits["dir"][:, 0], hits["dir"][:, 1]], -1)
-    J = np.zeros((n, 4, 4), dtype=_F)
-    ok = np.ones(n, dtype=np.bool_)
-    # At a phase plate edge the offset ray can take another optical path. Accept its column
-    # of J only if the launch neighbours agree (_seam_maps). Track these columns in across.
-    across = np.zeros((n, 4), dtype=np.bool_)
-    for role, other in enumerate(neighbours):
-        if other is None:
-            ok[:] = False
-            break
-        okey = field_keys(other, other["ray"])
-        if okey.size == 0:
-            ok[:] = False
-            break
-        order = np.argsort(okey, kind="stable")
-        okey = okey[order]
-        at = np.minimum(np.searchsorted(okey, key), okey.size - 1)
-        same = okey[at] == key
-        j = order[at]
-        miss = np.nonzero(~same)[0]
-        if miss.size:
-            ident = hits["ray"] * 2 + hits.get("pol_copy", 0)
-            other_ident = other["ray"] * 2 + other.get("pol_copy", 0)
-            c = _other_path(ident, branch, ident[miss], miss, other_ident, other.get("optical_path", other["path"]))
-            got = c >= 0
-            # the light's own only where it carries the ray's power, to SEAM_POWER (the offset ray's launch power is
-            # the ray's to the offset): another path that lands there is not (_arrivals)
-            got[got] = _power_match(np.asarray(other["power"])[c[got]], np.asarray(hits["power"])[miss[got]])
-            j[miss[got]] = c[got]
-            across[miss[got], role] = True
-        ok &= same | across[:, role]
-        ostate = np.stack([other["x"][j], other["y"][j], other["dir"][j, 0], other["dir"][j, 1]], -1)
-        J[:, :, role] = (ostate - state) / (eps[0] if role < 2 else eps[1])
+    if "_maps" in hits:
+        J, ok, across = hits.pop("_maps"), hits.pop("_valid"), hits.pop("_across")
+    else:
+        J, ok, across = differential_maps(hits, neighbours, eps, key, branch, state)
     hits["beam_J"] = J
     if "jones" in hits:
         jones = np.asarray(hits["jones"], dtype=_C)
@@ -313,11 +332,11 @@ def attach(hits: dict, launches: dict, sources: list, firsts: dict, launch_power
         weights = w if float(w.sum()) > 0 else np.ones_like(w)
         path = float((weights * (hits["opl"][rows] - launch_opl[ids])).sum() / weights.sum())
         local = ids - first
-        maps = J[rows]
+        maps = J if rows.all() else J[rows]
         p = hits["dir"][rows][:, :2]
         weights = weights / weights.sum()
         _, widths = beamlet_widths(L, max(path, 0.0))
-        found, j, seam = _arrivals(L, local, key[rows], first, state[rows], J[rows],
+        found, j, seam = _arrivals(L, local, key[rows], first, state[rows], maps,
                                    min(widths, key=lambda x: footprint(L, x)), hits["opl"][rows] - launch_opl[ids],
                                    None if turns is None else np.stack([turns["reflections"][rows],
                                                                         turns["splitter_reflections"][rows]], -1),
@@ -335,26 +354,30 @@ def attach(hits: dict, launches: dict, sources: list, firsts: dict, launch_power
                 pair = np.minimum(a, b) * PATH_MODULUS + np.maximum(a, b)
                 cut = np.isin(pair, pair[changed])
                 found[left[cut], slot[cut]] = seam[left[cut], slot[cut]] = False
-        unit = _expansion_residuals(L, local, key[rows], state[rows], J[rows], first, (found, j))
+        unit = _expansion_residuals(L, local, key[rows], state[rows], maps, first, (found, j))
         # From the narrowest footprint up: the first whose tilt error is within TILT_TARGET, else the one whose larger
         # error is the smallest. A narrower beamlet resolves the optics better (aberrations, and the edge of an
         # aperture that cuts the beam), so it is taken whenever the plane it is summed in allows.
-        kinked = _kinked(L, local, J[rows], found)
+        kinked = _kinked(L, local, maps, found)
         choices = sorted(widths, key=lambda x: footprint(L, x))
         width, amp, Q, factor, regular, spread, Q0 = native.beamlet_select(
             _beamlet_spec(L), L.z_waist, L.sample[local], L.area[local], weights, p, maps, unit, kinked, choices)
+        del unit
         Q = Q.reshape(-1, 2, 2)
         Q0 = Q0.reshape(-1, 2, 2)
         beam_Q[rows] = Q
         c = amp * factor * np.sqrt(w / launch_power[ids])
+        del amp, factor, Q
         if turns is not None:
-            Ar, Br = maps[:, :2, :2].astype(_C), maps[:, :2, 2:].astype(_C)
-            c = _reflection_phase(c, Ar + Br @ Q0, regular, turns["reflections"][rows],
+            M = maps[:, :2, :2] + maps[:, :2, 2:] @ Q0
+            c = _reflection_phase(c, M, regular, turns["reflections"][rows],
                                   turns["splitter_reflections"][rows], turns["frame"][rows], fixed=not polar,
                                   extra=turns["splitter_phase"][rows] if "splitter_phase" in turns else None)
             if "foci" in turns:
-                c = c * _focus_signs(L, width, Ar + Br @ Q0, regular, turns["reflections"][rows],
+                c = c * _focus_signs(L, width, M, regular, turns["reflections"][rows],
                                      turns["frame"][rows], turns["foci"][rows])
+            del M
+        del Q0, maps
         beam_c[rows] = c * _branch_signs(L, local, key[rows], first, c, (found, j))
         beam_spread[rows] = spread
         # The spread error goes as the footprint cubed, and the narrowest footprint the rays allow as their spacing,

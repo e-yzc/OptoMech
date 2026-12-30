@@ -90,6 +90,38 @@ double overrun(const Body& b, const Table& t) {
 }
 
 // Signed minimum separation of two upright cylinders or boxes. Positive is penetration.
+template<class Visitor>
+static bool box_projections(const Body& a, const Body& b, Visitor visit) {
+    auto ca = corners(a), cb = corners(b);
+    for (double yaw : {a.yaw, a.yaw + pi/2, b.yaw, b.yaw + pi/2}) {
+        const double c = std::cos(yaw), s = std::sin(yaw);
+        auto extent = [&](const auto& points) {
+            auto proj = [&](XY p) { return c*p[0] + s*p[1]; };
+            double lo = proj(points[0]), hi = lo;
+            for (auto p : points) {
+                lo = std::min(lo, proj(p));
+                hi = std::max(hi, proj(p));
+            }
+            return XY{lo, hi};
+        };
+        auto pa = extent(ca), pb = extent(cb);
+        if (!visit(pa,pb)) return false;
+    }
+    return true;
+}
+
+// The CAD envelope is a box even for a round part. Preserve the order of
+// additions at touching faces, including the strict comparison on Z.
+bool bounds_overlap(const Body& a, const Body& b, double tol) {
+    double za = a.size[2]/2, zb = b.size[2]/2;
+    if (!(a.center[2]-za < b.center[2]+zb-tol && b.center[2]-zb < a.center[2]+za-tol))
+        return false;
+    return box_projections(a,b,[tol](XY pa, XY pb) {
+        if (!tol) return pa[1] > pb[0] && pb[1] > pa[0];
+        return pa[1] >= pb[0]+tol && pb[1] >= pa[0]+tol;
+    });
+}
+
 double penetration(const Body& a, const Body& b) {
     double za = a.size[2]/2, zb = b.size[2]/2;
     double d = std::min(a.center[2]+za - (b.center[2]-zb), b.center[2]+zb - (a.center[2]-za));
@@ -104,21 +136,10 @@ double penetration(const Body& a, const Body& b) {
         double gap = x <= 0 && y <= 0 ? std::max(x, y) : std::hypot(std::max(0., x), std::max(0., y));
         return std::min(d, disc.size[0]/2 - gap);
     }
-    auto ca = corners(a), cb = corners(b);
-    for (double yaw : {a.yaw, a.yaw + pi/2, b.yaw, b.yaw + pi/2}) {
-        const double c = std::cos(yaw), s = std::sin(yaw);
-        auto extent = [&](const auto& points) {
-            auto proj = [&](XY p) { return c*p[0] + s*p[1]; };
-            double lo = proj(points[0]), hi = lo;
-            for (auto p : points) {
-                lo = std::min(lo, proj(p));
-                hi = std::max(hi, proj(p));
-            }
-            return XY{lo, hi};
-        };
-        auto pa = extent(ca), pb = extent(cb);
+    box_projections(a,b,[&](XY pa, XY pb) {
         d = std::min({d, pa[1] - pb[0], pb[1] - pa[0]});
-    }
+        return true;
+    });
     return d;
 }
 

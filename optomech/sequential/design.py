@@ -6,15 +6,11 @@ from dataclasses import asdict
 from ..scene import SceneError
 from .model import Prescription
 
-DEPRECATION = (
-    "Sequential optimization and imaging are deprecated. Trace the fixed prescription or convert it. "
-    "Use --export-only --bench NEW.yaml or set export_only=true in sequential_design, then trace the bench."
-)
-
 
 def prescription_data(spec: Prescription) -> dict:
     """Canonical YAML/JSON form with radii in the direction of propagation."""
     data = {"kind": "sequential", **asdict(spec)}
+    del data["_bench_json"]
     data["wavelengths_nm"] = list(spec.wavelengths_nm)
     data["lenses"] = list(data["lenses"])
     for row in data["lenses"]:
@@ -25,6 +21,12 @@ def prescription_data(spec: Prescription) -> dict:
         data["optimize"]["variables"] = [
             {"of": name, "vary": attr, "bounds": [lo, hi]} for name, attr, lo, hi in spec.optimize.variables
         ]
+        if spec.optimize.objectives:
+            data["optimize"]["objectives"] = [
+                {k: v for k, v in row.items() if v is not None} for row in data["optimize"]["objectives"]
+            ]
+        else:
+            del data["optimize"]["objectives"]
     else:
         del data["optimize"]
     return data
@@ -47,7 +49,7 @@ class PreparedPrescription:
         self.detector = scene.elements[-1].name
         self.chief_ray_ids = {s.name: i * rays for i, s in enumerate(scene.sources)}
         surfaces = scene.surfaces
-        geometry = [(f.origin[0], f.curvature, f.aperture_radius) for f in surfaces]
+        geometry = self._geometry(scene)
         indices = index_table(surfaces, np.array(spec.wavelengths_nm))
         self._tables = {}
         for i, source in enumerate(scene.sources):
@@ -55,6 +57,28 @@ class PreparedPrescription:
             table = np.column_stack((geometry, indices[:, i, :2]))
             table.flags.writeable = False
             self._tables[source.name] = table
+
+    @staticmethod
+    def _geometry(scene):
+        return [(f.origin[0], f.curvature, f.aperture_radius) for f in scene.surfaces]
+
+    def optimize(self, *, batch_size: int = 65536) -> tuple[Prescription, dict]:
+        """Return a new prescription and convergence report. The prepared input stays fixed."""
+        from .optimize import solve
+
+        return solve(self, batch_size)
+
+    def exit_pupil(self, wavelength_nm: float) -> dict:
+        """Radial complex field for unit incident amplitude, referenced to the axial image point."""
+        from .imaging import exit_pupil
+
+        return exit_pupil(self, wavelength_nm)
+
+    def imaging(self, *, samples: int = 128, defocus_mm=None, weights=None) -> dict:
+        """Scalar on-axis diffraction at the sensor and optional through-focus offsets."""
+        from .imaging import imaging
+
+        return imaging(self, samples=samples, defocus_mm=defocus_mm, weights=weights)
 
     def _run(self, source, batch_size: int, detailed: bool = False, image: tuple | None = None):
         from .._native import native, workers
@@ -101,11 +125,22 @@ class PreparedPrescription:
 
 
 def run_design(spec: Prescription, *, optimize: bool = False, imaging: bool = False,
-               export_only: bool = False, rays: int = 200, batch_size: int = 65536) -> tuple[Prescription, dict]:
-    """Trace a fixed prescription or explicitly request bench export alone."""
-    if optimize or imaging:
-        raise SceneError(DEPRECATION)
+               export_only: bool = False, rays: int = 200, batch_size: int = 65536,
+               samples: int = 128, defocus_mm=None, weights=None) -> tuple[Prescription, dict]:
+    """Optimize when requested, then evaluate the chosen prescription."""
     if export_only:
+        if optimize or imaging or defocus_mm is not None or weights is not None:
+            raise SceneError("export_only cannot be combined with optimization or imaging")
         return spec, {"kind": "sequential", "name": spec.name, "entrance_pupil_mm": spec.entrance_pupil_mm,
-                      "image_gap_mm": spec.lenses[-1].gap_after, "warning": DEPRECATION}
-    return spec, PreparedPrescription(spec, rays=rays).trace(batch_size=batch_size)
+                      "image_gap_mm": spec.lenses[-1].gap_after}
+    prepared = PreparedPrescription(spec, rays=rays)
+    if optimize:
+        spec, solution = prepared.optimize(batch_size=batch_size)
+        prepared = PreparedPrescription(spec, rays=rays)
+    report = prepared.trace(batch_size=batch_size)
+    if optimize:
+        report.pop("warning", None)
+        report["optimization"] = solution
+    if imaging or defocus_mm is not None or weights is not None:
+        report["imaging"] = prepared.imaging(samples=samples, defocus_mm=defocus_mm, weights=weights)
+    return spec, report

@@ -74,14 +74,18 @@ double power(const Value& node) {
     return node.has("power") ? positive(node.get("power")) : 1;
 }
 
-void launch(Scene& scene, const Value& spec, I wi) {
+void launch(Scene& scene, const Value& spec, I wi, bool defer) {
     Source source{};
     source.name = spec.get("name").text();
     source.type = spec.get("type").text();
     source.position = spec.get("position").vec();
     source.axis = axis_of(spec);
     source.wavelength_nm = positive(spec.get("wavelength_nm"));
-    source.first_ray = scene.rays.size();
+    source.first_ray = scene.rays_launched;
+    source.wavelength_index = wi;
+    if (defer)
+        require((source.type == "collimated" || source.type == "point") && !spec.has("polarization"),
+                "batched image needs scalar geometric sources");
     if (spec.has("polarization")) {
         source.polarization = source_polarization(spec.get("polarization"));
         scene.polarized = true;
@@ -145,31 +149,24 @@ void launch(Scene& scene, const Value& spec, I wi) {
             require(source.wavelength_nm*1e-6/(pi*diameter/2) <= .25, "excessive Gaussian divergence");
         const double count = spec.num("rays", gaussian ? 1000 : 200);
         require(!source.wave || count >= 200, "wave sources require at least 200 rays");
-        require(count >= 1 && count == std::floor(count) && count + scene.rays.size() <= max_rays &&
+        require(count >= 1 && count == std::floor(count) && count + scene.rays_launched <= max_rays &&
                 (!spec.has("rays") || spec.get("rays").scalar.find_first_of(".eE") == string::npos),
                 "invalid ray count");
         const auto n = static_cast<std::size_t>(count);
+        source.count = n;
         if (source.wave) {
+            require(!defer, "wave sources require the full field driver");
             // The field sampler selects position or angle after the first optic is known.
             scene.rays.resize(source.first_ray + n, {source.name, {}, {}, 0., source.wavelength_nm, 0., wi});
-        } else if (point) {
-            require(diameter < 90, "half_angle_deg must be less than 90");
-            const double slope = std::tan(diameter * (pi/180));
-            for (std::size_t i=0; i<n; ++i) {
-                const auto [u,v] = sunflower(i,n);
-                emit(source.position, world_vector(frame,unit({u*slope,v*slope,1})),flux*(1/count));
-            }
         } else {
-            for (std::size_t i = 0; i < n; ++i) {
-                const auto [u, v] = sunflower(i, n);
-                Vec local{u * diameter / 2, v * diameter / 2, 0};
-                emit(offset(source.position, world_vector(frame, local), 1), frame[2], flux * (1 / count));
-            }
+            require(!point || diameter < 90, "half_angle_deg must be less than 90");
+            if (!defer) emit_pupil(source, 0, n, scene.rays);
         }
     } else {
         throw std::invalid_argument("unsupported source: " + source.type);
     }
-    source.count = scene.rays.size() - source.first_ray;
+    if (!defer) source.count = scene.rays.size() - source.first_ray;
+    scene.rays_launched += source.count;
     scene.sources.push_back(std::move(source));
 }
 
@@ -835,7 +832,23 @@ std::array<double, 2> sunflower(std::size_t i, std::size_t n) {
     return {radius * std::cos(angle), radius * std::sin(angle)};
 }
 
-Scene build_scene(const Value& root, Records& records) {
+void emit_pupil(const Source& s, std::size_t first, std::size_t stop, std::vector<om::transport::Ray>& rays) {
+    const auto frame = frame_from_axis(s.axis);
+    const bool point = s.type == "point";
+    const double scale = point ? std::tan(s.waist_diameter * (pi / 180)) : s.waist_diameter;
+    const double weight = s.power * (1. / s.count);
+    for (std::size_t i = first; i < stop; ++i) {
+        const auto [u, v] = sunflower(i, s.count);
+        auto pos = s.position, dir = frame[2];
+        if (point)
+            dir = world_vector(frame, unit({u * scale, v * scale, 1}));
+        else
+            pos = offset(pos, world_vector(frame, {u * scale / 2, v * scale / 2, 0}), 1);
+        rays.push_back({s.name, pos, dir, weight, s.wavelength_nm, 0, s.wavelength_index});
+    }
+}
+
+Scene build_scene(const Value& root, Records& records, bool defer_launch) {
     root.keys({"name", "elements", "sources", "table", "mount_defaults", "optimize", "fresnel", "children", "coupling", "cages"});
     if (root.has("coupling")) {
         const auto& coupling = root.get("coupling");
@@ -865,7 +878,7 @@ Scene build_scene(const Value& root, Records& records) {
         auto where = std::find(wavelengths.begin(), wavelengths.end(), nm);
         const auto wi = where - wavelengths.begin();
         if (where == wavelengths.end()) wavelengths.push_back(nm);
-        launch(scene, src, wi);
+        launch(scene, src, wi, defer_launch);
     }
     require(!scene.sources.empty(), "scene has no sources");
     std::vector<Surface> faces, edges;
@@ -875,7 +888,7 @@ Scene build_scene(const Value& root, Records& records) {
     }
     faces.insert(faces.end(), edges.begin(), edges.end());
     pack(records, faces, wavelengths, scene.packed);
-    scene.rays_launched = scene.rays.size();
+    require(!defer_launch || !scene.polarized, "polarization needs the full driver");
     if (scene.wave) launch_wave(scene);
     if (scene.polarized) polarize_launch(scene);
     scene.assemblies = pack_mechanics(scene, records, scene.packed);

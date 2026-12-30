@@ -4,9 +4,33 @@
 #include "transport.h"
 #include <algorithm>
 #include <cstddef>
+#include <cmath>
+#include <stdexcept>
+#include <utility>
 #include <vector>
 
 namespace optomech {
+// Match linspace on each boundary. Include the final endpoint exactly.
+inline void image_edges(double center, double size, std::size_t n, double* edge) {
+    double lo = center-size/2, hi = center+size/2;
+    if (!n || !(hi > lo) || !std::isfinite(hi-lo))
+        throw std::invalid_argument("Invalid irradiance window");
+    double step = (hi-lo)/n;
+    edge[0] = lo;
+    for (std::size_t i=1; i<=n; ++i) {
+        edge[i] = i==n ? hi : lo+i*step;
+        if (!(edge[i] > edge[i-1])) throw std::invalid_argument("Unresolvable pixel boundaries");
+    }
+}
+
+inline std::pair<double,double> normalize_image(double* pixels, std::size_t n, double area) {
+    if (!n || !(area > 0) || !std::isfinite(area))
+        throw std::invalid_argument("Invalid pixel area or empty image");
+    double binned = reduction::sum(0,n,[&](auto i){return pixels[i];});
+    for (std::size_t i=0; i<n; ++i) pixels[i] /= area;
+    return {binned,*std::max_element(pixels,pixels+n)};
+}
+
 struct PixelAxis {
     const double* edge;
     std::size_t count;

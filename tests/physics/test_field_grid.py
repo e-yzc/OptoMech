@@ -29,6 +29,11 @@ def check_sum(b):
     points, _ = wave._grid(.01, -.02, .62, .44, 13)
     expected, gradient = analytic_sum(b, points)
     actual, d = wave.field(b, points, grad=True)
+    if b.pol is not None:
+        # Split cancelling paths while carrying the raw complex gradient.
+        streamed, derivative = wave.field(b, points, grad=True, batch_size=1)
+        np.testing.assert_array_equal(streamed, actual)
+        np.testing.assert_array_equal(derivative, d)
     np.testing.assert_allclose(actual, expected, rtol=2e-14, atol=2e-14)
     np.testing.assert_allclose(d, gradient, rtol=2e-14, atol=2e-13)
     value, no_gradient = wave.field(b, points)

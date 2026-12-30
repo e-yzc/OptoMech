@@ -17,6 +17,7 @@ from pathlib import Path
 from typing import Any, cast
 
 from .. import mechanics
+from .._native import native
 from ..geometry import Frame
 from ..parts import catalog, vendor
 from ..scene import Element, Scene, SceneError, Surface, _build_element, sag, surface_sag
@@ -429,12 +430,14 @@ def mesh(shape, tolerance: float) -> dict:
             continue
         move, first = place.Transformation(), len(positions) // 3
         for i in range(1, poly.NbNodes() + 1):
-            node = poly.Node(i).Transformed(move)
-            positions += [round(node.X(), 3), round(node.Y(), 3), round(node.Z(), 3)]
+            x, y, z = poly.Node(i).Transformed(move).Coord()
+            positions.extend((round(x, 3), round(y, 3), round(z, 3)))
         flipped = face.wrapped.Orientation() == TopAbs_Orientation.TopAbs_REVERSED
         for t in poly.Triangles():
-            a, b, c = (t.Value(k) + first - 1 for k in (1, 2, 3))
-            indices += [a, c, b] if flipped else [a, b, c]
+            a, b, c = t.Get()
+            if flipped:
+                b, c = c, b
+            indices.extend((first + a - 1, first + b - 1, first + c - 1))
     return {"positions": positions, "indices": indices}
 
 
@@ -473,11 +476,11 @@ class _Item:
         return _spline_bounds(self.optic) if self.optic is not None else None
 
 
-def _may_overlap(a: _Item, b: _Item | mechanics.Shape) -> bool:
+def _may_overlap(a: _Item, b: _Item | mechanics.Shape, *, scheduled: bool = False) -> bool:
     """Only fit spline profiles for pairs that pass the inexpensive envelope check."""
     first = cast(mechanics.Shape, a.bounds)
     second = cast(mechanics.Shape, b.bounds) if isinstance(b, _Item) else b
-    if not mechanics._collide(first, second):
+    if not scheduled and not mechanics._collide(first, second):
         return False
     left = a.refined_bounds
     right = b.refined_bounds if isinstance(b, _Item) else None
@@ -632,6 +635,47 @@ def _convex_solid(s: mechanics.Shape):
     return _box_solid(s)
 
 
+def _drilled_box(s: mechanics.Shape, shapes):
+    """Machine the placed box in world coordinates, sharing the result between collision checks and STEP."""
+    from OCP.BRepAlgoAPI import BRepAlgoAPI_Cut
+    from OCP.BRepPrimAPI import BRepPrimAPI_MakeCylinder
+    from OCP.gp import gp_Ax2, gp_Dir, gp_Pnt
+    from OCP.TopAbs import TopAbs_SOLID
+    from OCP.TopExp import TopExp_Explorer
+    from OCP.TopoDS import TopoDS
+
+    body = _box_solid(s)
+
+    def cut(origin, direction, radius, length):
+        axis = gp_Ax2(gp_Pnt(*origin), gp_Dir(*direction))
+        drill = BRepPrimAPI_MakeCylinder(axis, radius, length).Solid()
+        return BRepAlgoAPI_Cut(body, drill).Shape()
+
+    if s.role == "cage_clamp":
+        for rod in shapes:
+            if rod.owner == s.owner and rod.role == "cage_rod" and all(
+                    abs(rod.center[i] - s.center[i]) < s.size[i] / 2 for i in (0, 1)):
+                start = (*rod.center[:2], s.center[2] - s.size[2] / 2 - 1)
+                body = cut(start, (0, 0, 1), rod.size[0] / 2, s.size[2] + 2)
+    else:
+        ex, _, ez = mechanics.frame(s)
+        bz = sum((s.anchor[i] - s.center[i]) * ez[i] for i in range(3))
+        x0 = -s.size[0] / 2 - 1
+        origin = tuple(s.center[i] + bz * ez[i] + x0 * ex[i] for i in range(3))
+        body = cut(origin, ex, s.bore_radius, s.size[0] + 2 if s.bore_end is None else s.bore_end - x0)
+
+    solids = TopExp_Explorer(body, TopAbs_SOLID)
+    if solids.More():
+        first = TopoDS.Solid(solids.Current())
+        solids.Next()
+        if not solids.More():
+            return first
+    # A cut can split a plate into disconnected parts. Preserve every piece.
+    import build123d as bd
+
+    return bd.Compound(body)
+
+
 def _items(scene: Scene, table_holes: bool = True, use_vendor: bool = True, built: dict | None = None,
            *, raw_convex: bool = False) -> list[_Item]:
     # One template per part within this assembly. Placement returns a new
@@ -653,37 +697,9 @@ def _items(scene: Scene, table_holes: bool = True, use_vendor: bool = True, buil
         return bd.Pos(*s.anchor) * bd.Rot(0, 0, math.degrees(yaw)) * (_piece(s, local) if hasattr(s, "piece") else local)
 
     def box(s):
-        if not s.bore_radius and s.role != "cage_clamp":
-            shape = _convex_solid(s)
-            if raw_convex:
-                return shape
-            import build123d as bd
-
-            return bd.Solid(shape)
-
-        import build123d as bd
-
-        if s.role == "cage_clamp":
-            plate = bd.Pos(*s.center) * bd.Box(*s.size)
-            for rod in mech["shapes"]:
-                if rod.owner == s.owner and rod.role == "cage_rod" and all(
-                        abs(rod.center[i] - s.center[i]) < s.size[i] / 2 for i in (0, 1)):
-                    plate -= bd.Pos(*rod.center[:2], s.center[2]) * bd.Cylinder(rod.size[0] / 2, s.size[2] + 2)
-            return plate
-
-        local = bd.Box(*s.size)
-        if s.bore_radius > 0:  # the opening along local x, at the anchor's height (as the tracer takes it)
-            ez = mechanics.frame(s)[2]
-            bz = sum((s.anchor[i] - s.center[i]) * ez[i] for i in range(3))
-            if s.bore_end is None:
-                local -= bd.Pos(0, 0, bz) * bd.Rot(0, 90, 0) * bd.Cylinder(s.bore_radius, s.size[0] + 2)
-            else:  # open on the -x side, up to local x = bore_end
-                x0 = -s.size[0] / 2 - 1
-                local -= bd.Pos((x0 + s.bore_end) / 2, 0, bz) * bd.Rot(0, 90, 0) * bd.Cylinder(s.bore_radius, s.bore_end - x0)
-        if s.pitch or isinstance(s, mechanics.PlacedShape):
-            ex, _, ez = mechanics.frame(s)
-            return bd.Plane(origin=s.center, x_dir=ex, z_dir=ez).location * local
-        return bd.Pos(*s.center) * bd.Rot(0, 0, math.degrees(s.yaw)) * local
+        shape = (_drilled_box(s, mech["shapes"]) if s.bore_radius or s.role == "cage_clamp"
+                 else _convex_solid(s))
+        return shape if raw_convex else _wrap(shape)
 
     mech = mechanics.build(scene) if built is None else built
     items = []
@@ -757,7 +773,7 @@ def _boxes_meet(a, b) -> bool:
 
 
 def _convex_common(a, b) -> tuple[float, float, float]:
-    """Volume, horizontal depth and lowest z of the intersection of two convex solids."""
+    """Volume, horizontal depth and lowest z of the intersection of two OpenCascade solids."""
     from OCP.Bnd import Bnd_Box
     from OCP.BRepAlgoAPI import BRepAlgoAPI_Common
     from OCP.BRepBndLib import BRepBndLib
@@ -885,9 +901,11 @@ def scene_collisions(scene: Scene, use_vendor: bool = True, items: list[_Item] |
         return solids[key]
 
     found = []
+    schedule = native.CollisionSchedule([i.bounds for i in items])
     for n, a in enumerate(items):
-        for b in items[n + 1:]:
-            if _checked(a, b) and _may_overlap(a, b):
+        for j in schedule.following(n):
+            b = items[j]
+            if _checked(a, b) and _may_overlap(a, b, scheduled=True):
                 hit = _collision(a, b, solid(a), solid(b))
                 if hit:
                     found.append(hit)
@@ -904,18 +922,21 @@ def _table_collisions(scene: Scene, items: list[_Item], solid) -> list[dict]:
     if slab is None or t is None:
         return []
     found = []
+    slab_solid = None
     for i in items:
         if not _may_overlap(i, slab):
             continue
         from OCP.TopoDS import TopoDS_Solid
 
         body = solid(i)
+        if slab_solid is None:
+            slab_solid = _box_solid(slab)
         if isinstance(body, TopoDS_Solid):
-            volume, _, bottom = _convex_common(body, _box_solid(slab))
+            volume, _, bottom = _convex_common(body, slab_solid)
         else:
             import build123d as bd
 
-            common = body.intersect(bd.Solid(_box_solid(slab)))
+            common = body.intersect(bd.Solid(slab_solid))
             shapes = [] if common is None else (list(common) if isinstance(common, (list, tuple)) else [common])
             volume = sum(getattr(c, "volume", 0.0) for c in shapes)
             bottom = min((c.bounding_box().min.Z for c in shapes if getattr(c, "volume", 0.0) > 0), default=0.0)
@@ -944,14 +965,15 @@ def export_step(scene: Scene, path: str | Path, table_holes: bool = True, use_ve
     children, rows = [], []
     for b in bodies:
         label = _label(b)
+        solids = list(b.solid.solids())
         if b.source == "vendor":  # keep the vendor's own solids and colours, grouped under one name
-            child = bd.Compound(label=label, children=list(b.solid.solids()))
+            child = bd.Compound(label=label, children=solids)
         else:
             child = b.solid
             child.label = label
             child.color = bd.Color(*_COLORS.get(b.kind, _HARDWARE_COLOR))
         children.append(child)
-        rows.append({"name": label, "source": b.source, "volume_mm3": round(sum(s.volume for s in b.solid.solids()), 1)})
+        rows.append({"name": label, "source": b.source, "volume_mm3": round(sum(s.volume for s in solids), 1)})
     if not bd.export_step(bd.Compound(label=scene.name, children=children), str(path)):
         raise RuntimeError(f"could not write the STEP file to {path}")
     hits = scene_collisions(scene, use_vendor, items, {mechanics.instance(b): b.solid for b in bodies})["collisions"]

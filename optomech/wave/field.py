@@ -4,7 +4,7 @@ its irradiance, the grids it is sampled on and the intensity image."""
 from __future__ import annotations
 
 import math
-from collections.abc import Sequence
+from numbers import Integral
 
 import numpy as np
 
@@ -13,12 +13,19 @@ from .beamlets import Beamlets, _copy_rows
 from .launch import MIN_FIELD_POWER, FieldError
 from .matrices import _C, _F
 
+# Contiguous scalar arrays are borrowed by the grid evaluator. Only indexed
+# polarization rows need packing, bounded independently of the grid tile.
+_BEAM_TILE = 8192
 
-def field(b: Beamlets, pts: np.ndarray, grad: bool = False):
+
+def field(b: Beamlets, pts: np.ndarray, grad: bool = False, *, batch_size: int = _BEAM_TILE):
     """Field and optional x/y derivatives at m points. Scalar fields have shape (m,), polarized fields
     (m, 2 per independent copy). The derivatives add a final axis of length two."""
+    if isinstance(batch_size, bool) or not isinstance(batch_size, Integral) or batch_size < 1:
+        raise ValueError("batch_size must be a positive integer")
+    batch_size = int(batch_size)
     pts = np.require(pts, dtype=_F, requirements=("C", "A"))
-    copies: Sequence[slice | np.ndarray] = (slice(None),) if b.pol is None else _copy_rows(b)
+    copies = [None] if b.pol is None else _copy_rows(b)
     width = 1 if b.pol is None else 2
     E = np.empty((len(pts), width * len(copies)), dtype=_C)
     dE = np.empty((*E.shape, 2) if grad else (0, 0, 2), dtype=_C)
@@ -27,15 +34,25 @@ def field(b: Beamlets, pts: np.ndarray, grad: bool = False):
         # For unpolarized light the two copies often differ only in their Jones vectors.
         # Share the exponential only on an exact row-for-row match. Keep the two sums incoherent.
         first, second = copies
-        if all(np.array_equal(x[first], x[second]) for x in (b.q, b.p, b.opl, b.Q, b.c)):
-            paired = np.require(b.pol[second], dtype=_C, requirements=("C", "A"))
-            copies, width = (first,), 4
+        if len(first) == len(second) and all(
+                np.array_equal(x[first[a:a + batch_size]], x[second[a:a + batch_size]])
+                for x in (b.q, b.p, b.opl, b.Q, b.c) for a in range(0, len(first), batch_size)):
+            paired = second
+            copies, width = [first], 4
     for i, rows in enumerate(copies):
-        pol = None if b.pol is None else np.require(b.pol[rows], dtype=_C, requirements=("C", "A"))
-        inputs = tuple(np.require(x[rows], dtype=dtype, requirements=("C", "A"))
-                       for x, dtype in zip((b.q, b.p, b.opl, b.Q, b.c), (_F, _F, _F, _C, _C)))
-        count = 1 if len(inputs[0]) * len(pts) < 8192 else workers()
-        native.field_sum(*inputs, float(b.k), pts, grad, E, dE, pol, paired, i * width, count)
+        n = len(b.c) if rows is None else len(rows)
+        count = 1 if n * len(pts) < 8192 else workers()
+        # Scalar recurrence makes a single cancellation decision for the entire
+        # coherent group. Keep it fused and let the kernel stream the columns.
+        size = max(1, n) if rows is None else batch_size
+        for a in range(0, max(1, n), size):
+            sel = slice(None) if rows is None else rows[a:a + size]
+            pol = None if b.pol is None else np.require(b.pol[sel], dtype=_C, requirements=("C", "A"))
+            other = None if paired is None else np.require(b.pol[paired[a:a + size]], dtype=_C, requirements=("C", "A"))
+            inputs = tuple(np.require(x[sel], dtype=dtype, requirements=("C", "A"))
+                           for x, dtype in zip((b.q, b.p, b.opl, b.Q, b.c), (_F, _F, _F, _C, _C)))
+            native.field_sum(*inputs, float(b.k), pts, grad, E, dE, pol, other, i * width, count,
+                             a > 0, a + size >= n)
     if b.pol is None:
         return E[:, 0], (dE[:, 0] if grad else None)
     return E, (dE if grad else None)

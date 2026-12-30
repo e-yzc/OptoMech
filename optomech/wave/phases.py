@@ -41,15 +41,11 @@ def _branch_signs(L: Launch, local: np.ndarray, keys: np.ndarray, first: int, c:
     if m < 2:
         return np.ones(m)
     found, j = _found(L, local, keys, first) if arrived is None else arrived
-    a = np.repeat(np.arange(m), found.shape[1])[found.ravel()]
-    b = j.ravel()[found.ravel()]
-    if a.size == 0:
-        return np.ones(m)
-    a, b = np.concatenate([a, b]), np.concatenate([b, a])
-    o = np.argsort(a, kind="stable")
-    start = np.searchsorted(a[o], np.arange(m + 1))
     order = np.argsort(-np.abs(c), kind="stable")
-    return _flood_signs(start, np.ascontiguousarray(b[o]), np.ascontiguousarray(c), order).astype(_F)
+    sign = np.empty(m, dtype=np.int8)
+    native.arrival_signs(np.ascontiguousarray(found), np.ascontiguousarray(j, dtype=np.int64),
+                         np.ascontiguousarray(c), order.astype(np.int64, copy=False), sign)
+    return sign.astype(_F)
 
 
 @np.errstate(divide="ignore", invalid="ignore", over="ignore")

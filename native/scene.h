@@ -22,6 +22,7 @@ struct Source {
     Value body;
     double wavelength_nm = 0;
     std::size_t first_ray = 0, count = 0;
+    physics::I wavelength_index = 0;
     double waist_diameter = 0, waist_position = 0, power = 1;
     bool wave = false;
     std::optional<Jones> polarization;
@@ -72,6 +73,10 @@ Vec world_vector(const Frame& frame, const Vec& local);
 Frame frame_from_axis(const Vec& axis);
 std::pair<double, std::vector<double>> lens_vertices(const std::vector<double>& thicknesses);
 std::array<double, 2> sunflower(std::size_t i, std::size_t n);
-Scene build_scene(const Value& root, Records& records);
+// Deferred scenes support unpolarized collimated and point launches only.
+// The caller fills a bounded span of the original pupil before transport.
+Scene build_scene(const Value& root, Records& records, bool defer_launch = false);
+void emit_pupil(const Source& source, std::size_t first, std::size_t stop,
+                std::vector<om::transport::Ray>& rays);
 
 } // namespace optomech

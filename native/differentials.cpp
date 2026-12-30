@@ -224,7 +224,7 @@ void apply_phase(const Launch& launch, const Source&, Beam& beam, const std::vec
     if (matrices.size() != n || arrivals.size() != n)
         throw std::logic_error("Inconsistent beamlet phase arrays");
     std::vector<int> turns(n);
-    std::vector<I> order(n), starts(n+1);
+    std::vector<I> order(n);
     std::vector<std::int8_t> signs(n);
     double brightest = -1;
     int reference = 0;
@@ -236,10 +236,6 @@ void apply_phase(const Launch& launch, const Source&, Beam& beam, const std::vec
     for (std::size_t i=0; i<n; ++i) {
         auto& b = beam.rows[i];
         const auto& row = *b.row;
-        for (auto j : arrivals[i]) if (j >= 0) {
-            ++starts[i+1];
-            ++starts.at(j+1);
-        }
         if (b.c == Complex{}) continue;
         const Matrix& m = matrices[i];
         Matrix turn = row.reflections
@@ -260,17 +256,10 @@ void apply_phase(const Launch& launch, const Source&, Beam& beam, const std::vec
         if (turns[i] != phase::invalid_turn) c = phase::rotate(c,turns[i]-reference);
     }
 
-    // Directed edges first and reverse edges second, as in the Python adapter.
-    std::partial_sum(starts.begin(),starts.end(),starts.begin());
-    auto cursor = starts;
-    std::vector<I> edges(starts.back());
-    for (bool reverse : {false,true})
-        for (std::size_t i=0; i<n; ++i)
-            for (auto j : arrivals[i]) if (j >= 0) edges[cursor[reverse ? j : i]++] = reverse ? i : j;
     std::iota(order.begin(),order.end(),0);
     auto c = [&](I i) { return beam.rows[i].c; };
     std::stable_sort(order.begin(),order.end(),[&](I i,I j) { return std::abs(c(i)) > std::abs(c(j)); });
-    phase::flood_signs(n,[&](I i) { return starts[i]; },[&](I i) { return edges[i]; }, c,
+    phase::arrival_signs(n,arrivals[0].size(),[&](I i,I j) { return arrivals[i][j]; },c,
         [&](I i) { return order[i]; },[&](I i) -> std::int8_t& { return signs[i]; });
     for (std::size_t i=0; i<n; ++i)
         if (signs[i] < 0) beam.rows[i].c = -beam.rows[i].c;

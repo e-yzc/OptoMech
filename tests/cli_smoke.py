@@ -34,7 +34,19 @@ def check(folder: Path) -> None:
     assert "optomech" in packages and not packages.intersection({"optiland", "vtk", "numba", "llvmlite"})
     for unused in ("threejs_materials/pbr_properties/_assets", "pip", "numpy/tests", "astropy", "sklearn", "sympy"):
         assert not (site / unused).exists(), unused
+    # Timestamp-based caches must survive archive creation and extraction.
+    for source in (site / "optomech").rglob("*.py"):
+        cache = source.parent / "__pycache__" / (source.stem + ".cpython-312.pyc")
+        header = cache.read_bytes()[:16]
+        if int.from_bytes(header[4:8], "little") == 0:
+            assert int.from_bytes(header[8:12], "little") == int(source.stat().st_mtime), source
     runtime.rename(root / "offline")
+    for name in ("singlet", "pair"):
+        ordered = json.loads(run("sequential", EXAMPLES / f"sequential/{name}.yaml", "--rays", "31",
+                                 "--batch-size", "7", "--bench", f"{name}.yaml"))
+        assert len(ordered["by_source"]) == 3
+    image = json.loads(run("irradiance", scene, "cam_reflected", "--bins", "8", "8", "--batch-size", "17"))
+    assert image["binned_power"] > 0
     assert json.loads(run("geometric", EXAMPLES / "clipped_beam.yaml"))["rays_blocked"] == 323
     parts = json.loads(run("parts", "--vendor", "tHoRlAbS"))["parts"]
     assert parts and all(p["vendor"] == "Thorlabs" for p in parts)

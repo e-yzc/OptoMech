@@ -22,6 +22,8 @@ struct Field {
     const Complex *pol, *paired;
     Complex *E, *dE;
     std::size_t n, stride, offset;
+    // A continued sum carries raw spatial derivatives until the final batch.
+    bool resume = false, finish = true;
 };
 
 // True for the regular-grid evaluator, false for direct summation.

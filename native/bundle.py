@@ -39,6 +39,8 @@ if __name__ == "__main__":
         # Preserve catalog order for the public list, independently of the lookup tables.
         print("#ifdef OPTOMECH_COMPLETE_CLI", file=out)
         print(f"constexpr auto listing_fingerprint = {listing_fingerprint(files)}ULL;", file=out)
+        glass = Path(materials.__file__).with_name("materials.yaml").read_bytes()
+        print(f"constexpr auto glass_fingerprint = {listing_fingerprint({'materials.yaml': glass})}ULL;", file=out)
         vendors = ", ".join(sorted({p["vendor"] for p in parts.values()}))
         print(f"constexpr auto listing_vendors = {json.dumps(vendors)};", file=out)
         emit(out, "listing", ((p["vendor"].lower(), textwrap.indent(json.dumps(listing_row(p), indent=2), "    "))

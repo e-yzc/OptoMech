@@ -1,6 +1,7 @@
 #pragma once
 #include "complex_math.h"
 #include <cstdint>
+#include <numeric>
 #include <stdexcept>
 #include <vector>
 
@@ -55,6 +56,33 @@ void flood_signs(std::size_t n, const Start& start, const Neighbours& nbr, const
             }
         }
     }
+}
+
+// Build the undirected adjacency in the exact traversal order of a
+// stable grouping of directed edges, then reverse edges. No edge sort or
+// second copy of the directed graph is needed.
+template<class Arrival, class Amplitudes, class Order, class Signs>
+void arrival_signs(std::size_t n, std::size_t k, const Arrival& arrival, const Amplitudes& c,
+                   const Order& order, const Signs& sign) {
+    std::vector<Int> starts(n+1);
+    for (std::size_t i=0; i<n; ++i)
+        for (std::size_t slot=0; slot<k; ++slot) {
+            Int j = arrival(i,slot);
+            if (j < 0) continue;
+            if (std::size_t(j) >= n) throw std::invalid_argument("Beamlet neighbour out of range");
+            ++starts[i+1];
+            ++starts[j+1];
+        }
+    std::partial_sum(starts.begin(),starts.end(),starts.begin());
+    auto cursor = starts;
+    std::vector<Int> edges(starts.back());
+    for (bool reverse : {false,true})
+        for (std::size_t i=0; i<n; ++i)
+            for (std::size_t slot=0; slot<k; ++slot) {
+                Int j = arrival(i,slot);
+                if (j >= 0) edges[cursor[reverse ? j : i]++] = reverse ? i : j;
+            }
+    flood_signs(n,[&](Int i) { return starts[i]; },[&](Int i) { return edges[i]; },c,order,sign);
 }
 
 // Number of line foci on a main ray segment from its four launch differentials.

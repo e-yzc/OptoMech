@@ -22,10 +22,15 @@ def _fibre_port(frac=0.0, block=None, iris=False):
     return summarize(scene, trace(scene))["detectors"]["out"]
 
 
-def test_remapped_gaussians_with_partial_overlap_and_a_common_edge_loss():
+def test_remapped_gaussians_with_partial_overlap_and_a_common_edge_loss(monkeypatch):
+    from importlib import import_module
+
     import numpy as np
 
     from optomech import wave
+
+    # Force the two arms into different mode integration tiles.
+    monkeypatch.setattr(import_module("optomech.wave.coupling"), "_BEAM_TILE", 1)
 
     # E± = exp(-((x ± d)² + y²)/2). Mutual overlap exp(-d²) = 1/2,
     # overlap with the centred mode exp(-d²/4). The resolved field holds

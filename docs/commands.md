@@ -112,7 +112,7 @@ returns the full result.
 | `lens-audit` | `audit_lens_file` | Compare a lens record with a Zemax or CODE V file |
 | `lens-import` | `import_lens_file` | Draft a lens record from a Zemax or CODE V file |
 | `stream` | none | Write geometric detector crossings in batches |
-| `sequential` | `sequential_design` | Trace a fixed prescription or convert it to a bench scene |
+| `sequential` | `sequential_design` | Trace or optimize a prescription, calculate PSF and MTF or export a bench |
 | `physical` | `physical_optics` | Propagate scalar fields, combine paths and measure fibre overlap |
 | `diffraction` | `pupil_diffraction` | Propagate a sampled pupil field (`wave` extra) |
 | `fiber-scan` | `fiber_scan` | Axial fibre coupling scan after one lens (`wave` extra) |
@@ -291,6 +291,15 @@ Missing illumination breaks the sequence. Sampling stability alone cannot establ
 
 ## beam
 
+For a large coherent bundle, set `--batch-size` to trace the launches in groups
+while retaining the information needed for interference across groups. In Python
+use `optomech.trace_coherent(scene, batch_size=2048)`. The result normally omits
+segment history. Mixed sources, selected monitor crossings and physical propagation
+use the full trace. Set `--memory-mb` to budget estimated numeric storage in MiB,
+including retained crossings and neighbour indices. This disables full-trace
+fallback. Process memory also includes the interpreter, libraries and report
+arrays. In MCP the corresponding arguments are `batch_size` and `memory_mb`.
+
 ```
 optomech beam SCENE DETECTOR [--source NAME] [--direction forward|backward|both] [--png FILE]
                                [--rays N] [--no-blocking] [--field-quality progressive|fast|full]
@@ -322,7 +331,7 @@ On a fibre face, `wave.coupling` is the share of the light at the detector that 
 uv run optomech beam examples/fiber_to_fiber.yaml fiber_out --png beam.png
 ```
 
-MCP: `beam_profile(detector, scene_yaml | scene_path, source, png_path, direction, rays, blocking, field_quality)`, the same
+MCP: `beam_profile(detector, scene_yaml | scene_path, source, png_path, direction, rays, blocking, field_quality, batch_size, memory_mb)`, the same
 arguments (`blocking=False` is `--no-blocking`).
 
 ## stream
@@ -958,7 +967,11 @@ uv run optomech trace singlet_bench.yaml
 ```
 
 The MCP tool `sequential_design` returns `bench_yaml` inline. Set `export_only=true` to skip tracing.
-The trace uses the specified dimensions and leaves any optimization variables at their input values.
+Use `--optimize solved.yaml` to apply the bounded variables before tracing and export.
+Add `--imaging --samples 256` for the diffraction PSF and MTF, `--png spot.png` to
+plot both and `--defocus-mm -0.05 0 0.05` to compare image planes. Use new filenames.
+MCP accepts `optimize`, `imaging`, `samples`, `weights` and `defocus_mm` and returns
+the solved prescription in `prescription_yaml` when requested.
 
 ## physical
 

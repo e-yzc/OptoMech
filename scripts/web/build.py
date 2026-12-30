@@ -90,6 +90,7 @@ def editor():
 def build():
     licenses = [notices(), (ROOT / "LICENSE").read_text(encoding="utf8"),
                 (ROOT / "native/LICENSE.nanobind").read_text(encoding="utf8"),
+                (ROOT / "native/LICENSE.pocketfft").read_text(encoding="utf8"),
                 (ROOT / "native/vendor/yaml/License").read_text(encoding="utf8"),
                 (STATIC / "three/LICENSE").read_text(encoding="utf8"),
                 distribution("PyYAML").read_text("licenses/LICENSE")]

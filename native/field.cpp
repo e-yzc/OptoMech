@@ -16,7 +16,8 @@ using Jones = Array<const Complex, -1, 2>;
 bool field_sum(XY q, XY p, Array<const double, -1> opl, Array<const Complex, -1, 2, 2> Q,
                Array<const Complex, -1> c, double k, XY pts, bool grad,
                Array<Complex, -1, -1> E, Array<Complex, -1, -1, 2> dE,
-               std::optional<Jones> pol, std::optional<Jones> paired, size_t offset, size_t workers) {
+               std::optional<Jones> pol, std::optional<Jones> paired, size_t offset, size_t workers,
+               bool resume, bool finish) {
     const size_t n = q.shape(0), m = pts.shape(0), stride = E.shape(1);
     const size_t channels = paired ? 4 : pol ? 2 : 1;
     if (!workers || (paired && !pol))
@@ -45,7 +46,7 @@ bool field_sum(XY q, XY p, Array<const double, -1> opl, Array<const Complex, -1,
 
     Field field{q.data(), p.data(), opl.data(), Q.data(), c.data(), k, pts.data(),
                 pol ? pol->data() : nullptr, paired ? paired->data() : nullptr,
-                E.data(), dE.data(), n, stride, offset};
+                E.data(), dE.data(), n, stride, offset, resume, finish};
     nb::gil_scoped_release release;
     return evaluate(field, m, workers, grad);
 }
@@ -90,5 +91,5 @@ void bind_field(nb::module_ &m) {
     m.def("field_sum", &field_sum, "q"_a.noconvert(), "p"_a.noconvert(), "opl"_a.noconvert(),
           "Q"_a.noconvert(), "c"_a.noconvert(), "k"_a, "pts"_a.noconvert(), "grad"_a,
           "E"_a.noconvert(), "dE"_a.noconvert(), "pol"_a.none().noconvert(),
-          "paired"_a.none().noconvert(), "offset"_a, "workers"_a);
+          "paired"_a.none().noconvert(), "offset"_a, "workers"_a, "resume"_a=false, "finish"_a=true);
 }

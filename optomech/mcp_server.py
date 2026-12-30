@@ -51,7 +51,7 @@ def _guide_text() -> str:
 INSTRUCTIONS = """\
 OptoMech designs, simulates and optimizes free-space optical systems. Use trace_scene for non-sequential
 3D ray tracing, Gaussian beams and polarization, including clipping by Thorlabs mounting hardware.
-Use sequential_design to trace fixed prescriptions in surface order or to export a bench scene.
+Use sequential_design to trace, optimize or image a prescription and export a bench scene.
 
 How to work:
 1. Read `scene_guide` for the scene format. Request a topic for details.
@@ -248,16 +248,20 @@ def _prescription(scene_yaml, scene_path):
 @_tool
 def sequential_design(scene_yaml: str | None = None, scene_path: str | None = None, optimize: bool = False,
                       imaging: bool = False, export_only: bool = False, rays: int = 200,
-                      batch_size: int = 65536) -> dict[str, Any]:
-    """Trace a fixed prescription in surface order using rays per wavelength and return bench_yaml.
-    Use export_only=true to skip tracing. Sequential imaging and optimization are unavailable.
+                      batch_size: int = 65536, samples: int = 128, defocus_mm: list[float] | None = None,
+                      weights: list[float] | None = None) -> dict[str, Any]:
+    """Trace a prescription in surface order and return bench_yaml. Use export_only to skip tracing.
+    Set optimize for a solved prescription_yaml or imaging for PSF and MTF. Give relative incident
+    powers in wavelength order as weights and image plane offsets in mm as defocus_mm.
     """
     from .sequential.bench import to_bench
-    from .sequential.design import run_design
+    from .sequential.design import prescription_data, run_design
 
     spec = _prescription(scene_yaml, scene_path)
     spec, report = run_design(spec, optimize=optimize, imaging=imaging, export_only=export_only,
-                              rays=rays, batch_size=batch_size)
+                              rays=rays, batch_size=batch_size, samples=samples, defocus_mm=defocus_mm, weights=weights)
+    if optimize:
+        report["prescription_yaml"] = yaml.safe_dump(prescription_data(spec), sort_keys=False)
     report["bench_yaml"] = yaml.safe_dump(to_bench(spec), sort_keys=False)
     return report
 
@@ -432,6 +436,7 @@ def detector_irradiance(detector: str, scene_yaml: str | None = None, scene_path
 def beam_profile(detector: str, scene_yaml: str | None = None, scene_path: str | None = None, source: str | None = None,
                  png_path: str | None = None, direction: str = "both", rays: int | None = None,
                  allow_large: bool = False, blocking: bool = True, field_quality: str = "full",
+                 batch_size: int | None = None, memory_mb: int | None = None,
                  ctx: Context | None = None) -> dict[str, Any]:
     """The traced field at one detector or monitor, for a `gaussian` source (or a collimated one with diffraction: true).
 
@@ -453,7 +458,7 @@ def beam_profile(detector: str, scene_yaml: str | None = None, scene_path: str |
     allow_large=True traces even where the rays would take more memory than a trace takes without asking (about 4 GB,
     estimated from the ray counts); without it such a scene is refused, with the estimate, and nothing is traced.
     """
-    from .view.render import beam_hits, beam_report, png_target, render_beam
+    from .view.render import beam_hits, beam_report, png_target, render_beam, trace_beam
 
     check_field_quality(field_quality)
     scene = _traceable(scene_yaml, scene_path, rays, allow_large).with_direction(detector, direction)
@@ -462,7 +467,7 @@ def beam_profile(detector: str, scene_yaml: str | None = None, scene_path: str |
         if Path(png_path).suffix != ".png":
             raise SceneError(f"'png_path' must end in .png, got {png_path!r}")
         target = png_target(_user_path(png_path), _user_path(scene_path) if scene_path else None)
-    result = trace(scene, block=blocking, wave=True)
+    result = trace_beam(scene, batch_size, memory_mb, block=blocking)
     hits = beam_hits(scene, result, detector, source)
     out = beam_report(hits, result, detector, source, field_quality=field_quality, on_preview=_preview(ctx))
     if target is not None:

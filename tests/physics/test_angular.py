@@ -45,3 +45,14 @@ def test_undersampled_tilt_and_insufficient_padding_are_reported():
     assert any("wrap" in note for note in grid.diagnostics)
     with pytest.raises(SceneError, match="2048"):
         AngularGrid(1, 2048, 500)
+
+
+def test_complex_fft_rectangular_pupil_and_inverse():
+    from optomech.wave.fft import transform
+
+    field = np.zeros((17, 23), dtype=complex)
+    field[4, 7] = 1 + 2j
+    expected = (1 + 2j) * np.exp(-2j * math.pi * (np.arange(17)[:, None] * 4/17 + np.arange(23) * 7/23))
+    original = field.copy()
+    np.testing.assert_allclose(transform(field), expected, atol=4e-14, rtol=0)
+    np.testing.assert_allclose(transform(field, inverse=True), original, atol=2e-15, rtol=0)

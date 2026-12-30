@@ -119,7 +119,7 @@ from .polarization import (  # noqa: F401
     pbs_shares,
 )
 from .prism import _PROFILE_FORM, _ground, _prism, _profile, place_face, prism_corners, prism_frame  # noqa: F401
-from .sequential import _optimization, load_prescription, prescription_from_dict, validate_geometry  # noqa: F401
+from .sequential import load_prescription, prescription_from_dict, validate_geometry  # noqa: F401
 from .spectra import (  # noqa: F401
     _SPECTRUM_FORMS,
     AOI_DEFAULT,

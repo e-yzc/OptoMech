@@ -49,6 +49,9 @@ Both traces count the 323 rays stopped by the hardware. For a quick detector rep
 `geometric` runs entirely in C++ with the catalog compiled into the executable.
 The `parts` command reads a compiled listing and checks the installed catalog for edits.
 If the records have changed, the Python loader validates them before listing the parts.
+Fixed `sequential` traces, bench conversion and supported geometric `irradiance`
+reports also run in C++. The launcher uses the bundled interpreter for sequential
+optimization, diffraction imaging and requests outside the native command subset.
 Use `trace` for the full report, including diagnostics and collision checks.
 It and the remaining [commands](commands.md) use a private Python runtime. The archive
 includes STEP export, CAD checks, diffraction and fibre scans. You can run them without

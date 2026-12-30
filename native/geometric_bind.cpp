@@ -1,5 +1,6 @@
 #include "geometric.h"
 #include "image_bind.h"
+#include "image_cli.h"
 #include "records.h"
 #include "spot.h"
 #include "owned.h"
@@ -16,12 +17,32 @@ using Column = om::Array<const double, -1>;
 
 void bind_geometric(nb::module_& m) {
     using namespace nb::literals;
+    m.def("image_edges", [](double center, double size, std::size_t n) {
+        if (n > 16384) throw nb::value_error("Too many image bins");
+        om::Owned<double> edges(n+1);
+        image_edges(center,size,n,edges.data());
+        return edges.array();
+    });
+    m.def("normalize_image", [](om::Array<double,-1,-1> image, double area) {
+        om::check_rows(image.shape(0), image);
+        auto [power,peak] = normalize_image(image.data(), image.size(), area);
+        return nb::make_tuple(power,peak);
+    }, "image"_a.noconvert(), "area"_a);
     m.def("bin_power", [](Column x, Column y, Column w, om::Array<const Image::I,-1> ray,
                           Column nm, om::Array<const double,-1,3> dir, nb::tuple request) {
         om::check_rows(w.size(),x,y,w,ray,nm,dir);
         const auto image = make_image(request);
         nb::gil_scoped_release release;
         return bin_power(w.size(),x.data(),y.data(),w.data(),ray.data(),nm.data(),dir.data(),image);
+    });
+    m.def("geometric_image", [](const std::string& text, nb::callable part, nb::callable material,
+                                 const std::string& detector, const std::vector<std::string>& options,
+                                 std::size_t workers) {
+        Records records([&](const std::string& key){return nb::cast<std::string>(part(key));},
+                        [&](const std::string& key){return nb::cast<std::string>(material(key));});
+        auto scene = build_scene(parse_yaml(text), records, true);
+        nb::gil_scoped_release release;
+        return geometric_image(std::move(scene), detector, options, workers);
     });
     m.def("geometric_report", [](const std::string& text, nb::callable part, nb::callable material,
                                   bool hits, std::size_t workers, std::optional<int> ghosts, bool no_field) {

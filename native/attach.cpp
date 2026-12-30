@@ -113,33 +113,15 @@ double spread_error(const Matrix& q, double k, double reach, const double* unit,
     return std::sqrt(2*k*largest)/3;
 }
 
-Selection select_width(const Launch& l, const std::vector<TrialRay>& rows, const std::vector<double>& choices,
-                       const double* unit, std::size_t neighbours) {
-    Selection best, trial;
-    const auto n=rows.size();
-    std::vector<double> tilt(n);
-    const double k=2*pi/l.wavelength_mm;
-    for (double width : choices) {
-        trial.width = width;
-        trial.rays.resize(n);
-        for (std::size_t i=0; i<n; ++i) {
-            const auto& row=rows[i];
-            auto& ray=trial.rays[i];
-            ray.launch = beamlet_start(l,width,row.x,row.y,row.area);
-            auto& m=row.J;
-            ray.detector = transfer(ray.launch.Q,block(m,0),block(m,2),block(m,8),block(m,10));
-            ray.detector.regular &= !row.kinked;
-            ray.spread = row.kinked || !neighbours ? 0 : spread_error(ray.launch.Q,k,footprint(l,width),
-                                                                       unit+i*neighbours*4,neighbours);
-            tilt[i] = row.kinked ? 0 : tilt_error(ray.detector.Q,row.px,row.py,k);
-        }
-        trial.spread = reduction::sum(0,n,[&](auto i){return rows[i].weight*trial.rays[i].spread;});
-        trial.tilt = reduction::sum(0,n,[&](auto i){return rows[i].weight*tilt[i];});
-        if (trial.tilt <= tilt_target) return trial;
-        if (!best.width || std::max(trial.tilt,trial.spread) < std::max(best.tilt,best.spread))
-            std::swap(trial,best);
-    }
-    return best;
+Candidate candidate(const Launch& l, const TrialRay& row, double width, double k,
+                    const double* unit, std::size_t neighbours) {
+    Candidate ray;
+    ray.launch = beamlet_start(l,width,row.x,row.y,row.area);
+    auto& m=row.J;
+    ray.detector = transfer(ray.launch.Q,block(m,0),block(m,2),block(m,8),block(m,10));
+    ray.detector.regular &= !row.kinked;
+    ray.spread = row.kinked || !neighbours ? 0 : spread_error(ray.launch.Q,k,footprint(l,width),unit,neighbours);
+    return ray;
 }
 
 namespace {
@@ -244,7 +226,19 @@ Beam attach(const Launch& l, const Source& source, const Crossings& crossings) {
         const auto& h=*beam.rows[i].row->hit;
         return (total>0 ? h.power : 1.)*(h.opl-l.opl[h.id-source.first_ray]);
     })/(total>0 ? total : n);
-    auto best=select_width(l,rays,candidates(l,std::max(0.,path)),residuals.data(),6);
+    std::vector<Matrix> M(n);
+    std::vector<unsigned char> regular(n);
+    auto read = [&](std::size_t i) -> const TrialRay& { return rays[i]; };
+    auto write = [&](std::size_t i,const Candidate& trial) {
+        auto& b=beam.rows[i];
+        regular[i]=trial.detector.regular;
+        M[i]=trial.detector.M;
+        b.Q=trial.detector.Q;
+        b.c=trial.launch.amp*trial.detector.factor*std::sqrt(b.row->hit->power/b.row->launch_power);
+    };
+    auto best=select_width(l,n,read,write,candidates(l,std::max(0.,path)),residuals.data(),6);
+    if (std::find(regular.begin(),regular.end(),0)!=regular.end())
+        throw std::invalid_argument("degenerate beamlet map at detector");
     beam.width=best.width;
     beam.spread_error=best.spread;
     beam.tilt_error=best.tilt;
@@ -256,16 +250,6 @@ Beam attach(const Launch& l, const Source& source, const Crossings& crossings) {
             beam.launch_c.push_back(start.amp);
             beam.launch_Q.push_back(start.Q);
         }
-    }
-    std::vector<Matrix> M(n);
-    for (std::size_t i=0; i<n; ++i) {
-        auto& b=beam.rows[i];
-        const auto& trial=best.rays[i];
-        if (!trial.detector.regular)
-            throw std::invalid_argument("degenerate beamlet map at detector");
-        M[i]=trial.detector.M;
-        b.Q=trial.detector.Q;
-        b.c=trial.launch.amp*trial.detector.factor*std::sqrt(b.row->hit->power/b.row->launch_power);
     }
     apply_phase(l,source,beam,M,links);
     return beam;

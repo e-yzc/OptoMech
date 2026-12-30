@@ -35,6 +35,37 @@ struct NodeHash {
 
 enum Fate : unsigned char { Arriving=1, Clipped=2, Escaped=4, Stopped=8, Unfinished=16 };
 
+inline unsigned char terminal(std::int8_t status) {
+    switch (status) {
+        case physics::DETECTED: return Arriving;
+        case physics::ESCAPED: return Escaped;
+        case physics::BLOCKED: case physics::RING: case physics::EDGE_STOP:
+        case physics::FROM_BEHIND: case physics::ABSORBED: case physics::EVANESCENT:
+            return Stopped;
+        default: return 0;
+    }
+}
+
+// Include coincident polarization paths even if only one line is drawn.
+// One byte per requested launch, independent of segment count or largest ID.
+inline void summary(const Index* ray, const Index* surface, const std::int8_t* status,
+                    const std::int32_t* clip, std::size_t n, const Index* ids, std::size_t count,
+                    const Index* phase, std::size_t phases, unsigned char* out) {
+    if (!count) return;
+    std::unordered_map<Index, unsigned char> masks;
+    masks.reserve(count);
+    for (std::size_t j=0; j<count; ++j) masks.emplace(ids[j],0);
+    for (std::size_t i=0; i<n; ++i) {
+        auto it = masks.find(ray[i]);
+        if (it==masks.end()) continue;
+        auto& mask = it->second;
+        mask |= terminal(status[i]);
+        if (clip[i]>=0) mask |= Clipped;
+        if (phases && std::find(phase,phase+phases,surface[i])!=phase+phases) mask |= 32;
+    }
+    for (std::size_t j=0; j<count; ++j) out[j] = masks.at(ids[j]);
+}
+
 inline void fates(const Index *ray, const Index *bounce, const double *start, const double *end,
                   const std::int8_t *status, const std::int32_t *clip, const Index *rows,
                   std::size_t count, unsigned char *out) {
@@ -54,15 +85,10 @@ inline void fates(const Index *ray, const Index *bounce, const double *start, co
     paths.clear();
     for (std::size_t j=count; j--;) {
         auto i = rows[j];
-        switch (status[i]) {
-            case physics::DETECTED: out[j] |= Arriving; break;
-            case physics::ESCAPED: out[j] |= Escaped; break;
-            case physics::BLOCKED: case physics::RING: case physics::EDGE_STOP:
-            case physics::FROM_BEHIND: case physics::ABSORBED: case physics::EVANESCENT:
-                out[j] |= Stopped; break;
-            default:
-                auto child = paths.find(node(i,true));
-                out[j] |= child == paths.end() ? static_cast<unsigned char>(Unfinished) : child->second;
+        if (auto fate = terminal(status[i])) out[j] |= fate;
+        else {
+            auto child = paths.find(node(i,true));
+            out[j] |= child == paths.end() ? static_cast<unsigned char>(Unfinished) : child->second;
         }
         paths[node(i,false)] |= out[j];
     }

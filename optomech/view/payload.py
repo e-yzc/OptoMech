@@ -319,23 +319,20 @@ STOPS = (K.BLOCKED, K.RING, K.EDGE_STOP, K.FROM_BEHIND, K.ABSORBED, K.EVANESCENT
 def ray_status(scene: Scene, res: TraceResult, ids) -> dict[int, tuple[str | None, str, bool]]:
     """One summary per launch. Mixed means its children ended in different ways.
     The viewer filters individual paths with _segment_fates, including the shared path to each split."""
+    from .._native import native
+
     firsts, names = _source_of(res)
-    phase = {k for k, s in enumerate(scene.traced_surfaces) if s.kind in ("phase", "phase_mirror")}
-    ids = np.asarray(ids, dtype=np.int64)
-    m = np.nonzero(np.isin(res.seg_ray, ids))[0]
-    ray = res.seg_ray[m]
-    arrives = set(ray[res.seg_status[m] == K.DETECTED].tolist())
-    stops = set(ray[np.isin(res.seg_status[m], STOPS)].tolist())
-    escapes = set(ray[res.seg_status[m] == K.ESCAPED].tolist())
-    clips = set(ray[res.seg_clipped[m] >= 0].tolist())
-    phased = set(ray[np.isin(res.seg_surface[m], list(phase))].tolist()) if phase else set()
+    phase = [k for k, s in enumerate(scene.traced_surfaces) if s.kind in ("phase", "phase_mirror")]
+    ids = np.ascontiguousarray(ids, dtype=np.int64)
+    masks = native.viewer_summary(res.seg_ray, res.seg_surface, res.seg_status, res.seg_clipped,
+                                  ids, np.asarray(phase, dtype=np.int64))
     out = {}
-    for r in ids.tolist():
-        source = names[int(np.searchsorted(firsts, r, side="right")) - 1] if firsts.size else None
-        mixed = sum((r in stops, r in arrives, r in escapes)) > 1
-        status = ("mixed" if mixed else "stopped" if r in stops else "clipped" if r in clips
-                  else "arriving" if r in arrives else "escaped" if r in escapes else "unfinished")
-        out[int(r)] = (source, status, r in phased)
+    sources = np.searchsorted(firsts, ids, side="right") - 1
+    for r, index, mask in zip(ids.tolist(), sources.tolist(), masks.tolist()):
+        terminal = mask & 13  # arriving, escaped, stopped, excluding clipping
+        status = ("mixed" if terminal & (terminal - 1) else "stopped" if mask & 8 else "clipped" if mask & 2
+                  else "arriving" if mask & 1 else "escaped" if mask & 4 else "unfinished")
+        out[r] = (names[index] if firsts.size else None, status, bool(mask & 32))
     return out
 
 

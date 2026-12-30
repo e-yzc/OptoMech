@@ -56,6 +56,14 @@ def geometric_trace(path: str | Path, *, hits: bool = False, ghosts: int | None 
     return json.loads(_run(path, hits, ghosts, no_field))
 
 
+def geometric_image(path: str | Path, detector: str, *options: str) -> dict:
+    """Stream a scalar point or collimated source scene using the native irradiance command options."""
+    from ._native import native, workers
+
+    return json.loads(native.geometric_image(Path(path).read_text(encoding="utf-8-sig"), _part,
+                                             _material, detector, options, workers()))
+
+
 def main(args: list[str]) -> int:
     import argparse
 

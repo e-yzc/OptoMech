@@ -84,22 +84,20 @@ void bind_attach(nb::module_& m) {
         double width;
         {
             nb::gil_scoped_release release;
-            std::vector<TrialRay> rows(n);
-            for (std::size_t i=0; i<n; ++i) {
-                rows[i]={sample(i,0),sample(i,1),area(i),weight(i),p(i,0),p(i,1),{},kink(i)};
-                std::copy_n(jac.data()+16*i,16,rows[i].J.begin());
-            }
-            auto best=select_width(l,rows,choices,unit.data(),unit.shape(1));
-            width=best.width;
-            for (std::size_t i=0; i<n; ++i) {
-                const auto& trial=best.rays[i];
+            auto read = [&](std::size_t i) {
+                TrialRay row{sample(i,0),sample(i,1),area(i),weight(i),p(i,0),p(i,1),{},kink(i)};
+                std::copy_n(jac.data()+16*i,16,row.J.begin());
+                return row;
+            };
+            auto write = [&](std::size_t i,const Candidate& trial) {
                 amp[i]=trial.launch.amp;
                 write_matrix(q0,i,trial.launch.Q);
                 write_matrix(q,i,trial.detector.Q);
                 factor[i]=trial.detector.factor;
                 regular[i]=trial.detector.regular;
                 spread[i]=trial.spread;
-            }
+            };
+            width=select_width(l,n,read,write,choices,unit.data(),unit.shape(1)).width;
         }
         return nb::make_tuple(width,amp.array(),q.array(),factor.array(),regular.array(),spread.array(),q0.array());
     });

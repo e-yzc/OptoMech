@@ -91,6 +91,7 @@ def build(*, with_cad=True):
         "--add-data", f"{ROOT / 'native/vendor/yaml/License'}:libyaml",
         "--add-data", f"{ROOT / 'LICENSE'}:.",
         "--add-data", f"{ROOT / 'native/LICENSE.nanobind'}:.",
+        "--add-data", f"{ROOT / 'native/LICENSE.pocketfft'}:.",
         "--icon", str(ROOT / "scripts/optic.png"), *flags,
     ]
     for module in EXCLUDED:

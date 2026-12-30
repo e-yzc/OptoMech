@@ -21,6 +21,11 @@ struct Ray {
     Status status;
 };
 
+// Inline the shared surface math so the compiler can vectorize transmitted rays.
+template<bool dense = false>
+#if defined(__GNUC__) || defined(__clang__)
+__attribute__((always_inline))
+#endif
 inline Ray advance(const Face& f, std::size_t k, bool image, double& z, Ray r) {
     using namespace physics;
     auto [x, y, dx, dy, dz, power, opl, surface, status] = r;
@@ -29,14 +34,24 @@ inline Ray advance(const Face& f, std::size_t k, bool image, double& z, Ray r) {
     // A sphere also has a far sheet. Choose the first forward crossing
     // of the vertex sheet inside the physical aperture.
     double t = Infinity;
-    bool outside = false;
-    for (double d : {a, b}) {
-        if (disc < 0 || !(d > 1e-9 && d < t) || c * (lz + d * dz) > 1.000001) continue;
-        if (square(x + d * dx) + square(y + d * dy) <= f.radius_sq) t = d;
-        else outside = true;
+    if constexpr (dense) {
+        // Common transmitted path. Test both roots because the stable
+        // quadratic can return them in either order.
+        const bool use_a = (a > 1e-9) & (c * (lz + a * dz) <= 1.000001);
+        const bool use_b = (b > 1e-9) & (c * (lz + b * dz) <= 1.000001);
+        t = std::min(use_a ? a : Infinity, use_b ? b : Infinity);
+    } else {
+        bool outside = false;
+        for (double d : {a, b}) {
+            if (disc < 0 || !(d > 1e-9 && d < t) || c * (lz + d * dz) > 1.000001) continue;
+            if (square(x + d * dx) + square(y + d * dy) <= f.radius_sq) t = d;
+            else outside = true;
+        }
+        if (!std::isfinite(t))
+            return {x, y, dx, dy, dz, 0, opl, k, outside ? clipped : missed};
     }
-    if (!std::isfinite(t))
-        return {x, y, dx, dy, dz, 0, opl, k, outside ? clipped : missed};
+    const bool crosses = (disc >= 0) & (t < Infinity);
+    if constexpr (dense) t = crosses ? t : 0.;
     x += t * dx;
     y += t * dy;
     z += t * dz;
@@ -51,22 +66,39 @@ inline Ray advance(const Face& f, std::size_t k, bool image, double& z, Ray r) {
     my /= norm;
     mz /= norm;
     const double cosi = -(dz * mz + dx * mx + dy * my);
-    if (cosi <= 0) return {x, y, dx, dy, dz, 0, opl, k, missed};
+    if (!dense && cosi <= 0) return {x, y, dx, dy, dz, 0, opl, k, missed};
     const double sin2 = transmitted_sine_sq(f.ratio, cosi);
-    if (sin2 > 1.) return {x, y, dx, dy, dz, 0, opl, k, tir};
-    const double cost = std::sqrt(1. - sin2);
+    if (!dense && sin2 > 1.) return {x, y, dx, dy, dz, 0, opl, k, tir};
+    const double cost = std::sqrt(std::max(0., 1. - sin2));
     power *= 1. - reflectance(cosi, cost, f.ratio, -1.);
     std::tie(dx, dy, dz) = transmit(dx, dy, dz, mx, my, mz, f.ratio, cosi, cost);
     const double length = std::sqrt(dz * dz + dx * dx + dy * dy);
     dx /= length;
     dy /= length;
     dz /= length;
-    return {x, y, dx, dy, dz, power, opl, k, detected};
+    const bool ok = crosses & (x*x + y*y <= f.radius_sq) & (cosi > 0) & (sin2 <= 1.);
+    return {x, y, dx, dy, dz, power, opl, k, dense && !ok ? missed : detected};
 }
 
 struct Summary {
     std::size_t counts[4]{};
     optomech::reduction::Accumulator weight, sx, sy, sr2, sopl;
+
+    void merge(const Summary& s) {
+        for (std::size_t i=0; i<4; ++i) counts[i] += s.counts[i];
+        weight.add(s.weight.value());
+        sx.add(s.sx.value());
+        sy.add(s.sy.value());
+        sr2.add(s.sr2.value());
+        sopl.add(s.sopl.value());
+    }
+
+    std::array<double, 5> metrics() const {
+        const double w = weight.value();
+        if (!w) return {};
+        const double x = sx.value()/w, y = sy.value()/w;
+        return {w, x, y, std::sqrt(std::max(0., sr2.value()/w - x*x - y*y)), sopl.value()/w};
+    }
 
     void record(const Ray& r) {
         ++counts[r.status];
@@ -81,53 +113,110 @@ struct Summary {
     }
 };
 
+// Surface-local columns keep contiguous lanes in the same cache. Keep the
+// previous face until the entire strip has passed the transmission checks.
+inline constexpr std::size_t strip = 64;
+struct Columns {
+    double x[strip], y[strip], z[strip], dx[strip], dy[strip], dz[strip], w[strip], opl[strip];
+
+    Ray read(std::size_t i) const {
+        return {x[i], y[i], dx[i], dy[i], dz[i], w[i], opl[i], 0, detected};
+    }
+
+    void write(std::size_t i, const Ray& r, double depth) {
+        x[i] = r.x; y[i] = r.y; z[i] = depth;
+        dx[i] = r.dx; dy[i] = r.dy; dz[i] = r.dz;
+        w[i] = r.power; opl[i] = r.opl;
+    }
+};
+
+inline bool transmit_strip(const Face& face, std::size_t n, const Columns& before, Columns& after) {
+    unsigned bad = 0;
+    for (std::size_t i=0; i<n; ++i) {
+        double z = before.z[i];
+        const auto r = advance<true>(face, 0, false, z, before.read(i));
+        after.write(i, r, z);
+        bad |= r.status;
+    }
+    return !bad;
+}
+
+struct MeritSample {
+    double x, y, weight;
+};
+
 // The caller can retain individual rays or feed a detector consumer. Summary
 // mode alone uses a capped scratch array regardless of the launch count.
 inline Summary trace(const std::vector<Face>& faces, double launch, double pupil, double power,
                      double wavelength_nm, std::size_t count, std::size_t batch_size, std::size_t workers,
-                     double* output = nullptr, transport::HitSink* sink = nullptr, std::size_t offset = 0) {
+                     double* output = nullptr, transport::HitSink* sink = nullptr, std::size_t offset = 0,
+                     double* sphere = nullptr, MeritSample* merit = nullptr) {
     if (faces.empty() || !count || !batch_size || !workers)
         throw std::invalid_argument("Expected ordered faces and positive ray, batch and worker counts");
     batch_size = std::min({count, batch_size, std::size_t(262144)});
-    std::vector<Ray> scratch(batch_size);
+    // Merge in fixed global groups even when a user batch ends inside a group.
+    if (batch_size >= strip) batch_size -= batch_size % strip;
+    const bool collect = batch_size >= strip && !sink;
+    std::vector<Summary> partial(collect ? batch_size/strip : 0);
+    std::vector<Ray> scratch(collect ? 0 : batch_size);
+    Summary pending;
     Summary result;
     physics::I path = 0;
     for (std::size_t i = 1; i <= faces.size(); ++i)
         path = (path * transport::multiplier + i) % transport::modulus;
     const double incident = power * (1. / count);
     transport::for_launch_batches(count, batch_size, [&](std::size_t first, std::size_t last) {
-        Ray* rows = scratch.data();
         std::atomic<std::size_t> next{0};
         const auto stop = last-first;
         parallel_for(stop, stop < 512 ? 1 : workers, [&](auto, auto) {
-            // Process a cache-resident strip surface by surface. Independent
-            // launches can overlap the square roots and divisions in refraction.
-            constexpr std::size_t strip = 64;
-            double z[strip];
-            // Load balance clipped rays and workers with different speeds.
+            Columns lanes[2];
             for (;;) {
                 const auto base = next.fetch_add(strip, std::memory_order_relaxed);
                 if (base >= stop) break;
                 const auto n = std::min(strip, stop-base);
-                auto* ray = rows + base;
                 for (std::size_t i=0; i<n; ++i) {
                     const auto [u, v] = optomech::sunflower(first+base+i, count);
-                    ray[i] = {u*pupil/2, v*pupil/2, 0., 0., 1., incident, 0, 0, detected};
-                    z[i] = launch;
+                    lanes[0].write(i, {u*pupil/2, v*pupil/2, 0., 0., 1., incident, 0, 0, detected}, launch);
                 }
-                for (std::size_t k=0; k<faces.size(); ++k)
-                    for (std::size_t i=0; i<n; ++i)
-                        if (ray[i].status == detected)
-                            ray[i] = advance(faces[k], k, k+1 == faces.size(), z[i], ray[i]);
+                std::size_t k = 0;
+                // If any lane is exceptional, restart just this face from
+                // intact input columns and classify each crossing separately.
+                while (k+1 < faces.size() && transmit_strip(faces[k], n, lanes[k%2], lanes[1-k%2])) ++k;
+                const auto& input = lanes[k%2];
+                Summary local;
+                for (std::size_t i=0; i<n; ++i) {
+                    double z = input.z[i];
+                    Ray r = input.read(i);
+                    for (auto j=k; j<faces.size() && r.status == detected; ++j) {
+                        if (sphere && j+1 == faces.size()) {
+                            // Reference sphere centred on the on-axis image point in air.
+                            const double d = faces[j].vertex-z;
+                            sphere[first+base+i] = r.opl + std::sqrt(d*d + r.x*r.x + r.y*r.y);
+                        }
+                        r = advance(faces[j], j, j+1 == faces.size(), z, r);
+                    }
+                    if (collect) local.record(r);
+                    else scratch[base+i] = r;
+                    if (merit) merit[first+base+i] = {r.x, r.y, r.power};
+                    if (output) {
+                        double* row = output + (first+base+i)*9;
+                        const double values[]{r.x,r.y,r.dx,r.dy,r.dz,r.power,r.opl,double(r.surface),double(r.status)};
+                        std::copy_n(values, 9, row);
+                    }
+                }
+                if (collect) partial[base/strip] = local;
             }
         });
-        for (std::size_t i = 0; i < last - first; ++i) {
-            const auto& r = rows[i];
-            result.record(r);
-            if (output) {
-                double* row = output + (first+i)*9;
-                const double values[]{r.x, r.y, r.dx, r.dy, r.dz, r.power, r.opl, double(r.surface), double(r.status)};
-                std::copy_n(values, 9, row);
+        if (collect) {
+            for (std::size_t i=0; i<stop; i+=strip) result.merge(partial[i/strip]);
+            return;
+        }
+        for (std::size_t i=0; i<stop; ++i) {
+            const auto& r = scratch[i];
+            pending.record(r);
+            if ((first+i+1)%strip == 0 || first+i+1 == count) {
+                result.merge(pending);
+                pending = {};
             }
             if (sink && r.status == detected) {
                 transport::Hit hit{{}, {}, offset + first+i, r.x, r.y, r.power, r.opl,

@@ -113,7 +113,7 @@ def test_progressive_field_previews(tmp_path, capsys, monkeypatch):
         return result.structured_content
 
     assert asyncio.run(compare("trace_scene", ["trace", str(path)])) == json.loads(json.dumps(full))
-    beam = asyncio.run(compare("beam_profile", ["beam", str(path), "det"], detector="det"))
+    beam = asyncio.run(compare("beam_profile", ["beam", str(path), "det", "--batch-size", "17"], detector="det", batch_size=17))
     assert beam["wave"] == full["detectors"]["det"]["wave"]
 
 
@@ -308,6 +308,10 @@ def test_sequential_design_export_and_errors():
         assert not result.is_error
         bench = scene_from_dict(yaml.safe_load(result.structured_content["bench_yaml"]))
         assert bench.elements[-1].position[0] == 56
+    design = call("sequential_design", {"scene_path": str(example), "optimize": True, "imaging": True,
+                                        "samples": 64, "defocus_mm": [0.], "weights": [0, 1, 0]}).structured_content
+    assert yaml.safe_load(design["prescription_yaml"])["lenses"][-1]["gap_after"] == design["image_gap_mm"]
+    assert design["imaging"]["through_focus"][0]["defocus_mm"] == 0
     assert call("sequential_design", {"scene_yaml": "bad: ["}).is_error
 
 

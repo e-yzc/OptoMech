@@ -17,7 +17,7 @@ def test_export_is_independent_and_preserves_existing_files(tmp_path, capsys):
     args = ["sequential", str(EXAMPLE), "--bench", str(out), "--export-only"]
     assert main(args) == 0
     report = json.loads(capsys.readouterr().out)
-    assert report["bench"] == str(out) and "deprecated" in report["warning"]
+    assert report["bench"] == str(out) and "by_source" not in report
     scene = load_scene(out)
     assert [s.wavelength_nm for s in scene.sources] == [486.1, 587.6, 656.3]
     assert scene.elements[-1].position[0] == pytest.approx(52.54)
@@ -106,11 +106,19 @@ def test_design_output_guards(tmp_path, capsys):
     path = tmp_path / "output.yaml"
     assert main(["sequential", str(PAIR), "--rays", "17", "--batch-size", "5"]) == 0
     assert json.loads(capsys.readouterr().out)["rays_per_wavelength"] == 17
-    for args in (["--optimize", str(path)], ["--png", str(path)],
+    for args in (["--optimize", str(path), "--bench", str(path)], ["--png", str(path)],
                  ["--export-only", "--bench", str(path), "--imaging"]):
         assert main(["sequential", str(PAIR), *args]) == 2
-        assert "deprecated" in json.loads(capsys.readouterr().out)["error"]
+        assert "error" in json.loads(capsys.readouterr().out)
         assert not path.exists()
     for args in (["--export-only"], ["--rays", "0"], ["--batch-size", "-1"]):
         assert main(["sequential", str(PAIR), *args]) == 2
         assert "error" in json.loads(capsys.readouterr().out)
+
+    png = tmp_path / "image.png"
+    args = ["sequential", str(PAIR), "--optimize", str(path), "--samples", "64", "--png", str(png)]
+    assert main(args) == 0
+    report = json.loads(capsys.readouterr().out)
+    assert load_prescription(path).lenses[-1].gap_after == report["image_gap_mm"]
+    assert png.read_bytes().startswith(b"\x89PNG")
+    assert main(args) == 2

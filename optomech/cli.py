@@ -38,25 +38,39 @@ def _cmd_sequential(args) -> dict:
 
     from .scene import load_prescription
     from .sequential.bench import to_bench
-    from .sequential.design import run_design
+    from .sequential.design import prescription_data, run_design
 
+    if args.export_only and not args.bench:
+        raise SceneError("--export-only needs --bench OUTPUT.yaml")
+    if args.png is not None and Path(args.png).suffix.lower() != ".png":
+        raise SceneError("--png needs a .png path")
+    paths = [Path(value) for value in (args.optimize, args.bench, args.png) if value is not None]
+    if len({p.resolve() for p in paths}) != len(paths):
+        raise SceneError("choose a different path for each output")
+    for path in paths:
+        if path.exists() or not path.parent.is_dir():
+            raise SceneError(f"'{path}' already exists or its directory is missing, choose a new writable path")
     spec, report = run_design(load_prescription(args.scene), optimize=args.optimize is not None,
                               imaging=args.imaging or args.png is not None, export_only=args.export_only,
-                              rays=args.rays, batch_size=args.batch_size)
-    if not args.bench:
-        if args.export_only:
-            raise SceneError("--export-only needs --bench OUTPUT.yaml")
-        return report
-    path = Path(args.bench)
-    text = yaml.safe_dump(to_bench(spec), sort_keys=False)
-    try:
-        with path.open("x", encoding="utf-8") as stream:
-            stream.write(text)
-    except FileExistsError:
-        raise SceneError(f"'{path}' already exists, choose a new writable path") from None
-    except OSError as exc:
-        raise SceneError(f"could not write '{path}': {exc}") from None
-    report["bench"] = args.bench
+                              rays=args.rays, batch_size=args.batch_size, samples=args.samples,
+                              defocus_mm=args.defocus_mm, weights=args.weights)
+    outputs = {}
+    if args.optimize:
+        outputs["optimize"] = yaml.safe_dump(prescription_data(spec), sort_keys=False).encode()
+    if args.bench:
+        outputs["bench"] = yaml.safe_dump(to_bench(spec), sort_keys=False).encode()
+    if args.png:
+        from .sequential.imaging import image_png
+
+        outputs["png"] = image_png(report["imaging"])
+    for key, content in outputs.items():
+        path = Path(getattr(args, key))
+        try:
+            with path.open("xb") as stream:
+                stream.write(content)
+        except OSError as exc:
+            raise SceneError(f"could not write '{path}': {exc}") from None
+        report[key] = str(path)
     return report
 
 
@@ -185,11 +199,11 @@ def _cmd_irradiance(args) -> dict:
 
 
 def _cmd_beam(args) -> dict:
-    from .view.render import beam_hits, beam_report, png_target, render_beam
+    from .view.render import beam_hits, beam_report, png_target, render_beam, trace_beam
 
     scene = _load_scene(args.scene, args.rays, args.allow_large).with_direction(args.detector, args.direction)
     png = png_target(args.png, args.scene) if args.png else None
-    result = trace(scene, device=args.device, block=not args.no_blocking, wave=True)
+    result = trace_beam(scene, args.batch_size, args.memory_mb, block=not args.no_blocking, device=args.device)
     hits = beam_hits(scene, result, args.detector, args.source)
     out = beam_report(hits, result, args.detector, args.source, field_quality=args.field_quality, on_preview=_preview)
     if png:
@@ -416,13 +430,16 @@ def main(argv: list[str] | None = None) -> int:
 
         return geometric_main(arguments[1:])
 
-    seq = command("sequential", _cmd_sequential, help="trace a fixed prescription in surface order")
+    seq = command("sequential", _cmd_sequential, help="trace, optimize or image a lens prescription")
     seq.add_argument("scene")
     seq.add_argument("--rays", type=int, default=200, help="rays per wavelength (200)")
     seq.add_argument("--batch-size", type=int, default=65536, help="maximum rays per batch (65536)")
-    seq.add_argument("--optimize", help=argparse.SUPPRESS)
-    seq.add_argument("--imaging", action="store_true", help=argparse.SUPPRESS)
-    seq.add_argument("--png", help=argparse.SUPPRESS)
+    seq.add_argument("--optimize", metavar="OUTPUT.yaml", help="optimize and write a new prescription")
+    seq.add_argument("--imaging", action="store_true", help="compute the diffraction PSF and MTF")
+    seq.add_argument("--samples", type=int, default=128, help="pupil samples per side for imaging")
+    seq.add_argument("--defocus-mm", type=float, nargs="+", help="image plane offsets in mm")
+    seq.add_argument("--weights", type=float, nargs="+", help="relative incident powers in wavelength order")
+    seq.add_argument("--png", help="write the PSF image to a new PNG")
     seq.add_argument("--bench", metavar="OUTPUT.yaml", help="write a new native bench scene")
     seq.add_argument("--export-only", action="store_true", help="convert without tracing, requires --bench")
 
@@ -527,6 +544,8 @@ def main(argv: list[str] | None = None) -> int:
 
     w = command("beam", _cmd_beam, help="the traced field at one detector: beam size, waist, M^2, fibre coupling, and an image")
     w.add_argument("scene")
+    w.add_argument("--batch-size", type=int, help="trace coherent rays in batches of this size")
+    w.add_argument("--memory-mb", type=int, help="budget for coherent batch work arrays in MiB")
     w.add_argument("--field-quality", choices=FIELD_QUALITIES, default="full",
                    help=quality_help + " A requested PNG always uses full measurements.")
     w.add_argument("detector", help="name of the detector or monitor")

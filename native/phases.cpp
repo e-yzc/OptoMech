@@ -29,6 +29,20 @@ void check_buffers(const Output &out, const Inputs &... inputs) {
         throw nb::value_error("Expected aligned phase buffers");
 }
 
+void arrival_signs(Array<const bool,-1,-1> found, Array<const Int,-1,-1> nbr,
+                   Array<const Complex,-1> c, Indices order, Array<std::int8_t,-1> sign) {
+    const size_t n = c.size();
+    check_buffers(sign, found, nbr, c, order);
+    if (found.shape(0)!=n || nbr.shape(0)!=n || found.shape(1)!=nbr.shape(1) ||
+        order.size()!=n || sign.size()!=n)
+        throw nb::value_error("Invalid beamlet arrival dimensions");
+    nb::gil_scoped_release release;
+    for (size_t i=0; i<n; ++i)
+        if (size_t(order(i))>=n) throw nb::value_error("Invalid beamlet root order");
+    optomech::phase::arrival_signs(n,nbr.shape(1),
+        [&](size_t i, size_t slot) { return found(i,slot) ? nbr(i,slot) : -1; }, c, order, sign);
+}
+
 void flood_signs(Indices start, Indices nbr, Array<const Complex, -1> c, Indices order,
                  Array<std::int8_t, -1> sign) {
     const size_t n = c.size();
@@ -105,6 +119,8 @@ void bind_phases(nb::module_ &m) {
     m.def("phase_rows", &phase_rows, "maps"_a.noconvert(), "reflections"_a.noconvert(),
           "frames"_a.noconvert(), "counts"_a.noconvert(), "focus"_a, "fixed"_a,
           "angle"_a, "out"_a.noconvert());
+    m.def("arrival_signs", &arrival_signs, "found"_a.noconvert(), "nbr"_a.noconvert(),
+          "c"_a.noconvert(), "order"_a.noconvert(), "sign"_a.noconvert());
     m.def("flood_signs", &flood_signs, "start"_a.noconvert(), "nbr"_a.noconvert(), "c"_a.noconvert(),
           "order"_a.noconvert(), "sign"_a.noconvert());
     m.def("count_foci", &count_foci, "pos"_a.noconvert(), "direc"_a.noconvert(), "t"_a.noconvert(),

@@ -203,7 +203,7 @@ def _launch(scene: Scene, launches: dict, role: int = 0, eps: tuple[float, float
         weight = np.full(n, 1 / src.rays)
         if src.name in launches:
             L = launches[src.name]
-            lp, ld = L.pos.copy(), L.dir.copy()
+            lp, ld = L.pos[first:first + n].copy(), L.dir[first:first + n].copy()
             if role in (1, 2):
                 lp[:, role - 1] += eps[0]
             elif role in (3, 4):
@@ -211,8 +211,8 @@ def _launch(scene: Scene, launches: dict, role: int = 0, eps: tuple[float, float
                 ld[:, 2] = np.sqrt(1 - (ld[:, :2] ** 2).sum(-1))
             pos.append(origin + lp @ frame)
             direc.append(ld @ frame)
-            start = np.array(L.opl0, dtype=np.float64)
-            weight = np.array(L.weight, dtype=np.float64)
+            start = np.array(L.opl0[first:first + n], dtype=np.float64)
+            weight = np.array(L.weight[first:first + n], dtype=np.float64)
         elif src.given is not None:  # a 'rays' source: its own rays (the first n of them), in its frame
             rows = np.asarray(src.given[first:first + n], dtype=np.float64)
             starts = origin + rows[:, :3] @ frame
@@ -634,7 +634,8 @@ def trace_many(scenes: list[Scene], device: str = "auto", dtype: str | None = No
                record_segments: bool | str = True, ghost_order: int = 0,
                min_child_power: float | None = None, ghost_budget: int | None = None, *,
                record_power: bool | Literal["summary"] = False,
-               power_planes: tuple[PlaneProbe, ...] = (), record_paths: bool = False) -> list[TraceResult]:
+               power_planes: tuple[PlaneProbe, ...] = (), record_paths: bool = False,
+               _coherent=None) -> list[TraceResult]:
     """trace() of several scenes, each as if traced alone. They go through the compiled kernels together, with the
     four neighbour traces of every wave source, so many small traces cost about one large one.
     record_segments, ghost_order, min_child_power, ghost_budget: as in trace() (None: each scene's own, the default
@@ -670,10 +671,13 @@ def trace_many(scenes: list[Scene], device: str = "auto", dtype: str | None = No
         nonlocal completed_launches
         launch_counts = [0] * len(batch)
         try:
-            traced = _trace_batch(batch, max_bounces, max_rays, escape_length, block, wave, record_segments,
-                                  ghost_order, min_child_power, ghost_budget, follows=follows,
-                                  record_power=record_power, power_planes=power_planes, selective=selective,
-                                  record_paths=record_paths, launch_counts=launch_counts)
+            if _coherent is not None:
+                traced = _coherent(batch, max_bounces, max_rays, block, min_child_power, selective, launch_counts)
+            else:
+                traced = _trace_batch(batch, max_bounces, max_rays, escape_length, block, wave, record_segments,
+                                      ghost_order, min_child_power, ghost_budget, follows=follows,
+                                      record_power=record_power, power_planes=power_planes, selective=selective,
+                                      record_paths=record_paths, launch_counts=launch_counts)
         except SceneError as error:
             error.rays_traced += completed_launches + sum(launch_counts)
             raise
@@ -692,6 +696,11 @@ def trace_many(scenes: list[Scene], device: str = "auto", dtype: str | None = No
         # the chief rays as the scene is traced again (polarized), so that their path keys are the scene's
         chiefs_again = [i for i, g in enumerate(again) if g in chief]
         chiefs = [wavemod.paraxial.chief_scene(redo[i], selective=True) for i in chiefs_again]
+        # Only the source list and launch count survive a polarization retry.
+        if _coherent is not None:
+            for g in again:
+                results[g].detector_hits.clear()
+                results[g].reflections.clear()
         redone = run_batch(redo + chiefs, {len(redo) + j: i for j, i in enumerate(chiefs_again)}, selective=True)
         for j, i in enumerate(chiefs_again):
             g = again[i]
@@ -721,7 +730,7 @@ def _trace_batch(scenes: list[Scene], max_bounces: int, max_rays: int, escape_le
                  follows: dict[int, int] | None = None, record_power: bool | Literal["summary"] = False,
                  power_planes: tuple[PlaneProbe, ...] = (), *, selective: bool = False,
                  record_paths: bool = False, launch_counts: list[int], stream: _Stream | None = None,
-                 launch: tuple | None = None) -> list[TraceResult]:
+                 launch: tuple | None = None, replay=None) -> list[TraceResult]:
     """Scenes traced with the bounces in the native kernels, in float64. Each result is that scene's
     trace alone, with its rays, segments and detector hits in the same order: rays in launch order, then the light
     split from them, by surface.
@@ -838,7 +847,9 @@ def _trace_batch(scenes: list[Scene], max_bounces: int, max_rays: int, escape_le
     waves = [any(s.wave for s in sc.sources) if wave is None else wave for sc in scenes]
     axis = [(g, s) for g, sc in enumerate(scenes) for s in sc.sources if s.wave]
     launches: list[dict] = [{} for _ in scenes]
-    if axis:
+    if replay is not None and replay.launches is not None:
+        launches, monitor_only = replay.launches
+    elif axis:
         a_pos = np.array([s.position for _, s in axis], dtype=float)
         a_dir = np.array([s.frame[2] for _, s in axis], dtype=float)
         a_geo = np.array([g for g, _ in axis], dtype=np.int64)
@@ -864,6 +875,9 @@ def _trace_batch(scenes: list[Scene], max_bounces: int, max_rays: int, escape_le
             through[rows[on]] = SI[a_geo[rows[on]], k2[on], K.I_KIND] == K.KIND["monitor"]
         for (g, s), ti in zip(axis, t):
             launches[g][s.name] = wavemod.launch(s, float(ti))
+
+        if replay is not None:
+            replay.launches = launches, monitor_only
 
     entries = [(g, 0) for g in range(G)]
     entries += [(g, role) for g in range(G) if launches[g] and waves[g] for role in (1, 2, 3, 4)]
@@ -893,7 +907,9 @@ def _trace_batch(scenes: list[Scene], max_bounces: int, max_rays: int, escape_le
     polarized = any(pol_scene)
     parts, chiefs, launch_state = [], [], {}
     for e, (g, role) in enumerate(entries):
-        out = launch if launch is not None else _launch(scenes[g], launches[g], role, wavemod.DIFFERENTIAL if role else (0.0, 0.0))
+        out = launch if launch is not None else _launch(scenes[g], launches[g], role,
+                                                       wavemod.DIFFERENTIAL if role else (0.0, 0.0),
+                                                       window=replay.window if replay is not None else None)
         parts.append(list(out[:6]))
         if role == 0:
             launch_state[g] = (out[3].copy(), out[5].copy())
@@ -956,13 +972,20 @@ def _trace_batch(scenes: list[Scene], max_bounces: int, max_rays: int, escape_le
             L = launches[g].get(src.name)
             return L.curvature if L is not None and L.kind == "position" else 0.0
 
-        curv = np.concatenate([np.full(s.rays * _copies(s, pol_scene[g], selective),
+        def local_count(g, s):
+            n = s.rays
+            if replay is not None:
+                first = chiefs[g][s.name]
+                n = max(0, min(first + n, replay.window.stop) - max(first, replay.window.first))
+            return n * _copies(s, pol_scene[g], selective)
+
+        curv = np.concatenate([np.full(local_count(g, s),
                                        launch_curvature(g, s), dtype=np.float64)
                                for (g, _), ss in zip(entries, launched) for s in ss])
         if phasing:
             n_phase = np.zeros(pos.shape[0])
         carried = np.concatenate([np.tile(np.array(s.frame[0], dtype=np.float64),
-                                          (s.rays * _copies(s, pol_scene[g], selective), 1))
+                                          (local_count(g, s), 1))
                                   for (g, _), ss in zip(entries, launched) for s in ss])
 
     count = {f: np.zeros((E, S), dtype=np.int64) for f in
@@ -1212,8 +1235,12 @@ def _trace_batch(scenes: list[Scene], max_bounces: int, max_rays: int, escape_le
         tirs[0], at_limit[0] = packet["tirs"], packet["at_limit"]
         if packet["ray_limit"]:
             notes[0].append(f"stopped: ray count exceeded max_rays={max_rays} after beam splitting")
+    if replay is not None:
+        replay.start(ray_id, pcopy if polarized else 0)
     for bounce in range(0 if geometric else max_bounces + 1):
-        if stream:
+        if replay is not None:
+            replay.check(bounce, ent, max_rays)
+        elif stream:
             # The coupled driver serves monitors, prisms and phase surfaces.
             # Enforce the same whole-launch limits before dropping any rows.
             stream.budget.record(bounce, len(pos), int(np.count_nonzero(gorder)) if ghosting else 0, max_rays, budget)
@@ -1410,6 +1437,8 @@ def _trace_batch(scenes: list[Scene], max_bounces: int, max_rays: int, escape_le
             ghost_chunk(ghost_rows)
         if seen_rows.size:
             seen_chunk(seen_rows, turns if counting else None)
+            if replay is not None:
+                seen_chunks[-1] += replay.crossing(seen_rows, bounce, seen_chunks[-1])
 
         # The children: a split's or a ghost's (one per ray, from interact), then a phase surface's further orders
         # (from orders): each with its parent row, direction, power, optical path, path key, status and order slot.
@@ -1457,6 +1486,8 @@ def _trace_batch(scenes: list[Scene], max_bounces: int, max_rays: int, escape_le
                 pcopy if polarized else no_copy, child_dir, child_power, child_path,
                 child_field.view(np.float64) if polarized else no_field, o[2], o[3], o[4], o[5], o[6])
             par, c_status, c_dir = state[16], state[17], state[1][n_keep:]
+            if replay is not None:
+                replay.regroup(bounce, keep, par, best_k)
             if next_parent is not None:
                 parent = np.concatenate([next_parent[keep], next_parent[par]])
             if path_bias is not None:
@@ -1615,6 +1646,22 @@ def _trace_batch(scenes: list[Scene], max_bounces: int, max_rays: int, escape_le
                     h[name] = cols[i][sel].copy()
         return out
 
+    turned: tuple[str, ...] = ("reflections", "splitter_reflections", "frame", "foci")
+    if counting and phasing:
+        turned += ("splitter_phase",)
+    polar = ("jones", "pol_copy") if polarized else ()
+    optical = ("optical_path",) if monitors else ()
+    hits_by = hits_of(seen_chunks, optical + (turned if counting else ()) + polar +
+                      (("_group", "_bounce") if replay is not None else ()))
+    ghost_hits_by = hits_of(ghost_chunks, ("order", "via") + polar)
+    if replay is not None:
+        # If even the first launch range already requires a Jones retrace,
+        # retain the path census but skip its unused scalar transfer maps.
+        if replay.window.first == 0 and UNPOLARIZED_INTERFERENCE and not polarized:
+            replay.retry = bool(paths_meet(scenes[0], hits_by[0]))
+        if not replay.collect(hits_by, launch_state, count, weight, body_rays, body_power, tirs, at_limit, escaped,
+                              chief_of, escape_chunks, evanescent):
+            return []
     lost_by: list[list[dict]] = [[] for _ in range(E)]
     if evanescent:
         lost_cols = columns(evanescent)
@@ -1627,13 +1674,6 @@ def _trace_batch(scenes: list[Scene], max_bounces: int, max_rays: int, escape_le
             lost_by[e].append({"surface": k, "order": float(SF[ent_geo[e], k, K.PH_M + int(j)]),
                                "wavelength_nm": float(w), "rays": int(r), "power": float(pw)})
 
-    turned: tuple[str, ...] = ("reflections", "splitter_reflections", "frame", "foci")
-    if counting and phasing:
-        turned += ("splitter_phase",)
-    polar = ("jones", "pol_copy") if polarized else ()
-    optical = ("optical_path",) if monitors else ()
-    hits_by = hits_of(seen_chunks, optical + (turned if counting else ()) + polar)
-    ghost_hits_by = hits_of(ghost_chunks, ("order", "via") + polar)
     # Automatic polarization depends on the crossings recorded by the scene, just as for
     # irradiance. Narrow a beam request only afterwards, before assigning its beamlets.
     meets = [paths_meet(sc, hits_by[g]) if UNPOLARIZED_INTERFERENCE and not pol_scene[g] else {}

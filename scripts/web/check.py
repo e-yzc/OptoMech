@@ -27,6 +27,8 @@ def check(engine):
         assert viewer.locator("#tab-scene").evaluate("e => getComputedStyle(e.parentNode).backgroundColor") == panel_color
         viewer.locator('.bottomDock [data-side="bottom2"] [data-tab="analysis"].on').wait_for()
         assert viewer.locator('.bottomDock [data-side="bottom2"] [data-tab="monitors"]').is_visible()
+        assert viewer.locator("#views .on").get_attribute("data-view") == "schematic"
+        viewer.locator('#views [data-view="iso"]').click()
         assert viewer.locator("#views .on").get_attribute("data-view") == "iso"
         assert viewer.locator("#sourcesOn").is_checked() and not viewer.locator("#labelsOn").is_checked()
         source = viewer.locator(".label.src").first

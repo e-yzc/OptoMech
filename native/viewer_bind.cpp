@@ -105,6 +105,18 @@ nb::tuple viewer_segments(Indices ray, Indices surface, Indices bounce, Points s
 
 void bind_viewer(nb::module_ &m) {
     using namespace nb::literals;
+    m.def("viewer_summary", [](Indices ray, Indices surface, Status status, Clipped clip, Indices ids, Indices phase) {
+        om::check_rows(ray.size(),ray,surface,status,clip);
+        om::check_rows(ids.size(),ids);
+        om::check_rows(phase.size(),phase);
+        om::Owned<unsigned char> out(ids.size());
+        {
+            nb::gil_scoped_release release;
+            om::viewer::summary(ray.data(),surface.data(),status.data(),clip.data(),ray.size(),
+                                ids.data(),ids.size(),phase.data(),phase.size(),out.data());
+        }
+        return out.array();
+    });
     m.def("viewer_fates", viewer_fates);
     m.def("viewer_branches", viewer_branches);
     m.def("viewer_ghosts", viewer_ghosts, "ray"_a.noconvert(), "surface"_a.noconvert(),

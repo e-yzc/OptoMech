@@ -2,7 +2,7 @@
 
 from __future__ import annotations
 
-from dataclasses import dataclass
+from dataclasses import dataclass, field
 
 
 @dataclass(frozen=True)
@@ -17,9 +17,18 @@ class Lens:
 
 
 @dataclass(frozen=True)
+class Objective:
+    measure: str
+    target: float = 0.
+    weight: float = 1.
+    wavelength_nm: float | None = None
+
+
+@dataclass(frozen=True)
 class Optimization:
     variables: tuple[tuple[str, str, float, float], ...]
     max_iterations: int
+    objectives: tuple[Objective, ...] = ()
 
 
 @dataclass(frozen=True)
@@ -29,3 +38,6 @@ class Prescription:
     wavelengths_nm: tuple[float, ...]
     entrance_pupil_mm: float
     optimize: Optimization | None = None
+    # The parser already computed this immutable representation. Geometry
+    # trials use dataclasses.replace, which discards init=False fields.
+    _bench_json: str | None = field(default=None, init=False, repr=False, compare=False)

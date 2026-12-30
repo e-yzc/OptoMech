@@ -23,6 +23,34 @@ Body box(nb::handle s) {
             nb::cast<double>(s.attr("yaw")), nb::cast<bool>(s.attr("round"))};
 }
 
+struct Bounds {
+    Body body;
+    bool optic;
+    explicit Bounds(nb::handle shape)
+        : body(box(shape)), optic(nb::cast<std::string>(shape.attr("role"))=="optic") {}
+    bool overlaps(const Bounds& b) const {
+        // A sub-tolerance penetration across a lens face can exceed
+        // the solid volume threshold. Retain these pairs for OpenCascade.
+        return bounds_overlap(body,b.body,optic || b.optic ? 0. : touch);
+    }
+};
+
+// Keep only one row of candidate indices live even for dense layouts.
+struct CollisionSchedule {
+    std::vector<Bounds> boxes;
+    explicit CollisionSchedule(nb::list shapes) {
+        boxes.reserve(nb::len(shapes));
+        for (auto shape : shapes) boxes.emplace_back(shape);
+    }
+    std::vector<std::size_t> following(std::size_t i) const {
+        const auto& a = boxes.at(i);
+        std::vector<std::size_t> result;
+        for (auto j=i+1; j<boxes.size(); ++j)
+            if (a.overlaps(boxes[j])) result.push_back(j);
+        return result;
+    }
+};
+
 Table board(nb::dict t) {
     return {nb::cast<XY>(t["corner"]), nb::cast<XY>(t["size"]), nb::cast<XY>(t["first_hole"]),
             nb::cast<double>(t["pitch"]), nb::cast<double>(t["top_z"]), nb::cast<std::array<int, 2>>(t["holes"])};
@@ -82,6 +110,10 @@ void bind_mechanics(nb::module_& m) {
         return nb::make_tuple(t.first, t.count);
     });
     m.def("table_slab", [](nb::dict t) { return shape(slab(board(t), nb::cast<double>(t["thickness"]))); });
+    nb::class_<CollisionSchedule>(m, "CollisionSchedule")
+        .def(nb::init<nb::list>())
+        .def("following", &CollisionSchedule::following, nb::call_guard<nb::gil_scoped_release>());
+    m.def("bounds_overlap", [](nb::handle a, nb::handle b) { return Bounds(a).overlaps(Bounds(b)); });
     m.def("body_corners", [](nb::handle s) { return corners(box(s)); });
     m.def("body_overrun", [](nb::handle s, nb::dict t) { return overrun(box(s), board(t)); });
     m.def("body_penetration", [](nb::handle a, nb::handle b) { return penetration(box(a), box(b)); });

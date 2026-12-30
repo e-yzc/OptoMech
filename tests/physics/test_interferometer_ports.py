@@ -8,6 +8,7 @@ import pytest
 from physics_bench import CYL_R, CYL_T, LAM, _mach_zehnder, _michelson, _michelson_data, _path_fields, _rows, gaussian
 
 from optomech import SceneError, scene_from_dict, summarize, trace
+from optomech.engine.stream import trace_coherent
 from optomech.parts.materials import refractive_index
 
 # ---------------------------------------------------------------- interferometers: the phase of reflections, ports
@@ -24,6 +25,23 @@ def _port_powers(scene, names):
             h = _rows(h, h["dir"][:, 2] > 0)
         out.append(float(analysis.measure(h, "port_power")[0]))
     return out
+
+
+def test_coherent_replay_keeps_global_neighbours_and_the_dark_port():
+    from optomech import wave
+
+    scene = _michelson(d1=LAM / 4)
+    reference = trace(scene, record_segments=False)
+    for size in (19, 53):
+        result = trace_coherent(scene, batch_size=size, fallback=False)
+        assert result.rays_traced == reference.rays_traced
+        assert result.unpolarized_interference == reference.unpolarized_interference
+        hits = result.detector_hits["out"]
+        for name, column in reference.detector_hits["out"].items():
+            np.testing.assert_array_equal(hits[name], column, err_msg=name)
+        assert wave.port_power(hits) == pytest.approx(0, abs=1e-8)
+    with pytest.raises(SceneError, match="memory_mb"):
+        trace_coherent(scene, batch_size=19, memory_mb=1)
 
 
 def test_auto_polarization_builds_beamlets_only_for_retained_results(monkeypatch):

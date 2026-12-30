@@ -21,7 +21,7 @@ if TYPE_CHECKING:
         PreparedDesignGroup,
         prepare_scene,
     )
-    from .engine.stream import TraceBatch, trace_batches
+    from .engine.stream import TraceBatch, trace_batches, trace_coherent
     from .engine.trace import TraceResult, trace, trace_many
     from .engine.trace import ghost_orders as ghost_orders
     from .geometric import geometric_trace
@@ -34,7 +34,7 @@ if TYPE_CHECKING:
     from .scene.aiming import PupilAim, audit_aim, resolve_aim
 
 __all__ = [
-    "TraceBatch", "trace_batches",
+    "TraceBatch", "trace_batches", "trace_coherent",
     "CaseEvaluation", "DesignCase", "GroupEvaluation", "GroupMeasure", "PreparedDesignGroup",
     "Evaluation", "Frame", "HitResult", "PathResult", "PreparedDesign", "PupilAim", "RayBundle", "Scene", "SceneError", "TraceResult",
     "aimed_grid", "audit_aim", "box_from_frame", "check_path", "convex_blocker", "hits", "load_scene", "main", "optimize_design", "prepare_scene", "rear_box", "resolve_aim",
@@ -49,7 +49,7 @@ _EXPORTS = {
     ".analysis.report": ("summarize",),
     ".design": ("CaseEvaluation", "DesignCase", "Evaluation", "GroupEvaluation", "PreparedDesign",
                 "PreparedDesignGroup", "prepare_scene"),
-    ".engine.stream": ("TraceBatch", "trace_batches"),
+    ".engine.stream": ("TraceBatch", "trace_batches", "trace_coherent"),
     ".engine.trace": ("TraceResult", "ghost_orders", "trace", "trace_many"),
     ".geometric": ("geometric_trace",),
     ".geometry": ("Frame",),

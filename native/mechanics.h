@@ -70,6 +70,7 @@ Table table(XY corner, XY size, double pitch, double inset);
 Body slab(const Table&, double thickness);
 Axes frame(double yaw, double pitch);
 std::array<XY, 4> corners(const Body&);
+bool bounds_overlap(const Body&, const Body&, double tolerance);
 double penetration(const Body&, const Body&);
 double overrun(const Body&, const Table&);
 XY offsets(double thickness, double seat, double post, double tap, double body, double optic);

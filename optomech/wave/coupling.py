@@ -8,8 +8,9 @@ import math
 import numpy as np
 
 from .._native import native
-from .beamlets import Beamlets, PathBudgetError, components, groups, path_count, paths
+from .beamlets import Beamlets, PathBudgetError, groups, path_count, paths
 from .edge import edge_power, mode_power
+from .field import _BEAM_TILE
 from .launch import FieldError
 from .matrices import _C, _F
 from .power import port_products
@@ -42,16 +43,26 @@ def mode_overlaps(b: Beamlets, mode_radius: float, power: float | None = None) -
     Raises FieldError where the field sums to nothing. power: the field's power where the caller has it in closed
     form (one whole Gaussian, wave.paraxial); else mode_power, including the cut-edge correction."""
     n, w = b.q.shape[0], mode_radius
-    modes = native.beamlet_modes(b.q, b.p, b.Q, b.c, b.opl, b.k, w).T
     norm = mode_power(b) if power is None else power
-    if b.pol is not None:
-        parts = components(b)
-        weights = np.zeros((n, len(parts)), dtype=_C)
-        for t, (rows, _) in enumerate(parts):  # each part's beamlets with their component of pol (components)
-            weights[rows, t] = b.pol[rows, t % 2]
-        amplitudes = modes @ weights
-    else:
-        amplitudes = modes.sum(-1)
+    # Integrate the same six complex amplitudes over all launch ranges.
+    # The power normalization and copy labels are global, even for an arm
+    # that first arrives in a later tile or cancels another arm exactly.
+    copies = np.unique(b.copy) if b.copy is not None else np.array([0])
+    amplitudes = np.zeros(6 if b.pol is None else (6, 2 * len(copies)), dtype=_C)
+    for a in range(0, n, _BEAM_TILE):
+        sl = slice(a, a + _BEAM_TILE)
+        modes = native.beamlet_modes(b.q[sl], b.p[sl], b.Q[sl], b.c[sl], b.opl[sl], b.k, w).T
+        if b.pol is None:
+            amplitudes += modes.sum(-1)
+        elif len(copies) == 1:
+            amplitudes += modes @ b.pol[sl]
+        else:
+            assert b.copy is not None
+            weights = np.zeros((modes.shape[1], len(copies) * 2), dtype=_C)
+            for i, copy in enumerate(copies):
+                rows = b.copy[sl] == copy
+                weights[rows, 2 * i:2 * i + 2] = b.pol[sl][rows]
+            amplitudes += modes @ weights
     overlaps = amplitudes * (math.sqrt(2 / math.pi) / w) / np.sqrt(norm)
     if power is None and b.share is not None and path_count(b) > 1:
         _check_projection(float((np.abs(overlaps) ** 2).sum()), 1.0)
