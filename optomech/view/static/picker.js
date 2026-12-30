@@ -316,7 +316,7 @@ function rayReference({segment,t}) {
 export function picker(api) {
   const { $, h, getJSON, data, save, status } = api;
   const preview = modelPreview(api);
-  let parts, optics, target, version, mode, selected, suggested, references, loading = false, busy = false;
+  let parts, optics, version, mode, selected, suggested, references, loading = false, busy = false;
   let replacement;
   const dialog = $('partDialog'), form = $('partForm'), list = $('partChoice');
   const marker = placementMarker(api.scene);
@@ -778,10 +778,6 @@ export function picker(api) {
   for (const key of ['optic','source','monitor']) {
     $(key+'Tab').onclick = () => { if (mode !== key) switchMode(key); };
   }
-  $('hardwareTab').onclick = () => {
-    $('partDialog').close();
-    api.mounts(target);
-  };
   $('partCancel').onclick = () => dialog.close();
   $('partDock').onclick = () => {
     const docked = dialog.classList.toggle('docked');
@@ -887,7 +883,6 @@ export function picker(api) {
     replacement = next === 'replace' ? item : null;
     if (replacement && !api.canReplace(item)) return;
     try {
-      if (next === 'hardware') { api.mounts(item); return; }
       if (!parts) {
         loading = true;
         status('Loading catalog…');
@@ -916,9 +911,6 @@ export function picker(api) {
           'The catalog prescription will replace the custom optical properties. ')+
           'Name, pose and mount locks stay in place. Automatic mounts may change.';
       } else restoreFilters();
-      const cages = Object.values(data().report.mechanics?.cages || {});
-      const caged = cages.some(cage => cage.members.includes(item?.name));
-      target = item?.entry && item.type !== 'monitor' && !caged ? item : null;
       updateReferences(data());
       $('sourceNm').value = data().sources[0].wavelength_nm;
       for (const node of document.querySelectorAll('#toolbar .toolGroup,.dock,#turnHandle,#readouts,#labels,#profileDialog')) {

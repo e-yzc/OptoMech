@@ -7,6 +7,7 @@ const paths = {
   measureTools:'M2 13L13 2l5 5L7 18zM6 9l2 2m1-5 2 2m1-5 2 2',
   note:'M3 3h14v10l-4 4H3zM13 17v-4h4M6 7h8M6 10h4',
   arrange:'M3 2v16M6 4h11v4H6zM6 12h7v4H6z',
+  mountTools:'M10 2a5 5 0 1 0 0 10 5 5 0 1 0 0-10ZM8 12v4h4v-4M4 18h12',
   persp:'M10 1.8 18 6v8l-8 4.2L2 14V6zM2 6l8 4 8-4m-8 4v8',
   schematic:'M2 10h16M8 2c-4 5-4 11 0 16 4-5 4-11 0-16ZM2 5h6l9 5-9 5H2',
   fit:'M2 7V2h5m6 0h5v5m0 6v5h-5m-6 0H2v-5M7 10h6m-3-3v6',

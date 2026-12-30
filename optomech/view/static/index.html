@@ -396,6 +396,7 @@
       <button data-mode="note" title="Pin a note (N)">Note</button>
     </span>
     <button class="btn dropdown" id="arrange" hidden title="Group, move, rotate or align components">Arrange</button>
+    <button class="btn" id="mountTools" hidden aria-haspopup="dialog" aria-controls="mountPanel" title="Edit mounts for selected optics or auto-mount the bench">Mounts</button>
   </div>
   <button class="btn" id="snapBtn" aria-pressed="true" aria-keyshortcuts="S" title="Snap to lens foci, rays, centres, axes and table holes (S) Hold Alt to bypass">Snap</button>
   <button class="btn dropdown" id="viewTools" popovertarget="views">View</button>
@@ -545,7 +546,7 @@
     <div class="row"><h1 id="partHeading"></h1>
       <button type="button" class="btn" id="partDock" style="margin-left:auto">Expand</button>
     </div>
-    <div id="partTabs" class="seg"><button id="opticTab" type="button">Optics</button><button id="sourceTab" type="button">Sources</button><button id="monitorTab" type="button">Analysis</button><button id="hardwareTab" type="button">Hardware</button>
+    <div id="partTabs" class="seg"><button id="opticTab" type="button">Optics</button><button id="sourceTab" type="button">Sources</button><button id="monitorTab" type="button">Analysis</button>
     </div>
     <div id="replaceHint" class="meta" hidden></div>
     <div id="pickerBody">
@@ -802,6 +803,7 @@ import { arrangement, mountPitchError, pitchBounds, previewPose, placementScene 
 import { profiles, planeAt } from './profile.js';
 import { movableLabels } from './labels.js';
 import { mounting } from './mounts.js';
+import { raiseWindow } from './floating.js';
 import { designStudio } from './studio.js';
 import { picker } from './picker.js';
 import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
@@ -2173,7 +2175,6 @@ const openPicker = picker({$, h, setIssues, getJSON, wavelengths, scene, canvas:
   focalGuides:() => focusDrag(focusItems(),[]).guides,
   bench:() => ({camera, view, place, selected, names:selectionNames, snapping, rays:draftRays || lastData,
     diagram:rayGroup.children.find(line => line.userData.rows), rayLines, rayIndex}),
-  mounts:item => mountUI.open(item ? [item.name] : null),
   plane:() => planeAt(placementScene(draftRays || lastData,drafts),selected),
   data:() => placementScene(lastData,drafts), save:saveEdit, status:statusText,
   unsavedReference(name) {
@@ -2729,7 +2730,7 @@ const showCommands = commandPalette($, key => {
 $('workspaceKeys').hidden = !window.frameElement;
 
 function workbench(data) {
-  $('mountActions').hidden = !data.editor;
+  $('mountTools').hidden = $('mountActions').hidden = !data.editor;
   $('arrange').hidden = !data.editor;
   loadOptimizer(data);
   analysis.load(data);
@@ -2891,6 +2892,12 @@ function mountSelection() {
   return selectionNames.filter(name => lastData?.elements.some(el => el.name === name && el.type !== 'monitor'));
 }
 $('mountBench').onclick = () => mountUI.open(null);
+$('mountTools').onclick = () => {
+  if (mountUI.isOpen()) return raiseWindow($('mountPanel'));
+  const cages = Object.values(lastData.report.mechanics?.cages || {});
+  const names = mountSelection().filter(name => !cages.some(cage => cage.members.includes(name)));
+  mountUI.open(names.length ? names : null);
+};
 $('mountSelected').onclick = () => mountUI.open(mountSelection());
 const beamURL = name => `./api/beam?detector=${encodeURIComponent(name)}${stepQ()}`;
 
@@ -4110,6 +4117,7 @@ async function poll(force = false) {
     if (data.error) {
       $('rayCount').hidden = true;
       $('docState').textContent = 'Error';
+      $('mountTools').hidden = true;
       $('reviewCounts').hidden = $('addTools').hidden = $('addMonitor').hidden = $('addSource').hidden = $('add').hidden = $('history').hidden = true;
       $('editor')?.remove();
       $('opticTools').replaceChildren();
