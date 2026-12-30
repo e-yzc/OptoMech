@@ -7,9 +7,6 @@
 #include <iterator>
 
 namespace optomech {
-std::string geometric_image(Scene&& scene, const std::string& detector,
-                            const std::vector<std::string>& options, std::size_t workers, double pupil = 0.);
-
 // The packaged driver handles commands outside the supported subset and
 // supplies the established validation diagnostics for malformed requests.
 template<class Char>

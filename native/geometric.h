@@ -8,5 +8,7 @@ struct ReportOptions {
     std::optional<int> ghosts;
 };
 std::string geometric_report(Scene&& scene, const ReportOptions& options, std::size_t workers);
+std::string geometric_image(Scene&& scene, const std::string& detector,
+                            const std::vector<std::string>& options, std::size_t workers, double pupil = 0.);
 std::string quote(const std::string& s);
 }
