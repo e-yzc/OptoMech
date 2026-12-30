@@ -150,7 +150,9 @@ export function mountAxes(limits = {}) {
 export function alignmentTools({h,item,state,apply,solve,field}) {
   const tools = h('div',{class:'alignmentTools'});
   const sliders = [];
-  tools.sync = () => {
+  let syncPitch;
+  tools.sync = bounds => {
+    if (bounds) syncPitch?.(...bounds);
     for (const [slider,input] of sliders) if (Number.isFinite(input.valueAsNumber)) slider.value = input.value;
   };
   const axes = mountAxes(item.adjustment_limits);
@@ -163,12 +165,19 @@ export function alignmentTools({h,item,state,apply,solve,field}) {
       const slider = h('input',{type:'range',min,max,step:'any','aria-label':label,'data-prop':key});
       sliders.push([slider,input]);
       slider.oninput = () => {
-        input.value = Math.min(max,Math.max(min,+slider.valueAsNumber.toFixed(6)));
+        input.value = Math.min(+input.max,Math.max(+input.min,+slider.valueAsNumber.toFixed(6)));
       };
       const fmt = n => +n.toFixed(6)+' '+unit;
+      const low = h('span',{text:fmt(min)}), high = h('span',{text:fmt(max)});
+      if (key === 'adjust_pitch_deg') syncPitch = (lo,hi) => {
+        input.min = slider.min = lo;
+        input.max = slider.max = hi;
+        low.textContent = fmt(lo);
+        high.textContent = fmt(hi);
+      };
       panel.append(h('div',{class:'tuneAxis'},
         h('label',{},label,input,unit),slider,
-        h('div',{class:'tuneBounds'},h('span',{text:fmt(min)}),h('span',{text:fmt(max)}))));
+        h('div',{class:'tuneBounds'},low,high)));
     }
     panel.append(h('button',{type:'button',class:'btn',text:'Return to neutral',
       onclick:()=>apply(Object.fromEntries(axes.map(a=>[a.key,0])))}));

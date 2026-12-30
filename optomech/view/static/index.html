@@ -798,7 +798,7 @@ import { docks } from './docks.js';
 import { optimizerPanel } from './optimizer.js';
 import { analysisPanel, detectorPanel, lengthLabel } from './analysis.js';
 import { interfaceWatcher, liveMeasurements, liveRays, readReply, traceProgress } from './live.js';
-import { arrangement, previewPose, placementScene } from './arrange.js';
+import { arrangement, mountPitchError, pitchBounds, previewPose, placementScene } from './arrange.js';
 import { profiles, planeAt } from './profile.js';
 import { movableLabels } from './labels.js';
 import { mounting } from './mounts.js';
@@ -2264,6 +2264,10 @@ function properties(item, group) {
       apply(changes) {
         if (locks.blocked([name]) || version !== shownVersion) throw Error('Check the selection and lock state.');
         if (Object.keys(changes).some(prop => !controls.has(prop))) throw Error('This pose is not editable.');
+        const candidate = {...drafts.get(key)};
+        for (const [prop,value] of Object.entries(changes)) candidate[prop] = [value].flat();
+        const issue = mountPitchError(item,candidate);
+        if (issue) throw Error(issue);
         remember(snapshotDrafts());
         for (const [prop,value] of Object.entries(changes)) {
           controls.get(prop).forEach((input,i) => input.value = [value].flat()[i]);
@@ -2277,12 +2281,26 @@ function properties(item, group) {
   const hint = h('div', {class:'meta'});
   form.append(h('div', {class:'row'}, reset, hint));
   function update() {
-    tools?.sync();
     const pending = {};
     for (const [prop, inputs] of controls) {
       for (const input of inputs) input.classList.toggle('changed', input.value !== input.defaultValue);
       if (inputs.some(i => i.value !== i.defaultValue)) pending[prop] = inputs.map(i => i.value);
     }
+    const issue = mountPitchError(item,pending);
+    if (issue && ['pitch_deg','axis','adjust_pitch_deg'].some(prop => pending[prop] || drafts.get(key)?.[prop])) {
+      // Keep the last valid draft, including any unrelated unsaved edits.
+      for (const prop of ['pitch_deg','axis','adjust_pitch_deg']) {
+        controls.get(prop)?.forEach((input,i) => {
+          input.value = drafts.get(key)?.[prop]?.[i] ?? input.defaultValue;
+          input.classList.toggle('changed',input.value !== input.defaultValue);
+        });
+      }
+      tools?.sync(pitchBounds(item,drafts.get(key)));
+      hint.textContent = issue;
+      statusText(issue);
+      return;
+    }
+    tools?.sync(pitchBounds(item,pending));
     const dirty = Object.keys(pending).length > 0;
     if (dirty) drafts.set(key, pending); else drafts.delete(key);
     historyButtons();
@@ -2626,7 +2644,14 @@ function movementDirections() {
   }
   return choices;
 }
-const openDisplacement = installMovement({$,h,state:editState,arrange,status:statusText,directions:movementDirections});
+const openDisplacement = installMovement({$,h,state:editState,arrange,status:statusText,directions:movementDirections,
+  showPitch() {
+    const slider = $('opticTools').querySelector('input[type=range][data-prop=adjust_pitch_deg]');
+    if (!slider) return;
+    slider.closest('details').open = true;
+    slider.focus({preventScroll:true});
+  }
+});
 function moveExactly() {
   if (mode !== 'select') setMode('select');
   openDisplacement();

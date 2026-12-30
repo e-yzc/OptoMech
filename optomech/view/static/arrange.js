@@ -15,6 +15,24 @@ export function orientation(entry, yaw, pitch) {
   if (!entry.axis) return {yaw_deg:yaw,pitch_deg:pitch};
   return {axis:direction(yaw,pitch)};
 }
+// The support is vertical. Installation pitch and fine pitch consume the
+// same front-plate travel, regardless of how the optical axis is written.
+export function pitchBounds(item,pending) {
+  const limit = item.stack?.adjust_range_deg;
+  if (!Number.isFinite(limit) || !item.entry) return;
+  const pitch = pose(item.entry,pending)[1];
+  return [-limit-pitch,limit-pitch];
+}
+export function mountPitchError(item, pending) {
+  const bounds = pitchBounds(item,pending);
+  if (!bounds) return '';
+  const fine = Number(pending?.adjust_pitch_deg?.[0] ?? item.entry.adjust_pitch_deg ?? 0);
+  if (fine >= bounds[0]-1e-7 && fine <= bounds[1]+1e-7) return '';
+  const limit = item.stack.adjust_range_deg;
+  const mount = item.stack.optic_mount || 'installed support';
+  return limit ? item.name+' · '+mount+' allows ±'+limit+'° total pitch, including fine adjustment.' :
+    item.name+' · '+mount+' has fixed pitch. Choose a tilting mount to change it.';
+}
 function direction(yaw,pitch) {
   const c = Math.cos(pitch*rad);
   return [Math.cos(yaw*rad)*c,Math.sin(yaw*rad)*c,Math.sin(pitch*rad)].map(rounded);
@@ -78,7 +96,11 @@ export function previewPose(obj, item, pending, center, shift, schematic) {
   if (!(pending?.axis || pending?.yaw_deg || pending?.pitch_deg || roll)) return;
   const rotation = ([yaw,pitch]) => new THREE.Quaternion().setFromEuler(
     new THREE.Euler(0,schematic ? 0 : -pitch*rad,yaw*rad,'ZYX'));
-  const q = rotation(pose(item.entry,pending)).multiply(rotation(pose(item.entry)).invert());
+  const before = pose(item.entry), next = pose(item.entry,pending);
+  // Only the engine knows which plate moves. Never tip the post and base
+  // as a rigid body during the wait for a fresh hardware drawing.
+  if (item.stack && obj.userData.pick?.role) next[1] = before[1];
+  const q = rotation(next).multiply(rotation(before).invert());
   if (roll) q.premultiply(new THREE.Quaternion().setFromAxisAngle(
     new THREE.Vector3(...direction(...pose(item.entry,pending))),roll*rad));
   obj.position.copy(obj.userData.basePosition).sub(center).applyQuaternion(q).add(center).add(shift);
@@ -146,32 +168,44 @@ export function arrangement({$,h,state,drafts,begin,finish,preview,startSlide=be
     if (Object.keys(next).length) drafts.set(key,next);
     else drafts.delete(key);
   }
-  function turn(items,i,delta) {
+  function turnPlan(items,i,delta) {
     const shared = pivotMode(items) !== 'each', origin = pivotPoint(items);
-    for (const row of items) {
-      // A drag back to the original angle restores the exact prior draft,
-      // including non-normalized axis vectors and any unrelated properties.
-      if (delta === 0) {
-        if (row.pending) drafts.set(row.key,row.pending);
-        else drafts.delete(row.key);
-        continue;
-      }
+    return items.map(row => {
       if (!shared) {
         const a = row.angles.slice();
         a[i] = rounded(a[i]+delta);
-        patch(row,orientation(row.entry,...a));
-        continue;
+        return orientation(row.entry,...a);
       }
       const relative = row.position.map((v,k) => v-origin[k]);
       const position = rotateVector(relative,i,delta).map((v,k) => rounded(v+origin[k]));
       if (row.originalAxis) {
-        patch(row,{position,axis:rotateVector(row.originalAxis,i,delta).map(rounded)});
+        return {position,axis:rotateVector(row.originalAxis,i,delta).map(rounded)};
       } else {
         const [yaw_deg,pitch_deg] = i === 0 ? [rounded(row.angles[0]+delta),row.angles[1]] :
           angles(rotateVector(direction(...row.angles),i,delta)).map(rounded);
-        patch(row,{position,yaw_deg,pitch_deg});
+        return {position,yaw_deg,pitch_deg};
       }
+    });
+  }
+  function turnError(items,i,delta) {
+    if (i !== 1 || !delta) return '';
+    const plan = turnPlan(items,i,delta);
+    for (const [j,row] of items.entries()) {
+      const pending = {...row.pending};
+      for (const [key,value] of Object.entries(plan[j])) pending[key] = [value].flat();
+      const error = mountPitchError(row.item,pending);
+      if (error) return error;
     }
+    return '';
+  }
+  function turn(items,i,delta) {
+    const plan = turnPlan(items,i,delta);
+    items.forEach((row,j) => {
+      if (delta) patch(row,plan[j]);
+      // Restore even a non-normalized axis exactly when the drag returns.
+      else if (row.pending) drafts.set(row.key,row.pending);
+      else drafts.delete(row.key);
+    });
   }
   function change(action,valid = items => items.length > 0) {
     const items = rows();
@@ -183,7 +217,8 @@ export function arrangement({$,h,state,drafts,begin,finish,preview,startSlide=be
     return true;
   }
   function rotate45(index) {
-    if (index !== 2) return change(items => turn(items,index,45),canTurn);
+    if (index !== 2) return change(items => turn(items,index,45),
+      items => canTurn(items) && !turnError(items,index,45));
     return change(items => {
       for (const row of items) {
         const field = rollField(row.item);
@@ -222,6 +257,7 @@ export function arrangement({$,h,state,drafts,begin,finish,preview,startSlide=be
     }
   }
   function setAngle() {
+    angle.setCustomValidity('');
     const items = rows(), shared = pivotMode(items) !== 'each';
     pivot.disabled = items.length < 2;
     pivot.options[0].disabled = grouped(items);
@@ -233,10 +269,19 @@ export function arrangement({$,h,state,drafts,begin,finish,preview,startSlide=be
   }
   pivot.onchange = () => { preferredPivot = pivot.value; setAngle(); };
   plane.onchange = setAngle;
+  angle.oninput = () => angle.setCustomValidity('');
   $('turnForm').onsubmit = e => {
     e.preventDefault();
-    change(items => turn(items,+plane.value,angle.valueAsNumber-
-      (pivotMode(items) === 'each' ? items[0].angles[+plane.value] : 0)),canTurn);
+    const items = rows(), index = +plane.value;
+    if (!canTurn(items)) return;
+    const delta = angle.valueAsNumber-(pivotMode(items) === 'each' ? items[0].angles[index] : 0);
+    const issue = turnError(items,index,delta);
+    if (issue) {
+      angle.setCustomValidity(issue);
+      angle.reportValidity();
+      return;
+    }
+    change(rows => turn(rows,index,delta),canTurn);
   };
   button.onclick = () => {
     if (menu.matches(':popover-open')) return menu.hidePopover();
@@ -283,8 +328,18 @@ export function arrangement({$,h,state,drafts,begin,finish,preview,startSlide=be
     const a = bearing(e,r);
     r.delta += (a-r.last+540)%360-180;
     r.last = a;
-    const step = e.altKey || !state().snapping ? .01 : +snap.value;
-    const delta = Math.round(r.delta/step)*step;
+    const constrained = r.index === 1 && r.items.some(row=>Number.isFinite(row.item.stack?.adjust_range_deg));
+    const step = e.altKey || !state().snapping ? .01 : constrained ? Math.min(.1,+snap.value) : +snap.value;
+    let delta = Math.round(r.delta/step)*step;
+    if (constrained && pivotMode(r.items)==='each') {
+      for (const row of r.items) {
+        const limit = row.item.stack?.adjust_range_deg;
+        if (!Number.isFinite(limit)) continue;
+        const current = row.angles[1]+Number(row.pending?.adjust_pitch_deg?.[0] ?? row.entry.adjust_pitch_deg ?? 0);
+        delta = Math.max(-limit-current,Math.min(limit-current,delta));
+      }
+    }
+    if (turnError(r.items,r.index,delta)) return;
     turn(r.items,r.index,delta);
     preview();
     const shared = pivotMode(r.items) !== 'each';
@@ -346,7 +401,11 @@ export function arrangement({$,h,state,drafts,begin,finish,preview,startSlide=be
     finish(false);
     return true;
   }
-  return {render, translate, rotate45, startGroup() { group = rows(); return group.length > 0; }, moveGroup(name,delta) {
+  return {render, translate, rotate45, pitchWarning:()=> {
+    const items = rows();
+    return canTurn(items) && turnError(items,1,45);
+  },
+    startGroup() { group = rows(); return group.length > 0; }, moveGroup(name,delta) {
     for (const row of group) if (row.entry.name !== name) patch(row,{position:row.position.map((n,i) => rounded(n+delta[i]))});
   }};
 }

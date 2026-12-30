@@ -386,6 +386,52 @@ assert.equal(history.length,4);
 """)
 
 
+def test_mounted_pitch_checks_total_travel_before_mutating_selection():
+    run_js(["arrange.js", "movement.js"], """
+const nodes = {}, drafts = new Map();
+const $ = id => nodes[id] ??= {append(){},hidePopover(){},
+  setCustomValidity(msg){this.validation=msg},reportValidity(){}};
+const h = (tag,attrs) => ({...attrs});
+const document = {querySelector:()=>false,body:{append(){}}};
+const mirror = {type:'mirror',name:'M',entry:{name:'M',position:[0,0,75],yaw_deg:135},
+  stack:{adjust_range_deg:4,optic_mount:'KM100'}};
+const free = {name:'P',entry:{name:'P',position:[30,0,75],axis:[2,0,0]}};
+const current = {data:{elements:[free,mirror],sources:[]},view:'iso',enabled:true,names:['M'],isLocked:()=>false};
+const state=()=>current;
+let steps=0, opened=0, message='';
+const arrange=arrangement({$,h,state,drafts,begin(){steps++;return true},finish(){},preview(){}});
+installMovement({$,h,state,arrange,status(msg){message=msg},showPitch(){opened++}});
+const press=key=>handlers.keydown({key,preventDefault(){},target:{closest:s=>s==='#stage'}});
+press('t');
+assert.match(message,/KM100.*±4/);
+current.view='side';
+press('r');
+assert.equal(opened,2);
+current.names=['P','M'];
+assert.ok(!arrange.rotate45(1));
+assert.equal(steps,0);
+assert.equal(drafts.size,0);
+current.names=['M'];
+$('turnPlane').value='1';
+function submit(value) {
+  $('turnValue').valueAsNumber=value;
+  $('turnValue').oninput();
+  $('turnForm').onsubmit({preventDefault(){}});
+}
+const key='["elements","M"]';
+drafts.set(key,{adjust_pitch_deg:['1']});
+submit(4);
+assert.match($('turnValue').validation,/KM100/);
+assert.equal(steps,0);
+submit(3);
+assert.equal(steps,1);
+assert.deepEqual(drafts.get(key).pitch_deg,['3']);
+assert.equal(arrange.rotate45(0),true);
+assert.ok(mountPitchError({...free,stack:mirror.stack},{axis:[2,0,1]}));
+assert.ok(mountPitchError({...mirror,stack:{adjust_range_deg:0}},{pitch_deg:[1]}));
+""")
+
+
 def test_world_axis_handles_move_one_axis_and_cancel():
     run_js(["arrange.js"], """
 const camera = new THREE.OrthographicCamera(-50,50,50,-50,.1,1000);

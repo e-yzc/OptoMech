@@ -77,7 +77,7 @@ import assert from 'node:assert/strict';
 const buttons = {}, controls = {}, drafts = new Map();
 function $(id) {
   return controls[id] ??= {append:b => buttons[b['aria-label']] = b.onclick,hidePopover() {},
-    options:[{},{}],setAttribute(){},reportValidity(){return true},style:{},matches(){return false},
+    options:[{},{}],setAttribute(){},setCustomValidity(){},reportValidity(){return true},style:{},matches(){return false},
     getBoundingClientRect(){return {left:0,bottom:0}},showPopover(){}};
 }
 const innerWidth = 1280, innerHeight = 900;

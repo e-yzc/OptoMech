@@ -14,7 +14,7 @@ function nudgeDelta(key,view,step) {
   return delta;
 }
 
-export function installMovement({$,h,state,arrange,status,directions=()=>[]}) {
+export function installMovement({$,h,state,arrange,status,directions=()=>[],showPitch}) {
   const preference = 'optomech.nudgeStep';
   const validStep = value => Number.isFinite(+value) && +value >= 1e-6 ? +value : 1;
   let step = 1;
@@ -144,6 +144,12 @@ export function installMovement({$,h,state,arrange,status,directions=()=>[]}) {
       event.preventDefault();
       const index = key === 'y' ? 2 : (key === 't' || current.view === 'side') ? 1 : 0;
       const warning = blocked(current);
+      const pitch = !warning && index === 1 && arrange.pitchWarning?.();
+      if (pitch) {
+        if (current.names.length === 1) showPitch?.();
+        status(pitch);
+        return;
+      }
       if (warning || !arrange.rotate45(index)) status(warning || (index === 2 ?
         'Roll requires an ungrouped optic with an editable axial angle.' : 'Check the selected orientations.'),true);
       else status('');
