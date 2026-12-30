@@ -600,8 +600,8 @@ written to `SCENE.notes.yaml` beside the scene (`beam_expander.notes.yaml` for `
 scene. Their format is in [the notes guide](../optomech/scene/guide/notes.md). `--session DIR` replays a recorded
 agent session step by step instead. The same memory check applies to live scenes and recorded steps.
 Use `--rays N` to reduce sampling or `--allow-large` to accept the estimated memory use.
-The viewer opens in **Schematic**. Press **1** for Schematic, **2** for Top, **3** for 3D
-or **4** for Iso. The view buttons sit next to **Fit** in the viewer.
+The viewer opens in **Schematic**. Press **1** for Schematic or **3** for 3D.
+The view buttons sit next to **Fit** in the viewer.
 Click **3D** for perspective. Hover over the view controls to bring them to full opacity.
 Click **Fit** at the top left of the viewer or press **F** to fit the bench.
 Toggle **Snap** in the bottom status bar or press **S**.
@@ -619,7 +619,9 @@ Use a panel's **⋯** menu to pick a dock position visually, float the panel or 
 Open **Theme Picker** from the toolbar's **⋯** menu. Preview a preset or adjust the canvas,
 panels, highlights and logo accent. Reset returns to Carbon. Color preferences stay in your browser.
 Source labels match the rays. In **Layers**, toggle source and component labels independently.
-The axis indicator shows the positive X, Y and Z directions in both 3D and schematic views.
+Click a face of the lower-left cube for an orthographic view. Click the center again to
+flip to the opposite face, or choose a signed axis around it to see an adjacent plane.
+In Schematic, click **XY** to see the bench from above. Click **3D** to orbit again.
 Layout and label offsets are local to this design in your browser. Drag a component
 label to reposition it in the current view. A line connects a moved label to the
 component's projected origin. Double-click to remove the line and restore automatic placement.
@@ -639,8 +641,10 @@ modules, installed packages and servers embedded in another process require a
 manual restart for Python changes.
 
 Select a source or element in **Scene** or on the canvas. **Properties** edits existing numeric
-fields. In Select mode, drag a source or optic in XY in Schematic or Top. In 3D or
-Iso, use the move handle. Press **X**, **Y** or **Z** during a drag to constrain movement to
+fields. In Schematic, drag from empty space to select the components whose centers
+fall inside the box. Ctrl/⌘-drag adds to the selection. Press Escape to cancel.
+Drag a source or optic directly in Schematic or the top plane. In other views,
+use the move handle. Press **X**, **Y** or **Z** during a drag to constrain movement to
 one axis. Press the same key again to release it, or Escape to cancel the drag. When
 looking along the chosen axis, drag upward to increase the coordinate. With snapping
 on, dragging uses 1 mm increments between targets. A dragged component can snap to
@@ -687,7 +691,7 @@ rename or duplicate it. Saving writes the resulting component positions and axes
 Drag, nudge or use **Move exactly** to move an assembly. A locked member blocks
 the group movement. Numeric fields in **Properties** edit just the named member.
 Drag **↻** for yaw. Hold Alt for 0.01° steps. Press **R** for 45° yaw.
-In 3D and Iso, **T** pitches and **Y** rolls supported components.
+In 3D, **T** pitches and **Y** rolls supported components.
 In **Arrange**, a group rotates around its centre by default. Choose **First selected**
 to pivot around its first member. A shared pivot applies the entered angle as a change
 to positions and optical axes together. It leaves component-specific roll settings alone.

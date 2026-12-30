@@ -137,7 +137,7 @@ export function installMovement({$,h,state,arrange,status,directions=()=>[],show
       return;
     }
     if (!current.names.length) return;
-    const spatial = current.view === 'persp' || current.view === 'iso';
+    const spatial = current.view !== 'schematic' && current.view !== 'top';
     const key = event.key.toLowerCase();
     if (!event.shiftKey && !event.ctrlKey && !event.repeat && event.target.closest?.('#stage') &&
         (key === 'r' || (spatial && ['t','y'].includes(key)))) {

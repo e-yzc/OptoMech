@@ -243,3 +243,25 @@ button:focus-visible { outline:2px solid var(--sel); outline-offset:-2px; }
 #focalGuides .snapped { border-color:#ffdc77; box-shadow:0 0 0 4px #ffcc544d; }
 #focalGuides .snapped::before { background:#ffdc77; }
 #focalGuides .snapped :is(span,button) { color:#ffdc77; background:#322812; }
+
+#selectionBox {
+  position:absolute; pointer-events:none; z-index:5; box-sizing:border-box;
+  border:1px solid #82caff; background:#4fb3ff26;
+}
+#axisKey {
+  position:absolute; left:6px; bottom:29px; width:98px; height:98px; z-index:2;
+  border-radius:50%; background:#0d131bc9; pointer-events:none;
+}
+#axisKey button {
+  position:absolute; left:50%; top:50%; pointer-events:auto; cursor:pointer;
+  padding:0; border:1px solid #91a5bc; color:var(--axis); background:#243343;
+  font:700 10px system-ui; text-transform:uppercase; border-radius:3px;
+  width:52px; height:52px; margin:-26px;
+}
+#axisKey .cubeEdge {
+  width:22px; height:22px; margin:-11px; border:none; background:transparent;
+  font:700 11px/20px system-ui; border-radius:50%;
+}
+#axisKey .active { border-color:var(--axis); background:#304862; }
+#axisKey button:hover, #axisKey button:focus-visible { background:#47688a; color:white; }
+@media (max-height:480px) { #axisKey { transform:scale(.75); transform-origin:bottom left; } }

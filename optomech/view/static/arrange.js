@@ -363,7 +363,7 @@ export function arrangement({$,h,state,drafts,begin,finish,preview,startSlide=be
   function render() {
     const {enabled,names,view} = state();
     if (rotation || axes?.active()) return;
-    const spatial = view === 'persp' || view === 'iso';
+    const spatial = view !== 'schematic' && view !== 'top';
     const move = $('moveHandle');
     const items = enabled && names.length ? rows() : [];
     function hide() { handle.hidden = move.hidden = $('axisHandles').hidden = true; }

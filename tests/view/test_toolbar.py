@@ -38,9 +38,9 @@ function buttons(markup) {
 }
 const main = buttons(direct);
 const controls = viewControls(()=>({querySelectorAll:()=>main}));
-assert.deepEqual([...controls.keys].sort(),[['1','schematic'],['2','top'],['3','persp'],['4','iso']]);
+assert.deepEqual([...controls.keys].sort(),[['1','schematic'],['3','persp']]);
 assert.equal(controls.has('side'),false);
-assert.deepEqual(main.map(b=>b.dataset.view),['schematic','top','persp','iso']);
+assert.deepEqual(main.map(b=>b.dataset.view),['schematic','persp']);
 for(const view of controls.keys.values()) {
   controls.show(view);
   assert.deepEqual(main.filter(b=>b.classList.on).map(b=>b.dataset.view),[view]);

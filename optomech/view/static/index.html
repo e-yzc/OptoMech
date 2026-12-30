@@ -130,9 +130,7 @@
   #optResult .row { justify-content:flex-start; }
   #optRun { background:var(--sel); color:#101820; font-weight:600; }
   #optResult:not(:empty) { border-top:1px solid var(--line); padding-top:10px; }
-  #axisKey { position:absolute; left:2px; bottom:clamp(2px,100% - 98px,29px);
-    width:auto; height:min(94px,100% - 6px); aspect-ratio:1; pointer-events:none; z-index:1; }
-  @media (max-height:380px) { #axisKey { max-height:72px; } }
+
 
   #tab-optimizer { container-type:inline-size; }
   @container (min-width:470px) {
@@ -501,8 +499,8 @@
   <button data-command="j">Add source <kbd>⌘ J</kbd></button>
   <button data-command="f">Find component <kbd>⌘ F</kbd></button>
   </div>
-  <p class="meta">Shift-click to cycle overlapping parts and rays. Drag in Schematic or Top. X or Y constrains a drag. In 3D or Iso, click ✥ to drag an axis. M opens Move exactly.</p>
-  <p class="meta">R rotates 45° in yaw. In 3D and Iso, T pitches and Y rolls supported optics. Nudge with arrows or Page Up/Down for Z. Hold Shift for 10×.</p>
+  <p class="meta">Shift-click to cycle overlapping parts and rays. Drag empty space in Schematic to select parts. Ctrl/⌘-drag adds to the selection. Click a cube face for a plane view. Click 3D to orbit. M opens Move exactly.</p>
+  <p class="meta">R rotates 45° in yaw. In 3D, T pitches and Y rolls supported optics. Nudge with arrows or Page Up/Down for Z. Hold Shift for 10×.</p>
   <p class="meta">Drag a tab onto the bench to float it. Drop onto a third of a side or bottom dock to split it, or onto its tab bar to join it. Use ⋯ for layout options. Drag a label to move it and double-click to reset.</p>
   <p class="meta">Use Ctrl on Windows and Linux, ⌘ on Mac. Press ? or Ctrl/⌘ Shift P for commands.</p>
   <form method="dialog"><button class="btn">Close</button></form>
@@ -625,9 +623,7 @@
       <button id="fitView" type="button" data-view="fit" aria-label="Fit" aria-keyshortcuts="F" title="Fit the scene (F)"></button>
       <div id="viewGroup" role="group" aria-label="View">
         <button data-view="schematic" aria-keyshortcuts="1" title="Schematic with projected rays">Schematic</button>
-        <button data-view="top" aria-keyshortcuts="2" title="Top view">Top</button>
         <button data-view="persp" aria-keyshortcuts="3" title="3D perspective">3D</button>
-        <button data-view="iso" aria-keyshortcuts="4" title="Isometric view">Iso</button>
       </div>
     </div>
     <div id="focalGuides" aria-hidden="true"></div>
@@ -642,7 +638,8 @@
     <div id="snapCue" hidden></div>
     <div id="modehint"></div>
 
-    <canvas id="axisKey" aria-label="World axes"></canvas>
+    <div id="axisKey" role="group" aria-label="View cube"></div>
+    <div id="selectionBox" hidden></div>
     <div id="viewStatus">
       <div id="rayPreview" hidden></div>
       <div id="mountStatus" hidden></div>
@@ -823,6 +820,7 @@ import { mounting } from './mounts.js';
 import { raiseWindow } from './floating.js';
 import { designStudio } from './studio.js';
 import { picker } from './picker.js';
+import { boxSelection, planeSize, planes, viewCube } from './navigation.js';
 import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
 import { CSS2DRenderer, CSS2DObject } from 'three/addons/renderers/CSS2DRenderer.js';
 
@@ -861,7 +859,8 @@ let grid = null;
 // Recompute the viewing area on dock/window resize, keeping the user's zoom and pan.
 let fittedSize = null;
 function orthoHeight(size,w,h) {
-  return Math.max(size.y, size.x*h/w) * .63 + 10;
+  const projected = planeSize(size,view);
+  return Math.max(projected.y, projected.x*h/w) * .63 + 10;
 }
 let lastWidth = 0, lastHeight = 0;
 function resize() {
@@ -877,7 +876,7 @@ function resize() {
   persp.aspect = w / h; persp.updateProjectionMatrix();
   let hh = (ortho.top - ortho.bottom) / 2;
   if (fittedSize && camera === ortho) {
-    hh = view === 'iso' ? fittedSize.length()/2 * Math.max(.76,1.07*h/w)+10 : orthoHeight(fittedSize,w,h);
+    hh = orthoHeight(fittedSize,w,h);
   }
   ortho.top = hh; ortho.bottom = -hh;
   ortho.left = -hh * w / h; ortho.right = hh * w / h; ortho.updateProjectionMatrix();
@@ -1477,12 +1476,12 @@ function previewMounts(plan) {
   if (!lastData || (!hadProposal && !proposal && !returnToDiagram)) return;
   if (proposal && !hadProposal && view === 'schematic') {
     returnToDiagram = true;
-    setView('iso');
+    setView('persp');
     return;
   }
   if (!proposal && returnToDiagram && !drag) {
     returnToDiagram = false;
-    if (view === 'iso') { setView('schematic'); return; }
+    if (view === 'persp') { setView('schematic'); return; }
   }
   draw(lastData);
   if (proposal && !hadProposal) fit();
@@ -1688,11 +1687,9 @@ function fit(region = bounds) {
     const half = orthoHeight(size,w,hgt);
     ortho.top = half; ortho.bottom = -half; ortho.left = -half * w / hgt; ortho.right = half * w / hgt; ortho.zoom = 1;
     controlsO.target.copy(centre);
-    if (view === 'iso') {  // the perspective view's direction, without perspective
-      const r = region.getBoundingSphere(new THREE.Sphere()).radius * Math.max(0.76, 1.07 * hgt / w) + 10;
-      ortho.top = r; ortho.bottom = -r; ortho.left = -r * w / hgt; ortho.right = r * w / hgt;
-      ortho.up.set(0, 0, 1); ortho.position.copy(centre).add(new THREE.Vector3(-0.55, -1.0, 0.75).multiplyScalar(reach * 10));
-    } else { ortho.up.set(0, 1, 0); ortho.position.copy(centre).add(new THREE.Vector3(0, 0, reach * 10)); }
+    const [normal,up] = planes[view] || planes.top;
+    ortho.up.set(...up);
+    ortho.position.copy(centre).addScaledVector(new THREE.Vector3(...normal),reach * 10);
     ortho.lookAt(centre); ortho.updateProjectionMatrix();
   }
   controls.update();
@@ -1724,13 +1721,19 @@ function restoreFrame({centre,half}) {
 }
 function setView(v) {
   if (v === 'fit') { fit(); return; }
-  if (v === view) return;
-  if (fitted && view !== 'schematic') worldFrame = currentFrame();
+  if (v === view || !(viewControls.has(v) || Object.hasOwn(planes,v))) return;
+  // A fitted elevation can be much shorter than the bench is deep.
+  // Refit on a change of plane unless the user zoomed or panned.
+  if (fitted && view !== 'schematic') {
+    const fullPlane = camera === ortho && fittedSize && ortho.zoom === 1 &&
+      controls.target.distanceToSquared(bounds.getCenter(new THREE.Vector3())) < 1e-8;
+    worldFrame = fullPlane ? null : currentFrame();
+  }
   const redraw = (v === 'schematic') !== (view === 'schematic');
   view = v;
-  viewControls.show(v);
+  viewControls.show(v === 'schematic' ? v : 'persp');
   camera = v === 'persp' ? persp : ortho;
-  controlsP.enabled = v === 'persp'; controlsO.enabled = v !== 'persp'; controlsO.enableRotate = v === 'iso';
+  controlsP.enabled = v === 'persp'; controlsO.enabled = v !== 'persp';
   controls = v === 'persp' ? controlsP : controlsO;
   $('scalebar').hidden = view === 'schematic';
   updatePickTools();
@@ -1905,10 +1908,13 @@ addEventListener('keydown', e => {
 const MODE_HINT = { distance: 'Distance: click two points', angle: 'Angle: click three points (the angle is at the second)',
   height: 'Height: click a point (z above the table top)', note: 'Note: click an element, a ray or the table to pin a note' };
 function updatePickTools() {
-  if (!stepped(shown)) $('hint').textContent = lastData?.editor
-    ? (view === 'iso' || view === 'persp' ? 'Drag to orbit ✥ for axes' :
-      'Drag parts in XY' + (snapping ? ' Alt to bypass snap' : ' S to enable snap')) + ' M to move Shift-click to cycle ? for commands'
-    : (view === 'schematic' ? 'Compressed spacing select to edit' : view === 'top' ? 'Top view' : 'Drag to orbit') + ' right-drag to pan scroll to zoom';
+  if (!stepped(shown)) {
+    const action = view === 'schematic' ? 'Drag to select · drag parts to move' :
+      view === 'persp' ? 'Drag to orbit · click cube for plane views' :
+      view === 'top' ? 'Drag parts in XY · 3D to orbit' : '✥ to move · 3D to orbit';
+    $('hint').textContent = (lastData?.editor ? action : view === 'persp' ? 'Drag to orbit' : 'Click cube for plane views') +
+      ' Right-drag to pan ? for commands';
+  }
   const schematic = view === 'schematic', snap = $('snapBtn');
   snap.setAttribute('aria-pressed',String(snapping));
   snap.querySelector('span').textContent = snapping ? 'on' : 'off';
@@ -2515,7 +2521,9 @@ async function saveForClose() {
 }
 function pickSelection(hit,event) {
   if (!lastData.editor || !(event.metaKey || event.ctrlKey)) return select(hit);
-  const names = groups.toggle(selectionNames,hit.name);
+  selectNames(groups.toggle(selectionNames,hit.name));
+}
+function selectNames(names) {
   const name = names.at(-1);
   const p = name ? {name,kind:lastData.sources.some(s => s.name === name) ? 'source' : 'element'} : null;
   select(p,names);
@@ -2672,7 +2680,22 @@ function moveExactly() {
   openDisplacement();
 }
 $('moveExactly').onclick = moveExactly;
+const startBox = boxSelection(renderer.domElement,$('selectionBox'),(area,add,data) => {
+  if (data !== lastData || view !== 'schematic' || !editState().enabled) return;
+  const names = new Set(add ? selectionNames : []);
+  for (const group of ['elements','sources']) for (const item of data[group]) {
+    if (!byName.get(item.name)?.some(obj => obj.visible)) continue;
+    const [x,y] = focusPixel(previewPosition(group,item));
+    if (x >= area.left && x <= area.left+area.width && y >= area.top && y <= area.top+area.height)
+      names.add(item.name);
+  }
+  selectNames([...names]);
+});
 const refreshDrag = installDrag({
+  box(event,data) {
+    down = [event.clientX,event.clientY];
+    startBox(event,data);
+  },
   canvas:renderer.domElement, pick:pickAt, click:pickSelection,
   select:hit => select(hit,selectionNames.includes(hit.name) ? selectionNames : undefined),
   state:() => document.querySelector('#opticTools details[open] select[data-pick-centre]') ? {enabled:false} : editState(),
@@ -4067,7 +4090,7 @@ function resumeInterface() {
       pendingHistory[op].push(entry.drafts ? {...entry,drafts:new Map(entry.drafts)} : entry);
     }
   }
-  if (viewControls.has(state.view)) {
+  if (viewControls.has(state.view) || Object.hasOwn(planes,state.view)) {
     setView(state.view);
     camera.position.fromArray(state.position);
     camera.zoom = state.zoom;
@@ -4227,49 +4250,13 @@ resize(); poll(); setInterval(() => { if (!window.frameElement?.inert) poll(); }
 window.__viewer = { editAction, canReload, prepareReload, cancelReload:() => { reloading = false; sessionStorage.removeItem(reloadKey); },
   dirty, sceneDirty, saveForClose, discardRecovery:recovery.discard, saving: () => saving || pendingNotes > 0, select, setView, setMode, goStep, state: () => ({ selected, view, mode, measures: measures.map(m => ({ kind: m.kind, text: m.text })), notes }) };
 
-// Keep the world triad in screen space. A dot points out of the screen and
-// a cross points into it when an axis is parallel to the viewing direction.
-const axisCanvas = $('axisKey'), axisContext = axisCanvas.getContext('2d');
-const lastRotation = new THREE.Quaternion(0,0,0,0);
-axisCanvas.width = axisCanvas.height = 188;
-function drawAxes() {
-  if (lastRotation.equals(camera.quaternion)) return;
-  const inverse = lastRotation.copy(camera.quaternion).clone().invert();
-  const ctx = axisContext;
-  ctx.setTransform(2,0,0,2,94,94);
-  ctx.clearRect(-47,-47,94,94);
-  ctx.fillStyle = '#0d131bce';
-  ctx.beginPath(); ctx.arc(0,0,46,0,2*Math.PI); ctx.fill();
-  ctx.font = 'bold 11px system-ui'; ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
-  const colors = ['#ff8279','#7adca4','#78bdff'];
-  const axes = colors.map((color,i) => ({color,name:'XYZ'[i],
-    v:new THREE.Vector3().setComponent(i,1).applyQuaternion(inverse)})).sort((a,b) => a.v.z-b.v.z);
-  const labels = [];
-  for (const {v,color,name} of axes) {
-    ctx.fillStyle = ctx.strokeStyle = color;
-    const x = v.x*28, y = -v.y*28;
-    if (Math.hypot(x,y)<5) {
-      labels.push({name,color,x:-13,y:14});
-      ctx.beginPath(); ctx.arc(0,0,5,0,Math.PI*2); ctx.lineWidth=1.5; ctx.stroke();
-      ctx.fillText(v.z>0 ? '•' : '×',0,0);
-      continue;
-    }
-    ctx.lineWidth=2;
-    ctx.beginPath(); ctx.moveTo(0,0); ctx.lineTo(x,y); ctx.stroke();
-    ctx.beginPath(); ctx.arc(x,y,2.6,0,Math.PI*2); ctx.fill();
-    labels.push({name,color,x:x*1.36,y:y*1.36});
-  }
-  for (const {name,color,x,y} of labels) {
-    ctx.strokeStyle='#0d131b'; ctx.lineWidth=3; ctx.strokeText(name,x,y);
-    ctx.fillStyle=color; ctx.fillText(name,x,y);
-  }
-}
+const drawAxes = viewCube($('axisKey'),setView);
 renderer.setAnimationLoop(() => {
   if (window.frameElement?.inert) return;
   resize();
   viewport.set(lastWidth,lastHeight);
   controls.update(); updateScale(); sizeSourceMarkers(); renderer.render(scene,camera);
-  labelRenderer.render(scene,camera); componentLabels.layout(camera); arrange.render(); drawAxes();
+  labelRenderer.render(scene,camera); componentLabels.layout(camera); arrange.render(); drawAxes(camera,view);
   drawFocalGuides();
 });
 window.optomechViewerStarted = true;  // the renderer and controls initialized (see the script above)

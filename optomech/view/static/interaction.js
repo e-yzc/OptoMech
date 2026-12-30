@@ -133,7 +133,7 @@ export function focusDrag(items,names) {
   return {guides,snap,get match() { return held; }};
 }
 
-export function installDrag({canvas, state, pick, select, click, snapDrag, start, move, end}) {
+export function installDrag({canvas, state, box, pick, select, click, snapDrag, start, move, end}) {
   let active;
   const ray = new THREE.Raycaster();
   const hint = document.getElementById('modehint');
@@ -143,13 +143,16 @@ export function installDrag({canvas, state, pick, select, click, snapDrag, start
       1-2*(event.clientY-rect.top)/rect.height), camera);
     return ray.ray.intersectPlane(plane, new THREE.Vector3());
   }
-  // Capture before OrbitControls. Empty space, right clicks and tools keep their original actions.
+  // Capture before OrbitControls. Right clicks and tools keep their original actions.
   canvas.addEventListener('pointerdown', event => {
     const {view, camera, data, enabled} = state();
     if (!enabled || active || event.button || !event.isPrimary || event.shiftKey ||
         !['schematic','top'].includes(view)) return;
     const hit = pick(event, true);
-    if (!['source','element'].includes(hit?.kind)) return;
+    if (!['source','element'].includes(hit?.kind)) {
+      if (view === 'schematic' && event.pointerType !== 'touch') box?.(event,data);
+      return;
+    }
     const item = (hit.kind === 'source' ? data.sources : data.elements).find(e => e.name === hit.name);
     if (!Array.isArray(item?.entry?.position) || !item.entry.position.every(Number.isFinite)) return;
     const normal = new THREE.Vector3(0,0,1);

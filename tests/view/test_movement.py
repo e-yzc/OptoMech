@@ -252,7 +252,7 @@ assert.equal(saves.length,1);
 assert.match(message,/Check B position/);
 current.data = {version:'v',sources:[],elements:[]};
 current.names=[];
-current.view='iso';
+current.view='front';
 shortcut('v');
 assert.equal(saves.length,2);
 assert.deepEqual(saves[1].items.map(i=>i.position),[[0,15,0],[30,20,2],[20,17,1]]);
@@ -342,9 +342,9 @@ assert.equal(selectHit([],null,false),undefined);
 def test_spatial_views_leave_pointer_drags_to_orbit_controls():
     run_js(["interaction.js"], """
 const document = {getElementById:()=>({})};
-let view='iso',picks=0;
+let view='front',picks=0;
 installDrag({canvas:window,state:()=>({enabled:true,view}),pick:()=>{picks++}});
-for(view of ['iso','persp']) handlers.pointerdown({isPrimary:true});
+for(view of ['front','back','left','right','bottom','persp']) handlers.pointerdown({isPrimary:true});
 assert.equal(picks,0);
 for(view of ['schematic','top']) handlers.pointerdown({isPrimary:true});
 assert.equal(picks,2);
@@ -359,7 +359,7 @@ const h = (tag, attrs) => ({...attrs});
 const document = {querySelector:()=>false,body:{append(){}}};
 const entry = {name:'P',position:[1,3,4],yaw_deg:5};
 const prism = {type:'prism',name:'P',entry,defaults:{roll_deg:10}};
-const current = {data:{elements:[prism],sources:[]},view:'iso',enabled:true,names:['P'],isLocked:()=>false};
+const current = {data:{elements:[prism],sources:[]},view:'front',enabled:true,names:['P'],isLocked:()=>false};
 const state=()=>current;
 const arrange=arrangement({$,h,state,drafts,begin(){history.push(new Map(drafts));return true},
   finish(){},preview(){}});
@@ -396,7 +396,7 @@ const document = {querySelector:()=>false,body:{append(){}}};
 const mirror = {type:'mirror',name:'M',entry:{name:'M',position:[0,0,75],yaw_deg:135},
   stack:{adjust_range_deg:4,optic_mount:'KM100'}};
 const free = {name:'P',entry:{name:'P',position:[30,0,75],axis:[2,0,0]}};
-const current = {data:{elements:[free,mirror],sources:[]},view:'iso',enabled:true,names:['M'],isLocked:()=>false};
+const current = {data:{elements:[free,mirror],sources:[]},view:'front',enabled:true,names:['M'],isLocked:()=>false};
 const state=()=>current;
 let steps=0, opened=0, message='';
 const arrange=arrangement({$,h,state,drafts,begin(){steps++;return true},finish(){},preview(){}});
@@ -461,4 +461,53 @@ y.onpointermove({...e,clientX:25,clientY:8});
 assert.deepEqual(position,[0,22,0]);
 handlers.keydown({key:'Escape',preventDefault(){},stopImmediatePropagation(){}});
 assert.equal(cancel,true);
+""")
+
+
+def test_plane_views_project_bench_dimensions_and_flip():
+    run_js(["navigation.js"], """
+const size = new THREE.Vector3(400,300,75);
+const buttons = [];
+const document = {createElement:()=>({dataset:{},style:{setProperty(){}},setAttribute(){}})};
+let chosen;
+const draw = viewCube({append:b=>buttons.push(b)},v=>chosen=v);
+for(const [a,b,x,y] of [['top','bottom',400,300],['front','back',400,75],['right','left',300,75]]) {
+  for(const face of [a,b]) {
+    assert.deepEqual(planeSize(size,face),{x,y});
+    const camera = new THREE.OrthographicCamera();
+    const [normal,up] = planes[face];
+    camera.up.set(...up);
+    camera.position.set(...normal);
+    camera.lookAt(0,0,0);
+    draw(camera,face);
+    assert.equal(buttons.filter(b=>!b.hidden).length,5);
+    buttons.find(b=>!b.hidden && b.textContent===face).onclick();
+    assert.equal(chosen,face===a ? b : a);
+  }
+}
+""")
+
+
+def test_marquee_reversed_drag_short_click_and_cancel():
+    run_js(["navigation.js"], """
+const box = {style:{},hidden:true}, results = [];
+const canvas = {...window,getBoundingClientRect:()=>({left:40,top:80}),
+  setPointerCapture(){},hasPointerCapture:()=>true,releasePointerCapture(){}};
+const begin = boxSelection(canvas,box,(...args)=>results.push(args));
+const e = {pointerId:1,clientX:160,clientY:200,metaKey:true,stopImmediatePropagation(){}};
+const end = {...e,clientX:70,clientY:100};
+begin(e,42);
+handlers.pointermove(end);
+assert.equal(box.hidden,false);
+handlers.pointerup({...end,type:'pointerup'});
+assert.deepEqual(results,[[{left:30,top:20,width:90,height:100},true,42]]);
+assert.equal(box.hidden,true);
+begin(e,42);
+handlers.pointerup({...e,type:'pointerup'});
+begin(e,42);
+handlers.pointermove(end);
+handlers.keydown({...e,key:'Escape'});
+handlers.pointerup({...end,type:'pointerup'});
+assert.equal(box.hidden,true);
+assert.equal(results.length,1);
 """)
