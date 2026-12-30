@@ -3,9 +3,12 @@
 from __future__ import annotations
 
 import math
+import sys
+from contextlib import nullcontext
 
 import numpy as np
 
+from .._native import native, workers
 from ..scene import SceneError, _is_number
 from .angular import AngularGrid, _norm2
 
@@ -26,11 +29,16 @@ def fourier(field: np.ndarray, x_mm: np.ndarray, frequencies: np.ndarray) -> np.
     Each axis is uniform, shared by both dimensions. Origins and pitches of the
     input and output are independent, including for even pixel-centred grids.
     """
+    return _fourier(field, x_mm, frequencies)
+
+
+def _fourier(field: np.ndarray, x_mm: np.ndarray, frequencies: np.ndarray,
+             chirp: np.ndarray | None = None) -> np.ndarray:
     x, dx = _axis(x_mm, "x_mm")
     f, df = _axis(frequencies, "frequencies")
     n, m = len(x), len(f)
-    a = np.asarray(field, dtype=complex)
-    if a.shape != (n, n) or not np.isfinite(a).all():
+    a = np.asarray(field, dtype=float if isinstance(field, np.ndarray) and field.dtype.kind == "f" else complex)
+    if a.shape != (n, n) or (chirp is None and not np.isfinite(a).all()):
         raise SceneError(f"field must contain {n} × {n} finite amplitudes")
 
     # Factor exp(-2πi dx df j k) using 2jk = j² + k² - (j-k)².
@@ -44,45 +52,58 @@ def fourier(field: np.ndarray, x_mm: np.ndarray, frequencies: np.ndarray) -> np.
     kernel[:m] = np.exp(1j * c * k**2)
     kernel[1-n:] = np.exp(1j * c * j[:0:-1]**2)
     kernel = np.fft.fft(kernel)
-    work = np.empty((64, size), dtype=complex)
+    # PocketFFT releases the GIL. Assign whole strips to a small number of
+    # workers, each with private scratch. Browser workers are single-threaded.
+    count = 1 if sys.platform == "emscripten" else min(4, workers(), 1 + min(n, m) // 256)
+    width = min(max(n, m), 64 if count == 1 else 32)
+    scratch = np.empty((count, width, size), dtype=complex)
 
-    def rows(data: np.ndarray) -> np.ndarray:
-        out = np.empty((len(data), m), dtype=complex)
-        for first in range(0, len(data), len(work)):
-            strip = data[first:first + len(work)]
-            buf = work[:len(strip)]
-            np.multiply(strip, pre, out=buf[:, :n])
-            buf[:, n:] = 0
-            np.fft.fft(buf, out=buf)
-            buf *= kernel
-            np.fft.ifft(buf, out=buf)
-            np.multiply(buf[:, :m], post, out=out[first:first + len(strip)])
+    def rows(data: np.ndarray, out: np.ndarray, phase: np.ndarray | None = None) -> np.ndarray:
+        def transform(job: int) -> None:
+            for first in range(job * width, len(data), count * width):
+                strip = data[first:first + width]
+                buf = scratch[job, :len(strip)]
+                active = buf[:, :n]
+                if phase is not None:
+                    # Apply both input chirps in FFT scratch, retaining the exact
+                    # multiplication order without allocating another pupil grid.
+                    np.multiply(strip, phase, out=active)
+                    active *= phase[first:first + len(strip), None]
+                    strip = active
+                np.multiply(strip, pre, out=active)
+                buf[:, n:] = 0
+                np.fft.fft(buf, out=buf)
+                buf *= kernel
+                np.fft.ifft(buf, out=buf)
+                np.multiply(buf[:, :m], post, out=out[first:first + len(strip)])
+
+        if pool is None:
+            transform(0)
+        else:
+            list(pool.map(transform, range(count)))
         return out
 
-    return rows(rows(a).T).T
+    if count > 1:
+        from concurrent.futures import ThreadPoolExecutor
+
+    with (ThreadPoolExecutor(count) if count > 1 else nullcontext()) as pool:
+        columns = rows(a, np.empty((n, m), dtype=complex), chirp)
+        if n == m and n >= 256:
+            # Once a strip is in scratch its original rows can hold the result.
+            native.transpose_field(columns, workers())
+            return rows(columns, columns).T
+        return rows(columns.T, np.empty((m, m), dtype=complex)).T
 
 
 def _chirp(field: np.ndarray, grid: AngularGrid, span: float) -> tuple[np.ndarray, float, bool]:
     """Quadratic phase factor, illuminated radius and phase sampling *before* wrapping."""
     phase = (math.pi / span) * grid.x**2
-    threshold = .01 * float(np.abs(field).max())
-    radius_sq = 0.
-    aliased = False
-    for first in range(0, len(field), 64):
-        # One row overlaps the next strip to check the intervening phase step.
-        strip = field[first:first + 65]
-        bright = np.abs(strip) > threshold
-        i, j = np.nonzero(bright)
-        if not len(i):
-            continue
-        radius_sq = max(radius_sq, float(np.max(grid.x[first + i]**2 + grid.x[j]**2)))
-        for a, b, mask, delta in (
-            (strip[:, 1:], strip[:, :-1], bright[:, 1:] & bright[:, :-1], np.diff(phase)),
-            (strip[1:], strip[:-1], bright[1:] & bright[:-1], np.diff(phase[first:first+65])[:, None]),
-        ):
-            difference = np.angle(a * b.conj()) + delta
-            if np.any(mask & (np.abs(difference) >= math.pi)):
-                aliased = True
+    # The two axes share coordinates and chirp, so transposing the Fourier
+    # output preserves both diagnostics and avoids a full-grid copy.
+    values = np.asarray(field)
+    data = np.ascontiguousarray(values.T if values.flags.f_contiguous else values,
+                                dtype=complex if np.iscomplexobj(values) else float)
+    radius_sq, aliased = native.fresnel_sampling(data, grid.x, phase, workers())
     return np.exp(1j * phase), math.sqrt(radius_sq), aliased
 
 
@@ -110,10 +131,7 @@ def scaled_fresnel(field: np.ndarray, start: AngularGrid, end: AngularGrid, dist
 
     # Integral convention exp(+ikz)/(i λ z), with both quadratic phases retained.
     before, r1, alias1 = _chirp(field, start, span)
-    pupil = field * before
-    pupil *= before[:, None]
-    result = fourier(pupil, start.x, end.x / span)
-    del pupil
+    result = _fourier(field, start.x, end.x / span, before)
     after, r2, alias2 = _chirp(result, end, span)
     result *= after
     result *= (after * (np.exp(1j * math.tau * distance_mm / wavelength) / (1j * span)))[:, None]

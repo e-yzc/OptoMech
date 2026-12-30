@@ -2,6 +2,19 @@
 #include <cstddef>
 
 namespace optomech::reduction {
+// Compensated streaming sum when no contiguous column is retained.
+class Accumulator {
+    double total = 0, correction = 0;
+public:
+    void add(double x) {
+        double next = x - correction;
+        double updated = total + next;
+        correction = (updated - total) - next;
+        total = updated;
+    }
+    double value() const { return total; }
+};
+
 // Retain the pairwise reduction order of the original contiguous float64 measurements.
 template<class F> double sum(std::size_t start, std::size_t n, const F& value) {
     if (n > 128) {

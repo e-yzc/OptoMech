@@ -21,6 +21,19 @@ inline double direction_sign(double x) {
     return x;
 }
 
+inline double transmitted_sine_sq(double mu, double cosi) {
+    return mu * mu * (1.0 - cosi * cosi);
+}
+
+// The unit normal m points into the incident medium. Normalize the result
+// at the caller, where polarization and ghost calculations also need it.
+inline std::tuple<double, double, double> transmit(double dx, double dy, double dz,
+                                                  double mx, double my, double mz,
+                                                  double mu, double cosi, double cost) {
+    const double g = mu * cosi - cost;
+    return {mu * dx + g * mx, mu * dy + g * my, mu * dz + g * mz};
+}
+
 inline double reflectance(double cosi, double cost, double mu, double coat) {
     double ds, dp, rs, rp;
     // The power fraction a refracting surface reflects: a coating's residual reflectance where it has one (coat >=
@@ -1228,7 +1241,7 @@ inline Interaction interact_ray(I k, double t, double px, double py, double pz, 
     std::tie(mx, my, mz) = std::make_tuple(sgn * nx, sgn * ny, sgn * nz);
     cosi = std::abs(cos);
     mu = n1 / n2;
-    sin2 = mu * mu * (1.0 - cosi * cosi);
+    sin2 = transmitted_sine_sq(mu, cosi);
     n_new = n_med;
     tir = sin2 > 1.0;
     out_power = power;
@@ -1240,8 +1253,7 @@ inline Interaction interact_ray(I k, double t, double px, double py, double pz, 
         }
     } else {
         cost = std::sqrt(larger(1.0 - sin2, 0.0));
-        g = mu * cosi - cost;
-        std::tie(ox, oy, oz) = std::make_tuple(mu * dx + g * mx, mu * dy + g * my, mu * dz + g * mz);
+        std::tie(ox, oy, oz) = transmit(dx, dy, dz, mx, my, mz, mu, cosi, cost);
         n_new = n2;
         echild = z6;
         if (pol) {

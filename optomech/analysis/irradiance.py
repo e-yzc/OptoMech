@@ -9,10 +9,11 @@ from __future__ import annotations
 
 import math
 from dataclasses import dataclass
+from typing import Protocol
 
 import numpy as np
 
-from ..engine.trace import TraceResult
+from ..engine.trace import TraceResult, stream_image, trace
 from ..scene import Element, Scene, SceneError
 
 MAX_BINS = 1_048_576  # 8 MiB of float64 before converting to a JSON-compatible list
@@ -77,13 +78,36 @@ class Irradiance:
                 "power": float(self.values.sum()) * (self.pixel_um / 1000) ** 2}
 
 
-def sensor_irradiance(scene: Scene, result: TraceResult, detector: str, source: str | None = None) -> Irradiance:
+class ImageTrace(Protocol):
+    """Prepared transport with a direct native pixel consumer."""
+
+    @property
+    def chief_ray_ids(self) -> dict[str, int]: ...
+
+    def accumulate_image(self, image: tuple, batch_size: int, /) -> float: ...
+
+
+def _source_range(scene, result, source):
+    names = list(result.chief_ray_ids) if result is not None else [s.name for s in scene.sources]
+    if source is not None and (not isinstance(source, str) or source not in names):
+        raise SceneError(f"unknown source {source!r}. Choose one of {names}")
+    first = 0
+    for src in scene.sources:
+        if src.name == source:
+            if result is not None:
+                first = result.chief_ray_ids[source]
+            return first, first + src.rays
+        first += src.rays
+    return 0, first
+
+
+def sensor_irradiance(scene: Scene, result: TraceResult | ImageTrace | None, detector: str,
+                      source: str | None = None, *, batch_size: int = 65536, blocking: bool = True) -> Irradiance:
     """Cover the full sensor with centred pixels, padding partial outer pixels symmetrically."""
     el, effective = scene.detector_direction(detector, "both")
     if el.type != "detector" or el.pixel_um is None:
         raise SceneError(f"'{detector}' needs a detector with pixel_um")
-    if source is not None and source not in result.chief_ray_ids:
-        raise SceneError(f"unknown source '{source}'. Choose one of {list(result.chief_ray_ids)}")
+    interval = _source_range(scene, result, source)
     pitch = el.pixel_um / 1000
     radii = np.abs(el.aperture.outline()).max(axis=0)
     axes = []
@@ -99,46 +123,52 @@ def sensor_irradiance(scene: Scene, result: TraceResult, detector: str, source: 
             raise SceneError(f"'{detector}' exceeds {MAX_PIXELS} pixels. Increase pixel_um or reduce sensor size")
         axes.append((n, float(r) if whole else n * pitch / 2))
     x, y = [_pixel_edges(0, n, n, radius) for n, radius in axes]
-    image, _, _, _ = _bin(scene, result, detector, source, None, effective, x, y, True, True, pitch * pitch)
+    image, *_ = _bin(scene, result, detector, interval, None, effective, x, y, True, True, pitch * pitch,
+                     batch_size, blocking)
     return Irradiance(image, el.pixel_um)
 
 
-def _bin(scene, result, detector, source, wavelength_nm, effective, x_edges, y_edges, include_right, include_top, area):
+def _bin(scene, result, detector, interval, wavelength_nm, effective, x_edges, y_edges, include_right, include_top,
+         area, batch_size, blocking):
+    if type(batch_size) is not int or not 1 <= batch_size <= 2**31 - 1:
+        raise SceneError("batch_size must be a positive integer up to 2147483647")
     ny, nx = len(y_edges) - 1, len(x_edges) - 1
     image = np.zeros((ny, nx), dtype=np.float64)
+    first, stop = interval
+    notes = []
     excluded = 0.0
-    hits = result.detector_hits.get(detector)
-    if hits is not None:
-        selected = np.ones(hits["power"].size, dtype=bool)
-        if source is not None:
-            first = result.chief_ray_ids[source]
-            count = next(s.rays for s in scene.sources if s.name == source)
-            selected &= (hits["ray"] >= first) & (hits["ray"] < first + count)
-        if wavelength_nm is not None:
-            selected &= hits["wavelength_nm"] == wavelength_nm
-        if effective != "both":
-            selected &= (hits["dir"][:, 2] > 0) if effective == "forward" else (hits["dir"][:, 2] < 0)
-        x, y = hits["x"], hits["y"]
-        inside = selected & (x >= x_edges[0]) & (y >= y_edges[0])
-        inside &= (x <= x_edges[-1]) if include_right else (x < x_edges[-1])
-        inside &= (y <= y_edges[-1]) if include_top else (y < y_edges[-1])
-        excluded = float(hits["power"][selected & ~inside].sum())
-        # Search only internal boundaries. Internal ties go up/right, including across sensor tiles.
-        cols = np.searchsorted(x_edges[1:-1], x[inside], side="right")
-        rows = np.searchsorted(y_edges[1:-1], y[inside], side="right")
-        np.add.at(image, (rows, cols), hits["power"][inside])
+    surface = next(i for i, s in enumerate(scene.traced_surfaces) if s.name == detector)
+    direction = {"both": 0, "forward": 1, "backward": -1}[effective]
+    request = (surface, first, stop, wavelength_nm or 0., direction, x_edges, y_edges,
+               include_right, include_top, image)
+    if not isinstance(result, TraceResult):
+        if result is None:
+            scene = scene.without_couplings()
+            amount = stream_image(scene, request, batch_size, blocking)
+            if amount is None:
+                result = trace(scene, block=blocking, wave=False, record_segments=False)
+                notes = result.notes
+            else:
+                excluded = amount
+        else:
+            excluded = result.accumulate_image(request, batch_size)
+    if isinstance(result, TraceResult) and (hits := result.detector_hits.get(detector)) is not None:
+        from .._native import native
+
+        excluded = native.bin_power(hits["x"], hits["y"], hits["power"], hits["ray"], hits["wavelength_nm"],
+                                    hits["dir"], request)
     binned = float(image.sum())
     with np.errstate(over="ignore"):
         image /= area
     peak = float(image.max())
     if not math.isfinite(peak) or not math.isfinite(binned + excluded):
         raise SceneError(f"irradiance at '{detector}' overflowed. Increase size_mm or reduce source power")
-    return image, binned, excluded, peak
+    return image, binned, excluded, peak, notes
 
 
 def irradiance(
     scene: Scene,
-    result: TraceResult,
+    result: TraceResult | ImageTrace | None,
     detector: str,
     *,
     bins: tuple[int, int] | list[int] | None = None,
@@ -148,17 +178,21 @@ def irradiance(
     source: str | None = None,
     wavelength_nm: float | None = None,
     direction: str = "both",
+    batch_size: int = 65536,
+    blocking: bool = True,
 ) -> dict:
     """Bin power per mm² on a [columns, rows] grid of [width, height] mm around local [x, y].
 
+    Pass None as result to accumulate the image directly during transport. Implicit
+    geometric launches use at most batch_size rays per chunk before polarization copies.
+    Wave sources and angular film tables use the full driver for polarization and coatings.
     By default the window encloses the active aperture symmetrically about the axis. Direction
     refers to travel along the detector normal. Selecting both retains the scene's own restriction.
     Excluded power is the share outside the window after all three hit filters have been applied.
     """
     el, effective = scene.detector_direction(detector, direction)
     face = el.surfaces[0]
-    if source is not None and (not isinstance(source, str) or source not in result.chief_ray_ids):
-        raise SceneError(f"unknown source {source!r}. Choose one of {list(result.chief_ray_ids)}")
+    interval = _source_range(scene, result, source)
     if wavelength_nm is not None:
         waves = sorted({s.wavelength_nm for s in scene.sources if source is None or s.name == source})
         if not _finite(wavelength_nm) or wavelength_nm not in waves:
@@ -199,8 +233,10 @@ def irradiance(
     if min(dx, dy) <= 0 or not 0 < area < math.inf:
         raise SceneError("size_mm needs positive width and height with a finite, nonzero pixel area")
 
-    image, binned, excluded, peak = _bin(scene, result, detector, source, wavelength_nm, effective,
-                                         x_edges, y_edges, include_right, include_top, area)
+    image, binned, excluded, peak, notes = _bin(scene, result, detector, interval, wavelength_nm, effective,
+                                                x_edges, y_edges, include_right, include_top, area, batch_size, blocking)
+    if result is None:
+        metadata["diagnostics"] = notes
     x_axis, y_axis, normal = face.frame
     return {
         **metadata, "model": "geometric", "detector": detector, "source": source, "wavelength_nm": wavelength_nm,

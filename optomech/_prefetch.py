@@ -9,7 +9,7 @@ from pathlib import Path
 _DIRECTORY = Path(__file__).parent / "parts" / "catalog"
 _COMMANDS = {
     "trace", "geometric", "converge", "physical", "fiber-scan", "diffraction", "irradiance",
-    "beam", "optimize", "bom", "mounts", "step", "parts",
+    "beam", "optimize", "bom", "mounts", "step", "parts", "stream", "sequential",
 }
 _pending: ContextVar[dict[str, bytes] | None] = ContextVar("catalog_files", default=None)
 

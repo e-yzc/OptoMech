@@ -39,6 +39,11 @@ def stage_cad(directory: Path) -> None:
         raise RuntimeError("The portable viewer requires build123d. Run uv sync with the dev group.")
     package = directory / "build123d"
     shutil.copytree(Path(spec.origin).parent, package, ignore=shutil.ignore_patterns("__pycache__", "*.pyc"))
+    narrow_cad(package)
+
+
+def narrow_cad(package: Path) -> None:
+    """Disable imports for unused CAD formats in a private build123d copy."""
     entry = package / "__init__.py"
     lines = entry.read_text(encoding="utf-8").splitlines()
     for statement, names in UNUSED_CAD_IMPORTS.items():

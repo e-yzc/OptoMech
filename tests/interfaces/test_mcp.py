@@ -301,6 +301,9 @@ def test_sequential_design_export_and_errors():
 
     example = Path(__file__).parents[2] / "examples/sequential/pair.yaml"
     for args in ({"scene_yaml": example.read_text()}, {"scene_path": str(example)}):
+        traced = call("sequential_design", {**args, "rays": 31, "batch_size": 7})
+        assert traced.structured_content["rays_per_wavelength"] == 31
+        assert len(traced.structured_content["by_source"]) == 3
         result = call("sequential_design", {**args, "export_only": True})
         assert not result.is_error
         bench = scene_from_dict(yaml.safe_load(result.structured_content["bench_yaml"]))

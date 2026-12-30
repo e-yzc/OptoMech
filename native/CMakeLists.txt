@@ -56,9 +56,10 @@ endif()
 find_package(Python 3.12 REQUIRED COMPONENTS Interpreter Development.Module ${SKBUILD_SABI_COMPONENT})
 find_package(nanobind CONFIG REQUIRED)
 nanobind_add_module(_optomech_native STABLE_ABI NOMINSIZE
-    module.cpp catalog.cpp field.cpp turn.cpp interact.cpp nearest.cpp clip.cpp phases.cpp power.cpp focus.cpp
+    module.cpp catalog.cpp field.cpp physical_bind.cpp turn.cpp interact.cpp nearest.cpp clip.cpp phases.cpp power.cpp focus.cpp
     trace_power.cpp spatial.cpp bookkeeping.cpp segments.cpp regroup.cpp mesh_map.cpp owned.h
-    transport_bind.cpp scene_bind.cpp mechanics_bind.cpp geometric_bind.cpp attach_bind.cpp)
+    transport_bind.cpp scene_bind.cpp mechanics_bind.cpp geometric_bind.cpp attach_bind.cpp viewer_bind.cpp
+    ordered_bind.cpp)
 target_link_libraries(_optomech_native PRIVATE om_core)
 install(TARGETS _optomech_native LIBRARY DESTINATION . RUNTIME DESTINATION .)
 

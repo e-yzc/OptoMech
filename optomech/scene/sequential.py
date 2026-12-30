@@ -10,6 +10,7 @@ import yaml
 from ..sequential.bench import to_bench
 from ..sequential.model import Lens, Optimization, Prescription
 from .build import scene_from_dict
+from .model import Scene
 from .values import SceneError, _check_keys, _positive, is_flat_radius, sag
 from .yaml_input import load_yaml
 
@@ -108,10 +109,10 @@ def prescription_from_dict(data: dict) -> Prescription:
     return spec
 
 
-def validate_geometry(spec: Prescription) -> None:
-    """Check glass, material bands and clearances for input and every optimizer trial."""
+def validate_geometry(spec: Prescription) -> Scene:
+    """Check glass, material bands and clearances before conversion."""
     lenses = spec.lenses
-    scene_from_dict(to_bench(spec))  # glass bands, names, face radii and edge thickness
+    scene = scene_from_dict(to_bench(spec))  # glass bands, names, face radii and edge thickness
     # For coaxial spherical faces the separation is monotone over their common radius.
     for i, lens in enumerate(lenses):
         following = lenses[i + 1] if i + 1 < len(lenses) else None
@@ -123,6 +124,7 @@ def validate_geometry(spec: Prescription) -> None:
             target = following.name if following else "the image plane"
             raise SceneError(f"'{lens.name}' reaches {target} at the rim ({clearance:g} mm clearance), "
                              "increase gap_after")
+    return scene
 
 
 def load_prescription(path: str | Path) -> Prescription:

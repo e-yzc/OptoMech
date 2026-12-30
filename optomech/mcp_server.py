@@ -51,7 +51,7 @@ def _guide_text() -> str:
 INSTRUCTIONS = """\
 OptoMech designs, simulates and optimizes free-space optical systems. Use trace_scene for non-sequential
 3D ray tracing, Gaussian beams and polarization, including clipping by Thorlabs mounting hardware.
-For on-axis PSF and MTF analysis of centred spherical lens trains, use sequential_design with imaging enabled.
+Use sequential_design to trace fixed prescriptions in surface order or to export a bench scene.
 
 How to work:
 1. Read `scene_guide` for the scene format. Request a topic for details.
@@ -197,7 +197,7 @@ def list_parts(kind: str | None = None, vendor: str | None = None, search: str =
         raise catalog.CatalogError(f"unknown kind '{kind}'. Kinds in the catalog: {', '.join(kinds)}")
     if vendor is not None and vendor.lower() not in {v.lower() for v in catalog.vendors()}:
         raise catalog.CatalogError(f"unknown vendor '{vendor}'. Vendors in the catalog: {', '.join(catalog.vendors())}")
-    from .parts.audit import checks
+    from .parts.audit import listing_row
 
     if offset < 0 or not 1 <= limit <= 100:
         raise SceneError("list_parts needs offset >= 0 and limit between 1 and 100")
@@ -206,10 +206,7 @@ def list_parts(kind: str | None = None, vendor: str | None = None, search: str =
                if query in p["part_number"].casefold() or query in p["description"].casefold()]
     end = offset + limit
     return {"total": len(matches), "next_offset": end if end < len(matches) else None,
-            "parts": [{"part_number": p["part_number"], "vendor": p["vendor"], "kind": p["kind"], "description": p["description"],
-                       **checks(p),
-                       "orderable": not p["source"].get("synthetic", False), "specs": _specs(p)}
-                      for p in matches[offset:end]]}
+            "parts": [{**listing_row(p), "specs": _specs(p)} for p in matches[offset:end]]}
 
 
 @_tool
@@ -236,30 +233,32 @@ def check_scene(scene_yaml: str | None = None, scene_path: str | None = None) ->
             "table": scene.table["part"] if scene.table else None}
 
 
-@_tool
-def sequential_design(scene_yaml: str | None = None, scene_path: str | None = None, optimize: bool = False,
-                      imaging: bool = False, export_only: bool = False) -> dict[str, Any]:
-    """Analyze a centered sequential lens prescription. Return the native bench as bench_yaml.
-    Set imaging for radial PSF and MTF, optimize for a bounded spot optimization and solved
-    prescription_yaml, or export_only for conversion without Optiland. All outputs are inline.
-    """
+def _prescription(scene_yaml, scene_path):
     from .scene import load_prescription, prescription_from_dict
-    from .sequential.bench import to_bench
-    from .sequential.design import prescription_data, run_design
 
     _require_scene_input(scene_yaml, scene_path)
     if scene_path is not None:
-        spec = load_prescription(_user_path(scene_path))
-    else:
-        assert scene_yaml is not None
-        try:
-            spec = prescription_from_dict(load_yaml(scene_yaml))
-        except yaml.YAMLError as exc:
-            raise SceneError(f"scene_yaml is not valid YAML: {exc}") from None
-    spec, report = run_design(spec, optimize=optimize, imaging=imaging, export_only=export_only)
+        return load_prescription(_user_path(scene_path))
+    try:
+        return prescription_from_dict(load_yaml(scene_yaml))
+    except yaml.YAMLError as exc:
+        raise SceneError(f"scene_yaml is not valid YAML: {exc}") from None
+
+
+@_tool
+def sequential_design(scene_yaml: str | None = None, scene_path: str | None = None, optimize: bool = False,
+                      imaging: bool = False, export_only: bool = False, rays: int = 200,
+                      batch_size: int = 65536) -> dict[str, Any]:
+    """Trace a fixed prescription in surface order using rays per wavelength and return bench_yaml.
+    Use export_only=true to skip tracing. Sequential imaging and optimization are unavailable.
+    """
+    from .sequential.bench import to_bench
+    from .sequential.design import run_design
+
+    spec = _prescription(scene_yaml, scene_path)
+    spec, report = run_design(spec, optimize=optimize, imaging=imaging, export_only=export_only,
+                              rays=rays, batch_size=batch_size)
     report["bench_yaml"] = yaml.safe_dump(to_bench(spec), sort_keys=False)
-    if optimize:
-        report["prescription_yaml"] = yaml.safe_dump(prescription_data(spec), sort_keys=False)
     return report
 
 
@@ -403,9 +402,11 @@ def detector_irradiance(detector: str, scene_yaml: str | None = None, scene_path
                         center_mm: tuple[float, float] | None = None, source: str | None = None,
                         wavelength_nm: float | None = None, direction: str = "both", rays: int | None = None,
                         pixel_roi: tuple[int, int, int, int] | None = None,
-                        blocking: bool = True, png_path: str | None = None, allow_large: bool = False) -> dict[str, Any]:
+                        blocking: bool = True, png_path: str | None = None, allow_large: bool = False,
+                        batch_size: int = 65536, sequential: bool = False) -> dict[str, Any]:
     """Bin geometric ray power per square mm on a detector or monitor. No diffraction, fringes or ghosts.
 
+    Set sequential=true for a fixed lens prescription and use its image plane as detector.
     bins is [columns, rows], size_mm is [width, height] (default full aperture), center_mm is local [x, y].
     Alternatively give pixel_roi [left, bottom, columns, rows] from zero on a rectangular camera with pixel_um.
     Rows start at the bottom. Use direction forward, backward or both within the monitor's recorded crossings.
@@ -415,9 +416,16 @@ def detector_irradiance(detector: str, scene_yaml: str | None = None, scene_path
     """
     from .view.irradiance import detector_image
 
-    scene = _traceable(scene_yaml, scene_path, rays, allow_large)
+    if sequential:
+        from .sequential.design import PreparedPrescription
+
+        scene: Scene | PreparedPrescription = PreparedPrescription(
+            _prescription(scene_yaml, scene_path), rays=200 if rays is None else rays)
+    else:
+        scene = _traceable(scene_yaml, scene_path, rays, allow_large)
     return detector_image(scene, detector, bins=bins, pixel_roi=pixel_roi, size_mm=size_mm, center_mm=center_mm, source=source,
-                          wavelength_nm=wavelength_nm, direction=direction, blocking=blocking, png_path=png_path)
+                          wavelength_nm=wavelength_nm, direction=direction, blocking=blocking, png_path=png_path,
+                          batch_size=batch_size)
 
 
 @_tool

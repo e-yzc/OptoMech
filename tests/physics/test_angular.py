@@ -9,18 +9,20 @@ from optomech.scene import SceneError
 from optomech.wave.angular import AngularGrid
 
 
-def test_helmholtz_phase_and_evanescent_decay():
-    # Exact periodic modes. The first has a large inclination, the second a
-    # transverse wave number above k, so only the latter should lose power.
-    grid = AngularGrid(.01, 64, 500, padding=1)
+@pytest.mark.parametrize("samples", [63, 64])
+def test_helmholtz_phase_and_evanescent_decay(samples):
+    # Both signs of each spatial frequency share a phase. DC and the even
+    # grid's Nyquist bin are self-reflected and must be advanced only once.
+    grid = AngularGrid(.01, samples, 500, padding=1)
     phase = 2j * math.pi * grid.x / grid.width_mm
-    inclined = np.exp(12 * phase + 6 * phase[:, None])
-    near = np.exp(24 * phase + 0 * phase[:, None])
+    inclined = np.exp(12 * phase - 6 * phase[:, None]) + .25j * np.exp(-12 * phase + 6 * phase[:, None])
+    edge = samples // 2
+    near = np.exp(-edge * phase + 0 * phase[:, None])
     z = .00027
     kz = 2 * math.pi * z / .0005
-    expected = (inclined * np.exp(1j * kz * math.sqrt(1 - .6**2 - .3**2))
-                + near * np.exp(-kz * math.sqrt(1.2**2 - 1)))
-    np.testing.assert_allclose(grid.propagate(inclined + near, z), expected, atol=1e-13)
+    expected = (np.exp(1j * kz) + inclined * np.exp(1j * kz * math.sqrt(1 - .6**2 - .3**2))
+                + near * np.exp(-kz * math.sqrt((edge / 20)**2 - 1)))
+    np.testing.assert_allclose(grid.propagate(1 + inclined + near, z), expected, atol=1e-13, rtol=0)
     assert any("Evanescent" in note for note in grid.diagnostics)
 
 

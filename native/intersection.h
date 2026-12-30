@@ -741,16 +741,10 @@ inline double asphere_root(I k, double px, double py, double pz, double dx, doub
     return Infinity;
 }
 
-inline std::tuple<double, double> surface(I k, double px, double py, double pz, double dx, double dy, double dz,
-                                          double eps, View<const double, 2> sf, View<const I, 2> si,
-                                          View<const double, 2> sa, View<const double, 3> sp) {
-    double lx, ly, lz, ux, uy, uz, c, k1, w, A, B, Cc, disc, sq, q, r1, r2, a2, t_hit, t_clip, t, ts, hx, hy, hz,
-        wx, wy, projected, rr;
-    bool tor, later, first, finite, inside, near, valid;
-    // Distance to the surface inside its aperture, and to where the ray passes just outside.
-    std::tie(lx, ly, lz) = local_point(k, px, py, pz, sf);
-    std::tie(ux, uy, uz) = local(k, dx, dy, dz, sf);
-    std::tie(c, k1, w) = std::make_tuple(sf(k, C), sf(k, K1), sf(k, WY));
+inline std::tuple<double, double, double> quadric_roots(double lx, double ly, double lz,
+                                                         double ux, double uy, double uz,
+                                                         double c, double k1, double w) {
+    double A, B, Cc, disc, sq, q, r1, r2;
     // The quadric c (x^2 + w y^2 + k1 z^2) - 2 z = 0: a surface of revolution (w = 1) or a cylinder (w = 0).
     A = c * (ux * ux + w * uy * uy + k1 * uz * uz);
     B = 2.0 * c * (lx * ux + w * ly * uy + k1 * lz * uz) - 2.0 * uz;
@@ -760,6 +754,20 @@ inline std::tuple<double, double> surface(I k, double px, double py, double pz, 
     q = -0.5 * (B + (B >= 0.0 ? sq : -sq));
     r1 = std::abs(A) > 0.0 ? q / A : Infinity;
     r2 = std::abs(q) > 0.0 ? Cc / q : Infinity;
+    return {r1, r2, disc};
+}
+
+inline std::tuple<double, double> surface(I k, double px, double py, double pz, double dx, double dy, double dz,
+                                          double eps, View<const double, 2> sf, View<const I, 2> si,
+                                          View<const double, 2> sa, View<const double, 3> sp) {
+    double lx, ly, lz, ux, uy, uz, c, k1, w, disc, r1, r2, a2, t_hit, t_clip, t, ts, hx, hy, hz,
+        wx, wy, projected, rr;
+    bool tor, later, first, finite, inside, near, valid;
+    // Distance to the surface inside its aperture, and to where the ray passes just outside.
+    std::tie(lx, ly, lz) = local_point(k, px, py, pz, sf);
+    std::tie(ux, uy, uz) = local(k, dx, dy, dz, sf);
+    std::tie(c, k1, w) = std::make_tuple(sf(k, C), sf(k, K1), sf(k, WY));
+    std::tie(r1, r2, disc) = quadric_roots(lx, ly, lz, ux, uy, uz, c, k1, w);
     a2 = square(larger(sf(k, APRAD), sf(k, STOPRAD)));
     tor = si(k, I_TOR) == 1;
     // A conic has at most two roots, in either order. For an asphere or toroid, visit crossings in order

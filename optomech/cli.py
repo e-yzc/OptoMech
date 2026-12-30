@@ -38,36 +38,25 @@ def _cmd_sequential(args) -> dict:
 
     from .scene import load_prescription
     from .sequential.bench import to_bench
-    from .sequential.design import prescription_data, run_design
+    from .sequential.design import run_design
 
-    spec = load_prescription(args.scene)
-    if args.export_only and not args.bench:
-        raise SceneError("--export-only needs --bench OUTPUT.yaml")
-    paths = [Path(p) for p in (args.optimize, args.bench, args.png) if p]
-    if len({p.resolve() for p in paths}) != len(paths):
-        raise SceneError("choose distinct paths for the prescription, bench and image")
-    for path in paths:
-        if path.exists():
-            raise SceneError(f"'{path}' already exists, choose a new writable path")
-
-    spec, report = run_design(spec, optimize=bool(args.optimize), imaging=bool(args.imaging or args.png),
-                              export_only=args.export_only)
-    outputs = {}
-    if args.optimize:
-        outputs["prescription"] = (args.optimize, yaml.safe_dump(prescription_data(spec), sort_keys=False).encode())
-    if args.bench:
-        outputs["bench"] = (args.bench, yaml.safe_dump(to_bench(spec), sort_keys=False).encode())
-    if args.png:
-        from .view.sequential import image_png
-
-        outputs["png"] = (args.png, image_png(report))
-    for key, (target, contents) in outputs.items():
-        try:
-            with Path(target).open("xb") as stream:
-                stream.write(contents)
-        except OSError as exc:
-            raise SceneError(f"cannot create '{target}', choose a new writable path: {exc}") from None
-        report[key] = target
+    spec, report = run_design(load_prescription(args.scene), optimize=args.optimize is not None,
+                              imaging=args.imaging or args.png is not None, export_only=args.export_only,
+                              rays=args.rays, batch_size=args.batch_size)
+    if not args.bench:
+        if args.export_only:
+            raise SceneError("--export-only needs --bench OUTPUT.yaml")
+        return report
+    path = Path(args.bench)
+    text = yaml.safe_dump(to_bench(spec), sort_keys=False)
+    try:
+        with path.open("x", encoding="utf-8") as stream:
+            stream.write(text)
+    except FileExistsError:
+        raise SceneError(f"'{path}' already exists, choose a new writable path") from None
+    except OSError as exc:
+        raise SceneError(f"could not write '{path}': {exc}") from None
+    report["bench"] = args.bench
     return report
 
 
@@ -83,6 +72,42 @@ def _collision_options(parser: argparse.ArgumentParser) -> None:
     group.add_argument("--no-collisions", dest="collision_mode", action="store_const", const="skipped",
                        help="Skip the final collision check. Hardware still blocks rays.")
     parser.set_defaults(collision_mode="cad")
+
+
+def _cmd_stream(args) -> dict:
+    """Write one complete set of geometric detector columns per launch range."""
+    from .engine.stream import trace_batches
+
+    scene = _load_scene(args.scene, args.rays, args.allow_large)
+    batches = trace_batches(scene, batch_size=args.batch_size, max_rays=args.max_rays, block=not args.no_blocking,
+                            ghost_order=ghost_orders(scene) if args.ghosts is None else args.ghosts)
+    target = Path(args.output)
+    count = hits = ghosts = 0
+
+    def columns(groups):
+        return {name: {key: ({"real": a.real.tolist(), "imag": a.imag.tolist()}
+                              if a.dtype.kind == "c" else a.tolist()) for key, a in rows.items()}
+                for name, rows in groups.items()}
+
+    incomplete = False
+    try:
+        with target.open("x", encoding="utf-8") as output:
+            incomplete = True
+            for batch in batches:
+                result = batch.result
+                row = {"first": batch.first, "stop": batch.stop, "detector_hits": columns(result.detector_hits),
+                       "ghost_hits": columns(result.ghost_hits), "diagnostics": result.notes}
+                output.write(json.dumps(row, allow_nan=False, separators=(",", ":")) + "\n")
+                count += 1
+                hits += sum(len(h["ray"]) for h in result.detector_hits.values())
+                ghosts += sum(len(h["ray"]) for h in result.ghost_hits.values())
+        incomplete = False
+    except (OSError, ValueError) as exc:
+        raise SceneError(f"cannot stream to '{target}': {exc}") from None
+    finally:
+        if incomplete:
+            target.unlink(missing_ok=True)
+    return {"output": str(target), "batches": count, "hits": hits, "ghost_hits": ghosts}
 
 
 def _cmd_trace(args) -> dict:
@@ -145,9 +170,17 @@ def _cmd_diffraction(args) -> dict:
 def _cmd_irradiance(args) -> dict:
     from .view.irradiance import detector_image
 
-    return detector_image(_load_scene(args.scene, args.rays, args.allow_large), args.detector, bins=args.bins, pixel_roi=args.pixel_roi,
+    if args.sequential:
+        from .scene import load_prescription
+        from .sequential.design import PreparedPrescription
+
+        scene: Scene | PreparedPrescription = PreparedPrescription(
+            load_prescription(args.scene), rays=200 if args.rays is None else args.rays)
+    else:
+        scene = _load_scene(args.scene, args.rays, args.allow_large)
+    return detector_image(scene, args.detector, bins=args.bins, pixel_roi=args.pixel_roi,
                           size_mm=args.size_mm, center_mm=args.center_mm, source=args.source,
-                          wavelength_nm=args.wavelength_nm, direction=args.direction, png_path=args.png,
+                          wavelength_nm=args.wavelength_nm, direction=args.direction, png_path=args.png, batch_size=args.batch_size,
                           blocking=not args.no_blocking)
 
 
@@ -358,24 +391,12 @@ def _cmd_generic(args) -> dict:
 
 
 def _cmd_parts(args) -> dict:
-    from .parts.audit import checks
+    from .parts.audit import listing_row
 
     names = catalog.vendors()
     if args.vendor is not None and args.vendor.lower() not in {v.lower() for v in names}:
         raise catalog.CatalogError(f"unknown vendor '{args.vendor}'. Vendors in the catalog: {', '.join(names)}")
-    return {
-        "parts": [
-            {
-                "part_number": p["part_number"],
-                "vendor": p["vendor"],
-                "kind": p["kind"],
-                "description": p["description"],
-                **checks(p),
-                "orderable": not p["source"].get("synthetic", False),
-            }
-            for p in catalog.list_parts(vendor=args.vendor)
-        ]
-    }
+    return {"parts": [listing_row(p) for p in catalog.list_parts(vendor=args.vendor)]}
 
 
 def main(argv: list[str] | None = None) -> int:
@@ -395,13 +416,25 @@ def main(argv: list[str] | None = None) -> int:
 
         return geometric_main(arguments[1:])
 
-    seq = command("sequential", _cmd_sequential, help="analyze an ordered prescription or export a native bench")
+    seq = command("sequential", _cmd_sequential, help="trace a fixed prescription in surface order")
     seq.add_argument("scene")
-    seq.add_argument("--optimize", metavar="SOLVED.yaml", help="minimize RMS spot and save the solved prescription")
-    seq.add_argument("--imaging", action="store_true", help="include radial PSF and incoherent MTF in the report")
-    seq.add_argument("--png", help="write a PSF and MTF plot (includes --imaging)")
+    seq.add_argument("--rays", type=int, default=200, help="rays per wavelength (200)")
+    seq.add_argument("--batch-size", type=int, default=65536, help="maximum rays per batch (65536)")
+    seq.add_argument("--optimize", help=argparse.SUPPRESS)
+    seq.add_argument("--imaging", action="store_true", help=argparse.SUPPRESS)
+    seq.add_argument("--png", help=argparse.SUPPRESS)
     seq.add_argument("--bench", metavar="OUTPUT.yaml", help="write a new native bench scene")
-    seq.add_argument("--export-only", action="store_true", help="export with --bench without loading Optiland")
+    seq.add_argument("--export-only", action="store_true", help="convert without tracing, requires --bench")
+
+    stream = command("stream", _cmd_stream, help="write batches of geometric detector hits to a new JSON Lines file")
+    stream.add_argument("scene")
+    stream.add_argument("-o", "--output", required=True)
+    stream.add_argument("--rays", type=int, help="override the ray count of every source")
+    stream.add_argument("--batch-size", type=int, default=16384, help="launch rays per batch (16384)")
+    stream.add_argument("--max-rays", type=int, default=5_000_000, help="whole-scene active rays per bounce (5000000)")
+    stream.add_argument("--ghosts", type=int, help="maximum Fresnel reflections")
+    stream.add_argument("--no-blocking", action="store_true", help="let rays pass through hardware")
+    stream.add_argument("--allow-large", action="store_true", help=_ALLOW_LARGE)
 
     t = command("trace", _cmd_trace, help="trace a scene file and print a JSON report")
     t.add_argument("scene")
@@ -486,6 +519,8 @@ def main(argv: list[str] | None = None) -> int:
     image.add_argument("--wavelength-nm", type=float)
     image.add_argument("--direction", choices=("both", "forward", "backward"), default="both")
     image.add_argument("--rays", type=int, help="override the ray count of every source")
+    image.add_argument("--batch-size", type=int, default=65536, help="rays per batch for streaming images (65536)")
+    image.add_argument("--sequential", action="store_true", help="trace a fixed lens prescription in surface order")
     image.add_argument("--allow-large", action="store_true", help=_ALLOW_LARGE)
     image.add_argument("--no-blocking", action="store_true", help="let rays pass through hardware")
     image.add_argument("--png", help="also draw the detector map in a new PNG file")

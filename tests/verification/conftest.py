@@ -2,7 +2,7 @@
 
 Run it with the references installed:
 
-    uv run --group verify pytest tests/verification -q
+    uv run --with optiland==0.6.3 pytest tests/verification -q
 
 Set OPTOMECH_VERIFY_REPORT=path.json to also write every compared number (engine, reference, tolerance)
 to a file, so the comparisons can be read without rerunning the suite.

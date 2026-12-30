@@ -18,21 +18,21 @@ from ..scene import POLARIZATION_MEASURES as POLARIZATION_MEASURES
 from ..wave.coupling import guided_power
 from ..wave.moments import _stokes_field
 from .field_quality import FieldReport, Preview
+from .measures import SPREADS as SPREADS
+from .measures import TINY as TINY
 
 # The beam measures and their sampling errors live in measures.py and uncertainty.py; every name is re-exported here.
 from .measures import (
-    _POL_TINY,
     Fields,
     _groups,
     fields,
     lit,
     measure,
     measured_beam,
+    spot_summary,
     stokes,
     total_power,
 )
-from .measures import SPREADS as SPREADS
-from .measures import TINY as TINY
 from .measures import _check_lit as _check_lit
 from .measures import _mean_direction as _mean_direction
 from .measures import _same_beamlets as _same_beamlets
@@ -71,14 +71,9 @@ def _stokes_figures(s: np.ndarray) -> dict:
     polarization ellipse's major axis (deg, in (-90, 90], from local x toward local y; None where the light has no
     linear part) and its ellipticity (minor over major axis of the polarized part, + for right-handed, as S3; None
     where the light is unpolarized)."""
-    dop = float(np.linalg.norm(s))
-    linear = float(math.hypot(s[0], s[1]))
-    angle = None
-    if linear > _POL_TINY:
-        angle = 0.5 * math.degrees(math.atan2(float(s[1]), float(s[0])))
-        if angle <= -90 + 1e-12:
-            angle += 180
-    ellipticity = math.tan(0.5 * math.asin(max(-1.0, min(1.0, float(s[2]) / dop)))) if dop > _POL_TINY else None
+    from .._native import native
+
+    dop, angle, ellipticity = native.polarization_ellipse(s.tolist())
     out = {"stokes_s1": s[0], "stokes_s2": s[1], "stokes_s3": s[2], "dop": min(dop, 1.0), "pol_angle_deg": angle,
            "ellipticity": ellipticity}
     return {k: None if v is None else _r(v, 4 if k == "pol_angle_deg" else 6) + 0.0 for k, v in out.items()}  # no -0.0
@@ -306,7 +301,7 @@ def ghost_report(signal: dict[str, np.ndarray] | None, ghosts: dict[str, np.ndar
         if not displayed and (alerts is None or not sig_irr or rows.size < GHOST_MIN_RAYS):
             continue
         sub = {f: ghosts[f][rows] for f in ("x", "y", "power")}
-        rms = float(measure(sub, "rms_radius_mm")[0])
+        x, y, rms, _ = spot_summary(sub)
         ratio = None
         if sig_irr and rows.size >= GHOST_MIN_RAYS:
             ratio = p / (math.pi * max(rms, _MIN_RADIUS_MM) ** 2) / sig_irr
@@ -317,8 +312,7 @@ def ghost_report(signal: dict[str, np.ndarray] | None, ghosts: dict[str, np.ndar
         path: dict[str, Any] = {"reflections": [surfaces[i].name for i in (a, b) if i >= 0],
                 "orders": sorted(set(ghosts["order"][rows].tolist())), "rays": int(rows.size), "power": _g(p),
                 "share_of_signal": _g(p / sig_power) if sig_power > 0 else None}
-        centroid = measure(sub, "centroid_mm")
-        path.update(centroid_mm=[_r(centroid[0]), _r(centroid[1])], rms_radius_mm=_g(rms))
+        path.update(centroid_mm=[_r(x), _r(y)], rms_radius_mm=_g(rms))
         if ratio is not None:
             path["irradiance_vs_signal"] = _g(ratio)
         if warn and alerts is not None:
@@ -1044,10 +1038,12 @@ def summarize(scene: Scene, res: TraceResult, use_vendor: bool = False, collisio
             # Chief paths belong to one source. Fit each once for both the source and the combined report.
             if "chief_Q" in hits and lit(hits):
                 fiber_paths = wave.paraxial.path_couplings(hits)
-            ray_source = _ray_sources(scene, res)[hits["ray"]]
-            for index, src in enumerate(scene.sources):
-                m = ray_source == res.chief_ray_ids[src.name]
-                if bool(m.any()):
+            from .._native import native
+
+            starts = np.array([res.chief_ray_ids[src.name] for src in scene.sources], dtype=np.int64)
+            groups = native.source_rows(hits["ray"], starts)
+            for index, (src, m) in enumerate(zip(scene.sources, groups, strict=True)):
+                if m.size:
                     own = None if fiber_paths is None else [p for p in fiber_paths if p["source"] == index]
                     by_source[src.name] = detector_report({k: v[m] for k, v in hits.items()}, fields(res),
                                                           fiber_paths=own, interactive=interactive, quality=quality)

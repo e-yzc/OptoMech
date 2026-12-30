@@ -7,6 +7,9 @@ void bind_scene(nanobind::module_ &m);
 void bind_transport(nanobind::module_ &m);
 void bind_catalog(nanobind::module_ &m);
 void bind_field(nanobind::module_ &m);
+void bind_physical(nanobind::module_ &m);
+void bind_viewer(nanobind::module_ &m);
+void bind_ordered(nanobind::module_ &m);
 void bind_mesh_map(nanobind::module_ &m);
 void bind_turn(nanobind::module_ &m);
 void bind_focus(nanobind::module_ &m);
@@ -22,7 +25,7 @@ void bind_trace_power(nanobind::module_ &m);
 void bind_spatial(nanobind::module_ &m);
 
 NB_MODULE(_optomech_native, m) {
-    m.attr("ABI_VERSION") = 12;
+    m.attr("ABI_VERSION") = 15;
     bind_geometric(m);
     bind_attach(m);
     bind_mechanics(m);
@@ -32,6 +35,9 @@ NB_MODULE(_optomech_native, m) {
     bind_trace_power(m);
     bind_spatial(m);
     bind_field(m);
+    bind_physical(m);
+    bind_viewer(m);
+    bind_ordered(m);
     bind_mesh_map(m);
     bind_turn(m);
     bind_interact(m);

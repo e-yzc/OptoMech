@@ -8,7 +8,7 @@ Follow the [Pages instructions](site/README.md). Once you can open the site and 
 
 Use the following GitHub About description.
 
-> Open-source, AI-native optical system design, simulation and optimization. Combines non-sequential 3D ray tracing, Gaussian beam propagation, PSF and MTF analysis, polarization tracking and optomechanical CAD. Python API, C++ engine and MCP server.
+> Open-source, AI-native optical system design, simulation and optimization. Combines non-sequential 3D ray tracing, Gaussian beam propagation, polarization tracking and optomechanical CAD. Python API, C++ engine and MCP server.
 
 Relevant topics include `optomechanics`, `optical-design`, `ray-tracing`, `gaussian-beam`, `photonics`, `thorlabs` and `mcp-server`.
 

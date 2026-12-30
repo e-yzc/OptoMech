@@ -11,33 +11,49 @@ double nz(double x) { return std::copysign(std::max(std::abs(x),1e-12),x); }
 double sq(double x) { return x*x; }
 }
 
-Spot measure_spot(std::size_t n, const double* x, const double* y, const double* d,
-                  const double* w, const double* opl) {
+Spot measure_position(std::size_t n, const double* x, const double* y, const double* w, bool radii) {
     Spot s;
     s.power = sum(0,n,[&](auto i){ return w[i]; });
     if (s.power <= 1e-300) return s;
+    for (std::size_t i=0;i<n;++i) {
+        s.x += x[i]*w[i]; s.y += y[i]*w[i];
+    }
+    s.x /= s.power; s.y /= s.power;
+    if (radii) {
+        s.rms=std::sqrt(sum(0,n,[&](auto i){
+            double r2=sq(x[i]-s.x)+sq(y[i]-s.y);
+            s.radius=std::max(s.radius,r2);
+            return w[i]*r2;
+        })/s.power);
+        s.radius=std::sqrt(s.radius);
+    }
+    return s;
+}
+
+Direction measure_direction(std::size_t n, const double* d, const double* w, double power, bool slopes) {
     double mx=0, my=0, mz=0, sx=0, sy=0;
     bool forward=false, backward=false;
     for (std::size_t i=0;i<n;++i) {
-        s.x += x[i]*w[i]; s.y += y[i]*w[i];
         const auto* u=d+3*i;
         mx += u[0]*w[i]; my += u[1]*w[i]; mz += u[2]*w[i];
-        sx += (u[0]/nz(u[2]))*w[i]; sy += (u[1]/nz(u[2]))*w[i];
+        if (slopes) { sx += (u[0]/nz(u[2]))*w[i]; sy += (u[1]/nz(u[2]))*w[i]; }
         forward |= u[2]>0; backward |= u[2]<0;
     }
-    s.x /= s.power; s.y /= s.power;
-    sx /= s.power; sy /= s.power;
+    if (slopes) { sx /= power; sy /= power; }
     const double len=std::hypot(mx,my,mz);
-    if (len>1e-12*s.power) { mx/=len; my/=len; mz/=len; }
+    if (len>1e-12*power) { mx/=len; my/=len; mz/=len; }
     else { mx=my=mz=0; }
+    return {{mx,my,mz},sx,sy,forward,backward};
+}
+
+Spot measure_spot(std::size_t n, const double* x, const double* y, const double* d,
+                  const double* w, const double* opl) {
+    Spot s=measure_position(n,x,y,w,true);
+    if (s.power <= 1e-300) return s;
+    const auto [mean,sx,sy,forward,backward] = measure_direction(n,d,w,s.power,true);
+    const auto [mx,my,mz] = mean;
     s.tilt_x=1000*mx/nz(mz); s.tilt_y=1000*my/nz(mz);
     s.mean_opl=sum(0,n,[&](auto i){return opl[i]*w[i];})/s.power;
-    s.rms=std::sqrt(sum(0,n,[&](auto i){
-        double r2=sq(x[i]-s.x)+sq(y[i]-s.y);
-        s.radius=std::max(s.radius,r2);
-        return w[i]*r2;
-    })/s.power);
-    s.radius=std::sqrt(s.radius);
     s.divergence=std::sqrt(sum(0,n,[&](auto i){
         const auto* u=d+3*i;
         if (mx==0 && my==0 && mz==0) return w[i]*sq(500*3.14159265358979323846);

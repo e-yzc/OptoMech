@@ -4,19 +4,27 @@ from __future__ import annotations
 
 from io import BytesIO
 from pathlib import Path
+from typing import TYPE_CHECKING
 
 from ..analysis.irradiance import irradiance
 from ..engine.trace import trace
 from ..scene import Scene, SceneError
 
+if TYPE_CHECKING:
+    from ..sequential.design import PreparedPrescription
 
-def detector_image(scene: Scene, detector: str, *, png_path: str | None = None, blocking: bool = True,
+
+def detector_image(scene: Scene | PreparedPrescription, detector: str, *, png_path: str | None = None, blocking: bool = True,
                    **options) -> dict:
     """Skip neighbour rays, field sums and segment storage even for a Gaussian or a fibre face."""
     target = _new_png(png_path)
-    result = trace(scene.without_couplings(), block=blocking, wave=False, record_segments=False)
-    report = irradiance(scene, result, detector, **options)
-    report["diagnostics"] = result.notes
+    if isinstance(scene, Scene):
+        report = irradiance(scene, None, detector, blocking=blocking, **options)
+    else:
+        if detector != scene.detector:
+            raise SceneError(f"the prescription's image plane is '{scene.detector}'")
+        report = scene.irradiance(**options)
+        report["diagnostics"] = ["Traced the fixed prescription without optimization."] if scene.spec.optimize else []
     if target is not None:
         _save(report, target, image_png(report))
     return report

@@ -15,20 +15,9 @@ behind an optical face. These bench calculations use the standard installation.
 
 ## Sequential prescriptions
 
-For an ordered prescription, use `optomech sequential` with `kind: sequential`. Give `name`,
-`wavelengths_nm`, `entrance_pupil_mm` and a list of air-spaced `lenses`, each with `name`, `r1`, `r2`,
-`thickness`, `diameter`, `material` and `gap_after` (rear vertex to next front vertex or image plane).
-Use `flip: true` to reverse a lens. The on-axis input is collimated. Use `--bench NEW.yaml` to write the bench format described below.
-
-Sequential design uses the `sequential_design` MCP tool or `optomech sequential`.
-Optional `optimize: {variables: [{of: L, vary: r1, bounds: [45, 55]}], max_iterations: 40}`
-minimizes mean square spot radius only on request (`--optimize NEW.yaml`). Vary a finite
-`r1`, `r2` or `gap_after` in propagation order after any flip. Absolute bounds in mm must
-contain the starting value and exclude zero. The native bench checks the result.
-`--imaging` adds radial PSF and incoherent MTF per wavelength for a fully transmitted
-converging circular pupil at NA up to 0.30. `--png FILE` also plots the profiles.
-Sequential analysis needs the `design` extra (`pip install "optomech[design]"`, in a checkout `uv sync --extra design`).
-Sequential optimization also needs PyTorch (`pip install torch`).
+Use `optomech sequential FILE` to trace a `kind: sequential` prescription in surface order.
+See [sequential tracing](guide/sequential.md) for the fixed image plane, pupil sampling
+and conversion to a bench scene.
 
 ## Conventions
 

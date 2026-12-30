@@ -1,6 +1,8 @@
 """A laser box turned with its source is found by the CAD collision check wherever it reaches: the first pass takes
 the upright box around the turned body, not the body's own unturned box."""
 
+import sys
+
 import pytest
 
 from optomech import scene_from_dict
@@ -23,9 +25,12 @@ def test_first_pass_box_of_a_vertical_laser_spans_its_length():
 
 
 @pytest.mark.parametrize("block_z, hit", [(185, True), (230, False)])
-def test_block_inside_the_turned_body_collides(block_z, hit):
+def test_block_inside_the_turned_body_collides(block_z, hit, monkeypatch):
+    # These exact boxes need only the OpenCascade bindings.
+    monkeypatch.setitem(sys.modules, "build123d", None)
     out = cad.scene_collisions(_scene(block_z), use_vendor=False)
     assert bool(out["collisions"]) is hit
     if hit:
         assert {out["collisions"][0]["a"]["element"], out["collisions"][0]["b"]["element"]} == {"block", "laser"}
         assert out["collisions"][0]["overlap_mm3"] == pytest.approx(1000.0, rel=1e-6)  # the whole 10 mm cube
+        assert out["collisions"][0]["depth_mm"] == 10.0

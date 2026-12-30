@@ -141,7 +141,46 @@ class TraceResult:
     segment_links: dict[str, np.ndarray] = field(default_factory=dict, repr=False)
 
 
-def _launch(scene: Scene, launches: dict, role: int = 0, eps: tuple[float, float] = (0.0, 0.0)):
+def _aim_directions(scene, src, starts):
+    aim = resolve_aim(scene, src, starts)
+    if not aim.valid.all():
+        bad = np.flatnonzero(~aim.valid)
+        raise UnreachableAim(f"source '{src.name}': pupil aim has unreachable geometry for {len(bad)} "
+                             f"ray(s), starting at launch row {bad[0] + 1}")
+    return aim.directions
+
+
+@dataclass(frozen=True)
+class _LaunchWindow:
+    first: int
+    stop: int
+    totals: dict[str, float]
+    aimed: dict[str, np.ndarray]
+
+
+def _launch_batches(scene: Scene, batch_size: int):
+    """Retain scene-wide IDs and normalize each source once, before dividing its pupil."""
+    if batch_size < 1 or any(s.wave for s in scene.sources):
+        raise SceneError("batched launch requires a positive batch size and geometric sources")
+    totals, aimed = {}, {}
+    for src in scene.sources:
+        if src.given is None:
+            continue
+        if isinstance(src.given, np.ndarray):
+            totals[src.name] = src.given[:src.rays, 6].sum(dtype=np.float64)
+        else:
+            totals[src.name] = np.fromiter((r[6] for r in src.given), dtype=float, count=src.rays).sum()
+        if src.aim is not None:
+            # A user solver may depend on the full grid and must only run once.
+            rows = np.asarray(src.given[:src.rays], dtype=float)
+            aimed[src.name] = _aim_directions(scene, src, src.position + rows[:, :3] @ src.frame)
+    total = sum(s.rays for s in scene.sources)
+    for first in range(0, total, batch_size):
+        yield _launch(scene, {}, window=_LaunchWindow(first, first + batch_size, totals, aimed))
+
+
+def _launch(scene: Scene, launches: dict, role: int = 0, eps: tuple[float, float] = (0.0, 0.0),
+            *, window: _LaunchWindow | None = None):
     """The rays of every source. role 1-4 launches only the wave sources' rays, each offset by eps in launch-plane
     x, y, direction x or direction y: the neighbours that give each ray's transfer matrix."""
     pos, direc, wl, power, ray_id, opl, chief = [], [], [], [], [], [], {}
@@ -152,10 +191,16 @@ def _launch(scene: Scene, launches: dict, role: int = 0, eps: tuple[float, float
         offset += n
         if role and src.name not in launches:
             continue
+        first = 0
+        if window is not None:
+            first = max(0, window.first - chief[src.name])
+            n = min(n, window.stop - chief[src.name]) - first
+            if n <= 0:
+                continue
         frame = np.array(src.frame, dtype=np.float64)  # rows: the source's axes in world coordinates
         origin = np.array(src.position, dtype=np.float64)
         start = np.zeros(n)
-        weight = np.full(n, 1 / n)
+        weight = np.full(n, 1 / src.rays)
         if src.name in launches:
             L = launches[src.name]
             lp, ld = L.pos.copy(), L.dir.copy()
@@ -169,26 +214,22 @@ def _launch(scene: Scene, launches: dict, role: int = 0, eps: tuple[float, float
             start = np.array(L.opl0, dtype=np.float64)
             weight = np.array(L.weight, dtype=np.float64)
         elif src.given is not None:  # a 'rays' source: its own rays (the first n of them), in its frame
-            rows = np.asarray(src.given[:n], dtype=np.float64)
+            rows = np.asarray(src.given[first:first + n], dtype=np.float64)
             starts = origin + rows[:, :3] @ frame
             pos.append(starts)
             if src.aim is None:
                 direc.append(rows[:, 3:6] @ frame)
             else:
-                aim = resolve_aim(scene, src, starts)
-                if not aim.valid.all():
-                    bad = np.flatnonzero(~aim.valid)
-                    raise UnreachableAim(f"source '{src.name}': pupil aim has unreachable geometry for {len(bad)} "
-                                         f"ray(s), starting at launch row {bad[0] + 1}")
-                direc.append(aim.directions)
-            weight = rows[:, 6] / rows[:, 6].sum()
+                direc.append(_aim_directions(scene, src, starts) if window is None
+                             else window.aimed[src.name][first:first + n])
+            weight = rows[:, 6] / (rows[:, 6].sum() if window is None else window.totals[src.name])
         else:
             if src.preview_pupil is not None:
-                u, v = src.preview_pupil.T
+                u, v = src.preview_pupil[first:first + n].T
             else:
                 # The chief ray sits at the centre of the sampled unit disk.
                 u, v = np.empty(n), np.empty(n)
-                native.sunflower(u, v)
+                native.sunflower(u, v, first, src.rays)
             if src.type == "collimated":
                 local = np.stack([u * src.diameter / 2, v * src.diameter / 2, np.zeros_like(u)], -1)
                 pos.append(origin + local @ frame)
@@ -201,7 +242,8 @@ def _launch(scene: Scene, launches: dict, role: int = 0, eps: tuple[float, float
                 direc.append(local @ frame)
         wl.append(np.full(n, float(src.wavelength_nm)))
         power.append(src.power * weight)
-        ray_id.append(np.arange(chief[src.name], chief[src.name] + n, dtype=np.int64))
+        begin = chief[src.name] + first
+        ray_id.append(np.arange(begin, begin + n, dtype=np.int64))
         opl.append(start)
     cat = np.concatenate
     return cat(pos), cat(direc), cat(wl), cat(power), cat(ray_id), cat(opl), chief
@@ -406,7 +448,7 @@ def _jones(source):
     return source.polarization
 
 
-def _polarize_launch(sources, rays: list[np.ndarray], selective: bool = False) -> list[np.ndarray]:
+def _polarize_launch(sources, rays: list[np.ndarray], selective: bool = False, *, offset: int = 0) -> list[np.ndarray]:
     """The launched rays of these sources (pos, direc, wl, power, ray_id, opl, in launch order, as _launch gives them)
     with each ray's field E (n, 3) complex and its copy index (n,) int8 added. A polarized source's E is its Jones
     vector along its local x and y, both made square to the ray (for a ray off the source axis: x projected across it,
@@ -419,17 +461,19 @@ def _polarize_launch(sources, rays: list[np.ndarray], selective: bool = False) -
     first."""
     pos, direc, wl, power, ray_id, opl = rays
     out: list[list[np.ndarray]] = [[] for _ in range(8)]
-    at = 0
+    at = -offset
     for src in sources:
-        sl = slice(at, at + src.rays)
+        sl = slice(max(0, at), max(0, at + src.rays))
         at += src.rays
         d = direc[sl]
+        if not len(d):
+            continue
         if selective and not src.polarization_given:
             # Zero field is the kernels' scalar ray, as in a batch mixing scalar and polarized scenes.
             for i, a in enumerate(rays):
                 out[i].append(a[sl])
-            out[6].append(np.zeros((src.rays, 3), dtype=np.complex128))
-            out[7].append(np.zeros(src.rays, dtype=np.int8))
+            out[6].append(np.zeros((len(d), 3), dtype=np.complex128))
+            out[7].append(np.zeros(len(d), dtype=np.int8))
             continue
         e1, e2 = native.launch_basis(np.ascontiguousarray(d, dtype=np.float64), src.frame)
         jones = _jones(src)
@@ -439,9 +483,72 @@ def _polarize_launch(sources, rays: list[np.ndarray], selective: bool = False) -
             copies = [(complex(jones[0]) * e1 + complex(jones[1]) * e2, power[sl], 0)]
         for field_, pw, c in copies:
             for i, a in enumerate((pos[sl], d, wl[sl], pw, ray_id[sl], opl[sl], field_,
-                                   np.full(src.rays, c, dtype=np.int8))):
+                                   np.full(len(d), c, dtype=np.int8))):
                 out[i].append(a)
     return [np.concatenate(x) for x in out]
+
+
+def _launch_medium(sources, chiefs, ids):
+    starts = np.array([chiefs[s.name] for s in sources], dtype=np.int64)
+    indices = np.array([1.0 if s.medium is None else
+                        float(materials.refractive_index(s.medium, s.wavelength_nm / 1000)) for s in sources])
+    return indices[np.searchsorted(starts, ids, side="right") - 1]
+
+
+class _Stream:
+    """Shared immutable scene tables and cumulative limits for one launch stream."""
+
+    def __init__(self, scene: Scene, block: bool):
+        self.bodies = mechanics.blockers(scene) if block else []
+        self.packed = K.pack_geometry(scene.traced_surfaces, self.bodies)
+        sf, _, _, _, bf, _ = self.packed
+        self.index = K.pack_index(sf, bf, min_objects=None if INDEX else len(sf) + len(bf) + 1)
+        self.wavelengths = np.unique([s.wavelength_nm for s in scene.sources])
+        self.nt = K.index_table(scene.traced_surfaces, self.wavelengths)
+        self.budget = native.BatchBudget()
+
+
+def stream_image(scene: Scene, image: tuple, batch_size: int, blocking: bool) -> float | None:
+    """Accumulate geometric crossings in place. Return None when the full driver is required."""
+    # Wave launches need the optical-axis probe and automatic polarization retraces.
+    if any(s.wave for s in scene.sources):
+        return None
+    stream = _Stream(scene, blocking)
+    sf, si, sa, sp, bf, ss = stream.packed
+    if (si[:, K.I_SP] > 1).any():  # angular coating tables require the full driver
+        return None
+    threads = workers()
+    polarized = scene.polarized
+    immersed = any(s.medium is not None for s in scene.sources)
+    cutoff = min_child_power_of(scene)
+    limit = max(5_000_000, _launch_count(scene, polarized))
+    empty = np.empty(0, dtype=np.int64)
+
+    def partials():
+        for batch in _launch_batches(scene, batch_size):
+            pos, direc, wl, power, ids, opl, chiefs = batch
+            if polarized:
+                pos, direc, wl, power, ids, opl, field_, copies = _polarize_launch(
+                    scene.sources, list(batch[:6]), offset=int(ids[0]))
+                electric = field_.view(np.float64)
+                path = copies.astype(np.int64) * wavemod.COPY_SEED
+            else:
+                electric, copies = np.empty((0, 6)), np.empty(0, dtype=np.int8)
+                path = np.zeros(len(ids), dtype=np.int64)
+            medium = _launch_medium(scene.sources, chiefs, ids) if immersed else np.ones_like(power)
+            wi = np.searchsorted(stream.wavelengths, wl).astype(np.int64, copy=False)
+            try:
+                packet = native.transport(pos, direc, power, medium, opl, wl, wi, empty,
+                                          sf, si, sa, sp, bf, stream.nt, ss, *stream.index,
+                                          64, limit, cutoff, 100., 0, threads, CULL, 0, 0,
+                                          ids, path, electric, copies, image, batch_size, stream.budget)
+            except ValueError as error:
+                if "monitor coincides" in str(error):
+                    raise CoincidentMonitor(str(error)) from error
+                raise SceneError(str(error)) from error
+            yield packet["image"]
+
+    return math.fsum(partials())
 
 
 def detector_jones(field: np.ndarray, direction: np.ndarray) -> np.ndarray:
@@ -605,10 +712,7 @@ def trace_many(scenes: list[Scene], device: str = "auto", dtype: str | None = No
 
 def _grouped_sums(a: np.ndarray, b: np.ndarray, w: np.ndarray) -> list[tuple[tuple[int, int], int, float]]:
     """The pairs (a, b) that occur, in order, each with how many rows have it and the sum of their w."""
-    keys, inverse = np.unique(np.stack([a, b], 1), axis=0, return_inverse=True)
-    inverse = inverse.ravel()
-    counts, sums = np.bincount(inverse, minlength=len(keys)), np.bincount(inverse, w, len(keys))
-    return [((int(k[0]), int(k[1])), int(c), float(p)) for k, c, p in zip(keys.tolist(), counts, sums)]
+    return native.grouped_sums(a, b, w)
 
 
 def _trace_batch(scenes: list[Scene], max_bounces: int, max_rays: int, escape_length: float, block: bool,
@@ -616,7 +720,8 @@ def _trace_batch(scenes: list[Scene], max_bounces: int, max_rays: int, escape_le
                  min_child_power: float | None = None, ghost_budget: int | None = None,
                  follows: dict[int, int] | None = None, record_power: bool | Literal["summary"] = False,
                  power_planes: tuple[PlaneProbe, ...] = (), *, selective: bool = False,
-                 record_paths: bool = False, launch_counts: list[int]) -> list[TraceResult]:
+                 record_paths: bool = False, launch_counts: list[int], stream: _Stream | None = None,
+                 launch: tuple | None = None) -> list[TraceResult]:
     """Scenes traced with the bounces in the native kernels, in float64. Each result is that scene's
     trace alone, with its rays, segments and detector hits in the same order: rays in launch order, then the light
     split from them, by surface.
@@ -643,7 +748,7 @@ def _trace_batch(scenes: list[Scene], max_bounces: int, max_rays: int, escape_le
     bodies: list[list] = [[] for _ in scenes]
     for g, sc in enumerate(scenes):
         if block and g not in follows:
-            bodies[g] = mechanics.blockers(sc)
+            bodies[g] = stream.bodies if stream else mechanics.blockers(sc)
     for g, lead in follows.items():
         surfaces[g], bodies[g] = surfaces[lead], bodies[lead]
     n_surf = np.array([len(x) for x in surfaces], dtype=np.int64)
@@ -651,13 +756,13 @@ def _trace_batch(scenes: list[Scene], max_bounces: int, max_rays: int, escape_le
     packed: list = [None] * G
     for g in range(G):
         if g not in follows:
-            packed[g] = K.pack_geometry(surfaces[g], bodies[g])
+            packed[g] = stream.packed if stream else K.pack_geometry(surfaces[g], bodies[g])
     for g, lead in follows.items():
         packed[g] = packed[lead]
     SF, SI, SA, SP, BF, SS = (K.stack([p[i] for p in packed]) for i in range(6))
     S, B = SF.shape[1], BF.shape[1]  # padded counts: body j of any scene is object S + j
     # Each scene's spatial index (none for a small scene), stacked as the rest; padding rows are never visited.
-    index = [K.pack_index(p[0], p[4]) for p in packed] if INDEX else []
+    index = ([stream.index] if stream else [K.pack_index(p[0], p[4]) for p in packed]) if INDEX else []
     n_nodes = np.array([x[0].shape[0] for x in index] if INDEX else [0] * G, dtype=np.int64)
     XF, XI, XO = ((K.stack([x[i] for x in index]) for i in range(3)) if INDEX else
                   (np.zeros((G, 0, K.NX)), np.zeros((G, 0, K.NXI), dtype=np.int64), np.zeros((G, 0), dtype=np.int64)))
@@ -788,12 +893,12 @@ def _trace_batch(scenes: list[Scene], max_bounces: int, max_rays: int, escape_le
     polarized = any(pol_scene)
     parts, chiefs, launch_state = [], [], {}
     for e, (g, role) in enumerate(entries):
-        out = _launch(scenes[g], launches[g], role, wavemod.DIFFERENTIAL if role else (0.0, 0.0))
+        out = launch if launch is not None else _launch(scenes[g], launches[g], role, wavemod.DIFFERENTIAL if role else (0.0, 0.0))
         parts.append(list(out[:6]))
         if role == 0:
             launch_state[g] = (out[3].copy(), out[5].copy())
         if pol_scene[g]:
-            parts[-1] = _polarize_launch(launched[e], parts[-1], selective)
+            parts[-1] = _polarize_launch(launched[e], parts[-1], selective, offset=int(out[4][0]) if stream else 0)
         elif polarized:
             n0 = out[0].shape[0]
             parts[-1] += [np.zeros((n0, 3), dtype=np.complex128), np.zeros(n0, dtype=np.int8)]
@@ -804,8 +909,8 @@ def _trace_batch(scenes: list[Scene], max_bounces: int, max_rays: int, escape_le
     recorded = np.array([role == 0 and bool(record_segments) and g not in follows for g, role in entries],
                         dtype=np.bool_)
     # Each scene owns its wavelength axis. Its coatings and glass need only cover its own sources.
-    wavelengths = [np.unique([s.wavelength_nm for s in sc.sources]) for sc in scenes]
-    NTAB = K.stack([K.index_table(surfaces[g], wavelengths[g]) for g in range(G)])
+    wavelengths = [stream.wavelengths] if stream else [np.unique([s.wavelength_nm for s in sc.sources]) for sc in scenes]
+    NTAB = stream.nt[None] if stream else K.stack([K.index_table(surfaces[g], wavelengths[g]) for g in range(G)])
     pos, direc, wl, power, ray_id, opl = (np.concatenate([p[i] for p in parts]) for i in range(6))
     pos, direc = np.ascontiguousarray(pos), np.ascontiguousarray(direc)
     ent = np.concatenate([np.full(p[0].shape[0], e, dtype=np.int64) for e, p in enumerate(parts)])
@@ -824,12 +929,7 @@ def _trace_batch(scenes: list[Scene], max_bounces: int, max_rays: int, escape_le
     if any(s.medium is not None for sc in scenes for s in sc.sources):  # a source in glass: its rays start there
         mediums = []
         for e, (g, _) in enumerate(entries):
-            srcs = scenes[g].sources
-            starts = np.array([chiefs[e][s.name] for s in srcs], dtype=np.int64)
-            n_src = np.array([1.0 if s.medium is None else float(materials.refractive_index(s.medium,
-                                                                                          s.wavelength_nm / 1000))
-                              for s in srcs], dtype=np.float64)
-            mediums.append(n_src[np.searchsorted(starts, parts[e][4], side="right") - 1])
+            mediums.append(_launch_medium(scenes[g].sources, chiefs[e], parts[e][4]))
         n_med = np.concatenate(mediums)
     gorder = np.zeros(pos.shape[0], dtype=np.int64)  # each ray's ghost order: its Fresnel reflections
     via = np.zeros(pos.shape[0], dtype=np.int64)  # and the surfaces of its first two reflections
@@ -1079,7 +1179,7 @@ def _trace_batch(scenes: list[Scene], max_bounces: int, max_rays: int, escape_le
                                   SF[0], SI[0], SA[0], SP[0], BF[0], NTAB[0], SS[0], XF[0], XI[0], XO[0],
                                   max_bounces, max_rays, cmin[0], escape_length, recording, threads, CULL,
                                   orders[0], budget, ray_id, path, efield.view(np.float64) if polarized else no_field,
-                                  pcopy if polarized else no_copy)
+                                  pcopy if polarized else no_copy, budget_state=stream.budget if stream else None)
         for key, values in zip(("hits", "wrong", "stopped", "behind", "clipped"), packet["counts"], strict=True):
             count[key][0] = values
         for key, values in zip(("hit", "stopped", "behind", "clipped"), packet["weights"], strict=True):
@@ -1113,6 +1213,10 @@ def _trace_batch(scenes: list[Scene], max_bounces: int, max_rays: int, escape_le
         if packet["ray_limit"]:
             notes[0].append(f"stopped: ray count exceeded max_rays={max_rays} after beam splitting")
     for bounce in range(0 if geometric else max_bounces + 1):
+        if stream:
+            # The coupled driver serves monitors, prisms and phase surfaces.
+            # Enforce the same whole-launch limits before dropping any rows.
+            stream.budget.record(bounce, len(pos), int(np.count_nonzero(gorder)) if ghosting else 0, max_rays, budget)
         if ghosting:  # the ghost budget: each entry's ghost rays this bounce, the first ones up to what is left
             gh = gorder > 0
             if alive is not None:

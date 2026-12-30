@@ -9,6 +9,10 @@ on:
       - 'native/runtime.cpp'
       - 'native/main.cpp'
       - 'scripts/build_cli.py'
+      - 'scripts/cli_cad.py'
+      - 'scripts/build_portable.py'
+      - 'scripts/check_portable.py'
+      - 'uv.lock'
       - 'scripts/build_geometric.py'
       - 'tests/cli_smoke.py'
 

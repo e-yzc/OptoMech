@@ -7,7 +7,9 @@
 
 #include <nanobind/nanobind.h>
 #include <nanobind/stl/array.h>
+#include <nanobind/stl/optional.h>
 #include <nanobind/stl/pair.h>
+#include <nanobind/stl/tuple.h>
 #include <nanobind/stl/vector.h>
 
 namespace nb = nanobind;
@@ -104,6 +106,15 @@ void bind_scene(nb::module_& m) {
         }
         return result.array();
     });
+    m.def("detector_stokes", [](om::Array<const double, -1> power, om::Array<const Complex, -1, 2> j) {
+        om::check_rows(power.size(), power, j);
+        nb::gil_scoped_release release;
+        return detector_stokes(power.size(), power.data(), j.data());
+    });
+    m.def("polarization_ellipse", [](const Vec& s) {
+        const auto e = polarization_ellipse(s);
+        return std::make_tuple(e.degree, e.angle_deg, e.ellipticity);
+    });
     m.def("lens_vertices", &optomech::lens_vertices);
     m.def("unit_vector", [](const optomech::Vec& axis) {
         return coordinates(optomech::unit(axis));
@@ -112,14 +123,17 @@ void bind_scene(nb::module_& m) {
         auto frame = optomech::frame_from_axis(axis);
         return axes(frame);
     });
-    m.def("sunflower", [](om::Array<double, -1> u, om::Array<double, -1> v) {
+    m.def("sunflower", [](om::Array<double, -1> u, om::Array<double, -1> v,
+                           std::size_t first, std::size_t total) {
         om::check_rows(u.size(), u, v);
         if (om::overlaps(u, v)) throw nb::value_error("pupil outputs must not overlap");
+        if (!total) total = u.size();
+        if (first > total || u.size() > total - first) throw nb::value_error("invalid pupil range");
         nb::gil_scoped_release release;
         for (std::size_t i = 0; i < u.size(); ++i) {
-            const auto [x, y] = optomech::sunflower(i, u.size());
+            const auto [x, y] = optomech::sunflower(first + i, total);
             u(i) = x;
             v(i) = y;
         }
-    }, nb::arg("u").noconvert(), nb::arg("v").noconvert());
+    }, nb::arg("u").noconvert(), nb::arg("v").noconvert(), nb::arg("first") = 0, nb::arg("total") = 0);
 }

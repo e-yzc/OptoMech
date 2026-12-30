@@ -11,7 +11,7 @@ import urllib.request
 from pathlib import Path
 
 
-def check(executable, home=None, *, expect_update=False, with_cad=True):
+def check(executable, home=None, *, expect_update=False, with_cad=True, cli=False):
     with tempfile.TemporaryDirectory() as directory:
         with socket.socket() as sock:
             sock.bind(("127.0.0.1", 0))
@@ -41,7 +41,10 @@ def check(executable, home=None, *, expect_update=False, with_cad=True):
             except urllib.error.HTTPError as exc:
                 raise RuntimeError(exc.read().decode()) from exc
 
-        cmd = [str(executable.resolve()), "--workspace", directory, "--port", str(port), "--no-browser"]
+        cmd = [str(executable.resolve())]
+        if cli:
+            cmd.append("view")
+        cmd.extend(["--workspace", directory, "--port", str(port), "--no-browser"])
         process = subprocess.Popen(cmd, cwd=directory, env=env)
         try:
             deadline = time.monotonic() + 180
@@ -87,10 +90,12 @@ def check(executable, home=None, *, expect_update=False, with_cad=True):
                     time.sleep(0.5)
                 else:
                     raise TimeoutError("No update notification")
-            assert json.loads(request("/api/quit", {}))["stopped"]
-            assert process.wait(timeout=30) == 0
             mode = "CAD preview" if with_cad else "schematic and approximate collisions"
-            print(f"Workspace, ray trace, detector, {mode} and shutdown passed.")
+            if not cli:  # Only the desktop app exposes /api/quit.
+                assert json.loads(request("/api/quit", {}))["stopped"]
+                assert process.wait(timeout=30) == 0
+                mode += " and shutdown"
+            print(f"Workspace, ray trace, detector, {mode} passed.")
         except Exception:
             if home is not None:
                 log = home / ".optomech/viewer.log"
@@ -110,5 +115,6 @@ if __name__ == "__main__":
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("executable", type=Path)
     parser.add_argument("--without-cad", action="store_true")
+    parser.add_argument("--cli", action="store_true", help="Launch the standalone CLI's view command")
     args = parser.parse_args()
-    check(args.executable, with_cad=not args.without_cad)
+    check(args.executable, with_cad=not args.without_cad, cli=args.cli)

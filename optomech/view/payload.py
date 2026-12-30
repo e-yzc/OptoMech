@@ -346,32 +346,16 @@ def _segment_fates(res: TraceResult, rows: np.ndarray) -> list[list[str]]:
     only on the common prefix (also for coincident paths). Clipping can happen anywhere along
     an otherwise arriving or escaping path, so carry it forward before walking back.
     """
-    # Convert the selected rows once. Tuple keys on Python scalars avoid indexing and
-    # unpacking NumPy rows separately for every parent and child in the two passes.
-    nodes = list(zip(res.seg_ray[rows].tolist(), res.seg_bounce[rows].tolist()))
-    starts, ends = res.seg_start[rows].tolist(), res.seg_end[rows].tolist()
-    statuses = res.seg_status[rows].tolist()
-    clipped: set[tuple] = set()
-    fates: list[set[str]] = [set() for _ in rows]
-    for j, clip in enumerate(res.seg_clipped[rows].tolist()):
-        ray, bounce = nodes[j]
-        if clip >= 0 or (clipped and (ray, bounce, *starts[j]) in clipped):
-            fates[j].add("clipped")
-            clipped.add((ray, bounce + 1, *ends[j]))
-    children: dict[tuple, set[str]] = {}
-    for j in reversed(range(len(rows))):
-        ray, bounce = nodes[j]
-        status = statuses[j]
-        if status == K.DETECTED:
-            fates[j].add("arriving")
-        elif status == K.ESCAPED:
-            fates[j].add("escaped")
-        elif status in STOPS:
-            fates[j].add("stopped")
-        else:
-            fates[j].update(children.get((ray, bounce + 1, *ends[j]), {"unfinished"}))
-        children.setdefault((ray, bounce, *starts[j]), set()).update(fates[j])
-    return [sorted(f) for f in fates]
+    from .._native import native
+
+    masks = native.viewer_fates(res.seg_ray, res.seg_bounce, res.seg_start, res.seg_end,
+                                res.seg_status, res.seg_clipped, rows)
+    return [list(_FATES[mask]) for mask in masks.tolist()]
+
+
+# Bits in om::viewer::Fate order. Keep the public alphabetic ordering.
+_FATES = [tuple(label for i, label in enumerate(("arriving", "clipped", "escaped", "stopped", "unfinished"))
+                if mask & (1 << i)) for mask in range(32)]
 
 
 def _index(material: str | float, wavelength_nm: float) -> float:
@@ -652,21 +636,6 @@ def schematic_rays(scene: Scene, res: TraceResult, stops: dict[str, str] | None 
     return [[round(v, 4) for v in r[:6]] + [r[6], int(r[7]), int(r[8])] for r in rows]
 
 
-def _ghost_sample(ray: np.ndarray, cap: int) -> np.ndarray:
-    """Which ghost segments to draw (indices, in trace order), at most `cap`: those of every k-th ray (the smallest k
-    that fits), each such ray with all its ghost segments, of every order, so a drawn ghost tree is never cut and the
-    orders keep their proportions."""
-    if ray.size <= cap:
-        return np.arange(ray.size)
-    rays, counts = np.unique(ray, return_counts=True)
-    k = max(1, math.ceil(ray.size / max(cap, 1)))
-    while k <= rays.size and counts[::k].sum() > cap:
-        k += 1
-    if k > rays.size:
-        return np.zeros(0, dtype=np.int64)
-    return np.nonzero(np.isin(ray, rays[::k]))[0]
-
-
 def _ghost_rows(ghosts: dict, selection: np.ndarray) -> np.ndarray:
     return np.column_stack((ghosts["start"][selection], ghosts["end"][selection],
                             ghosts["order"][selection].astype(np.float64)))
@@ -707,22 +676,15 @@ def _branches(res: TraceResult, rows: np.ndarray, scene: Scene | None = None) ->
     directed endpoints before display rounding, even if just one child survives. Coincident polarization
     copies are the same line. A moved or missing line must orphan the pin, never select a sibling by index.
     """
-    split_at = np.isin(res.seg_status[rows], [K.SPLIT, K.DIFFRACTED])
-    if scene is not None:
-        # A multi-order grating can have only one propagating order at this wavelength.
-        orders = [i for i, s in enumerate(scene.traced_surfaces) if len(s.orders) > 1]
-        if orders:
-            split_at |= np.isin(res.seg_surface[rows], orders)
-    splits = rows[split_at]
-    if not splits.size:
-        return [None] * rows.size
-    first: dict[int, int] = {}
-    for i in splits:
-        ray, bounce = int(res.seg_ray[i]), int(res.seg_bounce[i])
-        first[ray] = min(first.get(ray, bounce), bounce)
+    from .._native import native
+
+    # Multi-order gratings may have just one propagating order at this wavelength.
+    orders = [] if scene is None else [i for i, s in enumerate(scene.traced_surfaces) if len(s.orders) > 1]
+    branches = native.viewer_branches(res.seg_ray, res.seg_bounce, res.seg_surface, res.seg_status,
+                                      rows, np.asarray(orders, dtype=np.int64))
     keys: list[str | None] = [None] * rows.size
-    branches = [j for j, (ray, bounce) in enumerate(zip(res.seg_ray[rows].tolist(), res.seg_bounce[rows].tolist()))
-                if bounce > first.get(ray, bounce)]
+    if not branches.size:
+        return keys
     selected = rows[branches]
     ends = np.concatenate((res.seg_start[selected], res.seg_end[selected]), axis=1, dtype="<f8")
     ends[ends == 0] = 0  # signed zero must not distinguish coincident copies
@@ -737,20 +699,20 @@ def ghost_payload(res: TraceResult, ids: np.ndarray, max_ghosts: int = 2000, *, 
     ghost_info: list[list[int]] = []
     ghosts_drawn = None
     if res.ghost_segments:  # ghost rays of the same rays, drawn apart, up to max_ghosts segments
+        from .._native import native
+
         g = res.ghost_segments
-        gm = np.nonzero(np.isin(g["ray"], ids))[0]
-        keep = _ghost_sample(g["ray"][gm], max_ghosts)
-        sel = gm[keep]
-        ghosts = _display_rows(_ghost_rows(g, sel), packed)
-        ghost_info = np.stack([g["ray"][sel], g["surface"][sel]], 1).astype(np.int64).tolist()
-        orders = sorted(set(g["order"][gm].tolist()))
+        lines, info, total, drawn, rays, orders = native.viewer_ghosts(
+            g["ray"], g["surface"], g["order"], g["start"], g["end"],
+            np.ascontiguousarray(ids, dtype=np.int64), max(0, max_ghosts))
+        ghosts = _display_rows(lines, packed)
+        ghost_info = info.tolist()
         ghosts_drawn = {
-            "segments": int(sel.size), "of": int(gm.size), "left_out": int(gm.size - sel.size), "cap": max_ghosts,
-            "rays": [int(np.unique(g["ray"][sel]).size), int(np.unique(g["ray"][gm]).size)],  # drawn, of
+            "segments": len(lines), "of": total, "left_out": total - len(lines), "cap": max_ghosts,
+            "rays": [drawn, rays],
             "in_trace": int(g["ray"].size),  # every ghost segment traced, of all rays (drawn or not)
             # per ghost order: [segments drawn, segments of the drawn rays]
-            "by_order": {str(o): [int((g["order"][sel] == o).sum()), int((g["order"][gm] == o).sum())]
-                         for o in orders},
+            "by_order": {str(order): list(counts) for order, counts in orders.items()},
         }
     return {
         "ghost_segments": ghosts,  # start (3), end (3), ghost order
@@ -762,19 +724,13 @@ def ghost_payload(res: TraceResult, ids: np.ndarray, max_ghosts: int = 2000, *, 
 def ray_payload(scene: Scene, res: TraceResult, max_rays: int = 400, max_ghosts: int = 2000,
                 *, schematic: bool = True, packed: bool = False) -> dict:
     """Ray layers without building the bench or report. Physical-only previews leave diagram layers empty."""
-    ids = np.unique(res.seg_ray)
-    if ids.size > max_rays:
-        ids = ids[:: math.ceil(ids.size / max_rays)]
-    m = np.nonzero(np.isin(res.seg_ray, ids))[0]  # the drawn rays' segments, in trace order
-    if res.seg_field.shape[0]:
-        # a polarized trace's unpolarized source (s and p copies) records the same path twice where nothing splits
-        # it: draw it once. The key is built of the drawn rays' segments only; an unpolarized trace has no copies.
-        key = np.concatenate([res.seg_ray[m, None], res.seg_bounce[m, None], res.seg_start[m], res.seg_end[m],
-                              res.seg_wavelength_nm[m, None]], 1)
-        m = m[np.sort(np.unique(key, axis=0, return_index=True)[1])]
-    segments = np.concatenate([res.seg_start[m], res.seg_end[m], res.seg_wavelength_nm[m, None]], 1)
+    from .._native import native
+
+    ids, m, segments, info = native.viewer_segments(
+        res.seg_ray, res.seg_surface, res.seg_bounce, res.seg_start, res.seg_end,
+        res.seg_wavelength_nm, max_rays, bool(res.seg_field.shape[0]))
     stops: dict[str, str] = {}
-    seg_info = np.stack([res.seg_ray[m], res.seg_surface[m], res.seg_bounce[m]], 1).astype(np.int64).tolist()
+    seg_info = info.tolist()
     physical = list(dict.fromkeys(s.spectral_parent or s.name for s in scene.sources))
     index = {name: i for i, name in enumerate(physical)}
     source_index: dict[str | None, int] = {s.name: index[s.spectral_parent or s.name] for s in scene.sources}
@@ -823,11 +779,13 @@ def detector_readouts(scene: Scene, res: TraceResult) -> dict:
         hits = res.detector_hits.get(el.name)
         row: dict = {"diameter": el.diameter, "power": 0.0}
         detectors[el.name] = row
-        if hits is None or not analysis.lit(hits):
+        if hits is None:
             continue
-        row.update(power=analysis._power(hits["power"].sum()),
-                   centroid_mm=[analysis._r(x) for x in analysis.measure(hits, "centroid_mm")],
-                   rms_radius_mm=analysis._r(analysis.measure(hits, "rms_radius_mm")[0]))
+        x, y, rms, power = analysis.spot_summary(hits)
+        if power <= 1e-300:
+            continue
+        row.update(power=analysis._power(power), centroid_mm=[analysis._r(x), analysis._r(y)],
+                   rms_radius_mm=analysis._r(rms))
         # As in wave_report, coherent port power requires a resolved, single-direction field.
         if "beam_source" in hits and not analysis._both_directions(hits):
             groups = wave.groups(hits)
@@ -875,7 +833,7 @@ def build_payload(scene: Scene, res: TraceResult, max_rays: int = 400, max_spot:
                   defer_collisions: bool = False) -> dict:
     """What the page draws and inspects. `raw` is the scene as written (its YAML mapping): each element and source
     then carries its own entry, as the inspector shows it. Of the drawn rays' ghost segments at most `max_ghosts` are
-    sent (`_ghost_sample`); `ghosts_drawn` says how many were left out, and /api/ghosts gives one ray's in full."""
+    sent (`ghost_payload`); `ghosts_drawn` says how many were left out, and /api/ghosts gives one ray's in full."""
     mech = mechanics.build(scene)
     has_cad = analysis.cad_available()
     targets: dict[int, dict] = {}

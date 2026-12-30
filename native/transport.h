@@ -50,6 +50,30 @@ struct Hit {
     I optical_path = 0; // without copy seed and passive monitor crossings
 };
 
+// The consumer borrows each hit on the dispatch thread. Surface and global
+// launch indices identify the detector and source without copying their names.
+struct HitSink {
+    virtual void add(const Hit &hit) = 0;
+    virtual ~HitSink() = default;
+};
+
+template <typename F>
+void for_launch_batches(std::size_t rows, std::size_t batch_size, F &&visit) {
+    for (std::size_t first = 0; first < rows;) {
+        const auto stop = batch_size && batch_size < rows - first ? first + batch_size : rows;
+        visit(first, stop);
+        first = stop;
+    }
+}
+
+// Launch partitions share one active-ray ceiling per bounce and one ghost
+// budget. Reject truncation rather than return a partition-dependent image.
+struct BatchBudget {
+    std::vector<I> active;
+    I ghosts = 0;
+    void record(std::size_t bounce, I count, I ghost_count, I max_rays, I ghost_budget);
+};
+
 enum class Recording { None, Chief, Report, All };
 
 struct Params {
@@ -63,6 +87,8 @@ struct Params {
     bool polarized = false;
     bool wave_history = false;
     const Branches* decisions = nullptr;
+    HitSink* sink = nullptr;
+    BatchBudget* budget = nullptr;
 };
 
 // All four offset traces match the light by launch id and incoming optical path.

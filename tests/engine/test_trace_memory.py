@@ -11,6 +11,7 @@ import tracemalloc
 import numpy as np
 import pytest
 
+from optomech import trace_batches
 from optomech.analysis.report import summarize
 from optomech.engine.trace import trace
 from optomech.scene import SceneError, build, check_rays, scene_from_dict
@@ -30,6 +31,27 @@ def _windows(n, rays=200, diameter=8.0, blocker=False):
     if blocker:
         data["obstacles"] = [{"name": "box", "center": [12, 4, 0], "size": [2, 4, 4]}]
     return scene_from_dict(data)
+
+
+def test_streamed_launch_preserves_ids_and_whole_scene_limits():
+    scene = _windows(1, rays=11, diameter=12)
+    whole = trace(scene, ghost_order=2)
+    batches = list(trace_batches(scene, batch_size=5, ghost_order=2, record_segments=True))
+    assert [(b.first, b.stop) for b in batches] == [(0, 5), (5, 10), (10, 11)]
+    for batch in batches:
+        result = batch.result
+        assert result.rays_launched == batch.stop - batch.first
+        for group in ("detector_hits", "ghost_hits"):
+            hits = getattr(whole, group)["det"]
+            mask = (hits["ray"] >= batch.first) & (hits["ray"] < batch.stop)
+            for key in ("ray", "power", "path", "opl"):
+                np.testing.assert_array_equal(getattr(result, group)["det"][key], hits[key][mask])
+        assert set(result.seg_ray) == set(range(batch.first, batch.stop))
+    # Every batch fits separately. Only the cumulative first split crosses the ceiling.
+    with pytest.raises(SceneError, match="max_rays"):
+        list(trace_batches(scene, batch_size=5, ghost_order=1, max_rays=21))
+    with pytest.raises(SceneError, match="ghost_budget"):
+        list(trace_batches(scene, batch_size=1, ghost_order=1, ghost_budget=10))
 
 
 def test_clipping_in_chunks_is_bit_for_bit(monkeypatch):

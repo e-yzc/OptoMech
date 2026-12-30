@@ -56,7 +56,6 @@ from .payload import (  # noqa: F401
     STOPS,
     _clean,
     _depth,
-    _ghost_sample,
     _has_body,
     _lens_mesh,
     _polarization_of,

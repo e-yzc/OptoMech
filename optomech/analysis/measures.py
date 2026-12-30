@@ -47,10 +47,16 @@ def _check_lit(hits: dict[str, np.ndarray]) -> None:
 
 
 def _mean_direction(hits: dict[str, np.ndarray]) -> np.ndarray:
-    m = (hits["power"][:, None] * hits["dir"]).sum(0)
-    # A balanced return has no mean axis. Never magnify summation noise into a direction.
-    length = math.hypot(*m)
-    return m / length if length > TINY * total_power(hits) else np.zeros_like(m)
+    from .._native import native
+
+    return np.asarray(native.measure_direction(hits["dir"], hits["power"]))
+
+
+def spot_summary(hits, radii=True):
+    """Centroid, RMS radius and power in a single reduction shared by reports and previews."""
+    from .._native import native
+
+    return native.measure_position(hits["x"], hits["y"], hits["power"], radii)
 
 
 def wavefront_waves(hits: dict[str, np.ndarray], reference: str | None) -> np.ndarray:
@@ -94,10 +100,10 @@ def ray_deviations(hits: dict[str, np.ndarray], measure: str, reference: str | N
     """One row per ray whose power-weighted RMS length is the measure: where the ray lands from the centroid (mm),
     its direction from the mean direction (mrad), or its wavefront error (waves)."""
     _check_lit(hits)
-    w = hits["power"]
     if measure == "rms_radius_mm":
-        xy = np.stack([hits["x"], hits["y"]], -1)
-        return xy - (w[:, None] * xy).sum(0) / w.sum()
+        from .._native import native
+
+        return native.spot_deviations(hits["x"], hits["y"], hits["power"])
     if measure == "divergence_rms_mrad":
         # The full angle to the mean direction, 0 to pi: a ray travelling against it (a two-way monitor holding a
         # beam and its return) is pi from it, not folded onto it. arcsin for a ray within 90 deg (bit for bit what a
@@ -125,12 +131,6 @@ def ray_deviations(hits: dict[str, np.ndarray], measure: str, reference: str | N
 
 # ---------------------------------------------------------------- polarization
 
-# Measures of the light's polarization at a detector (scene.POLARIZATION_MEASURES, the keys of a report's
-# polarization block): Stokes S1..S3 over S0, the degree of polarization, and the angle of the linear part from the
-# detector's local x toward its local y. A polarization whose polarized part (or linear part, for the angle) is below this share of the light has no angle.
-_POL_TINY = 1e-9
-
-
 def ray_stokes(jones: np.ndarray) -> np.ndarray:
     """Each ray's normalised Stokes vector (n, 3), S1..S3 over S0, from its Jones vector rotated into the detector
     plane (hits["jones"], see engine.trace.detector_jones). S1 is x against y,
@@ -150,24 +150,23 @@ def stokes(hits: dict[str, np.ndarray]) -> np.ndarray:
     if "jones" not in hits:
         raise ValueError("these hits carry no polarization: the scene is not polarized (give a source a "
                          "'polarization', or add a polarizer, waveplate, Faraday rotator or polarizing beamsplitter)")
-    w = hits["power"]
-    total = float(w.sum())
-    if not total > 0:  # no light: no polarization (not a threshold, so the unit of power does not matter)
-        return np.zeros(3, dtype=np.float64)
-    return (w[:, None] * ray_stokes(hits["jones"])).sum(0) / total
+    from .._native import native
+
+    return np.asarray(native.detector_stokes(np.ascontiguousarray(hits["power"], dtype=np.float64),
+                                             np.ascontiguousarray(hits["jones"], dtype=np.complex128)))
 
 
 def pol_measure(hits: dict[str, np.ndarray], name: str) -> float:
     """One of POLARIZATION_MEASURES at a detector, from the rays (stokes()). pol_angle_deg is in (-90, 90] (nan where
     the light has no linear part); a target on it is compared modulo 180 (optimize)."""
+    from .._native import native
+
     s = stokes(hits)
-    if name == "dop":
-        return float(np.linalg.norm(s))
-    if name == "pol_angle_deg":
-        if math.hypot(float(s[0]), float(s[1])) <= _POL_TINY:
-            return math.nan
-        angle = 0.5 * math.degrees(math.atan2(float(s[1]), float(s[0])))
-        return angle + 180 if angle <= -90 + 1e-12 else angle
+    if name in ("dop", "pol_angle_deg"):
+        degree, angle, _ = native.polarization_ellipse(s.tolist())
+        if name == "dop":
+            return float(degree)
+        return math.nan if angle is None else float(angle)
     return float(s[POLARIZATION_MEASURES.index(name)])
 
 
@@ -241,8 +240,9 @@ def measure(hits: dict[str, np.ndarray], name: str, reference: str | None = None
     if name in WAVE_MEASURES and both_directions(hits):
         raise wave.FieldError(f"'{name}' needs one propagation direction. Set direction: forward or backward "
                               "on the monitor, or select one source travelling in one direction.")
-    if name == "centroid_mm":
-        return (w[:, None] * np.stack([hits["x"], hits["y"]], -1)).sum(0) / w.sum()
+    if name in ("centroid_mm", "rms_radius_mm"):
+        x, y, rms, _ = spot_summary(hits, name == "rms_radius_mm")
+        return np.array([x, y] if name == "centroid_mm" else [rms])
     if name == "tilt_mrad":  # the mean direction against the detector axis, as slopes along local x and y
         m = _mean_direction(hits)
         return 1e3 * m[:2] / _nonzero(m[2:3])

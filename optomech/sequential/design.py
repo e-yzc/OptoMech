@@ -1,18 +1,15 @@
-"""Run a sequential design request and remeasure optimized prescriptions on the native bench."""
-
-from __future__ import annotations
+"""Native ordered tracing and export of centred prescriptions."""
 
 import math
 from dataclasses import asdict
 
-import numpy as np
-
-from ..analysis.measures import measure
-from ..engine.trace import trace
-from ..scene import SceneError, prescription_from_dict, scene_from_dict, set_rays
-from .bench import to_bench
+from ..scene import SceneError
 from .model import Prescription
-from .optiland import analyze
+
+DEPRECATION = (
+    "Sequential optimization and imaging are deprecated. Trace the fixed prescription or convert it. "
+    "Use --export-only --bench NEW.yaml or set export_only=true in sequential_design, then trace the bench."
+)
 
 
 def prescription_data(spec: Prescription) -> dict:
@@ -33,50 +30,82 @@ def prescription_data(spec: Prescription) -> dict:
     return data
 
 
-def _native_spots(spec: Prescription) -> dict:
-    """Refuse a design whose apparent gain could come from losing part of the pupil."""
-    scene = scene_from_dict(to_bench(spec))
-    rays = 8192
-    set_rays(scene, rays)
-    hits = trace(scene, record_segments=False, ghost_order=0).detector_hits.get(scene.elements[-1].name)
-    rows = []
-    for nm in spec.wavelengths_nm:
-        mask = hits["wavelength_nm"] == nm if hits is not None else np.empty(0, dtype=bool)
-        count = int(mask.sum())
-        if hits is None or count != rays:
-            raise SceneError(f"native image at {nm:g} nm received {count}/{rays} rays. "
-                             "Reduce entrance_pupil_mm or check diameters and spacing before optimizing")
-        spot = measure({k: v[mask] for k, v in hits.items()}, "rms_radius_mm")[0]
-        rows.append({"wavelength_nm": nm, "rms_spot_radius_mm": float(spot)})
-    return {"rays_per_wavelength": rays, "wavelengths": rows,
-            "rms_spot_mm": math.sqrt(sum(row["rms_spot_radius_mm"] ** 2 for row in rows) / len(rows))}
+class PreparedPrescription:
+    """Compile a validated coaxial prescription once, with one column of indices per wavelength."""
+
+    def __init__(self, spec: Prescription, *, rays: int = 200):
+        import numpy as np
+
+        from ..engine.packing import index_table
+        from ..scene.sequential import validate_geometry
+
+        if type(rays) is not int or not 1 <= rays <= 100_000_000:
+            raise SceneError("rays must be an integer from 1 to 100000000 per wavelength")
+        self.spec = spec
+        self.scene = scene = validate_geometry(spec)
+        self.rays = rays
+        self.detector = scene.elements[-1].name
+        self.chief_ray_ids = {s.name: i * rays for i, s in enumerate(scene.sources)}
+        surfaces = scene.surfaces
+        geometry = [(f.origin[0], f.curvature, f.aperture_radius) for f in surfaces]
+        indices = index_table(surfaces, np.array(spec.wavelengths_nm))
+        self._tables = {}
+        for i, source in enumerate(scene.sources):
+            source.rays = rays
+            table = np.column_stack((geometry, indices[:, i, :2]))
+            table.flags.writeable = False
+            self._tables[source.name] = table
+
+    def _run(self, source, batch_size: int, detailed: bool = False, image: tuple | None = None):
+        from .._native import native, workers
+
+        if type(batch_size) is not int or batch_size < 1:
+            raise SceneError("batch_size must be a positive integer")
+        return native.ordered_trace(self._tables[source.name], source.position[0], self.spec.entrance_pupil_mm,
+                                    source.power, source.wavelength_nm, self.rays, min(batch_size, self.rays),
+                                    workers(), self.chief_ray_ids[source.name], detailed, image)
+
+    def trace(self, *, batch_size: int = 65536, detailed: bool = False) -> dict:
+        """Summarize each wavelength. Optional ray rows are in global launch order within each source.
+
+        Columns are detector-local x, y (mm), local dx, dy, dz, power, OPL (mm), zero-based
+        terminal surface, and status (0 detected, 1 clipped, 2 missed, 3 TIR). For rejected
+        rays only the terminal surface and status are meaningful.
+        """
+        if detailed and self.rays * len(self.scene.sources) > 5_000_000:
+            raise SceneError("Detailed sequential output supports at most 5000000 rays across all wavelengths")
+        rows = {}
+        for source in self.scene.sources:
+            hits, clipped, missed, tir, power, x, y, rms, opl, _, data = self._run(source, batch_size, detailed)
+            block = {"wavelength_nm": source.wavelength_nm, "hits": hits, "clipped": clipped,
+                     "missed": missed, "tir": tir, "power": power, "centroid_mm": [x, y] if power else None,
+                     "rms_radius_mm": rms if power else None, "mean_opl_mm": opl if power else None}
+            if detailed:
+                block["rays"] = data
+            rows[source.name] = block
+        report = {"kind": "sequential", "name": self.spec.name, "entrance_pupil_mm": self.spec.entrance_pupil_mm,
+                  "image_gap_mm": self.spec.lenses[-1].gap_after, "rays_per_wavelength": self.rays, "by_source": rows}
+        if self.spec.optimize:
+            report["warning"] = "Traced the fixed prescription. The optimize block was not applied."
+        return report
+
+    def accumulate_image(self, image: tuple, batch_size: int) -> float:
+        """Supply detector pixels to the shared irradiance grid without storing hits."""
+        return math.fsum(self._run(source, batch_size, image=image)[-2] for source in self.scene.sources)
+
+    def irradiance(self, *, batch_size: int = 65536, **options) -> dict:
+        """Geometric power per mm² with the same window and filters as bench irradiance."""
+        from ..analysis.irradiance import irradiance
+
+        return irradiance(self.scene, self, self.detector, batch_size=batch_size, **options)
 
 
 def run_design(spec: Prescription, *, optimize: bool = False, imaging: bool = False,
-               export_only: bool = False) -> tuple[Prescription, dict]:
-    if export_only and (optimize or imaging):
-        raise SceneError("export_only cannot be combined with optimization or imaging")
-    report: dict = {"kind": "sequential", "name": spec.name, "entrance_pupil_mm": spec.entrance_pupil_mm}
-    if optimize:
-        from .autodiff import optimize as solve
-
-        plan = spec.optimize
-        if plan is None:
-            raise SceneError("add optimize.variables with of, vary and bounds to the sequential prescription")
-        candidate, result = solve(spec, list(plan.variables), max_iterations=plan.max_iterations)
-        # Validate exactly what will be written, including glass edges and rim clearances.
-        candidate = prescription_from_dict(prescription_data(candidate))
-        before, after = _native_spots(spec), _native_spots(candidate)
-        if after["rms_spot_mm"] > before["rms_spot_mm"] + 1e-10:
-            raise SceneError(f"native RMS spot increased from {before['rms_spot_mm']:.8g} to "
-                             f"{after['rms_spot_mm']:.8g} mm. Narrow the optimization bounds")
-        report["optimization"] = {**result, "native_before": before, "native_after": after}
-        spec = candidate
-    report["image_gap_mm"] = spec.lenses[-1].gap_after
-    if not export_only:
-        report.update(analyze(spec))
-    if imaging:
-        from .imaging import analyze_image
-
-        report["imaging"] = analyze_image(spec)
-    return spec, report
+               export_only: bool = False, rays: int = 200, batch_size: int = 65536) -> tuple[Prescription, dict]:
+    """Trace a fixed prescription or explicitly request bench export alone."""
+    if optimize or imaging:
+        raise SceneError(DEPRECATION)
+    if export_only:
+        return spec, {"kind": "sequential", "name": spec.name, "entrance_pupil_mm": spec.entrance_pupil_mm,
+                      "image_gap_mm": spec.lenses[-1].gap_after, "warning": DEPRECATION}
+    return spec, PreparedPrescription(spec, rays=rays).trace(batch_size=batch_size)

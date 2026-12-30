@@ -47,10 +47,18 @@ OptoMech/bin/optomech --help
 
 Both traces count the 323 rays stopped by the hardware. For a quick detector report,
 `geometric` runs entirely in C++ with the catalog compiled into the executable.
+The `parts` command reads a compiled listing and checks the installed catalog for edits.
+If the records have changed, the Python loader validates them before listing the parts.
 Use `trace` for the full report, including diagnostics and collision checks.
-It and the other [commands](commands.md) use the bundled Python runtime and the same
-package as the wheel. The archive includes the CAD, wave and design extras.
-The target machine needs neither Python nor `uv`.
+It and the remaining [commands](commands.md) use a private Python runtime. The archive
+includes STEP export, CAD checks, diffraction and fibre scans. You can run them without
+installing Python, `uv` or any extras.
+
+The [CLI build](../scripts/build_cli.py) bundles the parts of build123d and HCIPy that
+these commands use. It omits texture libraries, interactive shell tools, astronomy file
+readers and third-party test suites. It keeps precompiled Python modules so the CLI
+can start from a read-only installation. For Python scripts, install the wheel in your
+own environment.
 
 To build an archive from a checkout, run `uv run scripts/build_cli.py` on the target
 platform with the compiler listed above. On Linux use Ubuntu with GCC and libgomp.
@@ -131,9 +139,8 @@ Calling `wave.field` directly still returns the full arrays requested.
 ## Checking changes
 
 Run `uv run pytest -q` for the standard suite, including the golden traces and
-closed-form physics checks. Use `uv run --group verify pytest -q tests/verification`
-for independent comparisons with Optiland. That optional dependency brings in Numba.
-The core and CAD installations run without it.
+closed-form physics checks. Use `uv run --with optiland==0.6.3 pytest -q tests/verification`
+for independent comparisons with Optiland. Only the comparison run installs this reference tracer.
 
 For a timing comparison, save the output of `uv run python benchmarks/convergence.py`
 and pass that file to the same command with `--baseline` after the change.

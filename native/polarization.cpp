@@ -150,14 +150,40 @@ Vec ray_stokes(const Jones& j) {
     return {(x*x-y*y)/p, 2*xy.real()/p, 2*xy.imag()/p};
 }
 
-Vec stokes(const std::vector<const om::transport::Hit*>& rows, const om::transport::Packed& packed) {
+// Independent rays add in power, including the two copies of unpolarized light.
+// Preserve pairwise power summation and ordered vector sums without a per-ray buffer.
+template<class Power, class Field>
+static Vec weighted_stokes(std::size_t n, Power power, Field field) {
     Vec out{};
-    const double p = reduction::sum(0, rows.size(), [&](std::size_t i) { return rows[i]->power; });
-    for (const auto* h : rows) {
-        Vec s = ray_stokes(detector_jones(*h, packed));
-        for (int i = 0; i < 3; ++i) out[i] += s[i]*h->power;
+    const double p = reduction::sum(0, n, power);
+    if (!(p > 0)) return out;
+    for (std::size_t i = 0; i < n; ++i) {
+        const Vec s = ray_stokes(field(i));
+        for (int k = 0; k < 3; ++k) out[k] += s[k]*power(i);
     }
-    if (p > 0) for (auto& v : out) v /= p;
+    for (auto& v : out) v /= p;
+    return out;
+}
+
+Vec stokes(const std::vector<const om::transport::Hit*>& rows, const om::transport::Packed& packed) {
+    return weighted_stokes(rows.size(), [&](auto i) { return rows[i]->power; },
+                           [&](auto i) { return detector_jones(*rows[i], packed); });
+}
+
+Vec detector_stokes(std::size_t count, const double* power, const Complex* jones) {
+    return weighted_stokes(count, [&](auto i) { return power[i]; },
+                           [&](auto i) { return Jones{jones[2*i], jones[2*i+1]}; });
+}
+
+Ellipse polarization_ellipse(const Vec& s) {
+    constexpr double tiny = 1e-9;
+    Ellipse out{length(s), {}, {}};
+    if (std::hypot(s[0], s[1]) > tiny) {
+        double angle = 0.5 * (std::atan2(s[1], s[0]) * (180.0 / 3.14159265358979323846));
+        out.angle_deg = angle <= -90 + 1e-12 ? angle + 180 : angle;
+    }
+    if (out.degree > tiny)
+        out.ellipticity = std::tan(0.5 * std::asin(std::clamp(s[2] / out.degree, -1., 1.)));
     return out;
 }
 } // namespace optomech

@@ -6,6 +6,7 @@ import math
 
 import numpy as np
 
+from .._native import native, workers
 from ..scene import SceneError, _is_number
 
 
@@ -60,36 +61,14 @@ class AngularGrid:
         return power
 
     def _transfer(self, spectrum: np.ndarray, z: float, energy: float, index: float) -> None:
-        """Apply the Helmholtz transfer function in strips to bound temporary memory."""
+        """Apply the Helmholtz transfer function to the padded FFT in place."""
         size = len(spectrum)
         wavelength = self.wavelength_nm * 1e-6 / index
         phase = math.tau * z / wavelength
         if not math.isfinite(phase):
             raise SceneError("Propagation phase exceeds the numerical range")
-        carrier = np.exp(1j * phase)
-        u = np.abs(np.fft.fftfreq(size) * (wavelength / self.pitch_mm))
-        nyquist = wavelength / (2 * self.pitch_mm)
-        high = aliased = evanescent = 0.
-        for start in range(0, size, 64):
-            rows = slice(start, start + 64)
-            block = spectrum[rows]
-            v = u[rows, None]
-            r2 = u**2 + v**2
-            w = np.sqrt(np.maximum(0., 1 - r2))
-            near = r2 > 1
-            biggest = np.maximum(u, v)
-            # A phase increment over pi per frequency bin gives a lateral
-            # shift greater than half the padded width. Test occupied bins.
-            wrap = (2 * z * biggest > self.padding * self.width_mm * w) & ~near
-            weights = np.abs(block)**2
-            high += weights[biggest > .9 * nyquist].sum()
-            aliased += weights[wrap].sum()
-            evanescent += weights[near].sum()
-            # Rationalize w - 1 so tiny diffraction phases survive a long path.
-            factor = carrier * np.exp(-1j * phase * r2 / (1 + w))
-            factor[near] = np.exp(-phase * np.sqrt(r2[near] - 1))
-            block *= factor
-
+        high, aliased, evanescent = native.angular_transfer(
+            spectrum, phase, wavelength / self.pitch_mm, z, self.padding * self.width_mm, workers())
         threshold = 1e-4 * energy * size**2  # Parseval for the unscaled forward FFT
         if max(high, aliased) > .01 * energy * size**2:
             self.unresolved = True
@@ -119,11 +98,18 @@ class AngularGrid:
         # crop uses the same origin. Reuse a single full-size complex buffer.
         work = np.zeros((size, size), dtype=np.complex128)
         work[:n, :n] = a
-        for axis in (1, 0):
-            np.fft.fft(work, axis=axis, out=work)
+        # Both transfer factors and the wrap checks are invariant under x-y
+        # exchange. Keep the column FFT contiguous in the transposed frame.
+        np.fft.fft(work, out=work)
+        axis = 1 if size >= 256 else 0
+        if axis:
+            native.transpose_field(work, workers())
+        np.fft.fft(work, axis=axis, out=work)
         self._transfer(work, distance_mm, energy, index)
-        for axis in (0, 1):
-            np.fft.ifft(work, axis=axis, out=work)
+        np.fft.ifft(work, axis=axis, out=work)
+        if axis:
+            native.transpose_field(work, workers())
+        np.fft.ifft(work, out=work)
         result = work[:n, :n].copy() if self.padding > 1 else work
         rim = max(1, n // 32)
         edge = max(energy - _norm2(a[rim:-rim, rim:-rim]), _norm2(work) - _norm2(result[rim:-rim, rim:-rim]))

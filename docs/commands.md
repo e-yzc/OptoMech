@@ -3,7 +3,7 @@
 Every command of the `optomech` command line, with the MCP tool that does the same work. Each example runs as
 written from the repository root.
 
-The [standalone CLI](native-backend.md#complete-standalone-cli) includes all three extras.
+The [standalone CLI](native-backend.md#complete-standalone-cli) includes both the CAD and wave extras.
 With its `bin` directory on your `PATH`, start each example at `optomech` and omit the
 `uv run` prefix and any `--extra` options.
 
@@ -111,7 +111,8 @@ returns the full result.
 | `audit` | `audit_parts` | Compare records with their vendor STEP bodies |
 | `lens-audit` | `audit_lens_file` | Compare a lens record with a Zemax or CODE V file |
 | `lens-import` | `import_lens_file` | Draft a lens record from a Zemax or CODE V file |
-| `sequential` | `sequential_design` | Analyse an ordered lens prescription (`design` extra), export it as a scene |
+| `stream` | none | Write geometric detector crossings in batches |
+| `sequential` | `sequential_design` | Trace a fixed prescription or convert it to a bench scene |
 | `physical` | `physical_optics` | Propagate scalar fields, combine paths and measure fibre overlap |
 | `diffraction` | `pupil_diffraction` | Propagate a sampled pupil field (`wave` extra) |
 | `fiber-scan` | `fiber_scan` | Axial fibre coupling scan after one lens (`wave` extra) |
@@ -324,15 +325,58 @@ uv run optomech beam examples/fiber_to_fiber.yaml fiber_out --png beam.png
 MCP: `beam_profile(detector, scene_yaml | scene_path, source, png_path, direction, rays, blocking, field_quality)`, the same
 arguments (`blocking=False` is `--no-blocking`).
 
+## stream
+
+Use `stream` when you need individual detector hits from a large geometric trace.
+Choose a new output file. For a detector image alone, use [irradiance](#irradiance).
+
+```sh
+uv run optomech stream examples/beam_expander.yaml --rays 100000 --batch-size 16384 -o hits.jsonl
+```
+
+Each JSON line covers global launch IDs from `first` through `stop - 1`.
+Read `detector_hits` and `ghost_hits` by detector name. Each entry contains columns
+including `ray`, local `x` and `y` in mm, `dir`, `power`, `opl` in mm and `wavelength_nm`.
+Complex columns have separate `real` and `imag` arrays. A split can send a launch to several detectors.
+The CLI prints the total batches and crossing counts after the last batch.
+Use `--ghosts` to override the scene's reflection order and `--no-blocking` to ignore hardware.
+The usual whole-scene memory check applies unless you pass `--allow-large`.
+The separate `--max-rays` limit counts active rays across all batches at a given bounce,
+including polarization copies and splits. Increase it above the default 5,000,000
+for larger populations.
+
+In Python, process one batch at a time. Keeping every result in a list retains the hit arrays.
+
+```python
+from optomech import load_scene, trace_batches
+
+scene = load_scene("examples/beam_expander.yaml")
+for batch in trace_batches(scene, batch_size=128):
+    for detector, hits in batch.result.detector_hits.items():
+        print(batch.first, batch.stop, detector, len(hits["ray"]))
+```
+
+The iterator keeps split children and polarization copies with their launch.
+Use `record_segments=True` for path histories within a batch. A custom aiming solver
+receives its whole grid before batching. Only use totals after the iterator finishes
+successfully. Use `trace` for wave sources, physical fields and global bounce ordering.
+
 ## irradiance
 
 ```
 optomech irradiance SCENE DETECTOR [--bins NX NY | --pixel-roi LEFT BOTTOM NX NY] [--size-mm W H]
                                      [--center-mm X Y] [--source NAME] [--wavelength-nm NM]
                                      [--direction both|forward|backward] [--rays N] [--no-blocking] [--png FILE]
+                                     [--batch-size N] [--sequential]
 ```
 
 Bins geometric ray power per mm² on a detector or monitor. No diffraction, no fringes, no ghosts.
+
+The engine accumulates crossings directly into pixels in batches of up to 65,536 launch
+rays by default. Wave sources and angle-dependent coating tables use the full trace for
+their launch and polarization calculations. In Python, pass `None` as the trace result to
+`optomech.analysis.irradiance.irradiance(scene, None, detector, batch_size=16384)`.
+For a fixed prescription, use `--sequential` or set `sequential=true` in `detector_irradiance`.
 
 - `--bins NX NY`: columns and rows (default 64 by 64) over `--size-mm WIDTH HEIGHT` (default: the full aperture),
   centred at `--center-mm X Y` in the detector's local frame.
@@ -903,32 +947,18 @@ MCP: `import_lens_file(file_path, part_number, vendor, output_path, element, rev
 
 ## sequential
 
-```
-optomech sequential PRESCRIPTION [--bench SCENE.yaml] [--export-only] [--imaging] [--png FILE]
-                                   [--optimize SOLVED.yaml]
-```
+Trace a centred [prescription](../optomech/scene/guide/sequential.md) at its fixed image plane.
+Set `--rays` per wavelength (default 200) and `--batch-size` to limit working memory.
+Use `--bench` to save the corresponding bench scene to a new file.
 
-Reads a centred sequential prescription (`kind: sequential`: an ordered list of lenses in air, with an entrance
-pupil and wavelengths) and reports, per wavelength, `effective_focal_length_mm`, `back_focal_length_mm` and
-`rms_spot_radius_mm`.
-
-- `--bench SCENE.yaml`: also write the prescription as a bench scene for `trace`.
-- `--export-only` (with `--bench`): write the scene without the analysis.
-- `--imaging`: add a radial PSF and an incoherent MTF. `--png FILE` draws them.
-- `--optimize SOLVED.yaml`: minimize the RMS spot over the prescription's `optimize` block and write the solved
-  prescription.
-
-The analysis needs the `design` extra (Optiland and SciPy): `uv run --extra design optomech sequential ...`, or
-`pip install "optomech[design]"`. `--export-only` needs nothing extra. `--optimize` also needs PyTorch
-(`uv run --extra design --with torch ...`).
-
-```bash
-uv run --extra design optomech sequential examples/sequential/singlet.yaml --bench singlet_bench.yaml
+```sh
+uv run optomech sequential examples/sequential/singlet.yaml --rays 10000 --batch-size 2048
+uv run optomech sequential examples/sequential/singlet.yaml --export-only --bench singlet_bench.yaml
+uv run optomech trace singlet_bench.yaml
 ```
 
-MCP: `sequential_design(scene_yaml | scene_path, optimize, imaging, export_only)` returns the scene as
-`bench_yaml` (and the solved prescription as `prescription_yaml`) and writes no file. Start the server with
-`uv run --extra design optomech mcp`.
+The MCP tool `sequential_design` returns `bench_yaml` inline. Set `export_only=true` to skip tracing.
+The trace uses the specified dimensions and leaves any optimization variables at their input values.
 
 ## physical
 
@@ -1085,7 +1115,7 @@ scene and pass `vendor_bodies=True`.
 ```bash
 uv sync --compile-bytecode                            # once
 uv run pytest -q                                      # fast tests; --slow adds the long ones, -n auto uses all cores
-uv run --group verify pytest -q tests/verification    # the engine against an independent ray tracer (Optiland)
+uv run --with optiland==0.6.3 pytest -q tests/verification    # the engine against an independent ray tracer (Optiland)
 uv run ruff check optomech tests
 uv run mypy
 ```

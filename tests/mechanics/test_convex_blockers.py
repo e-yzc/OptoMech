@@ -1,3 +1,5 @@
+import sys
+
 import numpy as np
 import pytest
 
@@ -40,6 +42,14 @@ def test_convex_wedge_ray_distances_and_additive_blockers():
     np.testing.assert_array_equal(convex.seg_ray[blocked], [0, 2])
     # The wedge occupies z <= x - 5. A start inside it stops at trace epsilon.
     np.testing.assert_allclose(convex.seg_end[blocked, 0], [6, 8 + 1e-9], rtol=0, atol=1e-11)
+
+
+def test_convex_wedge_bisects_a_box_without_build123d(monkeypatch):
+    monkeypatch.setitem(sys.modules, "build123d", None)
+    # The plane z = x - 5 cuts the 2 × 3 × 2 mm box through opposite edges.
+    probe = {"name": "probe", "center": [7, 0, 2], "size": [2, 3, 2]}
+    hit, = cad.scene_collisions(bench([wedge_spec(), probe]), use_vendor=False)["collisions"]
+    assert hit["overlap_mm3"] == 6 and hit["depth_mm"] == 2
 
 
 def test_convex_wedge_exports_same_volume_and_checks_exact_solid(tmp_path):

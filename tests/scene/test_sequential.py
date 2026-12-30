@@ -1,7 +1,6 @@
-"""Sequential input validation and native bench export without a design backend."""
+"""Sequential input validation, fixed tracing and bench export."""
 
 import json
-import sys
 from pathlib import Path
 
 import pytest
@@ -13,12 +12,12 @@ from optomech.scene.sequential import load_prescription, prescription_from_dict
 EXAMPLE = Path(__file__).parents[2] / "examples/sequential/singlet.yaml"
 
 
-def test_export_is_independent_and_preserves_existing_files(tmp_path, capsys, monkeypatch):
-    monkeypatch.setitem(sys.modules, "optiland", None)
+def test_export_is_independent_and_preserves_existing_files(tmp_path, capsys):
     out = tmp_path / "bench.yaml"
     args = ["sequential", str(EXAMPLE), "--bench", str(out), "--export-only"]
     assert main(args) == 0
-    assert json.loads(capsys.readouterr().out)["bench"] == str(out)
+    report = json.loads(capsys.readouterr().out)
+    assert report["bench"] == str(out) and "deprecated" in report["warning"]
     scene = load_scene(out)
     assert [s.wavelength_nm for s in scene.sources] == [486.1, 587.6, 656.3]
     assert scene.elements[-1].position[0] == pytest.approx(52.54)
@@ -105,28 +104,13 @@ def test_design_roundtrip_and_duplicates():
 
 def test_design_output_guards(tmp_path, capsys):
     path = tmp_path / "output.yaml"
-    for args, message in [
-        (["--bench", str(path), "--optimize", str(path)], "distinct"),
-        (["--export-only", "--bench", str(path), "--imaging"], "export_only"),
-        (["--optimize", str(path)], "optimize.variables"),
-    ]:
-        assert main(["sequential", str(EXAMPLE), *args]) == 2
-        assert message in json.loads(capsys.readouterr().out)["error"]
+    assert main(["sequential", str(PAIR), "--rays", "17", "--batch-size", "5"]) == 0
+    assert json.loads(capsys.readouterr().out)["rays_per_wavelength"] == 17
+    for args in (["--optimize", str(path)], ["--png", str(path)],
+                 ["--export-only", "--bench", str(path), "--imaging"]):
+        assert main(["sequential", str(PAIR), *args]) == 2
+        assert "deprecated" in json.loads(capsys.readouterr().out)["error"]
         assert not path.exists()
-
-
-def test_optimize_and_export_fixed_image(tmp_path, capsys):
-    pytest.importorskip("torch")
-    pytest.importorskip("optiland")
-    solved, bench, png = (tmp_path / name for name in ("solved.yaml", "bench.yaml", "image.png"))
-    assert main(["sequential", str(PAIR), "--optimize", str(solved), "--bench", str(bench), "--png", str(png)]) == 0
-    report = json.loads(capsys.readouterr().out)
-    spec = load_prescription(solved)
-    opt = report["optimization"]
-    assert opt["native_after"]["rms_spot_mm"] < 0.25 * opt["native_before"]["rms_spot_mm"]
-    assert opt["native_after"]["rms_spot_mm"] == pytest.approx(opt["after_rms_spot_mm"], abs=1e-6)
-    assert load_scene(bench).elements[-1].position[0] == pytest.approx(
-        sum(lens.thickness + lens.gap_after for lens in spec.lenses))
-    assert report["image_gap_mm"] == spec.lenses[-1].gap_after
-    assert len(report["imaging"]["wavelengths"]) == 3
-    assert png.read_bytes().startswith(b"\x89PNG")
+    for args in (["--export-only"], ["--rays", "0"], ["--batch-size", "-1"]):
+        assert main(["sequential", str(PAIR), *args]) == 2
+        assert "error" in json.loads(capsys.readouterr().out)

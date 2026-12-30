@@ -14,6 +14,7 @@ import tempfile
 from pathlib import Path
 
 from build_geometric import ROOT, build
+from cli_cad import trim_cad
 
 WORK = ROOT / "build/cli"
 DIST = ROOT / "dist/cli"
@@ -21,6 +22,57 @@ DIST = ROOT / "dist/cli"
 
 def uv(*args):
     subprocess.run(["uv", *args], cwd=ROOT, check=True)
+
+
+def trim_wave(site: Path) -> None:
+    """Expose the HCIPy array operations used by diffraction and fibre scans.
+
+    Its normal eager imports include astronomical FITS/ASDF I/O, deformable
+    mirror data and video writers. Only change the private CLI installation.
+    """
+    if not (site / "hcipy-0.7.1.dist-info").is_dir():
+        raise RuntimeError("Review the standalone HCIPy imports for the new version")
+    package = site / "hcipy"
+    imports = {
+        "": (
+            "from ._version import version as __version__",
+            "from .aperture import make_circular_aperture, make_rectangular_aperture",
+            "from .field import CartesianGrid, Field, UnstructuredCoords, make_pupil_grid",
+            "from .fourier import make_fft_grid",
+            "from .optics import Wavefront, SingleModeFiberInjection, make_gaussian_fiber_mode",
+            "from .propagation import FraunhoferPropagator, FresnelPropagator",
+        ),
+        "optics": (
+            "from .optical_element import OpticalElement, AgnosticOpticalElement, make_agnostic_forward, make_agnostic_backward",
+            "from .wavefront import Wavefront",
+            "from .fiber import SingleModeFiberInjection, make_gaussian_fiber_mode",
+        ),
+        "util": ("from .stats import large_poisson", "from .matrix_inversion import *"),
+    }
+    for subpackage, lines in imports.items():
+        (package / subpackage / "__init__.py").write_text("\n".join(lines) + "\n", encoding="utf-8")
+    for name in ("astropy", "astropy_iers_data", "asdf", "asdf_standard", "erfa", "pyerfa.libs", "imageio"):
+        if (site / name).is_dir():
+            shutil.rmtree(site / name)
+
+
+def trim_runtime(home: Path, site: Path) -> None:
+    """Trim staging copies only. Preserve licences, metadata and runtime data."""
+    trim_cad(site)
+    trim_wave(site)
+    for path in (site / "pip", site.parent / "ensurepip", site.parent / "idlelib"):
+        if path.is_dir():
+            shutil.rmtree(path)
+    scripts = home / ("Scripts" if os.name == "nt" else "bin")
+    for pattern in ("pip*", "idle*"):
+        for path in scripts.glob(pattern):
+            path.unlink()
+    # Keep numpy.testing and scipy's runtime validation helpers. Prune only
+    # the test suites of the pinned scientific packages.
+    for name in ("numpy", "scipy", "matplotlib", "numexpr"):
+        for tests in (site / name).rglob("tests"):
+            if tests.is_dir():
+                shutil.rmtree(tests)
 
 
 def runtime(stage: Path, prefix: Path) -> None:
@@ -55,6 +107,7 @@ def runtime(stage: Path, prefix: Path) -> None:
         omp = subprocess.check_output(["gcc", "-print-file-name=libgomp.so.1"], text=True).strip()
         shutil.copy2(omp, lib)
         shutil.copy2("/usr/share/doc/libgomp1/copyright", prefix / "share/optomech/LICENSE.libgomp")
+    trim_runtime(home, site)
     python = home / ("python.exe" if os.name == "nt" else "bin/python3")
     # The launcher disables bytecode writes for read-only installations. Include
     # the standard library too, so every invocation can use the packaged cache.
@@ -80,7 +133,7 @@ def main():
             target = Path(shutil.make_archive(str(stage / name), "zip", root_dir=stage, base_dir=prefix.name))
         else:
             target = stage / f"{name}.tar.gz"
-            with tarfile.open(target, "w:gz", compresslevel=3) as output:
+            with tarfile.open(target, "w:gz", compresslevel=6) as output:
                 output.add(prefix, arcname=prefix.name)
         archive = DIST / target.name
         os.replace(target, archive)

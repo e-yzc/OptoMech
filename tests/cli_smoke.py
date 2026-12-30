@@ -4,6 +4,7 @@ import json
 import os
 import shutil
 import subprocess
+import sys
 import tempfile
 from pathlib import Path
 
@@ -28,8 +29,15 @@ def check(folder: Path) -> None:
     scene = "beam µ.yaml"
     shutil.copy(EXAMPLES / "beam_expander.yaml", folder / scene)
     runtime = root / "runtime"
+    site = runtime / ("Lib" if os.name == "nt" else "lib/python3.12") / "site-packages"
+    packages = {path.name.split("-", 1)[0].lower() for path in site.glob("*.dist-info")}
+    assert "optomech" in packages and not packages.intersection({"optiland", "vtk", "numba", "llvmlite"})
+    for unused in ("threejs_materials/pbr_properties/_assets", "pip", "numpy/tests", "astropy", "sklearn", "sympy"):
+        assert not (site / unused).exists(), unused
     runtime.rename(root / "offline")
     assert json.loads(run("geometric", EXAMPLES / "clipped_beam.yaml"))["rays_blocked"] == 323
+    parts = json.loads(run("parts", "--vendor", "tHoRlAbS"))["parts"]
+    assert parts and all(p["vendor"] == "Thorlabs" for p in parts)
     assert "error" in json.loads(run("trace", scene, status=2))
     (root / "offline").rename(runtime)
     assert "error" in json.loads(run("trace", "missing.yaml", status=2))
@@ -40,9 +48,23 @@ def check(folder: Path) -> None:
     assert (folder / "assembly.step").stat().st_size > 0
     run("optimize", EXAMPLES / "worst_field.yaml", "-o", "solved.yaml")
     run("trace", "solved.yaml", "--no-cad")
-    run("sequential", EXAMPLES / "sequential/singlet.yaml", "--bench", "lens.yaml")
+    run("sequential", EXAMPLES / "sequential/singlet.yaml", "--export-only", "--bench", "lens.yaml")
+    ordered = json.loads(run("sequential", EXAMPLES / "sequential/singlet.yaml", "--rays", "200", "--batch-size", "17"))
+    assert ordered["by_source"]
+    image = json.loads(run("irradiance", "lens.yaml", "image", "--batch-size", "17", "--bins", "8", "8"))
+    fixed = json.loads(run("irradiance", EXAMPLES / "sequential/singlet.yaml", "image",
+                           "--sequential", "--batch-size", "17", "--bins", "8", "8"))
+    assert abs(fixed["binned_power"] - image["binned_power"]) < 1e-12
+    summary = json.loads(run("stream", "lens.yaml", "--batch-size", "127", "-o", "hits.jsonl"))
+    rows = [json.loads(line) for line in (folder / "hits.jsonl").read_text().splitlines()]
+    assert len(rows) == summary["batches"] == 5
+    assert [i for row in rows for i in row["detector_hits"]["image"]["ray"]] == list(range(600))
+    run("trace", "lens.yaml", "--no-cad")
     run("diffraction", EXAMPLES / "plates/pupil.yaml", "pupil", "--source", "green",
         "--width-mm", "8", "--focal-length-mm", "100", "--slit-mm", "1", "4")
+    scan = json.loads(run("fiber-scan", EXAMPLES / "plates/fiber_scan.yaml", "fiber", "--source", "beam_a",
+                          "--offsets-mm", "-0.02", "0", "0.02"))
+    assert len(scan["samples"]) == 3 and 0 < scan["samples"][1]["coupling"] <= 1
     run("physical", EXAMPLES / "michelson.yaml", "cam", "--source", "HeNe", "--width-mm", "4",
         "--samples", "256")
     request = {"jsonrpc": "2.0", "id": 1, "method": "initialize", "params": {
@@ -50,6 +72,7 @@ def check(folder: Path) -> None:
     response = subprocess.run([exe, "mcp"], cwd=folder, env=env, timeout=45, check=True,
                               input=(json.dumps(request) + "\n").encode(), stdout=subprocess.PIPE)
     assert "serverInfo" in json.loads(response.stdout)["result"]
+    subprocess.run([sys.executable, ROOT / "scripts/check_portable.py", "--cli", exe], check=True, cwd=folder)
 
 
 if __name__ == "__main__":

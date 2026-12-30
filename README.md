@@ -246,7 +246,8 @@ millimetres, wavelengths in nanometres and angles in degrees. The height above t
 | Centre a spot and correct defocus together | [Fibre-coupled confocal](examples/fiber_confocal_draft.yaml) |
 | See how laser linewidth affects fringe visibility | [Michelson with finite linewidth](examples/michelson_linewidth.yaml) |
 | Separate emission lines on a camera | [Confocal spectrometer](examples/showcase/confocal_spectrometer.yaml) |
-| Compare on-axis PSF and MTF across wavelengths | [BK7 singlet](examples/sequential/singlet.yaml) · [Sequential imaging guide](optomech/scene/guide/sequential.md) |
+| Trace a lens prescription in surface order or convert it to a bench | [BK7 singlet](examples/sequential/singlet.yaml) · [Sequential tracing](optomech/scene/guide/sequential.md) |
+| Process detector hits in batches | [Streaming geometric rays](docs/commands.md#stream) |
 
 ![Simulated point spread function at 588 nm and contrast transfer curves at 486, 588 and 656 nm](examples/showcase/images/singlet_imaging.png)
 

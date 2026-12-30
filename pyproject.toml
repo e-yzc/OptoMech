@@ -34,8 +34,6 @@ Issues = "https://github.com/e-yzc/OptoMech/issues"
 cad = ["build123d>=0.13.0,<0.14"]
 # Scalar diffraction and fibre scans (the diffraction and fiber-scan commands).
 wave = ["hcipy>=0.7.1"]
-# Sequential design: analysis and imaging of an ordered prescription (the sequential command).
-design = ["optiland>=0.6.3", "scipy>=1.18.1"]
 
 [project.scripts]
 optomech = "optomech:main"
@@ -75,11 +73,6 @@ dev = [
     "pytest-xdist>=3.8.0",
     "ruff>=0.17.6",
     "types-pyyaml>=6.0.12.20261206",
-]
-# Independent references for tests/verification: uv run --group verify pytest tests/verification
-verify = [
-    "optiland>=0.6.3",
-    "scipy>=1.18.1",
 ]
 
 [tool.ruff]

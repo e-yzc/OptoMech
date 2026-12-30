@@ -131,35 +131,53 @@ def _spline_bounds(el: Element) -> mechanics.Shape | None:
 def _revolved(a: float, z_back: float, c_back, z_front: float, c_front):
     """Solid of revolution about z, radius a, between two caps. A cap is a curvature (sphere or flat)
     or a Surface, whose conic and aspheric terms are then followed with a spline."""
-    import build123d as bd
+    from OCP.BRepBuilderAPI import BRepBuilderAPI_MakeEdge, BRepBuilderAPI_MakeFace, BRepBuilderAPI_MakeWire
+    from OCP.BRepPrimAPI import BRepPrimAPI_MakeCylinder, BRepPrimAPI_MakeRevol
+    from OCP.GC import GC_MakeArcOfCircle
+    from OCP.gp import gp_Ax1, gp_Ax2, gp_Dir, gp_Pnt
+    from OCP.TopoDS import TopoDS
+
+    def flat(c):
+        if isinstance(c, Surface):
+            return not (c.curvature or c.conic or c.asphere or c.curvature_y is not None)
+        return not c
+
+    z_axis = gp_Dir(0, 0, 1)
+    if flat(c_back) and flat(c_front):
+        base = gp_Ax2(gp_Pnt(0, 0, z_back), z_axis)
+        return BRepPrimAPI_MakeCylinder(base, a, z_front - z_back).Solid()
 
     def cap(z0, c, outward: bool):
         surface = c if isinstance(c, Surface) else None
         profile = (lambda r: surface_sag(surface, r)) if surface else (lambda r: sag(c, r))
-        p_axis, p_rim = (0, 0, z0), (a, 0, z0 + profile(a))
-        ends = (p_axis, p_rim) if outward else (p_rim, p_axis)
+        p_axis, p_rim = gp_Pnt(0, 0, z0), gp_Pnt(a, 0, z0 + profile(a))
+        start, stop = (p_axis, p_rim) if outward else (p_rim, p_axis)
         # a toroid's cap follows its larger sag at each radius (surface_sag): the body of revolution around it
         if surface is not None and (surface.conic or surface.asphere or surface.curvature_y is not None):
             pts = _cap_points(a, z0, surface, outward)
             curve = _cap_curve(pts)
             if curve is not None:
                 try:
-                    from OCP.BRepBuilderAPI import BRepBuilderAPI_MakeEdge
-
-                    return bd.Edge(BRepBuilderAPI_MakeEdge(curve).Edge())
-                except (ImportError, AttributeError, TypeError):
+                    return BRepBuilderAPI_MakeEdge(curve).Edge(), p_rim
+                except (AttributeError, TypeError):
                     pass  # Let build123d select the binding for this version of OCP.
-            return bd.Spline(*pts)
+            import build123d as bd
+
+            return bd.Spline(*pts).edge().wrapped, p_rim
         curvature = surface.curvature if surface else c
         if curvature == 0 or abs(profile(a)) < 1e-6:  # a sag under 1 nm at the rim: no arc the kernel can make
-            return bd.Line(*ends)
+            return BRepBuilderAPI_MakeEdge(start, stop).Edge(), p_rim
         r = a / math.sqrt(2)
-        return bd.ThreePointArc(ends[0], (r, 0, z0 + profile(r)), ends[1])
+        curve = GC_MakeArcOfCircle(start, gp_Pnt(r, 0, z0 + profile(r)), stop).Value()
+        return BRepBuilderAPI_MakeEdge(curve).Edge(), p_rim
 
-    back, front = cap(z_back, c_back, True), cap(z_front, c_front, False)
-    rim = bd.Line(back @ 1, front @ 0)  # back runs axis to rim, front rim to axis
-    axis = bd.Line((0, 0, z_front), (0, 0, z_back))
-    return bd.revolve(bd.make_face([back, rim, front, axis]), bd.Axis.Z)
+    back, lower = cap(z_back, c_back, True)
+    front, upper = cap(z_front, c_front, False)
+    rim = BRepBuilderAPI_MakeEdge(lower, upper).Edge()
+    axis = BRepBuilderAPI_MakeEdge(gp_Pnt(0, 0, z_front), gp_Pnt(0, 0, z_back)).Edge()
+    wire = BRepBuilderAPI_MakeWire(back, rim, front, axis).Wire()
+    face = BRepBuilderAPI_MakeFace(wire, True).Face()
+    return TopoDS.Solid(BRepPrimAPI_MakeRevol(face, gp_Ax1(gp_Pnt(), z_axis)).Shape())
 
 
 def _cylindrical(el: Element):
@@ -189,9 +207,35 @@ def _cylindrical(el: Element):
     return body
 
 
-def optic_solid(el: Element):
-    """The glass (or body) of one element, placed in world coordinates."""
+def _extruded(points, direction):
+    """Extrude the same planar polygon used by ray tracing."""
+    from OCP.BRepBuilderAPI import BRepBuilderAPI_MakeFace, BRepBuilderAPI_MakePolygon
+    from OCP.BRepPrimAPI import BRepPrimAPI_MakePrism
+    from OCP.gp import gp_Pnt, gp_Vec
+    from OCP.TopoDS import TopoDS
+
+    polygon = BRepBuilderAPI_MakePolygon()
+    for p in points:
+        polygon.Add(gp_Pnt(*p))
+    polygon.Close()
+    face = BRepBuilderAPI_MakeFace(polygon.Wire(), True).Face()
+    return TopoDS.Solid(BRepPrimAPI_MakePrism(face, gp_Vec(*direction)).Shape())
+
+
+def _wrap(solid):
+    """Wrap OpenCascade solids for STEP, tessellation and mixed booleans."""
+    from OCP.TopoDS import TopoDS_Solid
+
+    if not isinstance(solid, TopoDS_Solid):
+        return solid
     import build123d as bd
+
+    return bd.Solid(solid)
+
+
+def optic_solid(el: Element, *, raw: bool = False):
+    """The glass (or body) of one element, placed in world coordinates."""
+    from OCP.TopoDS import TopoDS, TopoDS_Solid
 
     record = catalog.load_part(el.part) if el.part else None
     mech = record["mechanical"] if record else {}
@@ -202,8 +246,11 @@ def optic_solid(el: Element):
         corners = prism_corners(el)
         bottom, up = corners[len(corners) // 2:], prism_frame(el)[1]
         height = math.dist(corners[0], bottom[0])
-        return bd.extrude(bd.make_face(bd.Polyline(*bottom, close=True)), amount=height, dir=up)
+        prism = _extruded(bottom, [height * v for v in up])
+        return prism if raw else _wrap(prism)
     if el.edge is not None and any(el.edge.edge_slope):
+        import build123d as bd
+
         # The wedge stays within a blank twice the central thickness (positive thickness all
         # around the rim). Its midplane passes through the centre of the tilted rear surface.
         front, rear = el.surfaces
@@ -220,13 +267,17 @@ def optic_solid(el: Element):
         local = _revolved(a, -half, s1, half, s2)
         if s1.aperture is not None:  # a rectangular lens: the round lens of its diagonal cut to the rectangle
             reach = _optic_reach(el)
-            local = local & _shaped(s1.aperture, -reach, reach)
+            local = _wrap(local) & _wrap(_shaped(s1.aperture, -reach, reach))
     elif el.cube_side is not None:
+        import build123d as bd
+
         side = el.cube_side
         local = bd.Rot(0, 45, 0) * bd.Box(side, side, side)  # local y is up; the splitting plane is z = 0
     elif el.type == "detector" and el.surfaces[0].aperture:  # a shaped sensor: a thin plate behind the sensitive face
         local = _shaped(el.surfaces[0].aperture, 0.0, _THIN["detector"])
     elif el.footprint is not None:  # a plane mirror whose physical face is wider than its coating
+        import build123d as bd
+
         depth = mechanics.optic_thickness(el, _MIRROR_THICKNESS)
         local = bd.Pos(0, 0, -depth / 2) * bd.Box(*el.footprint, depth)
     elif el.type == "mirror" or el.type == "beamsplitter" or mechanics.reflecting_plate(el):
@@ -243,20 +294,32 @@ def optic_solid(el: Element):
     if (ap is not None and el.type in ("mirror", "beamsplitter", "block", *mechanics.PLATES)
             and el.cube_side is None and el.footprint is None):
         reach = _optic_reach(el)
-        local = local & _shaped(ap, -reach, reach)  # the round body cut to the opening
+        local = _wrap(local) & _wrap(_shaped(ap, -reach, reach))  # the round body cut to the opening
     frame = el.surfaces[0].frame
+    if isinstance(local, TopoDS_Solid):
+        from OCP.gp import gp_Ax3, gp_Dir, gp_Pnt, gp_Trsf
+        from OCP.TopLoc import TopLoc_Location
+
+        placement = gp_Trsf()
+        placement.SetTransformation(gp_Ax3(gp_Pnt(*el.position), gp_Dir(*frame[2]), gp_Dir(*frame[0])), gp_Ax3())
+        placed = TopoDS.Solid(local.Moved(TopLoc_Location(placement)))
+        # Keep spline pairs on the freeform intersection path below.
+        if raw and not any(s.asphere or s.conic or s.curvature_y is not None for s in el.surfaces):
+            return placed
+        return _wrap(placed)
+    import build123d as bd
+
     return bd.Plane(origin=el.position, x_dir=frame[0], z_dir=frame[2]).location * local
 
 
 def _shaped(ap, z0: float, z1: float):
     """A prism with the outline of an aperture between two local z, with the hole of an annulus cut out."""
-    import build123d as bd
-
     pts = [(x, y, z0) for x, y in ap.outline()]
-    face = bd.make_face(bd.Polyline(*pts, close=True))
-    prism = bd.extrude(face, amount=z1 - z0)
+    prism = _extruded(pts, (0, 0, z1 - z0))
     if ap.hole_radius:
-        prism -= bd.Pos(0, 0, (z0 + z1) / 2) * bd.Cylinder(ap.hole_radius, z1 - z0 + 2)
+        import build123d as bd
+
+        return _wrap(prism) - bd.Pos(0, 0, (z0 + z1) / 2) * bd.Cylinder(ap.hole_radius, z1 - z0 + 2)
     return prism
 
 
@@ -509,7 +572,78 @@ def _vendor_bounds(s: mechanics.Shape, yaw: float) -> mechanics.Shape:
     return mechanics.upright(mechanics.Shape(s.owner, s.role, s.part, centre, size, yaw, pitch=s.pitch))
 
 
-def _items(scene: Scene, table_holes: bool = True, use_vendor: bool = True, built: dict | None = None) -> list[_Item]:
+def _box_solid(s: mechanics.Shape):
+    """Exact rectangular solid in the part's frame, independent of its upright shortlist bounds."""
+    from OCP.BRepPrimAPI import BRepPrimAPI_MakeBox
+    from OCP.gp import gp_Ax2, gp_Dir, gp_Pnt
+
+    axes = mechanics.frame(s)
+    corner = [s.center[i] - sum(axis[i] * length for axis, length in zip(axes, s.size)) / 2 for i in range(3)]
+    frame = gp_Ax2(gp_Pnt(*corner), gp_Dir(*axes[2]), gp_Dir(*axes[0]))
+    return BRepPrimAPI_MakeBox(frame, *s.size).Solid()
+
+
+def _volume(shape) -> float:
+    from OCP.BRepGProp import BRepGProp
+    from OCP.GProp import GProp_GProps
+
+    properties = GProp_GProps()
+    BRepGProp.VolumeProperties_s(shape, properties)
+    return properties.Mass()
+
+
+def _fixture_solid(s: mechanics.ConvexShape):
+    """Sew the validated, outward-facing polygon loops shared with the ray blocker."""
+    from OCP.BRepBuilderAPI import BRepBuilderAPI_MakeFace, BRepBuilderAPI_MakePolygon, BRepBuilderAPI_Sewing
+    from OCP.BRepCheck import BRepCheck_Analyzer
+    from OCP.gp import gp_Pnt
+    from OCP.ShapeFix import ShapeFix_Solid
+    from OCP.Standard import Standard_Failure
+    from OCP.TopoDS import TopoDS
+
+    try:
+        shell = BRepBuilderAPI_Sewing()
+        points = [gp_Pnt(*v) for v in s.vertices]
+        for face in s.faces:
+            polygon = BRepBuilderAPI_MakePolygon()
+            for vertex in face:
+                polygon.Add(points[vertex])
+            polygon.Close()
+            shell.Add(BRepBuilderAPI_MakeFace(polygon.Wire(), True).Face())
+        shell.Perform()
+        solid = ShapeFix_Solid().SolidFromShell(TopoDS.Shell(shell.SewedShape()))
+    except (Standard_Failure, ValueError, RuntimeError, TypeError) as exc:
+        raise SceneError(f"convex blocker '{s.owner}': could not build a CAD solid") from exc
+    if not BRepCheck_Analyzer(solid).IsValid() or _volume(solid) <= 0:
+        raise SceneError(f"convex blocker '{s.owner}': CAD kernel produced an invalid solid")
+    return solid
+
+
+def _convex_solid(s: mechanics.Shape):
+    if isinstance(s, mechanics.ConvexShape):
+        return _fixture_solid(s)
+    if s.role == "cage_rod":
+        from OCP.BRepPrimAPI import BRepPrimAPI_MakeCylinder
+        from OCP.gp import gp_Ax2, gp_Dir, gp_Pnt
+
+        x, y, z = s.center
+        axis = gp_Ax2(gp_Pnt(x, y, z - s.size[2] / 2), gp_Dir(0, 0, 1))
+        return BRepPrimAPI_MakeCylinder(axis, s.size[0] / 2, s.size[2]).Solid()
+    return _box_solid(s)
+
+
+def _items(scene: Scene, table_holes: bool = True, use_vendor: bool = True, built: dict | None = None,
+           *, raw_convex: bool = False) -> list[_Item]:
+    # One template per part within this assembly. Placement returns a new
+    # shape so STEP labels, colours and instance transforms are independent.
+    templates = {}
+
+    def template(record, source):
+        key = record["part_number"], source
+        if key not in templates:
+            templates[key] = part_body(record, source == "vendor")[0]
+        return templates[key]
+
     def placed(s, yaw, local):
         import build123d as bd
 
@@ -519,19 +653,16 @@ def _items(scene: Scene, table_holes: bool = True, use_vendor: bool = True, buil
         return bd.Pos(*s.anchor) * bd.Rot(0, 0, math.degrees(yaw)) * (_piece(s, local) if hasattr(s, "piece") else local)
 
     def box(s):
+        if not s.bore_radius and s.role != "cage_clamp":
+            shape = _convex_solid(s)
+            if raw_convex:
+                return shape
+            import build123d as bd
+
+            return bd.Solid(shape)
+
         import build123d as bd
 
-        if isinstance(s, mechanics.ConvexShape):
-            try:
-                faces = [bd.Face(bd.Wire.make_polygon([s.vertices[i] for i in face])) for face in s.faces]
-                solid = bd.Solid(bd.Shell(faces))
-            except (ValueError, RuntimeError, TypeError) as exc:
-                raise SceneError(f"convex blocker '{s.owner}': could not build a CAD solid") from exc
-            if not solid.is_valid or solid.volume <= 0:
-                raise SceneError(f"convex blocker '{s.owner}': CAD kernel produced an invalid solid")
-            return solid
-        if s.role == "cage_rod":
-            return bd.Pos(*s.center) * bd.Cylinder(s.size[0] / 2, s.size[2])
         if s.role == "cage_clamp":
             plate = bd.Pos(*s.center) * bd.Box(*s.size)
             for rod in mech["shapes"]:
@@ -560,7 +691,8 @@ def _items(scene: Scene, table_holes: bool = True, use_vendor: bool = True, buil
         if el.type == "monitor":  # a plane in the beam, not a thing on the table
             continue
         bounds = _optic_bounds(el)
-        items.append(_Item(el.name, "optic", el.part, el.type, "model", bounds, lambda el=el: optic_solid(el), optic=el))
+        items.append(_Item(el.name, "optic", el.part, el.type, "model", bounds,
+                           lambda el=el: optic_solid(el, raw=raw_convex), optic=el))
     for s in mech["shapes"]:
         if s.part is None:  # generic placeholder, such as a laser box: the shape is the body (turned with its source
             # where it is pitched: the first pass takes the upright box around it)
@@ -582,7 +714,7 @@ def _items(scene: Scene, table_holes: bool = True, use_vendor: bool = True, buil
         # A model fits inside the shape mechanics laid out for it; a vendor body can stick out of it (knobs, screws).
         bounds = _vendor_bounds(s, yaw) if source == "vendor" else mechanics.upright(s)
         items.append(_Item(s.owner, s.role, s.part, s.role, source, bounds,
-                           lambda s=s, yaw=yaw, record=record, source=source: placed(s, yaw, part_body(record, source == "vendor")[0]),
+                           lambda s=s, yaw=yaw, record=record, source=source: placed(s, yaw, template(record, source)),
                            s.piece, s.number))
     table = mech["table"]
     if table:
@@ -624,9 +756,32 @@ def _boxes_meet(a, b) -> bool:
     return all(lo_a < hi_b and lo_b < hi_a for lo_a, hi_a, lo_b, hi_b in zip(p.min, p.max, q.min, q.max))
 
 
+def _convex_common(a, b) -> tuple[float, float, float]:
+    """Volume, horizontal depth and lowest z of the intersection of two convex solids."""
+    from OCP.Bnd import Bnd_Box
+    from OCP.BRepAlgoAPI import BRepAlgoAPI_Common
+    from OCP.BRepBndLib import BRepBndLib
+
+    common = BRepAlgoAPI_Common(a, b).Shape()
+    volume = _volume(common)
+    if volume <= 0:
+        return 0.0, 0.0, 0.0
+    bounds = Bnd_Box()
+    BRepBndLib.AddOptimal_s(common, bounds)
+    depth = min(bounds.GetXMax() - bounds.GetXMin(), bounds.GetYMax() - bounds.GetYMin())
+    return volume, depth, bounds.GetZMin()
+
+
 def _overlap(a, b) -> tuple[float, float]:
     """Shared volume of two bodies and how deep it is: the smaller horizontal size of the shared
     region. A vendor body can be several solids."""
+    from OCP.TopoDS import TopoDS_Solid
+
+    if isinstance(a, TopoDS_Solid) and isinstance(b, TopoDS_Solid):
+        volume, depth, _ = _convex_common(a, b)
+        return volume, depth
+    # Mixed pairs already loaded build123d for the other body.
+    a, b = _wrap(a), _wrap(b)
     total, lo, hi = 0.0, [math.inf, math.inf], [-math.inf, -math.inf]
     for sa in a.solids():
         for sb in b.solids():
@@ -717,7 +872,10 @@ def scene_collisions(scene: Scene, use_vendor: bool = True, items: list[_Item] |
                 f"the collision check was asked to use vendor bodies, but these parts have none cached: "
                 f"{', '.join(missing)}. Run 'optomech fetch --scene <scene>' first, or check against the models "
                 "(the default with CAD installed)")
-    items = [i for i in (items if items is not None else _items(scene, False, use_vendor, built)) if i.bounds is not None]
+    if items is None:
+        # Keep public and caller-owned caches uniform for STEP export.
+        items = _items(scene, False, use_vendor, built, raw_convex=solids is None)
+    items = [i for i in items if i.bounds is not None]
     solids = {} if solids is None else solids
 
     def solid(i: _Item):
@@ -749,14 +907,21 @@ def _table_collisions(scene: Scene, items: list[_Item], solid) -> list[dict]:
     for i in items:
         if not _may_overlap(i, slab):
             continue
-        import build123d as bd  # only reached when a box reaches below the table top
+        from OCP.TopoDS import TopoDS_Solid
 
-        common = solid(i).intersect(bd.Pos(*slab.center) * bd.Box(*slab.size))
-        shapes = [] if common is None else (list(common) if isinstance(common, (list, tuple)) else [common])
-        volume = sum(getattr(c, "volume", 0.0) for c in shapes)
+        body = solid(i)
+        if isinstance(body, TopoDS_Solid):
+            volume, _, bottom = _convex_common(body, _box_solid(slab))
+        else:
+            import build123d as bd
+
+            common = body.intersect(bd.Solid(_box_solid(slab)))
+            shapes = [] if common is None else (list(common) if isinstance(common, (list, tuple)) else [common])
+            volume = sum(getattr(c, "volume", 0.0) for c in shapes)
+            bottom = min((c.bounding_box().min.Z for c in shapes if getattr(c, "volume", 0.0) > 0), default=0.0)
         if volume <= MIN_OVERLAP_MM3:
             continue
-        depth = t["top_z"] - min(c.bounding_box().min.Z for c in shapes if getattr(c, "volume", 0.0) > 0)
+        depth = t["top_z"] - bottom
         found.append({"a": _who(i),
                       "b": {"element": "table", "role": "table", "part": t["part"]},
                       "overlap_mm3": round(volume, 1), "depth_mm": round(depth, 2),

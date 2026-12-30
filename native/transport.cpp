@@ -187,6 +187,16 @@ struct Totals {
 };
 } // namespace
 
+void BatchBudget::record(size_t bounce, I count, I ghost_count, I max_rays, I ghost_budget) {
+    require(bounce <= active.size() && count >= ghost_count && ghost_count >= 0 &&
+            max_rays >= 0 && ghost_budget >= 0, "Invalid streamed trace counts");
+    if (bounce == active.size()) active.push_back(0);
+    require(count <= max_rays - active[bounce], "Streamed trace exceeds max_rays");
+    require(ghost_count <= ghost_budget - ghosts, "Streamed trace exceeds ghost_budget");
+    active[bounce] += count;
+    ghosts += ghost_count;
+}
+
 Result propagate(std::vector<State> live, const Tables &t, const Params &params,
                  std::vector<Polarization> pol) {
     using namespace physics;
@@ -255,8 +265,12 @@ Result propagate(std::vector<State> live, const Tables &t, const Params &params,
     };
 
     for (I bounce = 0; !live.empty(); ++bounce) {
+        I ghosts = 0;
+        if (params.ghost_order && bounce)
+            ghosts = std::count_if(live.begin(), live.end(), [](const State &s) { return s.order; });
+        if (params.budget)
+            params.budget->record(bounce, I(live.size()), ghosts, params.max_rays, params.ghost_budget);
         if (params.ghost_order && bounce) {
-            const I ghosts = std::count_if(live.begin(), live.end(), [](const State &s) { return s.order; });
             if (ghosts > remaining) {
                 if (order_limit) out.ghost_budget_exceeded = true;
                 retain(remaining);
@@ -304,23 +318,30 @@ Result propagate(std::vector<State> live, const Tables &t, const Params &params,
                 // field and following rays through either side are independent of it.
                 const int gate = h.status == MONITORED && t.monitor_direction ? t.monitor_direction[k] : 0;
                 if (h.status == DETECTED || (h.status == MONITORED && (!gate || gate*h.record.dz > 0))) {
-                    auto &hits = r.order ? out.ghost_hits : out.hits;
-                    if (hits.empty() && !r.order)
-                        hits.reserve(live.size());
                     const auto &m = h.record;
-                    hits.push_back({{}, {}, size_t(r.id), m.x, m.y, r.power, h.opl,
+                    Hit hit{{}, {}, size_t(r.id), m.x, m.y, r.power, h.opl,
                                     {m.dx, m.dy, m.dz}, r.wavelength_nm, h.path, k, h.field,
                                     params.polarized ? pol[offset+i].copy : std::int8_t(0),
                                     r.order, r.via, nhits ? (r.path-r.path_bias+modulus)%modulus :
-                                        (h.path-r.path_bias*multiplier%modulus+modulus)%modulus});
+                                        (h.path-r.path_bias*multiplier%modulus+modulus)%modulus};
+                    if (params.sink) {
+                        params.sink->add(hit);
+                    } else {
+                        auto &hits = r.order ? out.ghost_hits : out.hits;
+                        if (hits.empty() && !r.order)
+                            hits.reserve(live.size());
+                        hits.push_back(std::move(hit));
+                    }
                 }
                 if (r.order) {
                     // Ghosts contribute only to their own detector hits and drawing.
                 } else if (k < 0) {
                     ++out.escaped;
-                    out.escape_ray.push_back(r.id);
-                    out.escape_last.push_back(r.last);
-                    out.escape_power.push_back(r.power);
+                    if (!params.sink) {
+                        out.escape_ray.push_back(r.id);
+                        out.escape_last.push_back(r.last);
+                        out.escape_power.push_back(r.power);
+                    }
                 } else if (k >= n) {
                     ++out.blocked;
                     ++out.body_hits[k - n];

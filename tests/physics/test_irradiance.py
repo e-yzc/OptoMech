@@ -25,6 +25,8 @@ def test_weighted_pixels_include_both_outer_edges_and_exclude_only_outside_hits(
     cam = {"name": "cam", "type": "detector", "position": [20, 0, 0], "axis": [1, 0, 0], "size": [8, 4]}
     bench = _bench([src], cam)
     image = irradiance(*bench, "cam", size_mm=[6, 2], center_mm=[0.5, 0.5], bins=[3, 2])
+    direct = irradiance(bench[0], None, "cam", size_mm=[6, 2], center_mm=[0.5, 0.5], bins=[3, 2], batch_size=2)
+    assert direct == {**image, "diagnostics": []}
     json.dumps(image, allow_nan=False)
     assert image["frame"] == {"origin_mm": [20, 0, 0], "x_axis": [0, 1, 0], "y_axis": [0, 0, 1], "normal": [1, 0, 0]}
     assert image["pixel_size_mm"] == [2, 1]
@@ -48,6 +50,8 @@ def test_monitor_filters_crossings_sources_and_colours_independently():
     for options, power in [({}, 8.4), ({"direction": "forward"}, 6), ({"direction": "backward"}, 2.4),
                            ({"wavelength_nm": 633}, 5.6), ({"source": "b", "direction": "backward"}, 1.2)]:
         image = irradiance(*bench, "back", bins=(1, 1), **options)
+        direct = irradiance(bench[0], None, "back", bins=(1, 1), batch_size=1, **options)
+        assert direct["binned_power"] == pytest.approx(power)
         assert image["binned_power"] == pytest.approx(power)
         assert image["excluded_power"] == 0
         assert image["irradiance_per_mm2"][0][0] == pytest.approx(power / 400)

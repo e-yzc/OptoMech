@@ -9,10 +9,13 @@
 #include <stdexcept>
 #include <string_view>
 #include <thread>
-#ifdef _WIN32
+#if defined(_WIN32) || defined(OPTOMECH_COMPLETE_CLI)
 #include <filesystem>
 #endif
 #ifdef OPTOMECH_COMPLETE_CLI
+#include "catalog_files.h"
+#include <cstdint>
+std::filesystem::path runtime_directory();
 #ifdef _WIN32
 int run_runtime(wchar_t** argv);
 #else
@@ -23,6 +26,68 @@ int run_runtime(char** argv);
 namespace {
 struct Entry { std::string_view key, value; };
 #include "records.inc"
+
+#ifdef OPTOMECH_COMPLETE_CLI
+// An audit can update an installed YAML file. On any change let the ordinary
+// catalog loader validate the new records and recompute the audit summaries.
+bool listing_current() {
+    try {
+        auto root = runtime_directory();
+        if (!std::filesystem::exists(root)) return true;  // standalone embedded catalog
+#ifdef _WIN32
+        root /= "Lib";
+#else
+        root /= "lib/python3.12";
+#endif
+        Files files;
+        scan((root / "site-packages/optomech/parts/catalog").u8string().c_str(), files);
+        std::sort(files.begin(), files.end());
+        std::uint64_t hash = 14695981039346656037ULL;
+        for (const auto& [name, data] : files) {
+            for (const auto* field : {&name, &data}) {
+                for (unsigned char c : *field) hash = (hash ^ c) * 1099511628211ULL;
+                hash *= 1099511628211ULL;  // NUL separator
+            }
+        }
+        return hash == listing_fingerprint;
+    } catch (const std::runtime_error&) {
+        return false;
+    }
+}
+
+template<class Char>
+int list_parts(int argc, Char** argv) {
+    // Leave help, unusual argparse spellings and syntax errors to the shared parser.
+    std::string vendor;
+    if (argc > 2) {
+        auto option = std::filesystem::path(argv[2]).u8string();
+        if (argc == 3 && option.rfind("--vendor=", 0) == 0)
+            vendor = option.substr(9);
+        else if (argc == 4 && option == "--vendor" && argv[3][0] != '-')
+            vendor = std::filesystem::path(argv[3]).u8string();
+        else return run_runtime(argv);
+    }
+    auto key = vendor;
+    for (char& c : key) {
+        if (c < 32 || c > 126) return run_runtime(argv);  // Unicode case folding
+        if (c >= 'A' && c <= 'Z') c += 'a'-'A';
+    }
+    if (!listing_current()) return run_runtime(argv);
+    bool first = true;
+    for (const auto& row : listing) {
+        if (argc > 2 && row.key != key) continue;
+        std::cout << (first ? "{\n  \"parts\": [\n" : ",\n") << row.value;
+        first = false;
+    }
+    if (first) {
+        auto error = "unknown vendor '" + vendor + "'. Vendors in the catalog: " + listing_vendors;
+        std::cout << "{\n  \"error\": " << optomech::quote(error) << "\n}\n";
+        return 2;
+    }
+    std::cout << "\n  ]\n}\n";
+    return 0;
+}
+#endif
 
 template<std::size_t N>
 std::string lookup(const Entry (&rows)[N], std::string key, bool material) {
@@ -67,6 +132,7 @@ int main(int argc, char** argv) {
 #endif
     try {
 #ifdef OPTOMECH_COMPLETE_CLI
+        if (argc >= 2 && Path(argv[1]) == "parts") return list_parts(argc, argv);
         if (argc < 2 || Path(argv[1]) != "geometric")
             return run_runtime(argv);
         constexpr auto usage = "Usage: optomech geometric SCENE.yaml [--hits] [--ghosts N] [--no-field]";

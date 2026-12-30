@@ -34,10 +34,10 @@ Both programs start from the same lens prescription. If a radius in the catalog 
 
 ## Reproducing the results
 
-Run this from the repository root. The `verify` dependency group supplies Optiland. Leave out `OPTOMECH_VERIFY_REPORT=build-reference.json` if you only need the test results.
+Run this from the repository root. The `--with` option installs Optiland for this comparison only. Leave out `OPTOMECH_VERIFY_REPORT=build-reference.json` if you only need the test results.
 
 ```sh
-OPTOMECH_VERIFY_REPORT=build-reference.json uv run --group verify pytest -q -rs \
+OPTOMECH_VERIFY_REPORT=build-reference.json uv run --with optiland==0.6.3 pytest -q -rs \
   tests/physics/test_blocking.py::test_mount_passes_only_its_clear_aperture \
   tests/physics/test_wave_gaussian.py::test_lens_focuses_a_gaussian_beam_to_its_closed_form_waist \
   tests/physics/test_interferometers.py::test_michelson_output_port_fringe_is_its_closed_form \

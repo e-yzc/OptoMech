@@ -117,6 +117,18 @@ def checks(record: dict) -> dict:
     return {"body_audit": body}
 
 
+def listing_row(record: dict) -> dict:
+    """Public catalog summary shared by the CLI and the standalone catalog build."""
+    return {
+        "part_number": record["part_number"],
+        "vendor": record["vendor"],
+        "kind": record["kind"],
+        "description": record["description"],
+        **checks(record),
+        "orderable": not record["source"].get("synthetic", False),
+    }
+
+
 def _indent(line: str) -> int:
     return len(line) - len(line.lstrip(" "))
 

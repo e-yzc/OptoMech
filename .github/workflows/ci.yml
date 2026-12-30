@@ -41,12 +41,10 @@ jobs:
       - name: Verify tutorials and skill download for the release tag
         if: github.ref_type == 'tag'
         run: uv run --locked scripts/build_docs.py
-      # The engine against independent references (optiland).
-      - run: uv sync --locked --python 3.12 --group verify
-      - run: uv run --no-sync pytest -q tests/verification
+      # Only the external comparison suite needs a second ray tracer.
+      - run: uv run --locked --with optiland==0.6.3 pytest -q tests/verification
 
-  # The optional backends: HCIPy (the wave extra) and Optiland with SciPy (the design extra). The fast tier above
-  # skips every test that needs one of them.
+  # Exercise the optional HCIPy wave backend.
   extras:
     runs-on: ubuntu-latest
     env:
@@ -57,20 +55,13 @@ jobs:
         with:
           version: "0.11.1"
           enable-cache: true
-      - run: uv sync --locked --python 3.12 --compile-bytecode --extra wave --extra design
+      - run: uv sync --locked --python 3.12 --compile-bytecode --extra wave
       - run: >
           uv run --no-sync pytest -q
-          tests/interfaces/test_diffraction.py tests/scene/test_sequential.py
+          tests/interfaces/test_diffraction.py
           tests/physics/test_sampled_fiber.py tests/physics/test_sampled_diffraction.py
           tests/physics/test_angular_fiber.py tests/physics/test_pupil_sampling.py
-          tests/physics/test_fresnel_propagation.py tests/physics/test_sequential_imaging.py
-      # Sequential autodiff needs PyTorch, which no extra declares (docs/commands.md: `--with torch`): the CPU wheel
-      # is installed into the synced environment for this step only, and OPTOMECH_REQUIRE_TORCH turns a missing
-      # torch into a failure instead of a skip.
-      - run: uv pip install --index-url https://download.pytorch.org/whl/cpu "torch==2.16.0"
-      - run: uv run --no-sync pytest -q -rs tests/physics/test_sequential_autodiff.py
-        env:
-          OPTOMECH_REQUIRE_TORCH: "1"
+          tests/physics/test_fresnel_propagation.py
 
   sdist:
     name: Install the source archive with CAD
