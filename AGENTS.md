@@ -88,3 +88,30 @@ Both examples use the same six rays. Run them from the repository root.
 - Never edit a record in `optomech/parts/catalog/generic` by hand: change `optomech/parts/generic.py` and run
   `uv run optomech generic --write`.
 - Vendor files (STEP, Zemax) are the vendor's. Never commit them, and never fetch more than a scene needs.
+
+## Updating local distributions
+
+For a routine macOS `dist` update, keep only `OptoMech.app`, `OptoMech.html`, `OptoMech-Optics.html`,
+`cli/` and `cli-native/`. Keep the archive and extracted `OptoMech/` together in each CLI directory.
+Build other variants only on explicit request or for release CI.
+
+Run this in a clean staging copy of the current working sources under ignored `build/`, with the
+Emscripten SDK activated. Include new source files and pending edits.
+
+```sh
+set -e
+uv run --locked --with pyinstaller==6.22.3 scripts/build_portable.py
+uv run --locked scripts/check_portable.py dist/OptoMech.app/Contents/MacOS/OptoMech
+uv run --locked scripts/web/build.py
+uv run scripts/web/build_inspector.py
+uv run scripts/build_cli.py
+uv run --no-project --python 3.12 tests/cli_smoke.py
+uv run scripts/build_cli.py --native-only
+uv run --no-project --python 3.12 tests/cli_smoke.py --native-only
+for folder in dist/cli dist/cli-native; do
+    tar -xf "$folder"/OptoMech-CLI-*.tar.* -C "$folder"
+done
+```
+
+Smoke-test both offline pages. After all checks pass, replace the five entries in the checkout's
+`dist/` and discard the temporary build and superseded packages. Keep generated distributions out of Git.
