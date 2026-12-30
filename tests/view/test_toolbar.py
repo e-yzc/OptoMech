@@ -19,7 +19,11 @@ def test_view_shortcuts_and_3d_submenu():
     run_js(r"""
 import {readFileSync} from 'node:fs';
 const html = readFileSync('index.html','utf8');
-const direct = html.split('id="viewGroup"')[1].split('id="history"')[0];
+const direct = html.split('id="viewGroup"')[1].split('id="focalGuides"')[0];
+const toolbarMarkup = html.split('id="toolbar"')[1].split('id="views" popover')[0];
+assert.ok(!toolbarMarkup.includes('data-view='));
+assert.match(toolbarMarkup,/id="add".*id="addSource".*id="addMonitor".*id="mountTools".*id="measureTools".*id="arrange".*id="distributeTools"/s);
+assert.match(html.split('id="stage"')[1].split('<aside')[0],/id="fitView".*id="viewGroup"/s);
 assert.ok(!direct.includes('data-view="fit"'));
 assert.match(html.split('id="stage"')[1].split('<aside')[0],/data-view="fit"[^>]*aria-keyshortcuts="F"/);
 const submenu = html.split('id="views" popover>')[1].split('</div>')[0];

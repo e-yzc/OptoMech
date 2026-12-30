@@ -58,11 +58,12 @@
   .tab summary small.warn { color:var(--warn); }
   #tab-scene h1 { overflow-wrap:anywhere; }
   #stage { position: relative; min-width: 0; overflow: hidden; }
-  #fitView { position:absolute; top:12px; left:12px; z-index:6; display:grid; place-items:center;
+  #viewCluster { position:absolute; top:12px; left:12px; z-index:6; display:flex; gap:6px; }
+  #fitView { display:grid; place-items:center;
     width:34px; height:34px; padding:0; background:#151d27f5; color:#d4e0ed;
     border:1px solid #45586c; border-radius:9px; box-shadow:0 3px 10px #0003; cursor:pointer; }
   #fitView:is(:hover,:focus-visible) { background:#263746; color:white; border-color:var(--sel); }
-  #viewStatus { position:absolute; top:12px; left:54px; right:12px; z-index:1; pointer-events:none;
+  #viewStatus { position:absolute; top:52px; left:12px; right:12px; z-index:1; pointer-events:none;
     display:flex; flex-direction:column; align-items:flex-start; gap:6px; }
   #rayPreview { padding:5px 9px;
     font-size:12px; font-variant-numeric:tabular-nums; border-radius:5px; background:#142537ed; color:#b8dcfc;
@@ -354,21 +355,21 @@
   #sourceFields input[type=checkbox] { width:auto; margin-right:6px; }
   #profileInfo { margin:8px 0 0; font-size:12px; }
   @media(max-width:900px) { #profileDialog { max-height:45vh; } }
-  #arrangeMenu { position:fixed; inset:auto; margin:0; width:min(338px,98vw); max-height:90vh; overflow:auto;
+  :is(#arrangeMenu,#distributeMenu) { position:fixed; inset:auto; margin:0; width:min(338px,98vw); max-height:90vh; overflow:auto;
     background:var(--panel); color:var(--text); border:1px solid #465265; padding:14px; border-radius:8px; box-shadow:0 6px 22px #0009; }
-  #arrangeMenu fieldset { border:0; padding:0; margin:10px 0; min-width:0; }
-  #arrangeMenu fieldset span { flex:1; }
-  #arrangeMenu input,#arrangeMenu select { background:var(--bg); color:inherit; padding:5px; border-radius:4px; border:1px solid #445; }
+  :is(#arrangeMenu,#distributeMenu) fieldset { border:0; padding:0; margin:10px 0; min-width:0; }
+  :is(#arrangeMenu,#distributeMenu) fieldset span { flex:1; }
+  :is(#arrangeMenu,#distributeMenu) input,:is(#arrangeMenu,#distributeMenu) select { background:var(--bg); color:inherit; padding:5px; border-radius:4px; border:1px solid #445; }
   #turnValue { min-width:0; width:90px; flex:1; }
-  #arrangeMenu label { display:flex; align-items:center; justify-content:space-between; margin:7px 0; }
-  #arrangeMenu .arrangeSection { border-top:1px solid var(--line); margin-top:12px; padding-top:6px; }
-  #arrangeMenu .meta { line-height:1.45; margin:6px 0; }
-  #arrangeMenu .row { flex-wrap:nowrap; }
-  #arrangeMenu .arrangeActions { margin-top:10px; flex-wrap:wrap; }
-  #arrangeMenu .arrangeActions button { flex:auto; }
+  :is(#arrangeMenu,#distributeMenu) label { display:flex; align-items:center; justify-content:space-between; margin:7px 0; }
+  :is(#arrangeMenu,#distributeMenu) .arrangeSection { border-top:1px solid var(--line); margin-top:12px; padding-top:6px; }
+  :is(#arrangeMenu,#distributeMenu) .meta { line-height:1.45; margin:6px 0; }
+  :is(#arrangeMenu,#distributeMenu) .row { flex-wrap:nowrap; }
+  :is(#arrangeMenu,#distributeMenu) .arrangeActions { margin-top:10px; flex-wrap:wrap; }
+  :is(#arrangeMenu,#distributeMenu) .arrangeActions button { flex:auto; }
   #arrangeNote { overflow-wrap:anywhere; }
   #spacingValue { min-width:0; width:68px; }
-  #arrangeMenu :disabled { opacity:.5; cursor:default; }
+  :is(#arrangeMenu,#distributeMenu) :disabled { opacity:.5; cursor:default; }
   #turnHandle { position:absolute; z-index:2; transform:translate(-50%,-50%); border:1px solid var(--sel);
     border-radius:18px; color:#cde9ff; background:#18364c; font-size:17px; min-width:28px; height:28px;
     padding:0 4px; cursor:grab; touch-action:none; }
@@ -396,18 +397,18 @@
 </header>
 <div id="toolbar" role="group" aria-label="Bench tools">
   <div class="toolGroup">
-    <button class="btn dropdown" id="addTools" popovertarget="addMenu" hidden>Add</button>
     <button data-mode="select" class="on" title="Select (Esc)">Select</button>
-    <button class="btn dropdown" id="arrange" hidden title="Group, move, rotate or align components">Arrange</button>
-    <button class="btn" id="mountTools" hidden aria-haspopup="dialog" aria-controls="mountPanel" title="Edit mounts and breadboard">Mounts</button>
   </div>
-  <button class="btn dropdown" id="measureTools" popovertarget="measureMenu">Measure</button>
-  <div id="viewGroup" role="group" aria-label="View">
-    <button data-view="schematic" aria-keyshortcuts="1" title="Schematic with projected rays">Schematic</button>
-    <div id="spatialViews" role="group" aria-label="3D views">
-      <button data-view="persp" aria-keyshortcuts="3" title="3D perspective">3D</button>
-      <button class="btn dropdown" id="viewTools" popovertarget="views" aria-label="Other 3D views" title="Top (2) and Iso (4)"></button>
-    </div>
+  <div class="toolGroup" id="addTools" role="group" aria-label="Add" hidden>
+    <button id="add" aria-label="Add component" title="Add component (Ctrl/⌘ I)">Component</button>
+    <button id="addSource" aria-label="Add source" title="Add source (Ctrl/⌘ J)">Source</button>
+    <button id="addMonitor" aria-label="Add monitor" title="Add a passive measurement plane">Monitor</button>
+  </div>
+  <div class="toolGroup">
+    <button class="btn" id="mountTools" hidden aria-haspopup="dialog" aria-controls="mountPanel" title="Edit mounts and breadboard">Mounts</button>
+    <button class="btn dropdown" id="measureTools" popovertarget="measureMenu">Measure</button>
+    <button class="btn dropdown" id="arrange" hidden title="Group, move, rotate or align components">Arrange</button>
+    <button class="btn dropdown" id="distributeTools" hidden title="Distribute evenly or set centre spacing">Distribute</button>
   </div>
   <div class="toolGroup documentTools">
     <span id="history" class="seg" hidden>
@@ -436,11 +437,6 @@
   <div class="row"><button class="btn" id="deleteCancel" autofocus>Cancel</button>
     <button class="btn" id="deleteConfirm" disabled>Delete</button></div>
 </dialog>
-<div class="toolMenu" id="addMenu" popover>
-  <button id="add" hidden>Component <kbd>Ctrl/⌘ I</kbd></button>
-  <button id="addSource" hidden>Source <kbd>Ctrl/⌘ J</kbd></button>
-  <button id="addMonitor" hidden title="Add a passive measurement plane">Monitor</button>
-</div>
 <div class="toolMenu" id="measureMenu" popover>
   <button data-mode="distance">Distance <kbd>D</kbd></button>
   <button data-mode="angle">Angle <kbd>A</kbd></button>
@@ -469,11 +465,15 @@
   <div class="arrangeSection" id="alignmentTools">
   <fieldset class="row" id="align"><span>Align centres</span></fieldset>
   <button class="btn" id="matchHeight" title="Match the height of the first member of each group to the reference">Match height</button>
+  <p class="meta">Align to the first selection.</p>
+  </div>
+  <p class="meta" id="arrangeHint">Ctrl/⌘-click another component to align selections.</p>
+</div>
+<div id="distributeMenu" popover>
+  <strong id="distributeNote"></strong>
   <fieldset class="row" id="distribute"><span>Distribute evenly</span></fieldset>
   <fieldset class="row" id="spacing"><span>Step (mm)</span><input id="spacingValue" type="number" value="25" step="any" required aria-label="Centre spacing (mm)"></fieldset>
-  <p class="meta">Align to the first selection. Step spaces centres in selection order.</p>
-  </div>
-  <p class="meta" id="arrangeHint">Ctrl/⌘-click another component to align or space selections.</p>
+  <p class="meta">Even spacing keeps the two outer centres fixed. Step spaces centres in selection order.</p>
 </div>
 <dialog id="recoverFields" aria-labelledby="recoveryTitle">
   <h1 id="recoveryTitle"></h1>
@@ -629,7 +629,16 @@
   </form>
 </dialog>
   <div id="stage" tabindex="-1">
-    <button id="fitView" type="button" data-view="fit" aria-label="Fit" aria-keyshortcuts="F" title="Fit the scene (F)"></button>
+    <div id="viewCluster">
+      <button id="fitView" type="button" data-view="fit" aria-label="Fit" aria-keyshortcuts="F" title="Fit the scene (F)"></button>
+      <div id="viewGroup" role="group" aria-label="View">
+        <button data-view="schematic" aria-keyshortcuts="1" title="Schematic with projected rays">Schematic</button>
+        <div id="spatialViews" role="group" aria-label="3D views">
+          <button data-view="persp" aria-keyshortcuts="3" title="3D perspective">3D</button>
+          <button class="btn dropdown" id="viewTools" popovertarget="views" aria-label="Other 3D views" title="Top (2) and Iso (4)"></button>
+        </div>
+      </div>
+    </div>
     <div id="focalGuides" aria-hidden="true"></div>
     <div id="opticTools"></div>
     <button id="moveHandle" hidden title="Move along a world axis · M for offsets" aria-label="Show move handles" aria-pressed="false">✥</button>
@@ -849,7 +858,7 @@ let camera = persp;
 const controlsP = new OrbitControls(persp, renderer.domElement);
 controlsP.enableDamping = false;
 const controlsO = new OrbitControls(ortho, renderer.domElement);
-controlsP.zoomSpeed = controlsO.zoomSpeed = 2.4;
+controlsP.zoomSpeed = controlsO.zoomSpeed = 3;
 controlsO.enableRotate = false; controlsO.enabled = false; controlsO.screenSpacePanning = true;
 let controls = controlsP;
 let content = new THREE.Group(); scene.add(content);
@@ -2526,6 +2535,7 @@ function refreshGroups() {
   if (!lastData) return;
   $('componentMenu').hidePopover();
   $('arrangeMenu').hidePopover();
+  $('distributeMenu').hidePopover();
   if (!drag && selected?.name) select(selected,selectionNames);
   tree(lastData);
 }
@@ -2577,7 +2587,7 @@ function drawFocalGuides() {
   }
   const {left:ox,top:oy} = stage.getBoundingClientRect();
   const labels = [...$('labels').querySelectorAll('.label')].map(node => node.getBoundingClientRect());
-  labels.push($('modehint').getBoundingClientRect(),$('opticTools').getBoundingClientRect(),$('fitView').getBoundingClientRect());
+  labels.push($('modehint').getBoundingClientRect(),$('opticTools').getBoundingClientRect(),$('viewCluster').getBoundingClientRect());
   const {guides,match} = drag?.slide || placement || focusDrag(focusItems(),[]);
   let count = 0;
   for (const guide of guides) {
@@ -2765,7 +2775,7 @@ $('workspaceKeys').hidden = !window.frameElement;
 
 function workbench(data) {
   $('mountTools').hidden = !data.editor;
-  $('arrange').hidden = !data.editor;
+  $('arrange').hidden = $('distributeTools').hidden = !data.editor;
   loadOptimizer(data);
   analysis.load(data);
   profile.load(data);
@@ -4156,7 +4166,7 @@ async function poll(force = false) {
     if (data.error) {
       $('rayCount').hidden = true;
       $('docState').textContent = 'Error';
-      $('mountTools').hidden = true;
+      $('mountTools').hidden = $('arrange').hidden = $('distributeTools').hidden = true;
       $('reviewCounts').hidden = $('addTools').hidden = $('addMonitor').hidden = $('addSource').hidden = $('add').hidden = $('history').hidden = true;
       $('editor')?.remove();
       $('opticTools').replaceChildren();

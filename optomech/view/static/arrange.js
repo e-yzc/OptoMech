@@ -109,6 +109,7 @@ export function previewPose(obj, item, pending, center, shift, schematic) {
 
 export function arrangement({$,h,state,drafts,begin,finish,preview,startSlide=begin,snappedSlide}) {
   const button = $('arrange'), menu = $('arrangeMenu'), handle = $('turnHandle');
+  const distributeButton = $('distributeTools'), distributeMenu = $('distributeMenu');
   const snap = $('turnStep'), angle = $('turnValue'), plane = $('turnPlane');
   const pivot = $('turnPivot'), spacing = $('spacingValue');
   let preferredPivot;
@@ -214,6 +215,7 @@ export function arrangement({$,h,state,drafts,begin,finish,preview,startSlide=be
     preview();
     finish(false);
     menu.hidePopover();
+    distributeMenu.hidePopover();
     return true;
   }
   function rotate45(index) {
@@ -252,7 +254,7 @@ export function arrangement({$,h,state,drafts,begin,finish,preview,startSlide=be
     for (const [axis,label] of [...'XYZ'].entries()) {
       $(type).append(h('button',{class:'btn',text:label,'aria-label':type+' '+label,onclick:() => {
         if (type === 'spacing' && !spacing.reportValidity()) return;
-        change(items => arrangeUnits(items,axis,type));
+        change(items => arrangeUnits(items,axis,type),items => unitsOf(items).length >= (type === 'distribute' ? 3 : 2));
       }}));
     }
   }
@@ -283,22 +285,36 @@ export function arrangement({$,h,state,drafts,begin,finish,preview,startSlide=be
     }
     change(rows => turn(rows,index,delta),canTurn);
   };
+  function showMenu(panel,anchor) {
+    const rect = anchor.getBoundingClientRect();
+    panel.showPopover();
+    panel.style.left = Math.max(4,Math.min(rect.left,innerWidth-panel.offsetWidth-4))+'px';
+    panel.style.top = Math.max(4,Math.min(rect.bottom+5,innerHeight-panel.offsetHeight-4))+'px';
+  }
+  distributeButton.onclick = () => {
+    if (distributeMenu.matches(':popover-open')) return distributeMenu.hidePopover();
+    const {names,isLocked,enabled} = state();
+    const count = unitsOf(rows()).length;
+    $('distribute').disabled = !enabled || count < 3;
+    $('spacing').disabled = !enabled || count < 2;
+    $('distributeNote').textContent = names.some(isLocked) ? 'Unlock the selection to distribute it.' :
+      count < 2 ? 'Ctrl/⌘-click at least two components to set spacing.' :
+      count === 2 ? 'Select a third component for even spacing.' : count+' components or groups selected';
+    showMenu(distributeMenu,distributeButton);
+  };
   button.onclick = () => {
     if (menu.matches(':popover-open')) return menu.hidePopover();
-    const items = rows(), rect = button.getBoundingClientRect();
+    const items = rows();
     const {names,isLocked,enabled} = state();
     $('arrangeNote').textContent = names.some(isLocked) ? 'Unlock the selection to arrange it.' :
       items.length ? 'Reference '+items[0].entry.name+'  ('+items.length+' selected)' : 'Select a component to move or rotate.';
     $('moveExactly').disabled = !enabled || !items.length || items.length !== names.length;
     $('turnSet').disabled = !enabled || !canTurn(items);
     const count = unitsOf(items).length;
-    for (const id of ['align','matchHeight','spacing']) $(id).disabled = count < 2;
-    $('distribute').disabled = count < 3;
+    for (const id of ['align','matchHeight']) $(id).disabled = count < 2;
     plane.value = '0';
     setAngle();
-    menu.showPopover();
-    menu.style.left = Math.max(4,Math.min(rect.left,innerWidth-menu.offsetWidth-4))+'px';
-    menu.style.top = Math.max(4,Math.min(rect.bottom+5,innerHeight-menu.offsetHeight-4))+'px';
+    showMenu(menu,button);
   };
   const center = items => {
     const {camera,place} = state(), stage = $('stage');

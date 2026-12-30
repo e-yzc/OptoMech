@@ -478,7 +478,7 @@ You can also drop one YAML file onto Home. The thumbnails show a top view of sav
 Use **⋯** beside a design to export the YAML, duplicate it with its notes, rename it or delete it.
 Renaming preserves the scene name inside the YAML. Deletion permanently removes both files.
 
-**+ Add → Component** filters Thorlabs optics by category, size, coating, wavelength
+**Component** on the toolbar filters Thorlabs optics by category, size, coating, wavelength
 and search text. The wavelength filter uses records with a specified range. Expand **3D model**
 to orbit the engine solid (requires CAD). For a grating, choose an integer diffraction order
 (default +1) and groove angle. Check critical specifications with the vendor.
@@ -535,7 +535,7 @@ along its axis. The reference includes unsaved position and orientation changes.
 The translucent outline is an approximate guide. Check the final
 placement and clearances after **Add & trace**.
 
-**+ Add → Source** creates a collimated, Gaussian or point source. Enter the wavelength, power,
+**Source** on the toolbar creates a collimated, Gaussian or point source. Enter the wavelength, power,
 ray count and beam diameter, waist diameter or cone half-angle.
 
 **Component actions**
@@ -600,7 +600,8 @@ scene. Their format is in [the notes guide](../optomech/scene/guide/notes.md). `
 agent session step by step instead. The same memory check applies to live scenes and recorded steps.
 Use `--rays N` to reduce sampling or `--allow-large` to accept the estimated memory use.
 The viewer opens in **Schematic**. Press **1** for Schematic, **2** for Top, **3** for 3D
-or **4** for Iso. Click **3D** for perspective or use its arrow for Top and Iso.
+or **4** for Iso. The view buttons sit next to **Fit** in the viewer.
+Click **3D** for perspective or use its arrow for Top and Iso.
 Click **Fit** at the top left of the viewer or press **F** to fit the bench.
 Toggle **Snap** in the bottom status bar or press **S**.
 **Analysis** and **Monitors** share the right panel.
@@ -692,10 +693,10 @@ each other part by the same amount about its own centre.
 
 Select two or more parts or groups for the following tools. Each group moves as a unit.
 
-- **Align centres** matches X, Y or Z to the first selection's centre.
-- **Match height** matches Z using the first member of each group.
-- **Distribute evenly** spaces three or more centres between the two extremes on an axis.
-- **Step (mm)** applies a signed spacing between successive centres in selection order.
+- **Arrange → Align centres** matches X, Y or Z to the first selection's centre.
+- **Arrange → Match height** matches Z using the first member of each group.
+- **Distribute → Distribute evenly** spaces three or more centres between the two extremes on an axis.
+- **Distribute → Step (mm)** applies a signed spacing between successive centres in selection order.
 
 **Copy** captures the current selection, including draft values. **Paste** and
 **Duplicate** save all copies together as one undoable edit. The original drafts
@@ -753,7 +754,7 @@ aliases, explicit ray lists and changing catalog numbers. Replay scenes are read
 
 ### Throughput and loss in the workbench
 
-Choose **+ Add → Monitor** to add a passive measurement plane.
+Choose **Monitor** on the toolbar to add a passive measurement plane.
 Open **Analysis** to compare all monitors and detectors.
 For the transmission of one optic, place a forward monitor on each side and select the
 upstream one as **Reference**. The downstream percentage is the power ratio times 100.
@@ -768,7 +769,7 @@ interference at each port. Open **Beam profile** on a result to inspect the same
 
 ### Beam profiles and interference in the workbench
 
-Select a ray and choose **+ Add → Monitor** to put a passive plane at the picked point, normal to
+Select a ray and choose **Monitor** to put a passive plane at the picked point, normal to
 the ray. Selecting a camera starts 1 mm before its sensor. Enter a position in mm, yaw and
 pitch of the plane normal in degrees, aperture and crossing direction. Keep the plane separate
 from optical surfaces. **Add & trace** saves the monitor and opens **Beam profile**.

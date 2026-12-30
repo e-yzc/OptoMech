@@ -913,7 +913,7 @@ export function picker(api) {
       } else restoreFilters();
       updateReferences(data());
       $('sourceNm').value = data().sources[0].wavelength_nm;
-      for (const node of document.querySelectorAll('#toolbar .toolGroup,#measureTools,.dock,#turnHandle,#readouts,#labels,#profileDialog')) {
+      for (const node of document.querySelectorAll('#toolbar .toolGroup,.dock,#turnHandle,#readouts,#labels,#profileDialog')) {
         if (!node.inert) { paused.push(node); node.inert = true; }
       }
       dialog.show();
