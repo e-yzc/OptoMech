@@ -77,7 +77,9 @@ inline Ray advance(const Face& f, std::size_t k, bool image, double& z, Ray r) {
             // quadratic can return them in either order.
             const bool use_a = (a > 1e-9) & (c * (lz + a * dz) <= 1.000001);
             const bool use_b = (b > 1e-9) & (c * (lz + b * dz) <= 1.000001);
-            t = std::min(use_a ? a : Infinity, use_b ? b : Infinity);
+            // Select the nearer valid root with one mask. Taking min of
+            // two masked values forces GCC to narrow the SIMD predicates.
+            t = (use_a & (!use_b | (a <= b))) ? a : (use_b ? b : Infinity);
         } else {
             bool outside = false;
             for (double d : {a, b}) {

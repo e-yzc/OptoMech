@@ -747,6 +747,11 @@ inline double asphere_root(I k, double px, double py, double pz, double dx, doub
     return Infinity;
 }
 
+// GCC can otherwise outline this into a tuple-returning call in large
+// translation units, blocking SIMD across independent ordered rays.
+#if defined(__GNUC__) && !defined(__clang__)
+__attribute__((always_inline))
+#endif
 inline std::tuple<double, double, double> quadric_roots(double lx, double ly, double lz,
                                                          double ux, double uy, double uz,
                                                          double c, double k1, double w) {

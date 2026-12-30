@@ -25,6 +25,13 @@ if(NOT APPLE AND NOT MSVC AND NOT EMSCRIPTEN)
     find_package(OpenMP REQUIRED)
     target_link_libraries(om_core PUBLIC OpenMP::OpenMP_CXX)
 endif()
+if(CMAKE_CXX_COMPILER_ID STREQUAL "GNU")
+    # The ordered ray loop uses masked roots and divisions. GCC cannot
+    # vectorize these while preserving math errno and synchronous FP traps.
+    # Preserve signed zeros, NaN/Inf checks and operation order. Keep FMA contraction off.
+    set_property(SOURCE prescription.cpp ordered_bind.cpp APPEND PROPERTY
+        COMPILE_OPTIONS -fno-math-errno -fno-trapping-math)
+endif()
 
 set(parts "${CMAKE_CURRENT_SOURCE_DIR}/../optomech/parts")
 if(OPTOMECH_STANDALONE)
