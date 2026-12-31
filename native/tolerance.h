@@ -2,6 +2,8 @@
 #include "prescription.h"
 
 namespace optomech::tolerance {
+std::string render_report(const std::string& json,const std::string& format);
+
 // One immutable installation, shared across workers and successive studies.
 class Study {
     using Point = std::vector<double>;

@@ -34,18 +34,24 @@ def _load_scene(path: str, rays: int | None, allow_large: bool = False) -> Scene
 
 
 def _cmd_tolerance(args) -> dict:
-    from .tolerancing import prepare_tolerance
+    from .tolerancing import prepare_tolerance, tolerance_report
 
     try:
         study = prepare_tolerance(args.scene)
         if args.search:
-            return getattr(study, args.search)(seed=args.seed, compensate=args.compensate)
-        if args.replay is not None:
-            return study.monte_carlo(1, seed=args.seed, first=args.replay, details=True, compensate=args.compensate)
-        if args.monte_carlo is not None:
-            return study.monte_carlo(args.monte_carlo, seed=args.seed, details=args.details,
-                                     compensate=args.compensate)
-        return study.sensitivity(compensate=args.compensate)
+            result = getattr(study, args.search)(seed=args.seed, compensate=args.compensate)
+        elif args.replay is not None:
+            result = study.monte_carlo(1, seed=args.seed, first=args.replay, details=True, compensate=args.compensate)
+        elif args.monte_carlo is not None:
+            result = study.monte_carlo(args.monte_carlo, seed=args.seed, details=args.details,
+                                       compensate=args.compensate)
+        else:
+            result = study.sensitivity(compensate=args.compensate)
+        if args.report:
+            text = tolerance_report(result, args.report.suffix[1:])
+            with args.report.open("x", encoding="utf-8", newline="") as file:
+                file.write(text)
+        return result
     except (OSError, ValueError) as exc:
         raise SceneError(str(exc)) from exc
 
@@ -476,6 +482,7 @@ def main(argv: list[str] | None = None) -> int:
         method.add_argument(flag, dest="search", action="store_const", const=action)
     tol.add_argument("--seed", type=int, default=0)
     tol.add_argument("--compensate", action="store_true", help="use declared adjusters or sequential refocus")
+    tol.add_argument("--report", type=Path, help="write a new .html or .csv tolerance report")
     tol.add_argument("--details", action="store_true", help="include each Monte Carlo trial")
 
     seq = command("sequential", _cmd_sequential, help="trace, optimize or image a lens prescription")

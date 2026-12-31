@@ -1,0 +1,306 @@
+#include "tolerance.h"
+#include <algorithm>
+#include <cmath>
+#include <iomanip>
+#include <sstream>
+
+namespace optomech::tolerance {
+namespace {
+using std::string;
+
+string html(const string& s) {
+    string result;
+    for (char c:s) {
+        if (c=='&') result+="&amp;";
+        else if (c=='<') result+="&lt;";
+        else if (c=='>') result+="&gt;";
+        else if (c=='"') result+="&quot;";
+        else result+=c;
+    }
+    return result;
+}
+
+string cell(const string& s,bool numeric=false) {
+    string result="\"";
+    // Keep user-supplied labels literal in spreadsheet applications.
+    auto pos=s.find_first_not_of(" \t\r\n");
+    if (!numeric && pos!=string::npos && string("=+-@").find(s[pos])!=string::npos) result+="'";
+    for (char c:s) {
+        if (c=='"') result+='"';
+        result+=c;
+    }
+    return result+"\"";
+}
+
+string number(double x) {
+    std::ostringstream s;
+    s.imbue(std::locale::classic());
+    s << std::setprecision(6) << x;
+    return s.str();
+}
+
+string field(const Value& v,const string& name) {
+    if (!v.has(name) || v.get(name).is_null()) return {};
+    return v.get(name).scalar;
+}
+
+const char* page=R"HTML(<!doctype html><html lang="en"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>OptoMech · Tolerancing</title><style>
+:root{color-scheme:light dark;--paper:#f7f9fc;--ink:#152838;--muted:#52667b;--line:#d9e2eb;--accent:#08796f;--bad:#b44122}
+@media(prefers-color-scheme:dark){:root{--paper:#121c27;--ink:#e0eaf3;--line:#304154;--muted:#a7bacc;--accent:#53d5bc;--bad:#ffa07a}}
+body{background:var(--paper);color:var(--ink);font:14px/1.45 system-ui;margin:0 auto;padding:18px;max-width:980px}
+header{color:var(--accent);font-weight:700;letter-spacing:.08em;font-size:11px}
+header span{font-weight:500;color:var(--muted);letter-spacing:0}
+@media screen and (max-height:700px){body{padding:10px;font-size:12px}section{padding:5px 0}h2{margin-top:10px}}
+
+h2{font-size:15px;margin:20px 0 4px}
+p{color:var(--muted);margin:5px 0}section{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1.2fr) minmax(0,1fr);gap:12px;border-top:1px solid var(--line);align-items:center;padding:8px 0;overflow-wrap:anywhere}
+b{text-align:right;font-variant-numeric:tabular-nums}small{color:var(--muted);font-size:12px}
+i{display:block;height:7px;background:var(--line);border-radius:4px;margin-top:5px}em{display:block;background:var(--accent);height:100%;border-radius:4px}
+.fail b{color:var(--bad)}.fail em{background:var(--bad)}
+@media(max-width:480px){body{padding:10px}section{grid-template-columns:1fr 1fr;gap:3px}small{grid-column:1/-1}}
+@media print{body{background:white;color:black}section{break-inside:avoid}h2{break-after:avoid}*{print-color-adjust:exact}}
+</style></head><body><header>OPTOMECH · )HTML";
+
+// Both formats consume the same measurements. CSV retains unrounded values.
+class Report {
+    std::ostringstream out;
+    bool csv;
+    string group;
+public:
+    explicit Report(bool table):csv(table) {
+        out.imbue(std::locale::classic());
+        if (csv) out << "section,label,value,context,status\r\n";
+        else out << page;
+    }
+    void section(const string& title) {
+        group=title;
+        if (!csv) out << "<h2>" << html(title) << "</h2>";
+    }
+    void row(const string& label,const string& value,const string& context="",const string& status="",
+             double fraction=-1,const string& display="") {
+        if (csv) {
+            // Only canonical decimal strings may bypass formula hardening.
+            bool numeric=!value.empty() && value.find_first_not_of("0123456789.eE+-")==string::npos
+                         && value.find_first_of("0123456789")!=string::npos;
+            out << cell(group) << ',' << cell(label) << ',' << cell(value,numeric) << ','
+                << cell(context) << ',' << cell(status) << "\r\n";
+            return;
+        }
+        out << (status=="fail" ? "<section class=\"fail\">" : "<section>") << "<span>" << html(label)
+            << "</span><b>" << html(display.empty() ? (value.empty() ? "—" : value) : display);
+        if (fraction>=0) out << "<i><em style=\"width:" << 100*std::min(1.,fraction) << "%\"></em></i>";
+        out << "</b><small>" << html(context) << (status.empty() ? "" : " · "+html(status)) << "</small></section>";
+    }
+    void population(const string& label,const Value& p,const string& unit) {
+        const auto& interval=p.get("wilson_95").list();
+        double y=p.get("yield").number();
+        string context=field(p,"passed")+" passed · 95% Wilson "+number(100*interval.at(0).number())+
+                       "% – "+number(100*interval.at(1).number())+"%";
+        row(label,field(p,"yield"),context,p.has("feasible") ? (field(p,"feasible")=="true" ? "pass" : "fail") : "",
+            y,number(100*y)+"%");
+        for (auto key:{"cost","cost_per_good","target_met","budget_met","invalid_geometry","first_failure","recovered"})
+            if (p.has(key)) row(key,field(p,key),p.has("cost") && string(key).find("cost")==0 ? unit : label);
+    }
+    void measurements(const Value& data) {
+        const auto& req=data.get("requirements").list();
+        auto metric=[](const Value& r) {
+            string name=field(r,"at")+" · "+field(r,"measure");
+            if (r.has("field_deg")) {
+                const auto& f=r.get("field_deg").list();
+                name+=" · "+field(r,"wavelength_nm")+" nm ("+f.at(0).scalar+", "+f.at(1).scalar+")°";
+            }
+            return name;
+        };
+        if (data.has("yield")) {
+            section("Assembly yield");
+            population("As built",data,"");
+            if (data.has("aligned")) population("After adjustment",data.get("aligned"),"");
+        }
+        section("Requirement failures");
+        double n=data.get("samples").number(true);
+        for (const auto& r:req) {
+            string bound=(r.has("max") ? "≤ "+field(r,"max") : "≥ "+field(r,"min"))+
+                         " · coverage ≥ "+field(r,"min_coverage");
+            for (auto key:{"failures","aligned_failures"}) if (r.has(key)) {
+                auto count=r.get(key).number();
+                row(metric(r),field(r,key),(string(key)=="failures" ? "As built " : "Adjusted ")+bound,
+                    count ? "fail" : "pass",count/n,field(r,key)+" / "+field(data,"samples"));
+            }
+        }
+        if (data.has("aligned")) {
+            section("Adjuster travel");
+            for (const auto& c:data.get("aligned").get("compensators").list())
+                row(field(c,"of")+" · "+field(c,"vary"),field(c,"max_abs_travel"),
+                    "Peak absolute · "+field(c,"at_limit")+" at limit");
+        }
+        const auto& errors=data.get("errors").list();
+        auto show=[&](const Value& result,const string& label) {
+            const auto& values=result.get("measurements").list();
+            for (size_t i=0;i<req.size();++i) {
+                const auto& r=req[i];
+                const auto& v=values.at(i);
+                double limit=r.num("max",1);
+                double ratio=limit>0 && !v.get("value").is_null() ? v.get("value").number()/limit : -1;
+                row(label,field(v,"value"),metric(r)+" · coverage "+field(v,"coverage"),
+                    field(v,"met")=="true" ? "pass" : "fail",ratio);
+            }
+        };
+        section("Error scales");
+        for (const auto& e:errors) {
+            const string scale=e.has("sigma") ? "sigma" : "half_width";
+            row(field(e,"name"),field(e,scale),scale+" · "+field(e,"unit")+
+                (e.has("bias") ? " · bias "+field(e,"bias") : ""));
+        }
+        section("Nominal");
+        show(data.get("nominal"),"Reference");
+        bool sweep=field(data,"method")=="sensitivity";
+        if (sweep) section("Sensitivity · bars show fraction of upper limit or full transmission");
+        for (const auto& t:data.get("trials").list()) {
+            const auto& offsets=t.get("offsets").list();
+            string label="Trial "+field(t,"index");
+            if (sweep) {
+                size_t k=std::stoul(field(t,"index"))/2;
+                label=field(errors.at(k),"name")+" · "+number(offsets.at(k).number())+" "+field(errors.at(k),"unit");
+            } else {
+                section(label);
+                for (size_t k=0;k<errors.size();++k)
+                    row(field(errors[k],"name"),offsets.at(k).scalar,field(errors[k],"unit"));
+            }
+            show(t.get("result"),label);
+            if (t.has("alignment")) {
+                const auto& a=t.get("alignment");
+                show(a.get("result"),label+" · adjusted");
+                const auto& controls=data.get("aligned").get("compensators").list();
+                size_t k=0;
+                for (const auto& setting:a.get("settings").list()) {
+                    const auto& c=controls.at(k++);
+                    row(field(c,"of")+" · "+field(c,"vary"),field(setting,"actual"),
+                        label+" · command "+field(setting,"command")+" · "+field(a,"search_status"));
+                }
+            }
+        }
+    }
+    void plot(const Value& data,const string& unit) {
+        const auto& points=data.get("training_frontier").list();
+        if (csv || points.size()<2) return;
+        const double lo=points.front().get("cost").number(), hi=points.back().get("cost").number();
+        if (!(hi>lo)) return;
+        auto x=[&](double cost) { return 58+500*((cost-lo)/(hi-lo)); };
+        auto y=[](double p) { return 190-170*p; };
+        out << "<svg viewBox=\"0 0 616 244\" role=\"img\" aria-label=\"Training yield versus build cost\" "
+               "style=\"width:100%;font:13px system-ui;fill:currentColor\">";
+        for (int tick=0;tick<=4;++tick) {
+            double h=y(.25*tick);
+            out << "<path d=\"M58 " << h << "h500\" stroke=\"var(--line)\"/>"
+                << "<text x=\"48\" y=\"" << h+4 << "\" text-anchor=\"end\">" << 25*tick << "%</text>";
+        }
+        out << "<text x=\"58\" y=\"211\">" << number(lo) << "</text>"
+            << "<text x=\"558\" y=\"211\" text-anchor=\"end\">" << number(hi) << "</text>"
+            << "<text x=\"308\" y=\"232\" text-anchor=\"middle\">Build cost · " << html(unit) << "</text>";
+        if (data.has("cost_budget")) {
+            auto budget=data.get("cost_budget").number();
+            if (budget>=lo && budget<=hi)
+                out << "<path d=\"M" << x(budget) << " 20v170\" stroke=\"var(--bad)\" stroke-dasharray=\"4 4\"/>"
+                    << "<text x=\"" << x(budget) << "\" y=\"14\" text-anchor=\"middle\">Budget</text>";
+        }
+        // A step represents the best observed yield attainable for each
+        // spending limit. There are no interpolated grades between quotes.
+        out << "<path fill=\"none\" stroke=\"var(--accent)\" stroke-width=\"2.5\" d=\"";
+        for (const auto& p:points) {
+            double cost=p.get("cost").number(), rate=p.get("yield").number();
+            if (cost==lo) out << 'M' << x(cost) << ' ' << y(rate);
+            else out << 'H' << x(cost) << 'V' << y(rate);
+        }
+        out << "\"/>";
+        const auto& selected=data.get("selected").get("training");
+        for (const auto& p:points) {
+            double cost=p.get("cost").number(), rate=p.get("yield").number();
+            bool chosen=cost==selected.get("cost").number() && rate==selected.get("yield").number();
+            out << "<circle cx=\"" << x(cost) << "\" cy=\"" << y(rate) << "\" r=\"" << (chosen ? 6 : 4)
+                << "\" fill=\"var(--accent)\" stroke=\"" << (chosen ? "currentColor" : "var(--paper)")
+                << "\"><title>" << (chosen ? "Selected · " : "") << number(cost) << " " << html(unit)
+                << " · " << number(rate*100) << "%</title></circle>";
+        }
+        out << "</svg>";
+    }
+    void search(const Value& data) {
+        string unit=field(data,"cost_unit");
+        group="Overview";
+        if (data.has("selected")) {
+            for (auto key:{"baseline","selected"}) {
+                const auto& p=data.get(key).get("validation");
+                double y=p.get("yield").number();
+                string label=string(key)=="baseline" ? "Baseline yield" : "Selected yield";
+                string note="Validation";
+                if (p.has("cost")) note+=" · "+number(p.get("cost").number())+" "+unit;
+                row(label,field(p,"yield"),note,p.has("feasible") ? (field(p,"feasible")=="true" ? "pass" : "fail") : "",
+                    y,number(y*100)+"%");
+            }
+        } else {
+            row("Worst assembly",field(data,"passed"),"Within search bounds",field(data,"passed")=="true" ? "pass" : "fail");
+        }
+        section("Search · no global guarantee");
+        for (auto key:{"status","evaluations","max_evaluations","compensated","normal_sigma","objective",
+                       "target_yield","criterion","cost_budget","fixed_cost","invalid_geometry"})
+            if (data.has(key)) row(key,field(data,key),string(key)=="cost_budget" || string(key)=="fixed_cost" ? unit : "");
+        if (data.has("offsets")) {
+            section("Worst assembly found");
+            for (const auto& [name,x]:data.get("offsets").fields) row(name,x.scalar,"Offset");
+            size_t i=0;
+            for (const auto& v:data.get("measurements").list()) {
+                string label=field(v,"at")+" · "+field(v,"measure")+" · channel "+field(v,"channel");
+                row(label,field(v,"value"),(i++==data.get("limiting_requirement").number() ? "Limiting · " : "")+
+                    string("coverage ")+field(v,"coverage"),field(v,"met")=="true" ? "pass" : "fail");
+            }
+            return;
+        }
+        for (auto key:{"baseline","selected"}) {
+            const auto& choice=data.get(key);
+            section(string(key)=="baseline" ? "Baseline" : "Selected");
+            for (auto group_name:{"scales","biases","variable_costs"}) if (choice.has(group_name))
+                for (const auto& [name,x]:choice.get(group_name).fields)
+                    row(name,x.scalar,string(group_name)=="variable_costs" ? "Cost · "+unit : group_name);
+            for (auto phase:{"training","validation"}) {
+                const auto& p=choice.get(phase);
+                population(phase,p,unit);
+                row("Samples",field(p,"samples"),string(phase)+" · first "+field(p,"first"));
+                row("Mean loss",field(p,"mean_loss"),phase);
+                row("Peak loss",field(p,"peak_loss"),phase);
+            }
+        }
+        if (data.has("training_frontier")) {
+            section("Cost and yield · training grades");
+            plot(data,unit);
+            for (const auto& point:data.get("training_frontier").list()) {
+                string names;
+                for (const auto& [name,x]:point.get("scales").fields)
+                    names+=(names.empty() ? "" : " · ")+name+" "+number(x.number());
+                double y=point.get("yield").number();
+                row(field(point,"cost")+" "+unit,field(point,"yield"),names,"",y,number(100*y)+"%");
+            }
+        }
+    }
+    string render(const Value& data) {
+        auto name=field(data,"method");
+        std::replace(name.begin(),name.end(),'_',' ');
+        if (!csv) out << html(name) << " <span> · Seed " << html(field(data,"seed"))
+                      << " · " << html(field(data,"rays_per_trial"))
+                      << (field(data,"rays_per_trial")=="1" ? " ray" : " rays") << " per trial</span></header>";
+        if (data.has("requirements")) measurements(data);
+        else search(data);
+        section("Study");
+        for (auto key:{"method","kind","seed","rays_per_trial","first","samples","invalid_geometry"})
+            if (data.has(key)) row(key,field(data,key));
+        if (!csv) out << "</body></html>\n";
+        return out.str();
+    }
+};
+}
+
+std::string render_report(const std::string& json,const std::string& format) {
+    if (format!="html" && format!="csv") throw std::invalid_argument("choose an .html or .csv tolerance report");
+    return Report(format=="csv").render(parse_yaml(json));
+}
+}

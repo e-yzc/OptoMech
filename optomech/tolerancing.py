@@ -57,3 +57,8 @@ class ToleranceStudy:
 def prepare_tolerance(path: str | Path) -> ToleranceStudy:
     """Read a native bench or sequential prescription with a tolerancing block."""
     return ToleranceStudy(Path(path).read_text(encoding="utf-8-sig"))
+
+
+def tolerance_report(result: dict, format: str = "html") -> str:
+    """Render native study results as self-contained HTML or a CSV table."""
+    return native.tolerance_report(json.dumps(result, allow_nan=False, ensure_ascii=False), format)

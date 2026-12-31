@@ -21,6 +21,7 @@ using Column = om::Array<const double, -1>;
 
 void bind_geometric(nb::module_& m) {
     using tolerance::Study;
+    m.def("tolerance_report", &tolerance::render_report, nb::call_guard<nb::gil_scoped_release>());
     nb::class_<Study>(m, "ToleranceStudy")
         .def("search", &Study::search, nb::call_guard<nb::gil_scoped_release>())
         .def("run", &Study::run, nb::arg("samples"), nb::arg("seed"), nb::arg("first"), nb::arg("details"),

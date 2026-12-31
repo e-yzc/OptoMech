@@ -179,6 +179,7 @@ using Path = std::filesystem::path;
 template<class Char>
 std::string tolerance_command(int argc, Char** argv, optomech::Records& records) {
     std::uint64_t samples=0, seed=0, first=0;
+    Path output;
     std::string search;
     bool details=false, selected=false, compensate=false;
     for (int i=3; i<argc; ++i) {
@@ -194,6 +195,12 @@ std::string tolerance_command(int argc, Char** argv, optomech::Records& records)
             return n;
         };
         if (key=="--seed") seed=number();
+        else if (key=="--report") {
+            if (!output.empty() || ++i==argc) throw std::invalid_argument("choose one report path");
+            output=argv[i];
+            if (output.extension()!=".html" && output.extension()!=".csv")
+                throw std::invalid_argument("choose an .html or .csv tolerance report");
+        }
         else if (key=="--details") details=true;
         else if (key=="--compensate") compensate=true;
         else {
@@ -216,8 +223,14 @@ std::string tolerance_command(int argc, Char** argv, optomech::Records& records)
     if (!in) throw std::invalid_argument("cannot open tolerance study");
     auto root=optomech::parse_scene_yaml(std::string(std::istreambuf_iterator<char>(in), {}));
     optomech::tolerance::Study study(std::move(root),records);
-    if (!search.empty()) return study.search(search,seed,workers(),compensate);
-    return study.run(samples,samples ? seed : 0,first,details,workers(),compensate);
+    auto result=search.empty() ? study.run(samples,samples ? seed : 0,first,details,workers(),compensate)
+                               : study.search(search,seed,workers(),compensate);
+    if (!output.empty()) {
+        optomech::NewOutput file(output);
+        file.write(optomech::tolerance::render_report(result,output.extension()==".csv" ? "csv" : "html"));
+        file.finish();
+    }
+    return result;
 }
 
 // A report with no collision option keeps the selected edition's full CAD
@@ -410,7 +423,7 @@ int main(int argc, char** argv) {
                 "  trace FILE [--collisions | --cad] [--rays N] [--ghosts N]  Optical report\n"
                 "  detectors FILE [--hits] [--no-field] [--ghosts N]          Detector readings\n"
                 "  optimize FILE [-o NEW.yaml] [--collisions | --cad]         Adjust a bench\n"
-                "  tolerance FILE [--sensitivity | --monte-carlo N | --replay INDEX | --worst-case | --robust-design | --allocate] [--seed N] [--details] [--compensate]\n"
+                "  tolerance FILE [--sensitivity | --monte-carlo N | --replay INDEX | --worst-case | --robust-design | --allocate] [--seed N] [--details] [--compensate] [--report FILE.html|FILE.csv]\n"
                 "  sequential FILE [--optimize NEW.yaml [--strategy active-set|trust-region|projected]]\n"
                 "  view FILE [--no-open]                                    Inspect a bench\n"
                 "  parts [--vendor NAME] | bom FILE | audit-dimensions [PART ...]\n"

@@ -16,6 +16,95 @@ The mirror is 100 mm from the camera. A rotation of 0.05° moves the spot by
 For a uniform error from −0.05° to +0.05°, the expected yield is
 atan(0.1 / 100) in degrees divided by 0.1°, or 57.30%.
 
+## Reports and the editor
+
+Generate an offline HTML report for review or a CSV table for analysis.
+Both the standalone CLI and the development command keep the JSON result on
+standard output. Choose a new file for each export. Existing paths are refused.
+
+```sh
+optomech tolerance examples/tolerancing/fold.yaml --report sensitivity.html
+optomech tolerance examples/tolerancing/recovery.yaml --monte-carlo 2048 --seed 73 --compensate --report recovery.html
+optomech tolerance examples/tolerancing/prescription.yaml --compensate --report channels.csv
+optomech tolerance examples/tolerancing/cost.yaml --allocate --seed 73 --report cost.html
+```
+
+The C++ renderer builds both formats from the study result. HTML has no
+external dependencies or scripts. Print it from a browser for a paper copy.
+CSV uses UTF-8 and the columns `section`, `label`, `value`, `context` and
+`status`. Yield values in CSV are fractions. Text fields starting with
+spreadsheet formula characters receive a leading apostrophe.
+
+- Sensitivity compares each signed probe to the nominal reading. Bars
+  show the fraction of an upper limit or the absolute throughput or
+  coverage fraction. Bars stop at 100%. Read the value and pass flag
+  for overshoot and missing light. Sequential rows identify field and wavelength.
+- Monte Carlo shows yield and Wilson intervals, failure counts per requirement
+  and the first failure index when available. With compensation it includes
+  verified recovery and adjuster use. Failures can overlap. Use `--replay N`
+  with the same seed and compensation setting to inspect offsets, commands
+  and achieved settings. Adding `--details` renders every trial and increases
+  memory and file size with the population.
+- Worst case lists the witness offsets and limiting measurement. Robust design
+  and allocation open with the independent validation comparison. For an
+  enumerated allocation with multiple frontier points, the step plot shows
+  the highest **training** yield at each spending limit. The vertical dashed
+  line marks a budget inside the plotted range. The outlined point marks
+  the selected grade pair when it lies on the frontier. Intermediate prices
+  buy the preceding available grade combination.
+- Keep the input scene and JSON for reproduction. Reports summarize the
+  study and do not contain the complete prescription or correlation model.
+
+Render again in Python without another trace.
+
+```python
+from optomech import prepare_tolerance
+from optomech.tolerancing import tolerance_report
+
+study = prepare_tolerance("examples/tolerancing/cost.yaml")
+result = study.allocate(seed=73)
+html = tolerance_report(result)
+csv_text = tolerance_report(result, "csv")
+```
+
+### Tolerancing panel
+
+Open `optomech view examples/tolerancing/cost.yaml` and choose **Tolerancing**
+beside **Optimizer**. Select **Cost and allocation**, keep seed 73 and click
+**Run study**. Download HTML, CSV or JSON from the panel. Enlarge the bottom
+dock or float it to inspect the full report.
+
+The panel works on editable bench scenes. Use the CLI or Python for ordered
+prescriptions. The panel uses the scene's prescribed rays even if the viewer
+displays a smaller preview. Placement drafts are included in runs. Changing
+the placement, version, specification or study controls invalidates results.
+
+Expand **Study specification** to edit the contents of the `tolerancing`
+mapping. Omit the outer key. In the example, change `cost_budget` to 45 and
+run again to compare the less expensive grades. **Reset** restores the
+specification from the displayed version. To persist it, first save or discard
+placement changes, then click **Save specification**. This validates the
+native study and writes one undoable edit. Saving rewrites the mapping and
+may change formatting or remove comments inside it. Draft specifications are
+temporary and should be saved before closing the editor. The selected
+allocation or bias changes remain proposals until you edit the error rows.
+
+### Report benchmark
+
+Run `uv run python benchmarks/tolerance_reports.py`. The following medians
+cover seven warm runs on macOS arm64 using a ten-worker limit. Rendering
+includes conversion of an existing study result and excludes ray tracing.
+
+| Study | HTML (ms) | CSV (ms) |
+|---|---:|---:|
+| Sequential sensitivity with refocus | 0.834 | 0.879 |
+| Alignment summary for 2048 assemblies | 0.038 | 0.036 |
+| Priced allocation | 0.094 | 0.087 |
+
+The editor document operation for the priced example took 12.06 ms including
+version checks, native preparation, allocation and both report formats.
+HTTP transfer and browser painting are outside that measurement.
+
 ## Describe the installation
 
 Append this block to [the beam expander](../examples/beam_expander.yaml)

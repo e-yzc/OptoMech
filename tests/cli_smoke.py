@@ -91,6 +91,14 @@ def check(folder: Path, *, cad: bool = True, native: bool = False, split: bool =
     priced = json.loads(run("tolerance", EXAMPLES / "tolerancing/cost.yaml", "--allocate", "--seed", "73"))
     assert priced["status"] == "enumerated" and priced["evaluations"] == 9
     assert priced["selected"]["validation"]["budget_met"] and priced["selected"]["validation"]["cost"] == 52
+    html = folder / "study µ.html"
+    assert json.loads(run("tolerance", fold, "--report", html)) == sweep
+    saved = html.read_bytes()
+    assert b"Sensitivity" in saved and b"fold.tilt_y_deg" in saved
+    run("tolerance", fold, "--report", html, status=2)
+    assert html.read_bytes() == saved
+    run("tolerance", robust, "--allocate", "--report", "study.csv")
+    assert "Selected yield" in (folder / "study.csv").read_text(encoding="utf-8")
     recovery = EXAMPLES / "tolerancing/recovery.yaml"
     paired = json.loads(run("tolerance", recovery, "--compensate", "--monte-carlo", "32", "--seed", "73", "--details"))
     assert paired["passed"] < paired["aligned"]["passed"] < 32
