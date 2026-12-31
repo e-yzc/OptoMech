@@ -52,12 +52,20 @@ step to the bounds, use `--strategy projected` with `--optimize`,
 `pair.optimize(strategy="projected")` in Python or `strategy="projected"`
 with `optimize=true` in MCP.
 
+Spherical prescriptions targeting zero RMS spot radius use an analytical
+Jacobian for radii, thicknesses and air gaps. It
+accounts for the changes in refraction, Fresnel power and spot centroid
+at each field and wavelength. The solver falls back to finite differences
+for dependent radii, aspheres, other objectives, near-singular rays or
+when the derivative workspace would exceed its memory budget.
+
 For an experimental alternative, use `--strategy trust-region` or
-`strategy="trust-region"` in Python and MCP. It uses one-sided differences
-early in eligible solves, then switches to central differences as the steps
-shrink or the model loses accuracy. Focal constraints and physical tolerances
-use central differences throughout. The solver checks weakly determined
-directions and tests recovery steps against the traced objective.
+`strategy="trust-region"` in Python and MCP. When numerical derivatives
+are needed, eligible solves start with one-sided differences and switch
+to central differences as the steps shrink or the model loses accuracy.
+Focal constraints and physical tolerances disable one-sided differences.
+The solver checks weakly determined directions and tests recovery steps
+against the traced objective.
 
 Check `optimization.stop` with this strategy. A `local` stop is provisional
 and leaves `converged` false. A wider trial found no useful improvement,

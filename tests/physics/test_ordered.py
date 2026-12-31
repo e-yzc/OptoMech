@@ -163,6 +163,54 @@ def test_spot_jacobian_preserves_clipped_pupil_error():
             p.optimize(batch_size=batch)
 
 
+@pytest.mark.parametrize("focus_only", [False, True])
+def test_spot_derivative_of_detector_translation(focus_only):
+    from dataclasses import replace
+
+    from optomech.sequential.optimize import _Trials
+
+    pair = load_prescription("examples/sequential/pair.yaml")
+    if focus_only:
+        pair = replace(pair, optimize=replace(pair.optimize, variables=pair.optimize.variables[-1:]))
+    p = PreparedPrescription(pair, rays=131)
+    problem = _Trials(p, 65536)
+    _, jac, _ = problem.evaluate(problem.initial, True)
+    # A translated detector adds delta_z times the incident slope to
+    # every hit. The weights stay fixed and the centroid moves with it.
+    expected = []
+    for source in p.trace(detailed=True)["by_source"].values():
+        rays = source["rays"]
+        slope = rays[:, 2:4] / rays[:, 4:5]
+        w = rays[:, 5] / rays[:, 5].sum()
+        centered = slope - w @ slope
+        expected.append(centered * np.sqrt(w[:, None] / len(p.spec.wavelengths_nm)))
+    np.testing.assert_allclose(jac[:, -1], np.concatenate(expected).ravel(), atol=2e-17, rtol=1e-13)
+
+
+def test_spot_derivatives_include_fresnel_weight_and_centroid_changes():
+    from dataclasses import replace
+
+    from optomech.sequential.model import Optimization
+    from optomech.sequential.optimize import _Trials
+
+    pair = load_prescription("examples/sequential/pair.yaml")
+    lenses = (replace(pair.lenses[0], r2=-30.), pair.lenses[1])
+    variables = (("front", "r2", -36., -24.), ("rear", "gap_after", 40., 48.),
+                 ("front", "gap_after", 6., 10.), ("rear", "r1", 46., 54.),
+                 ("front", "thickness", 2., 4.))
+    p = PreparedPrescription(replace(pair, lenses=lenses, entrance_pupil_mm=8.,
+                                     optimize=Optimization(variables, 10)), rays=257)
+    trials = _Trials(p, 67, fields_deg=[(0., 0.), (4., -3.)])
+    x = trials.initial
+    residual, jac, measured = trials.evaluate(x, True)
+    reference, _, values = trials.evaluate(x, False)
+    np.testing.assert_array_equal(residual, reference)
+    assert measured == values
+    for j, step in enumerate(np.eye(len(x)) * .002):
+        a, b, c, d = [trials.evaluate(x + scale*step, False)[0] for scale in (-2, -1, 1, 2)]
+        np.testing.assert_allclose(jac[:, j], (a - 8*b + 8*c - d)/.024, atol=2e-12, rtol=1e-8)
+
+
 def test_sequential_pupil_transfer():
     from optomech.sequential.imaging import _diffraction, _transfer
 

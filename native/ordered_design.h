@@ -1,5 +1,5 @@
 #pragma once
-#include "ordered_merit.h"
+#include "ordered_derivatives.h"
 #include "ordered_solve.h"
 #include "damped_search.h"
 #include "prescription.h"
@@ -171,8 +171,46 @@ struct Design {
         return faces;
     }
 
+    // Spherical spot solves differentiate the nominal trace. Keep the
+    // numerical path for dependent radii, other merits and singular rays.
+    bool analytic(std::vector<Face>& faces, Evaluation& out) const {
+        if (spec.focal_constraint || pupil_cache.empty()) return false;
+        for (const auto& f:faces) if (f.profile) return false;
+        for (const auto& s:spectra)
+            if (s.goals.size()!=1 || s.goals[0].measure!=spot_radius || s.goals[0].target!=0) return false;
+        std::vector<Variation> vars;
+        for (std::size_t j=0;j<lenses.size();++j) {
+            const auto k=2*lenses[j];
+            const auto& attr=std::get<1>(spec.variables[j]);
+            if (attr=="r1" || attr=="r2") {
+                const auto face=k+(attr=="r2");
+                const double c=faces[face].curvature;
+                vars.push_back({face,0.,-c*c});
+            } else if (attr=="thickness" || attr=="gap_after") {
+                vars.push_back({k+1+(attr=="gap_after"),1.,0.});
+            } else return false;
+        }
+        out.data.resize(rows*(1+vars.size()));
+        out.measured.resize(spectra.size());
+        std::size_t offset=0;
+        for (std::size_t i=0;i<spectra.size();++i) {
+            const auto& s=spectra[i];
+            set_indices(faces,s.colour);
+            if (!analytic_spot(faces,vars,launch(),spec.pupil,rays,batch,workers,s.field,pupil_cache.data(),
+                               s.exit_rays.get(),s.goals[0].weight,rows,out.data.data()+offset,out.measured[i]))
+                return false;
+            offset+=s.rows;
+        }
+        for (double v:out.data) if (!std::isfinite(v)) return false;
+        return true;
+    }
+
     Evaluation evaluate(Column x, bool derivatives, Evaluation prior={}, bool forward=false) const {
         Tables tables{faces_of(prescription_at(x))};
+        if (derivatives) {
+            Evaluation exact;
+            if (analytic(tables.front(),exact)) return exact;
+        }
         Column spans;
         if (derivatives) tables.reserve(1+2*x.size());
         if (derivatives) for (std::size_t j=0;j<x.size();++j) {
