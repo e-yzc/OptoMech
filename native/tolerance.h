@@ -1,5 +1,6 @@
 #pragma once
 #include "prescription.h"
+#include <iosfwd>
 
 namespace optomech::tolerance {
 std::string render_report(const std::string& json,const std::string& format);
@@ -17,6 +18,7 @@ class Study {
         std::optional<std::size_t> lens;
         double bias=0;
         bool correlated=false;
+        std::optional<std::size_t> term; // A4 and higher, in ascending even order
     };
     struct Glass {
         double dn=0, wedge_x=0, wedge_y=0;
@@ -53,6 +55,25 @@ class Study {
         std::string status;
         std::size_t evaluations = 0;
     };
+    struct Interface {
+        double radius=0, gap=0, aperture=0, a2=0, throughput=-1;
+        Profile shape;
+        Point indices;
+        Vec tilt{}, decenter{};
+        bool mirror=false, boundary=false;
+    };
+    struct SurfaceSystem {
+        std::vector<Interface> rows;
+        std::size_t stop=0;
+        double diameter=0;
+        bool iterative=false;
+    };
+    std::optional<SurfaceSystem> system;
+    bool sequential() const { return ordered || system; }
+    void prepare_surfaces(const Value&, Records&);
+    void add_surface_error(Error&);
+    std::vector<Reading> trace_surfaces(const Point&, const Point&) const;
+    void describe_requirement(std::ostream&, const Requirement&) const;
     Scene bench;
     std::optional<Prescription> ordered;
     std::vector<Part> parts;

@@ -251,8 +251,22 @@ public:
             size_t i=0;
             for (const auto& v:data.get("measurements").list()) {
                 string label=field(v,"at")+" · "+field(v,"measure")+" · channel "+field(v,"channel");
-                row(label,field(v,"value"),(i++==data.get("limiting_requirement").number() ? "Limiting · " : "")+
-                    string("coverage ")+field(v,"coverage"),field(v,"met")=="true" ? "pass" : "fail");
+                if (v.has("field_deg")) {
+                    const auto& xy=v.get("field_deg").list();
+                    label+=" · "+field(v,"wavelength_nm")+" nm ("+xy.at(0).scalar+", "+xy.at(1).scalar+")°";
+                }
+                string context=i++==data.get("limiting_requirement").number() ? "Limiting · " : "";
+                if (v.has("max")) context+="≤ "+field(v,"max")+" · ";
+                if (v.has("min")) context+="≥ "+field(v,"min")+" · ";
+                context+="coverage "+field(v,"coverage");
+                if (v.has("min_coverage")) context+=" ≥ "+field(v,"min_coverage");
+                row(label,field(v,"value"),context,field(v,"met")=="true" ? "pass" : "fail");
+            }
+            if (data.has("alignment")) {
+                const auto& a=data.get("alignment");
+                section("Adjustment · "+field(a,"search_status"));
+                for (const auto& c:a.get("settings").list())
+                    row(field(c,"of")+" · "+field(c,"vary"),field(c,"actual"),"Actual · command "+field(c,"command"));
             }
             return;
         }

@@ -26,6 +26,8 @@ def system_from_dict(data: dict) -> System:
         values = deepcopy(data)
         if values.pop("kind", None) != "sequential-surfaces":
             raise SceneError("expected kind: sequential-surfaces")
+        if "tolerancing" in values and not isinstance(values.pop("tolerancing"), dict):
+            raise SceneError("expected tolerancing mapping")
         values["surfaces"] = [Face(**s) for s in values["surfaces"]]
         return System(**values)
     except (ValueError, TypeError, KeyError, AttributeError, ArithmeticError) as exc:

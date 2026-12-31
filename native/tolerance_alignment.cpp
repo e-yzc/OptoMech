@@ -46,11 +46,13 @@ void Study::configure_alignment(const Value& spec, Records& records) {
         row.keys({"of","vary","min","max","resolution","repeatability_sigma"});
         const auto name = row.get("of").text(), key = row.get("vary").text();
         require(used.emplace(name,key).second, "duplicate compensator "+name+"."+key);
-        if (ordered) {
-            require(key=="adjust_gap_mm" && name==ordered->lenses.back().name,
+        if (sequential()) {
+            auto last=system ? "S"+std::to_string(system->rows.size()-2) : ordered->lenses.back().name;
+            const auto gap=system ? system->rows[system->rows.size()-2].gap : ordered->lenses.back().gap;
+            require(key=="adjust_gap_mm" && name==last,
                     "sequential refocus requires adjust_gap_mm on the last lens");
             const auto lo=row.get("min").number(), hi=row.get("max").number();
-            require(ordered->lenses.back().gap+lo>0 && ordered->lenses.back().gap+hi<=1e9,
+            require(gap>0 ? gap+lo>0 && gap+hi<=1e9 : gap+hi<0 && gap+lo>=-1e9,
                     "invalid image gap travel");
             add_control(row,name,key,lo,hi);
             continue;
@@ -256,6 +258,36 @@ Study::Alignment Study::align(Workspace& work, const Point& delta, const std::ve
                 }
                 test(step);
             }
+        }
+    }
+    // A quarter-span poll rounds back to the incumbent on a two-position
+    // adjuster. Exhaust small grids, reserving the final physical trace.
+    size_t combinations=1;
+    for (const auto& c:controls) {
+        if (!c.resolution) { combinations=0; break; }
+        auto steps=1+std::llround((c.hi-c.lo)/c.resolution);
+        if (steps>static_cast<long long>(max_evaluations/combinations)) { combinations=0; break; }
+        combinations*=steps;
+    }
+    for (size_t code=0;code<combinations && best.front() && available();++code) {
+        Point command(n);
+        auto index=code;
+        for (size_t i=0;i<n;++i) {
+            const auto& c=controls[i];
+            const size_t steps=1+std::llround((c.hi-c.lo)/c.resolution);
+            command[i]=c.setting(c.lo+(index%steps)*c.resolution);
+            index/=steps;
+        }
+        test(command);
+    }
+    // Mixed grids can also include coarse axes.
+    for (size_t i=0;!combinations && i<n && best.front();++i) {
+        const auto& c=controls[i];
+        if (c.resolution<(c.hi-c.lo)/2) continue;
+        for (double x:{c.lo,c.hi}) if (available() && best.front()) {
+            auto command=result.commanded;
+            command[i]=x;
+            test(command);
         }
     }
     result.status="target_met";

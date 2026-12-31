@@ -204,7 +204,7 @@ std::string Study::search(const string& method,std::uint64_t seed,size_t workers
     const Plan& plan=adversary ? worst : allocate ? allocation : design;
     require(adversary || !plan.variables.empty(),"missing "+method+" block");
     require(!compensate || !controls.empty(),"compensation requires declared compensators");
-    workers=std::min(workers,std::max<size_t>(1,2000000/std::max<size_t>(1,ordered ? rays : launches)));
+    workers=std::min(workers,std::max<size_t>(1,2000000/std::max<size_t>(1,sequential() ? rays : launches)));
     std::ostringstream out;
     out.imbue(std::locale::classic());
     out << std::setprecision(17) << std::boolalpha << "{\"method\":" << quote(method)
@@ -258,17 +258,24 @@ std::string Study::search(const string& method,std::uint64_t seed,size_t workers
         Workspace work(bench);
         Point witness, best;
         std::vector<Reading> values;
+        Alignment recovery;
         auto score=[&](const Point& x) {
             Point delta(errors.size());
             for (size_t i=0;i<errors.size();++i) {
                 const auto& e=errors[i];
                 delta[i]=e.bias+sign[i]*(2*x[axis[source[i]]]-1)*e.scale*(e.normal ? plan.sigma : 1.);
             }
-            auto readings=trace(work,delta,0);
+            auto readings=evaluate(work,delta);
+            Alignment adjustment;
+            if (compensate) {
+                adjustment=align(work,delta,readings,seed,0);
+                readings=std::move(adjustment.readings);
+            }
             auto o=assess(readings);
             Point rank={double(o.passed),-o.loss};
             if (best.empty() || rank<best) {
                 best=rank;
+                recovery=std::move(adjustment);
                 witness=delta;
                 values=std::move(readings);
             }
@@ -281,12 +288,25 @@ std::string Study::search(const string& method,std::uint64_t seed,size_t workers
             << ",\"loss\":" << o.loss << ",\"offsets\":{";
         for (size_t i=0;i<errors.size();++i)
             out << (i ? "," : "") << quote(errors[i].name) << ':' << witness[i];
-        out << "},\"measurements\":[";
+        out << '}';
+        if (compensate) {
+            out << ",\"alignment\":{\"search_status\":" << quote(recovery.status)
+                << ",\"evaluations\":" << recovery.evaluations << ",\"settings\":[";
+            for (size_t j=0;j<controls.size();++j) {
+                const auto& c=controls[j];
+                out << (j ? "," : "") << "{\"of\":" << quote(c.target) << ",\"vary\":" << quote(c.axis)
+                    << ",\"command\":" << recovery.commanded[j] << ",\"actual\":" << recovery.actual[j]
+                    << ",\"bounds\":[" << c.lo << ',' << c.hi << "]}";
+            }
+            out << "]}";
+        }
+        out << ",\"measurements\":[";
         for (size_t i=0;i<values.size();++i) {
             auto [value,met]=measurement(i,values[i]);
             const auto& r=requirements[i];
-            out << (i ? "," : "") << "{\"at\":" << quote(r.detector) << ",\"measure\":" << quote(r.measure)
-                << ",\"channel\":" << r.channel << ",\"value\":";
+            out << (i ? "," : "") << '{';
+            describe_requirement(out,r);
+            out << ",\"channel\":" << r.channel << ",\"value\":";
             if (values[i].invalid || (!r.lower && values[i].throughput<=0)) out << "null";
             else out << value;
             out << ",\"coverage\":" << values[i].coverage << ",\"met\":" << met << '}';

@@ -59,7 +59,7 @@ Study::Study(Value root, Records& records) {
     auto spec = root.get("tolerancing");
 
     root.fields.erase("tolerancing");
-    if (root.str("kind")=="sequential") {
+    if (root.str("kind")=="sequential" || root.str("kind")=="sequential-surfaces") {
         spec.keys({"correlations","worst_case","robust_design","allocation","errors","requirements","compensators","max_evaluations","fields_deg","rays_per_wavelength"});
         prepare_ordered(root,spec,records);
     } else {
@@ -84,8 +84,10 @@ Study::Study(Value root, Records& records) {
         const bool rotation = wedge || axis=="tilt_x_deg" || axis=="tilt_y_deg" || axis=="roll_deg";
         const bool local = axis=="local_x" || axis=="local_y" || axis=="local_z";
         check(!ordered || manufacturing,"sequential prescriptions require manufacturing errors");
-        check(manufacturing || rotation || local || axis=="x" || axis=="y" || axis=="z", "unknown axis " + axis);
-        const string unit=axis=="index" ? "index" : rotation ? "deg" : "mm";
+        check(system || manufacturing || rotation || local || axis=="x" || axis=="y" || axis=="z", "unknown axis " + axis);
+        const bool coefficient=system && axis.size()>1 && axis.front()=='a' &&
+                               axis.find_first_not_of("0123456789",1)==string::npos;
+        const string unit=coefficient ? "coefficient" : axis=="conic" ? "conic" : axis=="index" ? "index" : rotation ? "deg" : "mm";
         string width="half_width_"+unit, sigma="sigma_"+unit;
         bool normal = row.has(sigma);
         row.keys({"bias","of","vary","name",normal ? sigma.c_str() : width.c_str()});
@@ -94,6 +96,11 @@ Study::Study(Value root, Records& records) {
         Error e{name,target,axis,{},{},rotation,normal,scale,{}};
         e.bias=row.num("bias",0);
         check(std::abs(e.bias)<=1e6,"bias exceeds supported range");
+        if (system) {
+            add_surface_error(e);
+            errors.push_back(std::move(e));
+            continue;
+        }
         if (manufacturing) {
             add_manufacturing(e);
             errors.push_back(std::move(e));
@@ -122,17 +129,17 @@ Study::Study(Value root, Records& records) {
     check(spec.get("requirements").list().size()<=256, "expected at most 256 requirements");
     for (const auto& r : spec.get("requirements").list()) {
         const auto at = r.get("at").text(), metric = r.get("measure").text();
-        check(ordered ? at=="image" : std::any_of(bench.elements.begin(),bench.elements.end(),[&](const Element& el) {
+        check(sequential() ? at=="image" : std::any_of(bench.elements.begin(),bench.elements.end(),[&](const Element& el) {
             return el.name==at && el.type=="detector";
         }), "unknown detector " + at);
         const bool lower = metric=="throughput" || metric=="coverage";
         check(lower || metric=="rms_radius_mm" || metric=="centroid_displacement_mm", "unknown measure " + metric);
         const char* key = lower ? "min" : "max";
-        if (ordered) r.keys({"at","measure",key,"min_coverage","wavelength_nm"});
+        if (sequential()) r.keys({"at","measure",key,"min_coverage","wavelength_nm"});
         else r.keys({"at","measure",key,"min_coverage"});
         const double limit = r.get(key).number(), coverage = r.num("min_coverage",lower ? 0 : 1);
         check(limit>=0 && (!lower || limit<=1) && coverage>=0 && coverage<=1, "invalid requirement bounds");
-        if (!ordered) requirements.push_back({at,metric,lower,limit,coverage});
+        if (!sequential()) requirements.push_back({at,metric,lower,limit,coverage});
         else {
             const auto before=requirements.size();
             const auto wavelength=r.has("wavelength_nm") ? r.get("wavelength_nm").number(true) : 0.;
@@ -157,6 +164,7 @@ Study::Study(Value root, Records& records) {
 std::vector<Study::Reading> Study::evaluate(Workspace& work, const Point& delta, const Point& settings) const {
     // Recreate every pose from nominal, including the fixed seat before actuation.
     // Neither optical errors nor the preceding candidate can change the stops.
+    if (system) return trace_surfaces(delta,settings);
     if (ordered) return trace_ordered(delta,settings);
     work.packed.sf = bench.packed.sf;
     if (!parts.empty()) {
@@ -228,6 +236,17 @@ std::vector<Study::Reading> Study::evaluate(Workspace& work, const Point& delta,
     return out;
 }
 
+void Study::describe_requirement(std::ostream& out,const Requirement& r) const {
+    out << "\"at\":" << quote(r.detector) << ",\"measure\":" << quote(r.measure)
+        << ",\"" << (r.lower ? "min" : "max") << "\":" << r.limit
+        << ",\"min_coverage\":" << r.coverage;
+    if (sequential()) {
+        auto field=fields[r.channel/bench.sources.size()];
+        out << ",\"field_deg\":[" << field[0] << ',' << field[1] << "],\"wavelength_nm\":"
+            << bench.sources[r.channel%bench.sources.size()].wavelength_nm;
+    }
+}
+
 std::pair<double,bool> Study::measurement(size_t i, const Reading& v) const {
     const auto& r=requirements[i];
     const double value = r.measure=="throughput" ? v.throughput : r.measure=="coverage" ? v.coverage :
@@ -252,7 +271,7 @@ std::string Study::run(size_t samples, std::uint64_t seed, size_t first, bool de
     check(first+count-1 <= 0xffffffffULL, "trial index exceeds replay range");
     // Limit simultaneous launch storage on large benches. The transport
     // kernel also allocates space for active branches and detector arrivals.
-    workers = std::min(workers, std::max<size_t>(1, 2000000 / std::max<size_t>(1,ordered ? rays : launches)));
+    workers = std::min(workers, std::max<size_t>(1, 2000000 / std::max<size_t>(1,sequential() ? rays : launches)));
     struct Trial {
         std::vector<double> delta;
         std::vector<Reading> readings;
@@ -264,13 +283,14 @@ std::string Study::run(size_t samples, std::uint64_t seed, size_t first, bool de
     out << "{\"method\":\"" << (sensitivity ? "sensitivity" : "monte_carlo")
         << "\",\"seed\":" << seed << ",\"first\":" << first << ",\"samples\":" << count
         << ",\"rays_per_trial\":" << launches;
-    if (ordered) out << ",\"kind\":\"sequential\",\"rays_per_wavelength\":" << rays;
+    if (sequential()) out << ",\"kind\":\"" << (system ? "sequential-surfaces" : "sequential")
+                          << "\",\"rays_per_wavelength\":" << rays;
     out << ",\"errors\":[";
     for (size_t i=0; i<errors.size(); ++i) {
         const auto& e = errors[i];
         if (i) out << ',';
         out << "{\"name\":" << quote(e.name) << ",\"of\":" << quote(e.target) << ",\"vary\":" << quote(e.axis)
-            << ",\"unit\":\"" << (e.axis=="index" ? "index" : e.rotation ? "deg" : "mm") << "\",\""
+            << ",\"unit\":\"" << (e.axis=="a2" || e.term ? "coefficient" : e.axis=="conic" ? "conic" : e.axis=="index" ? "index" : e.rotation ? "deg" : "mm") << "\",\""
             << (e.normal ? "sigma" : "half_width") << "\":" << e.scale;
         if (e.bias) out << ",\"bias\":" << e.bias;
         out << '}';
@@ -385,19 +405,14 @@ std::string Study::run(size_t samples, std::uint64_t seed, size_t first, bool de
     for (size_t i=0; i<requirements.size(); ++i) {
         const auto& r = requirements[i];
         if (i) out << ',';
-        out << "{\"at\":" << quote(r.detector) << ",\"measure\":" << quote(r.measure)
-            << ",\"" << (r.lower ? "min" : "max") << "\":" << r.limit
-            << ",\"min_coverage\":" << r.coverage << ",\"failures\":" << failures[i];
-        if (ordered) {
-            auto field=fields[r.channel/bench.sources.size()];
-            out << ",\"field_deg\":[" << field[0] << ',' << field[1] << "],\"wavelength_nm\":"
-                << bench.sources[r.channel%bench.sources.size()].wavelength_nm;
-        }
+        out << '{';
+        describe_requirement(out,r);
+        out << ",\"failures\":" << failures[i];
         if (compensate) out << ",\"aligned_failures\":" << aligned_failures[i];
         out << '}';
     }
     out << "],\"passed\":" << passed;
-    if (ordered || !parts.empty()) out << ",\"invalid_geometry\":" << invalid;
+    if (sequential() || !parts.empty()) out << ",\"invalid_geometry\":" << invalid;
     auto yield_report=[&](size_t successes,std::optional<size_t> failure) {
         if (sensitivity) return;
         out << ",\"first_failure\":" << (failure ? std::to_string(*failure) : "null");

@@ -161,10 +161,10 @@ runs the geometric transport with one thread per assembly and reduces results
 in index order. Set `OPTOMECH_NUM_THREADS` to limit parallelism. Use
 `first=` to run a contiguous subset of Monte Carlo trials.
 
-The study supports scalar geometric beams and centered singlet prescriptions.
+The study supports scalar geometric beams, singlet prescriptions and ordered surface tables.
 It excludes wave propagation, polarization, ghosts, translation stages, collisions
-and CAD qualification. Compound and cylindrical lenses cannot be targets of
-manufacturing errors.
+and CAD qualification. On installed benches, compound and cylindrical lenses cannot be targets of
+manufacturing errors. Use a surface table for cemented optics.
 A truncated trace aborts the study. A low yield does not predict aligned yield.
 
 ## Robust design and tolerance allocation
@@ -520,6 +520,121 @@ Trial 302 used all 0.30 mm of negative focus travel. At 486.1 nm and a
 An independent trace of that channel at each of the 121 permitted settings
 confirmed that the lower stop was the best available setting.
 
+## Surface-table tolerancing
+
+Use [the cemented doublet](../examples/tolerancing/doublet.yaml) to trace a
+finite object through a stop, two glasses sharing a curved interface and a
+conic rear surface with polynomial terms. The study uses the native ordered
+surface tracer for all assemblies. Both the standalone CLI and the prepared
+Python study consume the same YAML.
+
+```sh
+optomech tolerance examples/tolerancing/doublet.yaml --sensitivity --compensate
+optomech tolerance examples/tolerancing/doublet.yaml --monte-carlo 128 --seed 73 --compensate
+optomech tolerance examples/tolerancing/doublet.yaml --worst-case --compensate --report worst.html
+```
+
+Start with `kind: sequential-surfaces` and add a `tolerancing` mapping.
+The surface numbers match the input table, including coordinate breaks.
+`S0` is the object. In this example `S1` is the stop, `S3` is the cemented
+interface, `S4` is the exit face and `S5` is the image. A change to `S3`
+moves or reshapes the shared interface only once.
+
+```yaml
+tolerancing:
+  rays_per_wavelength: 73
+  errors:
+    - {of: S3, vary: radius, half_width_mm: 0.05}
+    - {of: S3, vary: index, sigma_index: 0.0003}
+    - {of: S4, vary: a4, half_width_coefficient: 1.0e-8}
+    - {of: S4, vary: thickness, half_width_mm: 0.3}
+  requirements:
+    - {at: image, measure: rms_radius_mm, max: 0.987}
+    - {at: image, measure: throughput, min: 0.8}
+  compensators:
+    - {of: S4, vary: adjust_gap_mm, min: -0.3, max: 0.3, resolution: 0.025}
+  max_evaluations: 26
+```
+
+The following scale suffixes apply to both `half_width_` and `sigma_`.
+
+| Variable | Suffix | Meaning |
+|---|---|---|
+| `radius` | mm | Signed finite radius |
+| `thickness` | mm | Nonzero finite distance to the next row, including the signed image gap in a folded design |
+| `semi_diameter` | mm | Finite clear radius |
+| `index` | index | Offset added at every wavelength to the medium after this row, retained through mirrors and breaks |
+| `conic` | conic | Dimensionless conic constant on a curved surface |
+| `a2`, `a4`, `a6`, … | coefficient | Additive coefficient of the indicated radial power. For power p the unit is mm^(1−p). Supply a finite aperture and include the A4 or higher term in the nominal list, even if zero. |
+| `decenter_x`, `decenter_y` | mm | Transverse displacement in the incoming coordinate frame |
+| `tilt_x_deg`, `tilt_y_deg`, `roll_deg` | deg | Changes to the row's X, Y or Z Euler angle |
+
+Decenter and tilt must follow the stop. An optical row changes its own pose.
+A coordinate break transforms subsequent rows. The entrance pupil diameter
+stays fixed at its nominal value. Entrance pupil location and iterative
+aiming are recomputed for each assembly and wavelength. Fields default to
+the table's `fields_deg` and can be overridden in the study. Every selected
+channel must pass independently, including channels with zero nominal weight.
+Use a fixed configuration, with any design optimization already applied.
+For imported designs, convert to surface YAML first and then attach the study.
+Keep the study file separately when exchanging optical geometry.
+
+Nonpositive apertures or indices, sign reversals of nonzero thicknesses or
+radii and non-real conic rims invalidate the trial. Positive centered gaps
+between ordinary adjacent forward profiles are checked for intersection.
+This clearance check does not certify tilted, decentered, folded or A2
+surfaces. Verify mechanical clearance separately. The model traces scalar
+geometric rays and uses scalar coating powers or Fresnel transmission.
+
+### Validation and regression limits
+
+The doublet requirement is an illustrative threshold near nominal RMS for
+this 73-ray sample. It is not a production acceptance specification. For
+repeatable cross-engine checks run the following command.
+
+```sh
+uv run --with optiland==0.7.1 pytest -q tests/verification/test_surface_trace_vs_optiland.py
+```
+
+The independent reference rebuilds four perturbed doublets in Optiland
+at front radii 49.85 and 50.15 mm or image gaps 39.7 and 40.3 mm. Two
+fields and three wavelengths yield 24 RMS comparisons at 1e−9 mm absolute
+tolerance and 24 transmission comparisons at 1e−12. The power reference
+uses the unpolarized Fresnel equations with directions from Optiland.
+Additional tests cover exact plane-interface losses, internal stop aiming,
+coordinate breaks, a folded paraboloid and discrete refocus.
+
+```sh
+uv run python benchmarks/tolerance_consolidation.py > build/tolerance-baseline.json
+uv run python benchmarks/tolerance_consolidation.py --baseline build/tolerance-baseline.json
+```
+
+Create a baseline on a quiet machine before changing the engine. Repeat
+with the same platform and worker count. Each run compares complete reports
+across workers and checks the per-assembly trace budget. The comparison
+rejects changes in population, pass counts or adjustment traces and fails
+when median elapsed time rises by more than 25% in any case. Change
+`--max-slowdown-pct` for a different local timing limit. Inspect changed
+optical results before accepting a new baseline.
+
+Measured on a shared macOS arm64 machine with seed 73 and 128 assemblies.
+Each cell gives the baseline and repeat median time in milliseconds for
+15 warm samples. Short jobs use batches of calls to reduce scheduling noise.
+The two runs use identical binaries. Preparation is excluded.
+
+| Study | Rays per assembly | As built → adjusted passes | 1 worker (ms) | 10 workers (ms) |
+|---|---:|---:|---:|---:|
+| Mounted mirror | 1 | 8 → 82 | 2.00 / 1.93 | 0.96 / 0.83 |
+| Air-spaced pair | 1200 | 77 → 128 | 29.10 / 25.25 | 9.43 / 5.83 |
+| Cemented doublet | 438 | 67 → 118 | 340.72 / 210.03 | 69.99 / 51.74 |
+
+The repeat stayed inside the slowdown limit. Shorter seven-sample runs
+exceeded it under variable load with identical binaries. Use a quiet,
+dedicated machine to compare releases. These illustrative pass counts
+apply to the sample, the declared adjustment travel and the specified
+thresholds. The doublet searches up to 25 discrete settings. It also
+traces a polynomial exit surface.
+
 ## Recover failed assemblies
 
 Use the [mounted fold mirror](../examples/tolerancing/recovery.yaml) to compare
@@ -574,6 +689,15 @@ final positioning error. A replay reproduces it using a separate random
 stream from the assembly errors. Sensitivity uses seed zero.
 
 ### Search and verification
+
+When the complete discrete grid fits the evaluation budget, the solver
+checks remaining settings until it finds a pass or exhausts the grid.
+The zero command reuses the initial reading. One trace is reserved for
+physical verification. Mixed searches also probe coarse travel limits.
+For a compensated worst case, inspect `alignment.settings` for the selected
+commands, actual settings and travel bounds. Measurements include the
+limit, coverage threshold and, for ordered designs, field and wavelength.
+
 
 Without `--compensate`, the command only scores as-built assemblies. With
 compensation, passing units retain their initial settings and cost no extra

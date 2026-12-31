@@ -67,24 +67,28 @@ om::ordered::Summary trace_wedged(const std::vector<Face>& faces, const std::vec
 }
 
 void Study::prepare_ordered(const Value& root, const Value& spec, Records& records) {
-    ordered=prescription(root);
+    if (root.str("kind")=="sequential-surfaces") prepare_surfaces(root,records);
+    else {
+        ordered=prescription(root);
+        // Resolve glass dispersion once with the same catalog as fixed_report.
+        bench=build_scene(parse_yaml(ordered->bench()),records,LaunchMode::Batched);
+    }
     const double count=spec.num("rays_per_wavelength",200);
     require(count>=1 && count<=1000000 && std::floor(count)==count,"invalid rays_per_wavelength");
     rays=size_t(count);
-    if (spec.has("fields_deg")) {
-        for (const auto& field:spec.get("fields_deg").list()) {
+    const auto& angles=system && !spec.has("fields_deg") ? root : spec;
+    if (angles.has("fields_deg")) {
+        for (const auto& field:angles.get("fields_deg").list()) {
             const auto& xy=field.list();
             require(xy.size()==2,"expected [x, y] field angles");
             fields.push_back({xy[0].number(),xy[1].number()});
             om::ordered::Illumination(fields.back(),0); // validate angular domain
         }
     } else fields.push_back({});
-    require(!fields.empty() && fields.size()*ordered->wavelengths.size()<=1024,"expected 1 to 1024 field/wavelength pairs");
-    launches=rays*fields.size()*ordered->wavelengths.size();
+    require(!fields.empty() && fields.size()*bench.sources.size()<=1024,"expected 1 to 1024 field/wavelength pairs");
+    launches=rays*fields.size()*bench.sources.size();
     pupil.reserve(rays);
     for (size_t i=0;i<rays;++i) pupil.push_back(sunflower(i,rays));
-    // Resolve glass dispersion once with the same catalog as fixed_report.
-    bench=build_scene(parse_yaml(ordered->bench()),records,LaunchMode::Batched);
 }
 
 void Study::add_manufacturing(Error& error) {

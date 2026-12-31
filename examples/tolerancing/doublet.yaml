@@ -1,0 +1,30 @@
+# Synthetic exchange example. Surface 3 is the cemented glass interface (object is surface 0).
+kind: sequential-surfaces
+name: Cemented objective
+entrance_pupil_mm: 4
+wavelengths_nm: [486.1, 587.6, 656.3]
+primary: 2
+wavelength_weights: [1, 2, 1]
+fields_deg: [[0, 0], [1, -2]]
+field_weights: [1, 0.5]
+surfaces:
+  - {thickness: 200}
+  - {stop: true, semi_diameter: 2, thickness: 3}
+  - {radius: 50, thickness: 4, material: N-BK7, semi_diameter: 6}
+  - {radius: -25, thickness: 2, material: N-SF5, semi_diameter: 6}
+  - {radius: -80, thickness: 40, semi_diameter: 5, conic: -0.5, asphere: [1.0e-7, -2.0e-10]}
+  - {}
+tolerancing:
+  rays_per_wavelength: 73
+  errors:
+    - {of: S2, vary: radius, half_width_mm: 0.15}
+    - {of: S3, vary: radius, half_width_mm: 0.05}
+    - {of: S3, vary: index, sigma_index: 0.0003}
+    - {of: S2, vary: thickness, half_width_mm: 0.05}
+    - {of: S4, vary: thickness, half_width_mm: 0.3}
+  requirements:
+    - {at: image, measure: rms_radius_mm, max: 0.987}
+    - {at: image, measure: throughput, min: 0.8}
+  compensators:
+    - {of: S4, vary: adjust_gap_mm, min: -0.3, max: 0.3, resolution: 0.025}
+  max_evaluations: 26

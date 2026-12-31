@@ -104,6 +104,15 @@ def check(folder: Path, *, cad: bool = True, native: bool = False, split: bool =
     assert paired["passed"] < paired["aligned"]["passed"] < 32
     single = json.loads(run("tolerance", recovery, "--compensate", "--replay", "7", "--seed", "73"))
     assert single["trials"] == [paired["trials"][7]]
+    doublet = EXAMPLES / "tolerancing/doublet.yaml"
+    table = json.loads(run("tolerance", doublet, "--compensate"))
+    assert table["kind"] == "sequential-surfaces" and len(table["requirements"]) == 12
+    assert table["passed"] < table["aligned"]["passed"]
+    witness = json.loads(run("tolerance", doublet, "--worst-case", "--compensate", "--report", "worst.html"))
+    limiting = witness["measurements"][witness["limiting_requirement"]]
+    assert limiting["wavelength_nm"] in (486.1, 587.6, 656.3) and "field_deg" in limiting
+    assert witness["alignment"]["settings"][0]["of"] == "S4"
+    assert "adjust_gap_mm" in (folder / "worst.html").read_text(encoding="utf-8")
     prescription = EXAMPLES / "tolerancing/prescription.yaml"
     refocus = json.loads(run("tolerance", prescription, "--compensate"))
     assert refocus["kind"] == "sequential" and refocus["rays_per_trial"] == 1200

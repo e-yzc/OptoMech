@@ -23,6 +23,8 @@ Use `optomech tolerance examples/tolerancing/robust.yaml` with `--worst-case`,
 `--robust-design` or `--allocate` for [correlated errors and production yield](tolerancing.md#robust-design-and-tolerance-allocation).
 Run `optomech tolerance examples/tolerancing/cost.yaml --allocate --seed 73`
 to [maximize yield within a price limit](tolerancing.md#cost-and-yield-optimization).
+Use `optomech tolerance examples/tolerancing/doublet.yaml --worst-case --compensate`
+for [cemented interfaces and ordered surface errors](tolerancing.md#surface-table-tolerancing).
 Add `--report cost.html` or `--report cost.csv` to [export a new report](tolerancing.md#reports-and-visualization).
 
 ## Lightweight installation and Python
