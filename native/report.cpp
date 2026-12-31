@@ -2044,13 +2044,18 @@ std::string inline_optimize(Value& root, Records& records, size_t workers, const
     params.workers=workers;
     size_t evaluations=0;
     Point positions;
+    auto coordinates=[&](const Point& point) {
+        Point values;
+        for (const auto& m:moves)
+            values.push_back(point==start ? m.initial : m.position(point[m.variable]));
+        return values;
+    };
     auto evaluate=[&](const Point& point,bool verify=false) {
         ++evaluations;
-        positions.clear();
+        positions=coordinates(point);
         for (size_t i=0;i<moves.size();++i) {
             const auto& m=moves[i];
-            double p=point==start ? m.initial : m.position(point[m.variable]);
-            positions.push_back(p);
+            const double p=positions[i];
             for (auto [index,offset] : m.origins) packed.sf[index]=p+offset;
         }
         auto result=om::transport::trace(scene.rays,packed,params);
@@ -2095,17 +2100,24 @@ std::string inline_optimize(Value& root, Records& records, size_t workers, const
         score.measure(rules,groups);
         return score;
     };
-    std::map<Point,Rank> cache;
+    std::map<Point,Score> cache;
     auto first=evaluate(start);
-    cache[start]=first.rank;
+    cache[coordinates(start)]=first;
     auto probe=[&](const Point& p) {
-        auto [it,fresh]=cache.try_emplace(p);
-        if (fresh) it->second=evaluate(p).rank;
-        return std::make_pair(it->second,string{});
+        auto [it,fresh]=cache.try_emplace(coordinates(p));
+        if (fresh) it->second=evaluate(p);
+        return std::make_pair(it->second.rank,string{});
+    };
+    auto measures=[&](const Point& p) {
+        const auto& s=cache.at(coordinates(p));
+        if (s.rank.front()>=2 || rules.size()<2) return Point{};
+        auto values=s.values;
+        for (size_t i=1;i<rules.size();++i) values[i]=rules[i].margin(values[i]);
+        return values;
     };
     size_t rotations=0;
     auto result=poll(start,first.rank,first.rank.front()<2,maximum,1e-5,probe,
-                     [&]{return placement_basis(start.size(),rotations++);});
+                     [&]{return placement_basis(start.size(),rotations++);},measures,[](const auto&){},rules.size()>1);
     auto final=evaluate(result.x,true);
     supported(final.rank.front()<2);
     auto label=[&](size_t i) {return R"({"source":)"+quote(scene.sources[final.limiting[i]].name)+R"(,"field":null})";};

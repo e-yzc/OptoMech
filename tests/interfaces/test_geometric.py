@@ -11,6 +11,35 @@ from optomech import geometric_trace, load_scene, trace, wave
 EXAMPLES = Path(__file__).resolve().parents[2] / "examples"
 
 
+def test_indexed_scene_preserves_clips_and_blockers(tmp_path):
+    path = tmp_path / "apertures.yaml"
+    scene = {
+        "sources": [dict(name="beam", type="collimated", position=[0, 0, 0], yaw_deg=0,
+                         diameter=10, wavelength_nm=550, rays=513)],
+        "elements": [
+            dict(name="sample", type="monitor", position=[10, 0, 0], yaw_deg=0, diameter=7),
+            dict(name="sensor", type="detector", position=[40, 0, 0], yaw_deg=0, size=[6, 6]),
+        ],
+        "obstacles": [dict(name="bar", center=[25, 0, 0], size=[1, 2, 8], yaw_deg=21)],
+    }
+    path.write_text(json.dumps(scene))
+    reference = geometric_trace(path, hits=True)
+    assert reference["rays_blocked"] and reference["hits"]
+    assert sum(s["clipped"] for s in reference["surfaces"]) > 0
+
+    # Force a tree walk with the active objects spread across several leaves.
+    scene["elements"].extend(
+        dict(name=f"side{i}", type="mirror", position=[2 * i, 30 * (-1)**i, 0],
+             yaw_deg=0, diameter=9, reflectance=1)
+        for i in range(24)
+    )
+    path.write_text(json.dumps(scene))
+    indexed = geometric_trace(path, hits=True)
+    assert indexed["surfaces"][:2] == reference["surfaces"]
+    for key in ("blocked", "hits", "detectors", "rays_escaped", "rays_blocked"):
+        assert indexed[key] == reference[key]
+
+
 def test_bench_report_tracks_obstructions_and_separate_return_wavefronts(tmp_path):
     from optomech._native import native
     from optomech.analysis.report import summarize

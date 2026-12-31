@@ -8,6 +8,7 @@
 #include <algorithm>
 #include <cmath>
 #include <limits>
+#include <numeric>
 #include <stdexcept>
 #include <unordered_map>
 #include <utility>
@@ -79,6 +80,7 @@ struct Step {
     double distance;
     I object;
     Interaction hit;
+    ClipRange clips;
 };
 
 template <bool polarized>
@@ -91,27 +93,36 @@ void advance(const Tables &t, const Params &params, const State *rays, const Pol
         const auto &[sf, si, sa, sp, bf, nt, ss, xf, xi, xo, direction] = t;
         for (size_t w = start; w < end; ++w) {
             View<double, 1> clip{scratch + w * (n + nhits), {n}}, hits{scratch + w * (n + nhits) + n, {nhits}};
+            // Indexed walks only touch a subset of surfaces. Clear the scratch
+            // once per worker, then recycle the written span after each ray.
+            const bool indexed = params.cull && xi.shape[0];
+            if (indexed)
+                for (I c = 0; c < n; ++c) clip(c) = Infinity;
             I hint = -1;
             for (size_t i = w * rows / workers; i < (w + 1) * rows / workers; ++i) {
                 const auto &r = rays[i];
                 const auto [x, y, z] = r.pos;
                 const auto [dx, dy, dz] = r.dir;
-                auto &[distance, k, hit] = steps[i];
+                auto &[distance, k, hit, clips] = steps[i];
                 for (I j = 0; j < nhits; ++j) hits(j) = Infinity;
-                if (params.cull && xi.shape[0]) {
+                if (indexed) {
+                    clips = {n, 0};
                     std::tie(distance, k) = nearest_indexed(x, y, z, dx, dy, dz, n, b, epsilon,
-                        sf, si, sa, sp, bf, xf, xi, xo, xi.shape[0], clip, hits, hint, true);
+                        sf, si, sa, sp, bf, xf, xi, xo, xi.shape[0], clip, hits, hint, false, &clips);
                     hint = k;
                 } else {
+                    clips = {0, n};
                     std::tie(distance, k) = nearest_ray(x, y, z, dx, dy, dz, n, b, epsilon,
                         params.cull, sf, si, sa, sp, bf, clip, hits);
+                }
+                for (I c = clips.first; c < clips.end; ++c) {
+                    clipping[i * n + c] = clip(c) < distance;
+                    if (indexed) clip(c) = Infinity;
                 }
                 if (nhits && monitor_tie(k, distance, epsilon, si, hits) >= 0) {
                     k = -3;
                     continue;
                 }
-                for (I c = 0; c < n; ++c)
-                    clipping[i * n + c] = clip(c) < distance;
                 const auto [a, b0, c, d, e, f] = polarized ? pol[i].field : RayField{};
                 hit = interact_ray(k, distance, x, y, z, dx, dy, dz, r.medium, r.power, r.opl,
                                    r.wi, r.path, r.order < order_limit, polarized && tracked(a, b0, c, d, e, f),
@@ -187,6 +198,103 @@ struct Totals {
     }
 };
 } // namespace
+
+void SceneIndex::build(physics::View<const double, 2> sf, physics::View<const double, 2> bf,
+                       I minimum, I leaf) {
+    using namespace physics;
+    require(sf.shape[1] == NF && bf.shape[1] >= NB && leaf > 0, "Invalid spatial index inputs");
+    const I n = sf.shape[0], count = n + bf.shape[0];
+    auto clear = [&] {
+        bounds.clear();
+        nodes.clear();
+        order.clear();
+    };
+    if (!count || count < minimum) return clear();
+
+    // Surface spheres cover near-aperture misses too. For bodies, intersect
+    // the sphere's box with the world bounds of the oriented box or cylinder.
+    struct Object { Vec center, extent; };
+    std::vector<Object> objects(count);
+    for (I k = 0; k < count; ++k) {
+        auto &[center, extent] = objects[k];
+        const I j = k - n;
+        const double radius = std::sqrt(k < n ? sf(k, BR2) : bf(j, B_BR2));
+        if (!std::isfinite(radius)) return clear(); // Fall back to the linear search.
+        for (I a = 0; a < 3; ++a) {
+            center[a] = k < n ? sf(k, O + a) : bf(j, B_C + a);
+            if (!std::isfinite(center[a])) return clear();
+            extent[a] = radius;
+            if (k >= n) {
+                double half = 0;
+                for (I d = 0; d < 3; ++d) {
+                    const I h = d == 1 && bf(j, B_ROUND) ? 0 : d;
+                    half += std::abs(bf(j, B_AX + 3 * d + a)) * bf(j, B_H + h);
+                }
+                if (half >= 0) extent[a] = std::min(radius, half);
+            }
+        }
+    }
+
+    if (I(order.size()) != count || previous_leaf != leaf) {
+        clear();
+        previous_leaf = leaf;
+        order.resize(count);
+        std::iota(order.begin(), order.end(), I(0));
+        auto emit = [&](auto &self, I first, I end) -> void {
+            const I node = I(nodes.size()) / NXI;
+            nodes.insert(nodes.end(), {first, 0, 0});
+            if (end - first <= leaf) {
+                nodes[node * NXI + X_COUNT] = end - first;
+            } else {
+                Vec lo = objects[order[first]].center, hi = lo;
+                for (I i = first + 1; i < end; ++i)
+                    for (I a = 0; a < 3; ++a) {
+                        lo[a] = std::min(lo[a], objects[order[i]].center[a]);
+                        hi[a] = std::max(hi[a], objects[order[i]].center[a]);
+                    }
+                I axis = 0;
+                for (I a = 1; a < 3; ++a)
+                    if (hi[a] - lo[a] > hi[axis] - lo[axis]) axis = a;
+                const I mid = first + (end - first) / 2;
+                std::nth_element(order.begin() + first, order.begin() + mid, order.begin() + end,
+                    [&](I i, I j) {
+                        return std::tie(objects[i].center[axis], i) < std::tie(objects[j].center[axis], j);
+                    });
+                self(self, first, mid);
+                self(self, mid, end);
+            }
+            nodes[node * NXI + X_SKIP] = I(nodes.size()) / NXI;
+        };
+        emit(emit, 0, count);
+    }
+
+    // Reverse depth-first order visits both children before their parent.
+    const I size = I(nodes.size()) / NXI;
+    bounds.resize(size * NX);
+    for (I i = size; i-- > 0;) {
+        const I first = nodes[i * NXI + X_FIRST], length = nodes[i * NXI + X_COUNT];
+        auto *box = bounds.data() + i * NX;
+        if (length) {
+            for (I a = 0; a < 3; ++a) {
+                double lo = Infinity, hi = -Infinity;
+                for (I j = first; j < first + length; ++j) {
+                    const auto &[center, extent] = objects[order[j]];
+                    lo = std::min(lo, center[a] - extent[a]);
+                    hi = std::max(hi, center[a] + extent[a]);
+                }
+                box[X_LO + a] = lo - (1e-6 + 1e-9 * std::abs(lo));
+                box[X_HI + a] = hi + (1e-6 + 1e-9 * std::abs(hi));
+            }
+        } else {
+            const auto *left = box + NX;
+            const auto *right = bounds.data() + nodes[(i + 1) * NXI + X_SKIP] * NX;
+            for (I a = 0; a < 3; ++a) {
+                box[X_LO + a] = std::min(left[X_LO + a], right[X_LO + a]);
+                box[X_HI + a] = std::max(left[X_HI + a], right[X_HI + a]);
+            }
+        }
+    }
+}
 
 void BatchBudget::record(size_t bounce, I count, I ghost_count, I max_rays, I ghost_budget) {
     require(bounce <= active.size() && count >= ghost_count && ghost_count >= 0 &&
@@ -316,7 +424,7 @@ Result propagate(std::vector<State> live, const Tables &t, const Params &params,
                 const auto &h = steps[i].hit;
                 if (k == -3) throw std::invalid_argument("monitor coincides with another surface or body");
                 std::int32_t first = -1;
-                for (I c = 0; !r.order && c < n; ++c) {
+                for (I c = steps[i].clips.first; !r.order && c < steps[i].clips.end; ++c) {
                     if (clipping[i * n + c]) {
                         if (params.solid && k>=0 && k<n && params.solid[k]>=0 &&
                             params.solid[k]==params.solid[c]) continue;
@@ -563,7 +671,15 @@ Tables packed_tables(const Packed& p) {
 
 Result trace(const std::vector<Ray> &rays, const Packed &p, const Params &params,
              const std::vector<bool>* selected_ids) {
-    const auto t=packed_tables(p);
+    auto t = packed_tables(p);
+    SceneIndex index;
+    if (params.cull) {
+        index.build(t.sf, t.bf);
+        const I size = I(index.nodes.size()) / physics::NXI;
+        t.xf = {index.bounds.data(), {size, physics::NX}};
+        t.xi = {index.nodes.data(), {size, physics::NXI}};
+        t.xo = {index.order.data(), {I(index.order.size())}};
+    }
     std::vector<State> live;
     live.reserve(rays.size());
     std::vector<Polarization> pol;

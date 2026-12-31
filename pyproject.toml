@@ -28,6 +28,7 @@ Documentation = "https://github.com/e-yzc/OptoMech/blob/main/docs/commands.md"
 Issues = "https://github.com/e-yzc/OptoMech/issues"
 
 [project.optional-dependencies]
+search = ["scipy>=1.13"]
 # The CAD kernel (OpenCascade): STEP export, vendor bodies, the solid collision check, the viewer's meshes.
 # The tracer and optimizer run without it.
 # Meshes and vendor surfaces use the OCP bindings supplied by the 0.13 series.

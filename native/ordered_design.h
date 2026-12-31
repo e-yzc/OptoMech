@@ -1,5 +1,5 @@
 #pragma once
-#include "ordered_merit.h"
+#include "ordered_derivatives.h"
 #include "ordered_solve.h"
 #include "damped_search.h"
 #include "prescription.h"
@@ -13,6 +13,7 @@ using Tables = std::vector<std::vector<Face>>;
 struct Evaluation {
     Column data; // residuals followed by contiguous Jacobian columns
     Column measured;
+    bool constant_jacobian=false;
 };
 
 struct Design {
@@ -22,6 +23,7 @@ struct Design {
         std::vector<std::size_t> targets;
         std::vector<Objective> goals;
         std::size_t rows=0;
+        std::shared_ptr<const Columns[]> exit_rays{};
     };
     optomech::Prescription spec;
     std::size_t rays,batch,workers,rows=0;
@@ -89,6 +91,31 @@ struct Design {
                     throw std::invalid_argument("Reduce rays, variables or wavelengths to bound the sequential Jacobian");
             }
         }
+        // A final air gap moves only the detector. Keep the exit rays for
+        // every trial and slope, with a single 16 MiB budget across channels.
+        const auto blocks=(rays+strip-1)/strip;
+        if (lenses.size()==1 && lenses.front()+1==spec.lenses.size() &&
+            std::get<1>(spec.variables.front())=="gap_after" && !spec.focal_constraint &&
+            batch>=rays && !pupil_cache.empty() && spectra.size()<=16*1024*1024/(blocks*sizeof(Columns))) {
+            auto faces=faces_of(spec);
+            for (auto& s:spectra) {
+                set_indices(faces,s.colour);
+                std::unique_ptr<Columns[]> data(new (std::nothrow) Columns[blocks]);
+                if (data && PrefixBank::capture(data.get(),faces,launch(),spec.pupil,rays,workers,s.field,
+                                                pupil_cache.data(),blocks,faces.size()-1,1))
+                    s.exit_rays=std::move(data);
+            }
+        }
+    }
+
+    double launch() const { return -std::max(1.,spec.lenses.front().diameter); }
+
+    void set_indices(std::vector<Face>& faces, std::size_t colour) const {
+        for (std::size_t i=0;i<faces.size();++i) {
+            const auto& f=indices[colour][i];
+            faces[i].index=f.index;
+            faces[i].ratio=f.ratio;
+        }
     }
 
     // Eliminate the dependent radius before geometry checks and every
@@ -145,8 +172,53 @@ struct Design {
         return faces;
     }
 
+    // Spherical spot solves differentiate the nominal trace. Keep the
+    // numerical path for dependent radii, other merits and singular rays.
+    template<bool derivatives>
+    bool spot_evaluation(std::vector<Face>& faces, Evaluation& out) const {
+        if (spec.focal_constraint || pupil_cache.empty()) return false;
+        for (const auto& f:faces) if (f.profile) return false;
+        for (const auto& s:spectra)
+            if (s.goals.size()!=1 || s.goals[0].measure!=spot_radius || s.goals[0].target!=0) return false;
+        std::vector<Variation> vars;
+        if constexpr (derivatives) for (std::size_t j=0;j<lenses.size();++j) {
+            const auto k=2*lenses[j];
+            const auto& attr=std::get<1>(spec.variables[j]);
+            if (attr=="r1" || attr=="r2") {
+                const auto face=k+(attr=="r2");
+                const double c=faces[face].curvature;
+                vars.push_back({face,0.,-c*c});
+            } else if (attr=="thickness" || attr=="gap_after") {
+                vars.push_back({k+1+(attr=="gap_after"),1.,0.});
+            } else return false;
+        }
+        out.data.resize(rows*(1+vars.size()));
+        out.measured.resize(spectra.size());
+        std::size_t offset=0;
+        for (std::size_t i=0;i<spectra.size();++i) {
+            const auto& s=spectra[i];
+            set_indices(faces,s.colour);
+            if (!evaluate_spot<derivatives>(faces,vars,launch(),spec.pupil,rays,batch,workers,s.field,pupil_cache.data(),
+                               s.exit_rays.get(),s.goals[0].weight,rows,out.data.data()+offset,out.measured[i]))
+                return false;
+            offset+=s.rows;
+        }
+        for (double v:out.data) if (!std::isfinite(v)) return false;
+        // A detector translation leaves every transmitted direction and
+        // power unchanged. Subtracting the weighted centroid is linear too.
+        out.constant_jacobian=vars.size()==1 && vars.front().face==faces.size()-1;
+        return true;
+    }
+
     Evaluation evaluate(Column x, bool derivatives, Evaluation prior={}, bool forward=false) const {
         Tables tables{faces_of(prescription_at(x))};
+        // Trial points only need residuals. Use the same strip projection
+        // as the Jacobian, without propagating or storing any tangents.
+        {
+            Evaluation exact;
+            if (derivatives ? spot_evaluation<true>(tables.front(),exact)
+                            : spot_evaluation<false>(tables.front(),exact)) return exact;
+        }
         Column spans;
         if (derivatives) tables.reserve(1+2*x.size());
         if (derivatives) for (std::size_t j=0;j<x.size();++j) {
@@ -182,22 +254,19 @@ struct Design {
         const bool reuse=!prior.data.empty();
         auto& out=prior.data;
         out.resize(rows*(1+spans.size()));
-        const double launch=-std::max(1.,spec.lenses.front().diameter);
         std::size_t offset=0;
         for (const auto& s : spectra) {
-            for (auto& table : tables) for (std::size_t i=0;i<table.size();++i) {
-                const auto& f=indices[s.colour][i];
-                table[i].index=f.index;
-                table[i].ratio=f.ratio;
-            }
+            for (auto& table : tables) set_indices(table,s.colour);
+            Resume fixed;
+            if (s.exit_rays) fixed={s.exit_rays.get(),tables.front().size()-1};
             double* measurements=nullptr;
             if (!reuse) {
                 const auto n=prior.measured.size();
                 prior.measured.resize(n+s.goals.size());
                 measurements=prior.measured.data()+n;
             }
-            equations(tables,launch,spec.pupil,rays,batch,workers,s.goals,s.rows,spans.data(),
-                      out.data()+offset,measurements,s.field,rows,pupil_cache.empty()?nullptr:pupil_cache.data(),forward);
+            equations(tables,launch(),spec.pupil,rays,batch,workers,s.goals,s.rows,spans.data(),
+                      out.data()+offset,measurements,s.field,rows,pupil_cache.empty()?nullptr:pupil_cache.data(),forward,fixed);
             offset+=s.rows;
         }
         for (double v : out) if (!std::isfinite(v)) throw std::invalid_argument("Non-finite merit or slope at this prescription");

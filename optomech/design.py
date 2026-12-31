@@ -61,6 +61,12 @@ class PreparedDesign:
         self.ray_cost = rays_traced(self._base.scene, wave, reserve_retrace=True)
 
     @property
+    def _search_batch_size(self) -> int:
+        from .scene.build import TRACE_BYTES_MAX, trace_bytes
+
+        return max(1, int(TRACE_BYTES_MAX / max(1, trace_bytes(self._base.scene))))
+
+    @property
     def adjustment_limits(self) -> dict[str, tuple[float, float]]:
         """Absolute actuator limits in the same coordinates as evaluate()."""
         from .scene.articulation import adjustment_limits

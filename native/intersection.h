@@ -849,10 +849,16 @@ inline std::tuple<double, double> surface(I k, double px, double py, double pz, 
     return std::make_tuple(t_hit, t_clip);
 }
 
+// Half-open span of finite aperture misses written during a tree walk.
+struct ClipRange {
+    I first, end;
+};
+
 inline std::tuple<double, I> try_object(I k, double bt, I bk, double px, double py, double pz, double dx, double dy,
                                         double dz, double eps, bool cull, View<const double, 2> sf,
                                         View<const I, 2> si, View<const double, 2> sa, View<const double, 3> sp,
-                                        View<const double, 2> bf, View<double, 1> clip, View<double, 1> hits) {
+                                        View<const double, 2> bf, View<double, 1> clip, View<double, 1> hits,
+                                        ClipRange *range = nullptr) {
     I S, j, front;
     double th, tc, dz_local, tf;
     // Test object k (a surface below S, else body k - S) and return the nearer of it and (bt, bk). Ties go to the
@@ -867,6 +873,10 @@ inline std::tuple<double, I> try_object(I k, double bt, I bk, double px, double 
         } else {
             std::tie(th, tc) = surface(k, px, py, pz, dx, dy, dz, eps, sf, si, sa, sp);
             clip(k) = tc;
+            if (range && tc < Infinity) {
+                range->first = std::min(range->first, k);
+                range->end = std::max(range->end, k + 1);
+            }
         }
     } else {
         j = k - S;
@@ -933,7 +943,8 @@ inline std::tuple<double, I>
 nearest_indexed(double px, double py, double pz, double dx, double dy, double dz, I n_surfaces, I n_bodies,
                 double eps, View<const double, 2> sf, View<const I, 2> si, View<const double, 2> sa,
                 View<const double, 3> sp, View<const double, 2> bf, View<const double, 2> xf, View<const I, 2> xi,
-                View<const I, 1> xo, I n_nodes, View<double, 1> clip, View<double, 1> hits, I hint, bool clipping) {
+                View<const I, 1> xo, I n_nodes, View<double, 1> clip, View<double, 1> hits, I hint, bool clipping,
+                ClipRange *range = nullptr) {
     I S, k, bk, i, first, m, o, obj;
     double bt, ix, iy, iz, tn, tf;
     // _nearest_ray (with culling) through the scene's spatial index: the same (distance, index) and clip, bit for
@@ -956,7 +967,7 @@ nearest_indexed(double px, double py, double pz, double dx, double dy, double dz
     // bound the tree walk, always using this ray's own intersection and aperture.
     if (hint >= 0) {
         std::tie(bt, bk) =
-            try_object(hint, bt, bk, px, py, pz, dx, dy, dz, eps, true, sf, si, sa, sp, bf, clip, hits);
+            try_object(hint, bt, bk, px, py, pz, dx, dy, dz, eps, true, sf, si, sa, sp, bf, clip, hits, range);
     }
     ix = dx != 0.0 ? 1.0 / dx : 0.0;
     iy = dy != 0.0 ? 1.0 / dy : 0.0;
@@ -979,7 +990,7 @@ nearest_indexed(double px, double py, double pz, double dx, double dy, double dz
             obj = o < n_surfaces ? o : S + o - n_surfaces;
             if (obj != hint) {
                 std::tie(bt, bk) =
-                    try_object(obj, bt, bk, px, py, pz, dx, dy, dz, eps, true, sf, si, sa, sp, bf, clip, hits);
+                    try_object(obj, bt, bk, px, py, pz, dx, dy, dz, eps, true, sf, si, sa, sp, bf, clip, hits, range);
             }
         }
         i += 1;

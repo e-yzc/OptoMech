@@ -489,6 +489,24 @@ struct StopAimer {
     }
 };
 
+template<bool geometry_only>
+inline void centre_on_chief(Summary& result, const Illumination& beam, const std::vector<Face>& faces,
+                            double launch, double incident, const std::optional<StopAimer>& aimer = {}) {
+    // Compute moments about the chief to avoid subtracting the square of
+    // a large image height from a nearly identical second moment.
+    if (beam.tilted || faces.front().pose) {
+        const auto uv=aimer ? aimer->solve({0.,0.}).input : Coordinates{0.,0.};
+        Ray chief=beam.start(uv[0],uv[1],incident);
+        double z=launch;
+        for (std::size_t j=0; j<faces.size() && chief.status==detected; ++j)
+            chief=step<geometry_only>(faces[j],j,j+1==faces.size(),z,chief);
+        if (chief.status==detected) {
+            result.chief_x=chief.x;
+            result.chief_y=chief.y;
+        }
+    }
+}
+
 inline void launch_strip(Columns& out, const Illumination& beam, double launch, double pupil,
                          double incident, const Coordinates* points, std::size_t count,
                          std::size_t first, std::size_t n) {
@@ -548,20 +566,8 @@ inline Summary trace(const std::vector<Face>& faces, double launch, double pupil
         if (!object_distance || saved.columns) throw std::invalid_argument("Invalid aiming prescription");
         aimer.emplace(faces,stop_index,beam,launch,stop_radius,height_scale);
     }
-    // Compute moments about the chief to avoid subtracting the square of
-    // a large image height from a nearly identical second moment.
     const bool off_axis=beam.tilted || bool(faces.front().pose);
-    if (off_axis) {
-        const auto uv=aimer ? aimer->solve({0.,0.}).input : Coordinates{0.,0.};
-        Ray chief=beam.start(uv[0],uv[1],incident);
-        double z=launch;
-        for (std::size_t j=0; j<faces.size() && chief.status==detected; ++j)
-            chief=step<geometry_only>(faces[j],j,j+1==faces.size(),z,chief);
-        if (chief.status==detected) {
-            result.chief_x=chief.x;
-            result.chief_y=chief.y;
-        }
-    }
+    if (off_axis) centre_on_chief<geometry_only>(result,beam,faces,launch,incident,aimer);
     transport::for_launch_batches(count, batch_size, [&](std::size_t first, std::size_t last) {
         std::atomic<std::size_t> next{0};
         const auto stop = last-first;

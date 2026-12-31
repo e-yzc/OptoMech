@@ -22,11 +22,19 @@ class _Placement:
         history = any(e.type == "monitor" and e.name in measured for e in problem.scene.elements)
         self.design = prepare_scene(data, history=history, wave=False, device="cpu", installed=problem.installed)
         self.ray_cost = self.design.ray_cost
+        self._search_batch_size = self.design._search_batch_size
         self.names = [f"shift_{i}" for i in range(len(problem.variables))]
         self.final: Evaluation | None = None
 
     def values(self, params):
         return self.problem.values([params[key] for key in self.names], _DIGITS)
+
+    def _placement_key(self, params):
+        return tuple(self.values(params).items())
+
+    def evaluate_many(self, candidates):
+        return self.design.evaluate_many(
+            {f"{name}.{key}": value for (name, key), value in self.values(p).items()} for p in candidates)
 
     def evaluate(self, params):
         # Search the same grid that can be written back to YAML, including at contacts.
@@ -41,7 +49,7 @@ class _Placement:
 
 
 def solve_placement(problem, max_iterations, *, summarize=True, collision_mode="cad", use_vendor=False,
-                    verify_scene=None):
+                    verify_scene=None, strategy="hybrid", starts=1):
     spec = problem.scene.optimize
     design = _Placement(problem, verify_scene)
     bounds = dict(zip(design.names, zip(problem.lo, problem.hi), strict=True))
@@ -49,7 +57,7 @@ def solve_placement(problem, max_iterations, *, summarize=True, collision_mode="
     initial = {name: min(hi, max(lo, 0.0)) for name, (lo, hi) in bounds.items()}
     result = optimize_design(design, bounds, spec.objective, constraints=spec.constraints,
                              initial=initial, max_iterations=max_iterations,
-                             max_rays=problem.max_rays)
+                             max_rays=problem.max_rays, strategy=strategy, starts=starts)
     if design.final is None:
         raise SceneError(f"could not verify a placement ({result['status']})")
     end = design.final
@@ -64,6 +72,13 @@ def solve_placement(problem, max_iterations, *, summarize=True, collision_mode="
     shifts = {key: values[key] - start[key] for key in problem.output_limits}
     result["variables"] = [{"of": list(v.of), "vary": v.vary, "shift": shifts.get((v.of[0], v.vary), end.params[name])}
                            for name, v in zip(design.names, problem.variables)]
+    # The file may land on a stop after rounding. Report the actual
+    # shift and scene control names instead of internal shift indices.
+    result["search"].pop("active_bounds")
+    for v, low, high in zip(result["variables"], problem.lo, problem.hi, strict=True):
+        v["allowed"] = [low, high]
+        v["active_bound"] = "lower" if v["shift"] <= low + 5e-7 else "upper" if v["shift"] >= high - 5e-7 else None
+        v["at_limit"] = v["active_bound"] is not None
     result.pop("params", None)
     result["scene_diagnostics"] = report["diagnostics"] if report else None
     result["collisions"] = report["collisions"] if report else None

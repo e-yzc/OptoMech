@@ -1668,6 +1668,9 @@ dependencies = [
 cad = [
     { name = "build123d" },
 ]
+search = [
+    { name = "scipy" },
+]
 wave = [
     { name = "hcipy" },
 ]
@@ -1690,8 +1693,9 @@ requires-dist = [
     { name = "mcp", specifier = ">=2.3.0" },
     { name = "numpy", specifier = ">=2.0" },
     { name = "pyyaml", specifier = ">=6.0.3" },
+    { name = "scipy", marker = "extra == 'search'", specifier = ">=1.13" },
 ]
-provides-extras = ["cad", "wave"]
+provides-extras = ["search", "cad", "wave"]
 
 [package.metadata.requires-dev]
 dev = [

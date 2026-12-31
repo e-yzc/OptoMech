@@ -118,3 +118,45 @@ def test_reject_unsafe_buffers(packed):
             native.nearest(**{**args, key: value}, workers=1)
     with pytest.raises(ValueError):
         native.nearest(**args, workers=args["scratch"].shape[0] + 1)
+
+
+def test_index_refits_after_surfaces_cross_and_keeps_previous_arrays():
+    from types import SimpleNamespace
+
+    from optomech.engine.packing import _Posed
+
+    sf = np.zeros((7, K.NF)).view(_Posed)
+    sf.nominal = SimpleNamespace(cache={})
+    sf[:, K.O] = np.arange(len(sf)) * 10
+    sf[:, K.BR2] = 1
+    bf = np.empty((0, K.NB))
+    first = K.pack_index(sf, bf, min_objects=1, leaf=2)
+    original = tuple(a.copy() for a in first)
+    sf[:, K.O] = sf[::-1, K.O] + 100
+    xf, xi, xo = K.pack_index(sf, bf, min_objects=1, leaf=2)
+    for a, b in zip(first, original):
+        np.testing.assert_array_equal(a, b)
+    np.testing.assert_array_equal(xi, original[1])
+    np.testing.assert_array_equal(xo, original[2])
+    for box, node in zip(xf, xi):
+        start, count = node[K.X_FIRST], node[K.X_COUNT]
+        if count:
+            x = sf[xo[start:start + count], K.O]
+            assert box[K.X_LO] < x.min() - 1 and box[K.X_HI] > x.max() + 1
+    fresh = K.pack_index(np.asarray(sf), bf, min_objects=1, leaf=2)
+    np.testing.assert_array_equal(xf[0], fresh[0][0])
+
+
+def test_index_bounds_rotated_cylinder_and_falls_back_for_unbounded_objects():
+    sf = np.empty((0, K.NF))
+    bf = np.zeros((1, K.NB))
+    bf[0, K.B_AX:K.B_AX + 9] = [0, 1, 0, 0, 0, 1, 1, 0, 0]
+    bf[0, K.B_H:K.B_H + 3] = [2, 0, 5]
+    bf[0, K.B_ROUND] = 1
+    bf[0, K.B_BR2] = 33
+    xf, _, _ = K.pack_index(sf, bf, min_objects=1)
+    np.testing.assert_allclose(xf[0], [-5, -2, -2, 5, 2, 2], atol=2e-6)
+    bf[0, K.B_BR2] = np.inf
+    assert all(len(a) == 0 for a in K.pack_index(sf, bf, min_objects=1))
+    with pytest.raises(ValueError, match="spatial index"):
+        K.pack_index(sf, bf, min_objects=1, leaf=0)

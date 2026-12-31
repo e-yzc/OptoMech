@@ -637,6 +637,7 @@ class _SceneDoc:
                 result["remounted"] = True
                 # Slopes used the original mounting hardware.
                 result.pop("sensitivity", None)
+                result["search"]["model"] = None
                 if result.get("merit", {}).get("end", 0) is None:
                     result["valid"] = False
             with self.lock:

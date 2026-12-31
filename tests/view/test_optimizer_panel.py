@@ -85,3 +85,41 @@ $('optClear').onclick();
 assert.ok($('optRun').disabled);
 """
     subprocess.run(["node", "--input-type=module", "-"], input=script, text=True, check=True)
+
+
+@pytest.mark.skipif(not shutil.which("node"), reason="Node.js needed for viewer controls")
+def test_search_chart_tracks_rays_and_handles_missing_measurements():
+    script = (Path(__file__).parents[2] / "optomech/view/static/optimizer.js").read_text()
+    script += """
+import assert from 'node:assert/strict';
+function h(tag,attrs={},...children) {
+  return {tag,...attrs,children,append(...items){children.push(...items)},
+    setAttribute(k,v){this[k]=v},getBoundingClientRect(){return {left:0,width:100}}};
+}
+const document={createElementNS:(_,tag)=>h(tag)};
+function draw(values) {
+  const history = values.map((value,i)=>({value,rays:[3,6,6,27][i],trial:i,
+    kind:['start','accepted','rejected','verification'][i]}));
+  const result={iterations:1,rays_traced:27,search:{history,accepted:1,rejected:1}};
+  return progressPlot(h,String,result);
+}
+const chart=draw([-1,-2,null,-1.8]);
+const slider=chart.children[1].children[1], readout=chart.children[2];
+assert.equal(slider.role,'slider');
+assert.match(readout.textContent,/Final check · 27 rays · -1.8/);
+function press(key){slider.onkeydown({key,preventDefault(){}});}
+press('Home');
+assert.match(readout.textContent,/Start · 3 rays/);
+press('ArrowRight');
+assert.match(slider['aria-valuetext'],/Trial 1 · improved · 6 rays/);
+press('ArrowRight');
+assert.match(readout.textContent,/invalid/);
+press('End');
+assert.equal(slider['aria-valuenow'],3);
+slider.onpointermove({clientX:0});
+assert.equal(slider['aria-valuenow'],0);
+for (const values of [[0,0,0,0],[1000,.01,1,.001],[null,null,null,null]]) {
+  assert.doesNotMatch(JSON.stringify(draw(values)),/NaN|Infinity/);
+}
+"""
+    subprocess.run(["node", "--input-type=module", "-"], input=script, text=True, check=True)

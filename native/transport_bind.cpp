@@ -42,6 +42,22 @@ template <class T> auto take(std::vector<T> &values) {
     return nb::ndarray<nb::numpy, ScalarType>(data.release()->data(), columns ? 2 : 1, shape, owner);
 }
 
+// A nominal scene can keep its topology for later refits. Give each caller
+// independent arrays so a later pose never changes an in-flight trace.
+nb::tuple pack_index(Array<const double, -1, NF> sf, Array<const double, -1, -1> bf,
+                     I minimum, I leaf, SceneIndex *cache) {
+    SceneIndex local;
+    auto &index = cache ? *cache : local;
+    index.build(view(sf), view(bf), minimum, leaf);
+    const size_t rows = index.nodes.size() / NXI;
+    Owned<double> bounds(rows, NX);
+    Owned<I> nodes(rows, NXI), order(index.order.size());
+    std::copy(index.bounds.begin(), index.bounds.end(), bounds.data());
+    std::copy(index.nodes.begin(), index.nodes.end(), nodes.data());
+    std::copy(index.order.begin(), index.order.end(), order.data());
+    return nb::make_tuple(bounds.array(), nodes.array(), order.array());
+}
+
 nb::tuple detector_columns(const std::vector<Hit> &hits, bool ghost, bool polarized) {
     const size_t n = hits.size();
     Owned<I> surfaces(n), rays(n), paths(n);
@@ -198,6 +214,11 @@ nb::dict transport(Vector pos, Vector dir, Scalar power, Scalar medium, Scalar o
 
 void bind_transport(nb::module_ &m) {
     using namespace nb::literals;
+    nb::class_<SceneIndex>(m, "SceneIndex").def(nb::init<>());
+    m.attr("INDEX_MIN_OBJECTS") = SceneIndex::min_objects;
+    m.attr("INDEX_LEAF") = SceneIndex::leaf_size;
+    m.def("pack_index", &pack_index, "sf"_a.noconvert(), "bf"_a.noconvert(), "minimum"_a,
+          "leaf"_a, "cache"_a = nullptr);
     nb::class_<BatchBudget>(m, "BatchBudget").def(nb::init<>()).def("record", &BatchBudget::record);
     m.def("transport", &transport,
           "pos"_a.noconvert(), "dir"_a.noconvert(), "power"_a.noconvert(), "medium"_a.noconvert(),

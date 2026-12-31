@@ -1,5 +1,5 @@
 #pragma once
-#include "ordered_solve.h"
+#include "ordered_box.h"
 #include "damped_search.h"
 #include "poll.h"
 #include "reduction.h"
@@ -27,6 +27,28 @@ inline std::pair<double,double> holds_target(const double* r,const double* g,std
         hi=std::min(hi,std::max(a,b));
     }
     return {lo,hi};
+}
+
+// Reuse the prescription active set, including release of variables
+// whose multiplier changed sign after a neighbour hit its stop.
+inline std::pair<Point,double> bench_step(const Point& h,const Point& g,const Point& lo,
+                                          const Point& hi,double damping) {
+    const auto n=g.size();
+    if (!n || n>4096 || h.size()!=n*n || lo.size()!=n || hi.size()!=n)
+        throw std::invalid_argument("Inconsistent bench model");
+    Point diagonal(n);
+    for (std::size_t i=0;i<n;++i) {
+        if (!(lo[i]<=0 && hi[i]>=0)) throw std::invalid_argument("Invalid bench step bounds");
+        diagonal[i]=std::max(h[i*n+i],1e-12);
+    }
+    auto p=om::ordered::box_step(h,diagonal,g,lo,hi,damping,true);
+    double predicted=0;
+    for (std::size_t i=0;i<n;++i) {
+        double row=0;
+        for (std::size_t j=0;j<n;++j) row+=h[i*n+j]*p[j];
+        predicted-=p[i]*(g[i]+.5*row);
+    }
+    return {std::move(p),std::max(0.,predicted)};
 }
 
 struct Residual {
@@ -72,8 +94,11 @@ struct Alignment {
             jacobian.clear();
             for (std::size_t i=0;i<n;++i) {
                 auto probe=x;
-                const double delta=x[i]+1e-5>hi[i] ? -1e-5 : 1e-5;
-                probe[i]+=delta;
+                const double room=hi[i]-x[i],back=x[i]-lo[i];
+                const double step=room>=1e-5 || room>=back ? std::min(room,1e-5) : -std::min(back,1e-5);
+                probe[i]=std::clamp(x[i]+step,lo[i],hi[i]);
+                const double delta=probe[i]-x[i];
+                if (!delta) throw std::invalid_argument("No representable probe inside the bench bounds");
                 auto& column=jacobian.emplace_back(derivative(current,probe));
                 for (auto& a:column) {
                     a=(a/delta)*scale[i];
@@ -85,22 +110,20 @@ struct Alignment {
             slopes();
             Point r;
             for (const auto& b:current.blocks) r.insert(r.end(),b.errors.begin(),b.errors.end());
-            std::vector<std::size_t> active;
             double max_slope=0;
             g.clear();
             for (std::size_t i=0;i<n;++i) {
                 if (jacobian[i].size()!=r.size()) throw std::invalid_argument("Inconsistent merit rows");
                 for (auto a:jacobian[i]) max_slope=std::max(max_slope,std::abs(a));
                 const double d=Residual::dot(jacobian[i],r);
-                free[i]=!((x[i]<=lo[i] && d>0) || (x[i]>=hi[i] && d<0));
-                if (free[i]) {active.push_back(i);g.push_back(d);}
+                free[i]=true;
+                g.push_back(d);
             }
             if (max_slope<1e-9) return "no_slope";
-            if (active.empty()) return "converged";
-            const auto m=active.size();
+            const auto m=n;
             h.resize(m*m);
             for (std::size_t i=0;i<m;++i) for (std::size_t j=0;j<=i;++j)
-                h[i*m+j]=h[j*m+i]=Residual::dot(jacobian[active[i]],jacobian[active[j]]);
+                h[i*m+j]=h[j*m+i]=Residual::dot(jacobian[i],jacobian[j]);
             const auto step=damped_step(h,g,0.);
             double change=Residual::dot(g,step);
             for (std::size_t i=0;i<m;++i)
@@ -113,7 +136,7 @@ struct Alignment {
                 if (!b.met(b.errors)) {
                     auto predicted=b.errors;
                     for (std::size_t i=0;i<m;++i) for (std::size_t j=0;j<predicted.size();++j)
-                        predicted[j]+=step[i]*jacobian[active[i]][start+j];
+                        predicted[j]+=step[i]*jacobian[i][start+j];
                     if (b.met(predicted)) return {};
                 }
                 start+=b.errors.size();
@@ -126,7 +149,14 @@ struct Alignment {
             return candidate.merit();
         };
         auto accept=[&] { x=next;current=std::move(candidate);jacobian.clear(); };
-        auto step=[&](double damping) {return damped_step(h,g,damping);};
+        auto step=[&](double damping) {
+            Point lower(n),upper(n);
+            for (std::size_t i=0;i<n;++i) {
+                lower[i]=(lo[i]-x[i])/scale[i];
+                upper[i]=(hi[i]-x[i])/scale[i];
+            }
+            return bench_step(h,g,lower,upper,damping);
+        };
         std::tie(history,status)=placement_search(x,lo.data(),hi.data(),scale.data(),initial.merit(),maximum,
                                                  linearize,step,score,[](int){return true;},accept,rejected);
         if (jacobian.empty()) slopes();

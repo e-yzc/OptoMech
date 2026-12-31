@@ -8,6 +8,55 @@ when the largest spot or an engineering limit determines the answer.
 Do not tune distances and angles by hand. Say what may move and what a detector should measure, and let
 `optimize` (the `optimize_scene` tool) solve for it. The parts stay as they are: only positions and angles change.
 
+The default least-squares strategy solves the bounded damped step with an active set and adjusts damping
+using the measured and predicted improvements. Use `--strategy projected` to compare with the older
+clipped step. For scalar objectives the default is `hybrid`. Use `--strategy poll` for direct polling.
+
+The Python CLI and the CLI with CAD also support these options
+
+```sh
+uv run optomech optimize examples/fiber_confocal_draft.yaml --ray-stage 250 --ray-stage 750 -o solved.yaml
+uv run --extra search optomech optimize examples/worst_field.yaml --starts 4 --max-iterations 120
+```
+
+For `targets`, each ray stage spends up to four iterations on a smaller pupil sample. Counts must increase
+and remain below every sampled source's full count. Explicit launch lists stay fixed. The solver compares
+the warm start to the original placement at full resolution and keeps it only if it improves the merit.
+Final refinement and verification use the full counts. The reported merit history covers full-resolution
+placements. Launch totals include warm-up work. In Python use `ray_stages=(250, 750)`.
+
+For `objective`, `starts=4` requests deterministic multi-start search under one iteration budget.
+See [search options](../../../docs/design-optimization.md#choosing-the-search) for details.
+
+### Reading a run
+
+The editor plots merit or objective against cumulative rays. Hover over the curve or focus it and use
+the arrow keys, Home and End to inspect trials. Blue points mark improvements, grey points mark other
+trials, and the outlined marker is the independent check of the written placement. When all values are
+positive and span more than two decades, the vertical axis switches to a log scale.
+
+Use `uv run optomech optimize examples/worst_field.yaml --search-report` or set `search_report=True`
+in Python's `optimize` or MCP's `optimize_scene` to request the detailed driver. The CLI with CAD
+supports the same flag. The standalone optical binary uses compact reports. Python's `optimize_dict`
+and `optimize_design` include the `search` block automatically.
+
+- `search.search_converged` records numerical termination before verification. `search.verification`
+  distinguishes `passed`, `limits_missed` and `invalid`. Check the final targets, constraint margins
+  and scene diagnostics separately from convergence. Verification concerns optical measurements.
+- `search.history` includes the start, trials and final verification. Trial values can be null when a
+  trace is invalid. Cumulative ray counts include derivative probes and warm-up work. Earlier sampling
+  stages have their own totals under `search.stages`. The plot uses only full-resolution scores.
+- `accepted` and `rejected` count least-squares proposals. For scalar search they count improvements
+  to the best feasible-first rank and other newly scored trials, including Sobol samples. The initial
+  evaluation, cached placements and final verification are excluded. Long histories retain at most
+  512 points and set `sampled`. The counts remain exact.
+- `search.model` summarizes the final least-squares Jacobian before output rounding, with each column
+  scaled by half the variable's travel range. A rank below the column count means some movements cannot
+  be distinguished locally. The condition number is null in that case. `projected_gradient_inf` measures
+  the largest absolute component of the gradient of half the squared merit after removing outward
+  descent at active bounds. A small value can accompany a missed target. Slopes are unavailable for
+  derivative-free searches, after remounting or if the final derivatives are unreliable.
+
 For alignment on an installed mount, write the initial reading on the element, for
 example `adjust_yaw_deg: 0` on a KM100 mirror, then use
 `{of: M, vary: adjust_yaw_deg, min: -1, max: 1}` in `variables`. This keeps the

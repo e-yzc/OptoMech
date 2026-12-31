@@ -151,6 +151,13 @@ def _undetermined(problem: _Problem, J: np.ndarray, x, scale) -> list[str]:
     range changes no target by as much as its tolerance."""
     out: list[str] = []
     inside = [j for j, v in enumerate(problem.variables) if v.lo < float(x[j]) < v.hi]
+    # Numerically silent columns can rotate arbitrarily into another
+    # null direction in the SVD. Name these controls independently.
+    silent = [j for j in inside if np.linalg.norm(J[:, j]) < 1e-6]
+    for j in silent:
+        out.append(f"{_label(problem.variables[j])} has almost no effect on the targets: moving it over its "
+                   "whole range changes none by its tolerance. Take it out of the variables or add a target it affects.")
+    inside = [j for j in inside if j not in silent]
     if not inside:
         return out
     # The left vectors are never used, and a spot target gives two rows a ray: only a wide matrix needs the full

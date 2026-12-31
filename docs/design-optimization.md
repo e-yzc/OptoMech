@@ -68,6 +68,32 @@ placement. `objective`, limiting fields and constraint
 margins are scored on a fresh verification trace. Both `max_evaluations` and `max_rays` reserve room for that trace.
 `rays_traced` counts the launches actually used.
 
+## Choosing the search
+
+The default `strategy="hybrid"` estimates local objective and margin slopes from coordinate trials.
+It projects a descent step into the linearized constraints within the current search radius. At a sharp
+ridge it tries paired movements inferred from losses on either side. Every candidate still has to improve
+the actual score. The solver also polls rotated directions and shrinks the radius after unsuccessful polls.
+Use `strategy="poll"` for the original direct search. Neither strategy certifies a global minimum.
+
+Prepared scenes evaluate independent probes in batches of up to 16, subject to the trace memory estimate.
+Set `batch_size=1` for serial execution. Explicit ray and evaluation caps also use serial execution so
+a failed batch cannot consume the verification budget. YAML placements share scores at identical written
+coordinates. Callback parameters keep their full precision.
+
+For multiple basins, install the search extra with `uv sync --extra search` and run
+
+```python
+result = optimize_design(design, bounds, objective, constraints=constraints,
+                         starts=4, max_iterations=150, max_evaluations=300)
+```
+
+The solver screens a deterministic scrambled Sobol sample, rounding four times the requested starts up
+to a power of two. It keeps the initial point and restarts from the best distinct samples after each
+local solve. Iterations, evaluations and launches are shared across all starts, with one final verification.
+`starts_run` counts local solves begun. A tight budget may end the run during screening.
+The reported convergence applies to the winning local solution.
+
 ## Named configurations
 
 Use `PreparedDesignGroup` when the same search parameters must work across prepared scenes or perturbations.

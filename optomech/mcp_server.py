@@ -518,12 +518,13 @@ def beam_profile(detector: str, scene_yaml: str | None = None, scene_path: str |
 @_tool
 def optimize_scene(scene_yaml: str | None = None, scene_path: str | None = None, output_path: str | None = None,
                    max_iterations: int = 40, vendor_bodies: bool = False, allow_large: bool = False,
-                   installed: bool = False, collisions: str = "skipped") -> dict[str, Any]:
+                   installed: bool = False, collisions: str = "skipped", search_report: bool = False) -> dict[str, Any]:
     """Solve a scene's `optimize` block within the declared variable ranges.
 
     Set collisions="primitives" or "cad" to check the solved layout. The default skips final overlap checks.
     Use `objective` for worst-field or mean spot radius with optional one-sided `constraints`. Read
     `objective`, `objective_limiting_field` and `feasible` separately from numerical `converged`.
+    Set `search_report=true` to include trial history, cumulative rays and final verification in `search`.
     For least-squares alignment give `targets` instead. See scene_guide(topic="optimize").
     Request scene_guide(topic="design") for a complete scene and a comparison with a Python callback.
     Callbacks run in the Python client only.
@@ -554,7 +555,7 @@ def optimize_scene(scene_yaml: str | None = None, scene_path: str | None = None,
     mode = collision_mode(collisions, vendor_bodies)
     with scene_output(target, kind="solved scene", create_parents=True) as (staged, _):
         result, solved = optimize(scene_yaml, installed=installed, max_iterations=max_iterations, use_vendor=vendor_bodies,
-                                  allow_large=allow_large, collision_mode=mode)
+                                  allow_large=allow_large, collision_mode=mode, search_report=search_report)
         if mode != "cad":
             result["collision_mode"] = mode
         if staged is not None:

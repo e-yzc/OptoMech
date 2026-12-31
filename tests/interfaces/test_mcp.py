@@ -281,7 +281,8 @@ def test_mcp_design_guide_examples(capsys):
     custom, _ = re.findall(r"```python\n(.*?)```", guide, re.S)
     assert scene == (base / "worst_field.yaml").read_text()
     assert custom == (base / "custom_focus.py").read_text()
-    solved = call("optimize_scene", {"scene_yaml": scene}).structured_content
+    solved = call("optimize_scene", {"scene_yaml": scene, "search_report": True}).structured_content
+    assert solved["search"]["history"][-1]["rays"] == solved["rays_traced"]
     assert solved["converged"] and solved["feasible"] and solved["valid"]
     assert solved["objective"] == pytest.approx(0.21773, abs=5e-6)
     report = call("trace_scene", {"scene_yaml": solved["scene_yaml"]}).structured_content
