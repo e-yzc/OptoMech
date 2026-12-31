@@ -259,13 +259,37 @@ def _extent(shape, main_only: bool = True):
             tuple(max(tuple(b.max)[i] for b in boxes) for i in range(3)))
 
 
+def rim_lands(body, radius: float) -> list[list[float]]:
+    """Axial intervals of the straight cylindrical rim, excluding bevels between elements."""
+    import build123d as bd
+
+    boxes = [face.bounding_box() for face in body.faces() if face.geom_type == bd.GeomType.CYLINDER
+             and abs(face.radius - radius) < .001 and abs(face.axis_of_rotation.direction.Z) > .999999]
+    lands: list[list[float]] = []
+    for start, end in sorted((box.min.Z, box.max.Z) for box in boxes):
+        if lands and start <= lands[-1][1] + 1e-6:
+            lands[-1][1] = max(lands[-1][1], end)
+        else:
+            lands.append([start, end])
+    return lands
+
+
 def measure(record: dict) -> dict[str, Any]:
+    body = load_body(record)
+    out = _measure_body(record, body)
+    m = record["mechanical"]
+    if "rim_lands" in m:
+        out["rim_lands"] = rim_lands(body, m["diameter"] / 2)
+    return out
+
+
+def _measure_body(record: dict, body) -> dict[str, Any]:
     """Dimensions read off the vendor body, keyed like the record fields they correspond to. An aspheric lens face is
     `profileN`: (largest sag error or None, number of points compared). A kind with no rule here gives {}: nothing
     measured (polarizer, phase_plate, aom so far), which the audit reports as such."""
     import build123d as bd
 
-    body, kind = load_body(record), record["kind"]
+    kind = record["kind"]
     lo, hi = _extent(body)
     size = [hi[i] - lo[i] for i in range(3)]
     if kind == "lens" and "cylinder_deg" in record.get("optical", {}) and "r1" in record["optical"]:
@@ -286,11 +310,13 @@ def measure(record: dict) -> dict[str, Any]:
                 first = (box.min.Z + box.max.Z) / 2 < 0  # r1 is the surface on the -z side
                 radius[first], vertex[first] = ball
                 out["r1" if first else "r2"] = radius[first]
-            elif f.geom_type == bd.GeomType.PLANE and box.max.Z - box.min.Z < 1e-6 and f.is_inside(
-                    bd.Vector(0, 0, box.min.Z), 1e-6):
-                first = box.min.Z < (lo[2] + hi[2]) / 2
-                if first not in vertex:
-                    radius[first], vertex[first] = math.inf, box.min.Z
+            elif f.geom_type == bd.GeomType.PLANE and box.max.Z - box.min.Z < 1e-6:
+                # STEP import may pad a plane's bounding box on both sides. Its lower bound can
+                # miss the face. Test on the plane itself so a flat annular rim is still excluded.
+                z = box.center().Z
+                first = z < (lo[2] + hi[2]) / 2
+                if first not in vertex and f.is_inside(bd.Vector(0, 0, z), 1e-6):
+                    radius[first], vertex[first] = math.inf, z
             elif _on_rim(f, box, size[0]):  # the side may come in pieces (engraved text is cut into it)
                 flank = [min(flank[0], box.min.Z), max(flank[1], box.max.Z)]
         if len(vertex) == 2:  # the centre thickness: a concave face's vertex lies inside the body's extent
@@ -339,9 +365,21 @@ def measure(record: dict) -> dict[str, Any]:
         return {"axis_height": -lo[2], "width": size[1], "thickness": size[0], "height": size[2]}
     if kind == "detector":  # a camera body, in the hardware frame: x along the light, z up
         return {"axis_height": -lo[2], "width": size[1], "thickness": size[0], "height": size[2], "body_offset": (lo[0] + hi[0]) / 2}
+    if kind == "fiber_cable":
+        # Isolate the seated end. The coiled STEP layout is not a cable length datum.
+        boxes = [s.bounding_box() for s in body.solids() if s.bounding_box().max.X < 80]
+        if not boxes:
+            return {}
+        return {"plug_length": max(b.max.X for b in boxes), "plug_front_x": min(b.min.X for b in boxes),
+                "plug_diameter": max(b.max.Y for b in boxes) - min(b.min.Y for b in boxes)}
+    if kind == "fiber_mount":
+        lo, hi = _extent(body, main_only=False)
+        return {"diameter": hi[1] - lo[1], "thickness": hi[0] - lo[0]}
     if kind == "adapter":
         return {"length": size[2], "diameter": size[0]}
     if kind == "post":
+        if record["mechanical"].get("length_between_shoulders"):
+            return _post_shoulders(body, size[0])
         return {"length": size[2], "diameter": size[0]}
     if kind == "post_holder":
         return {"height": size[2], "diameter": size[1]}
@@ -350,6 +388,35 @@ def measure(record: dict) -> dict[str, Any]:
     if kind == "breadboard":
         return {"size": [size[0], size[1]], "thickness": size[2]}
     return {}
+
+
+def _post_shoulders(body, diameter: float) -> dict[str, float]:
+    """Measure between the outer seating faces, including any full-width removable collar.
+
+    The studs project past these faces. Require axial planes spanning most of the barrel in
+    both directions to exclude their tips, small bores and engraving. Use the measured OD,
+    independent of the catalog length and diameter.
+    """
+    import build123d as bd
+
+    lower, upper = math.inf, -math.inf
+    for face in body.faces():
+        if face.geom_type != bd.GeomType.PLANE:
+            continue
+        normal = face.normal_at().Z
+        if abs(normal) < 1 - 1e-6:
+            continue
+        box = face.bounding_box()
+        if min(box.size.X, box.size.Y) < 0.7 * diameter:
+            continue
+        z = box.center().Z
+        if normal < 0:
+            lower = min(lower, z)
+        else:
+            upper = max(upper, z)
+    if lower >= upper:
+        raise catalog.CatalogError("could not identify both post shoulders in the STEP body")
+    return {"length": upper - lower, "diameter": diameter}
 
 
 def _sphere(f) -> tuple[float, float] | None:
@@ -478,7 +545,7 @@ def _profile_errors(record: dict, body) -> dict[str, tuple[float | None, int]]:
 
     from ..scene import _build_element, surface_sag
 
-    el = _build_element({"name": "p", "part": record["part_number"], "position": [0, 0, 0], "axis": [0, 0, 1]})
+    el = _build_element({**catalog.optic_params(record), "name": "p", "position": [0, 0, 0], "axis": [0, 0, 1]})
     out = {}
     for side, s in zip(("1", "2"), el.surfaces):
         if not (s.conic or s.asphere):
@@ -542,6 +609,15 @@ def compare_dimensions(record: dict, measured: dict[str, Any], tolerance: float,
         want = values[field]
         if field == "edge_thickness" and "edge_with_bevels" in measured:  # a vendor states either: the nearer one counts
             got = min(got, measured["edge_with_bevels"], key=lambda g: abs(float(want) - g))
+        if field == "rim_lands":
+            places = digits or 6
+            delta = max((abs(a - b) for w, g in zip(want, got) for a, b in zip(w, g)), default=math.inf)
+            if len(want) != len(got) or any(len(land) != 2 for land in got):
+                delta = math.inf
+            rows.append({"field": field, "record": want, "vendor_body": [[round(x, places) for x in g] for g in got],
+                         "difference": None if math.isinf(delta) else round(delta, places),
+                         **comparison(delta, min(.001, tolerance), places)})
+            continue
         pairs = list(zip(want, got)) if isinstance(want, list) else [(want, got)]
         delta = max((0.0 if w == g else abs(float(w) - g) for w, g in pairs), default=math.inf)
         if isinstance(want, list) and len(want) != len(got):  # a face more or fewer than the record has

@@ -1,0 +1,43 @@
+part_number: '18-702'
+vendor: Edmund Optics
+description: 'Compact fixed mirror mount for 76.2 mm optics with set screw, 8-32'
+kind: mount
+mechanical:
+  optic_diameter: 76.2
+  post_thread: 8-32
+  axis_height: 50.8
+  width: 84.5
+  thickness: 12.7
+  clear_aperture: 72.5
+  min_optic_thickness: 2.0
+  seat_depth: 11.7
+  post_offset: 6.35
+  shoulder_x: -5.35
+  shoulder_aperture: 72.5
+  step:
+    url: https://www.edmundoptics.eu/document/download/522231
+    origin: [0, 0, 6.35]
+    x: [0, 0, 1]
+    z: [0, 1, 0]
+    audit:
+      checked: 2026-12-31
+      status: agrees
+      decimals: 6
+      sha256: ceff8a3a70fe26f5e6bdb1f602aa48d8faa2998debaac083baae6b893ead71e0
+      bytes: 193628
+      record: 15ff7278b945d575
+      measured:
+        axis_height: 50.8
+        width: 84.5
+        thickness: 12.7
+commercial:
+  checked: 2026-12-31
+  url: https://www.edmundoptics.eu/p/762mm-optic-dia-thin-mirror-mount-8-32/47070/
+source:
+  checked: 2026-12-31
+  url: https://www.edmundoptics.com/ViewDocument/prnt_18702.pdf
+  note: >-
+    The product page and drawing 18702 title identify a 3 inch mount. The drawing also shows a
+    75 mm optic. A smaller optic shifts the centreline down, so only the 76.2 mm size is listed.
+    STEP gives a 1 mm shoulder in a 12.7 mm body. The 10 mm drawing dimension locates the
+    M3 set screw, not the shoulder.

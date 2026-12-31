@@ -48,6 +48,10 @@ def _moved(data: dict, dx: float):
     for e in data["elements"]:
         if e.get("mount") is not None:
             e["position"] = [e["position"][0] + dx, e["position"][1] + dx / 2, e["position"][2]]
+            # Cable waypoints are world coordinates. Translate the route with the installed plug.
+            for point in e.get("cable", {}).get("route_mm", []):
+                point[0] += dx
+                point[1] += dx / 2
     return data
 
 

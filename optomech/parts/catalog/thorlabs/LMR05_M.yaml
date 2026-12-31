@@ -15,17 +15,22 @@ mechanical:
   max_optic_thickness: 5.0
   # drawing: clear aperture through the SM05RR retaining ring
   clear_aperture: 11.0
+  shoulder_x: -3.175
+  shoulder_aperture: 11.43
+  ring_aperture: 11.049
+  ring_thickness: 1.651
   step:
     url: https://media.thorlabs.com/globalassets/items/l/lm/lmr/lmr05_m/2607-e0w.step
     origin: [0, 3.556, 0]
     x: [0, 0, 1]
     z: [0, 1, 0]
     audit:
-      checked: 2026-12-08
+      checked: 2026-12-31
       status: agrees
+      decimals: 6
       sha256: 2482fa9550ac74e44d254cc04b6637254db7d35f1801c2fca97182deea562a9a
       bytes: 1372610
-      record: e65a2317a9071b0a
+      record: a9059d6e0a3fe6ab
       measured:
         axis_height: 16.002
         width: 17.78

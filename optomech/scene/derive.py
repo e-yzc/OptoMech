@@ -89,7 +89,7 @@ class Nominal:
         """Whether element i's pose comes from its entry alone: its catalog part (merged under the entry by the
         builder) gives none of the pose keys."""
         el = self.scene.elements[i]
-        if el.adjustment:
+        if el.adjustment or el.fiber_port:
             # Recompute the pivot, post engagement and all adjustment limits.
             return False
         if el.name not in self._placement_free:

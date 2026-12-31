@@ -117,7 +117,8 @@ def optic_envelope(el) -> Shape | None:
         z1 = optic_thickness(el, _THIN[el.type]) / 2
         z0 = -z1
     else:  # detector, block, filter, transmitting grating or phase plate, ideal lens: the body lies behind the face
-        z0, z1 = 0.0, body_depth(el, mech)
+        z0 = mech.get("body_front_x", 0.)
+        z1 = z0 + body_depth(el, mech)
     return Shape(el.name, "optic", el.part, *native.axial_box(el.position, u, a, z0, z1))
 
 
@@ -183,9 +184,11 @@ def primitive_bodies(scene, built: dict | None = None, keepouts=()) -> list[Shap
     """Every body the primitive collision check compares: the optic envelopes, the hardware shapes of the mount stacks
     (thread adapters left out: they sit inside what they join), laser boxes, the scene's obstacles and any extra
     keep-out boxes. The breadboard is separate (table_slab)."""
+    from ..scene.fiber_ports import hardware_scene
     from . import build
 
     built = build(scene) if built is None else built
+    scene = hardware_scene(scene)
     bodies = [e for e in (optic_envelope(el) for el in scene.elements) if e is not None]
     if scene.cages:
         # A rectangular chip rests on its edges. Its circumscribed circle would penetrate both jaws.

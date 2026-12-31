@@ -1,6 +1,6 @@
 part_number: KS1T
 vendor: Thorlabs
-description: SM1-threaded precision kinematic mirror mount for 1 inch optics, 3 adjusters, #8 (M4) counterbores
+description: 'SM1-threaded precision kinematic mirror mount for 1 inch optics, 3 adjusters, #8 (M4) counterbores'
 kind: mount
 mechanical:
   # vendor: "Optic Diameter 1" or 25.0 mm"
@@ -26,21 +26,26 @@ mechanical:
   front_plate_thickness: 7.62
   # vendor: "Clear Aperture Ø0.90" (Ø22.9 mm)" (body: 22.91)
   clear_aperture: 22.9
+  shoulder_x: 6.75659
+  shoulder_aperture: 23.4188
+  ring_aperture: 23.4188
+  ring_thickness: 2.032
   step:
     url: https://media.thorlabs.com/globalassets/items/k/ks/ks1/ks1t/ttn030418-e0w.step
     origin: [13.368, 30.347, 34.403]
     x: [0, 0, -1]
     z: [0, 1, 0]
     audit:
-      checked: 2026-12-15
+      checked: 2026-12-31
       status: agrees
+      decimals: 6
       sha256: e2dd2baee8927d257ea5c77280b7c44d50500be529bb5e2cda98573018378233
       bytes: 8528564
-      record: d75f254b7b71990d
+      record: d53838717a31c27c
       measured:
-        axis_height: 25.4
+        axis_height: 25.400013
         width: 50.292
-        thickness: 24.689
+        thickness: 24.6888
 commercial:
   checked: 2026-12-15
   url: https://www.thorlabs.com/item/KS1T

@@ -39,7 +39,7 @@ from .scene.yaml_input import load_yaml
 
 _GUIDE = Path(__file__).parent / "scene" / "SCENE.md"
 # The guide's topics, after SCENE.md and in this order (SCENE.md, "The rest of the guide").
-_GUIDE_TOPICS = ("prisms", "gratings", "acousto_optics", "polarization", "report", "sequential", "diffraction", "imaging",
+_GUIDE_TOPICS = ("materials", "prisms", "gratings", "acousto_optics", "polarization", "report", "sequential", "diffraction", "imaging",
                  "optimize", "aiming", "design", "folded", "notes")
 
 
@@ -168,7 +168,7 @@ def scene_guide(topic: str = "scene") -> str:
     examples, RayBundle, named hits, path checks and batch evaluation. Request folded for multi-configuration
     optimization with a moving source and shared placements. Request optimize for targets,
     objectives and constraints, or aiming for pupil aiming, oriented boxes and convex STEP supports. Other topics are
-    prisms, gratings, acousto_optics, polarization, report, sequential, diffraction, imaging and notes.
+    materials (names and wavelength limits), prisms, gratings, acousto_optics, polarization, report, sequential, diffraction, imaging and notes.
     Use all for the entire guide."""
     if topic == "scene":
         return _GUIDE.read_text(encoding="utf-8")
@@ -195,7 +195,7 @@ def list_parts(kind: str | None = None, vendor: str | None = None, search: str =
 
     kind narrows the list: lens, mirror, beamsplitter, filter, grating, prism, polarizer, waveplate, faraday_rotator,
     aom, phase_plate, block, fiber, detector, mount, adapter, post, post_holder, base, breadboard.
-    vendor narrows it too: Thorlabs (real parts, which can be ordered) or Generic (generated parts for free
+    vendor narrows it too: Thorlabs, Edmund Optics or Generic (generated parts for free
     exploration: priced, traceable and mountable like any other, but not sold by anyone; 'orderable' is false for them).
     Use real parts for a setup someone will build. Lengths are in mm. For a lens, efl and bfl are the focal lengths
     at wavelength_nm.

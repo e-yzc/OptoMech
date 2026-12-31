@@ -1,0 +1,42 @@
+part_number: SM1FCA2
+vendor: Thorlabs
+description: FC/APC adapter plate, 2.0 mm narrow key, external SM1 thread
+kind: fiber_mount
+mechanical:
+  connector: FC/APC
+  key_width: 2.0
+  ferrule_angle_deg: 4.05
+  external_thread: SM1
+  diameter: 26.289
+  connector_diameter: 10.668
+  thickness: 9.108921
+  body_front_x: -1.464013
+  plate_front_x: -1.464013
+  plate_thickness: 2.54
+  clear_aperture: 1.27
+  step:
+    url: https://media.thorlabs.com/globalassets/items/s/sm/sm1/sm1fca2/ttn214353-e0w.step
+    origin: [15.411017698, -0.312253802, -11.010491]
+    x: [0, 0, 1]
+    z: [0, 1, 0]
+    audit:
+      checked: 2026-12-31
+      status: agrees
+      decimals: 6
+      sha256: f8c52e39ffacd125cecbf5fac80a18b295d1cf2862988f26c53096cb51e8ec02
+      bytes: 2197807
+      record: c8d23bab2886c4dc
+      measured:
+        diameter: 26.289
+        thickness: 9.108921
+commercial:
+  checked: 2026-12-31
+  url: https://www.thorlabs.com/item/SM1FCA2
+source:
+  checked: 2026-12-31
+  url: https://media.thorlabs.com/globalassets/items/s/sm/sm1/sm1fca2/ttn214353-e0w.pdf
+  note: Drawing TTN214353-E0W rev A, section X-X and detail Y. STEP places the ferrule stop centre 1.464013 mm
+    from the emission face. In this clocking the ferrule tilts toward +Z by 4.05 degrees going into the connector.
+    The origin is the centre of the annular ferrule stop, a nominal tip datum. X points into the connector
+    normal to the SM1 plate. The 1.27 mm opening is the STEP bore at the stop. Verify the installed fibre
+    end position and clocking. The M8 x 0.75 connector thread does not attach to a post.

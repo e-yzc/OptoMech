@@ -1,0 +1,49 @@
+part_number: '34-720'
+vendor: Edmund Optics
+description: Compact two-screw kinematic mount for 12.5 to 12.7 mm optics, M4
+kind: mount
+mechanical:
+  optic_diameter: 12.7
+  also_holds: [12.5]
+  optic_diameter_range: [12.5, 12.7]
+  post_thread: M4
+  axis_height: 15.0
+  width: 23.5
+  thickness: 19.26
+  clear_aperture: 10.9
+  min_optic_thickness: 1.9
+  seat_depth: 3.9
+  post_offset: 13.76
+  adjust_range_deg: 5.0
+  front_plate_thickness: 4.5
+  shoulder_x: 5.730021
+  shoulder_aperture: 10.95
+  screw_tip_diameter: 1.6
+  screw_from_shoulder: 1.7
+  step:
+    url: https://www.edmundoptics.eu/document/download/415817
+    origin: [-19.2542, -13.5122, -9.015]
+    x: [0, 0, 1]
+    z: [0, 1, 0]
+    audit:
+      checked: 2026-12-31
+      status: agrees
+      decimals: 6
+      sha256: d3b242d2d5674e9a0d60e0ff5461757bcf613590cafaea34630bff1fe86f0830
+      bytes: 2066843
+      record: b17a5f4e96308589
+      measured:
+        axis_height: 14.999995
+        width: 23.5
+        thickness: 19.26
+commercial:
+  checked: 2026-12-31
+  url: https://www.edmundoptics.com/p/125127mm-diameter-compact-kinematic-mount-2-screws/3955/
+source:
+  checked: 2026-12-31
+  url: https://www.edmundoptics.com/ViewDocument/prnt_34720.pdf
+  note: >-
+    Drawing 34720 and STEP give 23.5 mm overall width and 19.26 mm depth. The page lists the 22.5 mm
+    moving plate width and 19.6 mm depth. Use the smaller 10.9 mm page aperture (drawing and STEP 10.95).
+    STEP gives the 3.9 mm seat, 4.5 mm front plate and 13.76 mm distance from the front to the M4 tap axis.
+    The optical axis is offset laterally from the plate centre.

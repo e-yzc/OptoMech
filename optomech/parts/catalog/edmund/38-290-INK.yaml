@@ -1,0 +1,46 @@
+part_number: '38-290-INK'
+vendor: Edmund Optics
+description: N-BK7 plano-convex lens, 12.5 mm diameter, f = 25 mm, VIS 0 degree AR, inked edge
+kind: lens
+optical:
+  wavelength_range_nm: [425, 675]
+  coating: VIS 0 degree AR, inked edge
+  r1: 12.92
+  r2: .inf
+  thickness: 3.1
+  material: N-BK7
+  clear_aperture: 11.5
+  ar_reflectance: 0.004
+mechanical:
+  diameter: 12.5
+  edge_thickness: 1.49
+  step:
+    url: https://www.edmundoptics.eu/document/download/448767
+    origin: [0, 0, 1.55]
+    x: [1, 0, 0]
+    z: [0, 0, -1]
+    audit:
+      checked: 2026-12-31
+      status: agrees
+      decimals: 6
+      sha256: 6b1feb1915e205e0cbdeb4b7d2c9b2da1715934b763560331679f95804140c4e
+      bytes: 15464
+      record: 57ced5bd505e1133
+      measured:
+        diameter: 12.5
+        thickness: 3.1
+        r1: 12.92
+        edge_thickness: 1.487692
+        r2: .inf
+nominal:
+  wavelength_nm: 587.6
+  efl: 25.0
+  bfl: 22.96
+commercial:
+  checked: 2026-12-31
+  url: https://www.edmundoptics.eu/p/125mm-dia-x-250mm-fl-vis-0-inked-plano-convex-lens/39002/
+source:
+  checked: 2026-12-31
+  url: https://www.edmundoptics.eu/document/download/448295
+  note: Drawing 38290INK at 587.6 nm. Product page supplies wavelength limits. The 0.4% average reflectance bound
+    is used per face. Edge ink is not modeled.

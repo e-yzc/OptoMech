@@ -89,11 +89,14 @@ from .stacks import _laser_boxes as _laser_boxes
 from .stacks import _mount_offsets as _mount_offsets
 from .stacks import _self_mounting as _self_mounting
 from .stacks import clamp_extent as clamp_extent
+from .stacks import contact_thickness
 from .stacks import cube_side as cube_side
 from .stacks import held_thickness as held_thickness
 from .stacks import holders as holders
+from .stacks import lens_contacts as lens_contacts
 from .stacks import placeholder as placeholder
 from .stacks import placeholder_holder as placeholder_holder
+from .stacks import retention_warning as retention_warning
 from .stacks import validate as validate
 
 
@@ -175,6 +178,9 @@ def build(scene, *, frozen_bases: dict | None = None, assembly_hardware: bool = 
             number_instances(result["shapes"])
         installation_report(scene, reference, result["assemblies"])
         return result
+    from ..scene.fiber_ports import hardware_scene
+
+    scene = hardware_scene(scene)
     table = table_geometry(scene)
     out: dict[str, Any] = {"table": table, "assemblies": {}, "shapes": [], "rings": {}, "diagnostics": [],
            "unmounted": [el.name for el in scene.elements if el.mount is None and el.type != "monitor"],
@@ -188,6 +194,14 @@ def build(scene, *, frozen_bases: dict | None = None, assembly_hardware: bool = 
             out["shapes"].append(Shape(o["name"], "obstacle", None, o["center"], o["size"], math.radians(o["yaw_deg"]),
                                       anchor=(o["center"][0], o["center"][1], o["center"][2] - o["size"][2] / 2)))
     out["shapes"].extend(replace(s) for s in scene.extra_blockers)
+    for el in scene.elements:
+        if el.fiber_port and el.fiber_port.cable:
+            from .fiber import port_shapes
+
+            out["shapes"].extend(port_shapes(el.name, el.fiber_port))
+            cable = catalog.load_part(el.fiber_port.cable["part"])
+            if note := cable["mechanical"].get("fit_note"):
+                out["diagnostics"].append(f"'{el.name}': {note}")
     # A source's laser box is there with or without a table (its stand only with one).
     lasers: dict[str, list] = {"shapes": [], "diagnostics": []}
     _laser_boxes(scene, table, lasers)
@@ -221,6 +235,15 @@ def build(scene, *, frozen_bases: dict | None = None, assembly_hardware: bool = 
             el = replace(el, position=(*el.position[:2], el.position[2] + dz))
         rec = {key: catalog.load_part(pn) for key, pn in el.mount.items()}
         post, holder = (rec[k]["mechanical"] for k in ("post", "post_holder"))
+        vendors = {r["vendor"] for r in rec.values()} | {catalog.load_part(table["part"])["vendor"]}
+        if el.part:
+            vendors.add(catalog.load_part(el.part)["vendor"])
+        if len(vendors) > 1:
+            out["diagnostics"].append(f"'{el.name}': mixed hardware ({', '.join(sorted(vendors))}). "
+                                      "Verify seating, threads and fastener engagement before assembly.")
+        if "bore_diameter" in holder and post["diameter"] >= holder["bore_diameter"]:
+            out["diagnostics"].append(f"'{el.name}': no positive nominal post clearance. "
+                                      "Measure the bore and post before assembly.")
         # What the post screws into: the optic mount, the element's own body when it has a tap, or a placeholder
         # holder under a part that no mount of its vendor holds.
         held_by_placeholder = placeholder(el)
@@ -256,7 +279,12 @@ def build(scene, *, frozen_bases: dict | None = None, assembly_hardware: bool = 
             fix = f"Keep the tilt within {adjust:g} deg or use another mount." if adjust else "Set the tilt to 0 or use a kinematic mount."
             out["diagnostics"].append(f"'{el.name}': its axis is tilted {tilt:.2f} deg out of the table plane, but {why}. {fix}")
 
+        if warning := retention_warning(el, mount):
+            out["diagnostics"].append(f"'{el.name}': {mount_pn}. {warning}")
         limit = mount.get("max_optic_thickness")
+        if "min_optic_thickness" in mount and contact_thickness(el) is None:
+            out["diagnostics"].append(f"'{el.name}': verify at least {mount['min_optic_thickness']:g} mm "
+                                      f"of material at the contact points of {mount_pn}.")
         if limit is not None and el.type in HELD_FLAT and held_thickness(el, mount) is None:
             fix = (f"Use a catalog part with a 'thickness' at most {limit:g} mm." if el.type in HOUSED else
                    f"Use a catalog part, or give '{el.name}' a 'thickness' (mm, its body along the axis), at most "
@@ -274,7 +302,7 @@ def build(scene, *, frozen_bases: dict | None = None, assembly_hardware: bool = 
         if not reachable:
             msg = (f"'{el.name}': beam height {z_axis:g} mm is out of reach for {el.mount['post_holder']} with "
                    f"{el.mount['post']} (range {lo:.1f} to {hi:.1f} mm).")
-            alt = _alternatives(z_axis, z0, base_t, mount["axis_height"], catalog.load_part(el.mount["post_holder"])["vendor"])
+            alt = _alternatives(z_axis, z0, base_t, mount["axis_height"], rec)
             out["diagnostics"].append(msg + (f" These reach it: {'; '.join(alt)}." if alt else " No catalog combination reaches it.")
                                       + " The stack's own overlaps (post, holder, base, mount) follow from this.")
         # The numbers a blocked-ray line gives (blocked_advice): the top of each piece of the stack, the beam height,
@@ -362,6 +390,16 @@ def build(scene, *, frozen_bases: dict | None = None, assembly_hardware: bool = 
             "post_position_mm": [round(x, 3), round(y, 3)],
             "tilt_deg": round(tilt, 4), "adjust_range_deg": adjust,
         }
+        if el.type == "detector" and el.part and catalog.load_part(el.part)["kind"] == "fiber_mount":
+            out["assemblies"][el.name]["mount_offset_mm"] = body_off
+            out["diagnostics"].append(f"'{el.name}': remove the retaining ring for {el.part}. "
+                                      "Verify thread engagement, connector key and fibre tip position.")
+        if el.type == "lens" and "shoulder_x" in mount:
+            assembly = out["assemblies"][el.name]
+            assembly["mount_offset_mm"] = body_off
+            if "ring_thickness" in mount:
+                _, rear = lens_contacts(el, mount)
+                assembly["ring_face_x_mm"] = rear - body_off
         if base is not None:  # the way the base points from the post, as 'base_deg' takes it
             out["assemblies"][el.name]["base_deg"] = _angle_deg(bases[el.name][1])
         if adjustments:
@@ -438,6 +476,9 @@ def blocked_advice(blocker: dict, built: dict, ray_z: float | None = None) -> st
 
 
 def parts_list(scene) -> dict:
+    from ..scene.fiber_ports import hardware_scene
+
+    scene = hardware_scene(scene)
     used: dict[str, list[str]] = {}
     unlisted = []
     for el in scene.elements:
@@ -450,6 +491,8 @@ def parts_list(scene) -> dict:
         for pn in (el.mount or {}).values():
             used.setdefault(pn.upper(), []).append(el.name)
         fiber = el.mode_field.fiber if el.mode_field is not None else None
+        if el.fiber_port and el.fiber_port.cable:
+            fiber = el.fiber_port.cable["part"]
         if fiber:  # a detector's catalog fibre: a line of its own, used by that detector
             used.setdefault(fiber.upper(), []).append(el.name)
     unlisted += [f"{src.name} (generic laser box)" for src in scene.sources if src.body]

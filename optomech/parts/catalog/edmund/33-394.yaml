@@ -1,0 +1,44 @@
+part_number: '33-394'
+vendor: Edmund Optics
+description: N-BK7 double-convex lens, 25 mm diameter, f = 200 mm, uncoated
+kind: lens
+optical:
+  wavelength_range_nm: [330, 2500]
+  coating: uncoated
+  r1: 205.87
+  r2: -205.87
+  thickness: 5.0
+  material: N-BK7
+  clear_aperture: 24.0
+mechanical:
+  diameter: 25.0
+  edge_thickness: 4.24
+  step:
+    url: https://www.edmundoptics.eu/document/download/401779
+    origin: [0, 0, 2.5]
+    x: [1, 0, 0]
+    z: [0, 0, 1]
+    audit:
+      checked: 2026-12-31
+      status: agrees
+      decimals: 6
+      sha256: b5e7ef09e472e78bde02d8f729cb3d40623df6b9e6755e1c0509db4e02c981e2
+      bytes: 9719
+      record: 0cbf4b9c509df878
+      measured:
+        diameter: 25.0
+        thickness: 5.0
+        r1: 205.865
+        r2: -205.87
+        edge_thickness: 4.240316
+nominal:
+  wavelength_nm: 587.6
+  efl: 200.0
+  bfl: 198.35
+commercial:
+  checked: 2026-12-31
+  url: https://www.edmundoptics.eu/p/25mm-dia-x-200mm-fl-uncoated-double-convex-lens/3082/
+source:
+  checked: 2026-12-31
+  url: https://www.edmundoptics.eu/document/download/397422
+  note: Drawing 33394 at 587.6 nm. Product page supplies wavelength limits.

@@ -13,17 +13,23 @@ mechanical:
   max_optic_thickness: 7.1
   # drawing: clear aperture through the retaining ring
   clear_aperture: 22.9
+  # STEP thread envelope and stop for SM1 adapter plates, in the mount frame.
+  internal_thread: SM1
+  thread_diameter: 26.289
+  thread_seat_x: -4.064
+  thread_ring_thickness: 2.032
   step:
     url: https://media.thorlabs.com/globalassets/items/l/lm/lmr/lmr1_m/0002-e0w.step
-    origin: [-9.516, 8.229, 1.76]
+    origin: [-9.5155567745, 8.2285681963, 1.7604739234]
     x: [0, 0, 1]
     z: [0, 1, 0]
     audit:
-      checked: 2026-12-08
+      checked: 2026-12-31
       status: agrees
+      decimals: 6
       sha256: cf779637f670686cc4b315f554d23d065e3a7ea55fdc3d188ffb21050cea832b
       bytes: 1378363
-      record: eda3d0da8211f6d0
+      record: a7235650dfbb3e5b
       measured:
         axis_height: 22.098
         width: 30.48
@@ -35,3 +41,6 @@ source:
   checked: 2026-11-20
   url: https://media.thorlabs.com/globalassets/items/l/lm/lmr/lmr1_m/0002-e0w.pdf
   note: Read from drawing 0002-E0W rev C. Overall height 37.3 mm, clear aperture 22.9 mm.
+    Origin refined from STEP to the centre of the SM1 bore at mid thickness. The 26.289 mm cylindrical thread
+    envelope accepts a threaded plate against the shoulder at X = -4.064 mm. The included 2.032 mm ring
+    must be removed or repositioned when installing the adapter.

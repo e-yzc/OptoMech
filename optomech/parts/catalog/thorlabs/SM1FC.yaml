@@ -1,0 +1,42 @@
+part_number: SM1FC
+vendor: Thorlabs
+description: FC/PC adapter plate, 2.2 mm wide key, external SM1 thread
+kind: fiber_mount
+mechanical:
+  connector: FC/PC
+  key_width: 2.2
+  ferrule_angle_deg: 0
+  external_thread: SM1
+  diameter: 26.289
+  connector_diameter: 10.795
+  thickness: 8.255
+  body_front_x: -0.8382
+  plate_front_x: -0.2032
+  plate_thickness: 2.54
+  clear_aperture: 1.27
+  step:
+    url: https://media.thorlabs.com/globalassets/items/s/sm/sm1/sm1fc/0911-e0w.step
+    origin: [0, 0, -2.9083]
+    x: [0, 0, 1]
+    z: [0, 1, 0]
+    audit:
+      checked: 2026-12-31
+      status: agrees
+      decimals: 6
+      sha256: 9cfa2f83c16f69190014580c857d7ce049cb3e3af9766d3f243d0f7f2e7d9318
+      bytes: 374427
+      record: ab4668013445d9ee
+      measured:
+        diameter: 26.289
+        thickness: 8.255
+commercial:
+  checked: 2026-12-31
+  url: https://www.thorlabs.com/item/SM1FC
+source:
+  checked: 2026-12-31
+  url: https://media.thorlabs.com/globalassets/items/s/sm/sm1/sm1fc/0911-e0w.pdf
+  note: Drawing 0911-E0W rev I, section X-X. STEP places the outer end of the connector barrel 7.4168 mm from the ferrule stop.
+    The centre boss extends 0.635 mm beyond the beam-facing plate face.
+    The origin is the centre of the annular ferrule stop, a nominal tip datum. X points into the connector
+    normal to the SM1 plate. The 1.27 mm opening is the STEP bore at the stop. Verify the installed fibre
+    end position and clocking. The M8 x 0.75 connector thread does not attach to a post.

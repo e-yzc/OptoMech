@@ -1,0 +1,48 @@
+part_number: '15-866'
+vendor: Edmund Optics
+description: 'E-Series kinematic mirror mount for 25.0 to 25.4 mm optics, #8 (M4) counterbore'
+kind: mount
+mechanical:
+  optic_diameter: 25.4
+  also_holds: [25.0]
+  optic_diameter_range: [25.0, 25.4]
+  adjust_range_deg: 3.5
+  front_plate_thickness: 8.0
+  axis_height: 25.4
+  width: 43.5
+  thickness: 24.0
+  clear_aperture: 23.0
+  min_optic_thickness: 2.0
+  seat_depth: 6.5
+  post_offset: 18.0
+  shoulder_x: 5.5
+  shoulder_aperture: 23.0
+  screw_tip_diameter: 1.6
+  screw_from_shoulder: 1.8
+  step:
+    url: https://www.edmundoptics.eu/document/download/509319
+    origin: [18.4, 18.4, -6.0]
+    x: [0, 0, -1]
+    z: [0, 1, 0]
+    audit:
+      checked: 2026-12-31
+      status: agrees
+      decimals: 6
+      sha256: 0dddb496190291fbda1d3b0379b009ba4f339ede66d7b9e58706f7506ac9b914
+      bytes: 2791859
+      record: e77a6a297eb16d39
+      measured:
+        axis_height: 25.4
+        width: 43.5
+        thickness: 24.0
+commercial:
+  checked: 2026-12-31
+  url: https://www.edmundoptics.eu/p/25254mm-e-series-kinematic-mount/44292/
+source:
+  checked: 2026-12-31
+  url: https://www.edmundoptics.com/ViewDocument/prnt_15866.pdf
+  note: >-
+    Drawing 15866 and STEP give 39.5 mm total depth including adjusters, 24 mm plate span,
+    8 mm moving plate and 6.5 mm to the shoulder. The counterbore accepts M4 or 8-32 screws.
+    Remove the post stud for through mounting. The additional M6 thread is not modeled.
+    The product page gives minimum optic thickness and tilt range.

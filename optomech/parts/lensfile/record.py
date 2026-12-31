@@ -7,7 +7,7 @@ import datetime
 import math
 from pathlib import Path
 
-from .. import catalog, materials
+from .. import catalog
 from .lenses import Element, _coatings, _pick, cemented, glass_name, group_numbers, lens_numbers, read_lens_file
 from .model import LensFile, LensFileError
 
@@ -39,7 +39,11 @@ def lens_record(path: str | Path, part_number: str | None = None, vendor: str | 
                 element: int | None = None, reverse: bool = False) -> tuple[dict, dict]:
     """A draft catalog record from a lens file, and a report of what was and was not carried
     over. Refuses when the lens surfaces use something the engine cannot represent."""
-    lf = read_lens_file(path)
+    return _draft(read_lens_file(path), part_number, vendor, element, reverse)
+
+
+def _draft(lf: LensFile, part_number: str | None, vendor: str | None, element: int | None,
+           reverse: bool) -> tuple[dict, dict]:
     el = _pick(lf, element)
     if el.problems:
         raise LensFileError(f"{Path(lf.path).name}, {el.label}: the engine cannot represent "
@@ -61,8 +65,8 @@ def lens_record(path: str | Path, part_number: str | None = None, vendor: str | 
     else:
         material, known = glass_name(glass)
         if not known:
-            warnings.append(f"glass {glass!r} (as {material!r}) is not in materials.py (known: "
-                            f"{', '.join(materials.known_materials())}); add it there before tracing this part")
+            warnings.append(f"glass {glass!r} (as {material!r}) is not in materials.py; "
+                            "verify its dispersion before tracing this part")
     pn = part_number or (lf.name.split()[0] if lf.name.strip() else Path(lf.path).stem)
     optical = {"r1": lens["r1"]}
     if lens["conic1"]:
@@ -124,8 +128,8 @@ def _group_record(lf: LensFile, el: Element, part_number, vendor, reverse: bool)
         mats.append(material)
         if not known:
             all_known = False
-            warnings.append(f"glass {glass!r} (as {material!r}) is not in materials.py (known: "
-                            f"{', '.join(materials.known_materials())}); add it there before tracing this part")
+            warnings.append(f"glass {glass!r} (as {material!r}) is not in materials.py; "
+                            "verify its dispersion before tracing this part")
     pn = part_number or (lf.name.split()[0] if lf.name.strip() else Path(lf.path).stem)
     optical = {"radii": group["radii"], "thicknesses": [round(t, 9) for t in group["thicknesses"]], "materials": mats}
     if group["cylinder"]:  # curved in the file's y-z plane: the lens's up, which cylinder_deg 90 names

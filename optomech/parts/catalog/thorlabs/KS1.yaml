@@ -1,6 +1,6 @@
 part_number: KS1
 vendor: Thorlabs
-description: Precision kinematic mirror mount for 1 inch optics, 3 adjusters, #8 (M4) counterbores
+description: 'Precision kinematic mirror mount for 1 inch optics, 3 adjusters, #8 (M4) counterbores'
 kind: mount
 mechanical:
   # vendor: "Optic Diameter 1" or 25.0 mm"
@@ -24,21 +24,27 @@ mechanical:
   front_plate_thickness: 8.38
   # vendor: "Clear Aperture Ø0.94" (Ø23.9 mm)" (body: 23.88)
   clear_aperture: 23.9
+  shoulder_x: 5.009611
+  shoulder_aperture: 23.876
+  # STEP tip face diameter and axial distance from the shoulder to its centre.
+  screw_tip_diameter: 2.38125
+  screw_from_shoulder: 2.667
   step:
     url: https://media.thorlabs.com/globalassets/items/k/ks/ks1/ks1/1579-e0w.step
     origin: [9.924, 28.909, 37.039]
     x: [0, 0, -1]
     z: [0, 1, 0]
     audit:
-      checked: 2026-12-15
+      checked: 2026-12-31
       status: agrees
+      decimals: 6
       sha256: c93141a61cd459aaab3e1528bc5820309f160e82fa14f7e44c1e553425f70113
       bytes: 7502740
-      record: 2b8fedf9c46f0bb0
+      record: 95079a9f61ba4660
       measured:
-        axis_height: 25.4
+        axis_height: 25.400313
         width: 50.292
-        thickness: 25.005
+        thickness: 25.005345
 commercial:
   checked: 2026-12-15
   url: https://www.thorlabs.com/item/KS1

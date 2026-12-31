@@ -133,5 +133,7 @@ def test_the_scene_guide_lists_every_material():
     from pathlib import Path
 
     guide = (Path(materials.__file__).parents[1] / "scene" / "SCENE.md").read_text()
-    missing = [m for m in materials.known_materials() if m not in guide and not m.endswith("-e") and m not in ("air", "vacuum")]
-    assert not missing, f"SCENE.md does not name {missing}"
+    assert "(guide/materials.md)" in guide
+    index = (Path(materials.__file__).parents[1] / "scene/guide/materials.md").read_text()
+    missing = [m for m in materials.known_materials() if materials.record(m) and f"| `{m}` |" not in index]
+    assert not missing, f"The materials index does not name {missing}"

@@ -22,6 +22,7 @@ struct Assembly {
     double holder_top = 0, mount_bottom = 0;
     bool placement_clear = true;
     double base_thickness = 0, axis_height = 0;
+    double mount_offset = std::numeric_limits<double>::quiet_NaN(), ring_face = std::numeric_limits<double>::quiet_NaN();
 };
 std::vector<Assembly> pack_mechanics(Scene&, Records&, om::transport::Packed&);
 
@@ -53,7 +54,8 @@ inline constexpr std::array<const char*, 2> mated_roles[] = {
     {"cage_rod","cage_clamp"}, {"optic","mount"}, {"optic","camera"}, {"post","mount"}, {"post","camera"},
     {"optic","axial_carriage"}, {"post","axial_rail"}, {"axial_rail","axial_carriage"}, {"xyz_back","xy_foot"},
     {"optic","xy_carriage"}, {"post","xy_foot"}, {"xy_back","xy_foot"}, {"post","post_holder"},
-    {"post_holder","base"}, {"laser","stand"}, {"mount","mount"}, {"optic","placeholder"}, {"post","placeholder"}
+    {"post_holder","base"}, {"laser","stand"}, {"mount","mount"}, {"optic","placeholder"}, {"post","placeholder"},
+    {"fiber_plug","optic"}, {"fiber_plug","mount"}, {"fiber_plug","fiber_cable"}, {"fiber_cable","fiber_cable"}
 };
 std::vector<std::array<std::size_t, 2>> near_pairs(const std::vector<Component>&, double tolerance);
 bool checked_pair(const std::string& owner_a, const std::string& role_a,

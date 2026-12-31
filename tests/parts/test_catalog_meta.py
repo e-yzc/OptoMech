@@ -16,7 +16,7 @@ EXAMPLES = Path(__file__).parents[2] / "examples"
 def test_generated_parts_have_a_price_and_vendor_records_none():
     priced = {r["vendor"] for r in catalog.list_parts() if catalog.price_usd(r["part_number"]) is not None}
     unpriced = {r["vendor"] for r in catalog.list_parts() if catalog.price_usd(r["part_number"]) is None}
-    assert priced == {"Generic"} and unpriced == {"Thorlabs"}
+    assert priced == {"Generic"} and unpriced == {"Thorlabs", "Edmund Optics"}
 
 
 def test_every_optic_but_a_camera_has_a_band():

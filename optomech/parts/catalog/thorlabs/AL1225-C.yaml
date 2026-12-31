@@ -19,24 +19,29 @@ optical:
   clear_aperture: 11.3
 mechanical:
   diameter: 12.5
+  rim_lands: [[-0.230804, 1.8]]
   step:
     url: https://media.thorlabs.com/globalassets/items/a/al/al1/al1225-c/21403-e0w.step
     origin: [0, 0, -2]
     x: [1, 0, 0]
     z: [0, 0, -1]
     audit:
-      checked: 2026-12-17
+      checked: 2026-12-31
       status: agrees
+      decimals: 6
       sha256: 95a10cde1d91a3038818eff6030454cb907294491b77862d7c3c4f2104b8b485
       bytes: 63653
-      record: 339ed25ca597c154
+      record: 8887b8229af307bd
       measured:
         diameter: 12.5
         thickness: 4.0
         asphere1 sag:
-          error: 0.0001
+          error: 5.3e-05
           samples: 36
         r2: .inf
+        rim_lands:
+        - - -0.230804
+          - 1.8
 nominal:
   wavelength_nm: 780
   efl: 25.0

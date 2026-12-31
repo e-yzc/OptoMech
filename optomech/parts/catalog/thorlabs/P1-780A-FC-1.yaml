@@ -1,0 +1,49 @@
+part_number: P1-780A-FC-1
+vendor: Thorlabs
+description: 780HP single-mode patch cable, FC/PC at both ends, 2 mm narrow key, 3 mm jacket, 1 m
+kind: fiber_cable
+optical:
+  fiber: 780HP
+  wavelength_range_nm: [780, 970]
+  polish_angle_deg: 0
+mechanical:
+  connector: FC/PC
+  key_width: 2.0
+  key_width_step: 2.032
+  fit_note: The P1 narrow key has rotational play in the wide SM1FC slot.
+  tip_from_stop: 0.0
+  length: 1000
+  jacket_diameter: 3.0
+  plug_length: 56.891
+  plug_front_x: 0.0
+  plug_diameter: 9.992059
+  step:
+    url: https://media.thorlabs.com/globalassets/items/p/p1/p1-/p1-780a-fc-1/22555-e0w.step
+    origin: [0, 0, 138.171]
+    x: [0, 0, -1]
+    z: [0, -1, 0]
+    audit:
+      checked: 2026-12-31
+      status: agrees
+      decimals: 6
+      sha256: 640014133a1241d7d123702b6a62d46541e15117edd7a3b532a452bc97adeaa3
+      bytes: 2522616
+      record: 68cb638275d6d3ac
+      measured:
+        plug_length: 56.891
+        plug_front_x: 0.0
+        plug_diameter: 9.992059
+commercial:
+  checked: 2026-12-31
+  url: https://www.thorlabs.com/item/P1-780A-FC-1
+source:
+  checked: 2026-12-31
+  url: https://media.thorlabs.com/globalassets/items/p/p1/p1-/p1-780a-fc-1/22555-e0w.pdf
+  drawing_sha256: 2601102d099e1c749d3b978e3ccf734841903eec99b89ba09b2a7a27173f2b88
+  note: Drawing 22555-E0W rev E specifies 780HP in yellow PVC tubing, two ceramic ferrules with yellow boots,
+    and 1000 to 1075 mm overall length. The STEP frame uses the end at maximum file Z, with the origin
+    at the intersection of the ferrule axis and polish plane. X points toward the boot and the key faces +Y.
+    Tip offset is the signed axial distance from the adapter stop to the core centre at first contact
+    with the SM1FC stop, before spring loading.
+    The polish angle and first plug dimensions come from STEP. The modeled cable path does not establish
+    the supplied length, spring compression, minimum bend radius or insertion loss.

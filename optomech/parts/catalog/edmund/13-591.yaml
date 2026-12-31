@@ -1,0 +1,46 @@
+part_number: '13-591'
+vendor: Edmund Optics
+description: Compact fixed mirror mount for 25.4 mm optics with set screw, 8-32
+kind: mount
+mechanical:
+  optic_diameter: 25.4
+  post_thread: 8-32
+  axis_height: 25.4350072
+  width: 30.0
+  thickness: 6.35
+  clear_aperture: 22.8299856
+  min_optic_thickness: 2.8
+  seat_depth: 5.35
+  post_offset: 3.175
+  shoulder_x: -2.175
+  shoulder_aperture: 22.8299856
+  screw_tip_diameter: 1.6
+  screw_from_shoulder: 1.75
+  step:
+    url: https://www.edmundoptics.eu/document/download/488621
+    origin: [0, 0.0350072, -3.175]
+    x: [0, 0, 1]
+    z: [0, 1, 0]
+    audit:
+      checked: 2026-12-31
+      status: agrees
+      decimals: 6
+      sha256: 6ff942342b829d8bb7864fd383c7e3be8d1134216d6da6ad428fc65fa71f7c65
+      bytes: 375501
+      record: 3d517305c2b5aa24
+      measured:
+        axis_height: 25.435007
+        width: 30.0
+        thickness: 6.35
+commercial:
+  checked: 2026-12-31
+  url: https://www.edmundoptics.com/p/1-dia-thin-mirror-mount-833/42144/
+source:
+  checked: 2026-12-31
+  url: https://www.edmundoptics.com/ViewDocument/prnt_13591.pdf
+  note: >-
+    Drawing 13591 section A-A gives 6.4 mm thickness, 5.4 mm seat depth and 3.2 mm to the 8-32 tap.
+    STEP gives the corresponding unrounded dimensions. The M3 set screw bears on the optic edge.
+    The part page gives the minimum thickness. A smaller optic would shift the centreline down.
+    The two lower contact arcs seat the 25.4 mm optic 0.0350072 mm above the nominal bore axis.
+    This reduces the centered opening of the 22.9 mm shoulder to 22.8299856 mm.

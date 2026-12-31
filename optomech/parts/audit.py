@@ -28,6 +28,8 @@ _PAGE = Path(__file__).parents[1] / "view" / "static" / "catalog.html"
 
 # Where the part frame sits, by kind.
 FRAMES = {
+    "fiber_cable": "Origin at the first facet core, x along the plug into the boot. Only the seated end is used.",
+    "fiber_mount": "x along the adapter axis into the connector, z toward the top. See the drawing datum in source.note.",
     "lens": "Origin midway between the two vertices. z is the optical axis, from the r1 surface to the r2 surface.",
     "mirror": "Origin at the centre of the reflecting face. z is the normal, pointing out of the face.",
     "beamsplitter": "Origin at the cube centre. z is the normal of the splitting plane, y is up.",
@@ -118,8 +120,10 @@ def checks(record: dict) -> dict:
 
 
 _DIMENSIONS = frozenset("""
+    plug_length plug_front_x plug_diameter jacket_diameter
     diameter edge_thickness thickness width axis_height clear_aperture optic_diameter size cube_side
-    max_optic_thickness height seat_depth post_offset front_plate_thickness pitch hole_inset length
+    min_optic_thickness max_optic_thickness optic_diameter_range post_diameter height seat_depth post_offset front_plate_thickness pitch hole_inset length
+    rim_lands screw_tip_diameter screw_from_shoulder flat_rim_width shoulder_x shoulder_aperture ring_thickness ring_aperture
     tap_offset body_offset bore_depth bore_diameter max_optic_height base_height top_height seat_x seat_y
     body_x body_y hole_from_end reach_min reach_max r1 r2 radii thicknesses radius hole_diameter hole_range
 """.split())
@@ -229,9 +233,8 @@ def _with_audit(text: str, block: dict) -> str:
     return "\n".join(lines[:start + 1] + kept + [" " * child + line for line in dumped] + lines[end:])
 
 
-def record_audit(part_number: str) -> dict:
-    """Audit one part against its cached vendor body and store the outcome in its record file. Returns the audit."""
-    record = catalog.load_part(part_number)
+def measure_record(record: dict) -> dict:
+    """Measure an installed or staged record against its local STEP without writing it."""
     pn, step = record["part_number"], record["mechanical"].get("step") or {}
     if vendor.step_usable(record) and not all(k in step for k in ("origin", "x", "z")):
         raise catalog.CatalogError(f"the record of '{pn}' has no part-frame datum; give mechanical.step its origin, x and z "
@@ -245,6 +248,15 @@ def record_audit(part_number: str) -> dict:
              "sha256": vendor.file_sha256(file), "bytes": file.stat().st_size, "record": vendor.record_digest(record),
              "measured": {c["field"]: {"error": c["vendor_body"], "samples": c["samples"]} if "samples" in c
                           else c["vendor_body"] for c in checks if c["agrees"] is not None}}
+    return block
+
+
+def record_audit(part_number: str) -> dict:
+    """Audit one part against its cached vendor body and store the outcome in its record file. Returns the audit."""
+    record = catalog.load_part(part_number)
+    pn = record["part_number"]
+    step = record["mechanical"].get("step") or {}
+    block = measure_record(record)
     path = catalog.record_path(pn)
     raw = path.read_bytes()
     crlf = b"\r\n" in raw

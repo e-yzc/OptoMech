@@ -14,23 +14,28 @@ optical:
 mechanical:
   diameter: 50.8
   edge_thickness: 3.0
+  rim_lands: [[1.854442, 4.845]]
   step:
     url: https://media.thorlabs.com/globalassets/items/l/la/la1/la1050-a/4454-e0w.step
     origin: [0, 0, 0]
     x: [1, 0, 0]
     z: [0, 0, -1]
     audit:
-      checked: 2026-12-16
+      checked: 2026-12-31
       status: agrees
+      decimals: 6
       sha256: 78ffda27d7b573341dceb46db9734a28766821d9e06040691519dbb3084d5091
       bytes: 19696
-      record: 8c9d4fc205f13d1e
+      record: 8d7b2cec80a1400a
       measured:
         diameter: 50.8
         thickness: 9.69
-        edge_thickness: 2.991
         r1: 51.5
+        edge_thickness: 2.990558
         r2: .inf
+        rim_lands:
+        - - 1.854442
+          - 4.845
 nominal:
   wavelength_nm: 587.6
   efl: 99.7

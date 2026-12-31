@@ -11,7 +11,7 @@ from __future__ import annotations
 import logging
 import math
 from collections.abc import Callable
-from dataclasses import dataclass
+from dataclasses import dataclass, replace
 from functools import cached_property
 from pathlib import Path
 from typing import Any, cast
@@ -21,6 +21,7 @@ from .._native import native
 from ..geometry import Frame
 from ..parts import catalog, vendor
 from ..scene import Element, Scene, SceneError, Surface, _build_element, sag, surface_sag
+from .fiber import Bend
 from .primitives import _MIRROR_THICKNESS, _THIN
 from .primitives import _checked as _checked
 from .shapes import describe as _describe
@@ -38,6 +39,7 @@ _COLORS = {"lens": (0.62, 0.83, 1.0, 0.45), "prism": (0.62, 0.83, 1.0, 0.45), "m
            "polarizer": (0.25, 0.27, 0.32, 0.8), "waveplate": (0.8, 0.9, 0.7, 0.5), "faraday_rotator": (0.55, 0.2, 0.15, 1.0),
            "table": (0.29, 0.31, 0.36, 1.0), "laser": (0.17, 0.23, 0.33, 1.0)}
 _COLORS["aom"] = (0.75, 0.7, 0.35, 1.0)
+_COLORS.update(fiber_cable=(1., .79, .02, 1.), fiber_plug=(.5, .53, .57, 1.))
 _HARDWARE_COLOR = (0.23, 0.25, 0.29, 1.0)
 
 
@@ -129,7 +131,7 @@ def _spline_bounds(el: Element) -> mechanics.Shape | None:
     return mechanics.Shape(el.name, "optic", el.part, centre, size, 0.0)
 
 
-def _revolved(a: float, z_back: float, c_back, z_front: float, c_front):
+def _revolved(a: float, z_back: float, c_back, z_front: float, c_front, flat_rim: float = 0.):
     """Solid of revolution about z, radius a, between two caps. A cap is a curvature (sphere or flat)
     or a Surface, whose conic and aspheric terms are then followed with a spline."""
     from OCP.BRepBuilderAPI import BRepBuilderAPI_MakeEdge, BRepBuilderAPI_MakeFace, BRepBuilderAPI_MakeWire
@@ -172,11 +174,18 @@ def _revolved(a: float, z_back: float, c_back, z_front: float, c_front):
         curve = GC_MakeArcOfCircle(start, gp_Pnt(r, 0, z0 + profile(r)), stop).Value()
         return BRepBuilderAPI_MakeEdge(curve).Edge(), p_rim
 
+    a -= flat_rim
     back, lower = cap(z_back, c_back, True)
     front, upper = cap(z_front, c_front, False)
-    rim = BRepBuilderAPI_MakeEdge(lower, upper).Edge()
-    axis = BRepBuilderAPI_MakeEdge(gp_Pnt(0, 0, z_front), gp_Pnt(0, 0, z_back)).Edge()
-    wire = BRepBuilderAPI_MakeWire(back, rim, front, axis).Wire()
+    edge = [lower, upper]
+    if flat_rim:
+        edge = [lower, gp_Pnt(a + flat_rim, 0, lower.Z()), gp_Pnt(a + flat_rim, 0, upper.Z()), upper]
+    builder = BRepBuilderAPI_MakeWire(back)
+    for p, q in zip(edge, edge[1:]):
+        builder.Add(BRepBuilderAPI_MakeEdge(p, q).Edge())
+    builder.Add(front)
+    builder.Add(BRepBuilderAPI_MakeEdge(gp_Pnt(0, 0, z_front), gp_Pnt(0, 0, z_back)).Edge())
+    wire = builder.Wire()
     face = BRepBuilderAPI_MakeFace(wire, True).Face()
     return TopoDS.Solid(BRepPrimAPI_MakeRevol(face, gp_Ax1(gp_Pnt(), z_axis)).Shape())
 
@@ -265,7 +274,7 @@ def optic_solid(el: Element, *, raw: bool = False):
     elif el.type == "lens":
         s1, s2 = el.surfaces[0], el.surfaces[-1]  # a cemented lens is one body: its outer faces
         half = math.dist(s1.origin, s2.origin) / 2
-        local = _revolved(a, -half, s1, half, s2)
+        local = _revolved(a, -half, s1, half, s2, mech.get("flat_rim_width", 0.))
         if s1.aperture is not None:  # a rectangular lens: the round lens of its diagonal cut to the rectangle
             reach = _optic_reach(el)
             local = _wrap(local) & _wrap(_shaped(s1.aperture, -reach, reach))
@@ -348,8 +357,8 @@ def _mount_model(m: dict):
 
         # The optic loads from +x. Continue the minimum clear opening
         # behind its seat, conservatively through both nominal plates.
-        clear = m.get("clear_aperture", 2*ri) / 2
-        shoulder, end = t/2 - m["seat_depth"], t/2 + 1
+        clear = m.get("shoulder_aperture", m.get("clear_aperture", 2*ri)) / 2
+        shoulder, end = m.get("shoulder_x", t/2 - m["seat_depth"]), t/2 + 1
         if 0 < clear < ri and 0 < m["seat_depth"] < t:
             tool = _turned_profile(((0, -end), (clear, -end), (clear, shoulder),
                                     (ri, shoulder), (ri, end), (0, end)))
@@ -450,6 +459,53 @@ def _slotted_base(m: dict, open_end: bool):
     return _wrap(TopoDS.Solid(BRepPrimAPI_MakePrism(face.Face(), gp_Vec(0, 0, m["thickness"])).Shape()))
 
 
+def _plug(record: dict, use_vendor: bool):
+    """One keyed FC termination in the ferrule frame, from optical tip to boot exit."""
+    import build123d as bd
+
+    m = record["mechanical"]
+    rear, front = m["plug_length"], m["plug_front_x"]
+    if use_vendor:
+        # The original cord path and far-end hardware do not belong in this installation.
+        step = m["step"]
+        path = vendor.step_path(record)
+        if path is None or vendor.file_sha256(path) != step["audit"]["sha256"]:
+            raise ValueError("Unexpected patch cable STEP revision. Verify the plug frame before placement.")
+        solids = [s for s in vendor.load_body(record).solids() if s.bounding_box().max.X <= rear + .001]
+        if len(solids) != 4:
+            raise ValueError("Expected a ferrule, coupling nut, barrel and boot at the near end")
+        return bd.Compound(solids)
+
+    # Outer envelope of the common P1/P3 hardware in 22555-E0W and TTN172568-E0W.
+    # Stations in those files are measured from the forward extreme of the ferrule.
+    tip = .762 if m["connector"] == "FC/APC" else .254
+    nut = m["plug_diameter"] / 2
+    outline = [(0., 0.), (0., 1.25 - tip), (tip, 1.25), (4.064, 1.25), (4.064, 2.9845),
+               (7.0612, 2.9845), (7.0612, 4.5085), (10.4902, 4.5085), (10.795, nut),
+               (19.0754, nut), (19.3802, 4.5085), (19.3802, 3.048), (32.507, 3.048),
+               (rear - front, 2.12725), (rear - front, 0.)]
+    profile = bd.Wire.make_polygon([(x + front, 0, r) for x, r in outline])
+    plug = bd.Solid.revolve(profile, 360, bd.Axis.X)
+    if m["connector"] == "FC/APC":
+        tilt = math.radians(record["optical"]["polish_angle_deg"])
+        normal = (-math.cos(tilt), 0, -math.sin(tilt))
+        face = bd.Plane(origin=(0, 0, 0), x_dir=(0, 1, 0), z_dir=normal)
+        plug = plug - face.location * bd.Pos(0, 0, 1) * bd.Box(10, 10, 2)
+    return plug
+
+
+def _jacket_solid(s: mechanics.Shape, radius: float):
+    """Exact cylinders and toroidal sections, joined at common tangent planes."""
+    import build123d as bd
+
+    if isinstance(s, Bend):
+        normal = bd.Vector(*s.bend_normal)
+        tangent = normal.cross(bd.Vector(*s.anchor) - bd.Vector(*s.bend_center))
+        circle = bd.Wire.make_circle(radius, plane=bd.Plane(origin=s.anchor, z_dir=tangent))
+        return bd.Solid.revolve(circle, math.degrees(s.sweep), bd.Axis(s.bend_center, normal))
+    return bd.Solid.make_cylinder(radius, s.size[0], bd.Plane(origin=s.anchor, z_dir=mechanics.frame(s)[0]))
+
+
 def model_body(record: dict, table_holes: bool = True):
     """A body built from the record's dimensions, in the part frame."""
     import build123d as bd
@@ -457,6 +513,21 @@ def model_body(record: dict, table_holes: bool = True):
     kind, m = record["kind"], record["mechanical"]
     if kind == "detector" and "axis_height" in m:  # a camera body: x along the light, z up, origin at the sensor
         return bd.Pos(m.get("body_offset", 0.0), 0, m["height"] / 2 - m["axis_height"]) * bd.Box(m["thickness"], m["width"], m["height"])
+    if kind == "fiber_cable":
+        # Catalog preview shows both terminations and the nominal straight cord.
+        plug = _plug(record, False)
+        far = bd.Pos(m["length"], 0, 0) * bd.Rot(0, 0, 180) * plug
+        jacket = bd.Solid.make_cylinder(m["jacket_diameter"]/2, m["length"] - 2*m["plug_length"],
+                                        bd.Plane(origin=(m["plug_length"], 0, 0), z_dir=(1, 0, 0)))
+        return bd.Compound([plug, jacket, far])
+    if kind == "fiber_mount":
+        # Conservative connector envelope with the verified plate and clear through bore.
+        t, front, depth = m["plate_thickness"], m["plate_front_x"], m["thickness"]
+        plate = bd.Pos(front + t/2, 0, 0) * bd.Cylinder(m["diameter"]/2, t, rotation=(0, 90, 0))
+        center = m["body_front_x"] + depth/2
+        shank = bd.Pos(center, 0, 0) * bd.Cylinder(m["connector_diameter"]/2, depth, rotation=(0, 90, 0))
+        bore = bd.Pos(center, 0, 0) * bd.Cylinder(m["clear_aperture"]/2, depth+2, rotation=(0, 90, 0))
+        return (plate + shank) - bore
     if kind == "adapter":  # a sleeve, the origin at the centre of its lower end
         return bd.Pos(0, 0, m["length"] / 2) * bd.Cylinder(m.get("diameter", 6.0) / 2, m["length"])
     if kind in catalog.OPTIC_KINDS:
@@ -629,11 +700,60 @@ def _piece(s: mechanics.Shape, local):
     return local & bd.Pos(s.split + side * _FAR, 0, 0) * bd.Box(2 * _FAR, 2 * _FAR, 2 * _FAR)
 
 
-def _vendor_bounds(s: mechanics.Shape, yaw: float) -> mechanics.Shape:
+def seat_radial_screw(local, m: dict, radius: float):
+    """Retract the two-piece radial clamp to the lens cylinder in the audited part frame."""
+    import build123d as bd
+
+    screw = m["radial_screw"]
+    solids = list(local.solids())
+    travel = radius - screw["tip_radius"]
+    direction = math.radians(screw["angle_deg"])
+    for index, volume in zip(screw["solid_indices"], screw["volumes"], strict=True):
+        if index >= len(solids) or abs(solids[index].volume - volume) > .001:
+            raise ValueError("Unexpected radial screw geometry. Verify the STEP revision.")
+        solids[index] = solids[index].translate((0, math.cos(direction)*travel, math.sin(direction)*travel))
+    return bd.Compound(solids)
+
+
+def seated_mount(local, m: dict, face: float, *, vendor_body: bool):
+    """Set the forward retaining ring's contact plane in the mount frame, without mutating the template."""
+    import build123d as bd
+
+    width = m["ring_thickness"]
+    if vendor_body:
+        solids = list(local.solids())
+        # A two-ring carrier keeps the rear ring as its fixed shoulder.
+        candidates = []
+        for i, solid in enumerate(solids):
+            box = solid.bounding_box()
+            if (abs(box.size.X - width) < 0.01 and box.size.Y >= m["ring_aperture"]
+                    and box.size.Z >= m["ring_aperture"] and abs(box.center().Y) < 0.1
+                    and abs(box.center().Z) < 0.1):
+                candidates.append((box.min.X, i))
+        if not candidates:
+            raise ValueError("Cannot identify retaining ring in vendor STEP. Check the model revision.")
+        start, i = max(candidates)
+        solids[i] = solids[i].translate((face - start, 0, 0))
+        return bd.Compound(solids)
+    radius = m["optic_diameter"] / 2
+
+    def annulus(x, end, opening):
+        r = opening / 2
+        return bd.Rot(0, 90, 0) * _turned_profile(((r, x), (radius, x), (radius, end), (r, end)))
+
+    pieces = [local, annulus(face, face + width, m["ring_aperture"])]
+    if "seat_depth" not in m:
+        pieces.append(annulus(-m["thickness"]/2, m["shoulder_x"], m["shoulder_aperture"]))
+    return bd.Compound(pieces)
+
+
+def _vendor_bounds(s: mechanics.Shape, yaw: float, ring_end: float | None = None) -> mechanics.Shape:
     """The upright box around a placed vendor body (or the plate of it a piece keeps), from its extent in the part
     frame."""
     assert s.part is not None  # only a catalog part has a vendor body
     lo, hi = (list(v) for v in vendor.extent(catalog.load_part(s.part)))
+    if ring_end is not None:
+        hi[0] = max(hi[0], ring_end)
     if s.piece == "front":
         lo[0] = max(lo[0], s.split)
     elif s.piece == "back":
@@ -757,10 +877,17 @@ def _items(scene: Scene, table_holes: bool = True, use_vendor: bool = True, buil
     # shape so STEP labels, colours and instance transforms are independent.
     templates = {}
 
-    def template(record, source):
-        key = record["part_number"], source
+    radii = {el.name: el.outer_radius for el in scene.elements if el.type == "lens"}
+
+    def template(record, source, face, radius):
+        key = record["part_number"], source, face, radius
         if key not in templates:
-            templates[key] = part_body(record, source == "vendor")[0]
+            local = part_body(record, source == "vendor")[0]
+            if face is not None:
+                local = seated_mount(local, record["mechanical"], face, vendor_body=source == "vendor")
+            if radius is not None:
+                local = seat_radial_screw(local, record["mechanical"], radius)
+            templates[key] = local
         return templates[key]
 
     def placed(s, yaw, local):
@@ -777,8 +904,26 @@ def _items(scene: Scene, table_holes: bool = True, use_vendor: bool = True, buil
         return shape if raw_convex else _wrap(shape)
 
     mech = mechanics.build(scene) if built is None else built
+    from ..scene.fiber_ports import hardware_scene
+
+    scene = hardware_scene(scene)
     items = []
+    threaded = set()
+
+    def fc_body(el, record, source):
+        import build123d as bd
+
+        plane = bd.Plane(origin=el.position, x_dir=el.axis, z_dir=el.surfaces[0].frame[1])
+        return plane.location * part_body(record, source == "vendor")[0]
+
     for el in scene.elements:
+        if el.type == "detector" and el.part and catalog.load_part(el.part)["kind"] == "fiber_mount":
+            record = catalog.load_part(el.part)
+            source = "vendor" if use_vendor and vendor.has_body(record) else "model"
+            threaded.add(el.name)
+            items.append(_Item(el.name, "optic", el.part, "detector", source, _optic_bounds(el),
+                               lambda el=el, rec=record, src=source: fc_body(el, rec, src)))
+            continue
         if el.type == "monitor":  # a plane in the beam, not a thing on the table
             continue
         bounds = _optic_bounds(el)
@@ -802,10 +947,51 @@ def _items(scene: Scene, table_holes: bool = True, use_vendor: bool = True, buil
         yaw = s.yaw if s.role not in ("post", "adapter") else 0.0
         housing = record["kind"] not in catalog.OPTIC_KINDS or "axis_height" in record["mechanical"]  # hardware, or a camera body
         source = "vendor" if use_vendor and housing and vendor.has_body(record) else "model"
+        if s.role == "fiber_plug":
+            def plug_body(s=s, yaw=yaw, rec=record, src=source):
+                key = rec["part_number"], src
+                if key not in templates:
+                    templates[key] = _plug(rec, src == "vendor")
+                return placed(s, yaw, templates[key])
+
+            items.append(_Item(s.owner, s.role, s.part, s.role, source, mechanics.upright(s), plug_body))
+            continue
+        if s.role == "fiber_cable":
+            # The jacket follows the user's route even with a cached vendor plug.
+            radius = record["mechanical"]["jacket_diameter"] / 2
+            items.append(_Item(s.owner, s.role, s.part, s.role, "model", mechanics.upright(s),
+                               lambda s=s, r=radius: _jacket_solid(s, r), number=s.number))
+            continue
+        if s.role == "mount" and s.owner in threaded:
+            # The threaded adapter replaces the loose retaining ring.
+            def carrier(s=s, yaw=yaw, rec=record, src=source):
+                if src == "vendor":
+                    solids = vendor.load_body(rec).solids()
+                    if len(solids) != 2:
+                        raise ValueError("Expected the threaded carrier and its loose retaining ring")
+                    local = max(solids, key=lambda solid: solid.volume)
+                else:
+                    m = rec["mechanical"]
+                    local = _mount_model(dict(m, optic_diameter=m["thread_diameter"]))
+                return placed(s, yaw, local)
+
+            items.append(_Item(s.owner, s.role, s.part, s.role, source, _vendor_bounds(s, yaw), carrier))
+            continue
         # A model fits inside the shape mechanics laid out for it; a vendor body can stick out of it (knobs, screws).
-        bounds = _vendor_bounds(s, yaw) if source == "vendor" else mechanics.upright(s)
+        face = mech["assemblies"].get(s.owner, {}).get("ring_face_x_mm") if s.role == "mount" else None
+        radius = radii.get(s.owner) if source == "vendor" and "radial_screw" in record["mechanical"] else None
+        end = face + record["mechanical"]["ring_thickness"] if face is not None else None
+        if source == "vendor":
+            bounds = _vendor_bounds(s, yaw, end)
+        elif end is not None and end > record["mechanical"]["thickness"] / 2:
+            # Include an exposed end of the ring in the conservative collision shortlist.
+            extra = end - record["mechanical"]["thickness"] / 2
+            bounds = mechanics.upright(replace(s, size=(s.size[0] + 2*extra, *s.size[1:])))
+        else:
+            bounds = mechanics.upright(s)
         items.append(_Item(s.owner, s.role, s.part, s.role, source, bounds,
-                           lambda s=s, yaw=yaw, record=record, source=source: placed(s, yaw, template(record, source)),
+                           lambda s=s, yaw=yaw, record=record, source=source, face=face, radius=radius:
+                           placed(s, yaw, template(record, source, face, radius)),
                            s.piece, s.number))
     table = mech["table"]
     if table:
@@ -839,7 +1025,20 @@ def _freeform(*solids) -> bool:
     import build123d as bd
 
     kinds = {bd.GeomType.BSPLINE, bd.GeomType.REVOLUTION, bd.GeomType.BEZIER}
-    return all(any(f.geom_type in kinds for f in s.faces()) for s in solids)
+    # A small spline patch may be lettering on a threaded adapter. Perturbing
+    # such a part invents interference at exactly mating cylindrical faces.
+    for solid in solids:
+        threshold = None
+        for face in solid.faces():
+            if face.geom_type not in kinds:
+                continue
+            if threshold is None:
+                threshold = .01 * solid.area
+            if face.area >= threshold:
+                break
+        else:
+            return False
+    return True
 
 
 def _boxes_meet(a, b) -> bool:
@@ -877,7 +1076,7 @@ def _overlap(a, b) -> tuple[float, float]:
     for sa in a.solids():
         for sb in b.solids():
             common = sa.intersect(sb)
-            if not common and _freeform(sa, sb) and _boxes_meet(sa, sb):
+            if not common and _boxes_meet(sa, sb) and _freeform(sa, sb):
                 # OpenCascade finds nothing where two spline faces nearly coincide (an asphere against its
                 # vendor body). Moved by 1 um they intersect cleanly; the volume changes by under area x 1 um.
                 import build123d as bd
@@ -932,6 +1131,13 @@ def missing_vendor_bodies(scene: Scene, built: dict | None = None) -> list[str]:
     in the cache."""
     out = set()
     mech = mechanics.build(scene) if built is None else built
+    from ..scene.fiber_ports import hardware_scene
+
+    for el in hardware_scene(scene).elements:
+        if el.part and el.type == "detector":
+            record = catalog.load_part(el.part)
+            if record["kind"] == "fiber_mount" and not vendor.has_body(record):
+                out.add(el.part)
     for s in mech["shapes"]:
         if s.part is None or s.role in _ADJUSTABLE:  # an adjustable mount's pieces are their boxes
             continue
@@ -985,7 +1191,8 @@ def scene_collisions(scene: Scene, use_vendor: bool = True, items: list[_Item] |
                 if hit:
                     found.append(hit)
     found += _table_collisions(scene, items, solid, schedule)
-    hardware = [i for i in items if i.role != "optic" and i.part]
+    hardware = [i for i in items if i.part and i.role != "fiber_cable"
+                and (i.role != "optic" or catalog.load_part(i.part)["kind"] == "fiber_mount")]
     return {"collisions": found,
             "bodies": {"vendor": sum(i.source == "vendor" for i in hardware), "modelled": sum(i.source == "model" for i in hardware),
                        "modelled_parts": sorted({i.part for i in hardware if i.source == "model"})}}
@@ -1053,7 +1260,8 @@ def export_step(scene: Scene, path: str | Path, table_holes: bool = True, use_ve
     if not bd.export_step(bd.Compound(label=scene.name, children=children), str(path)):
         raise RuntimeError(f"could not write the STEP file to {path}")
     hits = scene_collisions(scene, use_vendor, items, {mechanics.instance(b): b.solid for b in bodies})["collisions"]
-    missing = sorted({b.part for b in bodies if b.source == "model" and b.role != "optic" and b.part})
+    missing = sorted({b.part for b in bodies if b.source == "model" and b.part and b.role != "fiber_cable"
+                      and (b.role != "optic" or catalog.load_part(b.part)["kind"] == "fiber_mount")})
     return {
         "step": str(path),
         "bodies": rows,
@@ -1061,5 +1269,6 @@ def export_step(scene: Scene, path: str | Path, table_holes: bool = True, use_ve
         "diagnostics": [h["message"] for h in hits],
         "modelled_hardware": missing,
         "note": "Optics are built from the catalog prescription. Hardware uses the vendor STEP body when it is cached "
-                "(optomech fetch); parts listed under modelled_hardware fell back to a simplified model.",
+                "(optomech fetch); parts listed under modelled_hardware fell back to a simplified model. "
+                "Cable jackets follow the specified route. Only the installed end is included.",
     }

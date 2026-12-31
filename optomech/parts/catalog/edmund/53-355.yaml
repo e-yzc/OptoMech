@@ -1,0 +1,36 @@
+part_number: '53-355'
+vendor: Edmund Optics
+description: Slotted post pivot base for 1/4-20 holders and tables
+kind: base
+mechanical:
+  thickness: 9.5
+  width: 19.05
+  length: 47.752
+  hole_from_end: 9.652
+  holder_thread: 1/4-20
+  table_thread: 1/4-20
+  # The open slot runs from 12.70 to 38.10 mm from the post axis. Reserve 5.65 mm
+  # either side of the screw axis for its head and 12.70 mm for the holder radius.
+  reach_min: 18.35
+  reach_max: 32.45
+  step:
+    url: https://www.edmundoptics.eu/document/download/467123
+    origin: [0.127, 0, -9.5]
+    x: [1, 0, 0]
+    z: [0, 0, 1]
+    audit:
+      checked: 2026-12-31
+      status: agrees
+      decimals: 6
+      sha256: 0134082bf4b570ddd0f54d22d169e824110d49285e1c946e2448281c7b2a4e23
+      bytes: 36955
+      record: 3cc0b231cd4c6c8b
+      measured:
+        thickness: 9.5
+        width: 19.05
+        length: 47.752
+        hole_from_end: 9.652
+source:
+  checked: 2026-12-31
+  url: https://www.edmundoptics.com/ViewDocument/prnt_53355.pdf
+  note: Drawing 53355 dimensions in inches. The 0.37 in thickness is 9.5 mm in STEP. Slot width 7.10 mm in STEP. Reach assumes a screw head no wider than 11.3 mm and a 25.4 mm holder. Check fastener seating and thread engagement.

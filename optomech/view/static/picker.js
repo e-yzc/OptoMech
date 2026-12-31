@@ -592,7 +592,7 @@ export function picker(api) {
     showStar();
     refresh();
     const p = selected, extra = $('specific');
-    $('partInfo').textContent = p?.description || ($('analysisMatch').hidden ? 'No matching optics. Clear one or more filters.' : '');
+    $('partInfo').textContent = p ? p.vendor + ' · ' + p.description : ($('analysisMatch').hidden ? 'No matching optics. Clear one or more filters.' : '');
     $('specs').textContent = p ? [size(p),p.coating,p.efl && 'EFL ' + p.efl + ' mm',
       p.lines_per_mm && p.lines_per_mm + ' lines/mm',p.material].filter(Boolean).join(' ') : '';
     preview(p?.part_number);
@@ -630,7 +630,7 @@ export function picker(api) {
     const nm = number('partBand'), min = number('eflMin'), max = number('eflMax');
     const collection = catalogScope(optics,scope,favourites,recent);
     const matches = collection.filter(p => {
-      const text = [p.part_number,p.description,kind(p),p.coating,p.material,p.efl].join(' ').toLowerCase();
+      const text = [p.part_number,p.vendor,p.description,kind(p),p.coating,p.material,p.efl].join(' ').toLowerCase();
       const range = p.wavelength_range_nm;
       return matchesFocalLength(p,min,max) && query.every(q => text.includes(q)) && (!$('category').value || kind(p) === $('category').value)
         && (!$('size').value || size(p) === $('size').value) && (!$('coat').value || coating(p) === $('coat').value)
@@ -743,7 +743,7 @@ export function picker(api) {
     $('preview').hidden = source || mode === 'monitor';
     partError('');
     $('partSubmit').disabled = false;
-    $('partHeading').textContent = source ? 'Add a source' : 'Thorlabs catalog';
+    $('partHeading').textContent = source ? 'Add a source' : 'Parts catalog';
     absolute();
     const hint = $('placementHint').textContent;
     if (mode === 'monitor') {

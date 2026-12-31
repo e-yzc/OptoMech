@@ -283,6 +283,10 @@ def _build_element(spec: dict) -> Element:
             raise SceneError(f"{who}: {e}") from None
         # A cylindrical lens's part sets its shape; the way its curve is turned about the axis is placement.
         clash = set(spec) - _PLACEMENT - {"flip"} - ({"cylinder_deg"} if "cylinder_deg" in params else set())
+        if params["type"] == "detector" and catalog.load_part(part)["kind"] == "fiber_mount":
+            if "fiber" not in spec:
+                raise SceneError(f"{who}: a fibre mount needs a catalog fiber")
+            clash.discard("fiber")
         if "trace_substrate" in spec and params.get("type") == "beamsplitter":
             enabled = spec.pop("trace_substrate")
             if not isinstance(enabled, bool):
@@ -403,6 +407,7 @@ def _build_element(spec: dict) -> Element:
         if not isinstance(spec.get("flip", False), bool):
             raise SceneError(f"{who}: 'flip' is true (the lens turned around) or false, got {spec['flip']!r}")
         if spec.get("flip", False):  # the lens turned around: each surface's sag changes sign
+            el.lens_flipped = True
             cs, ks = [-c for c in reversed(cs)], list(reversed(ks))
             cys = [None if cy is None else -cy for cy in reversed(cys)]
             coeffs = [tuple(-a for a in co) for co in reversed(coeffs)]

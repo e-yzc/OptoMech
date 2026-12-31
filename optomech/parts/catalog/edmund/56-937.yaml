@@ -1,0 +1,35 @@
+part_number: '56-937'
+vendor: Edmund Optics
+description: Black anodized aluminum breadboard, 300 x 150 mm, M6 taps
+kind: breadboard
+mechanical:
+  size: [300, 150]
+  thickness: 13
+  pitch: 25
+  hole_inset: 12.5
+  table_thread: M6
+  step:
+    url: https://www.edmundoptics.eu/document/download/384237
+    origin: [0, 13, 0]
+    x: [1, 0, 0]
+    z: [0, 1, 0]
+    audit:
+      checked: 2026-12-31
+      status: agrees
+      decimals: 6
+      sha256: 1f26accbde6270e2e23cb07dbee8d5e0f6d75a31a0707d70afcae704b00fd883
+      bytes: 997804
+      record: 640afb5ec6913011
+      measured:
+        size:
+        - 300.0
+        - 150.0
+        thickness: 13.0
+commercial:
+  checked: 2026-12-31
+  url: https://www.edmundoptics.com/p/300mm-x-150mm-breadboard/13883/
+source:
+  checked: 2026-12-31
+  url: https://www.edmundoptics.com/ViewDocument/prnt_56937.pdf
+  note: Drawing 56937 gives the outline, thickness, pitch and edge offsets. All 72 STEP hole axes match the grid.
+    Thread designation from the product page. The STEP cylinders do not establish thread pitch.

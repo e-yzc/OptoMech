@@ -9,6 +9,10 @@ from pathlib import Path
 def _part_json(record: dict) -> str:
     from .parts import catalog
 
+    if record["kind"] in {"post", "mount", "post_holder", "base", "breadboard", "adapter"}:
+        from .parts.interfaces import with_threads
+
+        record = with_threads(record)
     if record["kind"] == "beamsplitter":
         if model_data := catalog._splitter_substrate(record):
             record = dict(record, substrate_model=model_data)

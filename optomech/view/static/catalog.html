@@ -295,7 +295,7 @@ async function select(pn) {
 const NAMES = { lens: 'Lenses', mirror: 'Mirrors', beamsplitter: 'Beamsplitters', filter: 'Filters', polarizer: 'Polarizers',
   waveplate: 'Waveplates', faraday_rotator: 'Faraday rotators', prism: 'Prisms', grating: 'Gratings', phase_plate: 'Phase plates',
   aom: 'Acousto-optic modulators', block: 'Beam blocks, pinholes and irises', detector: 'Cameras and detectors', fiber: 'Fibres',
-  mount: 'Optic mounts', adapter: 'Adapters', post: 'Posts', post_holder: 'Post holders', base: 'Bases', breadboard: 'Breadboards' };
+  mount: 'Optic mounts', fiber_mount: 'FC fibre mounts', fiber_cable: 'FC patch cables', adapter: 'Adapters', post: 'Posts', post_holder: 'Post holders', base: 'Bases', breadboard: 'Breadboards' };
 const ORDER = Object.keys(NAMES);
 const kindName = k => NAMES[k] || k.replaceAll('_', ' ').replace(/^./, c => c.toUpperCase());
 async function start() {

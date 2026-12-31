@@ -371,7 +371,8 @@ string piece(const om::transport::Packed& p, size_t i) {
 string blocker_label(const om::transport::Packed& p, size_t i) {
     static const std::map<string,string> labels{{"mount","optic mount"},{"post","post"},
         {"post_holder","post holder"},{"base","base"},{"placeholder","placeholder holder"},
-        {"camera","camera body"},{"laser","laser box"},{"stand","laser stand"}};
+        {"camera","camera body"},{"laser","laser box"},{"stand","laser stand"},
+        {"fiber_plug","fibre plug"},{"fiber_cable","fibre cable"}};
     const auto& role=p.body_roles[i];
     const auto& part=p.body_parts[i];
     if (role=="obstacle") return "the keep-out obstacle '"+p.body_names[i]+"'";
@@ -419,11 +420,16 @@ void clearance_advice(const Scene& scene,const om::transport::Segments& seg,std:
 using Suggestions=std::map<string,std::vector<string>>;
 static std::vector<string> alternatives(const Assembly& a,const Element& e,double top,Records& records) {
     supported(records.support_parts!=nullptr);
-    const auto vendor=records.part(e.mount.str("post_holder")).str("vendor");
+    const auto& holder=records.part(e.mount.str("post_holder"));
+    const auto& post=records.part(e.mount.str("post"));
     mech::Stock holders,posts;
     for (size_t i=0;i<records.support_count;++i) {
         const auto& part=records.part(records.support_parts[i]);
-        if (part.str("vendor")!=vendor) continue;
+        const bool sleeve=part.str("kind")=="post_holder";
+        const auto& current=sleeve ? holder : post;
+        const auto thread=sleeve ? "base_thread" : "stud_thread";
+        if (part.str("vendor")!=current.str("vendor") ||
+            part.get("mechanical").str(thread)!=current.get("mechanical").str(thread)) continue;
         const auto& m=part.get("mechanical");
         auto pn=part.str("part_number");
         if (part.str("kind")=="post_holder")
@@ -447,8 +453,10 @@ string support_advice(const Scene& scene, const om::transport::Segments& seg, si
     auto a=std::find_if(scene.assemblies.begin(),scene.assemblies.end(),[&](const auto& row){return row.name==name;});
     if (a==scene.assemblies.end()) return {};
     if (!a->reachable) {
-        auto it=std::find_if(scene.elements.begin(),scene.elements.end(),[&](const auto& e){return e.name==name;});
-        supported(it!=scene.elements.end());
+        const auto bench=scene.bench_elements();
+        auto found=std::find_if(bench.begin(),bench.end(),[&](const auto* e){return e->name==name;});
+        supported(found!=bench.end());
+        const auto* it=*found;
         double top=role=="post" ? a->mount_bottom : role=="post_holder" ? a->holder_top :
             scene.board->top+a->base_thickness;
         double beam=it->position[2];
@@ -514,7 +522,10 @@ void bench_json(std::ostream& out,const Scene& scene, Records& records,std::vect
     }
     out << R"(,"assemblies":{)";
     size_t j=0;
-    for (const auto& e:scene.elements) if (!e.mount.is_null()) {
+    const auto bench=scene.bench_elements();
+    for (const auto* item:bench) {
+        const auto& e=*item;
+        if (e.mount.is_null()) continue;
         const auto& a=scene.assemblies.at(j++);
         const auto& t=*scene.board;
         supported(a.name==e.name && a.placement_clear);
@@ -562,6 +573,8 @@ void bench_json(std::ostream& out,const Scene& scene, Records& records,std::vect
             << R"(,"bolt_hole_mm":)" << (hole ? xy(*hole) : "null") << R"(,"post_position_mm":)" << xy(a.post,3)
             << R"(,"tilt_deg":)" << rounded(std::asin(std::min(1.,std::abs(e.axis[2])))*180/3.14159265358979323846,4)
             << R"(,"adjust_range_deg":)" << m.num("adjust_range_deg",0);
+        if (std::isfinite(a.mount_offset)) out << R"(,"mount_offset_mm":)" << a.mount_offset;
+        if (std::isfinite(a.ring_face)) out << R"(,"ring_face_x_mm":)" << a.ring_face;
         if (a.base_deg) out << R"(,"base_deg":)" << *a.base_deg;
         if (!e.mount.has("optic_mount") && e.type=="grating") {
             double h=mech::placeholder_height;
@@ -592,7 +605,9 @@ void bench_json(std::ostream& out,const Scene& scene, Records& records,std::vect
     notes.insert(notes.end(),scene.support_notes.begin(),scene.support_notes.end());
     out << R"(},"unmounted":[)";
     bool first=true;
-    for (const auto& e:scene.elements) if (e.mount.is_null() && e.type!="monitor" && !held.count(e.name)) {
+    for (const auto* item:bench) {
+        const auto& e=*item;
+        if (!e.mount.is_null() || e.type=="monitor" || held.count(e.name)) continue;
         out << (first ? "" : ",") << quote(e.name);
         first=false;
     }
@@ -608,7 +623,7 @@ void band_report(std::ostream& out,const Scene& scene,Records& records,std::vect
     for (const auto& e:scene.elements) {
         auto index=first;
         first+=e.faces;
-        if (e.part.empty()) continue;
+        if (e.part.empty() || !records.part(e.part).has("optical")) continue;
         const auto& spec=records.part(e.part).get("optical");
         if (!spec.has("wavelength_range_nm")) continue;
         const auto& band=spec.get("wavelength_range_nm").list();
@@ -727,6 +742,9 @@ string light_report(const Scene& scene,const Element& e,const Rows& rows,const S
             if (!e.mode_radii.empty()) {
                 supported(arrived>0 && w->coupling);
                 out << R"(,"coupling":)" << rounded(guided/arrived) << R"(,"coupled_power":)" << power(guided);
+                if (e.facet)
+                    out << R"(,"facet_transmission":)" << rounded(e.facet->transmission,9)
+                        << R"(,"guided_power":)" << power(reported_value(power(guided)) * e.facet->transmission);
             }
             if (error>.05) {
                 out << R"(,"beamlet_phase_error_rad":)" << rounded(error,3);
@@ -835,7 +853,7 @@ static Scene inline_scene(Value& root, Records& records, int rays, bool report=f
         supported(report || type=="lens" || type=="detector" || type=="monitor" || type=="mirror" ||
                   type=="filter" || type=="beamsplitter" || type=="block" || type=="ideal_lens");
         if (!report) for (auto key : {"mount","base_deg","trace_substrate"}) supported(!el.has(key));
-        const auto& optics=part ? part->get("optical") : el;
+        const auto& optics=part && part->has("optical") ? part->get("optical") : el;
         if (!report) for (auto key : {"fiber","mode_field_diameter","cube_side","hole_diameter","aperture",
                          "transmission_profile","substrate","polarizing"})
             supported(!optics.has(key));
@@ -946,7 +964,7 @@ string inline_report(Value root, Records& records, size_t workers, bool primitiv
     auto out=stream();
     out << R"({"scene":)" << quote(scene.name) << R"(,"device":"cpu","dtype":"float64","rays_launched":)"
         << scene.rays_launched << R"(,"rays_escaped":)" << r.escaped << R"(,"rays_blocked":)" << r.blocked
-        << R"(,"chief_rays":{)";
+        << fiber_ports_json(scene) << R"(,"chief_rays":{)";
     double total=0;
     std::map<size_t,std::vector<size_t>> paths;
     for (size_t i=0; i<seg.ray.size(); ++i) paths[seg.ray[i]].push_back(i);
@@ -982,7 +1000,7 @@ string inline_report(Value root, Records& records, size_t workers, bool primitiv
     const size_t faces=edge;
     for (size_t i=0; i<elements.size(); ++i) {
         const auto& e=scene.elements[i];
-        const auto& spec=e.part.empty() ? elements[i] : records.part(e.part).get("optical");
+        const auto& spec=e.part.empty() || !records.part(e.part).has("optical") ? elements[i] : records.part(e.part).get("optical");
         const auto count=e.faces;
         const auto start=face;
         physics::I through=0;
@@ -1092,7 +1110,7 @@ string inline_report(Value root, Records& records, size_t workers, bool primitiv
         if (e.type!="detector" && e.type!="monitor") continue;
         if (!first) out << ',';
         first=false;
-        const auto& spec=e.part.empty() ? elements[i] : records.part(e.part).get("optical");
+        const auto& spec=e.part.empty() || !records.part(e.part).has("optical") ? elements[i] : records.part(e.part).get("optical");
         auto pixel=spec.num("pixel_um",0);
         auto data=detector_summary(hits[e.name],scene,e,fields[e.name],pixel,diagnostics);
         if (params.ghost_order) {

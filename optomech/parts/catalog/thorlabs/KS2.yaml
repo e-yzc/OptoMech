@@ -1,6 +1,6 @@
 part_number: KS2
 vendor: Thorlabs
-description: Precision kinematic mirror mount for 2 inch optics, 3 adjusters, #8 (M4) counterbores
+description: 'Precision kinematic mirror mount for 2 inch optics, 3 adjusters, #8 (M4) counterbores'
 kind: mount
 mechanical:
   # vendor: "Optic Diameter 2" or 50.0 mm"

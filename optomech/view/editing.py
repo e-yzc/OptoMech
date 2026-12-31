@@ -183,13 +183,15 @@ def patch_scene(text: str, request: dict) -> str:
 
 def catalog_items() -> list[dict]:
     items = []
-    for part in catalog.list_parts(vendor="Thorlabs"):
+    for part in catalog.list_parts():
+        if part["source"].get("synthetic"):
+            continue
         if part["kind"] not in OPTIC_KINDS | set(HARDWARE.values()) | {"breadboard"}:
             continue
         mech = part["mechanical"]
         optical = part.get("optical", {})
         items.append({
-            **{key: part[key] for key in ("part_number", "kind", "description")},
+            **{key: part[key] for key in ("part_number", "vendor", "kind", "description")},
             **{key: mech[key] for key in ("size", "diameter", "optic_diameter", "also_holds", "style",
                                           "cube_side", "length", "height",
                                           "width", "thickness") if key in mech},
@@ -204,8 +206,8 @@ def _part(number, kinds) -> dict:
     if not isinstance(number, str) or not number:
         raise SceneError("Choose a part from the catalog.")
     part = catalog.load_part(number)
-    if part["vendor"] != "Thorlabs" or part["kind"] not in kinds:
-        raise SceneError(f"Choose a Thorlabs part of type {', '.join(sorted(kinds))}.")
+    if part["source"].get("synthetic") or part["kind"] not in kinds:
+        raise SceneError(f"Choose a vendor part of type {', '.join(sorted(kinds))}.")
     return part
 
 
@@ -306,8 +308,8 @@ def change_mounts(text: str, request: dict) -> str:
         except catalog.CatalogError as exc:
             raise SceneError(str(exc)) from exc
         if board_part:
-            if catalog.load_part(board_part, "breadboard")["vendor"] != replacement["vendor"]:
-                raise SceneError("Choose a breadboard from the same vendor as the installed hardware.")
+            if catalog.is_synthetic(board_part) != catalog.is_synthetic(replacement["part_number"]):
+                raise SceneError("Keep generated and commercial hardware separate.")
             # Preserve comments, the board origin and the block/flow style.
             text = _put(text, table_field, "part", replacement["part_number"])
             if "corner" in table_spec:
@@ -345,7 +347,7 @@ def change_mounts(text: str, request: dict) -> str:
             vendors.add(catalog.load_part(optic.value)["vendor"])
         if board_part:
             vendors.add(catalog.load_part(board_part, "breadboard")["vendor"])
-        if len(vendors) > 1:
+        if "Generic" in vendors and len(vendors) > 1:
             raise SceneError(f"'{name}': choose an optic, hardware and breadboard from one vendor.")
         text = _put(text, target, "mount", parts)
         text = _put(text, _element_node(_root(text), name), "mount_locks", locks)

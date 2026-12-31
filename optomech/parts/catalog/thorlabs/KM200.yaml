@@ -1,6 +1,6 @@
 part_number: KM200
 vendor: Thorlabs
-description: Kinematic mirror mount for 2 inch optics, #8 (M4) counterbores
+description: 'Kinematic mirror mount for 2 inch optics, #8 (M4) counterbores'
 kind: mount
 mechanical:
   # vendor: "kinematic mirror mounts are compatible with Ø2" optics"

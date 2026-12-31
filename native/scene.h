@@ -42,8 +42,15 @@ struct Profile {
                               std::optional<double> sweep = {}) const;
 };
 
+struct FiberFacet {
+    Vec position, outward, launch, normal;
+    double diameter_scale, transmission;
+};
+
 struct Element {
-    std::string name, type, part, fiber;
+    std::string name, type, part, fiber, cable;
+    std::optional<FiberFacet> facet;
+    std::vector<mech::Body> cable_bodies;
     Vec position, axis;
     Value mount;
     std::vector<mech::XY> prism_outline;
@@ -55,7 +62,7 @@ struct Element {
     Frame lens_frame{};
     double diameter = 0, thickness = 0, cube_side = 0;
     Profile front, back;
-    bool cylinder = false;
+    bool cylinder = false, lens_flipped = false;
     std::map<double, double> mode_radii; // wavelength in nm to radius in mm
     double curvature_front = 0, curvature_back = 0;
     double base_deg = std::numeric_limits<double>::quiet_NaN();
@@ -65,6 +72,15 @@ struct Scene {
     std::string name;
     std::vector<Source> sources;
     std::vector<Element> elements;
+    // A launching adapter has a real support stack but no intercepting detector surface.
+    std::vector<Element> launch_plates;
+    std::vector<const Element*> bench_elements() const {
+        std::vector<const Element*> all;
+        all.reserve(elements.size() + launch_plates.size());
+        for (const auto& el : elements) all.push_back(&el);
+        for (const auto& el : launch_plates) all.push_back(&el);
+        return all;
+    }
     std::vector<std::pair<std::string, mech::Body>> obstacles;
     Value table, mount_defaults, cages;
     std::vector<om::transport::Ray> rays;

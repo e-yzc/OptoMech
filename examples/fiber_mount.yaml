@@ -1,0 +1,19 @@
+# Nominal receiver at the ferrule stop. Choose SM1FC for FC/PC or SM1FCA2 for FC/APC.
+# For a specified facet index, polish and clock, see docs/fiber-end.md.
+name: FC receiver on an SM1 carrier
+table: {part: MB4560/M, corner: [-12.5, -12.5]}
+sources:
+  - name: input
+    type: gaussian
+    wavelength_nm: 850
+    waist_diameter: 0.006
+    axis: [1, 0, 0]
+    position: [74.99, 50, 75]
+    rays: 500
+elements:
+  - name: receive
+    part: SM1FC
+    fiber: 780HP
+    position: [75, 50, 75]
+    axis: [1, 0, 0]
+    mount: {optic_mount: LMR1/M, post: TR30/M, post_holder: PH30/M, base: BA1S/M}

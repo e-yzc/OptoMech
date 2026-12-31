@@ -1,0 +1,44 @@
+part_number: '33-364'
+vendor: Edmund Optics
+description: N-BK7 plano-convex lens, 25 mm diameter, f = 400 mm, uncoated
+kind: lens
+optical:
+  wavelength_range_nm: [330, 2500]
+  coating: uncoated
+  r1: 206.72
+  r2: .inf
+  thickness: 3.2
+  material: N-BK7
+  clear_aperture: 24.0
+mechanical:
+  diameter: 25.0
+  edge_thickness: 2.82
+  step:
+    url: https://www.edmundoptics.eu/document/download/401729
+    origin: [0, 0, 1.6]
+    x: [1, 0, 0]
+    z: [0, 0, 1]
+    audit:
+      checked: 2026-12-31
+      status: agrees
+      decimals: 6
+      sha256: 54529fa615041f93d91925dddfdb719fc6560d0dc4d7dafdbd72b149cdde17cb
+      bytes: 9455
+      record: 2a76a8ce24eec64a
+      measured:
+        diameter: 25.0
+        thickness: 3.2
+        r1: 206.72
+        edge_thickness: 2.821727
+        r2: .inf
+nominal:
+  wavelength_nm: 587.6
+  efl: 400.0
+  bfl: 397.89
+commercial:
+  checked: 2026-12-31
+  url: https://www.edmundoptics.eu/p/250mm-dia-x-4000mm-fl-uncoated-plano-convex-lens/3032/
+source:
+  checked: 2026-12-31
+  url: https://www.edmundoptics.eu/document/download/397372
+  note: Drawing 33364 at 587.6 nm. Product page supplies wavelength limits.

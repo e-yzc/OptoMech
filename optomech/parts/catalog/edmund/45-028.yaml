@@ -1,0 +1,46 @@
+part_number: '45-028'
+vendor: Edmund Optics
+description: N-BK7 plano-concave lens, 25 mm diameter, f = -50 mm, uncoated
+kind: lens
+optical:
+  wavelength_range_nm: [350, 2200]
+  coating: uncoated
+  r1: -25.84
+  r2: .inf
+  thickness: 3.5
+  material: N-BK7
+  clear_aperture: 24.0
+mechanical:
+  diameter: 25.0
+  edge_thickness: 6.56
+  flat_rim_width: 0.3
+  step:
+    url: https://www.edmundoptics.eu/document/download/380923
+    origin: [0, 0, 1.75]
+    x: [1, 0, 0]
+    z: [0, 0, 1]
+    audit:
+      checked: 2026-12-31
+      status: agrees
+      decimals: 6
+      sha256: 0192aca52423ba0b95629dfaa91885fbfa923cb7aac419c1239ff5674b5b9945
+      bytes: 11258
+      record: f378d5f208aba365
+      measured:
+        diameter: 25.0
+        thickness: 3.5
+        r1: -25.84
+        edge_thickness: 6.561379
+        r2: .inf
+nominal:
+  wavelength_nm: 587.6
+  efl: -50.0
+  bfl: -52.31
+commercial:
+  checked: 2026-12-31
+  url: https://www.edmundoptics.eu/p/250mm-dia-x50-fl-uncoated-plano-concave-lens/5540/
+source:
+  checked: 2026-12-31
+  url: https://www.edmundoptics.eu/document/download/374246
+  note: Drawing 45028 at 587.6 nm. Product page supplies wavelength limits. Edge measured across the flat annulus.
+    The model extends the curved face to the rim.

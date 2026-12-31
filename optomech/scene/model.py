@@ -17,6 +17,7 @@ if TYPE_CHECKING:
     from ..mechanics.shapes import Shape
     from ..rays.bundle import RayBundle
     from .aiming import PupilAim
+    from .fiber_ports import FiberPort
 
 # Element types that act on polarization, and the surface kind of each (with a polarizing beamsplitter's, `pbs`): a
 # scene with one traces polarization (Scene.polarized).
@@ -219,6 +220,7 @@ class Source:
     bundle_name: str | None = None
     bundle_rows: np.ndarray | None = field(default=None, repr=False, compare=False)
     aim: PupilAim | None = None
+    fiber_port: FiberPort | None = None
 
     @property
     def coherence_length_mm(self) -> float | None:
@@ -270,6 +272,8 @@ class Element:
     install_position: Vec | None = None
     install_axis: Vec | None = None
     adjustment: dict[str, float] = field(default_factory=dict)
+    lens_flipped: bool = False
+    fiber_port: FiberPort | None = None
 
     @property
     def outer_radius(self) -> float:

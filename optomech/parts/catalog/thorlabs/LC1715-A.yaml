@@ -14,6 +14,7 @@ optical:
 mechanical:
   diameter: 25.4
   edge_thickness: 6.9
+  rim_lands: [[-5.102757, 1.749957]]
   step:
     url: https://media.thorlabs.com/globalassets/items/l/lc/lc1/lc1715-a/4780-e0w.step
     # the file's origin is the middle of its extent; the concave vertex lies inside it
@@ -21,17 +22,21 @@ mechanical:
     x: [1, 0, 0]
     z: [0, 0, -1]
     audit:
-      checked: 2026-12-08
+      checked: 2026-12-31
       status: agrees
+      decimals: 6
       sha256: aa5dafb73a454e9271282ed0a3d64a6857c5cdf5f098c28b4bb40034a02288f8
       bytes: 19687
-      record: 430cac3a00631ffe
+      record: 559b033f9b22bb4c
       measured:
         diameter: 25.4
         thickness: 3.5
-        edge_thickness: 6.853
         r1: -25.73
+        edge_thickness: 6.852715
         r2: .inf
+        rim_lands:
+        - - -5.102757
+          - 1.749957
 nominal:
   wavelength_nm: 587.6
   efl: -49.8

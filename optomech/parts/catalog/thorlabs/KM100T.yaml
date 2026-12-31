@@ -1,6 +1,6 @@
 part_number: KM100T
 vendor: Thorlabs
-description: SM1-threaded kinematic mount for thin 1 inch optics, #8 (M4) counterbores
+description: 'SM1-threaded kinematic mount for thin 1 inch optics, #8 (M4) counterbores'
 kind: mount
 mechanical:
   # vendor: "Two Retaining Rings to Secure Ø1" Optics Up to 0.14" (3.5 mm) Thick"

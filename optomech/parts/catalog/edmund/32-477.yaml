@@ -1,0 +1,44 @@
+part_number: '32-477'
+vendor: Edmund Optics
+description: N-BK7 plano-convex lens, 25 mm diameter, f = 50 mm, uncoated
+kind: lens
+optical:
+  wavelength_range_nm: [350, 2200]
+  coating: uncoated
+  r1: 25.84
+  r2: .inf
+  thickness: 4.9
+  material: N-BK7
+  clear_aperture: 24.0
+mechanical:
+  diameter: 25.0
+  edge_thickness: 1.68
+  step:
+    url: https://www.edmundoptics.eu/document/download/380572
+    origin: [0, 0, 2.45]
+    x: [1, 0, 0]
+    z: [0, 0, 1]
+    audit:
+      checked: 2026-12-31
+      status: agrees
+      decimals: 6
+      sha256: 7b1ea1ad9e4019aad82b293b4e9afbe901154dd66463aae119d0eec5df89c3f6
+      bytes: 9418
+      record: cd620e4f7d357a5f
+      measured:
+        diameter: 25.0
+        thickness: 4.9
+        r1: 25.84
+        edge_thickness: 1.675384
+        r2: .inf
+nominal:
+  wavelength_nm: 587.6
+  efl: 50.0
+  bfl: 46.75
+commercial:
+  checked: 2026-12-31
+  url: https://www.edmundoptics.eu/p/250mm-dia-x-500mm-fl-uncoated-plano-convex-lens/2362/
+source:
+  checked: 2026-12-31
+  url: https://www.edmundoptics.eu/document/download/373980
+  note: Drawing 32477 at 587.6 nm. Product page supplies wavelength limits.

@@ -1,0 +1,49 @@
+part_number: P3-780A-FC-1
+vendor: Thorlabs
+description: 780HP single-mode patch cable, FC/APC at both ends, 2 mm narrow key, 3 mm jacket, 1 m
+kind: fiber_cable
+optical:
+  fiber: 780HP
+  wavelength_range_nm: [780, 970]
+  polish_angle_deg: 8
+mechanical:
+  connector: FC/APC
+  key_width: 2.0
+  key_width_step: 2.032
+  fit_note: The P3 key exceeds the SM1FCA2 slot by 1 µm per flank in STEP. Verify fit and clocking before use.
+  tip_from_stop: -0.078416
+  length: 1000
+  jacket_diameter: 3.0
+  plug_length: 56.822416
+  plug_front_x: -0.068584
+  plug_diameter: 9.992059
+  step:
+    url: https://media.thorlabs.com/globalassets/items/p/p3/p3-/p3-780a-fc-1/ttn172568-e0w.step
+    origin: [-54.07810441167, 54.55127054581, 536.13778161091]
+    x: [0, 0, -1]
+    z: [0, 1, 0]
+    audit:
+      checked: 2026-12-31
+      status: agrees
+      decimals: 6
+      sha256: e9a1b7e4a3f9f602cb496cbb72f4eea2beed4d0e7532c398b3c6559808abc93a
+      bytes: 2669038
+      record: 6fee244c0f193622
+      measured:
+        plug_length: 56.822416
+        plug_front_x: -0.068584
+        plug_diameter: 9.992059
+commercial:
+  checked: 2026-12-31
+  url: https://www.thorlabs.com/item/P3-780A-FC-1
+source:
+  checked: 2026-12-31
+  url: https://media.thorlabs.com/globalassets/items/p/p3/p3-/p3-780a-fc-1/ttn172568-e0w.pdf
+  drawing_sha256: e31ca0013ec8f68b97b807dbcb2a2d63df56827c51bd135bbd8dc83e5c4bd758
+  note: Drawing TTN172568-E0W rev B specifies 780HP in yellow PVC tubing, two ceramic ferrules with green boots,
+    and 1000 to 1075 mm overall length. The STEP frame uses the end at maximum file Z, with the origin
+    at the intersection of the ferrule axis and polish plane. X points toward the boot and the key faces -Y.
+    Tip offset is the signed axial distance from the adapter stop to the core centre at first contact
+    with the SM1FCA2 stop, before spring loading.
+    The polish angle and first plug dimensions come from STEP. The modeled cable path does not establish
+    the supplied length, spring compression, minimum bend radius or insertion loss.

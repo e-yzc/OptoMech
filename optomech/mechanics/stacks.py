@@ -10,6 +10,15 @@ from typing import cast
 
 from .._native import native
 from ..parts import catalog
+from ..parts.interfaces import (
+    NOMINAL_MM,
+    ROUNDING_MM,
+    adapter_threads,
+    attachment_thread,
+    carrier_thread,
+    post_thread,
+    support_error,
+)
 from .primitives import HOUSED, POLARIZATION_BODIES, optic_envelope, optic_thickness, profile_span
 from .shapes import _TOL, Shape, upright
 
@@ -24,7 +33,9 @@ _REQUIRED_MOUNT_KEYS = {"post", "post_holder"}
 def validate(scene) -> None:
     """Raise SceneError for mount and table mistakes that are visible without tracing."""
     from ..scene import SceneError
+    from ..scene.fiber_ports import hardware_scene
 
+    scene = hardware_scene(scene)
     table = scene.table
     if table is not None:
         unknown = set(table) - {"part", "corner"}
@@ -34,7 +45,7 @@ def validate(scene) -> None:
         if not (isinstance(corner, (list, tuple)) and len(corner) == 2):
             raise SceneError(f"table: 'corner' must be [x, y] in mm, got {corner!r}")
         try:
-            catalog.load_part(table["part"], "breadboard")
+            board = catalog.load_part(table["part"], "breadboard")
         except catalog.CatalogError as e:
             raise SceneError(f"table: {e}") from None
 
@@ -55,14 +66,24 @@ def validate(scene) -> None:
             parts = {key: catalog.load_part(pn, MOUNT_KEYS[key]) for key, pn in el.mount.items()}
         except catalog.CatalogError as e:
             raise SceneError(f"{who}: {e}") from None
+        issue = support_error(parts["post"], parts["post_holder"], parts.get("base"), board)
+        if issue:
+            raise SceneError(f"{who}: {issue}")
         if "optic_mount" in parts:
+            top, stud = carrier_thread(parts["optic_mount"]), post_thread(parts["post"])
+            if "adapter" in parts:
+                inner, outer = adapter_threads(parts["adapter"])
+                if (inner and stud and inner != stud) or (top and outer and top != outer):
+                    raise SceneError(f"{who}: adapter threads do not match the mount and post.")
+            elif top and stud and top != stud:
+                raise SceneError(f"{who}: incompatible mount and post threads ({top} and {stud}).")
             _check_optic_mount(el, el.mount["optic_mount"], parts["optic_mount"]["mechanical"], who)
         elif not _self_mounting(el):
             held = holders(el)
             if held or el.part is None:
                 such = f" {', '.join(held)} hold{'s' if len(held) == 1 else ''} it." if held else ""
                 raise SceneError(f"{who}: needs an 'optic_mount'. Only a part with its own mounting tap, such as a "
-                                 "camera, can sit on a post directly, and a catalog part that no mount of its vendor "
+                                 "camera, can sit on a post directly, and a catalog part that no compatible mount "
                                  f"holds stands on a placeholder holder.{such}")
 
 
@@ -70,6 +91,12 @@ def _check_optic_mount(el, pn: str, m: dict, who: str) -> None:
     """Raise SceneError where optic mount `pn` (record mechanical `m`) cannot hold the element."""
     from ..scene import SceneError
 
+    if el.type == "detector" and el.part and catalog.load_part(el.part)["kind"] == "fiber_mount":
+        plate = catalog.load_part(el.part)["mechanical"]
+        if (plate["external_thread"] != m.get("internal_thread") or "thread_seat_x" not in m
+                or plate["plate_thickness"] > m["thickness"]/2 - m["thread_seat_x"] + ROUNDING_MM):
+            raise SceneError(f"{who}: {pn} needs a verified {plate['external_thread']} thread and seat for {el.part}")
+        return
     if m.get("style") == "clamp":
         clamp_extent(el, pn, m, who)
         return
@@ -81,20 +108,27 @@ def _check_optic_mount(el, pn: str, m: dict, who: str) -> None:
         raise SceneError(f"{who}: '{el.name}' is a prism, which stands on a prism table: give it a platform mount "
                          f"('style: platform' in its record, such as GPT-25) instead of {pn}")
     holds = [m["optic_diameter"], *m.get("also_holds", [])]
-    if el.type != "prism" and all(abs(d - el.diameter) > 0.1 for d in holds):
+    if "optic_diameter_range" in m:
+        lo, hi = m["optic_diameter_range"]
+        fits = lo - ROUNDING_MM - 1e-9 <= el.diameter <= hi + ROUNDING_MM + 1e-9
+        sizes = f"{lo:g} to {hi:g}"
+    else:
+        fits = any(abs(d - el.diameter) <= NOMINAL_MM + 1e-9 for d in holds)
         sizes = " or ".join(f"{d:g}" for d in holds)
+    if el.type != "prism" and not fits:
         raise SceneError(f"{who}: {pn} holds {sizes} mm optics, but '{el.name}' is {el.diameter:g} mm")
     _check_fit(el, pn, m, who)
 
 
 def holders(el) -> list[str]:
-    """The optic mounts of the vendor of the element's part that hold it (of the post holder's vendor for an element
-    written out in the scene), by part number."""
+    """Optic mounts of the correct size, keeping generated and commercial parts separate."""
     from ..scene import SceneError
 
-    vendor = catalog.load_part(el.part or el.mount["post_holder"])["vendor"]
+    synthetic = catalog.is_synthetic(el.part or el.mount["post_holder"])
     found = []
-    for rec in catalog.list_parts("mount", vendor):
+    for rec in catalog.list_parts("mount"):
+        if bool(rec["source"].get("synthetic")) != synthetic:
+            continue
         try:
             _check_optic_mount(el, rec["part_number"], rec["mechanical"], "")
         except SceneError:
@@ -110,7 +144,7 @@ PLACEHOLDER_HEIGHT_MM = native.PLACEHOLDER_HEIGHT_MM  # the block under the body
 
 def placeholder(el) -> bool:
     """Whether a mounted element stands on a placeholder holder: a catalog part given no 'optic_mount' that has no
-    tap of its own and that no mount of its vendor holds (validate refuses any other element without one)."""
+    tap of its own and that no compatible mount holds (validate refuses any other element without one)."""
     return el.mount is not None and "optic_mount" not in el.mount and el.part is not None and not _self_mounting(el)
 
 
@@ -139,6 +173,44 @@ def cube_side(el) -> float | None:
 HELD_FLAT = ("mirror", "beamsplitter", "filter", "grating", "phase_plate", "aom", *POLARIZATION_BODIES, *HOUSED)
 
 
+def lens_contacts(el, mount: dict) -> tuple[float, float]:
+    """Signed contact planes from the lens midpoint, ordered along the optic axis."""
+    front, back = el.surfaces[0], el.surfaces[-1]
+    half = math.dist(front.origin, back.origin) / 2
+    outer = el.outer_radius
+    if el.part:
+        outer -= catalog.load_part(el.part)["mechanical"].get("flat_rim_width", 0.)
+    opening = mount.get("clear_aperture", mount["optic_diameter"])
+    shoulder = min(outer, mount.get("shoulder_aperture", opening) / 2)
+    ring = min(outer, mount.get("ring_aperture", opening) / 2)
+    return (profile_span(front, shoulder, outer)[0] - half,
+            profile_span(back, ring, outer)[1] + half)
+
+
+def retention_warning(el, mount: dict) -> str | None:
+    """Check axial overlap with the actual rim. This does not predict preload."""
+    if el.type != "lens" or "shoulder_x" not in mount:
+        return None
+    if "ring_thickness" in mount:
+        front, rear = lens_contacts(el, mount)
+        if mount["shoulder_x"] + rear - front + mount["ring_thickness"] > mount["thickness"]/2 + ROUNDING_MM:
+            return "The retaining ring projects beyond the mount. Verify thread engagement."
+    if "screw_tip_diameter" in mount:
+        left, right = lens_contacts(el, dict(mount, shoulder_aperture=el.diameter, ring_aperture=el.diameter))
+        centre = lens_contacts(el, mount)[0] + mount["screw_from_shoulder"]
+        lands = catalog.load_part(el.part)["mechanical"].get("rim_lands") if el.part else None
+        if lands and el.lens_flipped:
+            lands = [(-b, -a) for a, b in reversed(lands)]
+        margin = max(min(centre - a, b - centre) for a, b in (lands or [(left, right)]))
+        if margin + mount["screw_tip_diameter"]/2 <= 0:
+            return "The set screw has no overlap with the lens rim. Use a different carrier."
+        if margin < -ROUNDING_MM:
+            return "The set screw centre misses the lens rim. Choose another carrier or verify retention."
+        if margin < mount["screw_tip_diameter"]/2 - ROUNDING_MM:
+            return "The set screw tip only partly covers the lens rim. Check bevel clearance."
+    return None
+
+
 def held_thickness(el, mount_mech: dict) -> tuple[float, str] | None:
     """How much of the optic a retaining-ring mount must take along its axis, and what that is, or None where the
     record does not say. A lens is clamped near its edge: what sits in the bore is the glass outside the mount's
@@ -147,16 +219,20 @@ def held_thickness(el, mount_mech: dict) -> tuple[float, str] | None:
     plate beamsplitter, a filter, a photodiode's housing) is its whole thickness (optic_thickness: its own
     `thickness`, else mechanical.thickness in its record)."""
     if el.type == "lens":
-        s1, s2 = el.surfaces[0], el.surfaces[-1]
-        t = math.dist(s1.origin, s2.origin)
-        outer = el.outer_radius
-        inner = min(outer, mount_mech.get("clear_aperture", mount_mech["optic_diameter"]) / 2)
-        extent = t + (profile_span(s2, inner, outer)[1] - profile_span(s1, inner, outer)[0])
-        return extent, f"its glass outside the mount's {2 * inner:g} mm opening spans {extent:.2f} mm"
+        front, rear = lens_contacts(el, mount_mech)
+        extent = rear - front
+        return extent, f"its glass between the contact planes spans {extent:.2f} mm"
     if el.type in HELD_FLAT:
         held = optic_thickness(el)
         return (float(held), f"it is {float(held):g} mm thick") if held else None
     return None
+
+
+def contact_thickness(el) -> float | None:
+    """The glass at the rim, distinct from the maximum axial extent inside the retaining annulus."""
+    if el.type == "lens" and el.part:
+        return catalog.load_part(el.part)["mechanical"].get("edge_thickness")
+    return optic_thickness(el) if el.type in HELD_FLAT else None
 
 
 def _check_fit(el, mount_pn: str, m: dict, who: str) -> None:
@@ -175,7 +251,13 @@ def _check_fit(el, mount_pn: str, m: dict, who: str) -> None:
         raise SceneError(f"{who}: '{el.name}' is a {side:g} mm beamsplitter cube; it does not fit {mount_pn}'s bore. "
                          "Give it a platform mount (one with 'style: platform' in its record, such as BSH1/M)")
     limit = m.get("max_optic_thickness")
-    held = held_thickness(el, m) if limit is not None else None
+    minimum = m.get("min_optic_thickness")
+    held = held_thickness(el, m) if limit is not None or minimum is not None else None
+    if minimum is not None:
+        contact = contact_thickness(el)
+        if contact is not None and contact < minimum - ROUNDING_MM - 1e-9:
+            raise SceneError(f"{who}: {mount_pn} needs at least {minimum:g} mm thickness at the edge, "
+                             f"but '{el.name}' has {contact:g} mm")
     if held is not None and limit is not None and held[0] > limit + 0.05:  # held is None where limit is
         raise SceneError(f"{who}: '{el.name}' does not fit {mount_pn}, which takes optics up to {limit:g} mm thick: "
                          f"{held[1]}. Choose a thinner optic or a mount that takes it")
@@ -189,12 +271,14 @@ def _height_range(z0: float, base_t: float, holder: dict, post: dict, axis_heigh
     return lo, hi
 
 
-def _alternatives(z_axis: float, z0: float, base_t: float, axis_height: float, vendor: str | None = None) -> list[str]:
-    """Holders and posts that reach the height, of the vendor the stack is already built from: a bench of real
-    parts is not offered generated ones, nor the other way round."""
+def _alternatives(z_axis: float, z0: float, base_t: float, axis_height: float, stack: dict) -> list[str]:
+    """Preserve both interfaces when replacing a post and holder to reach a different height."""
+    holder, post = stack["post_holder"], stack["post"]
     holders = [(r["part_number"], r["mechanical"]["height"], r["mechanical"]["bore_depth"])
-               for r in catalog.list_parts("post_holder", vendor)]
-    posts = [(r["part_number"], r["mechanical"]["length"], 0.) for r in catalog.list_parts("post", vendor)]
+               for r in catalog.list_parts("post_holder", holder["vendor"])
+               if attachment_thread(r, "base_thread") == attachment_thread(holder, "base_thread")]
+    posts = [(r["part_number"], r["mechanical"]["length"], 0.) for r in catalog.list_parts("post", post["vendor"])
+             if post_thread(r) == post_thread(post)]
     return list(native.support_alternatives(z_axis, z0, base_t, axis_height, holders, posts))
 
 
@@ -208,6 +292,15 @@ def _mount_offsets(el, mount: dict) -> tuple[float, float]:
     body and to the post axis. A mount with `seat_depth` holds the optic in a bore at its front;
     a camera gives both offsets from its sensor."""
     thickness = mount.get("thickness", 0.)
+    if el.type == "detector" and el.part and "thread_seat_x" in mount:
+        plate = catalog.load_part(el.part)
+        if plate["kind"] == "fiber_mount":
+            body = plate["mechanical"]["plate_front_x"] - mount["thread_seat_x"]
+            return body, body + thickness/2 - mount.get("post_offset", thickness/2)
+    if el.type == "lens" and "shoulder_x" in mount:
+        front, _ = lens_contacts(el, mount)
+        body = front - mount["shoulder_x"]
+        return body, body + thickness / 2 - mount.get("post_offset", thickness / 2)
     optic = optic_thickness(el) if "seat_depth" in mount else None
     body, post = native.mount_offsets(thickness, mount.get("seat_depth", math.nan),
                                       mount.get("post_offset", thickness / 2), mount.get("tap_offset", math.nan),

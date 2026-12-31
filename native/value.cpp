@@ -138,7 +138,11 @@ std::string Value::text() const {
         throw std::invalid_argument("expected nonempty text");
     if (plain) {
         auto word = lower(scalar);
-        if (truth(word) || falsity(word) || word.find_first_not_of("0123456789.+-") == string::npos)
+        // A sign can begin a decimal. An internal hyphen in a stock number
+        // such as 32-477 makes it text, even without quotes.
+        const bool numeric = word.find_first_not_of("0123456789.+-") == string::npos &&
+                             word.find_first_of("+-", 1) == string::npos;
+        if (truth(word) || falsity(word) || numeric)
             throw std::invalid_argument("expected text, got " + scalar);
     }
     return scalar;

@@ -1,0 +1,46 @@
+part_number: '17-716'
+vendor: Edmund Optics
+description: Compact SM2 retaining-ring lens mount for 50.0 to 50.8 mm optics, M4
+kind: mount
+mechanical:
+  optic_diameter: 50.8
+  also_holds: [50.0]
+  optic_diameter_range: [50.0, 50.8]
+  post_thread: M4
+  axis_height: 38.1
+  width: 56.0
+  thickness: 12.7
+  clear_aperture: 46.0
+  min_optic_thickness: 1.0
+  max_optic_thickness: 8.7
+  shoulder_x: -5.35
+  shoulder_aperture: 48
+  ring_aperture: 46
+  ring_thickness: 3
+  step:
+    url: https://www.edmundoptics.eu/document/download/522229
+    origin: [0, 0, 6.35]
+    x: [0, 0, 1]
+    z: [0, 1, 0]
+    audit:
+      checked: 2026-12-31
+      status: agrees
+      decimals: 6
+      sha256: 59495a605f5292a65feeff940a121e8bf33ba2dad32a8e67a863e2a100513297
+      bytes: 145522
+      record: 31d15d71869be931
+      measured:
+        axis_height: 38.1
+        width: 56.0
+        thickness: 12.7
+commercial:
+  checked: 2026-12-31
+  url: https://www.edmundoptics.com/p/500508mm-optic-dia-sm2-thin-mount/47068/
+source:
+  checked: 2026-12-31
+  url: https://www.edmundoptics.com/ViewDocument/prnt_17716.pdf
+  note: >-
+    Drawing 17716 calls out a 50 mm optic. The product page gives the 50.0 to 50.8 mm range,
+    and STEP shows a 51.06 mm threaded bore. The 46 mm retaining ring aperture limits the
+    48 mm shoulder aperture. The model uses the M4 tap at the bottom. The opposite 8-32 tap
+    requires inverting the mount. The STEP shows the ring at a fixed position.

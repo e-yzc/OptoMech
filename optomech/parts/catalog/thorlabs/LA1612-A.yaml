@@ -14,23 +14,28 @@ optical:
 mechanical:
   diameter: 12.7
   edge_thickness: 2.0
+  rim_lands: [[-0.576279, 1.100027]]
   step:
     url: https://media.thorlabs.com/globalassets/items/l/la/la1/la1612-a/la1612-a-e0w.step
     origin: [2.109, 6.1258, 11.4779]
     x: [1, 0, 0]
     z: [0, 0, -1]
     audit:
-      checked: 2026-12-16
+      checked: 2026-12-31
       status: agrees
+      decimals: 6
       sha256: 38d8019e56b090f58b8d8e72045f9ccb2511143d6fe122811f477c5cf201abe4
       bytes: 190598
-      record: 1e2a9424448f47d5
+      record: b3cb218867cb85d3
       measured:
         diameter: 12.7
         thickness: 2.5
         r1: 38.76
-        edge_thickness: 2.001
+        edge_thickness: 2.000539
         r2: .inf
+        rim_lands:
+        - - -0.576279
+          - 1.100027
 nominal:
   wavelength_nm: 587.6
   efl: 75.0

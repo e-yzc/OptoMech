@@ -85,7 +85,7 @@ struct Train {
                 for (std::size_t j=0;j<scene.hardware.size();++j) {
                     const auto& b=scene.hardware[j];
                     if (p.body_names[j]==e.name && p.body_roles[j]=="mount" && b.bore>0 &&
-                        std::isnan(b.end) && norm(minus(b.anchor,e.position))<1e-8 &&
+                        std::isnan(b.end) && norm(cross(minus(b.anchor,e.position),e.axis))<1e-8 &&
                         std::abs(dot3(mech::frame(b.yaw,b.pitch)[0],e.axis))>1-1e-12) bores[e.name]=b.bore;
                 }
         }

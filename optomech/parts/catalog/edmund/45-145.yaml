@@ -1,0 +1,44 @@
+part_number: '45-145'
+vendor: Edmund Optics
+description: N-BK7 plano-convex lens, 25 mm diameter, f = 35 mm, uncoated
+kind: lens
+optical:
+  wavelength_range_nm: [350, 2200]
+  coating: uncoated
+  r1: 18.11
+  r2: .inf
+  thickness: 7.01
+  material: N-BK7
+  clear_aperture: 24.0
+mechanical:
+  diameter: 25.0
+  edge_thickness: 2.0
+  step:
+    url: https://www.edmundoptics.eu/document/download/380990
+    origin: [0, 0, 3.505]
+    x: [1, 0, 0]
+    z: [0, 0, 1]
+    audit:
+      checked: 2026-12-31
+      status: agrees
+      decimals: 6
+      sha256: e4fb143bdd3f77eacaceeb5ee96b1c20ca3d4c71d0bfe592f44d5da85832c172
+      bytes: 9456
+      record: 4e9e43c54db2cbc2
+      measured:
+        diameter: 25.0
+        thickness: 7.01
+        r1: 18.11
+        edge_thickness: 2.004278
+        r2: .inf
+nominal:
+  wavelength_nm: 587.6
+  efl: 35.0
+  bfl: 30.42
+commercial:
+  checked: 2026-12-31
+  url: https://www.edmundoptics.eu/p/250mm-dia-x-350mm-fl-uncoated-plano-convex-lens/5635/
+source:
+  checked: 2026-12-31
+  url: https://www.edmundoptics.eu/document/download/374313
+  note: Drawing 45145 at 587.6 nm. Product page supplies wavelength limits.

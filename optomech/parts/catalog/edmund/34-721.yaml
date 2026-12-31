@@ -1,0 +1,50 @@
+part_number: '34-721'
+vendor: Edmund Optics
+description: Compact three-screw kinematic mount for 12.5 to 12.7 mm optics, M4
+kind: mount
+mechanical:
+  optic_diameter: 12.7
+  also_holds: [12.5]
+  optic_diameter_range: [12.5, 12.7]
+  post_thread: M4
+  axis_height: 15.0
+  width: 23.5
+  thickness: 18.1
+  clear_aperture: 10.9
+  min_optic_thickness: 1.9
+  seat_depth: 3.9
+  post_offset: 11.1
+  adjust_range_deg: 5.0
+  front_plate_thickness: 4.5
+  shoulder_x: 5.15
+  shoulder_aperture: 10.95
+  screw_tip_diameter: 1.6
+  screw_from_shoulder: 1.7
+  step:
+    url: https://www.edmundoptics.eu/document/download/415818
+    origin: [-19.25, -13.51, -11.1]
+    x: [0, 0, 1]
+    z: [0, 1, 0]
+    audit:
+      checked: 2026-12-31
+      status: agrees
+      decimals: 6
+      sha256: d8a5b9330fee2db433d7b3f4e60c4779d289c505f019bb8c35447a5821dcf4d1
+      bytes: 2184037
+      record: 0061bc62b661c32f
+      measured:
+        axis_height: 15.0
+        width: 23.5
+        thickness: 18.1
+commercial:
+  checked: 2026-12-31
+  url: https://www.edmundoptics.com/p/125127mm-diameter-compact-kinematic-mount-3-screws/3956/
+source:
+  checked: 2026-12-31
+  url: https://www.edmundoptics.com/ViewDocument/prnt_34721.pdf
+  note: >-
+    Drawing 34721 gives 23.5 mm overall width and 16.6 mm plate span. The STEP includes 1.5 mm of
+    projecting adjusters (18.1 mm total). The page lists a 22.5 mm moving plate and 19.6 mm depth.
+    The model uses the STEP pose with 11.1 mm from the front to the M4 tap axis, a 3.9 mm seat
+    and a 4.5 mm front plate. The 6 mm axial travel is not modeled. Check clearances through travel.
+    Use the smaller 10.9 mm page aperture (drawing and STEP 10.95). The optical axis is off centre.
