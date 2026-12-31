@@ -32,6 +32,23 @@ class ToleranceStudy:
                 raise ValueError(f"{name} must be an integer from {low} to {high}")
         return json.loads(self._study.run(samples, seed, first, details, workers(), compensate))
 
+    def _search(self, method: str, seed: int, compensate: bool) -> dict:
+        if type(seed) is not int or not 0 <= seed < 2**64:
+            raise ValueError("seed must be an unsigned 64-bit integer")
+        return json.loads(self._study.search(method, seed, workers(), compensate))
+
+    def worst_case(self, *, seed: int = 0, compensate: bool = False) -> dict:
+        """Search bounded errors for a limiting assembly."""
+        return self._search("worst_case", seed, compensate)
+
+    def robust_design(self, *, seed: int = 0, compensate: bool = False) -> dict:
+        """Select fixed offsets on a shared population, then validate independently."""
+        return self._search("robust_design", seed, compensate)
+
+    def allocate(self, *, seed: int = 0, compensate: bool = False) -> dict:
+        """Minimize weighted inverse tolerances subject to a yield target."""
+        return self._search("allocation", seed, compensate)
+
     def replay(self, index: int, *, seed: int = 0, compensate: bool = False) -> dict:
         """Return a single Monte Carlo trial, identical to its entry in a detailed study."""
         return self.monte_carlo(1, seed=seed, first=index, details=True, compensate=compensate)["trials"][0]

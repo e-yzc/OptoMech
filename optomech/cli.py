@@ -38,6 +38,8 @@ def _cmd_tolerance(args) -> dict:
 
     try:
         study = prepare_tolerance(args.scene)
+        if args.search:
+            return getattr(study, args.search)(seed=args.seed, compensate=args.compensate)
         if args.replay is not None:
             return study.monte_carlo(1, seed=args.seed, first=args.replay, details=True, compensate=args.compensate)
         if args.monte_carlo is not None:
@@ -470,6 +472,8 @@ def main(argv: list[str] | None = None) -> int:
     method.add_argument("--sensitivity", action="store_true", help="probe each error in both directions (default)")
     method.add_argument("--monte-carlo", type=int, metavar="N")
     method.add_argument("--replay", type=int, metavar="INDEX")
+    for flag, action in (("--worst-case", "worst_case"), ("--robust-design", "robust_design"), ("--allocate", "allocate")):
+        method.add_argument(flag, dest="search", action="store_const", const=action)
     tol.add_argument("--seed", type=int, default=0)
     tol.add_argument("--compensate", action="store_true", help="use declared adjusters or sequential refocus")
     tol.add_argument("--details", action="store_true", help="include each Monte Carlo trial")

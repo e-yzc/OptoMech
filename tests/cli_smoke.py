@@ -81,6 +81,13 @@ def check(folder: Path, *, cad: bool = True, native: bool = False, split: bool =
     mc = json.loads(run("tolerance", fold, "--monte-carlo", "16", "--seed", "73", "--details"))
     replay = json.loads(run("tolerance", fold, "--replay", "7", "--seed", "73"))
     assert replay["trials"] == [mc["trials"][7]]
+    robust = EXAMPLES / "tolerancing/robust.yaml"
+    worst = json.loads(run("tolerance", robust, "--worst-case"))
+    assert abs(worst["measurements"][0]["value"] - .57) < 1e-12
+    design = json.loads(run("tolerance", robust, "--robust-design", "--seed", "73"))
+    assert design["selected"]["validation"]["passed"] > design["baseline"]["validation"]["passed"]
+    allocation = json.loads(run("tolerance", robust, "--allocate", "--seed", "73"))
+    assert allocation["selected"]["training"]["target_met"]
     recovery = EXAMPLES / "tolerancing/recovery.yaml"
     paired = json.loads(run("tolerance", recovery, "--compensate", "--monte-carlo", "32", "--seed", "73", "--details"))
     assert paired["passed"] < paired["aligned"]["passed"] < 32

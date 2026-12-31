@@ -13,6 +13,8 @@ class Study {
         std::vector<std::size_t> surfaces;
         std::size_t first = 0, count = 0;
         std::optional<std::size_t> lens;
+        double bias=0;
+        bool correlated=false;
     };
     struct Glass {
         double dn=0, wedge_x=0, wedge_y=0;
@@ -67,7 +69,32 @@ class Study {
     std::map<std::string, Drive> drives;
     std::size_t max_evaluations = 0;
     double emitted = 0;
-    struct Workspace;
+    struct Workspace {
+        om::transport::Packed packed;
+        std::vector<om::transport::Ray> rays;
+        std::vector<double> x, y, power;
+        std::vector<unsigned char> seen;
+        explicit Workspace(const Scene& s) : packed(s.packed), seen(s.rays.size()) {}
+    };
+    struct Variable {
+        std::size_t row;
+        double lo, hi, weight;
+    };
+    struct Plan {
+        std::vector<Variable> variables;
+        std::size_t budget=128, samples=128, validation=512;
+        double target=0, sigma=3;
+        bool conservative=false;
+    };
+    struct Block {
+        std::vector<std::size_t> rows;
+        std::vector<Point> factor;
+    };
+    std::vector<Block> blocks;
+    Plan worst, design, allocation;
+    void configure_search(const Value&);
+    Point draw(std::uint64_t, std::size_t) const;
+    static std::pair<double,double> wilson(std::size_t passed, std::size_t n);
     static double uniform(std::uint64_t seed, std::uint64_t counter);
     static Vec rotate(Vec v, Vec axis, double angle);
     std::vector<std::size_t> surfaces_of(const Element&) const;
@@ -78,6 +105,7 @@ class Study {
     Alignment align(Workspace&, const Point&, const std::vector<Reading>&, std::uint64_t seed, std::size_t id) const;
 public:
     Study(Value root, Records&);
+    std::string search(const std::string& method, std::uint64_t seed, std::size_t workers, bool compensate) const;
     // Zero samples selects the two-sided sensitivity sweep.
     std::string run(std::size_t samples, std::uint64_t seed, std::size_t first,
                     bool details, std::size_t workers, bool compensate = false) const;

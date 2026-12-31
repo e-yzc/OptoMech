@@ -22,6 +22,7 @@ using Column = om::Array<const double, -1>;
 void bind_geometric(nb::module_& m) {
     using tolerance::Study;
     nb::class_<Study>(m, "ToleranceStudy")
+        .def("search", &Study::search, nb::call_guard<nb::gil_scoped_release>())
         .def("run", &Study::run, nb::arg("samples"), nb::arg("seed"), nb::arg("first"), nb::arg("details"),
              nb::arg("workers"), nb::arg("compensate")=false, nb::call_guard<nb::gil_scoped_release>());
     m.def("prepare_tolerance", [](const std::string& text, nb::callable part, nb::callable material) {

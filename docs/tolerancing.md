@@ -40,8 +40,10 @@ action relocates the holder. Check available clearance and fit separately.
 Each row targets one element or source and optionally has a unique `name`.
 Choose one positive scale per row. A half width specifies a symmetric uniform
 distribution and a sigma specifies an unbounded, zero-mean normal distribution.
-Rows are independent. Sensitivity traces minus and plus one scale for each row,
-holding the others at zero. These probes do not bound the combined error.
+Add a signed `bias` in the row's units to shift its center from zero.
+Rows are independent unless grouped under `correlations`. Sensitivity traces
+minus and plus one scale around each bias, holding other rows at their biases
+even when correlated. These probes do not bound the combined error.
 
 | vary | Scale keys | Meaning |
 |---|---|---|
@@ -70,7 +72,7 @@ Split branches can reach different detectors. Check throughput as well as covera
 | coverage | min fraction of launch IDs seen | 0 |
 
 Set `min_coverage` explicitly for a deliberately clipped beam. A missing centroid
-or radius is null. Failure counts can overlap. Only Monte Carlo reports yield,
+or radius is null. Failure counts can overlap. Monte Carlo reports yield,
 a 95% Wilson interval and the zero-based first_failure index (null if all pass).
 The interval estimates sampling error across assemblies. Repeat near-threshold
 studies with denser rays to check the separate optical sampling error.
@@ -101,6 +103,141 @@ It excludes wave propagation, polarization, ghosts, translation stages, collisio
 and CAD qualification. Compound and cylindrical lenses cannot be targets of
 manufacturing errors.
 A truncated trace aborts the study. A low yield does not predict aligned yield.
+
+## Robust design and tolerance allocation
+
+Start with the [correlated height example](../examples/tolerancing/robust.yaml).
+The beam and camera share some vertical motion. The mirror preserves beam height,
+so the spot displacement equals the absolute difference between the two heights.
+
+```sh
+optomech tolerance examples/tolerancing/robust.yaml --worst-case
+optomech tolerance examples/tolerancing/robust.yaml --robust-design --seed 73
+optomech tolerance examples/tolerancing/robust.yaml --allocate --seed 73
+```
+
+The equivalent prepared study methods are `worst_case()`, `robust_design(seed=73)`
+and `allocate(seed=73)`. Both interfaces use the same C++ sampler, transport and
+bounded search. Each command starts from the input file. To combine searches,
+apply the selected values to the corresponding error rows before the next run.
+Use `--compensate` or `compensate=True` to score verified readings after adjustment.
+Each fixed design applies to all assemblies. Individual compensators can vary
+from assembly to assembly.
+
+### Shared errors
+
+```yaml
+  errors:
+    - {of: beam, vary: z, sigma_mm: 0.09, bias: 0.06}
+    - {of: camera, vary: z, sigma_mm: 0.08}
+  correlations:
+    - errors: [beam.z, camera.z]
+      matrix: [[1, 0.6], [0.6, 1]]
+```
+
+Refer to each error by its explicit name or the default `of.vary`. Each error
+may appear in at most one block. Supply a symmetric positive semidefinite
+matrix with unit diagonal in the listed order. The sampler mixes standard
+normals using a Cholesky factor, then maps each uniform row through the normal
+CDF. Thus the entries specify Gaussian correlations. Two normal rows have the
+specified Pearson correlation ρ. Two uniform rows have Pearson correlation
+6 asin(ρ/2)/π. Perfect shared or opposing errors use +1 or −1. Separate blocks
+are independent. For the example the standard deviation of the relative height
+is √(0.09² + 0.08² − 2 × 0.6 × 0.09 × 0.08) mm.
+
+### Bounded worst case
+
+`worst_case` is optional. Its defaults are `normal_sigma: 3` and
+`max_evaluations: 128`. Each uniform row spans its half width and each normal
+row spans the specified multiple of sigma, centered on its bias. This box
+includes rare combinations even with strong full-rank correlations. Exact
+positive or negative links between like distributions share one coordinate.
+Other singular dependencies require Monte Carlo and are rejected by this search.
+Compensator repeatability uses the same trial-zero draw for every candidate.
+
+The engine probes the center and extremes, enumerates corners when the budget
+allows, then refines by bounded direction polling. A failure outranks any pass.
+Within each group the search maximizes the largest requirement loss. Upper
+limits use value divided by the limit (denominator floor 1e−12). Lower limits
+use one plus the shortfall, with credit for exceeding the limit. Coverage
+shortfalls can raise the loss. Ordinary losses are capped at 1e10, missing
+beams score 1e11 and invalid geometry scores 1e12. Read `passed` and the
+measurement flags for actual acceptance. The returned `offsets` include biases.
+`limiting_requirement` indexes the expanded measurements from zero.
+The example reaches 0.57 mm at +0.33 mm beam and −0.24 mm camera offsets.
+The witness is a sampled bound violation. A passing search cannot certify
+the entire box or the tails of an unbounded distribution.
+
+### Fixed design offsets and production widths
+
+```yaml
+  robust_design:
+    variables:
+      - {error: camera.z, min: -0.12, max: 0.12}
+    samples: 512
+    validation_samples: 4096
+    max_evaluations: 32
+  allocation:
+    variables:
+      - {error: beam.z, min: 0.01, max: 0.12, weight: 2}
+      - {error: camera.z, min: 0.01, max: 0.12}
+    criterion: wilson_lower
+    target_yield: 0.90
+    samples: 512
+    validation_samples: 4096
+    max_evaluations: 64
+```
+
+Each variable names one error. Its bounds use that row's units and must
+include the initial value. Robust design changes the signed `bias` within
+those bounds, keeping the reference centroid fixed. The solver maximizes
+joint yield, breaking ties by lower mean and then lower peak loss.
+Allocation changes the positive sigma or half width. It minimizes the sum
+of weight × original scale / proposed scale over variable rows. Weights
+default to one. This cost is a relative manufacturing effort proxy.
+`criterion` defaults to `empirical` for observed yield. Use `wilson_lower` to
+require the lower endpoint of the 95% Wilson interval to meet `target_yield`.
+If no feasible candidate is found the solver returns the highest observed
+yield with `training.target_met` false.
+
+Both searches default to 128 training trials, 512 validation trials and 64
+candidate evaluations. Each count accepts integers from 1 to 100000.
+The budget includes the starting design and excludes two validation runs.
+The native poll reuses identical random draws across candidates and caches
+repeated probes. The report compares `baseline` and `selected` on the same
+training indices starting at zero and on disjoint validation indices starting
+at `samples`. For replay, copy `selected.biases` to the corresponding bias
+keys or `selected.scales` to the existing scale keys. Keep the seed and error
+order, then use `monte_carlo(validation_samples, first=samples, seed=73)`
+with the original compensation setting.
+
+Check `status`, `evaluations` and the independent validation results separately.
+These searches provide no global guarantee. Selection can make training
+intervals optimistic. With seed 73 the example moves the camera bias to
++0.06159 mm and improves validation yield from 68.16% to 80.98%. A separate
+allocation from the original file meets the training criterion but passes
+only 3681 of 4096 fresh assemblies (89.87%, interval 88.91–90.76%).
+Its validation target remains unmet. Use fresh trials after any further tuning.
+
+### Native search benchmark
+
+Run `uv run python benchmarks/robust.py --repeats 5`. These macOS arm64
+medians in milliseconds include report conversion and exclude preparation
+and warmup. The bench uses one ray. The ordered pair uses two fields, three
+wavelengths and 64 rays per channel. Both use seed 73 without adjustment.
+Population reports matched exactly across worker limits. Worst-case search
+evaluates one candidate at a time.
+
+| Study | Assemblies | 1 worker | 10 workers |
+|---|---:|---:|---:|
+| Bench correlated Monte Carlo | 2048 | 1.56 | 0.81 |
+| Bench worst case | 48 | 0.05 | — |
+| Bench robust design | 24576 | 18.47 | 9.38 |
+| Bench allocation | 40960 | 29.80 | 17.04 |
+| Ordered correlated Monte Carlo | 2048 | 29.64 | 7.04 |
+| Ordered worst case | 128 | 2.03 | — |
+| Ordered robust design | 1792 | 26.30 | 7.92 |
+| Ordered allocation | 1792 | 25.92 | 8.53 |
 
 ## Manufacturing errors
 

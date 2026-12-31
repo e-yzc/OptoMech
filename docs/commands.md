@@ -19,6 +19,8 @@ for an [installed bench tolerance study](tolerancing.md). Use
 `optomech tolerance examples/tolerancing/prescription.yaml --sensitivity --compensate`
 for [manufacturing errors and sequential refocus](tolerancing.md#manufacturing-errors). To measure alignment recovery,
 run `optomech tolerance examples/tolerancing/recovery.yaml --monte-carlo 10000 --seed 73 --compensate`.
+Use `optomech tolerance examples/tolerancing/robust.yaml` with `--worst-case`,
+`--robust-design` or `--allocate` for [correlated errors and production yield](tolerancing.md#robust-design-and-tolerance-allocation).
 
 ## Lightweight installation and Python
 

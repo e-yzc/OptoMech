@@ -37,14 +37,6 @@ Vec Study::rotate(Vec v, Vec axis, double angle) {
     return v;
 }
 
-struct Study::Workspace {
-    om::transport::Packed packed;
-    std::vector<om::transport::Ray> rays;
-    std::vector<double> x, y, power;
-    std::vector<unsigned char> seen;
-    explicit Workspace(const Scene& s) : packed(s.packed), seen(s.rays.size()) {}
-};
-
 // Packed rows put every optical face before every rim. Both pose errors
 // and actuators must move all rows belonging to the element.
 std::vector<size_t> Study::surfaces_of(const Element& element) const {
@@ -68,10 +60,10 @@ Study::Study(Value root, Records& records) {
 
     root.fields.erase("tolerancing");
     if (root.str("kind")=="sequential") {
-        spec.keys({"errors","requirements","compensators","max_evaluations","fields_deg","rays_per_wavelength"});
+        spec.keys({"correlations","worst_case","robust_design","allocation","errors","requirements","compensators","max_evaluations","fields_deg","rays_per_wavelength"});
         prepare_ordered(root,spec,records);
     } else {
-        spec.keys({"errors","requirements","compensators","max_evaluations"});
+        spec.keys({"correlations","worst_case","robust_design","allocation","errors","requirements","compensators","max_evaluations"});
         bench = build_scene(root, records);
         launches=bench.rays.size();
     }
@@ -96,10 +88,12 @@ Study::Study(Value root, Records& records) {
         const string unit=axis=="index" ? "index" : rotation ? "deg" : "mm";
         string width="half_width_"+unit, sigma="sigma_"+unit;
         bool normal = row.has(sigma);
-        row.keys({"of","vary","name",normal ? sigma.c_str() : width.c_str()});
+        row.keys({"bias","of","vary","name",normal ? sigma.c_str() : width.c_str()});
         double scale = row.get(normal ? sigma : width).number(true);
         check(scale <= 1e6, "error scale exceeds supported range");
         Error e{name,target,axis,{},{},rotation,normal,scale,{}};
+        e.bias=row.num("bias",0);
+        check(std::abs(e.bias)<=1e6,"bias exceeds supported range");
         if (manufacturing) {
             add_manufacturing(e);
             errors.push_back(std::move(e));
@@ -151,6 +145,7 @@ Study::Study(Value root, Records& records) {
     }
     check(!requirements.empty(), "expected at least one requirement");
     configure_alignment(spec,records);
+    configure_search(spec);
     Workspace work(bench);
     reference = evaluate(work, {});
     check(!reference.front().invalid,"invalid nominal lens geometry");
@@ -241,6 +236,13 @@ std::pair<double,bool> Study::measurement(size_t i, const Reading& v) const {
     return {value,v.throughput>0 && v.coverage>=r.coverage && (r.lower ? value>=r.limit : value<=r.limit)};
 }
 
+std::pair<double,double> Study::wilson(size_t passed,size_t n) {
+    constexpr double z=1.959963984540054;
+    const double p=double(passed)/n, d=n+z*z;
+    const double center=(passed+z*z/2)/d, half=z*std::sqrt(n*p*(1-p)+z*z/4)/d;
+    return {passed ? center-half : 0., passed==n ? 1. : center+half};
+}
+
 std::string Study::run(size_t samples, std::uint64_t seed, size_t first, bool details, size_t workers, bool compensate) const {
     check(!compensate || !controls.empty(), "compensation requires declared compensators");
     const bool sensitivity = samples==0;
@@ -269,7 +271,9 @@ std::string Study::run(size_t samples, std::uint64_t seed, size_t first, bool de
         if (i) out << ',';
         out << "{\"name\":" << quote(e.name) << ",\"of\":" << quote(e.target) << ",\"vary\":" << quote(e.axis)
             << ",\"unit\":\"" << (e.axis=="index" ? "index" : e.rotation ? "deg" : "mm") << "\",\""
-            << (e.normal ? "sigma" : "half_width") << "\":" << e.scale << '}';
+            << (e.normal ? "sigma" : "half_width") << "\":" << e.scale;
+        if (e.bias) out << ",\"bias\":" << e.bias;
+        out << '}';
     }
     std::vector<size_t> failures(requirements.size()), aligned_failures(requirements.size());
     std::optional<size_t> first_failure, first_unrecovered;
@@ -316,14 +320,13 @@ std::string Study::run(size_t samples, std::uint64_t seed, size_t first, bool de
                 for (size_t j=begin; j<end; ++j) {
                     auto& t = trials[j];
                     const auto id = first+offset+j;
-                    t.delta.resize(errors.size());
-                    if (sensitivity) t.delta[id/2] = (id%2 ? 1 : -1)*errors[id/2].scale;
-                    else for (size_t k=0; k<errors.size(); ++k) {
-                        const auto counter = std::uint64_t(id)*512+2*k;
-                        const auto u = uniform(seed,counter);
-                        const auto z = errors[k].normal ?
-                            std::sqrt(-2*std::log(u))*std::cos(2*pi*uniform(seed,counter+1)) : 2*u-1;
-                        t.delta[k] = errors[k].scale*z;
+                    if (sensitivity) {
+                        for (const auto& e : errors) t.delta.push_back(e.bias);
+                        t.delta[id/2] += (id%2 ? 1 : -1)*errors[id/2].scale;
+                    } else {
+                        t.delta=draw(seed,id);
+                        for (size_t k=0;k<errors.size();++k)
+                            t.delta[k]=errors[k].bias+errors[k].scale*t.delta[k];
                     }
                     t.readings = evaluate(work,t.delta);
                     if (compensate) t.alignment=align(work,t.delta,t.readings,seed,id);
@@ -398,12 +401,8 @@ std::string Study::run(size_t samples, std::uint64_t seed, size_t first, bool de
     auto yield_report=[&](size_t successes,std::optional<size_t> failure) {
         if (sensitivity) return;
         out << ",\"first_failure\":" << (failure ? std::to_string(*failure) : "null");
-        constexpr double z = 1.959963984540054;
-        const double p = double(successes)/count, d = count+z*z;
-        const double center = (successes+z*z/2)/d;
-        const double half = z*std::sqrt(count*p*(1-p)+z*z/4)/d;
-        out << ",\"yield\":" << p << ",\"wilson_95\":[" << (successes ? center-half : 0.)
-            << ',' << (successes==count ? 1. : center+half) << ']';
+        const auto [lo,hi]=wilson(successes,count);
+        out << ",\"yield\":" << double(successes)/count << ",\"wilson_95\":[" << lo << ',' << hi << ']';
     };
     yield_report(passed,first_failure);
     if (compensate) {
