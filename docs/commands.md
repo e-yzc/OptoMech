@@ -1023,6 +1023,9 @@ MCP: `import_lens_file(file_path, part_number, vendor, output_path, element, rev
 
 Use `optomech sequential FILE --optimize solved.yaml` for a bounded active-set solve.
 Add `--strategy projected` to compare with steps clipped to the permitted range.
+The experimental `--strategy trust-region` uses adaptive differences and checks
+the local model before stopping. A provisional `optimization.stop` of `local`
+leaves `optimization.converged` false.
 
 Trace a centred [prescription](../optomech/scene/guide/sequential.md) at its fixed image plane.
 Set `--rays` per wavelength (default 200) and `--batch-size` to limit working memory.

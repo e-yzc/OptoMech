@@ -78,7 +78,20 @@ struct Model {
         for (std::size_t i=0;i<n;++i) D[i]=std::max(checked(H[i*n+i]),1e-12);
     }
 
-    Column step(double damping) const {return box_step(H,D,g,a,b,damping);}
+    Column step(double damping,bool trust) const {return box_step(H,D,g,a,b,damping,trust);}
+
+    Column point(const Column& x,const Column& p,double factor=1.) const {
+        Column y(n);
+        for (std::size_t i=0;i<n;++i)
+            y[i]=std::clamp(x[i]+scale[i]*p[i]*factor,lo[i],hi[i]);
+        return y;
+    }
+
+    double extent(const Column& x,const Column& y) const {
+        double size=0;
+        for (std::size_t i=0;i<n;++i) size=std::max(size,std::abs((y[i]-x[i])/scale[i]));
+        return size;
+    }
 
     Column apply(const Column& p) const {
         Column out(rows);
@@ -89,11 +102,13 @@ struct Model {
         return out;
     }
 
-    double remainder(const Column& p) const {
+    Column residual(const Column& p) const {
         auto out=apply(p);
         for (std::size_t j=0;j<rows;++j) out[j]+=r[j];
-        return squared(out);
+        return out;
     }
+
+    double remainder(const Column& p) const {return squared(residual(p));}
 
     double prediction(const Column& p) const {
         double linear=-2*dot(g.data(),p.data(),n);
@@ -135,6 +150,53 @@ struct Model {
         return probe;
     }
 };
+
+// Only consulted for central models near a possible stop. Retry attempts
+// share the rank audit, but the bounds depend on the proposed step.
+struct Verification {
+    bool audited=false,qualified=false,certified=false;
+    Column recovery;
+    double radius=1,local_gap=1,full_gap=1;
+
+    bool qualify(const Model& model,double merit,const Column& p,double previous) {
+        if (!audited) {
+            qualified=audit(model,merit,recovery);
+            audited=true;
+        }
+        if (certified) return true;
+        if (!visible(model)) return false;
+        // The tangent plane of ||r + Jp||² gives an upper bound on the
+        // improvement over either the full box or its local intersection.
+        const auto r=model.residual(p);
+        double upper=merit-squared(r),local=upper;
+        radius=std::max(1e-4,4*previous);
+        for (double v:p) radius=std::max(radius,4*std::abs(v));
+        for (std::size_t i=0;i<model.n;++i) {
+            const double g=dot(model.jac(i),r.data(),model.rows);
+            const double end=g>0 ? model.a[i] : model.b[i];
+            upper+=2*g*(p[i]-end);
+            local+=2*g*(p[i]-std::clamp(end,-radius,radius));
+        }
+        local_gap=local/merit;
+        full_gap=upper/merit;
+        if (upper>=-1e-12*merit && upper<=1e-8*merit) certified=qualified=true;
+        return qualified;
+    }
+
+    bool local_candidate() const {
+        return !qualified && radius<=.01 && local_gap>=-1e-12 && local_gap<=1e-10 &&
+               full_gap>1e-8 && full_gap<=1e-7;
+    }
+};
+
+inline bool stationary(const Model& model,double merit) {
+    for (std::size_t i=0;i<model.n;++i) {
+        const double g=model.g[i],h=model.H[i*model.n+i];
+        if ((model.a[i]==0 && g>0) || (model.b[i]==0 && g<0)) continue;
+        if (h>0 ? std::abs(g)/std::sqrt(h)/std::sqrt(merit)>1e-7 : g!=0) return false;
+    }
+    return true;
+}
 }
 
 // The optional observer borrows coordinates only during the call. Production
@@ -147,10 +209,23 @@ struct VariantEvent : variant::State {
 struct IgnoreVariant { void operator()(const VariantEvent&) const {} };
 
 template<class Design, class Observer=IgnoreVariant>
-std::pair<Column,std::string> solve_variant(const Design& design,Observer&& observe={}) {
+std::pair<Column,std::string> solve_variant(const Design& design,Observer&& observe={},bool trust=false) {
     auto x=design.initial;
-    auto block=design.start_search();
-    using Block=decltype(block);
+    using Block=decltype(design.start_search());
+    bool forward=trust && design.limits.empty() && !design.spec.focal_constraint;
+    const double cutoff=x.size()>=24 ? .0025 : .02;
+    auto refresh=[&](const Column& point,Block prior={}) {
+        if (!forward) return design.evaluate(point,true,std::move(prior));
+        try {
+            return design.evaluate(point,true,std::move(prior),true);
+        } catch (const std::invalid_argument&) {
+            // A clipped or collapsed one-sided difference may still have
+            // a usable central column. Rebuild the whole model consistently.
+            forward=false;
+            return design.evaluate(point,true);
+        }
+    };
+    auto block=forward ? refresh(x) : design.start_search();
     auto score=[&](const Block& v){
         return variant::checked(variant::dot(v.data.data(),v.data.data(),design.rows));
     };
@@ -174,13 +249,31 @@ std::pair<Column,std::string> solve_variant(const Design& design,Observer&& obse
         }
     };
     emit("initial",x,merit);
+    double previous_step=1.; // Local termination requires a prior accepted step.
     const int cap=design.spec.max_iterations;
     for (int cycle=1;cycle<=cap && !design.target_met(block.measured);++cycle) {
         s.iteration=cycle;
         if (merit<=1e-24) {s.converged=true; s.status="merit"; break;}
+        const bool central=trust && !forward;
+        const auto entry_state=s;
+        const double entry_damping=damping;
+        auto confirm=[&] {
+            // Replace this model in the same cycle. Only the accepted
+            // point survives, never a tentative damping or stopping decision.
+            forward=false;
+            block=refresh(x,std::move(block));
+            damping=entry_damping;
+            s=entry_state;
+            --cycle;
+        };
         if (cycle==3 && !s.trigger) damping/=30;
         const variant::Model model(design,x,block.data);
-        if (model.gradient<=1e-14) {s.converged=true; s.status="gradient"; break;}
+        if (model.gradient<=1e-14) {
+            if (trust && !central) {confirm(); continue;}
+            s.converged=!trust || variant::visible(model);
+            s.status=s.converged ? "gradient" : "stalled";
+            break;
+        }
         std::optional<double> restore;
         if (!s.trigger && x.size()>=3) {
             const auto target=spectral_target(model.H,model.D,model.g,merit);
@@ -196,8 +289,8 @@ std::pair<Column,std::string> solve_variant(const Design& design,Observer&& obse
         const double ordinary=damping;
         if (cycle==1) {
             try {
-                regular=model.step(ordinary);
-                low=model.step(1e-10);
+                regular=model.step(ordinary,trust);
+                low=model.step(1e-10,trust);
                 s.gate=model.remainder(low)/std::max(1e-30,model.remainder(regular));
                 if (s.gate<.5) {
                     s.low=true;
@@ -208,7 +301,40 @@ std::pair<Column,std::string> solve_variant(const Design& design,Observer&& obse
                 if (regular.empty() && !restore) throw;
             }
         }
-        bool stop=false;
+        variant::Verification check;
+        bool stop=false,stationary=false;
+        const int entry_rejected=rejected;
+        // Never replace the accepted state until the next model validates.
+        auto accept=[&](Column& y,Block& winner,double best,bool done,bool local,bool special) {
+            if (!done && cycle<cap && !design.target_met(winner.measured)) {
+                try {winner=refresh(y,std::move(winner));}
+                catch (const std::invalid_argument&) {++rejected; return false;}
+            }
+            if (trust) previous_step=model.extent(x,y);
+            x=std::move(y);
+            block=std::move(winner);
+            merit=best;
+            s.used|=special;
+            s.accepted=true;
+            // The local test cannot exclude coupled negative curvature.
+            // Return the accepted point with a separate, provisional reason.
+            s.converged=done && !local;
+            s.status=local ? "local" : done ? "decrease" : "budget";
+            stop=done;
+            emit("accepted",x,merit);
+            return true;
+        };
+        auto recover=[&](Column& y,std::optional<Block>& winner,double& best) {
+            if (check.qualified || check.recovery.empty()) return false;
+            auto q=model.point(x,check.recovery);
+            double value=0;
+            auto alt=probe("qr",q,value);
+            if (!alt || best-value<=1e-10*merit) return false;
+            best=value;
+            winner=std::move(alt);
+            y=std::move(q);
+            return true;
+        };
         for (int k=1;k<=12;++k) {
             if (k==2 && restore) damping=*restore;
             static_cast<variant::Attempt&>(s)={k,damping};
@@ -219,7 +345,7 @@ std::pair<Column,std::string> solve_variant(const Design& design,Observer&& obse
                 try {
                     if (special) p=std::move(low);
                     else if (damping==ordinary && !regular.empty()) p=std::move(regular);
-                    else p=model.step(damping);
+                    else p=model.step(damping,trust);
                 } catch (const std::invalid_argument&) {
                     if (fallback) return;
                     throw;
@@ -234,7 +360,12 @@ std::pair<Column,std::string> solve_variant(const Design& design,Observer&& obse
                     largest=std::max(largest,std::abs(p[i]));
                 }
                 if (largest<1e-10) {
-                    if (!fallback) {stop=true; s.converged=k==1; s.status="step";}
+                    if (!fallback) {
+                        if (central) check.qualify(model,merit,p,previous_step);
+                        stop=true;
+                        s.converged=k==1 && (!trust || check.qualified);
+                        s.status=!trust || check.qualified ? "step" : "stalled";
+                    }
                     return;
                 }
                 s.pred=model.prediction(p);
@@ -261,21 +392,39 @@ std::pair<Column,std::string> solve_variant(const Design& design,Observer&& obse
                     }
                 }
                 s.rho=(merit-best)/s.pred;
-                if (best>=merit) return;
-                const bool done=merit-best<1e-10*merit || best<=1e-24;
-                if (!done && cycle<cap && !design.target_met(winner->measured)) {
-                    try { *winner=design.evaluate(y,true,std::move(*winner)); }
-                    catch (const std::invalid_argument&) {++rejected; return;}
+                const bool ordinary_first=central && k==1 && !fallback && !special;
+                if (ordinary_first && damping<=1e-6 && largest<=1e-6 &&
+                    s.pred<=1e-12*merit && std::abs(merit-best)<=1e-12*merit)
+                    stationary=variant::stationary(model,merit);
+                if (best>=merit) {
+                    if (central && k==1 && !fallback && s.pred<1e-10*merit && best-merit<1e-10*merit)
+                        check.qualify(model,merit,p,previous_step);
+                    return;
                 }
-                // The accepted point is immutable until its derivatives validate.
-                x=std::move(y);
-                block=std::move(*winner);
-                merit=best;
-                s.used|=special;
-                s.accepted=true;
-                s.converged=done;
-                if (done) s.status="decrease";
-                emit("accepted",x,merit);
+                if (central && merit-best<1e-6*merit && !check.qualify(model,merit,p,previous_step) &&
+                    recover(y,winner,best)) {
+                    s.pred=merit-model.remainder(check.recovery);
+                    s.rho=s.pred>0 ? (merit-best)/s.pred : 0.;
+                }
+                bool local=false;
+                if (ordinary_first && rejected==entry_rejected && damping<=1e-6 &&
+                    s.pred>0 && s.pred<=1e-10*merit && merit-best<1e-10*merit &&
+                    check.local_candidate() && variant::visible(model)) {
+                    // A failed or productive wider trial vetoes the local stop.
+                    try {
+                        auto wide=model.step(1e-12,true);
+                        auto q=model.point(x,wide);
+                        const double extent=model.extent(x,q);
+                        if (extent>0 && extent<check.radius) q=model.point(x,wide,2*check.radius/extent);
+                        double value=0;
+                        local=extent>0 && probe("wide",q,value) && best-value<=1e-10*merit;
+                    } catch (const std::invalid_argument&) {}
+                }
+                const bool done=local || best<=1e-24 ||
+                    (merit-best<1e-10*merit && (!trust || (check.qualified && rejected==entry_rejected)));
+                if (forward && (merit-best<cutoff*merit || largest<1e-4 ||
+                                s.rho<.25 || s.rho>2 || cycle>=6)) forward=false;
+                if (!accept(y,*winner,best,done,local,special)) return;
                 if (s.rho>.75) damping=std::max(1e-12,damping/3);
                 else if (s.rho<.25) damping*=4;
             };
@@ -284,11 +433,28 @@ std::pair<Column,std::string> solve_variant(const Design& design,Observer&& obse
             if (s.accepted || stop) break;
             damping*=10;
         }
-        if (!s.accepted && !stop) s.status="failed search";
-        if (!s.accepted || s.converged) break;
+        if (!s.accepted && trust && !central) {confirm(); continue;}
+        if (!s.accepted && central) {
+            Column y;
+            std::optional<Block> winner;
+            double best=merit;
+            if (recover(y,winner,best) && accept(y,*winner,best,false,false,false)) {
+                previous_step=1.; // Require an ordinary step before a local stop.
+                continue;
+            }
+            if (stop && !s.converged && rejected==entry_rejected) {
+                if (check.certified) {s.converged=true; s.status="verified";}
+                else if (stationary && variant::resolved_free_columns(model)) {
+                    s.converged=true;
+                    s.status="stationary";
+                }
+            }
+            if (!s.converged) s.status=!stop && check.qualified ? "failed search" : "stalled";
+        } else if (!s.accepted && !stop) s.status="failed search";
+        if (!s.accepted || stop) break;
     }
     if (design.target_met(block.measured)) s.status="target";
     emit("stop",x,merit);
-    return {x,design.report(x,block.measured,s.converged,s.iteration,rejected,initial,merit)};
+    return {x,design.report(x,block.measured,s.converged,s.iteration,rejected,initial,merit,trust ? s.status : nullptr)};
 }
 }

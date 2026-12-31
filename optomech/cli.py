@@ -453,8 +453,8 @@ def main(argv: list[str] | None = None) -> int:
     seq.add_argument("scene")
     seq.add_argument("--rays", type=int, default=200, help="rays per wavelength (200)")
     seq.add_argument("--batch-size", type=int, default=65536, help="maximum rays per batch (65536)")
-    seq.add_argument("--strategy", choices=("active-set", "projected", "classic", "v"),
-                     metavar="{active-set,projected}", help="solver for --optimize (default active-set)")
+    seq.add_argument("--strategy", choices=("active-set", "trust-region", "projected", "classic", "v"),
+                     metavar="{active-set,trust-region,projected}", help="solver for --optimize (default active-set)")
     seq.add_argument("--optimize", metavar="OUTPUT.yaml", help="optimize and write a new prescription")
     seq.add_argument("--imaging", action="store_true", help="compute the diffraction PSF and MTF")
     seq.add_argument("--samples", type=int, default=128, help="pupil samples per side for imaging")

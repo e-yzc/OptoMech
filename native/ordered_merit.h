@@ -2,6 +2,7 @@
 
 #include "ordered.h"
 #include <exception>
+#include <new>
 
 namespace om::ordered {
 // A zero spread target uses signed deviations, retaining the slope at focus.
@@ -54,7 +55,8 @@ inline double focal_radius(std::vector<Face>& faces, std::size_t k, bool back, d
 
 inline void residuals(const std::vector<Face>& faces, double launch, double pupil, std::size_t rays,
                       std::size_t batch, std::size_t workers, const std::vector<Objective>& goals,
-                      double* residual, double* measured, std::array<double,2> field,const Coordinates* pupil_cache) {
+                      double* residual, double* measured, std::array<double,2> field,const Coordinates* pupil_cache,
+                      Resume saved={}) {
     bool opd = false, focus = false, individual = false;
     for (const auto& goal : goals) {
         opd |= goal.measure == opd_rms;
@@ -65,7 +67,7 @@ inline void residuals(const std::vector<Face>& faces, double launch, double pupi
     std::vector<double> sphere(opd ? rays : 0);
     const auto summary = trace(faces, launch, pupil, 1., 0., rays, batch, workers,
                                nullptr, nullptr, 0, opd ? sphere.data() : nullptr,
-                               detail.empty() ? nullptr : detail.data(), field,pupil_cache);
+                               detail.empty() ? nullptr : detail.data(), field,pupil_cache,saved);
     const auto [w, x, y, rms, opl] = summary.metrics();
     if (!(w > 0) || summary.counts[detected] != rays)
         throw std::invalid_argument("Optimization requires an unvignetted pupil without misses or total internal reflection");
@@ -97,13 +99,89 @@ inline void residuals(const std::vector<Face>& faces, double launch, double pupi
     }
 }
 
+// One immutable set of nominal ray states per Jacobian, field and wavelength.
+// Compare the actual tables since a dependent radius can change upstream of
+// the variable. Stop before any asphere whose profile would also need comparing.
+class PrefixBank {
+    std::unique_ptr<Columns[]> data;
+    std::vector<std::size_t> starts;
+    std::size_t step=0, blocks=0;
+
+    static bool same(const Face& a, const Face& b) {
+        // Compare each scalar bitwise, including the sign of zero.
+        auto equal=[](double x, double y) { return !std::memcmp(&x,&y,sizeof(x)); };
+        return !a.profile && !b.profile && equal(a.vertex,b.vertex) && equal(a.curvature,b.curvature)
+            && equal(a.radius_sq,b.radius_sq) && equal(a.index,b.index) && equal(a.ratio,b.ratio);
+    }
+
+public:
+    PrefixBank(const std::vector<std::vector<Face>>& tables, double launch, double pupil,
+               std::size_t rays, std::size_t batch, std::size_t workers, std::array<double,2> field,
+               const Coordinates* points, bool forward, std::size_t jobs) {
+        const auto& faces=tables.front();
+        if (!points || batch<rays || faces.size()<=3) return;
+        std::size_t last=0, skipped=0;
+        starts.reserve(tables.size()/2);
+        for (std::size_t j=1; j<tables.size(); j+=2) {
+            const auto& left=tables[j];
+            const auto& right=tables[j+1];
+            if (right.size()!=faces.size() || (!forward && left.size()!=faces.size())) return;
+            std::size_t k=0;
+            while (k+1<faces.size() && same(faces[k],right[k]) && (forward || same(faces[k],left[k]))) ++k;
+            // With all columns running together, a full retrace on the
+            // critical path leaves no time to recover the cache setup cost.
+            if (!k && jobs==tables.size()/2) return;
+            starts.push_back(k);
+            last=std::max(last,k);
+            skipped+=forward ? k : 2*k;
+        }
+        if (skipped<=last) return;
+
+        // Increase checkpoint spacing for large pupils. The stored double
+        // precision strips for this channel use at most 16 MiB.
+        blocks=(rays+strip-1)/strip;
+        const auto slots=(16*1024*1024)/(blocks*sizeof(Columns));
+        if (!slots) return;
+        step=1+last/(slots+1);
+        const auto depth=last/step;
+        data.reset(new (std::nothrow) Columns[blocks*depth]);
+        if (!data) return;
+        const Illumination beam(field,launch-faces.front().vertex);
+        std::atomic<bool> invalid{false};
+        parallel_for(blocks,rays<parallel_threshold ? 1 : workers,[&](auto begin,auto end) {
+            Columns lanes[2];
+            for (auto b=begin; b<end; ++b) {
+                const auto n=std::min(strip,rays-b*strip);
+                launch_strip(lanes[0],beam,launch,pupil,1./rays,points,rays,b*strip,n);
+                for (std::size_t k=0; k<depth*step; ++k) {
+                    if (!transmit_strip<false>(faces[k],n,lanes[k%2],lanes[1-k%2])) {
+                        invalid=true;
+                        return;
+                    }
+                    if ((k+1)%step==0)
+                        std::memcpy(&data[(k/step)*blocks+b],&lanes[1-k%2],sizeof(Columns));
+                }
+            }
+        });
+        if (invalid) data.reset(); // Let the regular trace classify exceptional rays.
+    }
+
+    Resume get(std::size_t j) const {
+        if (!data) return {};
+        const auto group=starts[j]/step;
+        if (!group) return {};
+        return {data.get()+(group-1)*blocks,group*step};
+    }
+};
+
 // The first table is the nominal design. Successive validated table pairs are
-// the left and right perturbations, one pair per free variable.
+// the left and right perturbations. Forward columns use the nominal residual
+// in place of the left perturbation and can have a negative span at a bound.
 inline void equations(const std::vector<std::vector<Face>>& tables, double launch, double pupil,
                       std::size_t rays, std::size_t batch, std::size_t workers,
                       const std::vector<Objective>& goals, std::size_t rows, const double* spans,
                       double* result, double* measured, std::array<double,2> field, std::size_t stride,
-                      const Coordinates* pupil_cache) {
+                      const Coordinates* pupil_cache, bool forward=false) {
     // With an accepted trial the caller already has the nominal residual.
     if (measured) residuals(tables[0], launch, pupil, rays, batch, workers, goals, result, measured, field,pupil_cache);
     const auto variables = tables.size()/2;
@@ -119,15 +197,20 @@ inline void equations(const std::vector<std::vector<Face>>& tables, double launc
                        + ((size+strip-1)/strip)*sizeof(Summary);
     const auto jobs = size <= cutoff ? std::min({workers,variables,1048576/bytes}) : 1;
     const auto inner = jobs > 1 ? 1 : workers;
+    const PrefixBank bank(tables,launch,pupil,rays,size,workers,field,pupil_cache,forward,jobs);
     std::atomic<std::size_t> next{0};
     auto columns = [&](std::size_t& j) {
-        std::vector<double> other(rows), scratch(goals.size());
+        std::vector<double> other(forward ? 0 : rows), scratch(goals.size());
         for (; j<variables; j=jobs>1 ? next.fetch_add(1,std::memory_order_relaxed) : j+1) {
             auto* column = result + (j+1)*stride;
-            if (!(spans[j] > 0)) throw std::invalid_argument("Jacobian needs a positive trial interval");
-            residuals(tables[2*j+1], launch, pupil, rays, batch, inner, goals, other.data(), scratch.data(), field,pupil_cache);
-            residuals(tables[2*j+2], launch, pupil, rays, batch, inner, goals, column, scratch.data(), field,pupil_cache);
-            for (std::size_t i=0; i<rows; ++i) column[i] = (column[i]-other[i])/spans[j];
+            const auto saved=bank.get(j);
+            if (!forward) {
+                if (!(spans[j] > 0)) throw std::invalid_argument("Jacobian needs a positive trial interval");
+                residuals(tables[2*j+1],launch,pupil,rays,batch,inner,goals,other.data(),scratch.data(),field,pupil_cache,saved);
+            }
+            residuals(tables[2*j+2],launch,pupil,rays,batch,inner,goals,column,scratch.data(),field,pupil_cache,saved);
+            const auto* left=forward ? result : other.data();
+            for (std::size_t i=0; i<rows; ++i) column[i] = (column[i]-left[i])/spans[j];
         }
     };
     if (jobs <= 1) {

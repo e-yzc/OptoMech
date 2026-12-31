@@ -262,6 +262,7 @@ def sequential_design(scene_yaml: str | None = None, scene_path: str | None = No
                       strategy: str | None = None) -> dict[str, Any]:
     """Trace a prescription in surface order and return bench_yaml. Use export_only to skip tracing.
     Optimization defaults to the active-set solver. Set strategy="projected" to clip steps to the bounds.
+    The experimental strategy="trust-region" reports stop="local" for an unconfirmed local stop.
     Set optimize for a solved prescription_yaml or imaging for PSF and MTF. Give relative incident
     powers in wavelength order as weights and image plane offsets in mm as defocus_mm.
     Use geometry_only for equal-weight fixed traces without power or optical path measurements.

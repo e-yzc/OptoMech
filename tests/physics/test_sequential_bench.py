@@ -14,7 +14,8 @@ from optomech.sequential.design import PreparedPrescription, prescription_data
 from optomech.sequential.model import Lens, Prescription
 
 
-def test_even_asphere_marginal_ray_and_coefficient_fit():
+@pytest.mark.parametrize("strategy", ["active-set", "trust-region"])
+def test_even_asphere_marginal_ray_and_coefficient_fit(strategy):
     # Flip a paraboloid with an A4 departure onto the back of a plano lens.
     # The entrance face then leaves each ray at its original pupil radius.
     lens = dict(name="L", r1=50., r2=".inf", thickness=4., diameter=12., material=1.5, gap_after=90.,
@@ -31,7 +32,7 @@ def test_even_asphere_marginal_ray_and_coefficient_fit():
     angle = math.asin(1.5*math.sin(normal)) - normal
     assert math.hypot(*row[:2]) == pytest.approx(r+(90-sag)*math.tan(angle), abs=1e-11)
     assert row[6] == pytest.approx(12+1.5*(4+sag)+(90-sag)/math.cos(angle), abs=1e-11)
-    solved, report = prepared.optimize()
+    solved, report = prepared.optimize(strategy=strategy)
     assert prescription_from_dict(prescription_data(solved)) == solved
     assert solved.lenses[0].asphere2 != spec.lenses[0].asphere2
     rms = PreparedPrescription(solved, rays=257).trace()["by_source"]["source_1"]["rms_radius_mm"]

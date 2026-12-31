@@ -50,8 +50,26 @@ It tests a weakly damped first step and can refine later proposals with
 additional ray traces. To compare against a solver that clips each proposed
 step to the bounds, use `--strategy projected` with `--optimize`,
 `pair.optimize(strategy="projected")` in Python or `strategy="projected"`
-with `optimize=true` in MCP. Both use the same objectives and iteration
-limit. Compare final merit and convergence because they can reach different local minima.
+with `optimize=true` in MCP.
+
+For an experimental alternative, use `--strategy trust-region` or
+`strategy="trust-region"` in Python and MCP. It uses one-sided differences
+early in eligible solves, then switches to central differences as the steps
+shrink or the model loses accuracy. Focal constraints and physical tolerances
+use central differences throughout. The solver checks weakly determined
+directions and tests recovery steps against the traced objective.
+
+Check `optimization.stop` with this strategy. A `local` stop is provisional
+and leaves `converged` false. A wider trial found no useful improvement,
+but moving several variables together might still lower the merit.
+A `stalled` result also leaves convergence unconfirmed. Compare the result
+with the default solver from the same starting prescription and verify
+the final design at higher sampling.
+
+All strategies can reuse the rays reaching unchanged upstream surfaces
+while calculating derivatives. The cache is private to one field, wavelength
+and derivative evaluation. It stores up to 16 MiB of ray states. Larger
+traces can use fewer checkpoints or retrace from the entrance pupil.
 
 The pair example lets the first radius and the air gap to the sensor vary.
 To see how well the three colours share a focus, solve for the smallest RMS

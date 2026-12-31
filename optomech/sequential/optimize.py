@@ -59,12 +59,12 @@ def _factor(transposed, active, gradient):
 
 def solve(prepared: PreparedPrescription, batch_size: int, fields_deg=None,
           strategy: str = "active-set") -> tuple[Prescription, dict]:
-    if strategy not in ("active-set", "projected", "classic", "v"):
-        raise SceneError("Expected sequential strategy active-set or projected")
+    if strategy not in ("active-set", "trust-region", "projected", "classic", "v"):
+        raise SceneError("Expected sequential strategy active-set, trust-region or projected")
     problem = _Trials(prepared, batch_size, fields_deg)
     try:
-        if strategy in ("active-set", "v"):
-            x, report = problem.engine.solve_v()
+        if strategy in ("active-set", "trust-region", "v"):
+            x, report = problem.engine.solve_v(trust=strategy == "trust-region")
         else:
             x, report = problem.engine.solve(lambda r: float(r @ r), lambda j, r: (j @ r).tolist(), _factor)
     except ValueError as exc:

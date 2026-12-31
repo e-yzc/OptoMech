@@ -145,13 +145,27 @@ struct Design {
         return faces;
     }
 
-    Evaluation evaluate(Column x, bool derivatives, Evaluation prior={}) const {
+    Evaluation evaluate(Column x, bool derivatives, Evaluation prior={}, bool forward=false) const {
         Tables tables{faces_of(prescription_at(x))};
         Column spans;
+        if (derivatives) tables.reserve(1+2*x.size());
         if (derivatives) for (std::size_t j=0;j<x.size();++j) {
             // Even coefficients can be many orders below one in mm units.
             const auto& attr=std::get<1>(spec.variables[j]);
-            const double value=x[j], h=1e-5*(attr.rfind("asphere",0)==0 ? scale[j] : std::max(1.,std::abs(value)));
+            const double value=x[j];
+            const double h=(forward ? 1e-7 : 1e-5)*(attr.rfind("asphere",0)==0 ? scale[j] : std::max(1.,std::abs(value)));
+            if (forward) {
+                // Use the full inward step at an upper bound. In a narrower
+                // interval choose the side with the larger usable displacement.
+                const double up=hi[j]-value, down=value-lo[j];
+                x[j]=std::clamp(value+(up>=h || up>down ? h : -h),lo[j],hi[j]);
+                if (x[j]==value) throw std::invalid_argument("Collapsed forward perturbation");
+                tables.emplace_back(); // The nominal residual supplies the left side.
+                tables.push_back(faces_of(prescription_at(x)));
+                spans.push_back(x[j]-value);
+                x[j]=value;
+                continue;
+            }
             double span=0;
             for (double sign : {-1.,1.}) {
                 x[j]=std::clamp(value+sign*h,lo[j],hi[j]);
@@ -183,7 +197,7 @@ struct Design {
                 measurements=prior.measured.data()+n;
             }
             equations(tables,launch,spec.pupil,rays,batch,workers,s.goals,s.rows,spans.data(),
-                      out.data()+offset,measurements,s.field,rows,pupil_cache.empty()?nullptr:pupil_cache.data());
+                      out.data()+offset,measurements,s.field,rows,pupil_cache.empty()?nullptr:pupil_cache.data(),forward);
             offset+=s.rows;
         }
         for (double v : out) if (!std::isfinite(v)) throw std::invalid_argument("Non-finite merit or slope at this prescription");
@@ -210,9 +224,9 @@ struct Design {
 
     std::string objectives_json(const Column& measured) const;
     std::string report(const Column& x,const Column& values,bool converged,int iterations,
-                       int rejected,double initial_merit,double merit) const;
+                       int rejected,double initial_merit,double merit,const char* stop=nullptr) const;
 
-    std::pair<Column,std::string> solve_v() const;
+    std::pair<Column,std::string> solve_v(bool trust=false) const;
 
     template<class Algebra>
     std::pair<Column,std::string> solve(Algebra& math) const {

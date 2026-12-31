@@ -8,6 +8,7 @@
 #include "parallel.h"
 #include "reduction.h"
 #include <atomic>
+#include <cstring>
 #include <memory>
 
 namespace om::ordered {
@@ -286,6 +287,21 @@ struct Illumination {
 
 using Coordinates = std::array<double,2>;
 
+inline void launch_strip(Columns& out, const Illumination& beam, double launch, double pupil,
+                         double incident, const Coordinates* points, std::size_t count,
+                         std::size_t first, std::size_t n) {
+    for (std::size_t i=0; i<n; ++i) {
+        const auto [u,v] = points ? points[first+i] : optomech::sunflower(first+i,count);
+        out.write(i,beam.start(u*pupil/2,v*pupil/2,incident),launch);
+    }
+}
+
+// Saved pupil strips at the entrance to a perturbation's first untraced face.
+struct Resume {
+    const Columns* columns=nullptr;
+    std::size_t face=0;
+};
+
 // Balance the final group over all batches, keeping the strip merge order
 // and respecting the user's limit. Cap image scratch per active worker.
 inline std::size_t batch_limit(std::size_t count,std::size_t limit,std::size_t workers,bool image) {
@@ -303,7 +319,8 @@ inline Summary trace(const std::vector<Face>& faces, double launch, double pupil
                      double wavelength_nm, std::size_t count, std::size_t batch_size, std::size_t workers,
                      double* output = nullptr, optomech::Image* image = nullptr, std::size_t offset = 0,
                      double* sphere = nullptr, MeritSample* merit = nullptr,
-                     std::array<double,2> field_deg = {}, const Coordinates* pupil_cache=nullptr) {
+                     std::array<double,2> field_deg = {}, const Coordinates* pupil_cache=nullptr,
+                     Resume saved={}) {
     if (faces.empty() || !count || !batch_size || !workers)
         throw std::invalid_argument("Expected ordered faces and positive ray, batch and worker counts");
     if (geometry_only && (output || image || sphere || merit))
@@ -340,11 +357,11 @@ inline Summary trace(const std::vector<Face>& faces, double launch, double pupil
                 const auto base = next.fetch_add(strip, std::memory_order_relaxed);
                 if (base >= stop) break;
                 const auto n = std::min(strip, stop-base);
-                for (std::size_t i=0; i<n; ++i) {
-                    const auto [u, v] = pupil_cache ? pupil_cache[first+base+i] : optomech::sunflower(first+base+i,count);
-                    lanes[0].write(i, beam.start(u*pupil/2,v*pupil/2,incident), launch);
-                }
-                std::size_t k = 0;
+                std::size_t k = saved.face;
+                if (saved.columns)
+                    std::memcpy(&lanes[k%2],saved.columns+base/strip,sizeof(Columns));
+                else
+                    launch_strip(lanes[0],beam,launch,pupil,incident,pupil_cache,count,first+base,n);
                 // If any lane is exceptional, restart just this face from
                 // intact input columns and classify each crossing separately.
                 while (k+1 < faces.size() && transmit_strip<geometry_only>(faces[k], n, lanes[k%2], lanes[1-k%2])) ++k;

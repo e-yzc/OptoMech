@@ -1,5 +1,6 @@
 #pragma once
 #include "ordered_solve.h"
+#include "reduction.h"
 #include <array>
 
 namespace om::ordered {
@@ -65,6 +66,128 @@ inline Column symmetric_step(Column a,const Column& g) {
     return p;
 }
 
+// The rank-aware fallback receives an already damped matrix. Equilibrate
+// before applying the singular-value cutoff so that weakly scaled but
+// independent columns survive. The ordinary Cholesky path is unchanged.
+inline Column equilibrated_step(Column a,const Column& g) {
+    const auto n=g.size();
+    Column w(n),b(n);
+    for (std::size_t i=0;i<n;++i) {
+        w[i]=std::sqrt(a[i*n+i]);
+        if (!(w[i]>0)) return symmetric_step(std::move(a),g);
+        b[i]=g[i]/w[i];
+    }
+    for (std::size_t i=0;i<n;++i)
+        for (std::size_t j=0;j<n;++j) a[i*n+j]=a[i*n+j]/w[i]/w[j];
+    auto z=symmetric_step(std::move(a),b);
+    for (std::size_t i=0;i<n;++i) z[i]/=w[i];
+    return z;
+}
+
+namespace variant {
+// A small gradient can skip formation of H. Still check that each movable
+// coordinate affects the residual before reporting convergence.
+template<class Model>
+bool visible(const Model& model) {
+    for (std::size_t i=0;i<model.n;++i) {
+        if (model.a[i]==model.b[i]) continue;
+        const double h=model.H.empty() ? optomech::reduction::dot(model.jac(i),model.jac(i),model.rows)
+                                       : model.H[i*model.n+i];
+        if (!(h>0 && std::isfinite(h))) return false;
+    }
+    return true;
+}
+
+template<class Model>
+std::vector<std::size_t> free_columns(const Model& model) {
+    std::vector<std::size_t> free;
+    for (std::size_t i=0;i<model.n;++i) {
+        if ((model.a[i]==0 && model.g[i]>0) || (model.b[i]==0 && model.g[i]<0)) continue;
+        free.push_back(i);
+    }
+    return free;
+}
+
+// Use the normalized Gram matrix for a cheap independence check. Small
+// Cholesky pivots require inspecting the Jacobian itself.
+template<class Model>
+bool resolved_free_columns(const Model& model,const std::vector<std::size_t>& free) {
+    const auto m=free.size(),n=model.n;
+    if (!m || m>128) return false;
+    const auto& h=model.H;
+    Column l(m*m);
+    for (std::size_t i=0;i<m;++i) {
+        const auto u=free[i];
+        if (!(h[u*n+u]>0)) return false;
+        for (std::size_t j=0;j<=i;++j) {
+            const auto v=free[j];
+            double pivot=h[u*n+v]/std::sqrt(h[u*n+u])/std::sqrt(h[v*n+v]);
+            for (std::size_t k=0;k<j;++k) pivot-=l[i*m+k]*l[j*m+k];
+            if (i==j) {
+                if (!(pivot>1e-10)) return false;
+                l[i*m+i]=std::sqrt(pivot);
+            } else l[i*m+j]=pivot/l[j*m+j];
+        }
+    }
+    return true;
+}
+
+template<class Model>
+bool resolved_free_columns(const Model& model) {
+    return resolved_free_columns(model,free_columns(model));
+}
+
+// A failed audit can supply a bounded recovery step. The caller must
+// evaluate that step against the nonlinear objective before accepting it.
+template<class Model>
+bool audit(const Model& model,double merit,Column& recovery) {
+    using optomech::reduction::dot;
+    const auto free=free_columns(model);
+    const auto m=free.size(),n=model.n,rows=model.rows;
+    if (!m) return true;
+    double peak=0;
+    for (auto i:free) {
+        const double h=model.H[i*n+i];
+        if (!(h>0)) return false;
+        peak=std::max(peak,std::abs(model.g[i])/std::sqrt(h*merit));
+    }
+    if (resolved_free_columns(model,free)) return peak<=1e-5;
+
+    // Reorthogonalized modified Gram-Schmidt, with a 64 MiB limit on Q.
+    constexpr std::size_t max_entries=64*1024*1024/sizeof(double);
+    if (m>128 || rows>max_entries/m) return false;
+    Column q(rows*m),r(m*m),rhs(m);
+    double projection=0;
+    for (std::size_t j=0;j<m;++j) {
+        auto* v=q.data()+j*rows;
+        const auto i=free[j];
+        const double norm=std::sqrt(model.H[i*n+i]);
+        for (std::size_t l=0;l<rows;++l) v[l]=model.jac(i)[l]/norm;
+        for (int pass=0;pass<2;++pass) for (std::size_t k=0;k<j;++k) {
+            const auto* u=q.data()+k*rows;
+            const double c=dot(u,v,rows);
+            r[k*m+j]+=c;
+            for (std::size_t l=0;l<rows;++l) v[l]-=c*u[l];
+        }
+        const double d=std::sqrt(dot(v,v,rows));
+        if (!(d>8*std::numeric_limits<double>::epsilon())) return false;
+        r[j*m+j]=d;
+        for (std::size_t l=0;l<rows;++l) v[l]/=d;
+        rhs[j]=-dot(v,model.r,rows);
+        projection+=rhs[j]*rhs[j];
+    }
+    if (projection<=1e-10*merit) return true;
+    recovery.assign(n,0.);
+    for (std::size_t j=m;j-->0;) {
+        for (std::size_t k=j+1;k<m;++k) rhs[j]-=r[j*m+k]*rhs[k];
+        rhs[j]/=r[j*m+j];
+        const auto i=free[j];
+        recovery[i]=std::clamp(rhs[j]/std::sqrt(model.H[i*n+i]),model.a[i],model.b[i]);
+    }
+    return false;
+}
+} // namespace variant
+
 inline double spectral_target(const Column& h,const Column& d,const Column& g,double merit) {
     constexpr double skip=std::numeric_limits<double>::infinity();
     const auto n=g.size();
@@ -91,7 +214,7 @@ inline double spectral_target(const Column& h,const Column& d,const Column& g,do
 }
 
 inline Column box_step(const Column& h,const Column& d,const Column& g,
-                       const Column& lo,const Column& hi,double damping) {
+                       const Column& lo,const Column& hi,double damping,bool equilibrate=false) {
     const auto n=g.size();
     Column p(n),matrix,gradient;
     std::vector<int> fixed(n);
@@ -118,7 +241,8 @@ inline Column box_step(const Column& h,const Column& d,const Column& g,
             }
             // Use Cholesky only when its condition bound guarantees that
             // every singular value clears the rank cutoff by a factor of ten.
-            const auto z=optomech::optimization::damped_step(matrix,gradient,damping,symmetric_step,.1);
+            const auto fallback=equilibrate ? equilibrated_step : symmetric_step;
+            const auto z=optomech::optimization::damped_step(matrix,gradient,damping,fallback,.1);
             double alpha=std::numeric_limits<double>::infinity();
             std::size_t hit=n;
             for (std::size_t k=0;k<free.size();++k) {

@@ -292,7 +292,7 @@ static om::ordered::Summary trace_colour(const Scene& scene, std::size_t i, doub
     const auto faces = colour_faces(scene,i);
     auto run=geometry_only ? om::ordered::trace<true> : om::ordered::trace<false>;
     return run(faces,src.position[0],pupil,src.power,src.wavelength_nm,rays,batch,workers,
-                              nullptr,image,0,nullptr,nullptr,field,nullptr);
+                              nullptr,image,0,nullptr,nullptr,field,nullptr,{});
 }
 
 void ordered_image(const Scene& scene, double pupil, const std::string& source, Image& image,
@@ -417,13 +417,14 @@ std::string image_prescription(const Prescription& p,Records& records,std::size_
 }
 
 std::string optimize_prescription(Prescription& p, Records& records, std::size_t rays, std::size_t batch,
-                                  std::size_t workers, const std::vector<std::array<double,2>>& fields, bool variant_v) {
+                                  std::size_t workers, const std::vector<std::array<double,2>>& fields, SequentialStrategy strategy) {
     auto scene=build_scene(parse_yaml(p.bench()),records,LaunchMode::Batched);
     om::ordered::Tables tables;
     for (std::size_t i=0;i<scene.sources.size();++i) tables.push_back(colour_faces(scene,i));
     om::ordered::Design problem(p,std::move(tables),rays,batch,workers,fields);
     om::ordered::NativeAlgebra math;
-    auto [x,report]=variant_v ? problem.solve_v() : problem.solve(math);
+    auto [x,report]=strategy==SequentialStrategy::projected ? problem.solve(math)
+        : problem.solve_v(strategy==SequentialStrategy::trust_region);
     auto objectives=std::move(p.objectives);
     p=problem.prescription_at(x);
     p.objectives=std::move(objectives);
@@ -505,8 +506,8 @@ std::string Prescription::json() const {
 }
 
 namespace om::ordered {
-std::pair<Column,std::string> Design::solve_v() const {
-    return solve_variant(*this);
+std::pair<Column,std::string> Design::solve_v(bool trust) const {
+    return solve_variant(*this,IgnoreVariant{},trust);
 }
 
 std::string Design::objectives_json(const Column& measured) const {
@@ -526,9 +527,10 @@ std::string Design::objectives_json(const Column& measured) const {
 }
 
 std::string Design::report(const Column& x,const Column& values,bool converged,int iterations,
-                           int rejected,double initial_merit,double merit) const {
+                           int rejected,double initial_merit,double merit,const char* stop) const {
     auto out=optomech::json_stream();
     out << '{';
+    if (stop) out << R"("stop":)" << optomech::quote(stop) << ',';
     if (!limits.empty()) out << R"("target_met":)" << (target_met(values)?"true":"false") << ',';
     out << R"("converged":)" << (converged?"true":"false") << R"(,"iterations":)" << iterations
         << R"(,"initial_merit":)" << initial_merit << R"(,"merit":)" << merit

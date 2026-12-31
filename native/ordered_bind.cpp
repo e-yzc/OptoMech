@@ -187,13 +187,13 @@ void bind_ordered(nb::module_& m) {
             std::copy(result.data.begin(),result.data.end(),out.data());
             return nb::make_tuple(out.array(),p.objectives_json(result.measured));
         })
-        .def("solve_v", [](const Design& p) {
+        .def("solve_v", [](const Design& p,bool trust) {
             auto [x,report]=[&] {
                 nb::gil_scoped_release release;
-                return p.solve_v();
+                return p.solve_v(trust);
             }();
             return nb::make_tuple(x,report);
-        })
+        },nb::arg("trust")=false)
         .def("solve", [](const Design& p,nb::callable dot,nb::callable gradient,nb::callable factor) {
             PythonAlgebra math{dot,gradient,factor};
             auto [x,report]=p.solve(math);
@@ -213,7 +213,7 @@ void bind_ordered(nb::module_& m) {
             nb::gil_scoped_release release;
             auto run=geometry_only ? trace<true> : trace<false>;
             s = run(faces, launch, pupil, power, wavelength, rays, batch, workers,
-                      detailed ? detail.data() : nullptr, image ? &pixels : nullptr, offset, nullptr, nullptr, field_deg,nullptr);
+                      detailed ? detail.data() : nullptr, image ? &pixels : nullptr, offset, nullptr, nullptr, field_deg,nullptr,{});
         }
         const auto [w, x, y, rms, mean_opl] = s.metrics();
         return nb::make_tuple(s.counts[detected], s.counts[clipped], s.counts[missed], s.counts[tir],

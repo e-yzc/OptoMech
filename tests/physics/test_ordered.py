@@ -42,7 +42,7 @@ def test_ordered_hits_and_direct_image_match_bench():
     np.testing.assert_allclose(actual["irradiance_per_mm2"], reference["irradiance_per_mm2"], rtol=1e-13)
 
 
-@pytest.mark.parametrize("strategy", ["projected", "active-set"])
+@pytest.mark.parametrize("strategy", ["projected", "active-set", "trust-region"])
 def test_ordered_focal_lengths_and_weighted_jacobian(strategy):
     from optomech.sequential.optimize import _Trials
 
@@ -67,6 +67,21 @@ def test_ordered_focal_lengths_and_weighted_jacobian(strategy):
     solved, report = p.optimize(strategy=strategy)
     assert report["converged"] and solved.lenses[0].r1 == pytest.approx(50.5)
     assert p.trace(batch_size=1) == p.trace()
+
+
+def test_trust_region_stalls_when_the_sensor_cannot_change_lens_power():
+    from dataclasses import replace
+
+    from optomech.sequential.model import Objective
+
+    pair = load_prescription("examples/sequential/pair.yaml")
+    plan = replace(pair.optimize, variables=(("rear", "gap_after", 40., 48.),),
+                   objectives=(Objective("effective_focal_length_mm", target=80.),))
+    spec = replace(pair, optimize=plan)
+    solved, report = PreparedPrescription(spec).optimize(strategy="trust-region")
+    assert report["stop"] == "stalled" and not report["converged"]
+    assert report["merit"] == report["initial_merit"] > 0
+    assert solved.lenses == spec.lenses
 
 
 def test_back_focus_eliminates_radius_through_thickness_trials():
@@ -200,7 +215,7 @@ def test_variant_v_guarded_first_step_and_bound_release():
             assert a.r2 < -285 and c.r1 > 61.5
 
 
-@pytest.mark.parametrize("strategy", ["projected", "active-set"])
+@pytest.mark.parametrize("strategy", ["projected", "active-set", "trust-region"])
 def test_multi_field_merit_is_mean_square_over_colours_and_fields(strategy):
     p = PreparedPrescription(load_prescription("examples/sequential/pair.yaml"), rays=101)
     fields = [[0, 0], [2, 0]]
@@ -211,7 +226,7 @@ def test_multi_field_merit_is_mean_square_over_colours_and_fields(strategy):
     assert report["merit"] == pytest.approx(np.mean(values), rel=1e-10)
 
 
-@pytest.mark.parametrize("strategy", ["active-set", "projected"])
+@pytest.mark.parametrize("strategy", ["active-set", "projected", "trust-region"])
 def test_quality_stop_checks_every_field_and_colour(strategy):
     from dataclasses import replace
 
@@ -241,7 +256,8 @@ def test_quality_stop_checks_every_field_and_colour(strategy):
         optimize(1., Objective("opd_rms_mm"))
 
 
-def test_nine_field_focal_constraint_at_higher_sampling():
+@pytest.mark.parametrize("strategy", ["active-set", "trust-region"])
+def test_nine_field_focal_constraint_at_higher_sampling(strategy):
     from dataclasses import replace
 
     from optomech.sequential.model import FocalConstraint, Optimization
@@ -253,7 +269,7 @@ def test_nine_field_focal_constraint_at_higher_sampling():
     constraint = FocalConstraint("effective_focal_length_mm", 50., 587.6, "rear", "r1", (40., 65.))
     spec = replace(pair, optimize=Optimization(variables, 60, focal_constraint=constraint))
     fields = [(x, y) for x in (0, 4, -4) for y in (0, 4, -4)]
-    solved, report = PreparedPrescription(spec, rays=512).optimize(fields_deg=fields)
+    solved, report = PreparedPrescription(spec, rays=512).optimize(fields_deg=fields, strategy=strategy)
     assert report["feasible"] and report["converged"]
     a, b = solved.lenses
     # Two plano-convex lenses separated by the reduced distance between powered faces.
@@ -264,3 +280,26 @@ def test_nine_field_focal_constraint_at_higher_sampling():
     radii = [s["rms_radius_mm"] for f in check.trace_fields(fields)["fields"] for s in f["by_source"].values()]
     assert len(radii) == 27 and max(radii) < .0175
     assert np.sqrt(np.mean(np.square(radii))) == pytest.approx(.009767, abs=1e-5)
+
+
+def test_prefix_reuse_follows_dependent_radius_and_asphere(monkeypatch):
+    from dataclasses import replace
+
+    from optomech.sequential.model import FocalConstraint, Objective, Optimization
+    from optomech.sequential.optimize import _Trials
+
+    # Perturbing the rear radius at its upper bound changes the first face
+    # via the focal constraint. The remaining columns can share two faces.
+    monkeypatch.setenv("OPTOMECH_NUM_THREADS", "1")
+    pair = load_prescription("examples/sequential/pair.yaml")
+    lenses = (pair.lenses[0], replace(pair.lenses[1], conic1=-.2))
+    variables = (("rear", "r1", 45., 50.), ("rear", "conic1", -.5, 0.), ("rear", "gap_after", 38., 46.))
+    focus = FocalConstraint("effective_focal_length_mm", 50., 587.6, "front", "r1", (40., 65.))
+    plan = Optimization(variables, 1, (Objective("rms_radius_mm"), Objective("opd_rms_mm")), focus)
+    p = PreparedPrescription(replace(pair, lenses=lenses, optimize=plan), rays=129)
+
+    def jacobian(batch):
+        trials = _Trials(p, batch, fields_deg=[(2., -1.)])
+        return trials.evaluate(trials.initial, True)[1].tobytes()
+
+    assert jacobian(p.rays) == jacobian(67)  # Multiple batches always retrace from launch.
