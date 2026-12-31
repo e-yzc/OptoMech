@@ -70,12 +70,15 @@ inline bool differentiate_face(const Face& face, std::size_t k, std::size_t n,
     return true;
 }
 
-inline bool analytic_spot(const std::vector<Face>& faces, const std::vector<Variation>& vars,
+template<bool derivatives>
+inline bool evaluate_spot(const std::vector<Face>& faces, const std::vector<Variation>& vars,
                           double launch, double pupil, std::size_t rays, std::size_t batch,
                           std::size_t workers, std::array<double,2> field, const Coordinates* points,
                           const Columns* exit_rays, double weight, std::size_t stride,
                           double* out, double& measured) {
     const auto blocks=(rays+strip-1)/strip;
+    std::size_t first=faces.size();
+    for (const auto& v:vars) first=std::min(first,v.face);
     const auto jobs=rays<parallel_threshold ? 1 : std::min(blocks,workers);
     const auto bytes=rays*(sizeof(MeritSample)+vars.size()*sizeof(double))+blocks*sizeof(Summary)
                     +jobs*vars.size()*sizeof(Tangent);
@@ -90,13 +93,13 @@ inline bool analytic_spot(const std::vector<Face>& faces, const std::vector<Vari
     std::atomic<bool> invalid{false};
     parallel_for(jobs,jobs,[&](auto begin,auto stop) {
         Columns lanes[2];
-        auto* tangent=scratch.data()+begin*vars.size();
+        auto* tangent=derivatives ? scratch.data()+begin*vars.size() : nullptr;
         for (auto block=blocks*begin/jobs;block<blocks*stop/jobs;++block) {
             auto& sum=partial[block];
             const auto end=std::min(rays,(block+1)*strip);
             for (auto base=block*strip;base<end;base+=std::min(batch,strip)) {
                 const auto n=std::min(batch,end-base);
-                std::fill_n(tangent,vars.size(),Tangent{});
+                if constexpr (derivatives) std::fill_n(tangent,vars.size(),Tangent{});
                 // For a detector-only solve the train is fixed. Its exit
                 // rays are already available and their tangents are zero.
                 const auto last=faces.size()-1;
@@ -105,7 +108,7 @@ inline bool analytic_spot(const std::vector<Face>& faces, const std::vector<Vari
                     auto& a=lanes[k%2];
                     auto& b=lanes[1-k%2];
                     if (!transmit_strip<false>(faces[k],n,a,b) ||
-                        !differentiate_face(faces[k],k,n,a,b,vars,tangent)) {
+                        (derivatives && k>=first && !differentiate_face(faces[k],k,n,a,b,vars,tangent))) {
                         invalid=true;
                         return;
                     }
@@ -124,7 +127,7 @@ inline bool analytic_spot(const std::vector<Face>& faces, const std::vector<Vari
                     sum.sx.add(a.w[i]*dx);
                     sum.sy.add(a.w[i]*dy);
                     sum.sr2.add(a.w[i]*(dx*dx+dy*dy));
-                    for (std::size_t j=0;j<vars.size();++j) {
+                    if constexpr (derivatives) for (std::size_t j=0;j<vars.size();++j) {
                         const auto& d=tangent[j];
                         const auto dt=((vars[j].face==last ? vars[j].distance : 0.)-t*d.dz[i])/a.dz[i];
                         auto* column=out+(j+1)*stride+2*(base+i);
@@ -141,8 +144,13 @@ inline bool analytic_spot(const std::vector<Face>& faces, const std::vector<Vari
     const auto [w,x,y,rms,opl]=total.metrics();
     if (!(w>0)) return false;
     measured=rms;
-    spot_residuals(samples.data(),rays,weight,w,x,y,out);
-    // Both the centroid and the square-root weights depend on power.
+    if constexpr (!derivatives) {
+        spot_residuals(samples.data(),rays,weight,w,x,y,out);
+        return true;
+    }
+    // Finish all centroid derivatives while the samples still hold power.
+    struct Centre {double x,y,mean;};
+    std::vector<Centre> centres(vars.size());
     for (std::size_t j=0;j<vars.size();++j) {
         auto* column=out+(j+1)*stride;
         const auto* log=logs.data()+j*rays;
@@ -153,9 +161,21 @@ inline bool analytic_spot(const std::vector<Face>& faces, const std::vector<Vari
             dx.add(s.weight*(column[2*i]+(s.x-x)*log[i]));
             dy.add(s.weight*(column[2*i+1]+(s.y-y)*log[i]));
         }
-        const double ux=dx.value()/w, uy=dy.value()/w, mean=dw.value()/w;
+        centres[j]={dx.value()/w,dy.value()/w,dw.value()/w};
+    }
+    // The normalized scale is shared by the residual and every column.
+    for (std::size_t i=0;i<rays;++i) {
+        auto& s=samples[i];
+        s.weight=std::sqrt(weight*s.weight/w);
+        out[2*i]=s.weight*(s.x-x);
+        out[2*i+1]=s.weight*(s.y-y);
+    }
+    for (std::size_t j=0;j<vars.size();++j) {
+        auto* column=out+(j+1)*stride;
+        const auto* log=logs.data()+j*rays;
+        const auto [ux,uy,mean]=centres[j];
         for (std::size_t i=0;i<rays;++i) {
-            const double scale=std::sqrt(weight*samples[i].weight/w);
+            const double scale=samples[i].weight;
             const double change=.5*(log[i]-mean);
             column[2*i]=scale*(column[2*i]-ux)+out[2*i]*change;
             column[2*i+1]=scale*(column[2*i+1]-uy)+out[2*i+1]*change;

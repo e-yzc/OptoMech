@@ -187,6 +187,52 @@ def test_spot_derivative_of_detector_translation(focus_only):
     np.testing.assert_allclose(jac[:, -1], np.concatenate(expected).ravel(), atol=2e-17, rtol=1e-13)
 
 
+@pytest.mark.parametrize("strategy", ["active-set", "trust-region"])
+def test_detector_only_steps_follow_linear_spot_model(strategy):
+    from dataclasses import replace
+
+    from optomech.sequential.optimize import _Trials
+
+    pair = load_prescription("examples/sequential/pair.yaml")
+    spec = replace(pair, optimize=replace(pair.optimize, variables=pair.optimize.variables[-1:]))
+    p = PreparedPrescription(spec, rays=257)
+    fields = [(0., 0.), (2., -1.)]
+    trials = _Trials(p, 65536, fields)
+    r, jac, _ = trials.evaluate(trials.initial, True)
+    slope = jac[:, 0]
+    # The transmitted angles and normalized powers stay fixed as the
+    # detector translates. The unconstrained minimum is inside this box.
+    best = trials.initial[0] - (slope @ r) / (slope @ slope)
+    assert 40 < best < 48
+    solved, report = p.optimize(strategy=strategy, fields_deg=fields)
+    assert report["iterations"] > 1
+    assert solved.lenses[-1].gap_after == pytest.approx(best, abs=1e-7, rel=0)
+
+
+def test_trial_spots_match_general_trace_with_mixed_objectives():
+    from dataclasses import replace
+
+    from optomech.sequential.model import Objective
+    from optomech.sequential.optimize import _Trials
+
+    pair = load_prescription("examples/sequential/pair.yaml")
+    fields = [(0., 0.), (3., -1.)]
+    rays = 131
+
+    def trial(*goals):
+        spec = replace(pair, optimize=replace(pair.optimize, objectives=goals))
+        problem = _Trials(PreparedPrescription(spec, rays=rays), 35, fields)
+        return problem.evaluate(np.array([48., 43.]), False)
+
+    spot = Objective("rms_radius_mm", weight=2.)
+    r, _, measured = trial(spot)
+    # OPD requires the general trace. Each channel stores its 2N spot
+    # components followed by N wavefront components.
+    full, _, reference = trial(spot, Objective("opd_rms_mm"))
+    np.testing.assert_array_equal(r.reshape(-1, 2*rays), full.reshape(-1, 3*rays)[:, :2*rays])
+    assert measured == reference[::2]
+
+
 def test_spot_derivatives_include_fresnel_weight_and_centroid_changes():
     from dataclasses import replace
 

@@ -13,6 +13,7 @@ using Tables = std::vector<std::vector<Face>>;
 struct Evaluation {
     Column data; // residuals followed by contiguous Jacobian columns
     Column measured;
+    bool constant_jacobian=false;
 };
 
 struct Design {
@@ -173,13 +174,14 @@ struct Design {
 
     // Spherical spot solves differentiate the nominal trace. Keep the
     // numerical path for dependent radii, other merits and singular rays.
-    bool analytic(std::vector<Face>& faces, Evaluation& out) const {
+    template<bool derivatives>
+    bool spot_evaluation(std::vector<Face>& faces, Evaluation& out) const {
         if (spec.focal_constraint || pupil_cache.empty()) return false;
         for (const auto& f:faces) if (f.profile) return false;
         for (const auto& s:spectra)
             if (s.goals.size()!=1 || s.goals[0].measure!=spot_radius || s.goals[0].target!=0) return false;
         std::vector<Variation> vars;
-        for (std::size_t j=0;j<lenses.size();++j) {
+        if constexpr (derivatives) for (std::size_t j=0;j<lenses.size();++j) {
             const auto k=2*lenses[j];
             const auto& attr=std::get<1>(spec.variables[j]);
             if (attr=="r1" || attr=="r2") {
@@ -196,20 +198,26 @@ struct Design {
         for (std::size_t i=0;i<spectra.size();++i) {
             const auto& s=spectra[i];
             set_indices(faces,s.colour);
-            if (!analytic_spot(faces,vars,launch(),spec.pupil,rays,batch,workers,s.field,pupil_cache.data(),
+            if (!evaluate_spot<derivatives>(faces,vars,launch(),spec.pupil,rays,batch,workers,s.field,pupil_cache.data(),
                                s.exit_rays.get(),s.goals[0].weight,rows,out.data.data()+offset,out.measured[i]))
                 return false;
             offset+=s.rows;
         }
         for (double v:out.data) if (!std::isfinite(v)) return false;
+        // A detector translation leaves every transmitted direction and
+        // power unchanged. Subtracting the weighted centroid is linear too.
+        out.constant_jacobian=vars.size()==1 && vars.front().face==faces.size()-1;
         return true;
     }
 
     Evaluation evaluate(Column x, bool derivatives, Evaluation prior={}, bool forward=false) const {
         Tables tables{faces_of(prescription_at(x))};
-        if (derivatives) {
+        // Trial points only need residuals. Use the same strip projection
+        // as the Jacobian, without propagating or storing any tangents.
+        {
             Evaluation exact;
-            if (analytic(tables.front(),exact)) return exact;
+            if (derivatives ? spot_evaluation<true>(tables.front(),exact)
+                            : spot_evaluation<false>(tables.front(),exact)) return exact;
         }
         Column spans;
         if (derivatives) tables.reserve(1+2*x.size());

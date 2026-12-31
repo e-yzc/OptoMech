@@ -214,7 +214,14 @@ std::pair<Column,std::string> solve_variant(const Design& design,Observer&& obse
     using Block=decltype(design.start_search());
     bool forward=trust && design.limits.empty() && !design.spec.focal_constraint;
     const double cutoff=x.size()>=24 ? .0025 : .02;
+    Column constant_column;
     auto refresh=[&](const Column& point,Block prior={}) {
+        // The accepted trial has already passed all geometry and pupil
+        // checks. Restore the unscaled column before Model scales it.
+        if (!constant_column.empty() && prior.data.size()==design.rows) {
+            prior.data.insert(prior.data.end(),constant_column.begin(),constant_column.end());
+            return prior;
+        }
         if (!forward) return design.evaluate(point,true,std::move(prior));
         try {
             return design.evaluate(point,true,std::move(prior),true);
@@ -226,6 +233,8 @@ std::pair<Column,std::string> solve_variant(const Design& design,Observer&& obse
         }
     };
     auto block=forward ? refresh(x) : design.start_search();
+    if (block.constant_jacobian)
+        constant_column.assign(block.data.begin()+design.rows,block.data.end());
     auto score=[&](const Block& v){
         return variant::checked(variant::dot(v.data.data(),v.data.data(),design.rows));
     };
