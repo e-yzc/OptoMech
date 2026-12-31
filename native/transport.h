@@ -160,6 +160,20 @@ struct Tables {
 
 Tables packed_tables(const Packed&);
 
+// Depth-first BVH for nearest_indexed. Reuse the topology across pose changes,
+// but recompute every box from the current geometry on every call.
+struct SceneIndex {
+    static constexpr I min_objects = 16, leaf_size = 4;
+    std::vector<double> bounds;
+    std::vector<I> nodes, order;
+
+    void build(physics::View<const double, 2> sf, physics::View<const double, 2> bf,
+               I minimum = min_objects, I leaf = leaf_size);
+
+  private:
+    I previous_leaf = 0;
+};
+
 struct State {
     Vec pos, dir;
     double power, medium, opl, wavelength_nm;

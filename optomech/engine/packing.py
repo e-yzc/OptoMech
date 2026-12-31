@@ -16,14 +16,8 @@ packing the copy from scratch:
   when the nominal was packed (an identity check: the fields are immutable values), else the copy is packed from
   scratch. Bodies are packed as always (`_pack_bodies`).
 - `index_table` reads no pose: a copy's table is the nominal's at the same wavelengths, made once.
-- `pack_index` refits a tree made for an earlier copy of the same counts (`_refit`): the same nodes and object lists,
-  each node's box the box around its objects' boxes, computed as pack_index computes them. The kernels' search
-  (nearest_indexed in native/intersection.h) is exact for any tree enclosing its objects. It skips a node only where
-  the ray up to its nearest hit so far misses the node's box, which then holds nothing that could be hit or passed
-  just outside before that distance, and every object it does not skip goes through _try, which keeps the nearer
-  hit, the lower index on a tie, whatever the order. A refitted tree holds that by construction (min and max are
-  exact), so it finds the same hits and clips as the copy's own tree; where its split would be the same, its arrays
-  are the same too.
+- `pack_index` asks the same native builder as the standalone tracer to refit the nominal's tree.
+  A refit preserves the object order and updates every bounding box for the new pose.
 """
 
 from __future__ import annotations
@@ -278,133 +272,22 @@ def _pack_bodies(bodies, surfaces) -> np.ndarray:
     return bf
 
 
-# The spatial index (pack_index): a scene of fewer objects (surfaces and bodies) gets none, and its rays test every
-# object in turn; a leaf holds at most INDEX_LEAF objects. Both measured.
-INDEX_MIN_OBJECTS = 8
-INDEX_LEAF = 1
-
-
-def _grown(lo: np.ndarray, hi: np.ndarray) -> tuple[np.ndarray, np.ndarray]:
-    """A box grown as _bound_r2 grows a radius, so that rounding in the kernels cannot make a ray miss it while it
-    meets what it holds."""
-    return lo - (1e-9 * np.abs(lo) + 1e-6), hi + (1e-9 * np.abs(hi) + 1e-6)
+INDEX_MIN_OBJECTS = native.INDEX_MIN_OBJECTS
+INDEX_LEAF = native.INDEX_LEAF
 
 
 def pack_index(sf: np.ndarray, bf: np.ndarray, min_objects: int | None = None, leaf: int | None = None):
-    """A scene's spatial index for _nearest_indexed: node floats (nodes, NX), node ints (nodes, NXI) and the object
-    list, objects numbered as there (surface k, then body j as n_surfaces + j). Empty below `min_objects` objects
-    (INDEX_MIN_OBJECTS): the kernels then test every object.
-
-    Each object's box: a surface's is that of its bounding sphere (which holds everything it can hit or clip); a body's
-    is where the box of its bounding sphere and the box around the body itself (round: its cylinder) overlap. Both
-    are grown a little (_grown). Nodes split their objects in two at the median of their centres along the axis
-    where the centres spread most, down to `leaf` (INDEX_LEAF) objects, and are written depth first."""
-    min_objects = INDEX_MIN_OBJECTS if min_objects is None else min_objects
+    """Native BVH bounds, nodes and object order. Empty arrays select a linear search."""
+    minimum = INDEX_MIN_OBJECTS if min_objects is None else min_objects
     leaf = INDEX_LEAF if leaf is None else leaf
     nominal = getattr(sf, "nominal", None)
-    sf, bf = np.asarray(sf), np.asarray(bf)
-    n_s, n_b = sf.shape[0], bf.shape[0]
-    n = n_s + n_b
-    if n < max(min_objects, 1):
-        return np.zeros((0, NX)), np.zeros((0, NXI), dtype=np.int64), np.zeros(0, dtype=np.int64)
-    lo, hi = _object_boxes(sf, bf)
-    if nominal is None or not (np.isfinite(lo).all() and np.isfinite(hi).all()):
-        return _tree(lo, hi, leaf)
-    key = ("tree", n_s, n_b, leaf)
-    tree = nominal.cache.get(key)
-    if tree is None:  # the first copy of these counts: its own tree, kept for the next ones to refit
-        out = _tree(lo, hi, leaf)
-        nominal.cache[key] = (out[1], out[2], *_levels(out[1]))
-        return out
-    nodes_i, order, leaves, firsts, levels = tree
-    return _refit(lo, hi, order, leaves, firsts, levels), nodes_i.copy(), order.copy()
-
-
-def _object_boxes(sf: np.ndarray, bf: np.ndarray) -> tuple[np.ndarray, np.ndarray]:
-    """Each object's box for pack_index (see there), grown (_grown): lo and hi, (objects, 3)."""
-    n_s, n_b = sf.shape[0], bf.shape[0]
-    n = n_s + n_b
-    lo, hi = np.empty((n, 3)), np.empty((n, 3))
-    r = np.sqrt(sf[:, BR2])[:, None]
-    lo[:n_s], hi[:n_s] = sf[:, O:O + 3] - r, sf[:, O:O + 3] + r
-    if n_b:
-        c = bf[:, B_C:B_C + 3]
-        rb = np.sqrt(bf[:, B_BR2])[:, None]
-        half = bf[:, B_H:B_H + 3].copy()
-        rnd = bf[:, B_ROUND] != 0
-        half[rnd, 1] = half[rnd, 0]
-        axes = np.abs(bf[:, B_AX:B_AX + 9].reshape(n_b, 3, 3))  # axis a, world component i
-        ext = np.einsum("ba,bai->bi", half, axes)
-        lo[n_s:], hi[n_s:] = np.maximum(c - rb, c - ext), np.minimum(c + rb, c + ext)
-    return _grown(lo, hi)
-
-
-def _tree(lo: np.ndarray, hi: np.ndarray, leaf: int):
-    """pack_index's tree over these object boxes: node floats, node ints, object list."""
-    n = lo.shape[0]
-    # Plain Python from here: a scene has tens of objects, and a search packs a scene for every trial.
-    box = np.concatenate([lo, hi], 1).tolist()
-    mid = ((lo + hi) / 2).tolist()
-    nodes_f: list[list[float]] = []
-    nodes_i: list[list[int]] = []
-    order: list[int] = []
-
-    def build(objs: list[int]) -> list[float]:
-        me = len(nodes_f)
-        nodes_f.append([])
-        nodes_i.append([len(order), 0, 0])
-        if len(objs) <= leaf:
-            nodes_i[me][X_COUNT] = len(objs)
-            order.extend(objs)
-            cols = list(zip(*(box[o] for o in objs)))
-            out = [min(c) for c in cols[:3]] + [max(c) for c in cols[3:]]
-        else:
-            spread = [max(c) - min(c) for c in zip(*(mid[o] for o in objs))]
-            axis = spread.index(max(spread))
-            objs = sorted(objs, key=lambda o: (mid[o][axis], o))
-            a, b = build(objs[:len(objs) // 2]), build(objs[len(objs) // 2:])
-            out = [min(a[i], b[i]) for i in range(3)] + [max(a[i], b[i]) for i in range(3, 6)]
-        nodes_f[me] = out
-        nodes_i[me][X_SKIP] = len(nodes_f)
-        return out
-
-    build(list(range(n)))
-    return np.array(nodes_f), np.array(nodes_i, dtype=np.int64), np.array(order, dtype=np.int64)
-
-
-def _levels(nodes_i: np.ndarray):
-    """A tree's shape for _refit: its leaves and where each one's objects start in the object list (in that order),
-    and its inner nodes level by level, deepest first, each level as (nodes, first children, second children). A
-    node's first child follows it; its second starts where the first's subtree ends (X_SKIP)."""
-    N = nodes_i.shape[0]
-    depth = np.zeros(N, dtype=np.int64)
-    inner: list[tuple[int, int, int]] = []
-    for me in range(N):
-        if nodes_i[me, X_COUNT] == 0:
-            a = me + 1
-            b = int(nodes_i[a, X_SKIP])
-            depth[a] = depth[b] = depth[me] + 1
-            inner.append((me, a, b))
-    leaves = np.flatnonzero(nodes_i[:, X_COUNT] > 0)
-    firsts = nodes_i[leaves, X_FIRST]
-    by_depth: dict[int, list[tuple[int, int, int]]] = {}
-    for t in inner:
-        by_depth.setdefault(int(depth[t[0]]), []).append(t)
-    levels = [tuple(np.array(c, dtype=np.int64) for c in zip(*by_depth[d])) for d in sorted(by_depth, reverse=True)]
-    return leaves, firsts, levels
-
-
-def _refit(lo: np.ndarray, hi: np.ndarray, order: np.ndarray, leaves: np.ndarray, firsts: np.ndarray,
-           levels) -> np.ndarray:
-    """The node floats of a tree (_levels) over new object boxes: a leaf's box around its objects' boxes, an inner
-    node's around its two children's, by exact min and max, as _tree computes them."""
-    out = np.empty((len(leaves) + sum(len(lv[0]) for lv in levels), NX))
-    out[leaves, X_LO:X_LO + 3] = np.minimum.reduceat(lo[order], firsts, axis=0)
-    out[leaves, X_HI:X_HI + 3] = np.maximum.reduceat(hi[order], firsts, axis=0)
-    for me, a, b in levels:
-        out[me, X_LO:X_LO + 3] = np.minimum(out[a, X_LO:X_LO + 3], out[b, X_LO:X_LO + 3])
-        out[me, X_HI:X_HI + 3] = np.maximum(out[a, X_HI:X_HI + 3], out[b, X_HI:X_HI + 3])
-    return out
+    cache = None
+    if nominal is not None:
+        key = ("tree", len(sf), len(bf), leaf)
+        cache = nominal.cache.get(key)
+        if cache is None:
+            cache = nominal.cache[key] = native.SceneIndex()
+    return native.pack_index(np.ascontiguousarray(sf), np.ascontiguousarray(bf), minimum, leaf, cache)
 
 
 def eff_column(j: int) -> int:
@@ -547,12 +430,7 @@ from .kernels import (  # noqa: E402
     AP1,
     AP_COS,
     APRAD,
-    B_AX,
-    B_BR2,
-    B_C,
     B_FRONT,
-    B_H,
-    B_ROUND,
     BARE,
     BL_P,
     BL_S,
@@ -597,8 +475,6 @@ from .kernels import (  # noqa: E402
     NT_TRANS_P,
     NT_WL,
     NTAB_COLS,
-    NX,
-    NXI,
     PBS_RP,
     PBS_TS,
     PH_AXICON,
@@ -623,11 +499,6 @@ from .kernels import (  # noqa: E402
     STOPRAD,
     TRANS,
     WY,
-    X_COUNT,
-    X_FIRST,
-    X_HI,
-    X_LO,
-    X_SKIP,
     C,
     O,
 )
