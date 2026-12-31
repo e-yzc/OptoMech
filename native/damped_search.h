@@ -71,6 +71,12 @@ std::pair<std::vector<double>,std::string> placement_search(std::vector<double> 
     std::vector<double> history{merit},candidate;
     auto free=std::make_unique<bool[]>(n);
     double damping=1e-3;
+    double predicted=0;
+    auto propose=[&](double d) {
+        auto proposal=step(d);
+        predicted=proposal.second;
+        return std::move(proposal.first);
+    };
     std::string status="iteration_limit";
     auto evaluate=[&](const auto& trial) {candidate=trial;return score(trial);};
     for (std::int64_t i=0;i<maximum;++i) {
@@ -79,7 +85,7 @@ std::pair<std::vector<double>,std::string> placement_search(std::vector<double> 
         auto stop=linearize(history.back(),free.get());
         if (!stop.empty()) {status=stop;break;}
         auto result=search(n,x.data(),lo,hi,scale,free.get(),damping,history.back(),false,
-                           step,evaluate,[&]{return affordable(1);});
+                           propose,evaluate,[&]{return affordable(1);});
         if (!result.accepted) {
             if (result.limited) status="ray_limit";
             else if (result.trials && rejected()==result.trials) status="collision_limit";
@@ -90,6 +96,13 @@ std::pair<std::vector<double>,std::string> placement_search(std::vector<double> 
         x.swap(candidate);
         damping=result.damping;
         const double gain=history.back()-result.score;
+        // Predicted drop in half the squared residual norm, at the
+        // bounded step actually tested. A negative sentinel selects legacy LM.
+        if (predicted>=0) {
+            const double actual=.5*gain*(history.back()+result.score);
+            if (actual<.25*predicted) damping=std::min(1e11,damping*25);
+            else if (actual<.65*predicted) damping*=5;
+        }
         history.push_back(result.score);
         if (gain<1e-9*std::max(result.score,1e-9)) {status="converged";break;}
     }

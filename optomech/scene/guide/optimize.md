@@ -8,6 +8,26 @@ when the largest spot or an engineering limit determines the answer.
 Do not tune distances and angles by hand. Say what may move and what a detector should measure, and let
 `optimize` (the `optimize_scene` tool) solve for it. The parts stay as they are: only positions and angles change.
 
+The default least-squares strategy solves the bounded damped step with an active set and adjusts damping
+using the measured and predicted improvements. Use `--strategy projected` to compare with the older
+clipped step. For scalar objectives the default is `hybrid`. Use `--strategy poll` for direct polling.
+
+The Python CLI and the CLI with CAD also support these options
+
+```sh
+uv run optomech optimize examples/fiber_confocal_draft.yaml --ray-stage 250 --ray-stage 750 -o solved.yaml
+uv run --extra search optomech optimize examples/worst_field.yaml --starts 4 --max-iterations 120
+```
+
+For `targets`, each ray stage spends up to four iterations on a smaller pupil sample. Counts must increase
+and remain below every sampled source's full count. Explicit launch lists stay fixed. The solver compares
+the warm start to the original placement at full resolution and keeps it only if it improves the merit.
+Final refinement and verification use the full counts. The reported merit history covers full-resolution
+placements. Launch totals include warm-up work. In Python use `ray_stages=(250, 750)`.
+
+For `objective`, `starts=4` requests deterministic multi-start search under one iteration budget.
+See [search options](../../../docs/design-optimization.md#choosing-the-search) for details.
+
 For alignment on an installed mount, write the initial reading on the element, for
 example `adjust_yaw_deg: 0` on a KM100 mirror, then use
 `{of: M, vary: adjust_yaw_deg, min: -1, max: 1}` in `variables`. This keeps the

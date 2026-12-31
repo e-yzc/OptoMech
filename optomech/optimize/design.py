@@ -357,7 +357,8 @@ def _rank(result: dict) -> tuple:
 def optimize_design(design: _Design, bounds: Mapping[str, tuple[float, float]], objective: _TrialMeasure, *,
                     constraints: Iterable[_TrialMeasure] = (), initial: Mapping[str, float] | None = None,
                     max_iterations: int = 100, max_rays: int | None = None, tolerance: float = 1e-5,
-                    max_evaluations: int | None = None, aggregation: str = "max") -> dict:
+                    max_evaluations: int | None = None, aggregation: str = "max",
+                    strategy: str = "hybrid", starts: int = 1, batch_size: int = 16) -> dict:
     """Search a bounded scalar merit with a derivative-free poll in normalized coordinates.
 
     ``design.evaluate(params)`` produces an Evaluation or GroupEvaluation that
@@ -367,7 +368,16 @@ def optimize_design(design: _Design, bounds: Mapping[str, tuple[float, float]], 
     if defined. A ray budget requires ``design.ray_cost``, a conservative integer
     bound per evaluation (including verification). ``max_evaluations`` likewise
     includes verification. Callback losses are minimized with their sign intact.
+    Hybrid supplements polling with local constraint models. Set starts above
+    one for Sobol screening and automatic restarts within the shared limits.
+    Set batch_size=1 for serial evaluation.
     """
+    if strategy not in ("poll", "hybrid"):
+        raise SceneError("optimize_design: expected strategy hybrid or poll")
+    if type(starts) is not int or not 1 <= starts <= 256:
+        raise SceneError("optimize_design: starts must be an integer from 1 to 256")
+    if type(batch_size) is not int or batch_size < 1:
+        raise SceneError("optimize_design: batch_size must be a positive integer")
     if (isinstance(max_iterations, bool) or not isinstance(max_iterations, int) or max_iterations < 1
             or _number(tolerance) is None or not 0 < tolerance < 0.25):
         raise SceneError("optimize_design: need positive max_iterations and a tolerance between 0 and 0.25")
@@ -418,15 +428,8 @@ def optimize_design(design: _Design, bounds: Mapping[str, tuple[float, float]], 
         values = np.where(point == 1.0, hi, np.clip(lo + width * point, lo, hi))
         return dict(zip(names, values.tolist()))
 
-    def trial(point: np.ndarray, verify: bool = False) -> dict:
-        nonlocal evaluations, rays, rejected
-        evaluate = getattr(design, "verify", design.evaluate) if verify else design.evaluate
-        evaluations += 1
-        try:
-            evaluation = evaluate(params(point))
-        except SceneError as error:
-            record_launches(error.rays_traced)
-            return _invalid(str(error))
+    def score(evaluation):
+        nonlocal rejected
         if isinstance(evaluation, GroupEvaluation):
             record_launches(evaluation.rays_traced)
             rejected += int(any(case.collision for case in evaluation.cases.values()))
@@ -439,6 +442,17 @@ def optimize_design(design: _Design, bounds: Mapping[str, tuple[float, float]], 
                     return _invalid(collisions[0]["message"])
         return _score_trial(evaluation, merit, rules, aggregation)
 
+    def trial(point: np.ndarray, verify: bool = False) -> dict:
+        nonlocal evaluations
+        evaluate = getattr(design, "verify", design.evaluate) if verify else design.evaluate
+        evaluations += 1
+        try:
+            evaluation = evaluate(params(point))
+        except SceneError as error:
+            record_launches(error.rays_traced)
+            return _invalid(str(error))
+        return score(evaluation)
+
     def record_launches(launched: int) -> None:
         nonlocal rays
         rays += launched
@@ -447,31 +461,112 @@ def optimize_design(design: _Design, bounds: Mapping[str, tuple[float, float]], 
 
     from .._native import native
 
-    start = scored[tuple(x)] = trial(x)
+    # Only the YAML adapter rounds parameters. Raw callbacks can depend on
+    # every bit of the parameter vector, even when the poses look identical.
+    cache_key = getattr(design, "_placement_key", None)
+
+    def key(point):
+        return tuple(point) if cache_key is None else cache_key(params(np.asarray(point)))
+
+    start = scored[key(x)] = trial(x)
     generator = np.random.default_rng(0)
 
     def rotate():
-        # Keep the same QR basis and seeded generator across callback searches.
         return np.linalg.qr(generator.standard_normal((x.size, x.size)))[0].ravel().tolist()
 
     def probe(point):
-        key = tuple(point)
-        if key not in scored:
+        k = key(point)
+        if k not in scored:
             if max_rays is not None and rays + 2 * cost > max_rays:
                 return (), "ray_limit"
             if max_evaluations is not None and evaluations + 2 > max_evaluations:
                 return (), "evaluation_limit"
-            scored[key] = trial(np.asarray(point))
-        return _rank(scored[key]), ""
+            scored[k] = trial(np.asarray(point))
+        return _rank(scored[k]), ""
 
-    chosen, status, iterations = native.design_poll(x.tolist(), _rank(start), start["valid"], max_iterations,
-                                                     tolerance, probe, rotate)
-    x = np.asarray(chosen)
-    best = scored[tuple(x)]
+    def measures(point):
+        row = scored[key(point)]
+        if not row["valid"]:
+            return []
+        return [row["objective"], *(c["margin"] for c in row["constraints"])]
+
+    # A failed batch can launch rays before throwing. Under hard caps
+    # individual evaluation keeps that recovery from spending verification.
+    batch = getattr(design, "evaluate_many", None)
+    chunk = min(batch_size, getattr(design, "_search_batch_size", 1))
+
+    def prepare(points):
+        nonlocal evaluations, rays
+        if batch is None or chunk < 2 or max_rays is not None or max_evaluations is not None:
+            return
+        fresh = {}
+        for point in points:
+            k = key(point)
+            if k not in scored:
+                fresh.setdefault(k, params(np.asarray(point)))
+        keys = list(fresh)
+        for offset in range(0, len(keys), chunk):
+            group = keys[offset:offset + chunk]
+            if len(group) < 2:
+                continue
+            try:
+                results = batch([fresh[k] for k in group])
+            except SceneError as error:
+                rays += error.rays_traced
+                evaluations += len(group)
+                # The ordinary probe callback isolates the invalid placement.
+                continue
+            evaluations += len(group)
+            for k, evaluation in zip(group, results, strict=True):
+                scored[k] = score(evaluation)
+
+    seeds = [x]
+    status = ""
+    if starts > 1:
+        try:
+            from scipy.stats import qmc
+        except ImportError:
+            raise SceneError("Sobol restarts require the search extra: uv sync --extra search") from None
+        # Screen a power of two. Retain the supplied start even if a coarse
+        # global sample appears better. No local search owns a private budget.
+        samples = qmc.Sobol(len(names), scramble=True, seed=0).random_base2((4 * starts - 1).bit_length())
+        prepare(samples)
+        candidates: dict[tuple, np.ndarray] = {}
+        for sample in samples:
+            _, status = probe(sample)
+            if status:
+                break
+            candidates.setdefault(key(sample), sample)
+        candidates.pop(key(x), None)
+        order = sorted(candidates, key=lambda k: _rank(scored[k]))
+        seeds.extend(candidates[k] for k in order[:starts - 1])
+
+    iterations = runs = 0
+    winner = min(seeds, key=lambda p: _rank(scored[key(p)]))
+    winner_status = "iteration_limit"
+    for i, seed in enumerate(seeds):
+        if status or iterations >= max_iterations:
+            break
+        # Unused iterations roll over after a local stall or convergence.
+        allowance = max(1, (max_iterations - iterations) // (len(seeds) - i))
+        row = scored[key(seed)]
+        chosen, local, used = native.design_poll(
+            seed.tolist(), _rank(row), row["valid"], allowance, tolerance, probe, rotate,
+            measures, prepare, bool(rules) and strategy == "hybrid")
+        iterations += used
+        runs += 1
+        if _rank(scored[key(chosen)]) <= _rank(scored[key(winner)]):
+            winner = np.asarray(chosen)
+            winner_status = local
+        if local in ("ray_limit", "evaluation_limit"):
+            status = local
+    x = winner
+    status = status or winner_status
+    best = scored[key(x)]
     verified = trial(x, verify=True)
-    converged = status == "converged"
     if best["valid"] and (not verified["valid"] or (best["feasible"] and not verified["feasible"])):
         status = "verification_failed"
     return {**verified, "params": params(x), "initial_objective": start["objective"],
-            "converged": converged, "status": status, "iterations": iterations,
-            "evaluations": evaluations, "rays_traced": rays, "collision_rejections": rejected}
+            "converged": status == "converged", "status": status, "iterations": iterations,
+            "evaluations": evaluations, "rays_traced": rays, "collision_rejections": rejected,
+            "starts_run": runs}

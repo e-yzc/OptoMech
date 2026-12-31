@@ -311,7 +311,7 @@ class _Problem:
         try:
             if self._pose_trials or self.installed:
                 # Share the prepared API's absolute placements, copy-on-write
-                # scene data and packing cache. Probes can exceed solve bounds.
+                # scene data and packing cache.
                 if self._trial_base is None:
                     data = {k: v for k, v in self.data.items() if k != "optimize"}
                     self._trial_base = PreparedDesign(data, installed=self.installed)
@@ -349,7 +349,7 @@ def _jacobian(problem: _Problem, x: list[float], run0, blocks0) -> np.ndarray:
 
     problem.unstable_slopes = False
     problem.missing_probe = False
-    steps, probes = _probes(x, problem.hi)
+    steps, probes = _probes(x, problem.lo, problem.hi)
     # Keep room for the base trace. Reduce each batch to columns before launching the next one.
     # Even a scene explicitly allowed over the estimate still needs one probe at a time.
     batch = max(1, int(TRACE_BYTES_MAX / max(1, trace_bytes(problem.scene))) - 1)
@@ -410,9 +410,20 @@ def _search_bounds(problem: _Problem) -> tuple[np.ndarray, np.ndarray, np.ndarra
     return scale, np.array(problem.lo, dtype=np.float64), np.array(problem.hi, dtype=np.float64)
 
 
-def _probes(x: list[float], hi: list[float]) -> tuple[list[float], list[list[float]]]:
-    steps = [-_STEP if xi + _STEP > limit else _STEP for xi, limit in zip(x, hi)]
-    return steps, [[xi + step * (i == j) for i, xi in enumerate(x)] for j, step in enumerate(steps)]
+def _probes(x: list[float], lo: list[float], hi: list[float]) -> tuple[list[float], list[list[float]]]:
+    """Use a full forward or backward step where possible, otherwise the roomier endpoint."""
+    probes = []
+    steps = []
+    for j, (xi, low, high) in enumerate(zip(x, lo, hi, strict=True)):
+        room, back = high - xi, xi - low
+        step = min(room, _STEP) if room >= _STEP or room >= back else -min(back, _STEP)
+        probe = x.copy()
+        probe[j] = min(high, max(low, xi + step))
+        if probe[j] == xi:
+            raise SceneError("No representable derivative probe inside the bench bounds")
+        steps.append(probe[j] - xi)
+        probes.append(probe)
+    return steps, probes
 
 
 def _damped_step(hessian: np.ndarray, gradient: np.ndarray, damping: float) -> np.ndarray:
@@ -438,7 +449,7 @@ def _coupling_sources(scene: Scene, t: Target, h) -> list[int]:
 
 
 def _solve(problem: _Problem, max_iterations: int, x0: np.ndarray | None = None, slopes_at_end: bool = True,
-           gain_stop: float | None = None):
+           gain_stop: float | None = None, strategy: str = "active-set", initial_run=None):
     """The damped least-squares search. slopes_at_end: trace the Jacobian at the result where the search did not
     stop on one (for the sensitivity, the undetermined combinations and the blind check); without it J is None
     then. gain_stop: the relative-gain stop (GAIN_STOP, below) or None for its default."""
@@ -449,7 +460,7 @@ def _solve(problem: _Problem, max_iterations: int, x0: np.ndarray | None = None,
     # the search works in units of each variable's range, within its limits narrowed by the detectors (_Problem)
     scale, lo, hi = _search_bounds(problem)
     x = np.zeros(len(variables), dtype=np.float64) if x0 is None else np.minimum(np.maximum(x0, lo), hi)
-    run = problem.run(x.tolist())
+    run = problem.run(x.tolist()) if initial_run is None else initial_run
     for i, t in enumerate(problem.targets):
         h = problem.hits(run, t)
         if h is not None and _into_mode(t):
@@ -481,9 +492,11 @@ def _solve(problem: _Problem, max_iterations: int, x0: np.ndarray | None = None,
     rejected_before = problem.rejected
     free_hessian: np.ndarray
     free_gradient: np.ndarray
+    lower: np.ndarray
+    upper: np.ndarray
 
     def linearize(merit):
-        nonlocal J, bad_slopes, free_hessian, free_gradient, rejected_before
+        nonlocal J, bad_slopes, free_hessian, free_gradient, rejected_before, lower, upper
         assert blocks is not None  # its merit is finite (checked at the start, and of every step taken)
         r = np.concatenate(blocks)
         J, bad = _finite(_jacobian(problem, x.tolist(), run, blocks) * scale)
@@ -495,7 +508,13 @@ def _solve(problem: _Problem, max_iterations: int, x0: np.ndarray | None = None,
         gradient, hessian = J.T @ r, J.T @ J
         # A variable at a limit that the slope pushes further out stays there for this step.
         free = ~(((x <= lo) & (gradient > 0)) | ((x >= hi) & (gradient < 0)))
-        gained, model_step = _predicted_gain(gradient[free], hessian[free][:, free])
+        if strategy == "active-set":
+            # Solve the rectangular model directly for the stationarity test.
+            # The bounded step may release any of these coordinates.
+            model_step = np.linalg.lstsq(J[:, free], -r, rcond=None)[0]
+            gained = max(0.0, -0.5 * float(gradient[free] @ model_step))
+        else:
+            gained, model_step = _predicted_gain(gradient[free], hessian[free][:, free])
         if gained < gain_stop * merit ** 2 and (
                 gained < _GAIN_FLOOR * merit ** 2 or not _meets_more(problem, blocks, r + J[:, free] @ model_step)):
             # The linear model's best step would lower the merit by less than gain_stop of it, and would meet no target
@@ -503,8 +522,18 @@ def _solve(problem: _Problem, max_iterations: int, x0: np.ndarray | None = None,
             # that matters. Where the residuals do not vanish there, Gauss-Newton only creeps on (linearly).
             return "converged"
         rejected_before = problem.rejected
+        if strategy == "active-set":
+            lower, upper = (lo - x) / scale, (hi - x) / scale
+            free_hessian, free_gradient = hessian, gradient
+            return np.ones(len(x), dtype=bool)
         free_hessian, free_gradient = hessian[free][:, free], gradient[free]
         return free
+
+    def step(damping):
+        if strategy == "projected":
+            return _damped_step(free_hessian, free_gradient, damping).tolist(), -1.0
+        return native.bench_step(free_hessian.ravel().tolist(), free_gradient.tolist(),
+                                 lower.tolist(), upper.tolist(), damping)
 
     def evaluate(candidate):
         nonlocal trial, trial_run, trial_blocks
@@ -519,7 +548,7 @@ def _solve(problem: _Problem, max_iterations: int, x0: np.ndarray | None = None,
         J = None
 
     history, status = native.placement_search(
-        x, lo, hi, scale, start_merit, max_iterations, linearize, lambda d: _damped_step(free_hessian, free_gradient, d),
+        x, lo, hi, scale, start_merit, max_iterations, linearize, step,
         evaluate, lambda count: bool(problem.affords(count, owed)), accept, lambda: problem.rejected - rejected_before)
     if J is None and slopes_at_end:
         J, bad = _finite(_jacobian(problem, x.tolist(), run, blocks) * scale)
@@ -709,10 +738,70 @@ def _result(problem: _Problem, solution, values: dict, end, max_iterations: int,
     }
 
 
+def _staged_solve(problem: _Problem, maximum: int, x0, sensitivity: bool, gain_stop, strategy: str, stages):
+    """Warm start on cheaper ray sets, keeping the original variable origins and bounds."""
+    if strategy not in ("active-set", "projected"):
+        raise SceneError("least squares requires strategy active-set or projected")
+    if not stages:
+        return _solve(problem, maximum, x0, sensitivity, gain_stop, strategy)
+    sampled = [s.rays for s in problem.scene.sources if s.given is None]
+    previous = 0
+    remaining = maximum
+    warm = x0
+    for count in stages:
+        if type(count) is not int or not sampled or not previous < count < min(sampled):
+            raise SceneError("ray_stages must increase below the full ray count of every sampled source")
+        previous = count
+    # Keep the full-resolution start, a check on the warm start, final
+    # derivatives and verification. Never compare merits across ray sets.
+    per_trace = rays_traced(problem.scene, problem.wave, reserve_retrace=True)
+    reserve = (len(problem.variables) + 3) * per_trace
+    for count in stages:
+        if remaining < 2:
+            break
+        coarse = _Problem(problem.data, installed=problem.installed)
+        set_rays(coarse.scene, count)
+        for src in coarse.scene.sources:
+            if src.given is None:
+                coarse.placed[src.name]["rays"] = count
+        coarse._trial_base = None
+        if problem.max_rays is not None:
+            coarse.max_rays = problem.max_rays - problem.rays - reserve
+            if not coarse.affords(len(problem.variables) + 3):
+                continue
+        limit = min(4, remaining - 1)
+        try:
+            trial = _solve(coarse, limit, warm, False, gain_stop, strategy)
+        except SceneError:
+            # A sparse pupil can miss the target entirely.
+            break
+        finally:
+            problem.rays += coarse.rays
+            problem.traces += coarse.traces
+            problem.rejected += coarse.rejected
+        warm = trial[0]
+        remaining -= min(limit, len(trial[2]))
+    if warm is x0:
+        return _solve(problem, remaining, x0, sensitivity, gain_stop, strategy)
+    initial = np.zeros(len(problem.variables)) if x0 is None else x0
+    start = problem.run(initial.tolist())
+    for i, target in enumerate(problem.targets):
+        hits = problem.hits(start, target)
+        if hits is not None and _into_mode(target):
+            problem.coupling_sources[i] = _coupling_sources(problem.scene, target, hits)
+    original = _merit(_residuals(problem, start))
+    candidate = problem.trial(warm.tolist())
+    if _merit(_residuals(problem, candidate)) < original:
+        solution = _solve(problem, remaining, warm, sensitivity, gain_stop, strategy, candidate)
+        return (solution[0], start, [original, *solution[2]], *solution[3:])
+    return _solve(problem, remaining, initial, sensitivity, gain_stop, strategy, start)
+
+
 def optimize(text: str, max_iterations: int = 40, use_vendor: bool = False, png: str | None = None,
              gain_stop: float | None = None, allow_large: bool = False, *, settings: dict | None = None,
              collision_mode: str = "cad", rays: int | None = None, finalize: Callable[[str, set[str]], str] | None = None,
-             installed: bool = False) -> tuple[dict, str]:
+             installed: bool = False, strategy: str | None = None, starts: int = 1,
+             ray_stages: tuple[int, ...] = ()) -> tuple[dict, str]:
     """Solve the `optimize` block of a scene given as YAML text. Returns the result and the solved scene text,
     which is the input with only the varied numbers changed. gain_stop: the relative-gain stop, GAIN_STOP if None.
     A scene whose rays would take too much memory to trace is refused before anything is traced unless allow_large
@@ -746,9 +835,13 @@ def optimize(text: str, max_iterations: int = 40, use_vendor: bool = False, png:
     if problem.objective is not None:
         from .placement import solve_placement
 
+        if ray_stages:
+            raise SceneError("ray_stages requires least-squares targets")
+
         if png or gain_stop is not None:
             raise SceneError("optimization PNG and gain_stop require least-squares targets")
         if (settings is None and rays is None and finalize is None and not use_vendor
+                and strategy is None and type(starts) is int and starts == 1
                 and collision_mode in ("primitives", "skipped") and type(max_iterations) is int
                 and 0 < max_iterations <= 2147483647):
             import json
@@ -766,9 +859,12 @@ def optimize(text: str, max_iterations: int = 40, use_vendor: bool = False, png:
                 native_result.pop("collision_mode", None)
                 return native_result, solved_text
         result, _, _ = solve_placement(problem, max_iterations, use_vendor=use_vendor,
-                                       collision_mode=collision_mode, verify_scene=verify_scene)
+                                       collision_mode=collision_mode, verify_scene=verify_scene,
+                                       strategy=strategy or "hybrid", starts=starts)
         return result, solved_text
-    solution = _solve(problem, max_iterations, gain_stop=gain_stop)
+    if type(starts) is not int or starts != 1:
+        raise SceneError("multiple starts require a scalar objective")
+    solution = _staged_solve(problem, max_iterations, None, True, gain_stop, strategy or "active-set", ray_stages)
     x, start, history = solution[:3]
     values = problem.values(x.tolist(), _DIGITS)
     # Everything reported is measured on the scene as written out, rounding included.
@@ -790,7 +886,8 @@ def optimize(text: str, max_iterations: int = 40, use_vendor: bool = False, png:
 
 def optimize_dict(data: dict, max_iterations: int = 40, prealign: bool = False,
                   collision_mode: str = "primitives", max_rays: int | None = None, summarize: bool = True,
-                  sensitivity: bool = True, gain_stop: float | None = None, *, installed: bool = False) -> tuple[dict, dict]:
+                  sensitivity: bool = True, gain_stop: float | None = None, *, installed: bool = False,
+                  strategy: str | None = None, starts: int = 1, ray_stages: tuple[int, ...] = ()) -> tuple[dict, dict]:
     """optimize() on a scene given as data, in memory: no YAML text in or out, no ray segments kept and, with
     collision_mode "primitives", no CAD kernel loaded. Returns the result and the solved scene data (a new dict:
     `data` is not changed), with only the varied numbers changed, rounded as optimize() writes them.
@@ -822,10 +919,13 @@ def optimize_dict(data: dict, max_iterations: int = 40, prealign: bool = False,
     if problem.objective is not None:
         from .placement import solve_placement
 
+        if ray_stages:
+            raise SceneError("ray_stages requires least-squares targets")
+
         if prealign or gain_stop is not None:
             raise SceneError("prealign and gain_stop require least-squares targets")
         result, solved_data, _ = solve_placement(problem, max_iterations, summarize=summarize,
-                                                  collision_mode=collision_mode)
+                                                  collision_mode=collision_mode, strategy=strategy or "hybrid", starts=starts)
         return result, solved_data
     if not problem.affords(len(problem.variables) + 2 + bool(prealign)):
         raise SceneError(f"optimize: the search may launch {max_rays} rays, and it needs at least "
@@ -833,7 +933,9 @@ def optimize_dict(data: dict, max_iterations: int = 40, prealign: bool = False,
                          f"one of the result{', and one to see whether to pre-align' if prealign else ''}); nothing "
                          "was traced")
     x0, pre = _prealign(problem) if prealign else (None, {"ran": False})
-    solution = _solve(problem, max_iterations, x0, slopes_at_end=sensitivity, gain_stop=gain_stop)
+    if type(starts) is not int or starts != 1:
+        raise SceneError("multiple starts require a scalar objective")
+    solution = _staged_solve(problem, max_iterations, x0, sensitivity, gain_stop, strategy or "active-set", ray_stages)
     x = solution[0]
     values = problem.values(x.tolist(), _DIGITS)
     solved_data = problem.shifted_data(values)
@@ -1016,7 +1118,7 @@ def _prealign(problem: _Problem) -> tuple[np.ndarray | None, dict]:
             break
         if not problem.affords(n + 3, chiefs=n + 1):  # the probes and at least one trial
             break
-        steps, probes = _probes(x.tolist(), problem.hi)
+        steps, probes = _probes(x.tolist(), problem.lo, problem.hi)
         runs = problem.run_many(probes, chief_only=True)
         cols = []
         for j, run1 in enumerate(runs):

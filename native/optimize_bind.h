@@ -16,14 +16,18 @@ inline void bind_damped_search(nanobind::module_& m) {
         return optomech::optimization::holds_target(r.data(),g.data(),r.size(),quadratic);
     });
     m.def("design_poll", [](const std::vector<double>& initial, const std::vector<double>& best, bool valid,
-                             int maximum, double tolerance, nb::callable evaluate, nb::callable rotate) {
+                             int maximum, double tolerance, nb::callable evaluate, nb::callable rotate,
+                             nb::callable measures, nb::callable batch, bool model) {
         using namespace optomech::optimization;
         if (initial.empty() || best.empty()) throw nb::value_error("Missing design variables or rank");
         auto trial=[&](const Point& p) {return nb::cast<std::pair<Rank,std::string>>(evaluate(p));};
         auto basis=[&] {return nb::cast<Point>(rotate());};
-        auto result=poll(initial, best, valid, maximum, tolerance, trial, basis);
+        auto values=[&](const Point& p) {return nb::cast<Point>(measures(p));};
+        auto prepare=[&](const std::vector<Point>& points) {batch(points);};
+        auto result=poll(initial, best, valid, maximum, tolerance, trial, basis,values,prepare,model);
         return std::make_tuple(result.x,result.status,result.iterations);
     });
+    m.def("bench_step",&optomech::optimization::bench_step);
     m.def("placement_search", [](Column initial, Column lo, Column hi, Column scale, double merit,
                                   std::int64_t maximum, nb::callable linearize, nb::callable solve,
                                   nb::callable evaluate, nb::callable affordable, nb::callable accept,
@@ -42,10 +46,7 @@ inline void bind_damped_search(nanobind::module_& m) {
         // The callbacks keep optical trials and Jacobians in their original
         // representation. Only the step and candidate coordinates cross here.
         auto step=[&](double d) {
-            auto values=solve(d);
-            auto column=nb::cast<Column>(values);
-            om::check_rows(column.size(),column);
-            return std::vector<double>(column.data(),column.data()+column.size());
+            return nb::cast<std::pair<std::vector<double>,double>>(solve(d));
         };
         auto score=[&](const auto& trial) {
             om::Owned<double> out(n);
