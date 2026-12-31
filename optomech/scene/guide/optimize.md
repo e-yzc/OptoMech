@@ -132,6 +132,15 @@ The standard CLI and MCP optimizer needs light on every target at the start, eve
 A dark interference fringe with arriving rays is valid. A missed detector cannot start the solve.
 Python `optimize_dict(..., prealign=True)` can first try to steer a missed beam onto its detector.
 For a zero upper bound, check the final beam path to distinguish interference from a missed detector.
+For centroid and RMS radius targets with 2 to 64 element pose controls,
+the solver can differentiate the paths recorded in the current 3D trace.
+This covers fixed launches, rotationally symmetric refractors, mirrors and
+detectors in unpolarized geometric scenes. Rays for each target and wavelength
+must follow the same sequence of surfaces. The local model holds that path
+fixed. Every candidate gets a fresh scene trace including hardware blocking.
+A replay that disagrees with the detector coordinates, an unsupported scene
+or more than one million ray-variable combinations uses numerical probes.
+
 The solver batches finite-difference probes using the trace memory estimate. The estimate is
 not a hard cap. The base trace, a single probe and the stored Jacobian can together exceed it.
 

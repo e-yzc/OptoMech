@@ -53,7 +53,7 @@ def _launch_depth(face: Face, pupil: float) -> float:
 class SurfaceTrace:
     """An immutable snapshot of the surface geometry, with one index table per wavelength."""
 
-    def __init__(self, system: System, rays: int):
+    def __init__(self, system: System, rays: int, *, force_frames: bool = False):
         self.system = spec = replace(deepcopy(system))
         from .design import normalize_fields
 
@@ -109,7 +109,7 @@ class SurfaceTrace:
                     [vertex, 1 / s.radius, s.semi_diameter or math.inf, 0.0, 0.0, s.conic, len(s.asphere), *s.asphere]
                 )
             vertex += s.thickness
-        self.frames = frames if transformed else []
+        self.frames = frames if transformed or force_frames else []
         self.image_frame = frames[-1]
         self.stop_index = self.numbers.index(self.stop)
         faces = [spec.surfaces[i] for i in self.numbers]

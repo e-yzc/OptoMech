@@ -1,11 +1,13 @@
 """Forward derivatives and fixed entrance paths for centered surface-table searches."""
 
 import math
+from bisect import bisect_left
 
 import numpy as np
 
 from .._native import native, workers
 from ..scene.values import SceneError
+from .path_derivatives import frame_motion
 
 # Cap live raw tangents per field. The native kernel also bounds the
 # number of simultaneous directions in each ray's working state.
@@ -13,8 +15,9 @@ _MAX_TANGENTS = 4_000_000
 _GROUP_SIZE = 64
 
 
-def variations(spec, variables, wave):
+def variations(trace, variables, wave):
     """Map surface numbers to native rows. Gaps translate the following suffix."""
+    spec = trace.system
     changes = []
     for row in variables:
         i, key = row["surface"], row["vary"]
@@ -22,23 +25,26 @@ def variations(spec, variables, wave):
             return None
         lo, hi = row["bounds"]
         scale = hi - lo
-        if key == "thickness":
-            changes.append((i, -2, scale))
+        k = bisect_left(trace.numbers, i)
+        if key.startswith(("tilt_", "decenter_")):
+            changes.append((k, -1, 0.))
+        elif key == "thickness":
+            changes.append((bisect_left(trace.numbers, i+1), -2, scale))
         elif key in ("radius", "curvature"):
             if key == "radius":
                 c = 1 / spec.surfaces[i].radius
                 scale *= -c * c
-            changes.append((i - 1, -1, scale))
+            changes.append((k, -1, scale))
         elif key in ("material", "abbe"):
             face = spec.surfaces[i]
             if face.abbe is not None:
                 dn = native.model_glass_gradient(face.material, face.abbe, wave)
                 scale *= dn[int(key == "abbe")]
-            changes.append((i - 1, -3, scale))
+            changes.append((k, -3, scale))
         elif key == "conic":
-            changes.append((i - 1, 0, scale))
+            changes.append((k, 0, scale))
         elif key.startswith("a") and key[1:].isdigit():
-            changes.append((i - 1, int(key[1:]) // 2, scale))
+            changes.append((k, int(key[1:]) // 2, scale))
         else:
             return None
     return changes
@@ -49,6 +55,7 @@ class Directions:
 
     def __init__(self, trace, seeds, constraint):
         self.seeds = seeds
+        self.frames, self.motion = [], None
         self.dependent = None if constraint is None else constraint["surface"] - 1
         self.dc = None
         if constraint is not None:
@@ -98,22 +105,25 @@ class SurfaceDerivatives:
         self.dispersive = any(v["vary"] in ("material", "abbe") for v in self.variables)
         self.focal_only = all(g["measure"] in ("effective_focal_length_mm", "focal_position_mm")
                               for g in problem.goals)
+        self.vignette = problem.vignette
+        self.opd = any(g["measure"] == "opd_rms_mm" for g in problem.goals)
+        self.posed = (any(s.transformed or s.coordinate_break for s in problem.spec.surfaces)
+                      or any(v["vary"].startswith(("tilt_", "decenter_")) for v in self.variables))
+        self.full = self.posed or self.vignette or self.opd
         self.enabled = (
             problem.plan.get("jacobian", "auto") == "auto"
-            and not problem.vignette
+            and (not self.opd or count * len(self.variables) <= 1_000_000)
             and len(self.variables) <= 256
             and all(goal["measure"] in (
                 "polychromatic_rms_mm", "rms_radius_mm", "centroid_x_mm", "centroid_y_mm",
-                "effective_focal_length_mm", "focal_position_mm",
+                "effective_focal_length_mm", "focal_position_mm", "opd_rms_mm",
             ) for goal in problem.goals)
-            and not any(s.transformed or s.coordinate_break for s in problem.spec.surfaces)
-            and not any(v["vary"].startswith(("tilt_", "decenter_")) for v in self.variables)
         )
         # Cache only if every varied quantity is downstream of the stop.
         # Consequently no trial can change the launch, aim, or any face in
         # this prefix. The cache is never shared with verification or other solves.
         stop = next(i for i, s in enumerate(problem.spec.surfaces) if s.stop)
-        self.cacheable = count * 8 * 8 <= 96 * 1024**2 and all(
+        self.cacheable = not self.full and count * 8 * 8 <= 96 * 1024**2 and all(
             v["surface"] > stop or (v["surface"] == stop and v["vary"] == "thickness")
             for v in self.variables
         ) and (self.constraint is None or self.constraint["surface"] > stop)
@@ -122,14 +132,17 @@ class SurfaceDerivatives:
         waves = trace.system.wavelengths_nm
         try:
             if self.dispersive:
-                seeds = [variations(trace.system, self.variables, wave) for wave in waves]
+                seeds = [variations(trace, self.variables, wave) for wave in waves]
             else:
-                seeds = [variations(trace.system, self.variables, waves[0])] * len(waves)
+                seeds = [variations(trace, self.variables, waves[0])] * len(waves)
             if not seeds[0] or (self.dispersive and any(
                 not math.isfinite(scale) for rows in seeds for _, _, scale in rows
             )):
                 return None
-            return Directions(trace, seeds, self.constraint)
+            changes = Directions(trace, seeds, self.constraint)
+            if self.posed:
+                changes.frames, changes.motion = frame_motion(trace, self.variables)
+            return changes
         except (ValueError, ArithmeticError):
             return None
 
@@ -145,6 +158,8 @@ class SurfaceDerivatives:
                 trace.stop_index, trace.iterative, trace.a2, trace.mirror, trace.throughput,
                 size, self.batch, workers(), changes.seeds[i], points, saved, save, start, trace.rays, _GROUP_SIZE,
                 changes.dependent, [] if changes.dc is None else changes.dc.tolist(),
+                self.full, self.vignette, changes.frames,
+                None if changes.motion is None else changes.motion.reshape(len(changes.frames), -1),
             )
         except ValueError as exc:
             raise SceneError(str(exc)) from None
@@ -156,25 +171,32 @@ class SurfaceDerivatives:
             self.cache[key] = prefix
         if saved is not None:
             self.reuses += 1
-        return rays, slopes.reshape(len(changes), size, 3)
+        return rays, slopes.reshape(len(changes), size, -1)
 
     def oversized(self, trace):
-        return trace.rays * len(trace.powers) * len(self.variables) > _MAX_TANGENTS
+        return trace.rays * len(trace.powers) * len(self.variables) > self.capacity()
+
+    def capacity(self):
+        return _MAX_TANGENTS * 3 // 7 if self.full else _MAX_TANGENTS
 
     def blocks(self, trace, field, changes, bundles, slopes, index):
         """Replay oversized fields in ray windows, preserving global launch IDs."""
         for i in bundles if index is None else [index]:
             if i in slopes:
-                yield bundles[i], slopes[i]
+                yield bundles[i], np.ascontiguousarray(slopes[i][:, :, :3])
                 continue
-            size = max(1, _MAX_TANGENTS // len(changes))
+            size = max(1, self.capacity() // len(changes))
             for start in range(0, trace.rays, size):
                 data = self.bundle(trace, i, field, trace.powers[i], changes, start, min(size, trace.rays - start))
                 if data is None:
                     yield None
                     return
-                yield data
-                del data
+                rows, tangent = data
+                if self.vignette and not np.array_equal(rows[:, 8], bundles[i][start:start+size, 8]):
+                    yield None
+                    return
+                yield rows, np.ascontiguousarray(tangent[:, :, :3])
+                del data, rows, tangent
 
     def reduce(self, trace, field, changes, bundles, slopes, index, rays, name, value, target):
         """Return JᵀJ and Jᵀr for one objective, before its scalar weight."""

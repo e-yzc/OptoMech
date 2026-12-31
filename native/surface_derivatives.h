@@ -84,10 +84,10 @@ inline std::pair<double,double> partial(int power,double c,double k,double u,dou
 
 // Reuse each nominal intersection for all columns. Differentiate the
 // implicit sag constraint, the normalized normal, Snell and Fresnel in turn.
-template<bool coupled>
+template<bool coupled,bool full>
 inline bool propagate(const Face& f,std::size_t face,bool image,const Ray& a,const Ray& b,
                       double travel,const std::vector<Variable>& vars,Differential* tangent,
-                      std::size_t columns) {
+                      std::size_t columns,double* optical) {
     const double c=f.curvature, u=b.x*b.x+b.y*b.y;
     const double k=f.profile ? f.profile->f[physics::K1] : 1.;
     const double disc=1-k*c*c*u;
@@ -107,7 +107,7 @@ inline bool propagate(const Face& f,std::size_t face,bool image,const Ray& a,con
         }
     }
     const double denom=a.dz-g*(a.dx*b.x+a.dy*b.y);
-    const double inv=(f.reverse ? -1. : 1.)/std::sqrt(1+u*g*g);
+    const double inv=((full && f.pose ? a.dz<0 : f.reverse) ? -1. : 1.)/std::sqrt(1+u*g*g);
     const double mx=inv*g*b.x,my=inv*g*b.y,mz=-inv;
     const double ci=denom*inv;
     if (!(ci>1e-8)) return false;
@@ -129,7 +129,7 @@ inline bool propagate(const Face& f,std::size_t face,bool image,const Ray& a,con
         if (j<vars.size()) {
             const auto& v=vars[j];
             if (face==v.face && v.power!=glass) {
-                if (v.power==gap) dl=v.scale;
+                if (v.power==gap) dl=full && f.pose ? 0. : v.scale;
                 else {
                     const auto [height,gradient]=partial(v.power,c,k,u,root);
                     dh=v.scale*height;
@@ -144,6 +144,13 @@ inline bool propagate(const Face& f,std::size_t face,bool image,const Ray& a,con
         }
         const double x=d.x+travel*d.dx,y=d.y+travel*d.dy,z=d.z+travel*d.dz-dl;
         const double dt=(dh+g*(b.x*x+b.y*y)-z)/denom;
+        if constexpr (full) {
+            optical[j]+=f.index*dt;
+            if (j<vars.size()) {
+                const auto& v=vars[j];
+                if (v.power==glass && v.face<face && face<=v.exit_face) optical[j]+=v.scale*travel;
+            }
+        }
         d.x=x+a.dx*dt; d.y=y+a.dy*dt; d.z=z+a.dz*dt;
         if (image) continue;
         dg+=2*gu*(b.x*d.x+b.y*d.y);
@@ -181,7 +188,7 @@ inline bool propagate(const Face& f,std::size_t face,bool image,const Ray& a,con
 
 // The aimed ray must continue to meet the same normalized stop target.
 // Eliminate the two launch coordinates using the 2x2 stop-plane Jacobian.
-inline bool fix_stop(Differential* d,std::size_t n) {
+inline bool fix_stop(Differential* d,std::size_t n,double* optical) {
     const auto& a=d[n];
     const auto& b=d[n+1];
     const double det=a.x*b.y-b.x*a.y;
@@ -189,6 +196,7 @@ inline bool fix_stop(Differential* d,std::size_t n) {
     for (std::size_t j=0;j<n;++j) {
         const double dx=(b.x*d[j].y-b.y*d[j].x)/det;
         const double dy=(a.y*d[j].x-a.x*d[j].y)/det;
+        if (optical) optical[j]+=dx*optical[n]+dy*optical[n+1];
         d[j].add(a,dx);
         d[j].add(b,dy);
     }
@@ -206,15 +214,61 @@ inline double entrance_shift(const std::vector<Face>& faces,std::size_t stop,dou
     return y.derivative/A;
 }
 
-template<bool coupled>
+// Frame derivatives are world-space vertex velocity and angular velocity.
+// Rotate the ray relative to the moving frame, then restore world coordinates
+// after the interaction. The detector keeps its local readout.
+using Triple=std::array<double,3>;
+inline Triple rotate(const Pose& p,Triple x,bool local) {
+    Triple y{};
+    for (int i=0;i<3;++i) for (int k=0;k<3;++k)
+        y[i]+=x[k]*p[3+(local ? 3*i+k : 3*k+i)];
+    return y;
+}
+
+inline void transform(const Pose& p,Ray& r,double& z,Differential* d,std::size_t width,
+                      std::size_t n,const double* motion,bool local) {
+    Triple x{r.x,r.y,z},v{r.dx,r.dy,r.dz};
+    if (local) for (int k=0;k<3;++k) x[k]-=p[k];
+    else {x=rotate(p,x,false); v=rotate(p,v,false);}
+    for (std::size_t j=0;j<width;++j) {
+        auto& a=d[j];
+        Triple dx{a.x,a.y,a.z},dv{a.dx,a.dy,a.dz};
+        if (!local) {dx=rotate(p,dx,false); dv=rotate(p,dv,false);}
+        if (j<n) {
+            const double* m=motion+6*j;
+            for (int k=0;k<3;++k) {
+                const int l=(k+1)%3,h=(k+2)%3;
+                const double sign=local ? -1. : 1.;
+                dx[k]+=sign*(m[k]+m[3+l]*x[h]-m[3+h]*x[l]);
+                dv[k]+=sign*(m[3+l]*v[h]-m[3+h]*v[l]);
+            }
+        }
+        if (local) {dx=rotate(p,dx,true); dv=rotate(p,dv,true);}
+        a.x=dx[0]; a.y=dx[1]; a.z=dx[2];
+        a.dx=dv[0]; a.dy=dv[1]; a.dz=dv[2];
+    }
+    if (local) {x=rotate(p,x,true); v=rotate(p,v,true);}
+    else for (int k=0;k<3;++k) x[k]+=p[k];
+    r.x=x[0]; r.y=x[1]; z=x[2];
+    r.dx=v[0]; r.dy=v[1]; r.dz=v[2];
+}
+
+struct Path {
+    const double* motion=nullptr;
+    std::size_t stride=0;
+    const double* launches=nullptr; // per-ray world XYZ and unit direction
+    bool vignette=false;
+};
+
+template<bool coupled,bool full=false>
 inline bool bundle(const std::vector<Face>& faces,const std::vector<Variable>& vars,
                    double launch,double distance,double pupil,double power,Coordinates field,
                    std::size_t stop,double radius,const double* samples,std::size_t count,
                    std::size_t batch,std::size_t workers,std::size_t first,
                    const double* cached,double* save,double* rays,double* columns,
-                   std::size_t offset,std::size_t total) {
+                   std::size_t offset,std::size_t total,Path path) {
     double scale=1;
-    const double entrance=pupil_z(faces,stop,&scale);
+    const double entrance=full && path.launches ? 0. : pupil_z(faces,stop,&scale);
     const bool finite=std::isfinite(distance);
     if (finite) launch=faces.front().vertex-distance;
     const Illumination beam(field,launch-entrance,finite,faces.front().index);
@@ -229,11 +283,21 @@ inline bool bundle(const std::vector<Face>& faces,const std::vector<Variable>& v
     std::vector<Differential> storage(width*jobs);
     std::atomic<bool> failed{false};
     const double incident=power*(1./total);
+    std::vector<double> distances(full ? width*jobs : 0);
     auto run=[&](std::size_t i,Differential* d) {
+        double* optical=nullptr;
+        if constexpr (full) {
+            optical=distances.data()+(d-storage.data());
+            std::fill_n(optical,width,0.);
+        }
         std::fill_n(d,width,Differential{});
         double z=launch;
         Ray ray;
-        if (cached) {
+        if (full && path.launches) {
+            const auto* p=path.launches+6*i;
+            ray={p[0],p[1],p[3],p[4],p[5],incident,0.,0,detected};
+            z=p[2];
+        } else if (cached) {
             const auto* p=cached+i*8;
             ray={p[0],p[1],p[2],p[3],p[4],p[5],p[6],0,detected};
             z=p[7];
@@ -271,6 +335,10 @@ inline bool bundle(const std::vector<Face>& faces,const std::vector<Variable>& v
                     d[n].dx=s*(1-ray.dx*ray.dx); d[n].dy=-s*ray.dx*ray.dy; d[n].dz=-s*ray.dx*ray.dz;
                     d[n+1].dx=d[n].dy; d[n+1].dy=s*(1-ray.dy*ray.dy); d[n+1].dz=-s*ray.dy*ray.dz;
                 } else {
+                    if constexpr (full) {
+                        optical[n]=beam.index*beam.dx;
+                        optical[n+1]=beam.index*beam.dy;
+                    }
                     d[n].x=1;
                     d[n+1].y=1;
                 }
@@ -282,21 +350,37 @@ inline bool bundle(const std::vector<Face>& faces,const std::vector<Variable>& v
                 p[0]=ray.x; p[1]=ray.y; p[2]=ray.dx; p[3]=ray.dy;
                 p[4]=ray.dz; p[5]=ray.power; p[6]=ray.opl; p[7]=z;
             }
+            const bool image=j+1==faces.size();
+            const auto active=j<=stop ? width : n;
+            const auto& f=faces[j];
+            if constexpr (full) if (f.pose)
+                transform(*f.pose,ray,z,d,active,n,path.motion+j*path.stride,true);
             const auto before=ray;
             const double start=z;
-            const bool image=j+1==faces.size();
             ray=advance<false,false>(faces[j],j,image,z,ray);
+            if constexpr (full) if (path.vignette && ray.status==clipped) {
+                auto* row=rays+9*i;
+                std::fill_n(row,9,0.);
+                row[7]=double(j); row[8]=double(clipped);
+                for (std::size_t k=0;k<n;++k) std::fill_n(columns+7*(k*count+i),7,0.);
+                return true;
+            }
             if (ray.status!=detected || !(ray.power>0)) return false;
-            if (j<first && first>stop) continue;
+            if (!full && j<first && first>stop) continue;
             if (!(std::abs(before.dz)>1e-10)) return false;
-            if (!propagate<coupled>(faces[j],j,image,before,ray,(z-start)/before.dz,vars,d,j<=stop ? width : n))
+            if (!propagate<coupled,full>(f,j,image,before,ray,(z-start)/before.dz,vars,d,active,optical))
                 return false;
-            if (aim_derivatives && j==stop && !fix_stop(d,n)) return false;
+            if (aim_derivatives && j==stop && !fix_stop(d,n,optical)) return false;
+            if constexpr (full) if (f.pose && !image)
+                transform(*f.pose,ray,z,d,j<stop ? width : n,n,path.motion+j*path.stride,false);
         }
         const double row[]={ray.x,ray.y,ray.dx,ray.dy,ray.dz,ray.power,ray.opl,double(ray.surface),0};
         std::copy_n(row,9,rays+9*i);
         for (std::size_t j=0;j<n;++j) {
-            auto* out=columns+3*(j*count+i);
+            auto* out=columns+(full ? 7 : 3)*(j*count+i);
+            if constexpr (full) {
+                out[3]=d[j].dx; out[4]=d[j].dy; out[5]=d[j].dz; out[6]=optical[j];
+            }
             out[0]=d[j].x; out[1]=d[j].y; out[2]=d[j].log_power;
         }
         return true;

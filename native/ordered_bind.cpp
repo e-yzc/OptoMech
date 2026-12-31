@@ -343,14 +343,23 @@ void bind_ordered(nb::module_& m) {
               const Mirrors& mirrors,const Column& throughput,std::size_t count,std::size_t batch,
               std::size_t workers,const std::vector<Change>& changes,std::optional<Matrix> points,
               std::optional<Matrix> cached,bool save,std::size_t offset,std::size_t total,
-              std::size_t group,std::optional<std::size_t> dependent,const Column& dc) -> nb::object {
+              std::size_t group,std::optional<std::size_t> dependent,const Column& dc,
+              bool full,bool vignette,const Frames& frames,std::optional<Matrix> motions,
+              std::optional<Matrix> launches) -> nb::object {
         if (!total) total=count;
         if (!count || count>5000000 || !batch || !workers || changes.empty() || changes.size()>256 ||
             !group || group>64 || total>5000000 || offset>total || count>total-offset ||
-            count*changes.size()>4000000 || data.shape(0)<2 || stop>=data.shape(0)-1 ||
+            count*changes.size()>4000000 || (!launches && (data.shape(0)<2 || stop>=data.shape(0)-1)) ||
             !(distance>0 && pupil>0 && power>0))
             throw nb::value_error("Invalid surface bundle dimensions or launch");
-        auto faces=table(data,true,a2,mirrors,throughput);
+        const auto stride=6*changes.size();
+        if (bool(motions)!=!frames.empty() || ((motions || vignette || launches) && !full) ||
+            (full && (save || cached)) || (motions && motions->shape(1)!=stride) ||
+            (launches && (launches->shape(1)!=6 || !motions || iterative || stop)))
+            throw nb::value_error("Invalid differential path inputs");
+        if (motions) om::check_rows(data.shape(0),*motions);
+        if (launches) om::check_rows(count,*launches);
+        auto faces=table(data,true,a2,mirrors,throughput,frames);
         const auto radius=iterative ? data(stop,2) : 0.;
         if (iterative) open_stop(faces,stop,radius);
         std::size_t first=faces.size();
@@ -382,7 +391,8 @@ void bind_ordered(nb::module_& m) {
                 if (!(x*x+y*y<=1.+1e-14)) throw nb::value_error("Expected points within unit pupil disk");
             }
         }
-        om::Owned<double> rays(count,9),columns(count*vars.size(),3),prefix(save ? count : 0,8);
+        const std::size_t outputs=full ? 7 : 3;
+        om::Owned<double> rays(count,9),columns(count*vars.size(),outputs),prefix(save ? count : 0,8);
         bool ok;
         {
             nb::gil_scoped_release release;
@@ -392,10 +402,14 @@ void bind_ordered(nb::module_& m) {
             for (std::size_t j=0;j<vars.size() && ok;j+=group) {
                 const std::vector<surface::Variable> part(vars.begin()+j,vars.begin()+std::min(j+group,vars.size()));
                 const double* prior=cached ? cached->data() : (save && j ? prefix.data() : nullptr);
-                const auto trace=coupled ? surface::bundle<true> : surface::bundle<false>;
+                const auto trace=full ? surface::bundle<true,true> :
+                                 coupled ? surface::bundle<true> : surface::bundle<false>;
+                const surface::Path path{motions ? motions->data()+6*j : nullptr,stride,
+                                         launches ? launches->data() : nullptr,vignette};
                 ok=trace(faces,part,launch,distance,pupil,power,field,stop,radius,
                     points ? points->data() : nullptr,count,std::min(count,batch),std::min(workers,std::size_t(256)),
-                    first,prior,save && !j ? prefix.data() : nullptr,rays.data(),columns.data()+3*j*count,offset,total);
+                    full ? 0 : first,prior,save && !j ? prefix.data() : nullptr,rays.data(),
+                    columns.data()+outputs*j*count,offset,total,path);
             }
         }
         if (!ok) return nb::none();
@@ -403,7 +417,8 @@ void bind_ordered(nb::module_& m) {
     },"data"_a.noconvert(),"launch"_a,"distance"_a,"pupil"_a,"power"_a,"field"_a,"stop"_a,
       "iterative"_a,"a2"_a,"mirrors"_a,"throughput"_a,"count"_a,"batch"_a,"workers"_a,"changes"_a,
       "points"_a=nb::none(),"cached"_a=nb::none(),"save"_a=false,
-      "offset"_a=0,"total"_a=0,"group"_a=64,"dependent"_a=nb::none(),"dc"_a=Column{});
+      "offset"_a=0,"total"_a=0,"group"_a=64,"dependent"_a=nb::none(),"dc"_a=Column{},
+      "full"_a=false,"vignette"_a=false,"frames"_a=Frames{},"motions"_a=nb::none(),"launches"_a=nb::none());
     m.def("ordered_trace", [table,open_stop](Table data, double launch, double pupil,
                               double power, double wavelength, std::size_t rays, std::size_t batch,
                               std::size_t workers, std::size_t offset, bool detailed,

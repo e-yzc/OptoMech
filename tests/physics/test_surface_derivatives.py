@@ -69,6 +69,24 @@ def test_moving_entrance_pupil_and_powered_stop(distance, aiming):
     assert not p.derivatives.cache
 
 
+def test_tilt_at_zero_keeps_reference_sphere_and_aim():
+    spec = load_prescription("examples/sequential/optimize_doublet.yaml")
+    spec.optimize.update(variables=[var(1, "tilt_x_deg", -2, 2), var(1, "decenter_y_mm", -.1, .1)],
+                         objectives=[dict(measure="opd_rms_mm", target=.001), dict(measure="rms_radius_mm")])
+    compare(*problem(spec), tol=1e-4)
+
+
+def test_coordinate_break_moves_downstream_vertices_and_glass_opd():
+    spec = load_prescription("examples/sequential/optimize_doublet.yaml")
+    spec.surfaces.insert(2, Face(coordinate_break=True, tilt_deg=(.2, -.1, .3), thickness=.5))
+    spec.surfaces[3].material = 1.53
+    spec.optimize.update(
+        variables=[var(2, "tilt_z_deg", -1, 1), var(2, "tilt_y_deg", -1, 1),
+                   var(2, "thickness", .1, .9), var(3, "material", 1.45, 1.6)],
+        objectives=[dict(measure="opd_rms_mm"), dict(measure="rms_radius_mm")])
+    compare(*problem(spec), tol=2e-4)
+
+
 def test_reflecting_asphere_and_reverse_path():
     spec = System("mirror", 6, [550], [
         Face(thickness=math.inf),
@@ -115,12 +133,32 @@ def test_doublet_avoids_finite_difference_solves():
     assert fast.surfaces[4].thickness == pytest.approx(ref.surfaces[4].thickness, abs=1e-9)
 
 
-def test_opd_falls_back_to_full_retraces():
+def test_opd_uses_moving_reference_sphere():
     spec = load_prescription("examples/sequential/optimize_doublet.yaml")
     spec.optimize.update(objectives=[dict(measure="opd_rms_mm")], max_iterations=1)
     _, result = PreparedPrescription(spec, rays=31).optimize()
-    assert result["jacobians"] == dict(analytical=0, numerical=1)
-    assert result["cached_bundles"] == 0
+    assert result["jacobians"] == dict(analytical=1, numerical=0)
+    compare(*problem(spec), tol=1e-4)
+
+
+@pytest.mark.parametrize("clip", [True, False])
+def test_pose_and_opd_columns_with_annular_pupil(clip):
+    spec = load_prescription("examples/sequential/optimize_doublet.yaml")
+    spec.surfaces[2].tilt_deg = (1., -2., 3.)
+    if clip:
+        spec.surfaces[4].semi_diameter = 1.65
+        spec.optimize.update(min_ray_fraction=.2, min_power_fraction=.1, vignetting_penalty_mm=.05)
+    spec.optimize.update(
+        variables=[var(2, "tilt_y_deg", -4, 4), var(3, "decenter_x_mm", -.2, .2),
+                   var(5, "tilt_x_deg", -2, 2), var(4, "thickness", 20, 60)],
+        pupil=dict(obscuration_ratio=.2),
+        objectives=[dict(measure="opd_rms_mm"), dict(measure="polychromatic_rms_mm")])
+    p, x = problem(spec)
+    trial = compare(p, x, tol=1e-4)
+    p.stream = True
+    h, g = p.normal_equations(x, p.evaluate(x))
+    np.testing.assert_allclose(h, trial.columns.T @ trial.columns, atol=1e-12)
+    np.testing.assert_allclose(g, trial.columns.T @ trial.residual, atol=1e-12)
 
 
 @pytest.mark.parametrize("window", [False, True])

@@ -135,10 +135,10 @@ limit rejects verification. A missed tolerance clears `target_met`.
 
 ## Surface Jacobians and ray reuse
 
-The default `jacobian: auto` differentiates a centered surface table in the
+The default `jacobian: auto` differentiates a surface table in the
 same native pass that traces each field and wavelength. The supported goals
 are polychromatic and monochromatic spot RMS, x or y centroid, effective
-focal length and signed back focus. Supported variables include signed
+focal length, signed back focus and OPD RMS. Supported variables include signed
 inter-surface thicknesses, radius or curvature, conic, even sag coefficients
 from A2 through A98, numeric material index and model-glass Abbe number. The derivatives include the
 surface intersection, changes in the unit normal, refraction or reflection,
@@ -161,10 +161,22 @@ state only within that solve, separately for each active field and wavelength.
 The optional cache is limited to 96 MiB. Independent pupil verification
 always traces from the source.
 
+Tilt and decenter derivatives follow each face in world coordinates. A
+coordinate break moves the downstream vertices as well. For OPD the solver
+differentiates optical path, the reference sphere, normalized power and piston.
+When varying poses it uses the last optical vertex for the sphere even at zero
+tilt and decenter, so the reference stays continuous.
+
+When clipping is allowed, each linearization holds the current set of
+surviving rays fixed. Lost rays keep zero derivatives, including for the
+lost-area penalty. Each proposed step recomputes the mask, penalty and
+throughput limits. A ray crossing the aperture edge can cause a jump in
+merit that the local model cannot predict.
+
 Set `jacobian: finite-difference` under `optimize` to force full retraces.
-The solver also uses numerical differences for changing object distance,
-transformed surfaces, OPD goals and searches that allow clipping. Singular derivatives and more
-than 256 variables also trigger the numerical path.
+Changing object distance, singular derivatives, more than 256 variables
+or more than one million ray-variable combinations with OPD goals trigger
+numerical differences. Poses, OPD and clipping disable prefix reuse.
 
 For analytical solves, the native trace processes up to 64 variable directions
 at once. All groups start at the earliest affected surface. Each field shares
@@ -174,7 +186,8 @@ of 128 rays, including products between groups, without storing a full residual
 Jacobian. If one field exceeds four million ray-variable combinations, it
 retraces bounded windows of the same launch samples to compute the centroid
 derivatives and then the normal equations. Those windows bypass the prefix
-cache. The overall problem size limits still apply.
+cache. Pose and clipping derivatives use smaller windows to accommodate direction
+and path derivatives. OPD uses a dense block per wavelength. The overall problem size limits still apply.
 
 All paths retain clearance and throughput checks. The report counts
 `optimization.jacobians.analytical`, `optimization.jacobians.numerical`

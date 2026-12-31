@@ -40,6 +40,7 @@ from ..scene import (
 from ..scene import Scene as Scene
 from ..scene.aiming import UnreachableAim
 from ..scene.yaml_input import load_yaml
+from . import path_derivatives
 
 # What a target's residuals are lives in residuals.py; what is said about the solution and how it is written
 # out, in report.py. Every name is re-exported here.
@@ -115,6 +116,7 @@ class _Problem:
         # The field takes four more traces per trial; trace it only when a target is measured from it (a paraxial
         # coupling is not: needs_field).
         self.wave = needs_field(self.scene, [t.measure for t in self.targets])
+        self.path_derivatives = path_derivatives.eligible(self)
         # Without a coupling target the trials trace no chief rays for one (Scene.without_couplings).
         self.couplings = any(t.measure == "coupling" for t in self.targets)
         self.placed = {s["name"]: s for s in [*self.data["sources"], *self.data["elements"]]}
@@ -270,7 +272,7 @@ class _Problem:
                         src.type, src.diffraction = "collimated", False
         try:
             traced = trace_many(built, device="cpu", dtype="float64", wave=self.wave and not chief_only,
-                                block=not chief_only, record_segments=chief_only)
+                                block=not chief_only, record_segments=chief_only or self.path_derivatives)
         except (UnreachableAim, CoincidentMonitor) as error:
             if not self.traces:
                 raise
@@ -347,12 +349,16 @@ def _residuals(problem: _Problem, run) -> list[np.ndarray] | None:
 
 
 def _jacobian(problem: _Problem, x: list[float], run0, blocks0) -> np.ndarray:
-    """d(residuals) / d(shift), one column per variable, by a forward difference (backward at an upper limit).
+    """d(residuals) / d(shift), one column per variable, by path replay or a one-sided difference.
     Where a step leaves no light to compare its entries are zero: no slope is learnt from it."""
     from ..scene.build import TRACE_BYTES_MAX, trace_bytes
 
     problem.unstable_slopes = False
     problem.missing_probe = False
+    if problem.path_derivatives:
+        columns = path_derivatives.jacobian(problem, run0)
+        if columns is not None:
+            return columns
     steps, probes = _probes(x, problem.lo, problem.hi)
     # Keep room for the base trace. Reduce each batch to columns before launching the next one.
     # Even a scene explicitly allowed over the estimate still needs one probe at a time.

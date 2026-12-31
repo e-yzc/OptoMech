@@ -12,6 +12,7 @@ import numpy as np
 from ..scene.values import SceneError, _check_keys, _is_number
 from .design import PreparedPrescription, normalize_fields
 from .exchange.model import Face, System
+from .path_derivatives import opd_columns
 from .surface_derivatives import SurfaceDerivatives, spot_columns
 from .surface_pupil import pupil_samples, validate_pupil
 from .surfaces import SurfaceTrace
@@ -415,7 +416,8 @@ class _Problem:
             _parameter(spec.surfaces[row["surface"]], row["vary"], float(value))
         constraint = _constrain(spec, self.plan["focal_constraint"]) if "focal_constraint" in self.plan else None
         clearance = _check_glass(spec, self.plan.get("min_clearance_mm", 0.0))
-        trace = SurfaceTrace(spec, self.rays)
+        # Keep the reference sphere continuous when a pose passes through zero.
+        trace = SurfaceTrace(spec, self.rays, force_frames=self.derivatives.posed)
         changes = self.derivatives.directions(trace) if derivatives and self.derivatives.enabled else None
         focal_only = self.derivatives.focal_only
         deferred = bool(changes) and not focal_only and self.derivatives.oversized(trace)
@@ -452,7 +454,8 @@ class _Problem:
                 else:
                     rays, slopes[i] = data
                     del data
-                    hits, clipped, missed, tir = self.rays, 0, 0, 0
+                    clipped = int(np.count_nonzero(rays[:, 8])) if self.vignette else 0
+                    hits, missed, tir = self.rays - clipped, 0, 0
                     received = float(rays[:, 5].sum())
                 if self.vignette:
                     if missed or tir or hits + clipped != self.rays:
@@ -467,6 +470,8 @@ class _Problem:
                     # Penalize lost area with a separate, fixed-length term.
                     loss = self.plan.get("vignetting_penalty_mm", 1.0)
                     parts.append(np.array([loss * math.sqrt(a * power * clipped / self.rays)]))
+                    if changes and not self.stream:
+                        columns.append(np.zeros((1, len(changes))))
                 elif hits != self.rays or np.any(rays[:, 5] <= 0):
                     raise SceneError(
                         "optimization requires an unvignetted pupil with positive power on every weighted ray"
@@ -510,7 +515,28 @@ class _Problem:
                         scale *= trace.powers[index]
                     error = signed if signed is not None and target == 0 else np.array([value - target])
                     parts.append(math.sqrt(scale) * error)
-                    if changes and name in _FOCAL:
+                    if changes and name == "opd_rms_mm":
+                        mask = active.get(index)
+                        rays, tangent = bundles[index], slopes[index]
+                        if mask is not None:
+                            rays, tangent = rays[mask], tangent[:, mask]
+                        jac = opd_columns(trace, index, changes, rays, tangent, self.samples is not None or mask is not None)
+                        if jac is None or not np.isfinite(jac).all() or (target and value <= 1e-15):
+                            changes = None
+                        else:
+                            if target:
+                                residual = signed if mask is None else signed[mask]
+                                jac = (residual @ jac / value)[None, :]
+                            elif mask is not None:
+                                padded = np.zeros((len(mask), len(changes)))
+                                padded[mask] = jac
+                                jac = padded
+                            if self.stream:
+                                hessian += scale * (jac.T @ jac)
+                                gradient += scale * (jac.T @ error)
+                            else:
+                                columns.append(math.sqrt(scale) * jac)
+                    elif changes and name in _FOCAL:
                         row_derivative = changes.focal(trace, index, name)
                         if row_derivative is None or not np.isfinite(row_derivative).all():
                             changes = None
@@ -532,7 +558,7 @@ class _Problem:
                     elif changes:
                         source = combined if poly else bundles[index]
                         tangent = np.concatenate(list(slopes.values()), axis=1) if poly else slopes[index]
-                        jac = spot_columns(source, tangent, name, value, signed, target)
+                        jac = spot_columns(source, tangent[:, :, :3], name, value, signed, target)
                         if jac is None or not np.isfinite(jac).all():
                             changes = None
                         else:

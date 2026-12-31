@@ -372,6 +372,7 @@ def test_jacobian_chunks_traces_without_changing_the_solve(monkeypatch):
         return original(scenes, **kwargs)
 
     monkeypatch.setattr(solver, "trace_many", count)
+    monkeypatch.setattr(solver.path_derivatives, "eligible", lambda problem: False)
     expected = optimize_dict(scene, max_iterations=2, summarize=False)
     assert max(sizes) == 2
     sizes.clear()
