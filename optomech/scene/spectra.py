@@ -124,6 +124,7 @@ class ModeField:
     nodes: tuple[float, ...] = ()
     values: tuple[float, ...] = ()
     fiber: str | None = None
+    projection: float = 1.0
 
     @property
     def band_nm(self) -> tuple[float, float] | None:
@@ -145,7 +146,7 @@ class ModeField:
             raise ValueError(f"the mode field diameter is known from {lo:g} to {hi:g} nm only, not at {out[0]:g} nm")
         if self.fiber is not None:
             mode = fibermodel.mode(self.fiber)
-            at = {w: mode.mfd_mm(w) for w in np.unique(wl).tolist()}
+            at = {w: self.projection * mode.mfd_mm(w) for w in np.unique(wl).tolist()}
             return np.array([at[w] for w in wl.tolist()])
         return np.interp(wl, self.nodes, self.values)
 

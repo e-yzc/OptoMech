@@ -178,6 +178,9 @@ def build(scene, *, frozen_bases: dict | None = None, assembly_hardware: bool = 
             number_instances(result["shapes"])
         installation_report(scene, reference, result["assemblies"])
         return result
+    from ..scene.fiber_ports import hardware_scene
+
+    scene = hardware_scene(scene)
     table = table_geometry(scene)
     out: dict[str, Any] = {"table": table, "assemblies": {}, "shapes": [], "rings": {}, "diagnostics": [],
            "unmounted": [el.name for el in scene.elements if el.mount is None and el.type != "monitor"],
@@ -191,6 +194,14 @@ def build(scene, *, frozen_bases: dict | None = None, assembly_hardware: bool = 
             out["shapes"].append(Shape(o["name"], "obstacle", None, o["center"], o["size"], math.radians(o["yaw_deg"]),
                                       anchor=(o["center"][0], o["center"][1], o["center"][2] - o["size"][2] / 2)))
     out["shapes"].extend(replace(s) for s in scene.extra_blockers)
+    for el in scene.elements:
+        if el.fiber_port and el.fiber_port.cable:
+            from .fiber import port_shapes
+
+            out["shapes"].extend(port_shapes(el.name, el.fiber_port))
+            cable = catalog.load_part(el.fiber_port.cable["part"])
+            if note := cable["mechanical"].get("fit_note"):
+                out["diagnostics"].append(f"'{el.name}': {note}")
     # A source's laser box is there with or without a table (its stand only with one).
     lasers: dict[str, list] = {"shapes": [], "diagnostics": []}
     _laser_boxes(scene, table, lasers)
@@ -465,6 +476,9 @@ def blocked_advice(blocker: dict, built: dict, ray_z: float | None = None) -> st
 
 
 def parts_list(scene) -> dict:
+    from ..scene.fiber_ports import hardware_scene
+
+    scene = hardware_scene(scene)
     used: dict[str, list[str]] = {}
     unlisted = []
     for el in scene.elements:
@@ -477,6 +491,8 @@ def parts_list(scene) -> dict:
         for pn in (el.mount or {}).values():
             used.setdefault(pn.upper(), []).append(el.name)
         fiber = el.mode_field.fiber if el.mode_field is not None else None
+        if el.fiber_port and el.fiber_port.cable:
+            fiber = el.fiber_port.cable["part"]
         if fiber:  # a detector's catalog fibre: a line of its own, used by that detector
             used.setdefault(fiber.upper(), []).append(el.name)
     unlisted += [f"{src.name} (generic laser box)" for src in scene.sources if src.body]

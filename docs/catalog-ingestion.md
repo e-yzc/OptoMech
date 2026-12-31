@@ -84,9 +84,10 @@ Rerun catalog tests and the relevant assembled contact checks before committing.
 The [STEP report](thorlabs-step.csv) records the inspected file and part digests.
 With the reviewed files cached, regenerate it with
 `uv run python scripts/check_thorlabs_step.py > build/thorlabs-step.csv`.
-The full batch has 538 agreeing measurements, 20 fibres with no solid model, 15
+The full batch has 540 agreeing measurements, 20 fibres with no solid model, 15
 excluded STEP bodies and three lenses with only a V21 prescription. Two of the
-538 are [FC adapter plates](fc-adapter-step.md) added after the original review.
+540 are [FC adapter plates](fc-adapter-step.md) and two are
+[FC patch cords](fc-cable-step.md) added after the original review.
 
 The original 211 review rows break down as follows.
 

@@ -35,7 +35,11 @@ inline Body optic_box(const Element& e, Records& records, const double* edge, bo
     }
     const double a=e.diameter/2;
     double low=0,high=0;
-    if (e.type=="lens") {
+    if (!e.part.empty() && records.part(e.part).str("kind")=="fiber_mount") {
+        const auto& m=records.part(e.part).get("mechanical");
+        low=m.get("body_front_x").number();
+        high=low+m.get("thickness").number();
+    } else if (e.type=="lens") {
         supported(edge!=nullptr);
         low=std::min(-e.thickness/2,edge[physics::EDGE0]);
         high=std::max(e.thickness/2,edge[physics::EDGE1]);
@@ -92,6 +96,10 @@ struct BenchBodies {
             }
             face+=e.faces;
             rim+=e.edges;
+        }
+        for (const auto& plate:scene.launch_plates) {
+            parts.push_back(plate.part);
+            bodies.push_back({optic_box(plate,records,nullptr,false,false),plate.name,"optic"});
         }
         optics=bodies.size();
         for (std::size_t i=0;i<scene.hardware.size();++i) {

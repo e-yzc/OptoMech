@@ -813,6 +813,8 @@ def detector_readouts(scene: Scene, res: TraceResult) -> dict:
 
 def _shape_payload(s: mechanics.Shape, *, vendor: bool) -> dict:
     # A split plate takes a slice of a vendor body. Simplified previews only need the bore.
+    # The catalog STEP represents a complete two-ended cord in a vendor demonstration pose.
+    vendor = vendor and s.role not in ("fiber_plug", "fiber_cable")
     return {**asdict(s), "vendor": vendor and _has_body(s.part),
             **({"bore_z": sum((s.anchor[i] - s.center[i]) * v for i, v in enumerate(mechanics.frame(s)[2]))}
                if s.bore_radius else {})}

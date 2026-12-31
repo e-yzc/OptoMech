@@ -1,0 +1,38 @@
+# 780HP relay at the nominal AL2550-B back focal distances.
+# One seated end and a short jacket section of each patch cord are installed.
+name: FC/PC launch and FC/APC reception
+table: {part: MB4560/M, corner: [-112.5, -137.5]}
+mount_defaults: {post: TR30/M, post_holder: PH30/M, base: BA1S/M}
+sources:
+  - name: send
+    type: gaussian
+    part: SM1FC
+    fiber: 780HP
+    fiber_end: {fiber_index: 1.45}
+    position: [0, 0, 75]
+    axis: [1, 0, 0]
+    wavelength_nm: 780
+    rays: 2000
+    cable: {part: P1-780A-FC-1, route_mm: [[-100, 0, 75], [-100, 80, 75]], bend_radius_mm: 30}
+    mount: {optic_mount: LMR1/M}
+elements:
+  - name: collimate
+    part: AL2550-B
+    position: [49.03123353, 0, 75]
+    axis: [1, 0, 0]
+    flip: true
+    mount: {optic_mount: "13-787"}
+  - name: focus
+    part: AL2550-B
+    position: [125, 0, 75]
+    axis: [1, 0, 0]
+    mount: {optic_mount: "13-787"}
+  - name: receive
+    part: SM1FCA2
+    fiber: 780HP
+    fiber_end: {fiber_index: 1.45, angle_deg: 8, clock_deg: -90}
+    # Stop = nominal image point minus the seated tip displacement.
+    position: [174.10945371, 0, 75.005538]
+    axis: [1, 0, 0]
+    cable: {part: P3-780A-FC-1, length_mm: 100}
+    mount: {optic_mount: LMR1/M}

@@ -74,7 +74,21 @@ double power(const Value& node) {
     return node.has("power") ? positive(node.get("power")) : 1;
 }
 
-void launch(Scene& scene, const Value& spec, I wi, LaunchMode mode) {
+void mounting(Scene& scene, Element& e, const Value& spec) {
+    if (spec.has("mount")) {
+        e.mount = spec.get("mount");
+        require(e.mount.is_map(), "expected a mount mapping");
+        e.mount.fields.insert(scene.mount_defaults.fields.begin(), scene.mount_defaults.fields.end());
+    }
+    if (spec.has("base_deg")) {
+        e.base_deg = std::fmod(dimension(spec.get("base_deg").number()), 360.);
+        if (e.base_deg < 0) e.base_deg += 360;
+    }
+}
+
+#include "fiber_scene.h"
+
+void launch(Scene& scene, Records& records, const Value& spec, I wi, LaunchMode mode) {
     const bool defer=mode==LaunchMode::Batched, inventory=mode==LaunchMode::Inventory;
     Source source{};
     source.name = spec.get("name").text();
@@ -92,8 +106,29 @@ void launch(Scene& scene, const Value& spec, I wi, LaunchMode mode) {
         scene.polarized = true;
     }
     if (spec.has("body")) source.body = spec.get("body");
+    const bool fiber = spec.has("part");
+    double flux = power(spec);
+    if (fiber) {
+        require(source.type == "gaussian" && spec.has("fiber_end") && spec.has("fiber"),
+                "a fibre source requires gaussian, fiber and fiber_end");
+        spec.keys({"name", "type", "part", "fiber", "fiber_end", "position", "axis", "yaw_deg", "pitch_deg",
+                   "wavelength_nm", "mount", "base_deg", "cable", "linewidth_nm", "linewidth_mhz", "line_shape",
+                   "rays", "power", "polarization"});
+        Element plate{};
+        plate.name = source.name;
+        plate.type = "detector"; // mechanical proxy only, never enters the optical surface list
+        plate.part = spec.get("part").text();
+        plate.position = source.position;
+        plate.axis = reverse(source.axis);
+        mounting(scene,plate,spec);
+        fiber_adapter(plate,spec,records);
+        source.waist_diameter = 2*adapter_radius(plate,records,source.wavelength_nm);
+        source.position = plate.facet->position;
+        source.axis = plate.facet->launch;
+        flux *= plate.facet->transmission;
+        scene.launch_plates.push_back(std::move(plate));
+    }
     auto frame = frame_from_axis(source.axis);
-    const double flux = power(spec);
     source.power = flux;
     auto emit = [&](Vec pos, Vec dir, double weight) {
         scene.rays.push_back({source.name, pos, dir, weight, source.wavelength_nm, 0, wi});
@@ -121,7 +156,7 @@ void launch(Scene& scene, const Value& spec, I wi, LaunchMode mode) {
     } else if (source.type == "collimated" || source.type == "gaussian" || source.type == "point") {
         const bool gaussian = source.type == "gaussian", point = source.type == "point";
         if (gaussian) {
-            spec.keys({"name", "type", "position", "axis", "yaw_deg", "pitch_deg", "wavelength_nm",
+            if (!fiber) spec.keys({"name", "type", "position", "axis", "yaw_deg", "pitch_deg", "wavelength_nm",
                        "waist_diameter", "waist_position", "linewidth_nm", "linewidth_mhz", "line_shape", "rays", "power", "body", "polarization"});
             source.waist_position = dimension(spec.num("waist_position", 0));
         } else if (point) {
@@ -131,7 +166,7 @@ void launch(Scene& scene, const Value& spec, I wi, LaunchMode mode) {
             spec.keys({"name", "type", "position", "axis", "yaw_deg", "pitch_deg", "wavelength_nm",
                        "diameter", "diffraction", "linewidth_nm", "linewidth_mhz", "line_shape", "rays", "power", "body", "polarization"});
         }
-        const double diameter = positive(spec.get(gaussian ? "waist_diameter" : point ? "half_angle_deg" : "diameter"));
+        const double diameter = fiber ? source.waist_diameter : positive(spec.get(gaussian ? "waist_diameter" : point ? "half_angle_deg" : "diameter"));
         source.waist_diameter = diameter;
         source.wave = gaussian || (spec.has("diffraction") && spec.get("diffraction").boolean());
         scene.wave |= source.wave;
@@ -445,32 +480,26 @@ void element(Scene& scene, Records& records, const Value& spec, std::vector<Surf
     e.name = spec.get("name").text();
     e.position = spec.get("position").vec();
     e.axis = axis_of(spec);
-    if (spec.has("mount")) {
-        e.mount = spec.get("mount");
-        require(e.mount.is_map(), "expected a mount mapping");
-        e.mount.fields.insert(scene.mount_defaults.fields.begin(), scene.mount_defaults.fields.end());
-    }
-    if (spec.has("base_deg")) {
-        e.base_deg = std::fmod(dimension(spec.get("base_deg").number()), 360.);
-        if (e.base_deg < 0) e.base_deg += 360;
-    }
+    mounting(scene,e,spec);
 
     Value params;
     if (spec.has("part")) {
         spec.keys({"name", "position", "axis", "yaw_deg", "pitch_deg", "mount", "base_deg", "part", "type", "flip",
                    "transmission_axis_deg", "fast_axis_deg", "rf_mhz", "order", "orders", "sound_deg", "groove_deg",
-                   "trace_substrate", "wedge_azimuth_deg", "roll_deg", "fiber"});
+                   "trace_substrate", "wedge_azimuth_deg", "roll_deg", "fiber", "fiber_end", "cable"});
         e.part = spec.get("part").text();
         const auto& part = records.part(e.part);
         e.type = part.get("kind").text();
         if (e.type == "fiber_mount") {
             require(spec.has("fiber"), "a fibre mount needs a catalog fiber");
+            fiber_adapter(e,spec,records);
             e.type = "detector";
             params.kind = Value::Mapping;
             params.fields["fiber"] = spec.get("fiber");
             params.fields["clear_aperture"] = part.get("mechanical").get("clear_aperture");
         } else {
-            require(!spec.has("fiber"), "fiber requires a fibre mount or inline detector");
+            require(!spec.has("fiber") && !spec.has("fiber_end") && !spec.has("cable"),
+                    "fiber requires a fibre mount or inline detector");
             params = part.get("optical");
         }
         require(spec.str("type", e.type) == e.type, "part and type disagree");
@@ -566,19 +595,8 @@ void element(Scene& scene, Records& records, const Value& spec, std::vector<Surf
         if (params.has("fiber")) {
             require(!params.has("mode_field_diameter"), "specify either fiber or mode_field_diameter");
             e.fiber=params.get("fiber").text();
-            const auto& part = records.part(e.fiber);
-            require(part.get("kind").text() == "fiber", "expected a catalog fibre");
-            const auto& fit = part.get("mode_fit");
-            const auto& band = part.get("optical").get("wavelength_range_nm").list();
-            for (const auto& s : scene.sources) {
-                const double nm = s.wavelength_nm;
-                require(nm >= band.at(0).number() && nm <= band.at(1).number(), "source outside fibre band");
-                const double v = fit.get("v_nm").number()/nm;
-                double ratio = 0;
-                for (const auto& term : fit.get("terms").list())
-                    ratio += term.list().at(0).number()*std::pow(v, term.list().at(1).number());
-                e.mode_radii[nm] = fit.get("scale_mm").number()*ratio;
-            }
+            for (const auto& s : scene.sources)
+                e.mode_radii[s.wavelength_nm] = adapter_radius(e,records,s.wavelength_nm);
         } else if (params.has("mode_field_diameter")) {
             double radius = positive(params.get("mode_field_diameter"))/2;
             for (const auto& s : scene.sources) e.mode_radii[s.wavelength_nm] = radius;
@@ -669,6 +687,10 @@ void element(Scene& scene, Records& records, const Value& spec, std::vector<Surf
                        e.type == "polarizer" ? KIND_POLARIZER : e.type == "waveplate" ? KIND_WAVEPLATE :
                        e.type == "faraday_rotator" ? KIND_FARADAY : KIND_DETECTOR;
         Surface face(e, kind, opening, stop);
+        if (e.facet) {
+            face.origin = e.facet->position;
+            face.frame = frame_from_axis(reverse(e.facet->launch));
+        }
         if (kind == KIND_MONITOR) {
             auto direction = params.str("direction","both");
             require(direction == "forward" || direction == "backward" || direction == "both",
@@ -929,7 +951,7 @@ Scene build_scene(const Value& root, Records& records, LaunchMode mode) {
         auto where = std::find(wavelengths.begin(), wavelengths.end(), nm);
         const auto wi = where - wavelengths.begin();
         if (where == wavelengths.end()) wavelengths.push_back(nm);
-        launch(scene, src, wi, mode);
+        launch(scene, records, src, wi, mode);
     }
     require(!scene.sources.empty(), "scene has no sources");
     std::vector<Surface> faces, edges;

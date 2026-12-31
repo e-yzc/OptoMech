@@ -986,6 +986,12 @@ def summarize(scene: Scene, res: TraceResult, use_vendor: bool = False, collisio
         entry = detectors[el.name] = (detector_report(hits, fields(res), mixed_sources=mixed,
                                                       fiber_paths=fiber_paths, interactive=interactive, quality=quality)
                                       if hits is not None else {"rays": 0, "power": 0.0})
+        if el.fiber_port:
+            t = el.fiber_port.end.transmission
+            for result in (entry, *by_source.values()):
+                block = result.get("wave")
+                if block and block.get("coupled_power") is not None:
+                    block.update(facet_transmission=round(t, 9), guided_power=_power(t * block["coupled_power"]))
         if by_source:
             entry["by_source"] = by_source
             if mixed:
@@ -1108,4 +1114,9 @@ def summarize(scene: Scene, res: TraceResult, use_vendor: bool = False, collisio
         measured = physical_optics(scene, result=res, **scene.physical_field).report
         report["physical"] = measured
         diagnostics.extend(f"Physical field at '{measured['detector']}': {msg}" for msg in measured["diagnostics"])
+    fc = {el.name: el.fiber_port.report() for el in scene.elements if el.fiber_port}
+    fc.update({src.name: src.fiber_port.report() for src in scene.sources
+               if src.fiber_port and src.spectral_parent in (None, src.name)})
+    if fc:
+        report["fiber_ports"] = fc
     return report

@@ -464,6 +464,7 @@ NF1064-44,filter,STEP measurement,agrees,diameter | thickness,clear_aperture,51a
 NF488-15,filter,STEP measurement,agrees,diameter | thickness,clear_aperture,053ae84e9905c58a,1bcc9595affd57153670ca943d66c05a9941501c246d60d0ec366fe6d17a110d
 NF533-17,filter,STEP measurement,agrees,diameter | thickness,clear_aperture,44ad780f7007e5ba,2c976101aed32e8014201ed3f03d2eb20f3a0b353d53592c5e2fde8b5aa189c0
 NF633-25,filter,STEP measurement,agrees,diameter | thickness,clear_aperture,cf4de47f9b83642b,d4427922cd692fd92497aec8a4a6194644661a52801d2e7857f2dfa408190b99
+P1-780A-FC-1,fiber_cable,STEP measurement,agrees,plug_diameter | plug_front_x | plug_length,jacket_diameter | length,68cb638275d6d3ac,640014133a1241d7d123702b6a62d46541e15117edd7a3b532a452bc97adeaa3
 P1000K,block,STEP measurement,agrees,diameter | thickness,hole_diameter,4931cb200214f30e,178ac4e49555a012bc5c43df16382d8f8497a8d4e2b5f62e1158e5a24f71b33d
 P100HK,block,STEP measurement,agrees,diameter | thickness,hole_diameter,2dcf1aaa2966da9d,773a5840512cbd75120a04ea710f10b0123c49c61643f1eb637d1aebcf97076a
 P100K,block,STEP measurement,agrees,diameter | thickness,hole_diameter,1e6d99148da13300,807d2513bf80bcfbe0eb523499c137fcdb78a05e6677b6bd93b07eca01baadd2
@@ -474,6 +475,7 @@ P200K,block,STEP measurement,agrees,diameter | thickness,hole_diameter,5a7360a1c
 P20K,block,STEP measurement,agrees,diameter | thickness,hole_diameter,c3ae9321c591b430,71a2c06edc5834d81a69483021fc66f8eb1dc509d8d71b3d5c74787915b5f0aa
 P25HK,block,STEP measurement,agrees,diameter | thickness,hole_diameter,b3c4d8be29674fcb,26ab481065d4d0164ba15d7f7dbe113ca06da34f1c628858df81ee535c3b8012
 P25K,block,STEP measurement,agrees,diameter | thickness,hole_diameter,340448b32fb72152,a329d1f147530b5cea6ec3a58c039d945cca127b99edd30a4dfeb11870e2a1b4
+P3-780A-FC-1,fiber_cable,STEP measurement,agrees,plug_diameter | plug_front_x | plug_length,jacket_diameter | length,6fee244c0f193622,e9a1b7e4a3f9f602cb496cbb72f4eea2beed4d0e7532c398b3c6559808abc93a
 P300K,block,STEP measurement,agrees,diameter | thickness,hole_diameter,64847f75eb25b33d,03930af42712e84d20d91b4b1298a82960b93f46ffb37d80eb3d998b8abe20fd
 P30K,block,STEP measurement,agrees,diameter | thickness,hole_diameter,a10cca7a1be3c63e,0a81aa38263a62e3500e90acbe92c8cd80172943b12491f5c5949061a44c021f
 P500K,block,STEP measurement,agrees,diameter | thickness,hole_diameter,10b1ee4521d39887,8fcc1d49702dc912cb0840768d65702856e8bf5aa4cbdebfda7e5776ec11d3dd

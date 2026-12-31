@@ -346,7 +346,12 @@ These records describe the real refractive index only. Verify current glass avai
 
 ## Connector plates and measured lens rims
 
-A `fiber_mount` takes the part slot of a detector with a separate `fiber` field.
+A `fiber_mount` takes the part slot of a detector or Gaussian source with a separate `fiber` field.
+A `fiber_cable` names a matching optical fibre, operating band and polish angle.
+Mechanical dimensions include the connector, nominal key width, tip-to-tip length,
+jacket diameter, plug front and boot exit relative to the core, plug diameter and
+`tip_from_stop` along the inward ferrule axis at first contact. The latter has the
+opposite sign to YAML `tip_offset_mm`. See [patch cord measurements](fc-cable-step.md).
 Use the [mounted receiver example](../examples/fiber_mount.yaml). The active datum
 is the ferrule stop. The plate front sits at `plate_front_x` along the incoming axis.
 A threaded carrier needs a matching `internal_thread` and measured `thread_seat_x`.

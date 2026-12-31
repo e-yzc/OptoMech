@@ -385,9 +385,20 @@ std::vector<Assembly> pack_mechanics(Scene& scene, Records& records, om::transpo
         fixed.push_back(body);
         labels.emplace_back(name, "obstacle");
     }
+    scene.support_notes.clear();
+    std::map<std::string,std::string> cables;
+    const auto bench = scene.bench_elements();
+    for (const auto* el : bench) if (!el->cable.empty()) {
+        const auto& m = mechanical(records,el->cable,"fiber_cable");
+        if (m.has("fit_note")) scene.support_notes.push_back("'" + el->name + "': " + m.str("fit_note"));
+        cables[el->name] = el->cable;
+        for (size_t i=0; i<el->cable_bodies.size(); ++i) {
+            fixed.push_back(el->cable_bodies[i]);
+            labels.emplace_back(el->name,i ? "fiber_cable" : "fiber_plug");
+        }
+    }
     add_cages(scene, t, fixed, labels);
     const size_t upfront = fixed.size();
-    scene.support_notes.clear();
     for (const auto& source : scene.sources) {
         if (source.body.is_null()) continue;
         source.body.keys({"size"});
@@ -406,7 +417,8 @@ std::vector<Assembly> pack_mechanics(Scene& scene, Records& records, om::transpo
     }
     std::vector<Stack> stacks;
     std::vector<Support> supports;
-    for (const auto& e : scene.elements) {
+    for (const auto* item : bench) {
+        const auto& e = *item;
         if (e.mount.is_null()) {
             if (!std::isnan(e.base_deg)) throw std::invalid_argument(e.name + ": base_deg requires a mount");
             continue;
@@ -425,7 +437,11 @@ std::vector<Assembly> pack_mechanics(Scene& scene, Records& records, om::transpo
         packed.body_parts.push_back(part);
     };
     packed.body_stride = physics::NB;
-    for (size_t i = 0; i < upfront; ++i) append(labels[i].first, labels[i].second, "", fixed[i]);
+    for (size_t i = 0; i < upfront; ++i) {
+        const auto& [name,role] = labels[i];
+        const bool cable = role=="fiber_plug" || role=="fiber_cable";
+        append(name,role,cable ? cables.at(name) : "",fixed[i]);
+    }
     std::vector<Assembly> out;
     if (t) {
         auto placement=fixed;

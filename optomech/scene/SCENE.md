@@ -236,6 +236,21 @@ polarization: {jones: ["0.6", "0.8j"]} # a Jones vector [Ex, Ey] along local x a
 A Jones vector is normalized to unit length (the source's `power` is its power); its phases are for a field
 exp(i (k z - omega t)), so right circular is [1, -i] / sqrt(2).
 
+## FC launch and reception
+
+Use `part: SM1FC` for PC or `part: SM1FCA2` for APC on a Gaussian source or
+receiver element. Give `fiber: 780HP` and `fiber_end: {fiber_index: 1.45}`
+for PC or `fiber_end: {fiber_index: 1.45, angle_deg: 8, clock_deg: -90}` for
+APC. The index here is illustrative. Omit the Gaussian waist. Position the
+adapter stop and point the plate axis along nominal propagation. Add
+`cable: {part: P1-780A-FC-1, length_mm: 100}` for the PC plug or use P3-780A-FC-1
+for APC. The jacket starts at the boot exit. A world-space `route_mm` list
+can replace `length_mm`. The cable sets first contact unless overridden by
+`fiber_end.tip_offset_mm` (positive outward). Source power precedes the facet.
+Read receiver `wave.guided_power` for coupled power after transmission.
+See [seating and routing](../../docs/fiber-end.md) and the
+[complete relay](../../examples/fiber_ports.yaml).
+
 ## Elements
 
 Use a catalog part wherever one exists: the part supplies the optical prescription and its size.

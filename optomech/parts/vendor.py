@@ -365,6 +365,13 @@ def _measure_body(record: dict, body) -> dict[str, Any]:
         return {"axis_height": -lo[2], "width": size[1], "thickness": size[0], "height": size[2]}
     if kind == "detector":  # a camera body, in the hardware frame: x along the light, z up
         return {"axis_height": -lo[2], "width": size[1], "thickness": size[0], "height": size[2], "body_offset": (lo[0] + hi[0]) / 2}
+    if kind == "fiber_cable":
+        # Isolate the seated end. The coiled STEP layout is not a cable length datum.
+        boxes = [s.bounding_box() for s in body.solids() if s.bounding_box().max.X < 80]
+        if not boxes:
+            return {}
+        return {"plug_length": max(b.max.X for b in boxes), "plug_front_x": min(b.min.X for b in boxes),
+                "plug_diameter": max(b.max.Y for b in boxes) - min(b.min.Y for b in boxes)}
     if kind == "fiber_mount":
         lo, hi = _extent(body, main_only=False)
         return {"diameter": hi[1] - lo[1], "thickness": hi[0] - lo[0]}

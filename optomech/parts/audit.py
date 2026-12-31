@@ -28,6 +28,7 @@ _PAGE = Path(__file__).parents[1] / "view" / "static" / "catalog.html"
 
 # Where the part frame sits, by kind.
 FRAMES = {
+    "fiber_cable": "Origin at the first facet core, x along the plug into the boot. Only the seated end is used.",
     "fiber_mount": "x along the adapter axis into the connector, z toward the top. See the drawing datum in source.note.",
     "lens": "Origin midway between the two vertices. z is the optical axis, from the r1 surface to the r2 surface.",
     "mirror": "Origin at the centre of the reflecting face. z is the normal, pointing out of the face.",
@@ -119,6 +120,7 @@ def checks(record: dict) -> dict:
 
 
 _DIMENSIONS = frozenset("""
+    plug_length plug_front_x plug_diameter jacket_diameter
     diameter edge_thickness thickness width axis_height clear_aperture optic_diameter size cube_side
     min_optic_thickness max_optic_thickness optic_diameter_range post_diameter height seat_depth post_offset front_plate_thickness pitch hole_inset length
     rim_lands screw_tip_diameter screw_from_shoulder flat_rim_width shoulder_x shoulder_aperture ring_thickness ring_aperture

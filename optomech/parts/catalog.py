@@ -37,6 +37,8 @@ MECHANICAL_FIELDS = {
     "post_holder": {"height", "bore_depth", "diameter"},
     "base": {"thickness", "width", "length", "reach_min", "reach_max"},
     "adapter": {"length"},
+    "fiber_cable": {"connector", "key_width", "length", "jacket_diameter", "plug_length", "plug_front_x", "plug_diameter",
+                    "tip_from_stop"},
     "fiber_mount": {"diameter", "thickness", "connector", "key_width", "external_thread", "ferrule_angle_deg",
                     "plate_thickness", "plate_front_x", "body_front_x", "connector_diameter", "clear_aperture"},
     "breadboard": {"size", "thickness", "pitch", "hole_inset"},
@@ -93,6 +95,18 @@ def _check(record: dict, path: Path) -> None:
         if record["kind"] not in ("lens", "prism") or not isinstance(r, (int, float)) or isinstance(r, bool) or not 0 <= r < 1:
             raise CatalogError(f"{path.name}: optical.ar_reflectance is a lens coating's residual reflectance per "
                                f"face (0 to 1), got {r!r} on a {record['kind']}")
+    if kind == "fiber_cable":
+        if (mech.get("connector") not in ("FC/PC", "FC/APC")
+                or not all(_positive_number(mech.get(k)) for k in ("key_width", "length", "jacket_diameter",
+                                                                  "plug_length", "plug_diameter"))
+                or not all(type(mech.get(k)) in (float, int) and math.isfinite(mech[k])
+                           for k in ("plug_front_x", "tip_from_stop"))
+                or type(optical.get("polish_angle_deg")) not in (float, int)
+                or not 0 <= optical["polish_angle_deg"] < 90
+                or (optical["polish_angle_deg"] == 0) != (mech["connector"] == "FC/PC")
+                or not mech["plug_front_x"] <= 0 < 2 * mech["plug_length"] < mech["length"]
+                or not isinstance(optical.get("fiber"), str) or not optical["fiber"] or "wavelength_range_nm" not in optical):
+            raise CatalogError(f"{path.name}: invalid FC cable dimensions, fiber or connector")
     if kind == "fiber_mount":
         if (mech.get("connector") not in ("FC/PC", "FC/APC") or mech.get("external_thread") != "SM1"
                 or not all(_positive_number(mech.get(k)) for k in ("key_width", "diameter", "thickness", "plate_thickness",

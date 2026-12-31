@@ -29,6 +29,33 @@ std::string quote(const std::string& text) {
     return s + '"';
 }
 
+std::string fiber_ports_json(const Scene& scene) {
+    std::ostringstream out;
+    out.imbue(std::locale::classic());
+    out << std::setprecision(17);
+    auto vec = [&](const char* key, const Vec& v) {
+        out << ',' << quote(key) << ":[" << v[0] << ',' << v[1] << ',' << v[2] << ']';
+    };
+    bool first = true;
+    for (const auto* e : scene.bench_elements()) if (e->facet) {
+        const auto& f = *e->facet;
+        out << (first ? R"(,"fiber_ports":{)" : ",") << quote(e->name)
+            << R"(:{"part":)" << quote(e->part) << R"(,"fiber":)" << quote(e->fiber);
+        first = false;
+        vec("tip_mm", f.position);
+        vec("stop_mm", e->position);
+        vec("launch_axis", f.launch);
+        vec("plate_axis", e->axis);
+        vec("ferrule_axis", f.outward);
+        vec("normal", f.normal);
+        out << R"(,"facet_transmission":)" << f.transmission;
+        if (!e->cable.empty()) out << R"(,"cable":)" << quote(e->cable);
+        out << '}';
+    }
+    if (!first) out << '}';
+    return out.str();
+}
+
 namespace {
 struct Comma {
     bool first = true;
@@ -63,7 +90,8 @@ void ghost_report(std::ostream& out, const Rows& rows, int order) {
 }
 
 void detector(std::ostream& out, const Rows& rows, const Scene& scene, const Rows* ghosts = nullptr,
-              int order = 0, const SourceWaves* waves = nullptr, const Wave* plane = nullptr) {
+              int order = 0, const SourceWaves* waves = nullptr, const Wave* plane = nullptr,
+              const FiberFacet* facet = nullptr) {
     std::vector<double> x,y,d,power,opl;
     for (const auto* h : rows) {
         if (h->power <= 0) continue;
@@ -79,6 +107,11 @@ void detector(std::ostream& out, const Rows& rows, const Scene& scene, const Row
     const bool mixed = waves && !rows.empty() && std::any_of(rows.begin(), rows.end(),
         [&](const Hit* h) { return h->source != rows.front()->source; });
     if (waves && !mixed && waves->size() == 1) plane = &waves->begin()->second;
+    auto facet_power = [&](double coupled) {
+        if (facet) out << R"(,"coupled_power":)" << number(coupled)
+                       << R"(,"facet_transmission":)" << number(facet->transmission)
+                       << R"(,"guided_power":)" << number(coupled * facet->transmission);
+    };
     if (plane) {
         out << R"(,"wave":{"model":)" << (plane->radius ? R"("free_space_gaussian")" : R"("beamlets")")
             << R"(,"paths":)" << plane->paths
@@ -97,6 +130,7 @@ void detector(std::ostream& out, const Rows& rows, const Scene& scene, const Row
                 << R"(,"spread_error_rad":)" << number(plane->spread)
                 << R"(,"tilt_error_rad":)" << number(plane->tilt);
         if (plane->coupling) out << R"(,"coupling_model":"field","coupling":)" << number(*plane->coupling);
+        if (plane->coupling) facet_power(*plane->coupling * plane->coherent_power);
         out << '}';
     } else if (mixed && !waves->empty()) {
         // Different sources do not interfere. Each mode projection uses the
@@ -115,6 +149,7 @@ void detector(std::ostream& out, const Rows& rows, const Scene& scene, const Row
         }
         out << R"(,"wave":{"model":"beamlets","port_power":)" << number(total);
         if (valid) out << R"(,"coupling_model":"field","coupling":)" << number(coherent ? guided/coherent : 0.);
+        if (valid) facet_power(guided);
         out << '}';
     }
     if (scene.polarized && s.power > 1e-300 && std::any_of(rows.begin(), rows.end(), has_field)) {
@@ -130,7 +165,7 @@ void detector(std::ostream& out, const Rows& rows, const Scene& scene, const Row
             Comma comma;
             for (const auto& [source, hits] : sources) {
                 out << comma() << quote(source) << ':';
-                detector(out, hits, scene, nullptr, 0, nullptr, waves->count(source) ? &waves->at(source) : nullptr);
+                detector(out, hits, scene, nullptr, 0, nullptr, waves->count(source) ? &waves->at(source) : nullptr, facet);
             }
             out << '}';
         }
@@ -203,12 +238,15 @@ std::string geometric_report(Scene&& scene, const ReportOptions& options, std::s
     out << std::setprecision(17) << std::boolalpha;
     out << R"({"mode":)" << (direct ? R"("free_space_gaussian")" : params.wave_history ? R"("beamlets")" : R"("geometric")")
         << R"(,"scene":)" << quote(scene.name);
+    out << fiber_ports_json(scene);
     if (scene.wave) out << R"(,"field_calculated":)" << params.wave_history;
     if (params.ghost_order) out << R"(,"ghost_order":)" << params.ghost_order;
     out << R"(,"rays_launched":)" << scene.rays_launched
         << R"(,"rays_blocked":)" << result.blocked << R"(,"rays_escaped":)" << result.escaped
         << R"(,"total_internal_reflections":)" << result.total_internal_reflections
         << R"(,"detectors":{)";
+    std::map<std::string,const FiberFacet*> facets;
+    for (const auto& e : scene.elements) if (e.facet) facets.emplace(e.name,&*e.facet);
     std::map<std::string,std::vector<const Hit*>> by_detector;
     for (const auto& e : scene.elements)
         if (e.type == "detector" || e.type == "monitor") by_detector[e.name];
@@ -219,7 +257,7 @@ std::string geometric_report(Scene&& scene, const ReportOptions& options, std::s
     for (const auto& [name,rows] : by_detector) {
         out << comma() << quote(name) << ':';
         detector(out, rows, scene, params.ghost_order ? &ghosts[name] : nullptr,
-                 int(params.ghost_order), &waves[name]);
+                 int(params.ghost_order), &waves[name], nullptr, facets[name]);
     }
     out << R"(},"surfaces":[)";
     comma = {};

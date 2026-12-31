@@ -184,9 +184,11 @@ def primitive_bodies(scene, built: dict | None = None, keepouts=()) -> list[Shap
     """Every body the primitive collision check compares: the optic envelopes, the hardware shapes of the mount stacks
     (thread adapters left out: they sit inside what they join), laser boxes, the scene's obstacles and any extra
     keep-out boxes. The breadboard is separate (table_slab)."""
+    from ..scene.fiber_ports import hardware_scene
     from . import build
 
     built = build(scene) if built is None else built
+    scene = hardware_scene(scene)
     bodies = [e for e in (optic_envelope(el) for el in scene.elements) if e is not None]
     if scene.cages:
         # A rectangular chip rests on its edges. Its circumscribed circle would penetrate both jaws.

@@ -81,7 +81,11 @@ def _linewidth(spec: dict, who: str, wavelength_nm: float, wave: bool) -> tuple[
     return mhz, shape
 
 
-def _build_source(spec: dict) -> Source:
+def _build_source(spec: dict, defaults: dict | None = None) -> Source:
+    if isinstance(spec, dict) and "fiber_end" in spec:
+        from .fiber_ports import fiber_source
+
+        return fiber_source(spec, defaults or {})
     if not isinstance(spec, dict) or "name" not in spec:
         raise SceneError(f"every source needs a 'name': {spec!r}")
     who = f"source '{spec['name']}'"
@@ -542,6 +546,7 @@ def scene_from_dict(data: dict, *, _installation: Scene | None = None) -> Scene:
     if not isinstance(data.get("obstacles") or [], list):
         raise SceneError("scene: 'obstacles' must be a list of box or convex solid mappings")
     obstacles = [_build_obstacle(o, i) for i, o in enumerate(data.get("obstacles") or [])]
+    defaults = _part_numbers(data.get("mount_defaults") or {}, "mount_defaults")
     sources: list[Source] = []
     for spec in data["sources"] or []:
         if isinstance(spec, dict) and "bundle" in spec:
@@ -554,7 +559,7 @@ def scene_from_dict(data: dict, *, _installation: Scene | None = None) -> Scene:
                 raise SceneError("wavelength_nm requires distinct, positive finite wavelengths in nm.")
             # Trace each line independently with the same pupil sampling. Only the first owns hardware.
             for i, nm in enumerate(lines):
-                channel = _build_source({**spec, "wavelength_nm": nm})
+                channel = _build_source({**spec, "wavelength_nm": nm}, defaults)
                 channel.power /= len(lines)
                 channel.spectral_parent = channel.name
                 if i:
@@ -562,9 +567,13 @@ def scene_from_dict(data: dict, *, _installation: Scene | None = None) -> Scene:
                     channel.body = None
                 sources.append(channel)
         else:
-            sources.append(_build_source(spec))
-    elements = [_build_element(e) for e in data["elements"] or []]
-    defaults = _part_numbers(data.get("mount_defaults") or {}, "mount_defaults")
+            sources.append(_build_source(spec, defaults))
+    if not sources:
+        raise SceneError("scene has no sources")
+    from .fiber_ports import fiber_receiver
+
+    elements = [fiber_receiver(e, sources) if isinstance(e, dict) and "fiber_end" in e else _build_element(e)
+                for e in data["elements"] or []]
     for spec, el in zip(data["elements"] or [], elements):
         if "mount_locks" in spec:
             locks = spec["mount_locks"]
@@ -577,8 +586,6 @@ def scene_from_dict(data: dict, *, _installation: Scene | None = None) -> Scene:
         if "mount" in spec:
             parts = _part_numbers(spec["mount"], f"element '{el.name}': 'mount'")
             el.mount = {**defaults, **parts} if el.mount_locks is None else parts
-    if not sources:
-        raise SceneError("scene has no sources")
     names = [s.name for s in sources] + [e.name for e in elements] + [o["name"] for o in obstacles]
     dupes = sorted({n for n in names if names.count(n) > 1})
     if dupes:

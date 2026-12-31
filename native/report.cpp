@@ -371,7 +371,8 @@ string piece(const om::transport::Packed& p, size_t i) {
 string blocker_label(const om::transport::Packed& p, size_t i) {
     static const std::map<string,string> labels{{"mount","optic mount"},{"post","post"},
         {"post_holder","post holder"},{"base","base"},{"placeholder","placeholder holder"},
-        {"camera","camera body"},{"laser","laser box"},{"stand","laser stand"}};
+        {"camera","camera body"},{"laser","laser box"},{"stand","laser stand"},
+        {"fiber_plug","fibre plug"},{"fiber_cable","fibre cable"}};
     const auto& role=p.body_roles[i];
     const auto& part=p.body_parts[i];
     if (role=="obstacle") return "the keep-out obstacle '"+p.body_names[i]+"'";
@@ -452,8 +453,10 @@ string support_advice(const Scene& scene, const om::transport::Segments& seg, si
     auto a=std::find_if(scene.assemblies.begin(),scene.assemblies.end(),[&](const auto& row){return row.name==name;});
     if (a==scene.assemblies.end()) return {};
     if (!a->reachable) {
-        auto it=std::find_if(scene.elements.begin(),scene.elements.end(),[&](const auto& e){return e.name==name;});
-        supported(it!=scene.elements.end());
+        const auto bench=scene.bench_elements();
+        auto found=std::find_if(bench.begin(),bench.end(),[&](const auto* e){return e->name==name;});
+        supported(found!=bench.end());
+        const auto* it=*found;
         double top=role=="post" ? a->mount_bottom : role=="post_holder" ? a->holder_top :
             scene.board->top+a->base_thickness;
         double beam=it->position[2];
@@ -519,7 +522,10 @@ void bench_json(std::ostream& out,const Scene& scene, Records& records,std::vect
     }
     out << R"(,"assemblies":{)";
     size_t j=0;
-    for (const auto& e:scene.elements) if (!e.mount.is_null()) {
+    const auto bench=scene.bench_elements();
+    for (const auto* item:bench) {
+        const auto& e=*item;
+        if (e.mount.is_null()) continue;
         const auto& a=scene.assemblies.at(j++);
         const auto& t=*scene.board;
         supported(a.name==e.name && a.placement_clear);
@@ -599,7 +605,9 @@ void bench_json(std::ostream& out,const Scene& scene, Records& records,std::vect
     notes.insert(notes.end(),scene.support_notes.begin(),scene.support_notes.end());
     out << R"(},"unmounted":[)";
     bool first=true;
-    for (const auto& e:scene.elements) if (e.mount.is_null() && e.type!="monitor" && !held.count(e.name)) {
+    for (const auto* item:bench) {
+        const auto& e=*item;
+        if (!e.mount.is_null() || e.type=="monitor" || held.count(e.name)) continue;
         out << (first ? "" : ",") << quote(e.name);
         first=false;
     }
@@ -734,6 +742,9 @@ string light_report(const Scene& scene,const Element& e,const Rows& rows,const S
             if (!e.mode_radii.empty()) {
                 supported(arrived>0 && w->coupling);
                 out << R"(,"coupling":)" << rounded(guided/arrived) << R"(,"coupled_power":)" << power(guided);
+                if (e.facet)
+                    out << R"(,"facet_transmission":)" << rounded(e.facet->transmission,9)
+                        << R"(,"guided_power":)" << power(reported_value(power(guided)) * e.facet->transmission);
             }
             if (error>.05) {
                 out << R"(,"beamlet_phase_error_rad":)" << rounded(error,3);
@@ -953,7 +964,7 @@ string inline_report(Value root, Records& records, size_t workers, bool primitiv
     auto out=stream();
     out << R"({"scene":)" << quote(scene.name) << R"(,"device":"cpu","dtype":"float64","rays_launched":)"
         << scene.rays_launched << R"(,"rays_escaped":)" << r.escaped << R"(,"rays_blocked":)" << r.blocked
-        << R"(,"chief_rays":{)";
+        << fiber_ports_json(scene) << R"(,"chief_rays":{)";
     double total=0;
     std::map<size_t,std::vector<size_t>> paths;
     for (size_t i=0; i<seg.ray.size(); ++i) paths[seg.ray[i]].push_back(i);

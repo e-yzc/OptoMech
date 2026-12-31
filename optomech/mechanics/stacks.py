@@ -33,7 +33,9 @@ _REQUIRED_MOUNT_KEYS = {"post", "post_holder"}
 def validate(scene) -> None:
     """Raise SceneError for mount and table mistakes that are visible without tracing."""
     from ..scene import SceneError
+    from ..scene.fiber_ports import hardware_scene
 
+    scene = hardware_scene(scene)
     table = scene.table
     if table is not None:
         unknown = set(table) - {"part", "corner"}

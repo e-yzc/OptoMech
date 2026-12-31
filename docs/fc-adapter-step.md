@@ -48,6 +48,9 @@ ring. Both plate models meet the shoulder and the repositioned ring within 0.001
 intersect each by less than 0.001 mm³. These checks do not establish thread engagement,
 tightening torque, connector clearance with a cable attached or final clocking.
 
+See the [patch cord checks](fc-cable-step.md) for first contact, shoulder gaps,
+key interference and the [mounted relay](../examples/fiber_ports.yaml).
+
 ## Reproduction
 
 With the three files cached, run
