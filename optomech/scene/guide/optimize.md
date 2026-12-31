@@ -28,6 +28,35 @@ placements. Launch totals include warm-up work. In Python use `ray_stages=(250, 
 For `objective`, `starts=4` requests deterministic multi-start search under one iteration budget.
 See [search options](../../../docs/design-optimization.md#choosing-the-search) for details.
 
+### Reading a run
+
+The editor plots merit or objective against cumulative rays. Hover over the curve or focus it and use
+the arrow keys, Home and End to inspect trials. Blue points mark improvements, grey points mark other
+trials, and the outlined marker is the independent check of the written placement. When all values are
+positive and span more than two decades, the vertical axis switches to a log scale.
+
+Use `uv run optomech optimize examples/worst_field.yaml --search-report` or set `search_report=True`
+in Python's `optimize` or MCP's `optimize_scene` to request the detailed driver. The CLI with CAD
+supports the same flag. The standalone optical binary uses compact reports. Python's `optimize_dict`
+and `optimize_design` include the `search` block automatically.
+
+- `search.search_converged` records numerical termination before verification. `search.verification`
+  distinguishes `passed`, `limits_missed` and `invalid`. Check the final targets, constraint margins
+  and scene diagnostics separately from convergence. Verification concerns optical measurements.
+- `search.history` includes the start, trials and final verification. Trial values can be null when a
+  trace is invalid. Cumulative ray counts include derivative probes and warm-up work. Earlier sampling
+  stages have their own totals under `search.stages`. The plot uses only full-resolution scores.
+- `accepted` and `rejected` count least-squares proposals. For scalar search they count improvements
+  to the best feasible-first rank and other newly scored trials, including Sobol samples. The initial
+  evaluation, cached placements and final verification are excluded. Long histories retain at most
+  512 points and set `sampled`. The counts remain exact.
+- `search.model` summarizes the final least-squares Jacobian before output rounding, with each column
+  scaled by half the variable's travel range. A rank below the column count means some movements cannot
+  be distinguished locally. The condition number is null in that case. `projected_gradient_inf` measures
+  the largest absolute component of the gradient of half the squared merit after removing outward
+  descent at active bounds. A small value can accompany a missed target. Slopes are unavailable for
+  derivative-free searches, after remounting or if the final derivatives are unreliable.
+
 For alignment on an installed mount, write the initial reading on the element, for
 example `adjust_yaw_deg: 0` on a KM100 mirror, then use
 `{of: M, vary: adjust_yaw_deg, min: -1, max: 1}` in `variables`. This keeps the

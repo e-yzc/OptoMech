@@ -16,6 +16,85 @@ function newVariable(of,vary,stack) {
 }
 const measure = name => name === 'rms_radius_mm' ? 'RMS radius (mm)' : String(name || '').replaceAll('_',' ');
 
+// Plot only measured points. The line follows improvements, while the
+// final independent trace gets its own marker, including after rounding.
+function progressPlot(h, fmt, result) {
+  const {history,accepted,rejected,sampled} = result.search;
+  const count = n => n.toLocaleString('en-US');
+  const label = result.merit ? 'Merit' : 'Objective';
+  const points = history.filter(p=>Number.isFinite(p.value));
+  const chart = h('section',{class:'optTrend'},
+    h('div',{class:'optLegend'}, h('strong',{text:label+' history'}),
+      h('span',{text:count(result.rays_traced)+' rays traced'})));
+  const stats = h('div',{class:'optCounts'},
+    h('span',{text:result.iterations+' iterations'}),
+    h('span',{class:'optImproved',text:accepted+(result.merit?' accepted':' improvements')}),
+    h('span',{text:rejected+(result.merit?' rejected':' other trials')}));
+  if (!points.length) {
+    chart.append(stats);
+    return chart;
+  }
+  const values = points.map(p=>p.value);
+  const hi = Math.max(...values), lo = Math.min(...values);
+  const log = lo > 0 && hi/lo > 100;
+  const scale = log ? Math.log10 : x=>x;
+  const range = scale(hi)-scale(lo);
+  const first = history[0].rays, last = history.at(-1).rays;
+  const x = p => 2 + 96*(p.rays-first)/(last-first || 1);
+  const y = p => range ? 7 + 86*(scale(hi)-scale(p.value))/range : 50;
+  const svg = (tag,attrs) => {
+    const node = document.createElementNS('http://www.w3.org/2000/svg',tag);
+    for (const [key,value] of Object.entries(attrs)) node.setAttribute(key,value);
+    return node;
+  };
+  const plot = svg('svg',{'aria-hidden':true,width:'100%',height:'100%'});
+  const line = (x1,y1,x2,y2,cls) => svg('line',{x1:x1+'%',y1:y1+'%',x2:x2+'%',y2:y2+'%',class:cls});
+  for (const row of [7,50,93]) plot.append(line(0,row,100,row,'grid'));
+  let previous;
+  for (const p of points) {
+    if (p.kind === 'rejected') continue;
+    if (previous) plot.append(line(x(previous),y(previous),x(p),y(p),p.kind==='verification'?'check':'path'));
+    previous = p;
+  }
+  for (const p of points) plot.append(svg('circle',{cx:x(p)+'%',cy:y(p)+'%',
+    r:p.kind==='verification'?4:p.kind==='rejected'?2:3,class:p.kind}));
+  const cursor = line(0,0,0,100,'cursor');
+  plot.append(cursor);
+  const readout = h('div',{class:'optReadout'});
+  const canvas = h('div',{class:'optPlot',role:'slider',tabindex:0,'aria-label':label+' history',
+    'aria-valuemin':0,'aria-valuemax':history.length-1},plot);
+  let selected;
+  function select(i) {
+    selected = Math.max(0,Math.min(i,history.length-1));
+    const p = history[selected];
+    const title = p.kind==='verification' ? 'Final check' : p.kind==='start' ? 'Start' :
+      'Trial '+p.trial+' · '+(result.merit ? p.kind : p.kind==='accepted'?'improved':'no gain');
+    const text = title+' · '+count(p.rays)+' rays · '+fmt(p.value)+(p.value==null?' · invalid':p.feasible===false?' · limits missed':'');
+    readout.textContent = text;
+    canvas.setAttribute('aria-valuenow',selected);
+    canvas.setAttribute('aria-valuetext',text);
+    for (const attr of ['x1','x2']) cursor.setAttribute(attr,x(p)+'%');
+  }
+  canvas.onpointermove = canvas.onpointerdown = e => {
+    const rect = canvas.getBoundingClientRect(), pos = 100*(e.clientX-rect.left)/rect.width;
+    let nearest = 0;
+    history.forEach((p,i)=>{if (Math.abs(x(p)-pos)<=Math.abs(x(history[nearest])-pos)) nearest=i;});
+    select(nearest);
+  };
+  canvas.onkeydown = e => {
+    const i = {ArrowLeft:selected-1,ArrowDown:selected-1,ArrowRight:selected+1,ArrowUp:selected+1,
+      Home:0,End:history.length-1}[e.key];
+    if (i !== undefined) {e.preventDefault();select(i);}
+  };
+  select(history.length-1);
+  chart.append(h('div',{class:'optGraph'},
+    h('div',{class:'optTicks'},h('span',{text:fmt(hi)}),h('span',{text:log?'log':''}),h('span',{text:fmt(lo)})),
+    canvas,h('div',{class:'optEnds'},h('span',{text:count(first)}),h('span',{text:count(last)}))),
+    readout,stats);
+  if (sampled) chart.append(h('div',{class:'meta',text:'Showing a sample of trials. Counts include all trials.'}));
+  return chart;
+}
+
 export function optimizerPanel({$,h,num,setIssues,getJSON,locks,ready,draftEntries,apply,trialChanged,highlight,selectionNames}) {
   const form = $('optForm'), output = $('optResult'), run = $('optRun'), goal = $('optDetector');
   const motion = $('optMotion'), clear = $('optClear');
@@ -207,7 +286,7 @@ export function optimizerPanel({$,h,num,setIssues,getJSON,locks,ready,draftEntri
   function render(result) {
     resultDraft = JSON.stringify(draftEntries());
     const {converged,valid,feasible,all_targets_met:met,variables,targets=[]} = result;
-    const rejected = valid === false || feasible === false;
+    const rejected = valid === false || feasible === false || result.search?.verification==='invalid';
     const actions = h('div',{class:'trialActions'});
     const header = h('div',{class:'optSummary'},actions);
     output.replaceChildren(header);
@@ -224,12 +303,50 @@ export function optimizerPanel({$,h,num,setIssues,getJSON,locks,ready,draftEntri
     if (metrics.length) header.append(line(metrics[0],'optMetric'));
     const status = (value,yes,no) => value == null ? null : h('span',{class:value?'ok':'miss',text:value?yes:no});
     header.append(h('div',{class:'optStatus'},
-      status(valid,'Valid','Invalid'),status(feasible,'Feasible','Infeasible'),
-      status(converged,'Converged','Did not converge'),status(met,'Targets met','Targets missed')));
-    if (metrics.length > 1) output.append(...metrics.slice(1).map(text=>line(text,'optMetric')));
+      status(result.search?null:valid,'Valid','Invalid'),status(feasible,'Feasible','Infeasible'),
+      status(result.search?.search_converged ?? converged,'Converged','Did not converge'),
+      status(met,'Targets met','Targets missed'),
+      status(result.search ? result.search.verification!=='invalid' : null,'Trace valid','Invalid trace')));
+
+    if (result.search) output.append(progressPlot(h,fmt,result));
     if (result.status && result.status !== 'converged') output.append(line(result.status.replaceAll('_',' '),'meta'));
     if (result.remounted) output.append(line('Results include the updated automatic mounts.','meta'));
     if (result.reason) output.append(line(result.reason,'miss'));
+    if (result.search) {
+      const {model,strategy,verification,stages=[]} = result.search;
+      const bound = v => members(v).join(', ')+' · '+axes[v.vary];
+      const limits = variables.filter(v=>v.at_limit);
+      const fieldName = field => [field?.source,field?.field].filter(v=>v!=null).join(' / ');
+      const limiting = fieldName(result.objective_limiting_field);
+      if (limiting) output.append(line('Limiting field · '+limiting,'meta'));
+      for (const c of result.constraints || []) {
+        const field = fieldName(c.limiting_field);
+        output.append(h('div',{class:'optLimitRow'},
+          line(c.name+(field?' · '+field:'')),
+          line(fmt(c.value)+' · '+c.bound+' '+fmt(c.limit)+' · margin '+
+            (c.margin>0?'+':'')+fmt(c.margin),c.met?'ok':'miss')));
+      }
+      for (const v of limits) output.append(line(bound(v)+' at '+v.active_bound+' limit','clip'));
+      const details = h('details',{},h('summary',{text:'Solver details · '+strategy}),
+        line('Stop reason · '+result.status.replaceAll('_',' ')),
+        line('Final check · '+verification.replaceAll('_',' ')));
+      if (model) {
+        details.append(line('Jacobian rank · '+model.rank+' of '+model.columns,
+          model.rank<model.columns?'clip':''),
+          line('Condition number · '+(model.condition==null?'rank deficient':fmt(model.condition))),
+          line('Projected gradient (∞ norm) · '+fmt(model.projected_gradient_inf)),
+          line('Slopes at the search solution, scaled by half the travel range.','meta'));
+      } else if (result.merit) details.append(line('Final slopes unavailable.','meta'));
+      if (result.collision_rejections) details.append(line('Collision rejections · '+result.collision_rejections));
+      for (const s of stages) details.append(line('Warm-up · '+s.rays_per_source+' per source · '+s.rays+' rays'));
+      for (const v of result.sensitivity?.variables || []) {
+        const interval = v.holds_targets;
+        if (interval) details.append(line(bound(v)+' · estimated travel within tolerance '+
+          (interval[0]==null?'−∞':fmt(interval[0]))+' to '+(interval[1]==null?'+∞':fmt(interval[1]))+' '+v.unit));
+      }
+      output.append(details);
+    }
+    if (metrics.length > 1) output.append(...metrics.slice(1).map(text=>line(text,'optMetric')));
     if (variables.length) output.append(h('details',{},h('summary',{text:'Motion changes ('+variables.length+')'}),
       ...variables.map(v=>line(members(v).join(', ')+'  '+axes[v.vary]+'  '+fmt(v.change ?? v.shift)+' '+
         (v.unit || (angle(v.vary) ? 'deg' : 'mm'))))));

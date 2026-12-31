@@ -44,6 +44,53 @@
 }
 #optResult summary { padding:4px 0; }
 #optForm[inert] { opacity:.55; }
+
+#optResult .optTrend {
+  margin:8px 0; padding:9px 10px; border-radius:6px; border:1px solid var(--line);
+  background:var(--bg); font-size:12px; font-variant-numeric:tabular-nums;
+}
+#optResult .optLegend, #optResult .optCounts, #optResult .optLimitRow, #optResult .optEnds {
+  display:flex; flex-wrap:wrap; gap:2px 10px; justify-content:space-between; align-items:baseline;
+}
+#optResult .optGraph { display:grid; grid-template-columns:auto minmax(0,1fr); gap:1px 8px; margin:6px 0; }
+#optResult .optTicks, #optResult .optEnds { font:10px var(--mono); color:var(--muted); }
+#optResult .optTicks { display:flex; flex-direction:column; justify-content:space-between; text-align:right; padding:2px 0; }
+#optResult .optEnds { grid-column:2; }
+#optResult .optPlot { height:102px; cursor:crosshair; touch-action:pan-y; }
+#optResult .optPlot:focus-visible { outline:1px solid var(--accent); outline-offset:2px; }
+#optResult .optPlot svg { overflow:visible; display:block; }
+#optResult .optPlot .grid { stroke:var(--line); stroke-dasharray:3 4; }
+#optResult .optPlot .path { stroke:var(--accent); stroke-width:1.8; }
+#optResult .optPlot .check { stroke:var(--muted); stroke-dasharray:3 3; }
+#optResult .optPlot .accepted, #optResult .optPlot .start { fill:var(--accent); }
+#optResult .optPlot .rejected { fill:var(--muted); opacity:.62; }
+#optResult .optPlot .verification { fill:var(--bg); stroke:var(--text); stroke-width:2; }
+#optResult .optPlot .cursor { stroke:var(--text); opacity:.45; }
+#optResult .optReadout { font:11px/1.5 var(--mono); }
+#optResult .optCounts { margin-top:6px; padding-top:5px; border-top:1px solid var(--line); color:var(--muted); }
+#optResult .optImproved { color:var(--accent); }
+#optResult .optLimitRow { font-variant-numeric:tabular-nums; margin:6px 0; }
+
+
+/* Shallow bottom docks need the whole curve visible below the sticky preview. */
+@container (min-width:535px) {
+  .bottomDock #optResult .optTrend {
+    display:grid; grid-template-columns:120px minmax(150px,1fr) minmax(204px,32%);
+    column-gap:12px; align-items:center; padding:5px 10px; margin:4px 0;
+  }
+  .bottomDock #optResult .optLegend { grid-row:1 / 3; display:grid; gap:3px; }
+  .bottomDock #optResult .optLegend span { color:var(--muted); }
+  .bottomDock #optResult .optGraph { grid-area:1 / 2 / 3 / 3; margin:0; }
+  .bottomDock #optResult .optPlot { height:48px; }
+  .bottomDock #optResult .optCounts { grid-column:3; border:0; padding:0; margin:0; gap:2px 6px; font-size:11px; }
+  .bottomDock #optResult .optReadout { grid-column:3; }
+  .bottomDock #optResult .optTrend>.meta { grid-column:1/-1; }
+}
+
+@container (max-width:534px) {
+  .bottomDock #optimizer:has(#optForm[inert]) #optResult .optSummary { position:static; }
+  .bottomDock #optResult .optPlot { height:68px; }
+}
 #optForm[inert] .optSettings { position:static; }
 @container (min-width:540px) {
   #optVars fieldset { display:flex; flex-wrap:wrap; align-items:center; gap:4px 8px; }

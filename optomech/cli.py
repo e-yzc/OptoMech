@@ -241,7 +241,8 @@ def _cmd_optimize(args) -> dict:
         result, solved = optimize(text, installed=args.installed, max_iterations=args.max_iterations, png=str(image) if image else None,
                                   use_vendor=args.vendor_bodies, allow_large=args.allow_large,
                                   collision_mode=args.collision_mode, strategy=args.strategy,
-                                  starts=args.starts, ray_stages=tuple(args.ray_stages))
+                                  starts=args.starts, ray_stages=tuple(args.ray_stages),
+                                  search_report=args.search_report)
         if args.collision_mode != "cad":
             result["collision_mode"] = args.collision_mode
         if staged is not None:
@@ -598,6 +599,7 @@ def main(argv: list[str] | None = None) -> int:
     o.add_argument("--max-iterations", type=int, default=40)
     o.add_argument("--strategy", choices=("active-set", "projected", "hybrid", "poll"),
                    help="targets use active-set or projected, scalar objectives use hybrid or poll")
+    o.add_argument("--search-report", action="store_true", help="include search history and verification details")
     o.add_argument("--starts", type=int, default=1, help="scalar search starts sharing the iteration limit")
     o.add_argument("--ray-stage", type=int, action="append", default=[], dest="ray_stages",
                    help="coarse rays per sampled source before full-resolution alignment (repeat in increasing order)")

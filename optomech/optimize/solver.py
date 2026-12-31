@@ -43,6 +43,7 @@ from ..scene.yaml_input import load_yaml
 
 # What a target's residuals are lives in residuals.py; what is said about the solution and how it is written
 # out, in report.py. Every name is re-exported here.
+from .progress import Progress, local_model
 from .report import (
     _COORDS,
     _DIGITS,
@@ -118,6 +119,9 @@ class _Problem:
         self.couplings = any(t.measure == "coupling" for t in self.targets)
         self.placed = {s["name"]: s for s in [*self.data["sources"], *self.data["elements"]]}
         self.axes = {**{s.name: s.frame[2] for s in self.scene.sources}, **{e.name: e.axis for e in self.scene.elements}}
+        self.strategy = "active-set"
+        self.progress = Progress()
+        self.stages: list[dict] = []
         self.traces = 0
         # A slope across a switch between pupil integration and beamlets is not a physical derivative.
         self.beam_switches: set[str] = set()
@@ -484,6 +488,11 @@ def _solve(problem: _Problem, max_iterations: int, x0: np.ndarray | None = None,
         raise SceneError("optimize: the targets give no finite number in the scene as written (a measure of a beam "
                          "that is not there); trace the scene and act on its diagnostics first")
     start = run
+    problem.strategy = strategy
+    progress = getattr(problem, "progress", None)
+    if progress is not None and initial_run is None:
+        progress.record(start_merit, problem.rays, "start")
+    current_merit = start_merit
     bad_slopes = 0
     # Reserve the end Jacobian and verification trace, even for rejected trials.
     owed = len(variables) + 1
@@ -536,11 +545,16 @@ def _solve(problem: _Problem, max_iterations: int, x0: np.ndarray | None = None,
                                  lower.tolist(), upper.tolist(), damping)
 
     def evaluate(candidate):
-        nonlocal trial, trial_run, trial_blocks
+        nonlocal trial, trial_run, trial_blocks, current_merit
         trial = candidate
         trial_run = problem.trial(candidate.tolist())
         trial_blocks = _residuals(problem, trial_run)
-        return _merit(trial_blocks)
+        value = _merit(trial_blocks)
+        # placement_search accepts exactly the strict improvements.
+        if progress is not None:
+            progress.record(value, problem.rays, "accepted" if value < current_merit else "rejected")
+            current_merit = min(current_merit, value)
+        return value
 
     def accept():
         nonlocal x, run, blocks, J
@@ -648,7 +662,8 @@ def _result(problem: _Problem, solution, values: dict, end, max_iterations: int,
     variables = []
     for j, (v, shift) in enumerate(zip(problem.variables, x.tolist())):
         # at a limit to the digits written out (a step that stops just short of one is there for the solved file)
-        side = "lo" if shift <= problem.lo[j] + 1e-6 else "hi" if shift >= problem.hi[j] - 1e-6 else None
+        left, right = shift - problem.lo[j], problem.hi[j] - shift
+        side = ("lo" if left <= right else "hi") if min(left, right) <= 5e-7 else None
         stop = problem.stops.get((j, side)) if side is not None else None
         entry = {"of": list(v.of), "vary": v.vary, "unit": _unit(v), "change": round(shift, _DIGITS) + 0.0,
                  "allowed": [round(v.lo, _DIGITS), round(v.hi, _DIGITS)], "at_limit": side is not None}
@@ -658,6 +673,7 @@ def _result(problem: _Problem, solution, values: dict, end, max_iterations: int,
             entry["value"] = values[v.of[0], v.vary]
             if (v.of[0], v.vary) in problem.output_limits:
                 entry["change"] = round(entry["value"] - entry["start"], _DIGITS) + 0.0
+        entry["active_bound"] = {"lo": "lower", "hi": "upper"}.get(side) if side else None
         variables.append(entry)
         if stop:
             element, detector, clearance = stop
@@ -711,15 +727,24 @@ def _result(problem: _Problem, solution, values: dict, end, max_iterations: int,
     diagnostics = list(dict.fromkeys(diagnostics)) + ([] if status == "no_slope" or J is None
                                                       else _undetermined(problem, J, x, scale))
 
+    final_merit = _merit(_residuals(problem, end))
+    met_all = all(t["met"] for t in targets)
+    model = None if J is None or bad_slopes else local_model(J, blocks, x, problem.lo, problem.hi)
+    search = problem.progress.report(problem.strategy, final_merit, problem.rays, met_all,
+                                     valid=math.isfinite(final_merit), converged=converged, model=model)
+    search["stages"] = problem.stages
     return {
+        "search": search,
+        "collision_rejections": problem.rejected,
         "scene": problem.scene.name,
         "converged": converged,
         "status": status,
-        "all_targets_met": all(t["met"] for t in targets),
+        "all_targets_met": met_all,
+        "valid": math.isfinite(final_merit),
         "iterations": len(history) - 1,
         "traces": problem.traces,
         "rays_traced": problem.rays,
-        "merit": {"start": round(history[0], 6), "end": _finite_or_none(_merit(_residuals(problem, end))),
+        "merit": {"start": round(history[0], 6), "end": _finite_or_none(final_merit),
                   "history": [round(m, 6) for m in history],
                   "meaning": "root sum of squares of the target errors, each in units of its tolerance (a coupling "
                              "or a visibility wanted at 1 adds ln(measure) / ln(1 - tolerance) to the sum of squares, a "
@@ -779,6 +804,8 @@ def _staged_solve(problem: _Problem, maximum: int, x0, sensitivity: bool, gain_s
             problem.rays += coarse.rays
             problem.traces += coarse.traces
             problem.rejected += coarse.rejected
+            problem.stages.append({"rays_per_source": count, "rays": coarse.rays,
+                                   "accepted": coarse.progress.accepted, "rejected": coarse.progress.rejected})
         warm = trial[0]
         remaining -= min(limit, len(trial[2]))
     if warm is x0:
@@ -790,8 +817,11 @@ def _staged_solve(problem: _Problem, maximum: int, x0, sensitivity: bool, gain_s
         if hits is not None and _into_mode(target):
             problem.coupling_sources[i] = _coupling_sources(problem.scene, target, hits)
     original = _merit(_residuals(problem, start))
+    problem.progress.record(original, problem.rays, "start")
     candidate = problem.trial(warm.tolist())
-    if _merit(_residuals(problem, candidate)) < original:
+    score = _merit(_residuals(problem, candidate))
+    problem.progress.record(score, problem.rays, "accepted" if score < original else "rejected")
+    if score < original:
         solution = _solve(problem, remaining, warm, sensitivity, gain_stop, strategy, candidate)
         return (solution[0], start, [original, *solution[2]], *solution[3:])
     return _solve(problem, remaining, initial, sensitivity, gain_stop, strategy, start)
@@ -801,13 +831,14 @@ def optimize(text: str, max_iterations: int = 40, use_vendor: bool = False, png:
              gain_stop: float | None = None, allow_large: bool = False, *, settings: dict | None = None,
              collision_mode: str = "cad", rays: int | None = None, finalize: Callable[[str, set[str]], str] | None = None,
              installed: bool = False, strategy: str | None = None, starts: int = 1,
-             ray_stages: tuple[int, ...] = ()) -> tuple[dict, str]:
+             ray_stages: tuple[int, ...] = (), search_report: bool = False) -> tuple[dict, str]:
     """Solve the `optimize` block of a scene given as YAML text. Returns the result and the solved scene text,
     which is the input with only the varied numbers changed. gain_stop: the relative-gain stop, GAIN_STOP if None.
     A scene whose rays would take too much memory to trace is refused before anything is traced unless allow_large
     (check_rays). Editor settings and ray overrides apply only to this run. The optional finalizer resolves
     automatic hardware on the rounded placement before its verification trace. collision_mode only controls
-    the final report. The solver always honors avoid_collisions."""
+    the final report. The solver always honors avoid_collisions. Set search_report=True to require the
+    full search history even for scalar scenes eligible for the compact native driver."""
     if installed and finalize is not None:
         raise SceneError("An installed solve cannot reselect mounting hardware in a finalizer")
     problem = _Problem(text if settings is None else {**load_yaml(text), "optimize": settings}, installed=installed)
@@ -840,7 +871,7 @@ def optimize(text: str, max_iterations: int = 40, use_vendor: bool = False, png:
 
         if png or gain_stop is not None:
             raise SceneError("optimization PNG and gain_stop require least-squares targets")
-        if (settings is None and rays is None and finalize is None and not use_vendor
+        if (not search_report and settings is None and rays is None and finalize is None and not use_vendor
                 and strategy is None and type(starts) is int and starts == 1
                 and collision_mode in ("primitives", "skipped") and type(max_iterations) is int
                 and 0 < max_iterations <= 2147483647):

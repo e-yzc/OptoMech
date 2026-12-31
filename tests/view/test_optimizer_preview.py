@@ -37,6 +37,7 @@ optimize:
     monkeypatch.setattr(documents, "_resolve_auto_mounts", install_ring)
     result = doc.optimize(request, previous["version"])
     assert result["remounted"] and path.read_text() == text
+    assert result["search"]["model"] is None
     if min_coverage == 0.45:
         # 17/37 rays arrived without the ring, 16/37 with it.
         assert baseline["valid"] and not result["valid"]

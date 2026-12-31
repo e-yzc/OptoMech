@@ -13,6 +13,7 @@ import numpy as np
 from .. import mechanics
 from ..design import Evaluation, GroupEvaluation
 from ..scene import SceneError
+from .progress import Progress
 
 if TYPE_CHECKING:
     from ..rays.groups import FieldStats
@@ -468,7 +469,20 @@ def optimize_design(design: _Design, bounds: Mapping[str, tuple[float, float]], 
     def key(point):
         return tuple(point) if cache_key is None else cache_key(params(np.asarray(point)))
 
-    start = scored[key(x)] = trial(x)
+    progress = Progress()
+    incumbent: tuple | None = None
+
+    def remember(k, row):
+        nonlocal incumbent
+        rank = _rank(row)
+        kind = "start" if incumbent is None else "accepted" if rank < incumbent else "rejected"
+        if kind != "rejected":
+            incumbent = rank
+        progress.record(row["objective"], rays, kind, row["feasible"])
+        scored[k] = row
+        return row
+
+    start = remember(key(x), trial(x))
     generator = np.random.default_rng(0)
 
     def rotate():
@@ -481,7 +495,7 @@ def optimize_design(design: _Design, bounds: Mapping[str, tuple[float, float]], 
                 return (), "ray_limit"
             if max_evaluations is not None and evaluations + 2 > max_evaluations:
                 return (), "evaluation_limit"
-            scored[k] = trial(np.asarray(point))
+            remember(k, trial(np.asarray(point)))
         return _rank(scored[k]), ""
 
     def measures(point):
@@ -518,7 +532,7 @@ def optimize_design(design: _Design, bounds: Mapping[str, tuple[float, float]], 
                 continue
             evaluations += len(group)
             for k, evaluation in zip(group, results, strict=True):
-                scored[k] = score(evaluation)
+                remember(k, score(evaluation))
 
     seeds = [x]
     status = ""
@@ -564,9 +578,13 @@ def optimize_design(design: _Design, bounds: Mapping[str, tuple[float, float]], 
     status = status or winner_status
     best = scored[key(x)]
     verified = trial(x, verify=True)
+    search = progress.report(strategy, verified["objective"], rays, verified["feasible"],
+                              valid=verified["valid"], converged=status == "converged")
+    search["active_bounds"] = {name: "lower" if xi == 0 else "upper"
+                               for name, xi in zip(names, x, strict=True) if xi in (0., 1.)}
     if best["valid"] and (not verified["valid"] or (best["feasible"] and not verified["feasible"])):
         status = "verification_failed"
-    return {**verified, "params": params(x), "initial_objective": start["objective"],
+    return {**verified, "search": search, "params": params(x), "initial_objective": start["objective"],
             "converged": status == "converged", "status": status, "iterations": iterations,
             "evaluations": evaluations, "rays_traced": rays, "collision_rejections": rejected,
             "starts_run": runs}

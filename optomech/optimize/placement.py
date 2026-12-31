@@ -72,6 +72,13 @@ def solve_placement(problem, max_iterations, *, summarize=True, collision_mode="
     shifts = {key: values[key] - start[key] for key in problem.output_limits}
     result["variables"] = [{"of": list(v.of), "vary": v.vary, "shift": shifts.get((v.of[0], v.vary), end.params[name])}
                            for name, v in zip(design.names, problem.variables)]
+    # The file may land on a stop after rounding. Report the actual
+    # shift and scene control names instead of internal shift indices.
+    result["search"].pop("active_bounds")
+    for v, low, high in zip(result["variables"], problem.lo, problem.hi, strict=True):
+        v["allowed"] = [low, high]
+        v["active_bound"] = "lower" if v["shift"] <= low + 5e-7 else "upper" if v["shift"] >= high - 5e-7 else None
+        v["at_limit"] = v["active_bound"] is not None
     result.pop("params", None)
     result["scene_diagnostics"] = report["diagnostics"] if report else None
     result["collisions"] = report["collisions"] if report else None
