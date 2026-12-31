@@ -435,9 +435,6 @@ def _handler(library: Workspace | None, single: _SceneDoc | _SessionDoc | None,
 
                     self._json(_clean(align(doc, request, version)))
                     return
-                if route == "/api/tolerance" and isinstance(doc, _SceneDoc):
-                    self._json(doc.tolerance(request, version))
-                    return
                 if route == "/api/optimize" and isinstance(doc, _SceneDoc):
                     self._json(_clean(doc.optimize(request, version)))
                     return

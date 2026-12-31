@@ -16,7 +16,7 @@ The mirror is 100 mm from the camera. A rotation of 0.05° moves the spot by
 For a uniform error from −0.05° to +0.05°, the expected yield is
 atan(0.1 / 100) in degrees divided by 0.1°, or 57.30%.
 
-## Reports and the editor
+## Reports and visualization
 
 Generate an offline HTML report for review or a CSV table for analysis.
 Both the standalone CLI and the development command keep the JSON result on
@@ -67,28 +67,6 @@ html = tolerance_report(result)
 csv_text = tolerance_report(result, "csv")
 ```
 
-### Tolerancing panel
-
-Open `optomech view examples/tolerancing/cost.yaml` and choose **Tolerancing**
-beside **Optimizer**. Select **Cost and allocation**, keep seed 73 and click
-**Run study**. Download HTML, CSV or JSON from the panel. Enlarge the bottom
-dock or float it to inspect the full report.
-
-The panel works on editable bench scenes. Use the CLI or Python for ordered
-prescriptions. The panel uses the scene's prescribed rays even if the viewer
-displays a smaller preview. Placement drafts are included in runs. Changing
-the placement, version, specification or study controls invalidates results.
-
-Expand **Study specification** to edit the contents of the `tolerancing`
-mapping. Omit the outer key. In the example, change `cost_budget` to 45 and
-run again to compare the less expensive grades. **Reset** restores the
-specification from the displayed version. To persist it, first save or discard
-placement changes, then click **Save specification**. This validates the
-native study and writes one undoable edit. Saving rewrites the mapping and
-may change formatting or remove comments inside it. Draft specifications are
-temporary and should be saved before closing the editor. The selected
-allocation or bias changes remain proposals until you edit the error rows.
-
 ### Report benchmark
 
 Run `uv run python benchmarks/tolerance_reports.py`. The following medians
@@ -100,10 +78,6 @@ includes conversion of an existing study result and excludes ray tracing.
 | Sequential sensitivity with refocus | 0.834 | 0.879 |
 | Alignment summary for 2048 assemblies | 0.038 | 0.036 |
 | Priced allocation | 0.094 | 0.087 |
-
-The editor document operation for the priced example took 12.06 ms including
-version checks, native preparation, allocation and both report formats.
-HTTP transfer and browser painting are outside that measurement.
 
 ## Describe the installation
 

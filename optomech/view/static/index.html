@@ -345,7 +345,6 @@
 <link rel="stylesheet" href="./reports.css">
 <link rel="stylesheet" href="./properties.css">
 <link rel="stylesheet" href="./optimizer.css">
-<link rel="stylesheet" href="./tolerance.css">
 <link rel="stylesheet" href="./beam-profile.css">
 <link rel="stylesheet" href="./studio.css">
 <script type="importmap">
@@ -643,43 +642,9 @@
   </div>
   <aside id="rightDock">
     <div id="tabs">
-      <button data-tab="scene">Scene</button><button data-tab="inspect">Properties</button><button data-tab="analysis">Analysis</button><button data-tab="optimizer" id="optTab">Optimizer</button><button data-tab="tolerance" id="tolTab">Tolerancing</button><button data-tab="monitors">Beam Profile</button><button data-tab="errors" id="errorsTab">Issues</button><button data-tab="layers">Layers</button><button data-tab="notes">Notes<span class="badge" id="noteCount" style="display:none"></span></button><button data-tab="session" id="epTab" style="display:none">Session</button>
+      <button data-tab="scene">Scene</button><button data-tab="inspect">Properties</button><button data-tab="analysis">Analysis</button><button data-tab="optimizer" id="optTab">Optimizer</button><button data-tab="monitors">Beam Profile</button><button data-tab="errors" id="errorsTab">Issues</button><button data-tab="layers">Layers</button><button data-tab="notes">Notes<span class="badge" id="noteCount" style="display:none"></span></button><button data-tab="session" id="epTab" style="display:none">Session</button>
     </div>
     <div class="tab on" id="tab-inspect"><div id="inspect"><p class="meta">Click an element, a source, a ray or a detector card to inspect it. Hover highlights.</p></div></div>
-    <div class="tab" id="tab-tolerance">
-      <div id="tolPanel">
-        <div>
-          <form id="tolForm">
-            <div class="tolRow">
-              <label>Study<select id="tolMethod">
-                <option value="sensitivity">Sensitivity</option><option value="monte_carlo">Monte Carlo</option>
-                <option value="replay">Replay trial</option><option value="worst_case">Worst case</option>
-                <option value="robust_design">Robust design</option><option value="allocate">Cost and allocation</option>
-              </select></label>
-              <label>Samples<input id="tolSamples" type="number" min="1" max="10000000" value="1000" required></label>
-              <label>Seed<input id="tolSeed" type="number" min="0" max="9007199254740991" value="73" required></label>
-              <label>Trial index<input id="tolIndex" type="number" min="0" max="4294967295" value="0" required></label>
-            </div>
-            <div class="tolRow"><label><input type="checkbox" id="tolComp"> Use compensators</label>
-              <button class="btn" id="tolRun">Run study</button></div>
-            <details id="tolSetup">
-              <summary>Study specification</summary>
-              <p>Edit the contents of the tolerancing block in YAML. Use names from this scene. Run a draft before saving.</p>
-              <textarea id="tolSpec" aria-label="Tolerance specification" rows="11" spellcheck="false"
-                placeholder="errors:&#10;  - {of: fold, vary: tilt_y_deg, half_width_deg: 0.05}&#10;requirements:&#10;  - {at: camera, measure: centroid_displacement_mm, max: 0.1}"></textarea>
-              <div class="tolRow"><button type="button" class="btn" id="tolSave">Save specification</button>
-                <button type="button" class="btn" id="tolReset">Reset</button></div>
-            </details>
-          </form>
-          <p role="status" id="tolStatus"></p>
-          <div class="tolRow" id="tolExports" hidden>Download
-            <button class="btn" id="tolhtml">HTML</button><button class="btn" id="tolcsv">CSV</button>
-            <button class="btn" id="toljson">JSON</button>
-          </div>
-        </div>
-        <iframe id="tolFrame" sandbox title="Tolerance report" hidden></iframe>
-      </div>
-    </div>
     <div class="tab" id="tab-optimizer">
       <div id="optimizer">
         <div id="optResult" aria-live="polite"></div>
@@ -885,7 +850,6 @@ import { installMovement } from './movement.js';
 import { designKeys, focusDrag, installDrag, selectHit, wavelengths } from './interaction.js';
 import { diagramTriangles, schematicPaths, splitWaists, lensProfile } from './schematic.js';
 import { docks } from './docks.js';
-import { tolerancePanel } from './tolerance.js';
 import { optimizerPanel } from './optimizer.js';
 import { analysisPanel, detectorPanel, lengthLabel } from './analysis.js';
 import { interfaceWatcher, liveMeasurements, liveRays, readReply, traceProgress } from './live.js';
@@ -1005,7 +969,7 @@ function dl(rows) {
 const fmt = (v, d = 3) => v === null || v === undefined ? '—' : Number(v).toFixed(d);
 const startTrace = traceProgress($);
 const traceTasks = {edit:'Tracing changes',preview:'Tracing draft',profile:'Computing profile',
-  throughput:'Measuring power',moments:'Computing beam moments',optimize:'Optimizing',tolerance:'Running tolerance study',ghosts:'Tracing ghost rays'};
+  throughput:'Measuring power',moments:'Computing beam moments',optimize:'Optimizing',ghosts:'Tracing ghost rays'};
 async function getJSON(url, opts) {
   const task = traceTasks[url.split('?')[0].split('/').pop()];
   const finish = task && startTrace(task);
@@ -2185,7 +2149,6 @@ function historyLabel(op, next, saved, drafts) {
 }
 function historyButtons() {
   loadOptimizer.draftChanged();
-  loadTolerance.draftChanged();
   updateRayCount();
   if (!drag && !saving) recovery.save(lastData,drafts);
   for (const row of document.querySelectorAll('.tree-i')) {
@@ -2912,7 +2875,6 @@ function workbench(data) {
   updateSelectionTools();
   $('arrange').hidden = $('distributeTools').hidden = !data.editor;
   loadOptimizer(data);
-  loadTolerance(data);
   analysis.load(data);
   profile.load(data);
   refreshLive(true);
@@ -3109,8 +3071,6 @@ function optimizationSnapshot(entries) {
   }
   return next;
 }
-const loadTolerance = tolerancePanel({$,getJSON,draftEntries,saveEdit,
-  ready:base => lastData && base === version && base === shownVersion && !trialDrafts && !saving && !drag && !mountUI.isOpen()});
 const loadOptimizer = optimizerPanel({$,h,num,setIssues,getJSON,locks,draftEntries,selectionNames:()=>selectionNames,
   highlight(names) { optimizerNames = names; outlineOptimizer(); },
   ready:base => lastData && base === version && base === shownVersion && !saving && !drag && !mountUI.isOpen(),

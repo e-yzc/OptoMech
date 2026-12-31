@@ -102,8 +102,6 @@ class Traced:
         self.payload = build_payload(scene, res, raw=raw, defer_collisions=defer_collisions)
         if raw and "optimize" in raw:
             self.payload["optimization"] = _clean(raw["optimize"])
-        if raw and "tolerancing" in raw:
-            self.payload["tolerancing"] = yaml.safe_dump(raw["tolerancing"], sort_keys=False, allow_unicode=True)
         self.frames = notes.element_frames(scene)
         self.beams: dict[str, bytes] = {}
         self.measurements: dict[str, tuple[tuple, dict]] = {}
@@ -354,7 +352,7 @@ def _edit_scope(request: dict) -> dict:
     actions = {"add": "addition of", "paste": "paste of", "replace": "replacement of",
                "delete": "deletion of", "mount": "mount change for", "mounts": "mount edit for",
                "direction": "direction change for", "diffraction": "diffraction change for",
-               "optimize": "optimization", "tolerancing": "tolerance study"}
+               "optimize": "optimization"}
     if op == "delete":
         names = request["names"]
     elif op == "paste":
@@ -370,23 +368,6 @@ def _edit_scope(request: dict) -> dict:
     else:
         names = [request["name"]] if "name" in request else []
     return {"action": actions.get(op, "saved changes to"), "names": list(dict.fromkeys(names))}
-
-
-def _tolerance_text(text: str, spec: str) -> str:
-    from .editing import _put
-
-    if not isinstance(spec, str):
-        raise SceneError("Expected a tolerance specification.")
-    try:
-        block = load_yaml(spec)
-        if not isinstance(block, dict) or not block:
-            raise SceneError("Enter errors and requirements in the tolerance specification.")
-        candidate = _put(text, yaml.compose(text, Loader=yaml.SafeLoader), "tolerancing", block)
-        if load_yaml(candidate) != {**load_yaml(text), "tolerancing": block}:
-            raise SceneError("Could not isolate the tolerance specification.")
-        return candidate
-    except yaml.YAMLError as exc:
-        raise SceneError(str(exc)) from None
 
 
 class _SceneDoc:
@@ -601,44 +582,6 @@ class _SceneDoc:
             self._check_disk(self.path, version)
         return scene
 
-    def tolerance(self, request: dict, version: str | None) -> dict:
-        """Trace a versioned placement draft without modifying the document or its undo history."""
-        from ..tolerancing import ToleranceStudy, tolerance_report
-
-        if not self.solving.acquire(blocking=False):
-            raise SceneError("A study or optimization is already running for this design.")
-        try:
-            with self.lock:
-                self._check_disk(self.path, version)
-                original = self.original
-            draft, moved = _mount_draft(original, {"entries": request.get("entries")}, allow_empty=True)
-            if moved:
-                draft = _resolve_auto_mounts(draft, moved)[0]
-            if "spec" in request:
-                draft = _tolerance_text(draft, request["spec"])
-            study = ToleranceStudy(draft)
-            seed = request.get("seed", 0)
-            compensate = request.get("compensate", False)
-            if type(compensate) is not bool:
-                raise SceneError("Expected a compensation switch.")
-            method = request.get("method", "sensitivity")
-            if method == "sensitivity":
-                result = study.sensitivity(compensate=compensate)
-            elif method == "monte_carlo":
-                result = study.monte_carlo(request.get("samples", 1000), seed=seed, compensate=compensate)
-            elif method == "replay":
-                result = study.monte_carlo(1, seed=seed, first=request["index"], details=True, compensate=compensate)
-            elif method in ("worst_case", "robust_design", "allocate"):
-                result = getattr(study, method)(seed=seed, compensate=compensate)
-            else:
-                raise SceneError("Unknown tolerance method.")
-            response = {"result": result, "html": tolerance_report(result), "csv": tolerance_report(result, "csv")}
-            with self.lock:
-                self._check_disk(self.path, version)
-            return response
-        finally:
-            self.solving.release()
-
     def optimize(self, request: dict, version: str | None) -> dict:
         """Compute a preview outside the document lock. Only the server can supply solved YAML."""
         from ..optimize.solver import as_angles, optimize
@@ -719,11 +662,6 @@ class _SceneDoc:
                 if not self.solution or self.solution[:2] != (version, request.get("token")):
                     raise SceneError("Run the optimizer again for the current design.")
                 candidate = self.solution[2]
-            elif op == "tolerancing":
-                from ..tolerancing import ToleranceStudy
-
-                candidate = _tolerance_text(self.original, request["spec"])
-                ToleranceStudy(candidate)  # Verify the native schema and nominal geometry before publishing.
             elif op == "edit":
                 candidate = patch_scene(self.original, request)
                 if request["group"] == "elements":

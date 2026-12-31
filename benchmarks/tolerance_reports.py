@@ -1,4 +1,4 @@
-"""Run uv run python benchmarks/tolerance_reports.py for report and editor latency."""
+"""Run uv run python benchmarks/tolerance_reports.py for report latency."""
 
 import argparse
 import json
@@ -10,7 +10,6 @@ from pathlib import Path
 from optomech import prepare_tolerance
 from optomech._native import workers
 from optomech.tolerancing import tolerance_report
-from optomech.view.documents import _SceneDoc
 
 EXAMPLES = Path("examples/tolerancing")
 
@@ -24,9 +23,8 @@ def measure(case, action, repeats):
         times.append(time.perf_counter()-start)
         if result != reference:
             raise AssertionError("non-repeatable tolerance report")
-    text = reference if isinstance(reference, str) else json.dumps(reference)
     print(json.dumps(dict(case=case, platform=platform.platform(), workers=workers(), repeats=repeats,
-                          bytes=len(text.encode()), median_ms=statistics.median(times)*1000)))
+                          bytes=len(reference.encode()), median_ms=statistics.median(times)*1000)))
 
 
 def main(repeats):
@@ -39,16 +37,6 @@ def main(repeats):
     for name, result in cases.items():
         for fmt in ("html", "csv"):
             measure(f"{name}_{fmt}", lambda r=result, f=fmt: tolerance_report(r, f), repeats)
-    doc = _SceneDoc(cost, None, "cpu")
-    version = doc.current()["version"]
-
-    def editor():
-        response = doc.tolerance(dict(method="allocate", seed=73), version)
-        if response["result"] != cases["allocation"]:
-            raise AssertionError("editor and prepared study diverged")
-        return response
-
-    measure("editor_allocation", editor, repeats)
 
 
 if __name__ == "__main__":
