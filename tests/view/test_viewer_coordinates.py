@@ -111,7 +111,7 @@ class Vector3 {
   length() { return Math.hypot(this.x, this.y, this.z); }
 }
 const THREE = { Vector3, MathUtils: { radToDeg: x => x * 180 / Math.PI } };
-const drafts = new Map();
+const trialDrafts = null, drafts = new Map();
 const noop = () => {}, switchTab = noop, setMode = noop, stepped = noop;
 const window = {addEventListener:noop};
 const drawMeasures = () => { measures = rulers.list().map(reading); };
@@ -182,7 +182,7 @@ def test_persistent_measurements_follow_drafts_and_survive_reopen():
 import assert from 'node:assert/strict';
 import {readFileSync} from 'node:fs';
 const THREE = await import('data:text/javascript;base64,'+readFileSync('three/three.module.min.js','base64'));
-const storage = new Map(), listeners = [], drafts = new Map();
+const storage = new Map(), listeners = [], trialDrafts = null, drafts = new Map();
 const window = {frameElement:{dataset:{measureKey:'design'}},addEventListener:(_,fn)=>listeners.push(fn)};
 const localStorage = {getItem:key=>storage.get(key),setItem:(key,v)=>storage.set(key,v),removeItem:key=>storage.delete(key)};
 const lastData = {editor:{},table:{top_z:5},elements:[{name:'A',position:[3,0,10]},{name:'B',position:[3,4,10]}],

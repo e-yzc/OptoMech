@@ -20,7 +20,12 @@ const nodes = {}, issues = {};
 let visible = true;
 const $ = id => nodes[id] ??= {
   options:[{},{}], value:'', children:[], classList:{contains:()=>visible},
-  replaceChildren(...items) { this.children=items; this.value=items[0]?.value ?? ''; },
+  setAttribute(name,value) { this[name]=value; },
+  replaceChildren(...items) {
+    this.children=items;
+    if (id==='profileDirection') this.options=items;
+    this.value=items[0]?.value ?? '';
+  },
   append(item) { if (!this.children.length) this.value=item.value; this.children.push(item); }
 };
 const scene = {elements:[{name:'probe',type:'monitor'}, {name:'screen',type:'detector'}],
@@ -64,7 +69,64 @@ profile.load(scene);
 assert.deepEqual(profile.query(),{detector:'probe',source:'a',direction:'forward',
   model:'physical',field_quality:'progressive'});
 assert.equal($('profileDirection').disabled,true);
+assert.equal($('profileCrossings').hidden,true);
 assert.equal($('fieldQualityControls').hidden,false);
+""")
+
+
+def test_profile_tracks_planes_without_switching_tabs_or_changing_a_pin():
+    run_panels("""
+scene.elements.push({name:'L1',type:'lens'});
+assert.equal(profile.query().detector,'probe');
+assert.equal($('profileCrossings').hidden,false);
+profile.follow({kind:'element',name:'screen'});
+assert.equal(profile.query().detector,'screen');
+assert.equal($('profileCrossings').hidden,true);
+for(const item of [null,{kind:'element',name:'L1'},{kind:'ray',id:0},{kind:'source',name:'a'}]) {
+  profile.follow(item);
+  assert.equal(profile.query().detector,'screen');
+}
+$('pinProfile').onclick();
+assert.equal($('pinProfile')['aria-pressed'],'true');
+profile.follow({kind:'element',name:'probe'});
+assert.equal(profile.query().detector,'screen');
+profile.load(scene);
+assert.equal(profile.pinned(),true);
+assert.equal(profile.query().detector,'screen');
+$('pinProfile').onclick();
+assert.equal(profile.query().detector,'probe');
+visible=false;
+profile.follow({kind:'element',name:'screen'});
+assert.equal(profile.query(),null);
+assert.equal(profile.snapshot().detector,'screen');
+visible=true;
+assert.equal(profile.query().detector,'screen');
+profile.pin(true);
+scene.elements.splice(1,1);
+profile.load(scene);
+assert.equal(profile.pinned(),false);
+assert.equal(profile.query().detector,'probe');
+""")
+
+
+def test_profile_goal_uses_displayed_plane_and_explicit_target_changes_keep_physical_model():
+    run_panels("""
+let goal;
+scene.editor=true;
+scene.sources=[{name:'a',type:'collimated',wavelength_nm:633}];
+const panel=profiles({...api,switchTab(){},useAsGoal:name=>goal=name});
+panel.load(scene);
+$('profileModel').value='physical';
+$('profileModel').onchange();
+$('profileTarget').value='screen';
+$('profileTarget').onchange();
+panel.pin(true);
+panel.follow({kind:'element',name:'probe'});
+assert.equal($('profileGoal').hidden,false);
+$('profileGoal').onclick();
+assert.equal(goal,'screen');
+assert.equal(panel.query().model,'physical');
+assert.match($('profileScope').textContent,/Physical optics/);
 """)
 
 

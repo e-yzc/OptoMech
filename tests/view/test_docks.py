@@ -19,9 +19,9 @@ const tabs = [...html.matchAll(/<button data-tab="(\\w+)"/g)].map(match => match
 const slots = ['right','right2','bottom','left'];
 const plan = (saved=[], narrow=false) => dockLayout(tabs,saved,slots,narrow);
 const group = side => plan().filter(row => row.side === side).map(row => row.tab);
-assert.deepEqual(group('right'), ['scene','layers','inspect']);
+assert.deepEqual(group('right'), ['scene','inspect','layers']);
 assert.deepEqual(group('right2'), ['monitors','analysis']);
-assert.deepEqual(group('bottom'), ['optimizer','notes','errors','session']);
+assert.deepEqual(group('bottom'), ['optimizer','errors','notes','session']);
 const compact = plan([],true);
 assert.ok(compact.every(row => row.side === 'bottom'));
 assert.deepEqual(compact.map(row => row.tab),plan().map(row => row.tab));

@@ -77,7 +77,7 @@ function graph(canvas, values, color, start, end) {
   ctx.textAlign = 'right'; ctx.fillText(+end.toPrecision(4)+' mm',w,h-7);
 }
 
-export function profiles({$,h,num,refresh,data,switchTab,setIssues,powerSettings,syncPower}) {
+export function profiles({$,h,isTrial=()=>false,num,refresh,data,switchTab,setIssues,powerSettings,syncPower,useAsGoal}) {
   const dialog = $('profileDialog'), source = $('profileSource'), mode = $('profileModel'), direction = $('profileDirection');
   const opt = (value,text) => h('option',{value,text});
   const restore = floatingProfile(dialog);
@@ -96,6 +96,31 @@ export function profiles({$,h,num,refresh,data,switchTab,setIssues,powerSettings
   };
   const tab = $('tab-monitors'), body = $('profileBody'), target = $('profileTarget');
   const visible = () => dialog.open || tab.classList.contains('on');
+  const isPlane = el => el.type === 'monitor' || el.type === 'detector';
+  const pinButton = $('pinProfile'), settings = $('profileSettings');
+  let pinned = false, selectedPlane;
+  function pin(value) {
+    pinned = value;
+    pinButton.setAttribute('aria-pressed',String(pinned));
+    pinButton.title = pinned ? 'Unpin to follow detector and monitor selections' : 'Pin this profile while selecting other detectors';
+    if (!pinned && selectedPlane) follow({kind:'element',name:selectedPlane});
+  }
+  pinButton.onclick = () => pin(!pinned);
+  // Following selection must neither activate the tab nor restore a minimized window.
+  function follow(hit) {
+    const el = hit?.kind === 'element' && data()?.elements.find(item => item.name === hit.name && isPlane(item));
+    selectedPlane = el?.name;
+    if (!el || !current || pinned || current.name === el.name) return;
+    open(el,selection(),true);
+  }
+  $('profileGoal').onclick = () => useAsGoal(current.name);
+  settings.onbeforetoggle = event => {
+    if (event.newState !== 'open') return;
+    const rect = $('profileSettingsButton').getBoundingClientRect();
+    settings.style.right = Math.max(6,Math.min(innerWidth-270,innerWidth-rect.right))+'px';
+    settings.style.top = Math.max(6,Math.min(innerHeight-320,rect.bottom+5))+'px';
+  };
+  settings.onkeydown = e => { if (e.key === 'Escape') e.stopPropagation(); };
   function dock() {
     tab.append(body);
     $('floatProfile').hidden = false;
@@ -113,7 +138,14 @@ export function profiles({$,h,num,refresh,data,switchTab,setIssues,powerSettings
     dialog.show();
     restore();
   };
-  target.onchange = () => open(data().elements.find(e=>e.name===target.value));
+  target.onchange = () => open(data().elements.find(e=>e.name===target.value),selection());
+  $('exportProfile').onclick = () => {
+    if (!latest) return;
+    const link = document.createElement('a');
+    link.download = current.name+'-'+latest.model+(fit ? '-fit' : '')+'.png';
+    link.href = $('profileMap').toDataURL('image/png');
+    link.click();
+  };
   $('fitProfile').onclick = () => {
     fit = !fit;
     $('fitProfile').setAttribute('aria-pressed',String(fit));
@@ -164,19 +196,28 @@ export function profiles({$,h,num,refresh,data,switchTab,setIssues,powerSettings
     const field = mode.value !== 'rays', physical = mode.value === 'physical';
     direction.disabled = physical;
     if (physical) direction.value = 'forward';
+    $('profileCrossings').hidden = physical || direction.options.length < 2;
     $('fieldQualityControls').hidden = !field;
     const sources = physical ? physicalSources() : (data().channels || data().sources).filter(s => !field || s.wave);
     const selected = source.value;
     source.replaceChildren(...(field ? [] : [opt('','All sources')]),...sources.map(s => opt(s.name,(s.label || s.name)+' '+s.wavelength_nm+' nm')));
     if (sources.some(s => s.name === selected)) source.value = selected;
+    const scope = $('profileScope');
+    const model = {rays:'Rays',field:'Field',physical:'Physical optics'}[mode.value];
+    scope.textContent = scope.title = [model,source.value || 'All sources',
+      current?.type === 'monitor' && direction.value].filter(Boolean).join(' · ');
     if (event && event.target !== direction) syncPower?.(selection());
     refresh();
   }
   const info = $('profileInfo'), metrics = $('profileMetrics'), plane = $('profilePlane');
+  const extra = $('profileExtraMetrics'), method = $('profileMethod'), position = $('profilePosition');
   function clearProfile() {
     latest = cursor = null;
     $('profilePlots').hidden = true;
     metrics.replaceChildren();
+    extra.replaceChildren();
+    position.textContent = method.textContent = '';
+    $('profileDetails').hidden = true;
     plane.textContent = '';
     state.textContent = '';
     refine.hidden = true;
@@ -185,6 +226,7 @@ export function profiles({$,h,num,refresh,data,switchTab,setIssues,powerSettings
   }
   function pending(refining = false) {
     refine.hidden = true;
+    $('exportProfile').disabled = true;
     state.className = 'meta';
     if (mode.value !== 'rays') {
       const previous = latest || metrics.children.length;
@@ -225,17 +267,25 @@ export function profiles({$,h,num,refresh,data,switchTab,setIssues,powerSettings
       if (!result.provisional) state.className = 'meta full';
     }
     metrics.replaceChildren();
-    plane.textContent = (draft ? 'Live draft' : 'Saved') + (result.position ? ' ['+result.position.map(v => num(v)).join(', ')+'] mm' : '') + (waiting ? ' Updating…' : '');
+    extra.replaceChildren();
+    method.textContent = '';
+    $('profileDetails').hidden = !!result.error;
+    position.textContent = result.position ? 'Position ['+result.position.map(v => num(v)).join(', ')+'] mm' : '';
+    plane.textContent = (isTrial() ? 'Optimizer trial' : draft ? 'Live draft' : 'Saved') + (waiting ? ' · Updating…' : '');
     if (result.error) {
+      latest = null;
       $('profilePlots').hidden = true;
       info.textContent = result.error;
       return;
     }
     const wave = result.wave || {};
-    const metric = (title,value) => metrics.append(h('div',{},h('small',{text:title}),h('strong',{text:value})));
-    if (field && wave.port_power != null) metric('Port power',num(wave.port_power,6));
-    metric(field && result.ray_power == null ? 'Field power' : 'Geometric power',num(result.ray_power ?? result.power,6));
-    if (result.power != null && result.launched_power > 0) metric('Throughput launch',num(100*result.power/result.launched_power,5)+'%');
+    const metric = (title,value,parent = extra) => parent.append(h('div',{},h('small',{text:title}),h('strong',{text:value})));
+    const port = field && wave.port_power != null;
+    metric(port ? 'Port power' : field && result.ray_power == null ? 'Field power' : 'Geometric power',
+      num(port ? wave.port_power : result.power ?? result.ray_power,6) ?? '—',metrics);
+    if (result.power != null && result.launched_power > 0) metric('Throughput · launch',num(100*result.power/result.launched_power,5)+'%',metrics);
+    if (port && result.ray_power != null) metric('Geometric power',num(result.ray_power,6));
+    if (result.peak_per_mm2 != null) metric('Peak power / mm²',num(result.peak_per_mm2,5));
     if (wave.paths != null) metric('Paths',wave.paths);
     if (wave.coupling != null) metric('Fibre coupling',num(100*wave.coupling,5)+'%');
     if (wave.coupled_power != null) metric('Coupled power',num(wave.coupled_power,6));
@@ -256,7 +306,9 @@ export function profiles({$,h,num,refresh,data,switchTab,setIssues,powerSettings
     if (!field && !data().sources.some(s => s.wave)) notes.push('For fringes, choose a Gaussian source or enable diffraction on a collimated source.');
     if (wave.visibility != null) notes.push('Visibility measures integrated path overlap. Local fringes can be sharp even when this value is low.');
     notes.push(...(result.diagnostics || []));
-    info.textContent = notes.join(' ');
+    method.textContent = notes.join(' ');
+    info.textContent = '';
+    $('exportProfile').disabled = !!waiting;
     $('profilePlots').hidden = false;
     draw(result);
   }
@@ -265,6 +317,8 @@ export function profiles({$,h,num,refresh,data,switchTab,setIssues,powerSettings
     if (settings?.model !== 'physical' && powerSettings) settings = {...settings,...powerSettings()};
     current = el;
     target.value = el.name;
+    target.title = el.name;
+    $('profileGoal').hidden = !useAsGoal || !data().editor;
     body.hidden = false;
     if (!dialog.open) $('monitorEmpty').hidden = true;
 
@@ -299,10 +353,14 @@ export function profiles({$,h,num,refresh,data,switchTab,setIssues,powerSettings
     return current && visible() ? selection() : null;
   }
   function load(scene) {
-    const items = (scene?.elements || []).filter(e => ['monitor','detector'].includes(e.type));
+    const items = (scene?.elements || []).filter(isPlane);
     const prior = current && selection();
     target.replaceChildren(...items.map(el=>opt(el.name,el.name)));
     const el = items.find(e => e.name === current?.name);
+    if (pinned && !el) {
+      selectedPlane = null;
+      pin(false);
+    }
     if (!dialog.open) tab.append(body);
     body.hidden = !items.length;
     $('monitorEmpty').hidden = !!items.length && !dialog.open;
@@ -319,5 +377,5 @@ export function profiles({$,h,num,refresh,data,switchTab,setIssues,powerSettings
     source.replaceChildren(opt(settings.source,settings.source));
     update();
   }
-  return {open,load,query,receive,pending,selectPower};
+  return {open,load,query,receive,pending,selectPower,follow,pin,pinned:()=>pinned,snapshot:()=>current && selection()};
 }

@@ -1,0 +1,46 @@
+/* Let the heatmap fit the visible dock, including a shallow bottom panel.
+   A separate floating window can instead grow to its contents. */
+#tab-monitors { container-type:size; }
+#tab-monitors #profileBody { overflow:visible; padding:8px 10px; }
+#profileTools { display:flex; align-items:center; flex-wrap:wrap; gap:3px; }
+#profileTools #profileTarget { flex:1 1 115px; min-width:0; margin:0; padding:3px; height:28px; }
+#profileTools .btn { padding:5px; border:0; border-radius:4px; background:transparent; color:var(--muted); }
+#profileTools .btn:hover, #profileTools #pinProfile[aria-pressed=true],
+#profileBody:has(#profileSettings:popover-open) #profileSettingsButton {
+  color:var(--sel); background:var(--active);
+}
+#profileTools svg {
+  display:block; width:17px; height:17px; stroke:currentColor; stroke-width:1.6;
+  stroke-linecap:round; stroke-linejoin:round; fill:none;
+}
+#pinProfile[aria-pressed=true] svg { fill:currentColor; }
+#profileSettings {
+  position:fixed; inset:auto; width:min(260px,100vw - 12px); max-height:calc(100vh - 12px);
+  margin:0; border:1px solid var(--line); border-radius:8px; padding:12px;
+  color:var(--text); background:var(--panel); box-shadow:0 10px 32px #0009;
+}
+#profileSettings .row { justify-content:space-between; margin-bottom:8px; }
+#profileSettings label { display:block; font-size:12px; color:var(--muted); }
+#profileSettings select { color:var(--text); font-size:13px; }
+#profileStatus { display:flex; gap:8px; justify-content:space-between; margin:5px 0; font-size:11px; }
+#profileStatus #profilePlane { margin:0; flex:none; }
+#profileScope { overflow:hidden; white-space:nowrap; text-overflow:ellipsis; }
+#profileBody #profileMetrics, #profileExtraMetrics {
+  display:flex; flex-wrap:wrap; gap:5px 10px; margin-bottom:6px;
+}
+#profileBody #profileMetrics > div, #profileExtraMetrics > div { flex:1 0 auto; }
+#profileBody #profileMetrics small, #profileExtraMetrics small {
+  display:block; font-size:11px; color:var(--muted); margin:0;
+}
+#profileExtraMetrics strong { font:12px ui-monospace,monospace; }
+#profileBody #profilePlots { display:block; }
+#profilePlots #profileImage { margin:auto; max-width:460px; }
+#tab-monitors #profileImage { max-width:clamp(140px,100cqh - 105px,440px); }
+#profileBody .row:not(:empty) { justify-content:space-between; }
+#profileBody .row:has(> button:not([hidden])) { margin:6px 0; }
+#profileBody #profilePoint { color:var(--muted); font-size:11px; margin:5px 0 8px; }
+#profileBody details { border-top:1px solid var(--line); }
+#profileBody summary { color:var(--muted); cursor:pointer; padding:8px 0; font-size:12px; }
+#profileBody summary:hover { color:var(--text); }
+#profileBody #profileInfo { max-height:none; margin:6px 0; color:var(--text); }
+#profileBody :is(#profileMetrics,#profileInfo,#profilePosition,#profileMethod):empty { display:none; }

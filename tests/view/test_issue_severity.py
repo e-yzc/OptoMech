@@ -1,4 +1,4 @@
-"""Exercise live collision and warning updates in the viewer's Errors tab."""
+"""Exercise live collision and warning updates in the viewer's Issues tab."""
 
 import shutil
 import subprocess
@@ -18,6 +18,7 @@ def test_draft_collisions_and_duplicate_warnings():
 
     script = """
 const assert = require('node:assert/strict');
+const trialDrafts = null, selectionNames = ['lens'];
 const lastData = null, view = 'schematic', byName = new Map(), componentLabels = {invalidate(){}};
 const h = () => ({dataset:{}, append(){}, replaceChildren(){}, querySelectorAll:()=>[],
   classList:{toggle(name,on){this[name]=on;}}});
@@ -52,5 +53,17 @@ assert.equal($('dismissWarnings').hidden,false);
 setIssues('Analysis',[]);
 setIssues('Analysis',[{text:'overlap'}]);
 counts('1 error 1 warning');
+// Equal messages on different elements must keep both repair actions.
+setIssues('Analysis',[]);
+showCollisions([]);
+setIssues('Hardware',['lens','post'].map(element=>({text:'needs mount',target:{element}})));
+counts('2 warnings');
+$('selectedIssues').checked=true;
+$('selectedIssues').onchange();
+assert.equal($('issueCounts').textContent,'1 shown · 2 warnings');
+$('dismissWarnings').onclick();
+counts('1 warning');
+assert.equal(visibleIssues().length,2);
+assert.ok(visibleIssues().every(i=>i.scope==='Saved'));
 """
     subprocess.run(["node", "-"], input=script, text=True, check=True)

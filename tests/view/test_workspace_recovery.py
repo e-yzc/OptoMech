@@ -204,7 +204,7 @@ const file='bench.yaml',close={},frame={inert:true,remove(){}},tab={remove(){}},
 const opened = new Set([file]);
 const editor = () => state;
 """
-    script += viewer[viewer.index("function sceneDirty()"):viewer.index("const scalarLabels")]
+    script += viewer[viewer.index("let trialDrafts = null;"):viewer.index("const scalarLabels")]
     script += viewer[viewer.index("function draftEntries()"):viewer.index("function saveAll()")]
     script += viewer[viewer.index("async function saveForClose()"):viewer.index("function pickSelection(")]
     script += """
@@ -212,6 +212,10 @@ const state = {saving:()=>saving,dirty,saveForClose,discardRecovery(){calls.push
 """
     script += home[home.index("    function removeTab()"):home.index("    tab.append(name,close)")]
     script += """
+trialDrafts = new Map();
+assert.ok(dirty());
+await assert.rejects(saveForClose(), /Keep or discard/);
+trialDrafts = null;
 drafts.set(key,{position:['90','0','75']});
 close.onclick();
 $('cancelExit').onclick();

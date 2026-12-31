@@ -109,41 +109,6 @@
   #powerFilters label, #optimizer label { color:var(--muted); font-size:12px; min-width:0; }
   #powerFilters select, #optimizer select, #optimizer input { display:block; background:var(--bg); border:1px solid #344153; color:var(--text);
     width:100%; font:inherit; padding:6px 2px; border-radius:4px; margin-top:3px; text-overflow:ellipsis; }
-  #optimizer { max-width:720px; margin:auto; line-height:1.45; }
-  #optimizer h1 { margin:0; font-size:15px; }
-  #optimizer .row { justify-content:space-between; gap:8px; }
-  #optimizer .optSettings { display:flex; flex-wrap:wrap; align-items:end; gap:8px; padding:4px 0; position:sticky; top:-7px; background:var(--panel); z-index:1; }
-  #optimizer .optSettings label { flex:1; min-width:115px; }
-  #optGoal { margin:4px 0; }
-  #optGoal:empty { display:none; }
-  #optVars { display:grid; gap:5px; margin:8px 0; }
-  #optVars fieldset { margin:0; padding:5px 8px; min-width:0; border:1px solid var(--line); border-radius:5px; }
-  #optVars legend { font-weight:600; overflow-wrap:anywhere; max-width:100%; }
-  #optVars .chosen { border-color:var(--sel); }
-  #optVars .motions { display:flex; flex-wrap:wrap; gap:3px 12px; }
-  #optVars .motions label { display:flex; align-items:center; gap:4px; padding:3px 0; cursor:pointer; color:var(--text); }
-  #optimizer input[type=checkbox] { width:14px; height:14px; margin:0; accent-color:var(--sel); }
-  #optBounds .limit { display:flex; gap:8px; align-items:center; margin:6px 0; }
-  #optBounds .limit span { flex:1; overflow-wrap:anywhere; }
-  #optBounds label, #optAdvanced>label { display:block; width:88px; }
-  #optAdvanced { margin-bottom:12px; }
-  #optResult .row { justify-content:flex-start; }
-  #optRun { background:var(--sel); color:#101820; font-weight:600; }
-  #optResult:not(:empty) { border-top:1px solid var(--line); padding-top:10px; }
-
-
-  #tab-optimizer { container-type:inline-size; }
-  @container (min-width:470px) {
-    #optVars fieldset { display:flex; align-items:center; gap:10px; padding-block:1px; }
-    #optVars legend { float:left; width:22%; }
-    #optVars .motions { flex:1; }
-    #optimizer .optSettings label { display:flex; align-items:center; gap:8px; }
-    #optimizer .optSettings select { margin:0; }
-  }
-  #optimizer input { box-sizing:border-box; padding-left:6px; }
-  #optimizer .row { align-items:flex-end; flex-wrap:wrap; }
-  #optResult { line-height:1.5; overflow-wrap:anywhere; }
-  #optResult:not(:empty), #optResult button { margin-top:10px; }
   #powerTotals { margin:10px 0; }
   #powerResults .card { background:var(--panel2); font-variant-numeric:tabular-nums; }
   #powerResults .meter { background:#354356; margin:8px 0; height:4px; border-radius:3px; overflow:hidden; }
@@ -184,7 +149,20 @@
   #diagnostics .diag details { border:0; padding:0; }
   #diagnostics .diag summary { padding:3px 0; }
   #diagnostics .diag strong { display:block; font-weight:600; }
-  body:has(#docState.dirty) #diagnostics::before { content:'Optical and hardware checks reflect the saved trace.'; display:block; color:var(--warn); font-size:12px; }
+  .issueToolbar { position:sticky; top:-8px; background:var(--panel); padding:6px 0; z-index:1; }
+  .issueToolbar strong { margin-right:auto; }
+  .issueToolbar label { display:flex; align-items:center; gap:5px; }
+  #diagnostics .issue { flex-wrap:wrap; padding:5px 0; border-bottom:1px solid var(--line); }
+  #diagnostics .issue details { flex:1 1 210px; }
+  #diagnostics .issue summary { cursor:pointer; }
+  #diagnostics .issue .reviewActions { align-items:center; margin:0; }
+  #diagnostics .issue .reviewActions button { padding:4px 7px; }
+  #diagnostics .issue .meta { margin:0; }
+  #diagnostics .issue summary .meta { display:block; margin-top:3px; }
+  #reviewTrial { color:var(--warn); white-space:nowrap; }
+  #toolbar [inert], #inspect[inert] :is(button,input,select), #opticTools[inert] { opacity:.5; }
+  #diagnostics .issue details { margin:0; padding:0; border:0; }
+  #diagnostics .issue summary { padding:4px; }
   .reviewActions { display:flex; gap:6px; flex-wrap:wrap; margin-top:6px; }
   table { width: 100%; border-collapse: collapse; }
   td, th { padding: 3px 4px; text-align: left; border-bottom: 1px solid var(--line); vertical-align: top; }
@@ -375,6 +353,9 @@
 <link rel="stylesheet" href="./editor.css">
 <link rel="stylesheet" href="./catalog.css">
 <link rel="stylesheet" href="./inspector.css">
+<link rel="stylesheet" href="./properties.css">
+<link rel="stylesheet" href="./optimizer.css">
+<link rel="stylesheet" href="./beam-profile.css">
 <link rel="stylesheet" href="./studio.css">
 <script type="importmap">
 { "imports": {
@@ -513,39 +494,57 @@
     <form method="dialog"><button class="btn">Close</button></form>
   </div>
   <div id="profileBody">
-  <div class="row"><label>Monitor or detector<select id="profileTarget"></select></label>
-    <button class="btn" id="floatProfile" title="Open beam profile in a floating window">Float</button></div>
-  <p id="profilePlane" class="meta"></p>
-  <div class="row">
-    <label>Model<select id="profileModel"><option value="field">Field intensity</option><option value="rays">Ray irradiance</option><option id="physicalOption" value="physical">Physical optics</option></select></label>
-    <label>Source<select id="profileSource"></select></label>
-    <label>Crossings<select id="profileDirection"></select></label>
-  </div>
-  <div class="row" id="fieldQualityControls" hidden>
-    <label>Field quality<select id="fieldQuality">
-      <option value="progressive">Progressive</option>
-      <option value="fast">Fast</option>
-      <option value="full">Full</option>
-    </select></label>
-    <button class="btn" id="refineProfile" type="button" hidden>Calculate full</button>
-  </div>
-  <p class="meta" id="profileQualityState" role="status"></p>
-  <div id="profileMetrics"></div>
-  <div id="profilePlots" hidden>
-    <div>
-      <div class="row"><button id="fitProfile" class="btn" title="Fit the XY map to pixels at or above 1% of peak" aria-pressed="false">Fit beam</button>
-        <small class="meta">1% of peak</small></div>
+    <div id="profileTools">
+      <select id="profileTarget" aria-label="Monitor or detector"></select>
+      <button class="btn" id="pinProfile" aria-label="Pin profile" aria-pressed="false" title="Pin this profile while selecting other detectors">
+        <svg viewBox="0 0 20 20" aria-hidden="true"><path d="m10 2 8 8m-2-2-5 4-1 4-6-6 4-1 4-5M7 13l-5 5"/></svg>
+      </button>
+      <button class="btn" id="profileSettingsButton" popovertarget="profileSettings" aria-label="Profile settings" title="Profile settings">
+        <svg viewBox="0 0 20 20" aria-hidden="true"><path d="M2 6h3m4 0h9M2 14h9m4 0h3"/><circle cx="7" cy="6" r="2"/><circle cx="13" cy="14" r="2"/></svg>
+      </button>
+      <button class="btn" id="floatProfile" aria-label="Float" title="Open beam profile in a floating window">
+        <svg viewBox="0 0 20 20" aria-hidden="true"><path d="M8 4H3v13h13v-5M10 10l7-7m-6 0h6v6"/></svg>
+      </button>
+    </div>
+    <div popover id="profileSettings" role="group" aria-label="Profile settings">
+      <div class="row"><strong>Profile settings</strong><button class="btn" popovertarget="profileSettings" popovertargetaction="hide">Done</button></div>
+      <label>Model<select id="profileModel"><option value="field">Field intensity</option><option value="rays">Ray irradiance</option><option id="physicalOption" value="physical">Physical optics</option></select></label>
+      <label>Source<select id="profileSource"></select></label>
+      <label id="profileCrossings">Crossings<select id="profileDirection"></select></label>
+      <label id="fieldQualityControls" hidden>Field quality<select id="fieldQuality">
+        <option value="progressive">Progressive</option>
+        <option value="fast">Fast</option>
+        <option value="full">Full</option>
+      </select></label>
+    </div>
+    <div class="meta" id="profileStatus"><span id="profilePlane"></span><span id="profileScope"></span></div>
+    <p class="meta" id="profileQualityState" role="status"></p>
+    <div id="profileMetrics"></div>
+    <div id="profilePlots" hidden>
       <div id="profileImage"><canvas id="profileMap" aria-label="Transverse intensity"></canvas><i id="crossX"></i><i id="crossY"></i></div>
+      <div class="row">
+        <button id="fitProfile" class="btn" title="Fit to pixels at or above 1% of peak" aria-pressed="false">Fit beam</button>
+        <button id="exportProfile" class="btn" title="Export the displayed map as a PNG">Export PNG</button>
+      </div>
       <div id="profilePoint"></div>
+      <details>
+        <summary>X and Y profiles</summary>
+        <h3 style="color:#ff935f">X profile <small id="xRange"></small></h3><canvas width="640" height="220" id="profileX"></canvas>
+        <h3 style="color:#70ceff">Y profile <small id="yRange"></small></h3><canvas width="640" height="220" id="profileY"></canvas>
+        <div class="meta">Move across the map to inspect a slice in local coordinates. Double-click to recenter. Each slice scales independently.</div>
+      </details>
     </div>
-    <div>
-      <div class="meta">Local coordinates Auto range per slice</div>
-      <h3 style="color:#ff935f">X profile <small id="xRange"></small></h3><canvas width="640" height="220" id="profileX"></canvas>
-      <h3 style="color:#70ceff">Y profile <small id="yRange"></small></h3><canvas width="640" height="220" id="profileY"></canvas>
-      <div class="meta">Move across the map to inspect a slice. Double-click to recenter.</div>
+    <p id="profileInfo" role="status"></p>
+    <div class="row">
+      <button class="btn" id="profileGoal" title="Minimize RMS radius at this plane in Optimizer" hidden>Use as goal</button>
+      <button class="btn" id="refineProfile" type="button" hidden>Calculate full</button>
     </div>
-  </div>
-  <p id="profileInfo" role="status"></p>
+    <details id="profileDetails">
+      <summary>Measurement details</summary>
+      <p class="meta" id="profilePosition"></p>
+      <div id="profileExtraMetrics"></div>
+      <p class="meta" id="profileMethod"></p>
+    </details>
   </div>
 </dialog>
 <div id="app">
@@ -649,28 +648,30 @@
   </div>
   <aside id="rightDock">
     <div id="tabs">
-      <button data-tab="scene">Scene</button><button data-tab="inspect">Properties</button><button data-tab="analysis">Analysis</button><button data-tab="optimizer" id="optTab">Optimizer</button><button data-tab="monitors">Monitors</button><button data-tab="errors" id="errorsTab">Errors</button><button data-tab="layers">Layers</button><button data-tab="notes">Notes<span class="badge" id="noteCount" style="display:none"></span></button><button data-tab="session" id="epTab" style="display:none">Session</button>
+      <button data-tab="scene">Scene</button><button data-tab="inspect">Properties</button><button data-tab="analysis">Analysis</button><button data-tab="optimizer" id="optTab">Optimizer</button><button data-tab="monitors">Beam Profile</button><button data-tab="errors" id="errorsTab">Issues</button><button data-tab="layers">Layers</button><button data-tab="notes">Notes<span class="badge" id="noteCount" style="display:none"></span></button><button data-tab="session" id="epTab" style="display:none">Session</button>
     </div>
     <div class="tab on" id="tab-inspect"><div id="inspect"><p class="meta">Click an element, a source, a ray or a detector card to inspect it. Hover highlights.</p></div><div id="measures"></div></div>
     <div class="tab" id="tab-optimizer">
       <div id="optimizer">
+        <div id="optResult" aria-live="polite"></div>
         <form id="optForm">
           <div class="optSettings">
             <label>Motion<select id="optMotion"><option value="layout">Move assemblies</option><option value="mount">Adjust mounts</option></select></label>
             <label>Goal<select id="optDetector" required></select></label>
             <span class="meta" id="optCount"></span>
+            <button type="button" class="btn" id="optClear">Clear active</button>
             <button class="btn" id="optRun">Optimize</button>
           </div>
           <p class="meta" id="optGoal"></p>
-          <div class="meta">Ctrl/⌘-click to add parts. Checked motions stay active.</div>
+
           <div id="optVars"></div>
           <details id="optAdvanced"><summary>Advanced</summary>
-            <div id="optBounds"></div>
+
             <label>Max iterations<input type="number" id="optIterations" min="1" max="200" value="40" required></label>
             <button type="button" class="btn" id="optReset">Reset settings</button>
           </details>
         </form>
-        <div id="optResult" aria-live="polite"></div>
+
       </div>
     </div>
     <div class="tab" id="tab-analysis">
@@ -714,7 +715,9 @@
       </div>
     </div>
     <div class="tab" id="tab-errors">
-      <div class="row"><h1>Errors</h1><button class="btn" id="dismissWarnings">Dismiss warnings</button>
+      <div class="row issueToolbar"><strong id="issueCounts"></strong>
+        <label><input type="checkbox" id="selectedIssues">Selected only</label>
+        <button class="btn" id="dismissWarnings">Dismiss warnings</button>
         <button class="btn" hidden id="restoreWarnings">Restore</button></div>
       <div id="diagnostics"></div>
     </div>
@@ -762,7 +765,7 @@
     <span id="traceTask"></span><span id="traceTime"></span>
     <div role="progressbar" aria-labelledby="traceTask" aria-describedby="traceTime"></div>
   </div>
-  <span id="docState"></span><span id="status" role="status"></span>
+  <button class="btn" id="reviewTrial" hidden>Review trial</button><span id="docState"></span><span id="status" role="status"></span>
   <span id="collisionStatus" role="status" hidden>Checking collisions…</span>
   <span id="approximate" title="Collision checks use boxes and cylinders. Use the CAD edition to verify solid clearances." hidden>Approximate collisions</span>
   <button id="rayCount" aria-haspopup="dialog" title="Edit ray budget" hidden></button>
@@ -1382,7 +1385,7 @@ function drawRays(data, box) {
     const row = data.schematic_rays[index];
     const name = [block.element,block.role?.replaceAll('_',' ')].filter(Boolean).join(' ') || block.part || 'hardware';
     const title = (row[8] ? 'Edge' : 'Chief')+' ray blocked by '+name;
-    return {title,text:title+' at Z '+num(row[5])+' mm',target:block};
+    return {title,scope:data === lastData ? 'Saved' : trialDrafts ? 'Trial' : 'Draft',text:title+' at Z '+num(row[5])+' mm',target:block};
   }));
   // Rays: the light itself, shown by source and by what became of it.
   data.segments.forEach((s, i) => {
@@ -1539,9 +1542,9 @@ function drawHardware(data, shapes, box, body, layout) {
   applyIsolation();
 }
 
-function showCollisions(collisions) {
+function showCollisions(collisions,scope = 'Saved') {
   const rows = view === 'schematic' && collisions || [];
-  setIssues('Collisions',(collisions || []).map(c => ({text:c.message,error:true,
+  setIssues('Collisions',(collisions || []).map(c => ({text:c.message,error:true,scope,
     title:c.a.element+' × '+c.b.element,target:{bodies:[c.a,c.b]}})));
   const names = new Set(rows.flatMap(c => [c.a.element,c.b.element]));
   for (const [name,objects] of byName) for (const obj of objects) {
@@ -1601,7 +1604,8 @@ function draw(data) {
     }
   }
 
-  showCollisions(layout?.collisions ?? draftRays?.collisions ?? data.report.collisions);
+  showCollisions(layout?.collisions ?? draftRays?.collisions ?? data.report.collisions,
+    layout?.collisions || draftRays?.collisions ? (trialDrafts ? 'Trial' : 'Draft') : 'Saved');
   drawHardware(data, shapes, box, body, layout);
   const size = box.getSize(new THREE.Vector3()), centre = box.getCenter(new THREE.Vector3());
   let tableZ = box.min.z - 50;
@@ -1772,7 +1776,7 @@ function pickAt(ev, preferItem = false) {
     : firstItem || hits[0] || null;
   if (hit && hit.object.userData.pick.kind === 'ray') {
     // Reduced traces use different launch IDs. Only the final draft can be inspected.
-    if (drafts.size && (draftRays?.quality !== 'full' || mode === 'note')) return null;
+    if ((trialDrafts || drafts).size && (draftRays?.quality !== 'full' || mode === 'note')) return null;
     const rays = draftRays || lastData;
     const j = Math.floor(hit.index / 2), i = rayIndex[j];
     const [rayId, surf, bounce] = rays.seg_info[i];
@@ -1977,7 +1981,7 @@ renderer.domElement.addEventListener('pointermove', e => {
 });
 renderer.domElement.addEventListener('pointerleave', () => setHover(null));
 addEventListener('keydown', e => {
-  if (document.querySelector('dialog:modal,#partDialog[open],:popover-open') || e.target.closest?.('textarea,input,select,#profileDialog,#mountPanel') || drag) return;
+  if (e.defaultPrevented || document.querySelector('dialog:modal,#partDialog[open],:popover-open') || e.target.closest?.('textarea,input,select,#profileDialog,#mountPanel') || drag) return;
   if (e.key === 'Escape' && $('moveDialog')?.open) { $('moveDialog').close(); return; }
   if (e.key === 'Escape' && mountUI.isOpen()) { mountUI.close(); return; }
   const k = e.key.toLowerCase();
@@ -2005,8 +2009,9 @@ const recovery = fieldRecovery({$,h,restore:fields => {
   const [group,name] = JSON.parse(fields.keys().next().value);
   restorePending({drafts:fields,selection:{kind:group === 'sources' ? 'source' : 'element',name}});
 }});
+let trialDrafts = null;
 function sceneDirty() {
-  return !!(drafts.size || $('partDialog').open || $('recoverFields').open);
+  return !!(trialDrafts || drafts.size || $('partDialog').open || $('recoverFields').open);
 }
 function dirty() {
   return sceneDirty() || !!draft?.textarea.value || editing.size > 0;
@@ -2107,19 +2112,21 @@ function historyButtons() {
     const next = pendingHistory[op].at(-1);
     const available = next ? !next.saved || lastData?.editor?.[op] :
       !drafts.size && lastData?.editor?.[op] && !(op === 'redo' && pendingHistory.blockRedo);
-    $(op).disabled = saving || !available;
+    $(op).disabled = saving || !!trialDrafts || !available;
     const label = available ? historyLabel(op,next,lastData?.editor?.[op+'_scope'],drafts) : op === 'undo' ? 'Undo' : 'Redo';
     $(op).setAttribute('aria-label',label);
     $(op).dataset.hint = label+(op === 'undo' ? ' (Ctrl/Cmd Z)' : ' (Ctrl/Cmd Shift Z)');
     $('commandList').querySelector('[data-command="'+(op === 'undo' ? 'z' : 'y')+'"]').firstChild.textContent = label+' ';
   }
-  $('saveAll').disabled = saving || !drafts.size || version !== shownVersion;
+  $('reviewTrial').hidden = !trialDrafts;
+  $('saveAll').dataset.hint = trialDrafts ? 'Keep or discard the optimizer trial first' : 'Save all drafts and trace (Ctrl/Cmd S)';
+  $('saveAll').disabled = !!trialDrafts || saving || !drafts.size || version !== shownVersion;
   updateDocumentState();
 }
 function updateDocumentState() {
   const state = $('docState');
   state.textContent = saving ? 'Tracing…' : $('recoverFields').open ? 'Review edits' :
-    $('partDialog').open ? 'Placing part' : drafts.size ? 'Preview '+drafts.size+' unsaved' :
+    trialDrafts ? 'Optimizer trial' : $('partDialog').open ? 'Placing part' : drafts.size ? 'Preview '+drafts.size+' unsaved' :
     draft?.textarea.value || editing.size ? 'Unsaved note' : lastData?.editor ? 'Saved' : 'Trace';
   state.classList.toggle('dirty', dirty());
 }
@@ -2129,7 +2136,13 @@ for (const dialog of [$('partDialog'),$('recoverFields')]) {
 document.addEventListener('input', e => {
   if (e.target.matches('textarea')) updateDocumentState();
 });
+function reviewTrial() {
+  switchTab('optimizer');
+  statusText('Keep or discard the optimizer trial before editing or saving.');
+}
+$('reviewTrial').onclick = reviewTrial;
 async function saveEdit(request, base, keepOpen = false) {
+  if (trialDrafts) return reviewTrial();
   if (saving || drag) return;
   saving = true;
   $('app').inert = true;
@@ -2256,11 +2269,19 @@ function properties(item, group) {
       }))));
   }
   field('position', item.stack ? 'Installation position (mm)' : 'Position (mm)');
+  const poseFields = ['yaw_deg','pitch_deg','roll_deg'];
   field('axis', item.type === 'mirror' ? 'Surface normal' : 'Axis vector');
+  const beforePose = form.childElementCount;
+  for (const prop of poseFields) field(prop,scalarLabels[prop]);
+  if (!entry.axis && form.children[beforePose]) form.children[beforePose].before(h('h2',{text:'Orientation'}));
+  const beforeOptics = form.childElementCount;
   if (item.type === 'monitor') field('size', 'Aperture (mm)');
   for (const [prop, caption] of Object.entries(scalarLabels)) {
+    if (poseFields.includes(prop)) continue;
     if (prop !== 'rays' || lastData.editor.rays == null) field(prop, caption);
   }
+  form.children[beforeOptics]?.before(h('h2',{text:group === 'sources' ? 'Source settings' :
+    ['monitor','detector'].includes(item.type) ? 'Measurement settings' : 'Optical properties'}));
   if (!controls.size) return null;
   let tools;
   if (group === 'elements' && selectionNames.length === 1 && !locks.isLocked(name)) {
@@ -2296,10 +2317,13 @@ function properties(item, group) {
   const hint = h('div', {class:'meta'});
   form.append(h('div', {class:'row'}, reset, hint));
   function update() {
-    const pending = {};
+    // Multi-selection and locked parts have no viewer sliders. Keep draft
+    // adjustments that are outside this form when changing the selection.
+    const pending = {...drafts.get(key)};
     for (const [prop, inputs] of controls) {
       for (const input of inputs) input.classList.toggle('changed', input.value !== input.defaultValue);
       if (inputs.some(i => i.value !== i.defaultValue)) pending[prop] = inputs.map(i => i.value);
+      else delete pending[prop];
     }
     const issue = mountPitchError(item,pending);
     if (issue && ['pitch_deg','axis','adjust_pitch_deg'].some(prop => pending[prop] || drafts.get(key)?.[prop])) {
@@ -2317,10 +2341,11 @@ function properties(item, group) {
     }
     tools?.sync(pitchBounds(item,pending));
     const dirty = Object.keys(pending).length > 0;
+    form.classList.toggle('hasDraft',dirty);
     if (dirty) drafts.set(key, pending); else drafts.delete(key);
     historyButtons();
     reset.disabled = !form.querySelector('input.changed');
-    hint.textContent = dirty ? 'Preview Save all edits with Ctrl/⌘ S' : 'Drag labels to adjust Alt for fine steps';
+    hint.textContent = dirty ? 'Draft · Ctrl/⌘ S saves all edits' : 'Drag labels to adjust · Alt for fine steps';
   }
   // Keep live previews per keystroke, but undo the complete field edit.
   let typing;
@@ -2396,7 +2421,7 @@ function recordDeletion(names) {
 }
 function previewPosition(group,item) {
   if (item.livePose) return item.livePose.position;
-  const values = drafts.get(JSON.stringify([group,item.name]))?.position;
+  const values = (trialDrafts || drafts).get(JSON.stringify([group,item.name]))?.position;
   if (!values?.every(x => x !== '' && Number.isFinite(+x))) return item.position;
   // Position fields locate the installation. Keep the optical offset while dragging.
   return values.map((x,i) => +x + (item.position[i] - (item.entry?.position?.[i] ?? item.position[i])));
@@ -2404,13 +2429,13 @@ function previewPosition(group,item) {
 function previewPositions() {
   if (!lastData) return;
   for (const item of lastData.elements) {
-    if (item.livePose && item.liveDraft !== JSON.stringify(drafts.get(JSON.stringify(['elements',item.name]))))
+    if (item.livePose && item.liveDraft !== JSON.stringify((trialDrafts || drafts).get(JSON.stringify(['elements',item.name]))))
       item.livePose = undefined;
   }
   componentLabels.invalidate?.();
   mountUI.refresh();
   rayPreview.update(!!drag);
-  if (!drafts.size) void loadGhostLayer(lastData);
+  if (!(trialDrafts || drafts).size) void loadGhostLayer(lastData);
   refreshLive();
   displayPoses();
 }
@@ -2420,7 +2445,7 @@ function displayPoses() {
     const shift = new THREE.Vector3(...place(next)).sub(new THREE.Vector3(...place(item.position)));
     for (const obj of byName.get(item.name) || []) {
       if (obj.userData.installed) continue;
-      previewPose(obj,item,drafts.get(JSON.stringify([group,item.name])),new THREE.Vector3(...place(item.position)),shift,view==='schematic');
+      previewPose(obj,item,(trialDrafts || drafts).get(JSON.stringify([group,item.name])),new THREE.Vector3(...place(item.position)),shift,view==='schematic');
       if (obj.isCSS2DObject && view === 'schematic' && group === 'elements') {
         const elevated = Math.abs(next[2] - lastData.sources[0].position[2]) > 0.01;
         const text = elevated ? item.name+' Z '+num(next[2])+' mm' : item.name;
@@ -2468,9 +2493,11 @@ function history(op) {
     restorePending(state);
   } else return saveEdit({op}, shownVersion);
 }
-function draftEntries() {
+function draftEntries() { return entriesFrom(drafts); }
+function previewEntries() { return entriesFrom(trialDrafts || drafts); }
+function entriesFrom(fields) {
   const entries = [];
-  for (const [key,pending] of drafts) {
+  for (const [key,pending] of fields) {
     const [group,name] = JSON.parse(key), changes = {};
     for (const [prop,values] of Object.entries(pending)) {
       if (prop === 'wavelength_nm') { changes[prop] = wavelengths(values.join(',')); continue; }
@@ -2482,6 +2509,7 @@ function draftEntries() {
   return entries;
 }
 function saveAll() {
+  if (trialDrafts) return reviewTrial();
   if ($('recoverFields').open || version !== shownVersion) return;
   if (!drafts.size) return statusText(draft?.textarea.value || editing.size ? 'Save the note in its editor' : '');
   try { saveEdit({op:'save', entries:draftEntries()}, shownVersion); }
@@ -2489,6 +2517,7 @@ function saveAll() {
 }
 $('saveAll').onclick = saveAll;
 async function saveForClose() {
+  if (trialDrafts) throw Error('Keep or discard the optimizer trial before saving.');
   if ($('partDialog').open) throw Error('Finish or cancel component placement before saving.');
   if ($('recoverFields').open || version !== shownVersion) throw Error('Review the changes to this design before saving.');
   if (saving || pendingNotes || drag) throw Error('Finish the current edit and try again.');
@@ -2524,7 +2553,7 @@ function selectNames(names) {
   select(p,names);
 }
 const selectionState = () => ({data:lastData,names:selectionNames,
-  enabled:!!lastData?.editor && !$('partDialog').open && !saving && !drag && shownVersion === version});
+  enabled:!trialDrafts && !!lastData?.editor && !$('partDialog').open && !saving && !drag && shownVersion === version});
 function refreshGroups() {
   if (!lastData) return;
   $('componentMenu').hidePopover();
@@ -2831,6 +2860,8 @@ function select(p, names) {
   $('arrange').querySelector('span').textContent = selectionNames.length > 1 ? 'Arrange ('+selectionNames.length+')' : 'Arrange';
   selected = p ? (p.kind === 'ray' ? { kind: 'ray', id: p.id, bounce: p.bounce, branch: p.branch, t: p.t } : { kind: p.kind, name: p.name, role: p.role }) : null;
   mountUI.selection(mountSelection());
+  profile.follow(selected);
+  if ($('selectedIssues').checked) renderIssues();
   if ($('isolateSelection').checked) applyIsolation();
   $('isolateSelection').disabled = !selectionNames.length;
   refreshHighlights(); renderInspect();
@@ -2961,6 +2992,7 @@ function mountSelection() {
     && !cages.some(cage => cage.members.includes(name)));
 }
 function openMounts(names) {
+  if (trialDrafts) return reviewTrial();
   if (mode !== 'select') setMode('select');
   const targeting = $('opticTools').querySelector('details[open] [data-pick-centre]');
   if (targeting) targeting.closest('details').open = false;
@@ -2970,34 +3002,50 @@ function openMounts(names) {
 $('mountTools').onclick = () => openMounts();
 const beamURL = name => `./api/beam?detector=${encodeURIComponent(name)}${stepQ()}`;
 
-const profile = profiles({$,h,num,switchTab,setIssues,
+function useOptimizationTarget(name) {
+  if (trialDrafts) return reviewTrial();
+  if (loadOptimizer.useGoal(name)) switchTab('optimizer');
+}
+const profile = profiles({$,h,num,switchTab,setIssues,useAsGoal:useOptimizationTarget,isTrial:()=>!!trialDrafts,
   powerSettings:() => analysis.settings(),syncPower:settings => analysis.selectPower(settings),refresh:() => refreshLive(true),data:() => lastData});
 const openProfile = profile.open;
+function optimizationSnapshot(entries) {
+  const next = snapshotDrafts();
+  for (const {group,name,changes} of entries) {
+    const key = JSON.stringify([group,name]), pending = {...next.drafts.get(key)};
+    const original = lastData[group].find(item => item.name === name).entry;
+    for (const [prop,value] of Object.entries(changes)) {
+      if (JSON.stringify(value) === JSON.stringify(original[prop] ?? 0)) delete pending[prop];
+      else pending[prop] = [value].flat().map(String);
+    }
+    if (Object.keys(pending).length) next.drafts.set(key,pending);
+    else next.drafts.delete(key);
+  }
+  return next;
+}
 const loadOptimizer = optimizerPanel({$,h,num,setIssues,getJSON,locks,draftEntries,selectionNames:()=>selectionNames,
   highlight(names) { optimizerNames = names; outlineOptimizer(); },
   ready:base => lastData && base === version && base === shownVersion && !saving && !drag && !mountUI.isOpen(),
-  apply(entries) {
-    const before = snapshotDrafts();
-    const next = snapshotDrafts();
-    for (const {group,name,changes} of entries) {
-      const key = JSON.stringify([group,name]), pending = {...next.drafts.get(key)};
-      const original = lastData[group].find(item => item.name === name).entry;
-      for (const [prop,value] of Object.entries(changes)) {
-        if (JSON.stringify(value) === JSON.stringify(original[prop] ?? 0)) delete pending[prop];
-        else pending[prop] = [value].flat().map(String);
-      }
-      if (Object.keys(pending).length) next.drafts.set(key,pending);
-      else next.drafts.delete(key);
+  trialChanged(entries) {
+    trialDrafts = entries ? optimizationSnapshot(entries).drafts : null;
+    for (const id of ['inspect','opticTools','addTools','mountTools','rayCount','selectionTools','arrange','distributeTools']) $(id).inert = !!trialDrafts;
+    statusText('');
+    historyButtons();
+    previewPositions();
+    // Keep can reuse an identical trace, so its receive callback may not fire.
+    if (draftRays?.quality === 'full') {
+      rayStatus('full',trialDrafts ? 'Optimizer trial' : 'Live draft',draftRays.rays_launched);
+      showCollisions(draftRays.hardware?.collisions ?? draftRays.collisions ?? lastData.report.collisions,
+        trialDrafts ? 'Trial' : 'Draft');
     }
-    remember(before);
+    renderIssues();
+    refreshLive(true);
+    if (trialDrafts) switchTab('optimizer');
+  },
+  apply(entries) {
+    const next = optimizationSnapshot(entries);
+    remember(snapshotDrafts());
     restorePending(next);
-    return () => {
-      if (pendingHistory.undo.at(-1) === before) history('undo');
-      else {
-        remember(snapshotDrafts());
-        restorePending({...snapshotDrafts(), drafts:before.drafts});
-      }
-    };
   }});
 const readouts = detectorPanel({$,h,num,select,drawSpot});
 const analysis = analysisPanel({$,h,num,setIssues,syncProfile:profile.selectPower,
@@ -3017,11 +3065,11 @@ const analysis = analysisPanel({$,h,num,setIssues,syncProfile:profile.selectPowe
     const change = Number.isFinite(value) && Number.isFinite(before) && before !== value ?
       ' ('+(value > before ? '+' : '')+num(value-before)+')' : '';
     const {model,source} = analysis.settings();
-    slot.replaceChildren(h('div',{class:'meta',text:(draft ? 'Draft' : 'Saved')+' · '+(source || 'All sources')}),
+    slot.replaceChildren(h('div',{class:'meta',text:(trialDrafts ? 'Trial' : draft ? 'Draft' : 'Saved')+' · '+(source || 'All sources')}),
       h('div',{text:value == null ? report.error || row?.message || 'Power unavailable' :
         (model === 'field' ? 'Port power ' : 'Geometric power ')+num(value)+change}));
   },refresh:() => refreshLive(true),openProfile,select:inspectSelection});
-const refreshLive = liveMeasurements({getJSON,stepQ,entries:draftEntries,moving:() => !!drag,
+const refreshLive = liveMeasurements({getJSON,stepQ,entries:previewEntries,moving:() => !!drag,
   waiting:() => rayPreview.waiting(),panels:{profile,throughput:analysis}});
 function rayStatus(quality,text,count) {
   const badge = $('rayPreview');
@@ -3038,7 +3086,7 @@ function showMountStatus(layout, quality) {
   const summary = $('mountSummary');
   if (summary) summary.textContent = mountSummary(selectedOptic(),layout);
   const badge = $('mountStatus');
-  const issues = [...(layout?.updates?.items || []).filter(item=>item.error).map(item=>({text:item.error,error:true})),
+  const issues = [...(layout?.updates?.items || []).filter(item=>item.error).map(item=>({text:item.error,error:true,target:{element:item.name,hardware:true}})),
     ...(layout?.diagnostics || []).map(text=>({text}))];
   setIssues('Draft mounts',quality === 'full' ? issues : []);
   const parts = [];
@@ -3066,7 +3114,7 @@ function resetRayPreview() {
   draftRays = null;
   rayStatus('saved','');
 }
-const rayPreview = liveRays({getJSON,stepQ,entries:draftEntries,
+const rayPreview = liveRays({getJSON,stepQ,entries:previewEntries,
   layers:() => ({schematic:view === 'schematic',ghosts:view !== 'schematic' && $('ghostRays').checked}),
   pending() {
     $('mountStatus').hidden = true;
@@ -3083,11 +3131,12 @@ const rayPreview = liveRays({getJSON,stepQ,entries:draftEntries,
     draftRays = result && {...lastData,...result,quality};
     for (const item of lastData.elements) {
       item.livePose = result?.installed_poses?.[item.name];
-      item.liveDraft = item.livePose && JSON.stringify(drafts.get(JSON.stringify(['elements',item.name])));
+      item.liveDraft = item.livePose && JSON.stringify((trialDrafts || drafts).get(JSON.stringify(['elements',item.name])));
     }
     displayPoses();
     showCollisions(error ? [] :
-      proposal?.collisions ?? result?.hardware?.collisions ?? result?.collisions ?? lastData.report.collisions);
+      proposal?.collisions ?? result?.hardware?.collisions ?? result?.collisions ?? lastData.report.collisions,
+      proposal || result ? (trialDrafts ? 'Trial' : 'Draft') : 'Saved');
     readouts.render(lastData, quality, result?.readouts);
     setIssues('Preview',error ? [{text:error,error:true}] : []);
     if (error) {
@@ -3099,7 +3148,7 @@ const rayPreview = liveRays({getJSON,stepQ,entries:draftEntries,
     }
     const data = draftRays || lastData;
     const count = result?.rays_launched;
-    rayStatus(quality, result ? (quality === 'full' ? 'Live draft' : 'Reduced preview') : '', count);
+    rayStatus(quality, result ? (quality === 'full' ? (trialDrafts ? 'Optimizer trial' : 'Live draft') : 'Reduced preview') : '', count);
     // Amber stop marks belong to the schematic optic, not the ray geometry.
     if (view === 'schematic' ? JSON.stringify(priorStops) !== JSON.stringify(data.schematic_stops)
         : !proposal && showingDraftHardware !== !!result?.hardware) draw(lastData);
@@ -3116,9 +3165,10 @@ const rayPreview = liveRays({getJSON,stepQ,entries:draftEntries,
   }
 });
 function measurementTools(el) {
-  const buttons = h('div',{class:'row',style:'margin-top:10px'},
+  const buttons = h('div',{class:'row propertyActions'},
+    h('button',{class:'btn primary',text:'Beam profile',onclick:() => openProfile(el)}),
     h('button',{class:'btn',text:'Throughput',onclick:() => switchTab('analysis')}),
-    h('button',{class:'btn primary',text:'Beam profile',onclick:() => openProfile(el)}));
+    lastData.editor ? h('button',{class:'btn',text:'Use as optimization target',onclick:() => useOptimizationTarget(el.name)}) : null);
   if (el.type === 'monitor' && lastData.editor && el.entry) {
     const choose = h('select',{id:'monitorDirection','aria-label':'Monitor direction'},
       ['forward','backward','both'].map(dir => h('option',{value:dir,text:dir})));
@@ -3129,15 +3179,19 @@ function measurementTools(el) {
       choose.disabled = false;
       choose.value = el.entry.direction || 'both';
     };
-    buttons.append(h('label',{class:'meta'}, 'Record ', choose));
+    buttons.append(h('label',{class:'meta'}, 'Record ', choose, ' · Saves immediately'));
   }
-  return h('div',{},buttons,h('div',{id:'livePower','data-name':el.name},h('div',{class:'meta',text:'Updating…'})));
+  return h('div',{},h('div',{id:'livePower','data-name':el.name},h('div',{class:'meta',text:'Updating…'})),buttons);
 }
 
 async function renderInspect() {
   updateSelectionTools();
   $('opticTools').replaceChildren();
-  const box = $('inspect'); box.replaceChildren();
+  let box = $('inspect');
+  const scope = JSON.stringify(selectionNames);
+  const previous = box.querySelector('.individualProperties[open]');
+  const keepOpen = previous?.dataset.scope === scope;
+  box.replaceChildren();
   const data = lastData;
   if (!selected || !data) { box.append(h('p', { class: 'meta', text: 'Click an element, a source, a ray or a detector card to inspect it. Hover highlights.' })); return; }
   if (selected.kind === 'ray') return renderRay(box, selected);
@@ -3161,52 +3215,63 @@ async function renderInspect() {
     return;
   }
   const support = cages.find(([, cage]) => cage.members.includes(selected.name));
+  const multiple = data.editor && selectionNames.length > 1;
+  if (multiple && (el || src)) {
+    const individual = individualProperties(el || src,scope,keepOpen || !!selected.role);
+    box.append(selectionProperties(el || src),individual);
+    individual.ontoggle = () => {
+      if (individual.open && individual.isConnected && !keepOpen && !selected?.role)
+        individual.scrollIntoView({block:'start'});
+    };
+    box = individual;
+  }
   const addNote = h('button', { class: 'btn', text: 'Pin a note here', onclick: () => {
-    const objs = byName.get(selected.name) || [];
     const p = new THREE.Vector3(...(el || src).position);
     startNote({ kind: el ? 'element' : 'source', name: selected.name, point: p.add(new THREE.Vector3(0, 0, el ? el.diameter / 2 + 8 : 10)) });
   } });
   if (src) {
-    box.append(h('div',{},componentHeading(src), h('div', { class: 'meta', text: `source ${src.type} ${src.wavelength_nm} nm` }),
-      data.editor && src.entry && src.type === 'collimated' ? h('button', {id:'fieldToggle',class:'btn',
-        text:src.entry.diffraction ? 'Disable diffraction' : 'Enable diffraction & interference',
-        onclick:() => saveEdit({op:'diffraction',name:src.name,diffraction:!src.entry.diffraction},shownVersion)}) : null,
-      properties(src, 'sources')),
-    h('details', {}, h('summary', {text:'Scene entry'}), entryBlock(src.entry)),
-      ...section('As built', dl([['position', src.position], ['axis', src.axis], [Array.isArray(src.wavelength_nm) ? 'rays per wavelength' : 'rays', src.rays], ['ray ids', `${src.first_ray} – ${src.first_ray + src.rays*[src.wavelength_nm].flat().length - 1}`], ['power', src.power], ['diameter', src.diameter], ['field traced', src.wave]])),
+    box.append(h('div',{class:'componentProperties'},componentHeading(src), properties(src, 'sources'),
+      data.editor && src.entry && src.type === 'collimated' ? h('div',{class:'row propertyActions'},
+        h('button', {id:'fieldToggle',class:'btn',
+          text:src.entry.diffraction ? 'Disable diffraction' : 'Enable diffraction & interference',
+          onclick:() => saveEdit({op:'diffraction',name:src.name,diffraction:!src.entry.diffraction},shownVersion)}),
+        h('span',{class:'meta',text:'Saves immediately'})) : null),
+      ...section('Source · saved', dl([['position', src.position], ['axis', src.axis], [Array.isArray(src.wavelength_nm) ? 'rays per wavelength' : 'rays', src.rays], ['ray ids', `${src.first_ray} – ${src.first_ray + src.rays*[src.wavelength_nm].flat().length - 1}`], ['power', src.power], ['diameter', src.diameter], ['field traced', src.wave]])),
       ...section('Chief ray · saved', chiefBlock(r.chief_rays[src.name])),
       ...section('Diagnostics · saved', h('div',{id:'itemDiagnostics'},diagBlock(src.diagnostics))),
-      ...section('Notes', notesFor(n => n.anchor && n.anchor.element === src.name), addNote), deleteButton(src));
+      ...section('Notes', notesFor(n => n.anchor && n.anchor.element === src.name), addNote),
+      ...section('YAML · saved',entryBlock(src.entry)));
+    if (!multiple && data.editor && src.entry) box.append(deleteButton(src));
     return;
   }
   if (!el) { box.append(h('p', { class: 'miss', text: `'${selected.name}' is not in this scene any more.` })); return; }
   const stat = r.elements[el.name] || {};
   const blocked = (r.blocked || []).filter(b => b.element === el.name);
   const coll = (r.collisions || []).filter(c => c.a.element === el.name || c.b.element === el.name);
-  box.append(h('div',{},componentHeading(el), h('div', { class: 'meta', text: `${el.type}${el.part ? ' ' + el.part : ''}${selected.role ? ' picked: ' + selected.role : ''}` }),
-    data.editor && el.entry && !support && mountSelection().includes(el.name) ? h('button', {
-      class:'btn',style:'margin-top:10px',text:mountSelection().length > 1 ? 'Edit mounts' : 'Edit mount',
-      onclick:() => openMounts(mountSelection())}) : null,
-    replaceAction(el) ? h('button',{class:'btn',style:'margin:10px 0 0 6px',text:'Replace…',
-      disabled:locks.isLocked(el.name) ? '' : null,onclick:replaceAction(el)}) : null,
-    el.stack ? h('p',{id:'mountSummary',class:'meta',text:mountSummary(el)}) : null,
-    h('div',{id:'liveElement','data-name':el.name},h('div',{class:'meta',text:'Updating…'})),
-    ['monitor','detector'].includes(el.type) ? measurementTools(el) : null,
-    properties(el, 'elements')),
-    h('details', {}, h('summary', {text:'Scene entry'}), entryBlock(el.entry)),
-    ...section('As built', dl([['position', el.position], ['axis', el.axis.map(v => +v.toFixed(6))], ['yaw', `${num(el.yaw_deg)}°`], ['pitch', `${num(el.pitch_deg)}°`],
-      ['flip', el.entry ? !!el.entry.flip : undefined], ['diameter', el.diameter], ['clear aperture', el.clear_aperture],
-      ...Object.entries(el.polarization || {}).map(([k, v]) => [k.replace(/_/g, ' '), v])])),
-    ...section('Catalog record', recordBlock(el.record)),
+  const replace = replaceAction(el);
+  box.append(h('div',{class:'componentProperties'},componentHeading(el),properties(el,'elements'),
+    h('div',{class:'row propertyActions'},
+      data.editor && el.entry && !support && mountSelection().includes(el.name) ? h('button', {
+        class:'btn',text:'Edit mount',onclick:() => openMounts([el.name])}) : null,
+      replace ? h('button',{class:'btn',text:'Replace…',disabled:locks.isLocked(el.name) ? '' : null,onclick:replace}) : null),
+    el.stack ? h('p',{id:'mountSummary',class:'meta',text:mountSummary(el)}) : null),
     ...section('Mount stack · saved', support ? h('button', { class: 'btn', text: 'Vertical cage ' + support[0],
       onclick: () => select({ kind: 'element', name: support[0] }) }) : stackBlock(el.stack)),
+    h('div',{class:'propertyReadings'},
+      h('div',{id:'liveElement','data-name':el.name},h('div',{class:'meta',text:'Updating…'})),
+      ['monitor','detector'].includes(el.type) ? measurementTools(el) : null),
+    ...section('Prescription · saved', dl([['position', el.position], ['axis', el.axis.map(v => +v.toFixed(6))], ['yaw', `${num(el.yaw_deg)}°`], ['pitch', `${num(el.pitch_deg)}°`],
+      ['flip', el.entry ? !!el.entry.flip : undefined], ['diameter', el.diameter], ['clear aperture', el.clear_aperture],
+      ...Object.entries(el.polarization || {}).map(([k, v]) => [k.replace(/_/g, ' '), v])]),surfacesBlock(el.surfaces)),
     ...section('Trace · saved', dl([['rays hit', stat.rays_hit], ['rays clipped', stat.rays_clipped]]),
       blocked.length ? h('div', {}, blocked.map(b => h('div', { class: 'diag', text: `${b.what || b.role + ' ' + b.part}: stopped ${b.rays} rays, power ${num(b.power, 4)}` }))) : null,
       h('div', {id:'itemCollisions'}, collisionRows(coll))),
-    ...section('Surfaces · saved', surfacesBlock(el.surfaces)),
     ...(el.type === 'detector' || el.type === 'monitor' ? section('Detector · saved', detectorBlock(el.name, r.detectors[el.name], el)) : []),
     ...section('Diagnostics · saved', h('div',{id:'itemDiagnostics'},diagBlock(el.diagnostics))),
-    ...section('Notes', notesFor(n => n.anchor && n.anchor.element === el.name), addNote), deleteButton(el));
+    ...section('Notes', notesFor(n => n.anchor && n.anchor.element === el.name), addNote),
+    ...section('Catalog record', recordBlock(el.record)),
+    ...section('YAML · saved',entryBlock(el.entry)));
+  if (!multiple && data.editor && el.entry) box.append(deleteButton(el));
   readouts.inspect(el.name);
   if ($('livePower')) refreshLive(true);
 }
@@ -3214,18 +3279,58 @@ function collisionRows(collisions) {
   return collisions.map(c => h('div', { class: 'diag', text: `collision: ${c.a.element} ${c.a.role} × ${c.b.element} ${c.b.role}` + (c.depth_mm ? ` (${num(c.depth_mm)} mm)` : '') }));
 }
 function componentHeading(item) {
-  const title = h('h1',{text:item.name});
-  if (!lastData.editor || !item.entry) return title;
-  const heading = h('div',{class:'row componentHeading'},title,locks.actionButton());
+  const editable = lastData.editor && item.entry;
+  const caption = [item.type,item.part,selected.role].filter(Boolean).join(' · ');
+  return h('div',{class:'row componentHeading'},
+    h('div',{},h('h1',{},item.name,h('span',{class:'propertyDraft',text:'Draft'})),
+      h('div',{class:'meta',text:caption})),
+    editable && selectionNames.length === 1 ? locks.actionButton() : null);
+}
+function selectionProperties(item) {
+  const names = selectionNames;
   const members = groups.members(item.name);
-  if (members.length === 1) return heading;
-  const number = groups.list().indexOf(members)+1;
-  return h('div',{},heading,h('div',{class:'assemblyInfo'},
-    h('div',{class:'row'},h('strong',{text:'Group '+number+' '+members.length+' parts'}),
-      h('button',{class:'btn',text:'Move exactly…',onclick:moveExactly,
-        disabled:selectionNames.some(locks.isLocked) ? '' : null})),
-    h('div',{class:'meta',text:members.join(', ')}),
-    h('div',{class:'meta',text:'Fields below edit '+item.name+' only.'})));
+  const group = names.length === members.length ? groups.list().indexOf(members)+1 : 0;
+  const mounts = mountSelection();
+  const locked = names.some(locks.isLocked);
+  const controls = h('div',{class:'row propertyActions'},
+    h('button',{class:'btn',text:'Move…',onclick:moveExactly,disabled:locked ? '' : null}),
+    h('button',{class:'btn',text:'Rotate…',onclick:() => $('arrange').click(),disabled:locked ? '' : null}),
+    h('button',{class:'btn',text:group ? 'Ungroup' : 'Group',onclick:() => $('groupSelection').click(),
+      disabled:$('groupSelection').disabled ? '' : null}),
+    mounts.length ? h('button',{class:'btn',text:'Edit mounts ('+mounts.length+')',onclick:() => openMounts(mounts)}) : null);
+  const inputs = [...'XYZ'].map(axis => h('input',{type:'number',step:'any',required:'',value:0,
+    'aria-label':'Offset selection '+axis+' (mm)',disabled:locked ? '' : null}));
+  const offsets = h('form',{class:'selectionOffsets'},
+    h('strong',{text:'Relative displacement (mm)'}),
+    inputs.map((input,i) => h('label',{},'Δ'+'XYZ'[i],input)),
+    h('button',{class:'btn primary',type:'submit',text:'Apply',disabled:locked ? '' : null}));
+  offsets.onsubmit = e => {
+    e.preventDefault();
+    if (!offsets.isConnected || names !== selectionNames) return;
+    if (arrange.translate(inputs.map(input => input.valueAsNumber))) offsets.reset();
+    else statusText('Check that all selected components have editable positions.',true);
+  };
+  return h('div',{class:'selectionProperties'},
+    h('div',{class:'row componentHeading'},
+      h('h1',{text:(group ? 'Group '+group+' · ' : '')+names.length+' selected'}),locks.actionButton()),
+    h('div',{class:'meta selectionMembers',text:names.join(', ')}),controls,offsets,
+    locked ? h('div',{class:'meta',text:'Unlock all selected components to move them.'}) : null,
+    deleteButton(item));
+}
+function individualProperties(item,scope,open) {
+  const choose = h('select',{id:'inspectMember','aria-label':'Edit one selected component'},
+    selectionNames.map(name => h('option',{text:name,value:name})));
+  choose.value = item.name;
+  choose.onchange = () => {
+    const name = choose.value;
+    select({kind:lastData.sources.some(s => s.name === name) ? 'source' : 'element',name},selectionNames);
+    $('inspectMember')?.focus({preventScroll:true});
+  };
+  // Keep the editor mounted even while collapsed. Canvas drags access its
+  // position inputs and translate the other selected assemblies by that delta.
+  return h('details',{class:'individualProperties','data-scope':scope,open:open ? '' : null},
+    h('summary',{text:'Edit individual component'}),
+    h('label',{class:'memberPicker'},'Edit only',choose));
 }
 function chiefBlock(chief) {
   if (!chief || !chief.length) return h('p', { class: 'meta', text: '—' });
@@ -3251,7 +3356,7 @@ async function renderRay(box, sel) {
   try {
     if (draft) {
       p = await getJSON('./api/preview?'+stepQ().slice(1), {method:'POST', headers:{'Content-Type':'application/json'},
-        body:JSON.stringify({entries:draftEntries(),ray_quality:'full',ray_id:sel.id,ghosts})});
+        body:JSON.stringify({entries:previewEntries(),ray_quality:'full',ray_id:sel.id,ghosts})});
     } else p = await getJSON(`./api/ray?id=${sel.id}${stepQ()}${ghosts ? '&ghosts=1' : ''}`);
   } catch (e) {
     if (current()) box.replaceChildren(h('p', { class:'miss', text:e.message }));
@@ -3343,7 +3448,7 @@ function measurePick(hit, snap = snapping, fixed = false) {
 function reading({id,kind,anchors}) {
   const positions = anchors.map(a => positionOf(a,lastData,previewPosition,drafts,
     a.role ? proposal || draftRays?.hardware : null,
-    a.ray ? (drafts.size ? draftRays?.quality === 'full' && draftRays : lastData) : null));
+    a.ray ? ((trialDrafts || drafts).size ? draftRays?.quality === 'full' && draftRays : lastData) : null));
   const types = anchors.map(a => a.ray ? 'path' : a.point ? 'fixed' : a.role || (a.local ? 'surface' : 'centre'));
   const whats = anchors.map((a,i) => (a.point ? a.what : a.name)+' ('+types[i]+')');
   if (positions.some(p => !p)) return {id,kind,whats,text:'Stale',detail:'Endpoint unavailable. Check the trace or pick again.'};
@@ -3462,11 +3567,11 @@ function drawNotes() {
     if (!n.at_mm) return;
     const div = h('div', { class: 'pin' + (n.resolved ? ' resolved' : '') + (n.orphaned ? ' orphan' : '') + (selectedNote === n.id ? ' sel' : ''), title: n.text, text: `${n.id} ${n.text.split('\n')[0].slice(0, 32)}` });
     div.addEventListener('pointerdown', e => e.stopPropagation());
-    div.addEventListener('click', e => { e.stopPropagation(); selectedNote = n.id; switchTab('notes'); renderNotes(); drawNotes(); });
+    div.addEventListener('click', e => { e.stopPropagation(); selectedNote = n.id; switchTab('notes'); renderNotes(); drawNotes();
+      $('notesList').querySelector('.note.sel')?.scrollIntoView({block:'nearest'}); });
     const at = place(n.at_mm);
     const obj = new CSS2DObject(div);
-  if (view === 'schematic' && cls !== 'meas') obj.center.set(.5, 1.85);
-  obj.position.set(...at); obj.center.set(0, 1); noteGroup.add(obj);
+    obj.position.set(...at); obj.center.set(0, 1); noteGroup.add(obj);
     const dot = new THREE.Mesh(new THREE.SphereGeometry(1, 10, 8), new THREE.MeshBasicMaterial({ color: n.resolved ? 0x6c7380 : 0xffd166, depthTest: false }));
     dot.position.set(...at); dot.scale.setScalar(markerSize() * 0.8); dot.renderOrder = 12; noteGroup.add(dot);
   });
@@ -3504,7 +3609,12 @@ function noteCard(n, keepEdit = false) {  // keepEdit: the Notes tab's card, whi
   const res = h('button', { class: 'btn', text: n.resolved ? 'Reopen' : 'Resolve', onclick: () => noteOp('update', { ...ref, resolved: !n.resolved }) });
   const del = h('button', { class: 'btn danger', text: 'Delete', onclick: () => { if (confirm(`Delete note ${n.id}?`)) noteOp('delete', ref); } });
   const go = h('button', { class: 'btn', text: 'Show', onclick: () => {
-    if (n.at_mm) { controls.target.set(...place(n.at_mm)); controls.update(); }
+    if (n.at_mm) {
+      const centre = new THREE.Vector3(...place(n.at_mm));
+      camera.position.add(centre.clone().sub(controls.target));
+      controls.target.copy(centre);
+      controls.update();
+    }
     if (n.anchor && n.anchor.element) select({ kind: 'element', name: n.anchor.element });
     else if (!n.orphaned && n.anchor && n.anchor.ray) select({ kind: 'ray', id: n.ray_now ?? n.anchor.ray.id, bounce: n.anchor.ray.bounce, branch: n.anchor.ray.branch, t: n.anchor.ray.t });
     selectedNote = n.id; drawNotes();
@@ -3620,49 +3730,64 @@ function setIssues(group,items) {
   else issuesByGroup.delete(group);
   renderIssues();
 }
+function issueBodies(data,text,target) {
+  if (target?.bodies) return target.bodies;
+  if (target?.element) return [target];
+  if (!data) return [];
+  return [...data.elements,...data.sources]
+    .filter(obj => obj.diagnostics?.includes(text) || text.includes("'"+obj.name+"'"))
+    .map(obj => ({element:obj.name}));
+}
 function visibleIssues() {
-  // An error must win over a matching warning regardless of arrival or dismissal order.
-  const errors = new Set();
-  for (const items of issuesByGroup.values()) for (const item of items) if (item.error) errors.add(item.text);
-  const seen = new Set(), groups = new Map();
-  for (const [group,items] of issuesByGroup) {
-    groups.set(group,items.filter(({text,error}) => {
-      if (!text || seen.has(text) || (!error && errors.has(text))) return false;
-      seen.add(text);
-      return true;
-    }));
+  const seen = new Map(), errors = new Set();
+  for (const items of issuesByGroup.values()) for (const {text,error} of items) if (error) errors.add(text);
+  for (const [group,items] of issuesByGroup) for (const item of items) {
+    const {text,target,error} = item;
+    if (!text) continue;
+    const bodies = issueBodies(lastData,text,target);
+    // A generic warning must not repeat a more specific error.
+    if (!error && !bodies.length && errors.has(text)) continue;
+    const scope = item.scope || (group === 'Optimizer' && trialDrafts ? 'Trial' :
+      ['Hardware','Optical','Collision check'].includes(group) ? 'Saved' :
+      ['Draft mounts','Preview'].includes(group) ? (trialDrafts ? 'Trial' : 'Draft') : '');
+    const key = JSON.stringify([text,scope,bodies.map(b => [b.element,b.role])]);
+    if (!seen.has(key) || error) seen.set(key,{...item,group,bodies,key,scope});
   }
-  return groups;
+  return [...seen.values()].sort((a,b) => Number(!!b.error)-Number(!!a.error) ||
+    (a.bodies[0]?.element || '').localeCompare(b.bodies[0]?.element || '') || a.group.localeCompare(b.group));
 }
 function renderIssues() {
   const list = $('diagnostics');
   const opened = new Set([...list.querySelectorAll('details[open]')].map(d=>d.dataset.key));
   list.replaceChildren();
-  let errors = 0, warnings = 0, hidden = 0;
-  for (const [group,items] of visibleIssues()) {
-    let heading = false;
-    for (const {text,title,target,error} of items) {
-      if (!error && dismissed.has(text)) { hidden++; continue; }
-      if (error) errors++; else warnings++;
-      if (!heading) list.append(h('h2',{text:group}));
-      heading = true;
-      const detail = h('details',{},h('summary',{text:title || target?.summary ||
-        (text.length > 90 ? text.slice(0,87)+'…' : text)}));
-      detail.dataset.key = text;
-      detail.open = opened.has(text);
-      detail.append(lastData ? diagnosticCard(lastData,text,target || {}) : h('div',{text}));
-      const row = h('div',{class:'issue'+(error ? ' error' : '')},detail);
-      if (!error) row.append(h('button',{class:'dismiss',text:'×',title:'Dismiss warning','aria-label':'Dismiss warning',
-        onclick:()=>{ dismissed.add(text); renderIssues(); }}));
-      list.append(row);
-    }
+  let errors = 0, warnings = 0, hidden = 0, shown = 0;
+  const selectedOnly = $('selectedIssues').checked;
+  for (const {group,text,title,target,error,key,bodies,scope} of visibleIssues()) {
+    if (!error && dismissed.has(key)) { hidden++; continue; }
+    if (error) errors++; else warnings++;
+    if (selectedOnly && !bodies.some(b => selectionNames.includes(b.element))) continue;
+    shown++;
+    const names = [...new Set(bodies.map(b=>b.element))];
+    const caption = [error ? 'Error' : 'Warning',group,scope,...names].filter(Boolean).join(' · ');
+    const detail = h('details',{},h('summary',{text:title || target?.summary ||
+      (text.length > 90 ? text.slice(0,87)+'…' : text)},h('span',{class:'meta',text:caption})));
+    detail.dataset.key = key;
+    detail.open = opened.has(key);
+    const row = h('div',{class:'issue'+(error ? ' error' : '')},detail);
+    detail.append(lastData ? diagnosticCard(lastData,text,target || {},bodies,row,group) : h('div',{text}));
+    if (!error) row.append(h('button',{class:'dismiss',text:'×',title:'Dismiss warning','aria-label':'Dismiss warning',
+      onclick:()=>{ dismissed.add(key); renderIssues(); }}));
+    list.append(row);
   }
-  if (lastData?.report?.mechanics?.collision_bodies?.mode === 'pending') {
+  if (lastData?.report?.mechanics?.collision_bodies?.mode === 'pending')
     list.append(h('p',{class:'meta',text:'Checking saved design for collisions…'}));
-  } else if (!errors && !warnings) list.append(h('p',{class:'meta',text:hidden ? 'Warnings dismissed.' : 'No issues reported.'}));
+  if (!shown) list.append(h('p',{class:'meta',text:selectedOnly ?
+    (selectionNames.length ? 'No issues for this selection.' : 'Select a component to filter issues.') :
+    hidden ? 'Warnings dismissed.' : 'No issues reported.'}));
   $('dismissWarnings').hidden = !warnings;
   $('restoreWarnings').hidden = !hidden;
   const counts = [errors && errors+' error'+(errors===1?'':'s'),warnings && warnings+' warning'+(warnings===1?'':'s')].filter(Boolean).join(' ');
+  $('issueCounts').textContent = (selectedOnly ? shown+' shown · ' : '') + (counts || 'No issues');
   const review = $('reviewCounts');
   review.hidden = !counts;
   review.textContent = counts;
@@ -3673,15 +3798,18 @@ function renderIssues() {
   }
 }
 $('dismissWarnings').onclick = () => {
-  for (const items of visibleIssues().values()) for (const item of items) if (!item.error) dismissed.add(item.text);
+  for (const {key,bodies,error} of visibleIssues()) {
+    if (!error && (!$('selectedIssues').checked || bodies.some(b=>selectionNames.includes(b.element)))) dismissed.add(key);
+  }
   renderIssues();
 };
+$('selectedIssues').onchange = renderIssues;
 $('restoreWarnings').onclick = () => { dismissed.clear(); renderIssues(); };
 function reviewCounts(data) {
   const mechanical = Object.values(data.diagnostic_targets || {}).filter(t => t.hardware).length;
   return {optical:data.report.diagnostics.length-mechanical, hardware:hardwareReview(data.report).length+mechanical};
 }
-function diagnosticCard(data,text,target = {}) {
+function diagnosticCard(data,text,target,bodies,row,group) {
   const card = h('div',{class:'diag'});
   if (target.summary) {
     const caption = [target.element,target.part];
@@ -3690,8 +3818,7 @@ function diagnosticCard(data,text,target = {}) {
   }
   card.append(text);
 
-  const bodies = target.bodies ?? (target.element ? [target] : [...data.elements,...data.sources]
-    .filter(obj => obj.diagnostics?.includes(text) && text.includes("'"+obj.name+"'")).map(obj => ({element:obj.name})));
+  const mounting = target.hardware || ['Hardware','Collisions','Draft mounts'].includes(group);
   for (const {element:name,role} of bodies) {
     const el = data.elements.find(e => e.name === name);
     if (!el && !data.sources.some(s => s.name === name)) continue;
@@ -3705,14 +3832,17 @@ function diagnosticCard(data,text,target = {}) {
     const inspect = () => {
       inspectSelection(hit);
       if (el?.stack && role) {
-        const stack = [...$('inspect').querySelectorAll('details')].find(d => d.querySelector('summary')?.textContent === 'Mount stack');
+        const stack = [...$('inspect').querySelectorAll('details')].find(d => d.querySelector('summary')?.textContent.startsWith('Mount stack'));
         if (stack) { stack.open = true; stack.scrollIntoView({block:'nearest'}); }
       }
     };
-    if (bodies.length > 1) card.append(h('div',{class:'meta',text:[name,role].filter(Boolean).join(' ')}));
-    card.append(h('div',{class:'reviewActions'},
-      h('button',{class:'btn',text:'Locate in 3D',title:'Frame '+name,onclick:locate}),
-      h('button',{class:'btn',text:el?.stack && role ? 'Inspect mount' : 'Inspect',onclick:inspect})));
+    const actions = h('div',{class:'reviewActions'},
+      bodies.length > 1 ? h('span',{class:'meta',text:[name,role].filter(Boolean).join(' ')}) : null,
+      h('button',{class:'btn',text:'Locate',title:'Locate '+name+' in 3D',onclick:locate}),
+      h('button',{class:'btn',text:el?.stack && role ? 'Inspect mount' : 'Inspect',onclick:inspect}));
+    if (mounting && data.editor && el?.entry && el.type !== 'monitor')
+      actions.append(h('button',{class:'btn',text:'Open Mounts',onclick:()=>openMounts([name])}));
+    (bodies.length > 2 ? card : row).append(actions);
   }
   return card;
 }
@@ -3804,6 +3934,7 @@ const buildTree = sceneTree({$,h,locks,groups,hover:setHover,mount:name => openM
     if (event) return pickSelection(hit,event);
     select(hit);
     if (hit.role) {
+      switchTab('inspect');
       const part = $('inspect').querySelector('.stack-selected');
       if (part) {
         part.closest('details').open = true;
@@ -4057,7 +4188,7 @@ let reloading = false, pointerDown = false;
 addEventListener('pointerdown', () => pointerDown = true, true);
 for (const event of ['pointerup','pointercancel','blur']) addEventListener(event, () => pointerDown = false, true);
 function canReload() {
-  return !!lastData && !saving && !reloading && !drag && !pointerDown && !draft && !pending.length &&
+  return !!lastData && !trialDrafts && !saving && !reloading && !drag && !pointerDown && !draft && !pending.length &&
     !mountUI.isOpen() && !document.querySelector('dialog:modal,#partDialog[open],textarea:focus,input:focus,select:focus') &&
     ![...document.querySelectorAll('textarea')].some(t => t.value && t.isConnected && !t.hidden);
 }
@@ -4066,7 +4197,7 @@ function prepareReload() {
   const state = {version:shownVersion,view,current:snapshotDrafts(),pendingHistory,
     tabs:[...document.querySelectorAll('[data-tab].on')].map(el => el.dataset.tab),
     position:camera.position.toArray(),target:controls.target.toArray(),zoom:camera.zoom,
-    profile:profile.query(),measures:rulers.handoff()};
+    profile:profile.snapshot(),profilePinned:profile.pinned(),measures:rulers.handoff()};
   try {
     sessionStorage.setItem(reloadKey,JSON.stringify(state,(k,v) => v instanceof Map ? [...v] : v));
     reloading = true;
@@ -4098,7 +4229,8 @@ function resumeInterface() {
   rulers.resume(state.measures);
   drawMeasures();
   const detector = lastData.elements.find(el => el.name === state.profile?.detector);
-  if (detector) profile.open(detector,state.profile);
+  if (detector) profile.open(detector,state.profile,true);
+  if (state.profilePinned) profile.pin(true);
 }
 const checkInterface = interfaceWatcher(() => {
   if (prepareReload()) location.reload();

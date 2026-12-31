@@ -3,9 +3,9 @@ import { raiseWindow, windowLeft } from './floating.js';
 // Each row starts with the tab to show on a fresh bench. One strip on
 // narrow screens keeps the same reading order and leaves the canvas wide.
 const defaults = {
-  right:['scene','layers','inspect'],
+  right:['scene','inspect','layers'],
   right2:['monitors','analysis'],
-  bottom:['optimizer','notes','errors','session']
+  bottom:['optimizer','errors','notes','session']
 };
 
 function dockLayout(tabs,saved,slots,narrow) {

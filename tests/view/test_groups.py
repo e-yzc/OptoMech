@@ -147,7 +147,7 @@ def test_save_keeps_group_changes_paired_with_delete_and_paste():
     history += viewer[viewer.index("    const ownEdit ="):viewer.index("    showBench(data);")]
     history += "}\n"
     run_groups(history + """
-let saving = false, drag = null, savedEdit = null, shownVersion = 1;
+let trialDrafts = null, saving = false, drag = null, savedEdit = null, shownVersion = 1;
 const drafts = new Map(), selected = null, selectionNames = [];
 const noop = () => {}, historyButtons = noop, statusText = noop, select = noop, fit = noop;
 const $ = () => ({close:noop});

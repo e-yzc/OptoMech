@@ -404,7 +404,8 @@ def test_selection_keeps_the_dock_until_properties_is_requested():
     _run(_function("select") + _function("inspectSelection") + _function("mountSelection") + """
     let selected, selectionNames, tab='analysis';
     const document = {querySelector:()=>null};
-    let optimizerNames;
+    let optimizerNames, followed;
+    const profile = {follow:p=>followed=p};
     const loadOptimizer = {selection:names=>optimizerNames=names};
     const switchTab = name => tab=name, groups={expand:names=>names};
     const $ = () => ({querySelector:()=>({})});
@@ -416,6 +417,7 @@ def test_selection_keeps_the_dock_until_properties_is_requested():
     const lens={kind:'element',name:'L1'};
     select(lens);
     assert.deepEqual(selectionNames,['L1']);
+    assert.equal(followed.name,'L1');
     assert.deepEqual(optimizerNames,['L1']);
     assert.deepEqual(mountNames,['L1']);
     select(lens,['L1','M1','D']);
@@ -581,7 +583,7 @@ def test_optimizer_checkboxes_preserve_scene_limits_and_selected_motions():
     assert.deepEqual(newVariable('L1','pitch_deg',mount),{of:'L1',vary:'pitch_deg',min:-3,max:3});
     assert.deepEqual(newVariable('L1','z',mount),{of:'L1',vary:'z',min:70,max:90});
     const h = (tag,attrs={},...kids) => {
-      const el = {...attrs,style:{},addEventListener(){},focus(){},querySelectorAll(){return []},
+      const el = {...attrs,style:{},addEventListener(){},focus(){},append(){},querySelectorAll(){return []},
         replaceChildren(...children){ this.options=children; this.value=children[0]?.value; }};
       if(attrs.type==='checkbox') checks.set(attrs['aria-label'],el);
       return el;

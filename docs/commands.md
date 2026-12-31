@@ -518,6 +518,8 @@ When replacing an iris, check **Opening (mm)**. The picker keeps a compatible op
 or suggests the new iris's maximum. A fixed pinhole uses its catalog diameter.
 
 Selecting a part leaves the active tab open. Choose **Properties** to follow the current selection.
+With several components selected, use relative X, Y and Z offsets to move them together.
+Expand **Edit individual component** to change just one member of the selection.
 In **Schematic**, a warning identifies overlapping bodies reported by the mechanical check.
 Expand it for the affected parts and overlap details. Cylindrical lenses have a hatched symbol.
 The lens outlines exaggerate curvature and show cemented interfaces.
@@ -527,11 +529,13 @@ when adding the source. Power is shared equally and the ray count applies to eac
 For large fields, use **Calculate M²** under detector results to run the beam measurement.
 
 Open **Optimizer** to use the scene’s `optimize` targets or minimize geometric RMS spot
-radius at a detector. Choose a component, motion and range for each variable. Use **+ Add variable**
-for more components or motions on the same component. Yaw turns about Z and pitch tilts
-toward +Z. Amber outlines identify the components in the optimizer.
-**Run optimizer** includes unsaved edits and applies an accepted placement to the draft.
-**Undo** reverses the run in one step. **Save** writes the placement to YAML.
+radius at a detector. Select components on the bench or in **Scene**, check the motions
+to vary and adjust their **Limits** as needed. Yaw turns about Z and pitch tilts toward +Z.
+Checked motions stay active when the selection changes. Review **Also active** or use
+**Clear active** to start over. Amber outlines identify components in the optimizer.
+**Optimize** previews a trial based on your current edits. **Discard** restores those edits.
+**Keep changes** adds the trial to the draft as one undoable step. Resolve the trial before
+saving. **Save** writes the draft to YAML.
 The optimizer respects the viewer's `--rays` override without writing it into the file.
 If the automatic mounts change, the preview reports the result with the new hardware.
 
@@ -623,13 +627,15 @@ The view buttons sit next to **Fit** in the viewer.
 Click **3D** for perspective. Hover over the view controls to bring them to full opacity.
 Click **Fit** at the top left of the viewer or press **F** to fit the bench.
 Toggle **Snap** in the bottom status bar or press **S**.
-The upper right panel holds **Scene**, **Layers** and **Properties**.
-**Monitors** and **Analysis** sit below it. **Optimizer**, **Notes** and **Errors** sit under the bench.
+The upper right panel holds **Scene**, **Properties** and **Layers**.
+**Beam Profile** and **Analysis** sit below it. **Optimizer**, **Issues** and **Notes** sit under the bench.
 Narrow windows group the tabs in a single panel. Use the left and right arrow keys to switch
 tabs within a focused panel. Saved layouts stay in place until you reset them.
 The **Scene** tab contains the searchable component tree and parts list.
 Find detector results and clipping in **Analysis**. Press **?** to search commands and panels.
-**Errors** turns bold yellow for warnings and bold red for errors. Expand a row to see details.
+Open **Issues** to review errors and warnings. Use **Selected only** to focus on the
+current selection. Choose **Locate** to find a part, **Inspect** to see its properties,
+or **Open Mounts** to resolve a mounting problem when available.
 Dismiss individual warnings or all warnings, then choose **Restore** to bring them back.
 Drag a tab onto the bench to float it. Each side accepts three stacked panels and the bottom
 accepts three side by side. Drag a divider to resize the panels.
@@ -743,7 +749,7 @@ and ghost settings. As with saved designs, the schematic
 projects the chief and first-order marginal paths onto the table. If hardware blocks a chief ray,
 the amber marker shows where it stops. When the trace includes both margins along the same
 optical path, the diagram follows those rays independently past the obstruction.
-Expand the obstruction in **Errors** and choose **Locate in 3D**, where you can
+Find the obstruction in **Issues** and choose **Locate** to open 3D, where you can
 check which rays pass beneath an elevated optic. The 3D view draws up to 400 sampled launches.
 Select a ray in a physical view after the preview settles to inspect its draft path.
 
@@ -758,7 +764,7 @@ centroid and RMS radius describe geometric hits. A monitor can count multiple cr
 Use **Choose measurements** in **Analysis** to select throughput, RMS radius, power and centroid.
 The browser remembers your choices when local storage is available.
 
-**Analysis** and **Monitors** preview all pending numeric edits together
+**Analysis** and **Beam Profile** preview all pending numeric edits together
 at the configured ray count. The detailed Scene report describes the saved bench.
 
 Click the ray count at the bottom to set the budget for each source. **Apply** previews the
@@ -800,8 +806,12 @@ interference at each port. Open **Beam profile** on a result to inspect the same
 Select a ray and choose **Monitor** to put a passive plane at the picked point, normal to
 the ray. Selecting a camera starts 1 mm before its sensor. Enter a position in mm, yaw and
 pitch of the plane normal in degrees, aperture and crossing direction. Keep the plane separate
-from optical surfaces. **Add & trace** saves the monitor and opens **Beam profile**.
-Choose a monitor or detector in **Monitors**. Use **Float** to move and resize the profile
+from optical surfaces. **Add & trace** saves the monitor and opens **Beam Profile**.
+**Beam Profile** follows the selected monitor or detector. Use **Pin profile** to keep
+the same image selected while inspecting other detectors. Open **Profile settings** to
+choose the model, source and crossings. **Export PNG** saves the displayed map.
+When available, **Use as goal** sets the optimizer to minimize RMS radius at that plane.
+Use **Float** to move and resize the profile
 independently and **Dock** to return it to the tab. The profile shows throughput relative
 to launched power, while **Analysis** uses your chosen reference.
 

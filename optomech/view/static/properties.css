@@ -1,0 +1,36 @@
+/* Properties adapts to its dock width, including floating windows. */
+body:has(#reviewTrial:not([hidden])) #inspect[inert]:has(#editor)::before {
+  content:'Trial active · Fields show values before optimization.';
+  display:block; padding:6px 0; color:var(--warn); font-size:11px;
+}
+#inspect .componentHeading > div { min-width:0; flex:1; overflow-wrap:anywhere; }
+#inspect .componentHeading h1 { display:flex; flex-wrap:wrap; align-items:center; gap:5px; }
+#inspect .propertyDraft { display:none; color:var(--warn); font-size:11px; }
+.componentProperties:has(#editor.hasDraft) .propertyDraft { display:inline; }
+#inspect .propertyActions { gap:5px; margin:6px 0; }
+#inspect .propertyActions:empty { display:none; }
+#inspect .propertyReadings { padding:8px 0; border-top:1px solid var(--line); line-height:1.45; }
+#inspect #livePower { margin-top:6px; }
+#inspect #editor { margin-top:6px; }
+#inspect .individualProperties > summary { color:var(--sel); }
+#inspect .individualProperties details { overflow-x:auto; }
+#inspect .memberPicker { display:flex; align-items:center; gap:8px; margin:2px 0 10px; }
+#inspect .memberPicker select { min-width:0; flex:1; }
+#inspect .selectionMembers { max-height:4.5em; overflow:auto; }
+#inspect .selectionProperties { padding-bottom:9px; }
+#inspect .selectionProperties .removeComponent { margin-top:9px; }
+#inspect .selectionProperties button:disabled { opacity:.45; cursor:default; }
+.selectionOffsets { display:grid; grid-template-columns:repeat(3,minmax(0,1fr)) auto;
+  gap:5px; align-items:end; margin-top:9px; }
+.selectionOffsets strong { grid-column:1/-1; font-weight:550; }
+.selectionOffsets label { display:grid; gap:3px; color:var(--muted); }
+.selectionOffsets input, #inspect .memberPicker select {
+  min-width:0; width:100%; background:var(--bg); color:var(--text); border:1px solid var(--line);
+  border-radius:4px; font:12px ui-monospace,monospace; padding:3px 5px; height:26px;
+}
+.selectionOffsets input { appearance:textfield; text-align:right; }
+.selectionOffsets input::-webkit-inner-spin-button { appearance:none; }
+@container (max-width:230px) {
+  .selectionOffsets { grid-template-columns:repeat(3,minmax(0,1fr)); }
+  .selectionOffsets button { grid-column:1/-1; }
+}
