@@ -250,7 +250,10 @@ std::string geometric_report(Scene&& scene, const ReportOptions& options, std::s
         if (a.base_deg) out << R"(,"base_deg":)" << number(*a.base_deg);
         out << '}';
     }
-    out << "}}";
+    out << R"(}},"diagnostics":[)";
+    comma = {};
+    for (const auto& note : scene.support_notes) out << comma() << quote(note);
+    out << ']';
     auto crossings = [&](const std::vector<Hit>& rows) {
         out << '[';
         comma = {};

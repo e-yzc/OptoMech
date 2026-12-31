@@ -402,7 +402,12 @@ def load_part(part_number: str, kind: str | None = None) -> dict:
 
 def element_params(part_number: str) -> dict:
     """Flatten an optic's record into the parameters the scene builder expects."""
-    record = load_part(part_number)
+    return optic_params(load_part(part_number))
+
+
+def optic_params(record: dict) -> dict:
+    """Use the same scene fields for both proposed and installed optics."""
+    part_number = record["part_number"]
     if record["kind"] not in OPTIC_KINDS:
         raise CatalogError(f"'{part_number}' is a {record['kind']}, not an optic; use it under 'mount' or 'table'")
     params = {"type": record["kind"]}

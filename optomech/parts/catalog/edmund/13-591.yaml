@@ -14,6 +14,8 @@ mechanical:
   post_offset: 3.175
   shoulder_x: -2.175
   shoulder_aperture: 22.8299856
+  screw_tip_diameter: 1.6
+  screw_from_shoulder: 1.75
   step:
     url: https://www.edmundoptics.eu/document/download/488621
     origin: [0, 0.0350072, -3.175]
@@ -25,7 +27,7 @@ mechanical:
       decimals: 6
       sha256: 6ff942342b829d8bb7864fd383c7e3be8d1134216d6da6ad428fc65fa71f7c65
       bytes: 375501
-      record: 7ba25272be209b1d
+      record: 3d517305c2b5aa24
       measured:
         axis_height: 25.435007
         width: 30.0

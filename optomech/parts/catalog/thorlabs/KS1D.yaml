@@ -26,6 +26,9 @@ mechanical:
   clear_aperture: 23.9
   shoulder_x: 6.45921
   shoulder_aperture: 23.876
+  # STEP tip face diameter and axial distance from the shoulder to its centre.
+  screw_tip_diameter: 2.38125
+  screw_from_shoulder: 2.667
   step:
     url: https://media.thorlabs.com/globalassets/items/k/ks/ks1/ks1d/7717-e0w.step
     origin: [25.4, 25.4, 1.541]
@@ -37,7 +40,7 @@ mechanical:
       decimals: 6
       sha256: 2596ddd238950d764735fac0e48c4f17cec78dba139832c08595695a033c97d5
       bytes: 2743445
-      record: 497aedff99a07a21
+      record: 459cef44194d21c6
       measured:
         axis_height: 25.4
         width: 50.292

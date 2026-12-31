@@ -27,10 +27,20 @@ Omit the mount numbers to scan the entire table. The script checks STEP hashes a
 for any lens without a cached file. It never downloads geometry.
 
 The check places each lens in its unflipped orientation and intersects the glass with the individual
-mount solids, including the repositioned retaining ring where present. The screen flags a nearest
-gap above 0.001 mm or total shared volume above 0.001 mm³. Across this batch the largest reported
-gap was 0.000012 mm and the largest shared volume was 0.000068 mm³. These are numerical checks of
-nominal geometry. Nearest gap alone cannot establish simultaneous contact, preload or thread engagement.
+mount solids, including the repositioned retaining ring where present. Each shoulder and each of the 474 movable rings
+has its own contact check. All shoulder gaps were at most 0.000057 mm. All ring gaps
+rounded to zero at six decimals. The largest total intersection was 0.000068 mm³.
+The review limits are 0.001 mm per gap and 0.001 mm³ total intersection. A clear contact
+row still needs a retention check.
+
+The [screw table](edmund-retention.csv) compares the STEP tip with the cylindrical lens rim
+on 13 mounts. Regenerate it with `uv run python scripts/check_retention.py > docs/edmund-retention.csv`
+using the same local files. Of 794 pairs, 114 use lens STEP and 680 use prescriptions.
+The rim covers the full tip in 506 cases and part of it in 249 more with the centre still
+on the rim. In another 31 the centre misses but the tip still overlaps. In eight cases
+there is no overlap at all (LA1951 and its A, B and C variants in 58-851 and 58-854).
+Avoid these eight combinations. Check bevels, screw travel and preload even with full coverage.
+The opposite gap estimates play at a centred position. It does not predict centring under load.
 
 - On KS1 and KS1D, the screw tip is 2.38125 mm wide and centred 2.667 mm ahead of the seat.
   Of 44 pairs, 24 miss the rim at the screw centre and six more cover only part of the tip.

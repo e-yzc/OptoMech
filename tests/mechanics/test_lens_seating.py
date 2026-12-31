@@ -122,5 +122,32 @@ def test_contact_scan_matches_current_seats():
         assert float(row["Post offset mm"]) == pytest.approx(post, abs=1e-6)
         if "ring_thickness" in m:
             assert float(row["Ring face x mm"]) == pytest.approx(lens_contacts(el, m)[1] - offset, abs=1e-6)
+            assert float(row["Ring gap mm"]) <= .001
+        else:
+            assert not row["Ring gap mm"]
+        protrudes = pn == "AC127-025-A" and mount in {"13-789", "13-790"}
+        assert row["Contact review"] == ("Ring protrusion" if protrudes else "Clear")
+        assert float(row["Shoulder gap mm"]) <= .001
         assert float(row["Nearest gap mm"]) <= .001
         assert float(row["Intersection mm3"]) <= .001
+
+
+@pytest.mark.parametrize(("lens", "mount", "warning"), [
+    ("LA1951", "58-851", "no overlap"),
+    ("32-477", "KS1", "centre misses"),
+    ("32-481", "KS1D", "partly covers"),
+    ("AC127-025-A", "13-789", "projects beyond"),
+])
+def test_retention_warning_on_explicit_mount_and_selection(tmp_path, lens, mount, warning):
+    from optomech.mechanics.selection import suggest_mounts
+
+    data = setup_scene(lens)
+    stack = data["elements"][0]["mount"]
+    stack["optic_mount"] = mount
+    scene = scene_from_dict(data)
+    assert any(warning in d for d in mechanics.build(scene)["diagnostics"])
+    suggestion = suggest_mounts(scene, ["L"], locks={"L": stack})["items"][0]
+    assert any(warning in d for d in suggestion["warnings"])
+    path = tmp_path / "retention.yaml"
+    path.write_text(yaml.safe_dump(data))
+    assert any(warning in d for d in geometric_trace(path)["diagnostics"])

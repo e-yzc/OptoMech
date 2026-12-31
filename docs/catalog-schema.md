@@ -1,5 +1,7 @@
 # The parts catalog
 
+See [Importing supplier tables](catalog-ingestion.md) for CSV and YAML batches.
+
 How a part record is written, what each key means, and how the engine reads it. The scene format that uses these
 parts is in [SCENE.md](../optomech/scene/SCENE.md).
 
@@ -219,6 +221,12 @@ the maximum on the last face over the ring annulus. Subtracting `shoulder_x` fro
 coordinate gives the mount centre relative to the lens midpoint. Subtracting that offset from
 the last coordinate gives the ring face in the mount frame. Flipping the lens exchanges and
 reverses the surface profiles. Mounts without a measured shoulder retain their previous placement.
+
+For radial set screws, `screw_tip_diameter` gives the flat tip width in mm and
+`screw_from_shoulder` gives its centre distance in mm along +X from the shoulder.
+The placement check compares the tip span with the cylindrical rim of the oriented lens.
+Partial coverage, a centre outside the rim, no overlap and a projecting ring trigger
+warnings and lower the ranking of a candidate. Inspect bevels and available travel before use.
 
 For a two-piece radial screw, `radial_screw` records the initial tip radius and angle from
 +y towards +z around the local x axis. The STEP solid indices and volumes identify the pieces

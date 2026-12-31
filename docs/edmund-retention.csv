@@ -1,0 +1,795 @@
+Lens,Mount,Lens geometry,Seat X mm,Seat gap mm,Tip X mm,Tip width mm,Rim start X mm,Rim end X mm,Centre margin mm,Tip overlap mm,Coverage,Inward travel mm,Opposite gap mm,Intersection mm3,Review
+32-477,KS1,STEP,5.009611,0.0,7.676611,2.38125,5.311246,6.98663,-0.689981,0.500644,Centre misses,0.405882,0.30155,7e-06,Incomplete tip coverage. Verify centring. Verify travel and preload
+32-477,KS1D,STEP,6.459207,3e-06,9.126207,2.38125,6.760845,8.436229,-0.689977,0.500648,Centre misses,0.41485,0.3016,0.0,Incomplete tip coverage. Verify centring. Verify travel and preload
+32-479,15-866,STEP,5.5,0.0,7.3,1.6,5.825628,8.254694,0.954694,1.6,Full,0.6,0.2,0.0,Verify centring. Verify travel and preload
+32-479,58-851,STEP,6.125,0.0,7.875,1.4,6.466125,8.895192,1.020192,1.4,Full,-1.0,0.3,0.0,Verify centring. Verify travel and preload
+32-479,58-854,STEP,6.125,0.0,7.875,1.4,6.466125,8.895192,1.020192,1.4,Full,-1.0,0.3,0.0,Verify centring. Verify travel and preload
+32-479,KS1,STEP,5.009611,0.0,7.676611,2.38125,5.196305,7.625372,-0.051239,1.139386,Centre misses,0.405882,0.30155,5.3e-05,Incomplete tip coverage. Verify centring. Verify travel and preload
+32-479,KS1D,STEP,6.459207,3e-06,9.126207,2.38125,6.645904,9.074971,-0.051235,1.13939,Centre misses,0.41485,0.3016,0.0,Incomplete tip coverage. Verify centring. Verify travel and preload
+32-481,15-866,STEP,5.5,0.0,7.3,1.6,5.738735,8.504248,1.204248,1.6,Full,0.6,0.2,0.0,Verify centring. Verify travel and preload
+32-481,58-851,STEP,6.125,0.0,7.875,1.4,6.375121,9.140634,1.265634,1.4,Full,-1.0,0.3,0.0,Verify centring. Verify travel and preload
+32-481,58-854,STEP,6.125,0.0,7.875,1.4,6.375121,9.140634,1.265634,1.4,Full,-1.0,0.3,0.0,Verify centring. Verify travel and preload
+32-481,KS1,STEP,5.009611,0.0,7.676611,2.38125,5.146367,7.91188,0.235269,1.425894,Partial,0.405882,0.30155,3.6e-05,Incomplete tip coverage. Verify centring. Verify travel and preload
+32-481,KS1D,STEP,6.459207,3e-06,9.126207,2.38125,6.595966,9.361479,0.235272,1.425897,Partial,0.41485,0.3016,0.0,Incomplete tip coverage. Verify centring. Verify travel and preload
+32-624,58-851,STEP,6.125,0.0,7.875,1.4,6.379707,8.255898,0.380898,1.080898,Partial,-1.0,0.3,0.0,Incomplete tip coverage. Verify centring. Verify travel and preload
+32-624,58-854,STEP,6.125,0.0,7.875,1.4,6.379707,8.255898,0.380898,1.080898,Partial,-1.0,0.3,0.0,Incomplete tip coverage. Verify centring. Verify travel and preload
+32-624,KS1,STEP,5.009611,0.0,7.676611,2.38125,5.148881,7.025071,-0.65154,0.539085,Centre misses,0.405882,0.30155,1.5e-05,Incomplete tip coverage. Verify centring. Verify travel and preload
+32-624,KS1D,STEP,6.459207,3e-06,9.126207,2.38125,6.59848,8.47467,-0.651537,0.539088,Centre misses,0.41485,0.3016,0.0,Incomplete tip coverage. Verify centring. Verify travel and preload
+32-717,15-866,STEP,5.5,0.0,7.3,1.6,5.617305,8.094688,0.794688,1.594688,Partial,0.6,0.2,0.0,Incomplete tip coverage. Verify centring. Verify travel and preload
+32-717,58-851,STEP,6.125,0.0,7.875,1.4,6.24791,8.725293,0.850293,1.4,Full,-1.0,0.3,0.0,Verify centring. Verify travel and preload
+32-717,58-854,STEP,6.125,0.0,7.875,1.4,6.24791,8.725293,0.850293,1.4,Full,-1.0,0.3,0.0,Verify centring. Verify travel and preload
+32-717,KS1,STEP,5.009611,0.0,7.676611,2.38125,5.076756,7.554139,-0.122472,1.068153,Centre misses,0.405882,0.30155,1.5e-05,Incomplete tip coverage. Verify centring. Verify travel and preload
+32-717,KS1D,STEP,6.459207,3e-06,9.126207,2.38125,6.526355,9.003738,-0.122469,1.068156,Centre misses,0.41485,0.3016,0.0,Incomplete tip coverage. Verify centring. Verify travel and preload
+32-861,15-866,STEP,5.5,0.0,7.3,1.6,5.688994,7.968477,0.668477,1.468477,Partial,0.6,0.2,0.0,Incomplete tip coverage. Verify centring. Verify travel and preload
+32-861,58-851,STEP,6.125,0.0,7.875,1.4,6.323016,8.602499,0.727499,1.4,Full,-1.0,0.3,0.0,Verify centring. Verify travel and preload
+32-861,58-854,STEP,6.125,0.0,7.875,1.4,6.323016,8.602499,0.727499,1.4,Full,-1.0,0.3,0.0,Verify centring. Verify travel and preload
+32-861,KS1,STEP,5.009611,0.0,7.676611,2.38125,5.117833,7.397316,-0.279295,0.91133,Centre misses,0.405882,0.30155,6.8e-05,Incomplete tip coverage. Verify centring. Verify travel and preload
+32-861,KS1D,STEP,6.459207,3e-06,9.126207,2.38125,6.567432,8.846915,-0.279292,0.911333,Centre misses,0.41485,0.3016,0.0,Incomplete tip coverage. Verify centring. Verify travel and preload
+32-863,15-866,STEP,5.5,0.0,7.3,1.6,5.656629,8.142584,0.842584,1.6,Full,0.6,0.2,0.0,Verify centring. Verify travel and preload
+32-863,58-851,STEP,6.125,0.0,7.875,1.4,6.289109,8.775065,0.900065,1.4,Full,-1.0,0.3,0.0,Verify centring. Verify travel and preload
+32-863,58-854,STEP,6.125,0.0,7.875,1.4,6.289109,8.775065,0.900065,1.4,Full,-1.0,0.3,0.0,Verify centring. Verify travel and preload
+32-863,KS1,STEP,5.009611,0.0,7.676611,2.38125,5.099282,7.585238,-0.091374,1.099251,Centre misses,0.405882,0.30155,2.1e-05,Incomplete tip coverage. Verify centring. Verify travel and preload
+32-863,KS1D,STEP,6.459207,3e-06,9.126207,2.38125,6.548881,9.034837,-0.09137,1.099255,Centre misses,0.41485,0.3016,0.0,Incomplete tip coverage. Verify centring. Verify travel and preload
+32-873,15-866,STEP,5.5,0.0,7.3,1.6,5.593685,7.87627,0.57627,1.37627,Partial,0.6,0.2,0.0,Incomplete tip coverage. Verify centring. Verify travel and preload
+32-873,58-851,STEP,6.125,0.0,7.875,1.4,6.223163,8.505748,0.630748,1.330748,Partial,-1.0,0.3,0.0,Incomplete tip coverage. Verify centring. Verify travel and preload
+32-873,58-854,STEP,6.125,0.0,7.875,1.4,6.223163,8.505748,0.630748,1.330748,Partial,-1.0,0.3,0.0,Incomplete tip coverage. Verify centring. Verify travel and preload
+32-873,KS1,STEP,5.009611,0.0,7.676611,2.38125,5.063231,7.345816,-0.330795,0.85983,Centre misses,0.405882,0.30155,1e-05,Incomplete tip coverage. Verify centring. Verify travel and preload
+32-873,KS1D,STEP,6.459207,3e-06,9.126207,2.38125,6.51283,8.795415,-0.330792,0.859833,Centre misses,0.41485,0.3016,0.0,Incomplete tip coverage. Verify centring. Verify travel and preload
+32-875,15-866,STEP,5.5,0.0,7.3,1.6,5.577895,7.96504,0.66504,1.46504,Partial,0.6,0.2,0.0,Incomplete tip coverage. Verify centring. Verify travel and preload
+32-875,58-851,STEP,6.125,0.0,7.875,1.4,6.206619,8.593763,0.718763,1.4,Full,-1.0,0.3,0.0,Verify centring. Verify travel and preload
+32-875,58-854,STEP,6.125,0.0,7.875,1.4,6.206619,8.593763,0.718763,1.4,Full,-1.0,0.3,0.0,Verify centring. Verify travel and preload
+32-875,KS1,STEP,5.009611,0.0,7.676611,2.38125,5.054192,7.441336,-0.235275,0.95535,Centre misses,0.405882,0.30155,6e-06,Incomplete tip coverage. Verify centring. Verify travel and preload
+32-875,KS1D,STEP,6.459207,3e-06,9.126207,2.38125,6.503791,8.890935,-0.235271,0.955354,Centre misses,0.41485,0.3016,0.0,Incomplete tip coverage. Verify centring. Verify travel and preload
+32-992,15-866,STEP,5.5,0.0,7.3,1.6,5.5,11.833957,1.8,1.6,Full,0.6,0.2,0.0,Verify centring. Verify travel and preload
+32-992,58-851,STEP,6.125,0.0,7.875,1.4,6.125,12.458957,1.75,1.4,Full,-1.0,0.3,0.0,Verify centring. Verify travel and preload
+32-992,58-854,STEP,6.125,0.0,7.875,1.4,6.125,12.458957,1.75,1.4,Full,-1.0,0.3,0.0,Verify centring. Verify travel and preload
+32-992,KS1,STEP,5.009611,0.0,7.676611,2.38125,5.009611,11.343568,2.667,2.38125,Full,0.405882,0.30155,0.0,Verify centring. Verify travel and preload
+32-992,KS1D,STEP,6.459207,0.0,9.126207,2.38125,6.45921,12.793167,2.666997,2.38125,Full,0.41485,0.3016,0.0,Verify centring. Verify travel and preload
+32-994,15-866,STEP,5.5,0.0,7.3,1.6,5.5,11.933336,1.8,1.6,Full,0.6,0.2,0.0,Verify centring. Verify travel and preload
+32-994,58-851,STEP,6.125,0.0,7.875,1.4,6.125,12.558336,1.75,1.4,Full,-1.0,0.3,0.0,Verify centring. Verify travel and preload
+32-994,58-854,STEP,6.125,0.0,7.875,1.4,6.125,12.558336,1.75,1.4,Full,-1.0,0.3,0.0,Verify centring. Verify travel and preload
+32-994,KS1,STEP,5.009611,0.0,7.676611,2.38125,5.009611,11.442947,2.667,2.38125,Full,0.405882,0.30155,0.0,Verify centring. Verify travel and preload
+32-994,KS1D,STEP,6.459207,0.0,9.126207,2.38125,6.45921,12.892546,2.666997,2.38125,Full,0.41485,0.3016,0.0,Verify centring. Verify travel and preload
+32-996,15-866,STEP,5.5,0.0,7.3,1.6,5.5,10.897088,1.8,1.6,Full,0.6,0.2,0.0,Verify centring. Verify travel and preload
+32-996,58-851,STEP,6.125,0.0,7.875,1.4,6.125,11.522088,1.75,1.4,Full,-1.0,0.3,0.0,Verify centring. Verify travel and preload
+32-996,58-854,STEP,6.125,0.0,7.875,1.4,6.125,11.522088,1.75,1.4,Full,-1.0,0.3,0.0,Verify centring. Verify travel and preload
+32-996,KS1,STEP,5.009611,0.0,7.676611,2.38125,5.009611,10.406699,2.667,2.38125,Full,0.405882,0.30155,0.0,Verify centring. Verify travel and preload
+32-996,KS1D,STEP,6.459207,3e-06,9.126207,2.38125,6.45921,11.856298,2.666997,2.38125,Full,0.41485,0.3016,0.0,Verify centring. Verify travel and preload
+33-358,15-866,STEP,5.5,0.0,7.3,1.6,5.616891,8.058254,0.758254,1.558254,Partial,0.6,0.2,0.0,Incomplete tip coverage. Verify centring. Verify travel and preload
+33-358,58-851,STEP,6.125,0.0,7.875,1.4,6.247476,8.688839,0.813839,1.4,Full,-1.0,0.3,0.0,Verify centring. Verify travel and preload
+33-358,58-854,STEP,6.125,0.0,7.875,1.4,6.247476,8.688839,0.813839,1.4,Full,-1.0,0.3,0.0,Verify centring. Verify travel and preload
+33-358,KS1,STEP,5.009611,0.0,7.676611,2.38125,5.076519,7.517882,-0.15873,1.031895,Centre misses,0.405882,0.30155,1.5e-05,Incomplete tip coverage. Verify centring. Verify travel and preload
+33-358,KS1D,STEP,6.459207,3e-06,9.126207,2.38125,6.526118,8.967481,-0.158726,1.031899,Centre misses,0.41485,0.3016,0.0,Incomplete tip coverage. Verify centring. Verify travel and preload
+33-364,15-866,STEP,5.5,0.0,7.3,1.6,5.558148,8.379875,1.079875,1.6,Full,0.6,0.2,0.0,Verify centring. Verify travel and preload
+33-364,58-851,STEP,6.125,0.0,7.875,1.4,6.185927,9.007655,1.132655,1.4,Full,-1.0,0.3,0.0,Verify centring. Verify travel and preload
+33-364,58-854,STEP,6.125,0.0,7.875,1.4,6.185927,9.007655,1.132655,1.4,Full,-1.0,0.3,0.0,Verify centring. Verify travel and preload
+33-364,KS1,STEP,5.009611,0.0,7.676611,2.38125,5.042888,7.864616,0.188005,1.37863,Partial,0.405882,0.30155,4e-06,Incomplete tip coverage. Verify centring. Verify travel and preload
+33-364,KS1D,STEP,6.459207,3e-06,9.126207,2.38125,6.492487,9.314215,0.188008,1.378633,Partial,0.41485,0.3016,0.0,Incomplete tip coverage. Verify centring. Verify travel and preload
+33-394,15-866,STEP,5.5,8e-06,7.3,1.6,5.558398,9.798714,1.741602,1.6,Full,0.6,0.2,0.0,Verify centring. Verify travel and preload
+33-394,58-851,STEP,6.125,8e-06,7.875,1.4,6.186189,10.426505,1.688811,1.4,Full,-1.0,0.3,0.0,Verify centring. Verify travel and preload
+33-394,58-854,STEP,6.125,8e-06,7.875,1.4,6.186189,10.426505,1.688811,1.4,Full,-1.0,0.3,0.0,Verify centring. Verify travel and preload
+33-394,KS1,STEP,5.009611,0.0,7.676611,2.38125,5.043035,9.283351,1.60674,2.38125,Full,0.405882,0.30155,2.9e-05,Verify centring. Verify travel and preload
+33-394,KS1D,STEP,6.459207,1.2e-05,9.126207,2.38125,6.492634,10.73295,1.606744,2.38125,Full,0.41485,0.3016,0.0,Verify centring. Verify travel and preload
+45-026,15-866,STEP,5.5,0.0,7.3,1.6,5.5,10.460657,1.8,1.6,Full,0.6,0.2,0.0,Verify centring. Verify travel and preload
+45-026,58-851,STEP,6.125,0.0,7.875,1.4,6.125,11.085657,1.75,1.4,Full,-1.0,0.3,0.0,Verify centring. Verify travel and preload
+45-026,58-854,STEP,6.125,0.0,7.875,1.4,6.125,11.085657,1.75,1.4,Full,-1.0,0.3,0.0,Verify centring. Verify travel and preload
+45-026,KS1,STEP,5.009611,0.0,7.676611,2.38125,5.009611,9.970268,2.293657,2.38125,Full,0.405882,0.30155,0.0,Verify centring. Verify travel and preload
+45-026,KS1D,STEP,6.459207,3e-06,9.126207,2.38125,6.45921,11.419867,2.293661,2.38125,Full,0.41485,0.3016,0.0,Verify centring. Verify travel and preload
+45-028,15-866,STEP,5.5,0.0,7.3,1.6,5.5,12.061379,1.8,1.6,Full,0.6,0.2,0.0,Verify centring. Verify travel and preload
+45-028,58-851,STEP,6.125,0.0,7.875,1.4,6.125,12.686379,1.75,1.4,Full,-1.0,0.3,0.0,Verify centring. Verify travel and preload
+45-028,58-854,STEP,6.125,0.0,7.875,1.4,6.125,12.686379,1.75,1.4,Full,-1.0,0.3,0.0,Verify centring. Verify travel and preload
+45-028,KS1,STEP,5.009611,0.0,7.676611,2.38125,5.009611,11.57099,2.667,2.38125,Full,0.405882,0.30155,0.0,Verify centring. Verify travel and preload
+45-028,KS1D,STEP,6.459207,0.0,9.126207,2.38125,6.45921,13.020589,2.666997,2.38125,Full,0.41485,0.3016,0.0,Verify centring. Verify travel and preload
+45-030,15-866,STEP,5.5,0.0,7.3,1.6,5.5,13.254311,1.8,1.6,Full,0.6,0.2,0.0,Verify centring. Verify travel and preload
+45-030,58-851,STEP,6.125,0.0,7.875,1.4,6.125,13.879311,1.75,1.4,Full,-1.0,0.3,0.0,Verify centring. Verify travel and preload
+45-030,58-854,STEP,6.125,0.0,7.875,1.4,6.125,13.879311,1.75,1.4,Full,-1.0,0.3,0.0,Verify centring. Verify travel and preload
+45-030,KS1,STEP,5.009611,0.0,7.676611,2.38125,5.009611,12.763922,2.667,2.38125,Full,0.405882,0.30155,0.0,Verify centring. Verify travel and preload
+45-030,KS1D,STEP,6.459207,3e-06,9.126207,2.38125,6.45921,14.213521,2.666997,2.38125,Full,0.41485,0.3016,0.0,Verify centring. Verify travel and preload
+45-127,15-866,STEP,5.5,0.0,7.3,1.6,5.919743,7.988787,0.688787,1.488787,Partial,0.6,0.2,0.0,Incomplete tip coverage. Verify centring. Verify travel and preload
+45-127,58-851,STEP,6.125,0.0,7.875,1.4,6.564659,8.633702,0.758702,1.4,Full,-1.0,0.3,0.0,Verify centring. Verify travel and preload
+45-127,58-854,STEP,6.125,0.0,7.875,1.4,6.564659,8.633702,0.758702,1.4,Full,-1.0,0.3,0.0,Verify centring. Verify travel and preload
+45-127,KS1,STEP,5.009611,0.0,7.676611,2.38125,5.250565,7.319609,-0.357003,0.833622,Centre misses,0.405882,0.30155,1.2e-05,Incomplete tip coverage. Verify centring. Verify travel and preload
+45-127,KS1D,STEP,6.459207,3e-06,9.126207,2.38125,6.700164,8.769208,-0.356999,0.833626,Centre misses,0.41485,0.3016,0.0,Incomplete tip coverage. Verify centring. Verify travel and preload
+45-145,15-866,STEP,5.5,0.0,7.3,1.6,6.385793,8.390072,0.914207,1.6,Full,0.6,0.2,0.0,Verify centring. Verify travel and preload
+45-145,58-851,STEP,6.125,0.0,7.875,1.4,7.051745,9.056023,0.823255,1.4,Full,-1.0,0.3,0.0,Verify centring. Verify travel and preload
+45-145,58-854,STEP,6.125,0.0,7.875,1.4,7.051745,9.056023,0.823255,1.4,Full,-1.0,0.3,0.0,Verify centring. Verify travel and preload
+45-145,KS1,STEP,5.009611,0.0,7.676611,2.38125,5.523565,7.527844,-0.148768,1.041857,Centre misses,0.405882,0.30155,4e-06,Incomplete tip coverage. Verify centring. Verify travel and preload
+45-145,KS1D,STEP,6.459207,3e-06,9.126207,2.38125,6.973164,8.977443,-0.148764,1.041861,Centre misses,0.41485,0.3016,0.0,Incomplete tip coverage. Verify centring. Verify travel and preload
+45-278,KS1,STEP,5.009611,0.0,7.676611,2.38125,5.421602,6.813646,-0.862965,0.32766,Centre misses,0.405882,0.30155,1.1e-05,Incomplete tip coverage. Verify centring. Verify travel and preload
+45-278,KS1D,STEP,6.459207,3e-06,9.126207,2.38125,6.871201,8.263245,-0.862961,0.327664,Centre misses,0.41485,0.3016,0.0,Incomplete tip coverage. Verify centring. Verify travel and preload
+45-280,15-866,STEP,5.5,0.0,7.3,1.6,5.54649,8.443972,1.143972,1.6,Full,0.6,0.2,0.0,Verify centring. Verify travel and preload
+45-280,58-851,STEP,6.125,0.0,7.875,1.4,6.173712,9.071194,1.196194,1.4,Full,-1.0,0.3,0.0,Verify centring. Verify travel and preload
+45-280,58-854,STEP,6.125,0.0,7.875,1.4,6.173712,9.071194,1.196194,1.4,Full,-1.0,0.3,0.0,Verify centring. Verify travel and preload
+45-280,KS1,STEP,5.009611,0.0,7.676611,2.38125,5.036216,7.933698,0.257087,1.447712,Partial,0.405882,0.30155,2e-06,Incomplete tip coverage. Verify centring. Verify travel and preload
+45-280,KS1D,STEP,6.459207,3e-06,9.126207,2.38125,6.485815,9.383297,0.25709,1.447715,Partial,0.41485,0.3016,0.0,Incomplete tip coverage. Verify centring. Verify travel and preload
+AC127-019-A,13-598,Prescription,-2.175,0.0,-0.425,1.6,-1.494002,2.499599,1.069002,1.6,Full,0.246451,0.0,0.0,Confirm bevels. Verify travel and preload
+AC127-019-A,13-599,Prescription,-2.175,0.0,-0.425,1.6,-1.494002,2.499599,1.069002,1.6,Full,0.246451,0.0,0.0,Confirm bevels. Verify travel and preload
+AC127-019-A,34-720,Prescription,5.730021,0.0,7.430021,1.6,6.179895,10.173496,1.250126,1.6,Full,0.356263,0.249972,0.0,Verify centring. Tip fused in STEP. Confirm bevels. Verify travel and preload
+AC127-019-A,34-721,Prescription,5.15,0.0,6.85,1.6,5.599874,9.593475,1.250126,1.6,Full,0.356239,0.25,0.0,Verify centring. Tip fused in STEP. Confirm bevels. Verify travel and preload
+AC127-019-B,13-598,Prescription,-2.175,0.0,-0.425,1.6,-1.438405,2.510973,1.013405,1.6,Full,0.246451,0.0,0.0,Confirm bevels. Verify travel and preload
+AC127-019-B,13-599,Prescription,-2.175,0.0,-0.425,1.6,-1.438405,2.510973,1.013405,1.6,Full,0.246451,0.0,0.0,Confirm bevels. Verify travel and preload
+AC127-019-B,34-720,Prescription,5.730021,0.0,7.430021,1.6,6.217437,10.166815,1.212584,1.6,Full,0.356263,0.249972,0.0,Verify centring. Tip fused in STEP. Confirm bevels. Verify travel and preload
+AC127-019-B,34-721,Prescription,5.15,0.0,6.85,1.6,5.637416,9.586794,1.212584,1.6,Full,0.356239,0.25,0.0,Verify centring. Tip fused in STEP. Confirm bevels. Verify travel and preload
+AC127-025-A,13-598,Prescription,-2.175,0.0,-0.425,1.6,-1.733233,3.864481,1.308233,1.6,Full,0.246451,0.0,0.0,Confirm bevels. Verify travel and preload
+AC127-025-A,13-599,Prescription,-2.175,0.0,-0.425,1.6,-1.733233,3.864481,1.308233,1.6,Full,0.246451,0.0,0.0,Confirm bevels. Verify travel and preload
+AC127-025-A,34-720,Prescription,5.730021,0.0,7.430021,1.6,6.020181,11.617896,1.40984,1.6,Full,0.356263,0.249972,0.0,Verify centring. Tip fused in STEP. Confirm bevels. Verify travel and preload
+AC127-025-A,34-721,Prescription,5.15,0.0,6.85,1.6,5.44016,11.037875,1.40984,1.6,Full,0.356239,0.25,0.0,Verify centring. Tip fused in STEP. Confirm bevels. Verify travel and preload
+AC127-025-B,13-598,Prescription,-2.175,0.0,-0.425,1.6,-1.652648,3.75443,1.227648,1.6,Full,0.246451,0.0,0.0,Confirm bevels. Verify travel and preload
+AC127-025-B,13-599,Prescription,-2.175,0.0,-0.425,1.6,-1.652648,3.75443,1.227648,1.6,Full,0.246451,0.0,0.0,Confirm bevels. Verify travel and preload
+AC127-025-B,34-720,Prescription,5.730021,0.0,7.430021,1.6,6.073687,11.480764,1.356335,1.6,Full,0.356263,0.249972,0.0,Verify centring. Tip fused in STEP. Confirm bevels. Verify travel and preload
+AC127-025-B,34-721,Prescription,5.15,0.0,6.85,1.6,5.493666,10.900743,1.356334,1.6,Full,0.356239,0.25,0.0,Verify centring. Tip fused in STEP. Confirm bevels. Verify travel and preload
+AC127-025-C,13-598,Prescription,-2.175,0.0,-0.425,1.6,-1.425724,3.089443,1.000724,1.6,Full,0.246451,0.0,0.0,Confirm bevels. Verify travel and preload
+AC127-025-C,13-599,Prescription,-2.175,0.0,-0.425,1.6,-1.425724,3.089443,1.000724,1.6,Full,0.246451,0.0,0.0,Confirm bevels. Verify travel and preload
+AC127-025-C,34-720,Prescription,5.730021,0.0,7.430021,1.6,6.226026,10.741192,1.203995,1.6,Full,0.356263,0.249972,0.0,Verify centring. Tip fused in STEP. Confirm bevels. Verify travel and preload
+AC127-025-C,34-721,Prescription,5.15,0.0,6.85,1.6,5.646005,10.161171,1.203995,1.6,Full,0.356239,0.25,0.0,Verify centring. Tip fused in STEP. Confirm bevels. Verify travel and preload
+AC127-030-A,13-598,Prescription,-2.175,0.0,-0.425,1.6,-1.707836,1.666709,1.282836,1.6,Full,0.246451,0.0,0.0,Confirm bevels. Verify travel and preload
+AC127-030-A,13-599,Prescription,-2.175,0.0,-0.425,1.6,-1.707836,1.666709,1.282836,1.6,Full,0.246451,0.0,0.0,Confirm bevels. Verify travel and preload
+AC127-030-A,34-720,Prescription,5.730021,0.0,7.430021,1.6,6.037016,9.411561,1.393005,1.6,Full,0.356263,0.249972,0.0,Verify centring. Tip fused in STEP. Confirm bevels. Verify travel and preload
+AC127-030-A,34-721,Prescription,5.15,0.0,6.85,1.6,5.456995,8.83154,1.393005,1.6,Full,0.356239,0.25,0.0,Verify centring. Tip fused in STEP. Confirm bevels. Verify travel and preload
+AC127-030-B,13-598,Prescription,-2.175,0.0,-0.425,1.6,-1.758324,1.941563,1.333324,1.6,Full,0.246451,0.0,0.0,Confirm bevels. Verify travel and preload
+AC127-030-B,13-599,Prescription,-2.175,0.0,-0.425,1.6,-1.758324,1.941563,1.333324,1.6,Full,0.246451,0.0,0.0,Confirm bevels. Verify travel and preload
+AC127-030-B,34-720,Prescription,5.730021,0.0,7.430021,1.6,6.003574,9.703461,1.426447,1.6,Full,0.356263,0.249972,0.0,Verify centring. Tip fused in STEP. Confirm bevels. Verify travel and preload
+AC127-030-B,34-721,Prescription,5.15,0.0,6.85,1.6,5.423553,9.12344,1.426447,1.6,Full,0.356239,0.25,0.0,Verify centring. Tip fused in STEP. Confirm bevels. Verify travel and preload
+AC127-030-C,13-598,Prescription,-2.175,0.0,-0.425,1.6,-1.458025,3.305391,1.033025,1.6,Full,0.246451,0.0,0.0,Confirm bevels. Verify travel and preload
+AC127-030-C,13-599,Prescription,-2.175,0.0,-0.425,1.6,-1.458025,3.305391,1.033025,1.6,Full,0.246451,0.0,0.0,Confirm bevels. Verify travel and preload
+AC127-030-C,34-720,Prescription,5.730021,0.0,7.430021,1.6,6.204167,10.967584,1.225854,1.6,Full,0.356263,0.249972,0.0,Verify centring. Tip fused in STEP. Confirm bevels. Verify travel and preload
+AC127-030-C,34-721,Prescription,5.15,0.0,6.85,1.6,5.624146,10.387563,1.225854,1.6,Full,0.356239,0.25,0.0,Verify centring. Tip fused in STEP. Confirm bevels. Verify travel and preload
+AC127-050-A,13-598,Prescription,-2.175,0.0,-0.425,1.6,-1.879417,2.153682,1.454417,1.6,Full,0.246451,0.0,0.0,Confirm bevels. Verify travel and preload
+AC127-050-A,13-599,Prescription,-2.175,0.0,-0.425,1.6,-1.879417,2.153682,1.454417,1.6,Full,0.246451,0.0,0.0,Confirm bevels. Verify travel and preload
+AC127-050-A,34-720,Prescription,5.730021,0.0,7.430021,1.6,5.923712,9.956811,1.506309,1.6,Full,0.356263,0.249972,0.0,Verify centring. Tip fused in STEP. Confirm bevels. Verify travel and preload
+AC127-050-A,34-721,Prescription,5.15,0.0,6.85,1.6,5.343691,9.37679,1.506309,1.6,Full,0.356239,0.25,0.0,Verify centring. Tip fused in STEP. Confirm bevels. Verify travel and preload
+AC127-050-B,13-598,Prescription,-2.175,0.0,-0.425,1.6,-1.838693,2.393999,1.413693,1.6,Full,0.246451,0.0,0.0,Confirm bevels. Verify travel and preload
+AC127-050-B,13-599,Prescription,-2.175,0.0,-0.425,1.6,-1.838693,2.393999,1.413693,1.6,Full,0.246451,0.0,0.0,Confirm bevels. Verify travel and preload
+AC127-050-B,34-720,Prescription,5.730021,0.0,7.430021,1.6,5.950521,10.183213,1.4795,1.6,Full,0.356263,0.249972,0.0,Verify centring. Tip fused in STEP. Confirm bevels. Verify travel and preload
+AC127-050-B,34-721,Prescription,5.15,0.0,6.85,1.6,5.3705,9.603192,1.4795,1.6,Full,0.356239,0.25,0.0,Verify centring. Tip fused in STEP. Confirm bevels. Verify travel and preload
+AC127-050-C,13-598,Prescription,-2.175,0.0,-0.425,1.6,-1.644019,2.991814,1.219019,1.6,Full,0.246451,0.0,0.0,Confirm bevels. Verify travel and preload
+AC127-050-C,13-599,Prescription,-2.175,0.0,-0.425,1.6,-1.644019,2.991814,1.219019,1.6,Full,0.246451,0.0,0.0,Confirm bevels. Verify travel and preload
+AC127-050-C,34-720,Prescription,5.730021,0.0,7.430021,1.6,6.079432,10.715265,1.350589,1.6,Full,0.356263,0.249972,0.0,Verify centring. Tip fused in STEP. Confirm bevels. Verify travel and preload
+AC127-050-C,34-721,Prescription,5.15,0.0,6.85,1.6,5.499411,10.135244,1.350589,1.6,Full,0.356239,0.25,0.0,Verify centring. Tip fused in STEP. Confirm bevels. Verify travel and preload
+AC127-075-A,13-598,Prescription,-2.175,0.0,-0.425,1.6,-1.981628,1.380142,1.556628,1.6,Full,0.246451,0.0,0.0,Confirm bevels. Verify travel and preload
+AC127-075-A,13-599,Prescription,-2.175,0.0,-0.425,1.6,-1.981628,1.380142,1.556628,1.6,Full,0.246451,0.0,0.0,Confirm bevels. Verify travel and preload
+AC127-075-A,34-720,Prescription,5.730021,0.0,7.430021,1.6,5.856597,9.218367,1.573424,1.6,Full,0.356263,0.249972,0.0,Verify centring. Tip fused in STEP. Confirm bevels. Verify travel and preload
+AC127-075-A,34-721,Prescription,5.15,0.0,6.85,1.6,5.276576,8.638346,1.573424,1.6,Full,0.356239,0.25,0.0,Verify centring. Tip fused in STEP. Confirm bevels. Verify travel and preload
+AC254-030-A,13-590,Prescription,-2.175,0.0,-0.425,1.6,-1.265773,7.413359,0.840773,1.6,Full,0.46773,0.0,0.0,Confirm bevels. Verify travel and preload
+AC254-030-A,13-591,Prescription,-2.175,0.0,-0.425,1.6,-1.265773,7.413359,0.840773,1.6,Full,0.442803,0.0,0.0,Confirm bevels. Verify travel and preload
+AC254-030-A,15-866,Prescription,5.5,0.0,7.3,1.6,6.353468,15.0326,0.946532,1.6,Full,0.4,0.0,0.0,Confirm bevels. Verify travel and preload
+AC254-030-A,58-851,Prescription,6.125,0.0,7.875,1.4,7.011336,15.690468,0.863664,1.4,Full,-1.2,0.1,0.0,Verify centring. Confirm bevels. Verify travel and preload
+AC254-030-A,58-854,Prescription,6.125,0.0,7.875,1.4,7.011336,15.690468,0.863664,1.4,Full,-1.2,0.1,0.0,Verify centring. Confirm bevels. Verify travel and preload
+AC254-030-B,13-590,Prescription,-2.175,0.0,-0.425,1.6,-1.278648,6.942303,0.853648,1.6,Full,0.46773,0.0,0.0,Confirm bevels. Verify travel and preload
+AC254-030-B,13-591,Prescription,-2.175,0.0,-0.425,1.6,-1.278648,6.942303,0.853648,1.6,Full,0.442803,0.0,0.0,Confirm bevels. Verify travel and preload
+AC254-030-B,15-866,Prescription,5.5,0.0,7.3,1.6,6.341345,14.562295,0.958655,1.6,Full,0.4,0.0,0.0,Confirm bevels. Verify travel and preload
+AC254-030-B,58-851,Prescription,6.125,0.0,7.875,1.4,6.99877,15.21972,0.87623,1.4,Full,-1.2,0.1,0.0,Verify centring. Confirm bevels. Verify travel and preload
+AC254-030-B,58-854,Prescription,6.125,0.0,7.875,1.4,6.99877,15.21972,0.87623,1.4,Full,-1.2,0.1,0.0,Verify centring. Confirm bevels. Verify travel and preload
+AC254-040-A,13-590,Prescription,-2.175,0.0,-0.425,1.6,-1.413379,5.973712,0.988379,1.6,Full,0.46773,0.0,0.0,Confirm bevels. Verify travel and preload
+AC254-040-A,13-591,Prescription,-2.175,0.0,-0.425,1.6,-1.413379,5.973712,0.988379,1.6,Full,0.442803,0.0,0.0,Confirm bevels. Verify travel and preload
+AC254-040-A,15-866,Prescription,5.5,0.0,7.3,1.6,6.214571,13.601662,1.085429,1.6,Full,0.4,0.0,0.0,Confirm bevels. Verify travel and preload
+AC254-040-A,58-851,Prescription,6.125,0.0,7.875,1.4,6.8673,14.254391,1.0077,1.4,Full,-1.2,0.1,0.0,Verify centring. Confirm bevels. Verify travel and preload
+AC254-040-A,58-854,Prescription,6.125,0.0,7.875,1.4,6.8673,14.254391,1.0077,1.4,Full,-1.2,0.1,0.0,Verify centring. Confirm bevels. Verify travel and preload
+AC254-040-B,13-590,Prescription,-2.175,0.0,-0.425,1.6,-1.505979,7.109135,1.080979,1.6,Full,0.46773,0.0,0.0,Confirm bevels. Verify travel and preload
+AC254-040-B,13-591,Prescription,-2.175,0.0,-0.425,1.6,-1.505979,7.109135,1.080979,1.6,Full,0.442803,0.0,0.0,Confirm bevels. Verify travel and preload
+AC254-040-B,15-866,Prescription,5.5,0.0,7.3,1.6,6.127528,14.742642,1.172472,1.6,Full,0.4,0.0,0.0,Confirm bevels. Verify travel and preload
+AC254-040-B,58-851,Prescription,6.125,0.0,7.875,1.4,6.77698,15.392094,1.09802,1.4,Full,-1.2,0.1,0.0,Verify centring. Confirm bevels. Verify travel and preload
+AC254-040-B,58-854,Prescription,6.125,0.0,7.875,1.4,6.77698,15.392094,1.09802,1.4,Full,-1.2,0.1,0.0,Verify centring. Confirm bevels. Verify travel and preload
+AC254-040-C,13-590,Prescription,-2.175,0.0,-0.425,1.6,-1.445333,6.232699,1.020333,1.6,Full,0.46773,0.0,0.0,Confirm bevels. Verify travel and preload
+AC254-040-C,13-591,Prescription,-2.175,0.0,-0.425,1.6,-1.445333,6.232699,1.020333,1.6,Full,0.442803,0.0,0.0,Confirm bevels. Verify travel and preload
+AC254-040-C,15-866,Prescription,5.5,0.0,7.3,1.6,6.184527,13.862558,1.115473,1.6,Full,0.4,0.0,0.0,Confirm bevels. Verify travel and preload
+AC254-040-C,58-851,Prescription,6.125,0.0,7.875,1.4,6.836129,14.514161,1.038871,1.4,Full,-1.2,0.1,0.0,Verify centring. Confirm bevels. Verify travel and preload
+AC254-040-C,58-854,Prescription,6.125,0.0,7.875,1.4,6.836129,14.514161,1.038871,1.4,Full,-1.2,0.1,0.0,Verify centring. Confirm bevels. Verify travel and preload
+AC254-045-A,13-590,Prescription,-2.175,0.0,-0.425,1.6,-1.637219,4.045946,1.212219,1.6,Full,0.46773,0.0,0.0,Confirm bevels. Verify travel and preload
+AC254-045-A,13-591,Prescription,-2.175,0.0,-0.425,1.6,-1.637219,4.045946,1.212219,1.6,Full,0.442803,0.0,0.0,Confirm bevels. Verify travel and preload
+AC254-045-A,15-866,Prescription,5.5,0.0,7.3,1.6,6.004269,11.687433,1.295731,1.6,Full,0.4,0.0,0.0,Confirm bevels. Verify travel and preload
+AC254-045-A,58-851,Prescription,6.125,0.0,7.875,1.4,6.649015,12.33218,1.225985,1.4,Full,-1.2,0.1,0.0,Verify centring. Confirm bevels. Verify travel and preload
+AC254-045-A,58-854,Prescription,6.125,0.0,7.875,1.4,6.649015,12.33218,1.225985,1.4,Full,-1.2,0.1,0.0,Verify centring. Confirm bevels. Verify travel and preload
+AC254-045-B,13-590,Prescription,-2.175,0.0,-0.425,1.6,-1.59649,4.280506,1.17149,1.6,Full,0.46773,0.0,0.0,Confirm bevels. Verify travel and preload
+AC254-045-B,13-591,Prescription,-2.175,0.0,-0.425,1.6,-1.59649,4.280506,1.17149,1.6,Full,0.442803,0.0,0.0,Confirm bevels. Verify travel and preload
+AC254-045-B,15-866,Prescription,5.5,0.0,7.3,1.6,6.042509,11.919505,1.257491,1.6,Full,0.4,0.0,0.0,Confirm bevels. Verify travel and preload
+AC254-045-B,58-851,Prescription,6.125,0.0,7.875,1.4,6.688722,12.565719,1.186278,1.4,Full,-1.2,0.1,0.0,Verify centring. Confirm bevels. Verify travel and preload
+AC254-045-B,58-854,Prescription,6.125,0.0,7.875,1.4,6.688722,12.565719,1.186278,1.4,Full,-1.2,0.1,0.0,Verify centring. Confirm bevels. Verify travel and preload
+AC254-050-A,13-590,Prescription,-2.175,0.0,-0.425,1.6,-1.676412,7.032771,1.251412,1.6,Full,0.46773,0.0,0.0,Confirm bevels. Verify travel and preload
+AC254-050-A,13-591,Prescription,-2.175,0.0,-0.425,1.6,-1.676412,7.032771,1.251412,1.6,Full,0.442803,0.0,0.0,Confirm bevels. Verify travel and preload
+AC254-050-A,15-866,Prescription,5.5,0.0,7.3,1.6,5.967481,14.676663,1.332519,1.6,Full,0.4,0.0,0.0,Confirm bevels. Verify travel and preload
+AC254-050-A,58-851,Prescription,6.125,0.0,7.875,1.4,6.610809,15.319992,1.264191,1.4,Full,-1.2,0.1,0.0,Verify centring. Confirm bevels. Verify travel and preload
+AC254-050-A,58-854,Prescription,6.125,0.0,7.875,1.4,6.610809,15.319992,1.264191,1.4,Full,-1.2,0.1,0.0,Verify centring. Confirm bevels. Verify travel and preload
+AC254-050-B,13-590,Prescription,-2.175,0.0,-0.425,1.6,-1.679999,4.479655,1.254999,1.6,Full,0.46773,0.0,0.0,Confirm bevels. Verify travel and preload
+AC254-050-B,13-591,Prescription,-2.175,0.0,-0.425,1.6,-1.679999,4.479655,1.254999,1.6,Full,0.442803,0.0,0.0,Confirm bevels. Verify travel and preload
+AC254-050-B,15-866,Prescription,5.5,0.0,7.3,1.6,5.964114,12.123767,1.335886,1.6,Full,0.4,0.0,0.0,Confirm bevels. Verify travel and preload
+AC254-050-B,58-851,Prescription,6.125,0.0,7.875,1.4,6.607313,12.766966,1.267687,1.4,Full,-1.2,0.1,0.0,Verify centring. Confirm bevels. Verify travel and preload
+AC254-050-B,58-854,Prescription,6.125,0.0,7.875,1.4,6.607313,12.766966,1.267687,1.4,Full,-1.2,0.1,0.0,Verify centring. Confirm bevels. Verify travel and preload
+AC254-050-C,13-590,Prescription,-2.175,0.0,-0.425,1.6,-1.380479,5.998264,0.955479,1.6,Full,0.46773,0.0,0.0,Confirm bevels. Verify travel and preload
+AC254-050-C,13-591,Prescription,-2.175,0.0,-0.425,1.6,-1.380479,5.998264,0.955479,1.6,Full,0.442803,0.0,0.0,Confirm bevels. Verify travel and preload
+AC254-050-C,15-866,Prescription,5.5,0.0,7.3,1.6,6.245513,13.624257,1.054487,1.6,Full,0.4,0.0,0.0,Confirm bevels. Verify travel and preload
+AC254-050-C,58-851,Prescription,6.125,0.0,7.875,1.4,6.899398,14.278141,0.975602,1.4,Full,-1.2,0.1,0.0,Verify centring. Confirm bevels. Verify travel and preload
+AC254-050-C,58-854,Prescription,6.125,0.0,7.875,1.4,6.899398,14.278141,0.975602,1.4,Full,-1.2,0.1,0.0,Verify centring. Confirm bevels. Verify travel and preload
+AC254-060-B,13-590,Prescription,-2.175,0.0,-0.425,1.6,-1.762791,3.349871,1.337791,1.6,Full,0.46773,0.0,0.0,Confirm bevels. Verify travel and preload
+AC254-060-B,13-591,Prescription,-2.175,0.0,-0.425,1.6,-1.762791,3.349871,1.337791,1.6,Full,0.442803,0.0,0.0,Confirm bevels. Verify travel and preload
+AC254-060-B,15-866,Prescription,5.5,0.0,7.3,1.6,5.88643,10.999092,1.41357,1.6,Full,0.4,0.0,0.0,Confirm bevels. Verify travel and preload
+AC254-060-B,58-851,Prescription,6.125,0.0,7.875,1.4,6.526618,11.63928,1.348382,1.4,Full,-1.2,0.1,0.0,Verify centring. Confirm bevels. Verify travel and preload
+AC254-060-B,58-854,Prescription,6.125,0.0,7.875,1.4,6.526618,11.63928,1.348382,1.4,Full,-1.2,0.1,0.0,Verify centring. Confirm bevels. Verify travel and preload
+AC254-075-A,13-590,Prescription,-2.175,0.0,-0.425,1.6,-1.830276,5.055536,1.405276,1.6,Full,0.46773,0.0,0.0,Confirm bevels. Verify travel and preload
+AC254-075-A,13-591,Prescription,-2.175,0.0,-0.425,1.6,-1.830276,5.055536,1.405276,1.6,Full,0.442803,0.0,0.0,Confirm bevels. Verify travel and preload
+AC254-075-A,15-866,Prescription,5.5,0.0,7.3,1.6,5.823132,12.708944,1.476868,1.6,Full,0.4,0.0,0.0,Confirm bevels. Verify travel and preload
+AC254-075-A,58-851,Prescription,6.125,0.0,7.875,1.4,6.460853,13.346665,1.414147,1.4,Full,-1.2,0.1,0.0,Verify centring. Confirm bevels. Verify travel and preload
+AC254-075-A,58-854,Prescription,6.125,0.0,7.875,1.4,6.460853,13.346665,1.414147,1.4,Full,-1.2,0.1,0.0,Verify centring. Confirm bevels. Verify travel and preload
+AC254-075-B,13-590,Prescription,-2.175,0.0,-0.425,1.6,-1.730637,2.808065,1.305637,1.6,Full,0.46773,0.0,0.0,Confirm bevels. Verify travel and preload
+AC254-075-B,13-591,Prescription,-2.175,0.0,-0.425,1.6,-1.730637,2.808065,1.305637,1.6,Full,0.442803,0.0,0.0,Confirm bevels. Verify travel and preload
+AC254-075-B,15-866,Prescription,5.5,0.0,7.3,1.6,5.916596,10.455298,1.383404,1.6,Full,0.4,0.0,0.0,Confirm bevels. Verify travel and preload
+AC254-075-B,58-851,Prescription,6.125,0.0,7.875,1.4,6.557956,11.096658,1.317044,1.4,Full,-1.2,0.1,0.0,Verify centring. Confirm bevels. Verify travel and preload
+AC254-075-B,58-854,Prescription,6.125,0.0,7.875,1.4,6.557956,11.096658,1.317044,1.4,Full,-1.2,0.1,0.0,Verify centring. Confirm bevels. Verify travel and preload
+AC254-075-C,13-590,Prescription,-2.175,0.0,-0.425,1.6,-1.5137,5.580238,1.0887,1.6,Full,0.46773,0.0,0.0,Confirm bevels. Verify travel and preload
+AC254-075-C,13-591,Prescription,-2.175,0.0,-0.425,1.6,-1.5137,5.580238,1.0887,1.6,Full,0.442803,0.0,0.0,Confirm bevels. Verify travel and preload
+AC254-075-C,15-866,Prescription,5.5,0.0,7.3,1.6,6.120273,13.214211,1.179727,1.6,Full,0.4,0.0,0.0,Confirm bevels. Verify travel and preload
+AC254-075-C,58-851,Prescription,6.125,0.0,7.875,1.4,6.76945,13.863388,1.10555,1.4,Full,-1.2,0.1,0.0,Verify centring. Confirm bevels. Verify travel and preload
+AC254-075-C,58-854,Prescription,6.125,0.0,7.875,1.4,6.76945,13.863388,1.10555,1.4,Full,-1.2,0.1,0.0,Verify centring. Confirm bevels. Verify travel and preload
+AC254-080-B,13-590,Prescription,-2.175,0.0,-0.425,1.6,-1.753232,4.926963,1.328232,1.6,Full,0.46773,0.0,0.0,Confirm bevels. Verify travel and preload
+AC254-080-B,13-591,Prescription,-2.175,0.0,-0.425,1.6,-1.753232,4.926963,1.328232,1.6,Full,0.442803,0.0,0.0,Confirm bevels. Verify travel and preload
+AC254-080-B,15-866,Prescription,5.5,0.0,7.3,1.6,5.895397,12.575592,1.404603,1.6,Full,0.4,0.0,0.0,Confirm bevels. Verify travel and preload
+AC254-080-B,58-851,Prescription,6.125,0.0,7.875,1.4,6.535934,13.216129,1.339066,1.4,Full,-1.2,0.1,0.0,Verify centring. Confirm bevels. Verify travel and preload
+AC254-080-B,58-854,Prescription,6.125,0.0,7.875,1.4,6.535934,13.216129,1.339066,1.4,Full,-1.2,0.1,0.0,Verify centring. Confirm bevels. Verify travel and preload
+AC254-100-A,13-590,Prescription,-2.175,0.0,-0.425,1.6,-1.923381,2.647543,1.498381,1.6,Full,0.46773,0.0,0.0,Confirm bevels. Verify travel and preload
+AC254-100-A,13-591,Prescription,-2.175,0.0,-0.425,1.6,-1.923381,2.647543,1.498381,1.6,Full,0.442803,0.0,0.0,Confirm bevels. Verify travel and preload
+AC254-100-A,15-866,Prescription,5.5,0.0,7.3,1.6,5.735832,10.306756,1.564168,1.6,Full,0.4,0.0,0.0,Confirm bevels. Verify travel and preload
+AC254-100-A,58-851,Prescription,6.125,0.0,7.875,1.4,6.370132,10.941056,1.504868,1.4,Full,-1.2,0.1,0.0,Verify centring. Confirm bevels. Verify travel and preload
+AC254-100-A,58-854,Prescription,6.125,0.0,7.875,1.4,6.370132,10.941056,1.504868,1.4,Full,-1.2,0.1,0.0,Verify centring. Confirm bevels. Verify travel and preload
+AC254-100-B,13-590,Prescription,-2.175,0.0,-0.425,1.6,-1.938731,2.0296,1.513731,1.6,Full,0.46773,0.0,0.0,Confirm bevels. Verify travel and preload
+AC254-100-B,13-591,Prescription,-2.175,0.0,-0.425,1.6,-1.938731,2.0296,1.513731,1.6,Full,0.442803,0.0,0.0,Confirm bevels. Verify travel and preload
+AC254-100-B,15-866,Prescription,5.5,0.0,7.3,1.6,5.721442,9.689772,1.578558,1.6,Full,0.4,0.0,0.0,Confirm bevels. Verify travel and preload
+AC254-100-B,58-851,Prescription,6.125,0.0,7.875,1.4,6.355177,10.323507,1.519823,1.4,Full,-1.2,0.1,0.0,Verify centring. Confirm bevels. Verify travel and preload
+AC254-100-B,58-854,Prescription,6.125,0.0,7.875,1.4,6.355177,10.323507,1.519823,1.4,Full,-1.2,0.1,0.0,Verify centring. Confirm bevels. Verify travel and preload
+AC254-100-C,13-590,Prescription,-2.175,0.0,-0.425,1.6,-1.654797,4.895747,1.229797,1.6,Full,0.46773,0.0,0.0,Confirm bevels. Verify travel and preload
+AC254-100-C,13-591,Prescription,-2.175,0.0,-0.425,1.6,-1.654797,4.895747,1.229797,1.6,Full,0.442803,0.0,0.0,Confirm bevels. Verify travel and preload
+AC254-100-C,15-866,Prescription,5.5,0.0,7.3,1.6,5.987768,12.538312,1.312232,1.6,Full,0.4,0.0,0.0,Confirm bevels. Verify travel and preload
+AC254-100-C,58-851,Prescription,6.125,0.0,7.875,1.4,6.631879,13.182423,1.243121,1.4,Full,-1.2,0.1,0.0,Verify centring. Confirm bevels. Verify travel and preload
+AC254-100-C,58-854,Prescription,6.125,0.0,7.875,1.4,6.631879,13.182423,1.243121,1.4,Full,-1.2,0.1,0.0,Verify centring. Confirm bevels. Verify travel and preload
+AC254-125-A,13-590,Prescription,-2.175,0.0,-0.425,1.6,-1.972953,3.315969,1.547953,1.6,Full,0.46773,0.0,0.0,Confirm bevels. Verify travel and preload
+AC254-125-A,13-591,Prescription,-2.175,0.0,-0.425,1.6,-1.972953,3.315969,1.547953,1.6,Full,0.442803,0.0,0.0,Confirm bevels. Verify travel and preload
+AC254-125-A,15-866,Prescription,5.5,0.0,7.3,1.6,5.689362,10.978283,1.610638,1.6,Full,0.4,0.0,0.0,Confirm bevels. Verify travel and preload
+AC254-125-A,58-851,Prescription,6.125,0.0,7.875,1.4,6.321835,11.610756,1.553165,1.4,Full,-1.2,0.1,0.0,Verify centring. Confirm bevels. Verify travel and preload
+AC254-125-A,58-854,Prescription,6.125,0.0,7.875,1.4,6.321835,11.610756,1.553165,1.4,Full,-1.2,0.1,0.0,Verify centring. Confirm bevels. Verify travel and preload
+AC254-125-B,13-590,Prescription,-2.175,0.0,-0.425,1.6,-1.812828,8.421085,1.387828,1.6,Full,0.46773,0.0,0.0,Confirm bevels. Verify travel and preload
+AC254-125-B,13-591,Prescription,-2.175,0.0,-0.425,1.6,-1.812828,8.421085,1.387828,1.6,Full,0.442803,0.0,0.0,Confirm bevels. Verify travel and preload
+AC254-125-B,15-866,Prescription,5.5,0.0,7.3,1.6,5.839496,16.073409,1.460504,1.6,Full,0.4,0.0,0.0,Confirm bevels. Verify travel and preload
+AC254-125-B,58-851,Prescription,6.125,0.0,7.875,1.4,6.477855,16.711769,1.397145,1.4,Full,-1.2,0.1,0.0,Verify centring. Confirm bevels. Verify travel and preload
+AC254-125-B,58-854,Prescription,6.125,0.0,7.875,1.4,6.477855,16.711769,1.397145,1.4,Full,-1.2,0.1,0.0,Verify centring. Confirm bevels. Verify travel and preload
+AC254-150-A,13-590,Prescription,-2.175,0.0,-0.425,1.6,-2.004401,4.602781,1.579401,1.6,Full,0.46773,0.0,0.0,Confirm bevels. Verify travel and preload
+AC254-150-A,13-591,Prescription,-2.175,0.0,-0.425,1.6,-2.004401,4.602781,1.579401,1.6,Full,0.442803,0.0,0.0,Confirm bevels. Verify travel and preload
+AC254-150-A,15-866,Prescription,5.5,0.0,7.3,1.6,5.659885,12.267066,1.640115,1.6,Full,0.4,0.0,0.0,Confirm bevels. Verify travel and preload
+AC254-150-A,58-851,Prescription,6.125,0.0,7.875,1.4,6.291197,12.898378,1.583803,1.4,Full,-1.2,0.1,0.0,Verify centring. Confirm bevels. Verify travel and preload
+AC254-150-A,58-854,Prescription,6.125,0.0,7.875,1.4,6.291197,12.898378,1.583803,1.4,Full,-1.2,0.1,0.0,Verify centring. Confirm bevels. Verify travel and preload
+AC254-150-B,13-590,Prescription,-2.175,0.0,-0.425,1.6,-1.987701,4.481401,1.562701,1.6,Full,0.46773,0.0,0.0,Confirm bevels. Verify travel and preload
+AC254-150-B,13-591,Prescription,-2.175,0.0,-0.425,1.6,-1.987701,4.481401,1.562701,1.6,Full,0.442803,0.0,0.0,Confirm bevels. Verify travel and preload
+AC254-150-B,15-866,Prescription,5.5,0.0,7.3,1.6,5.675537,12.14464,1.624463,1.6,Full,0.4,0.0,0.0,Confirm bevels. Verify travel and preload
+AC254-150-B,58-851,Prescription,6.125,0.0,7.875,1.4,6.307466,12.776568,1.567534,1.4,Full,-1.2,0.1,0.0,Verify centring. Confirm bevels. Verify travel and preload
+AC254-150-B,58-854,Prescription,6.125,0.0,7.875,1.4,6.307466,12.776568,1.567534,1.4,Full,-1.2,0.1,0.0,Verify centring. Confirm bevels. Verify travel and preload
+AC254-150-C,13-590,Prescription,-2.175,0.0,-0.425,1.6,-1.796603,4.496126,1.371603,1.6,Full,0.46773,0.0,0.0,Confirm bevels. Verify travel and preload
+AC254-150-C,13-591,Prescription,-2.175,0.0,-0.425,1.6,-1.796603,4.496126,1.371603,1.6,Full,0.442803,0.0,0.0,Confirm bevels. Verify travel and preload
+AC254-150-C,15-866,Prescription,5.5,0.0,7.3,1.6,5.854713,12.147442,1.445287,1.6,Full,0.4,0.0,0.0,Confirm bevels. Verify travel and preload
+AC254-150-C,58-851,Prescription,6.125,0.0,7.875,1.4,6.493666,12.786396,1.381334,1.4,Full,-1.2,0.1,0.0,Verify centring. Confirm bevels. Verify travel and preload
+AC254-150-C,58-854,Prescription,6.125,0.0,7.875,1.4,6.493666,12.786396,1.381334,1.4,Full,-1.2,0.1,0.0,Verify centring. Confirm bevels. Verify travel and preload
+AC254-200-A,13-590,Prescription,-2.175,0.0,-0.425,1.6,-1.972338,3.755824,1.547338,1.6,Full,0.46773,0.0,0.0,Confirm bevels. Verify travel and preload
+AC254-200-A,13-591,Prescription,-2.175,0.0,-0.425,1.6,-1.972338,3.755824,1.547338,1.6,Full,0.442803,0.0,0.0,Confirm bevels. Verify travel and preload
+AC254-200-A,15-866,Prescription,5.5,0.0,7.3,1.6,5.689938,11.4181,1.610062,1.6,Full,0.4,0.0,0.0,Confirm bevels. Verify travel and preload
+AC254-200-A,58-851,Prescription,6.125,0.0,7.875,1.4,6.322434,12.050596,1.552566,1.4,Full,-1.2,0.1,0.0,Verify centring. Confirm bevels. Verify travel and preload
+AC254-200-A,58-854,Prescription,6.125,0.0,7.875,1.4,6.322434,12.050596,1.552566,1.4,Full,-1.2,0.1,0.0,Verify centring. Confirm bevels. Verify travel and preload
+AC254-200-B,13-590,Prescription,-2.175,0.0,-0.425,1.6,-2.028447,5.251287,1.603447,1.6,Full,0.46773,0.0,0.0,Confirm bevels. Verify travel and preload
+AC254-200-B,13-591,Prescription,-2.175,0.0,-0.425,1.6,-2.028447,5.251287,1.603447,1.6,Full,0.442803,0.0,0.0,Confirm bevels. Verify travel and preload
+AC254-200-B,15-866,Prescription,5.5,0.0,7.3,1.6,5.637346,12.917081,1.662654,1.6,Full,0.4,0.0,0.0,Confirm bevels. Verify travel and preload
+AC254-200-B,58-851,Prescription,6.125,0.0,7.875,1.4,6.26777,13.547504,1.60723,1.4,Full,-1.2,0.1,0.0,Verify centring. Confirm bevels. Verify travel and preload
+AC254-200-B,58-854,Prescription,6.125,0.0,7.875,1.4,6.26777,13.547504,1.60723,1.4,Full,-1.2,0.1,0.0,Verify centring. Confirm bevels. Verify travel and preload
+AC254-200-C,13-590,Prescription,-2.175,0.0,-0.425,1.6,-1.950289,4.18215,1.525289,1.6,Full,0.46773,0.0,0.0,Confirm bevels. Verify travel and preload
+AC254-200-C,13-591,Prescription,-2.175,0.0,-0.425,1.6,-1.950289,4.18215,1.525289,1.6,Full,0.442803,0.0,0.0,Confirm bevels. Verify travel and preload
+AC254-200-C,15-866,Prescription,5.5,0.0,7.3,1.6,5.710607,11.843046,1.589393,1.6,Full,0.4,0.0,0.0,Confirm bevels. Verify travel and preload
+AC254-200-C,58-851,Prescription,6.125,0.0,7.875,1.4,6.343916,12.476354,1.531084,1.4,Full,-1.2,0.1,0.0,Verify centring. Confirm bevels. Verify travel and preload
+AC254-200-C,58-854,Prescription,6.125,0.0,7.875,1.4,6.343916,12.476354,1.531084,1.4,Full,-1.2,0.1,0.0,Verify centring. Confirm bevels. Verify travel and preload
+AC254-250-A,13-590,Prescription,-2.175,0.0,-0.425,1.6,-2.061539,3.173276,1.636539,1.6,Full,0.46773,0.0,0.0,Confirm bevels. Verify travel and preload
+AC254-250-A,13-591,Prescription,-2.175,0.0,-0.425,1.6,-2.061539,3.173276,1.636539,1.6,Full,0.442803,0.0,0.0,Confirm bevels. Verify travel and preload
+AC254-250-A,15-866,Prescription,5.5,0.0,7.3,1.6,5.606332,10.841147,1.693668,1.6,Full,0.4,0.0,0.0,Confirm bevels. Verify travel and preload
+AC254-250-A,58-851,Prescription,6.125,0.0,7.875,1.4,6.235532,11.470347,1.639468,1.4,Full,-1.2,0.1,0.0,Verify centring. Confirm bevels. Verify travel and preload
+AC254-250-A,58-854,Prescription,6.125,0.0,7.875,1.4,6.235532,11.470347,1.639468,1.4,Full,-1.2,0.1,0.0,Verify centring. Confirm bevels. Verify travel and preload
+AC254-250-C,13-590,Prescription,-2.175,0.0,-0.425,1.6,-1.808352,4.186922,1.383352,1.6,Full,0.46773,0.0,0.0,Confirm bevels. Verify travel and preload
+AC254-250-C,13-591,Prescription,-2.175,0.0,-0.425,1.6,-1.808352,4.186922,1.383352,1.6,Full,0.442803,0.0,0.0,Confirm bevels. Verify travel and preload
+AC254-250-C,15-866,Prescription,5.5,0.0,7.3,1.6,5.843694,11.838968,1.456306,1.6,Full,0.4,0.0,0.0,Confirm bevels. Verify travel and preload
+AC254-250-C,58-851,Prescription,6.125,0.0,7.875,1.4,6.482217,12.477491,1.392783,1.4,Full,-1.2,0.1,0.0,Verify centring. Confirm bevels. Verify travel and preload
+AC254-250-C,58-854,Prescription,6.125,0.0,7.875,1.4,6.482217,12.477491,1.392783,1.4,Full,-1.2,0.1,0.0,Verify centring. Confirm bevels. Verify travel and preload
+AC254-300-A,13-590,Prescription,-2.175,0.0,-0.425,1.6,-2.080959,3.285452,1.655959,1.6,Full,0.46773,0.0,0.0,Confirm bevels. Verify travel and preload
+AC254-300-A,13-591,Prescription,-2.175,0.0,-0.425,1.6,-2.080959,3.285452,1.655959,1.6,Full,0.442803,0.0,0.0,Confirm bevels. Verify travel and preload
+AC254-300-A,15-866,Prescription,5.5,0.0,7.3,1.6,5.588131,10.954542,1.711869,1.6,Full,0.4,0.0,0.0,Confirm bevels. Verify travel and preload
+AC254-300-A,58-851,Prescription,6.125,0.0,7.875,1.4,6.216612,11.583024,1.658388,1.4,Full,-1.2,0.1,0.0,Verify centring. Confirm bevels. Verify travel and preload
+AC254-300-A,58-854,Prescription,6.125,0.0,7.875,1.4,6.216612,11.583024,1.658388,1.4,Full,-1.2,0.1,0.0,Verify centring. Confirm bevels. Verify travel and preload
+AC254-300-B,13-590,Prescription,-2.175,0.0,-0.425,1.6,-1.921915,3.375215,1.496915,1.6,Full,0.46773,0.0,0.0,Confirm bevels. Verify travel and preload
+AC254-300-B,13-591,Prescription,-2.175,0.0,-0.425,1.6,-1.921915,3.375215,1.496915,1.6,Full,0.442803,0.0,0.0,Confirm bevels. Verify travel and preload
+AC254-300-B,15-866,Prescription,5.5,0.0,7.3,1.6,5.737206,11.034336,1.562794,1.6,Full,0.4,0.0,0.0,Confirm bevels. Verify travel and preload
+AC254-300-B,58-851,Prescription,6.125,0.0,7.875,1.4,6.371561,11.668691,1.503439,1.4,Full,-1.2,0.1,0.0,Verify centring. Confirm bevels. Verify travel and preload
+AC254-300-B,58-854,Prescription,6.125,0.0,7.875,1.4,6.371561,11.668691,1.503439,1.4,Full,-1.2,0.1,0.0,Verify centring. Confirm bevels. Verify travel and preload
+AC508-075-A,17-712,Prescription,-4.0,0.0,-2.2,1.4,-3.220884,11.667464,1.020884,1.4,Full,1.9,0.000139,0.0,Confirm bevels. Verify travel and preload
+AC508-075-A,17-713,Prescription,-4.0,0.0,-2.2,1.4,-3.220884,11.667464,1.020884,1.4,Full,1.9,0.000139,0.0,Confirm bevels. Verify travel and preload
+AC508-075-B,17-712,Prescription,-4.0,0.0,-2.2,1.4,-3.240416,5.99431,1.040416,1.4,Full,1.9,0.000139,0.0,Confirm bevels. Verify travel and preload
+AC508-075-B,17-713,Prescription,-4.0,0.0,-2.2,1.4,-3.240416,5.99431,1.040416,1.4,Full,1.9,0.000139,0.0,Confirm bevels. Verify travel and preload
+AC508-075-C,17-712,Prescription,-4.0,0.0,-2.2,1.4,-3.202105,9.945464,1.002105,1.4,Full,1.9,0.000139,0.0,Confirm bevels. Verify travel and preload
+AC508-075-C,17-713,Prescription,-4.0,0.0,-2.2,1.4,-3.202105,9.945464,1.002105,1.4,Full,1.9,0.000139,0.0,Confirm bevels. Verify travel and preload
+AC508-080-B,17-712,Prescription,-4.0,0.0,-2.2,1.4,-3.240416,7.071049,1.040416,1.4,Full,1.9,0.000139,0.0,Confirm bevels. Verify travel and preload
+AC508-080-B,17-713,Prescription,-4.0,0.0,-2.2,1.4,-3.240416,7.071049,1.040416,1.4,Full,1.9,0.000139,0.0,Confirm bevels. Verify travel and preload
+AC508-100-A,17-712,Prescription,-4.0,0.0,-2.2,1.4,-3.481473,10.938652,1.281473,1.4,Full,1.9,0.000139,0.0,Confirm bevels. Verify travel and preload
+AC508-100-A,17-713,Prescription,-4.0,0.0,-2.2,1.4,-3.481473,10.938652,1.281473,1.4,Full,1.9,0.000139,0.0,Confirm bevels. Verify travel and preload
+AC508-100-B,17-712,Prescription,-4.0,0.0,-2.2,1.4,-3.43266,5.312557,1.23266,1.4,Full,1.9,0.000139,0.0,Confirm bevels. Verify travel and preload
+AC508-100-B,17-713,Prescription,-4.0,0.0,-2.2,1.4,-3.43266,5.312557,1.23266,1.4,Full,1.9,0.000139,0.0,Confirm bevels. Verify travel and preload
+AC508-100-C,17-712,Prescription,-4.0,0.0,-2.2,1.4,-3.07069,9.751601,0.87069,1.4,Full,1.9,0.000139,0.0,Confirm bevels. Verify travel and preload
+AC508-100-C,17-713,Prescription,-4.0,0.0,-2.2,1.4,-3.07069,9.751601,0.87069,1.4,Full,1.9,0.000139,0.0,Confirm bevels. Verify travel and preload
+AC508-150-A,17-712,Prescription,-4.0,0.0,-2.2,1.4,-3.564619,6.156661,1.364619,1.4,Full,1.9,0.000139,0.0,Confirm bevels. Verify travel and preload
+AC508-150-A,17-713,Prescription,-4.0,0.0,-2.2,1.4,-3.564619,6.156661,1.364619,1.4,Full,1.9,0.000139,0.0,Confirm bevels. Verify travel and preload
+AC508-150-B,17-712,Prescription,-4.0,0.0,-2.2,1.4,-3.684072,5.609572,1.484072,1.4,Full,1.9,0.000139,0.0,Confirm bevels. Verify travel and preload
+AC508-150-B,17-713,Prescription,-4.0,0.0,-2.2,1.4,-3.684072,5.609572,1.484072,1.4,Full,1.9,0.000139,0.0,Confirm bevels. Verify travel and preload
+AL1210-A,34-720,Prescription,5.730021,0.0,7.430021,1.6,6.37015,7.966628,0.536606,1.336606,Partial,0.456263,0.349972,0.0,Incomplete tip coverage. Verify centring. Tip fused in STEP. Confirm bevels. Verify travel and preload
+AL1210-A,34-721,Prescription,5.15,0.0,6.85,1.6,5.790129,7.386607,0.536607,1.336607,Partial,0.456239,0.35,0.0,Incomplete tip coverage. Verify centring. Tip fused in STEP. Confirm bevels. Verify travel and preload
+AL1210-B,34-720,Prescription,5.730021,0.0,7.430021,1.6,6.37015,7.966628,0.536606,1.336606,Partial,0.456263,0.349972,0.0,Incomplete tip coverage. Verify centring. Tip fused in STEP. Confirm bevels. Verify travel and preload
+AL1210-B,34-721,Prescription,5.15,0.0,6.85,1.6,5.790129,7.386607,0.536607,1.336607,Partial,0.456239,0.35,0.0,Incomplete tip coverage. Verify centring. Tip fused in STEP. Confirm bevels. Verify travel and preload
+AL1210-C,34-720,Prescription,5.730021,0.0,7.430021,1.6,6.37015,7.966628,0.536606,1.336606,Partial,0.456263,0.349972,0.0,Incomplete tip coverage. Verify centring. Tip fused in STEP. Confirm bevels. Verify travel and preload
+AL1210-C,34-721,Prescription,5.15,0.0,6.85,1.6,5.790129,7.386607,0.536607,1.336607,Partial,0.456239,0.35,0.0,Incomplete tip coverage. Verify centring. Tip fused in STEP. Confirm bevels. Verify travel and preload
+AL1225-A,34-720,Prescription,5.730021,0.0,7.430021,1.6,6.102583,8.533381,1.10336,1.6,Full,0.456263,0.349972,0.0,Verify centring. Tip fused in STEP. Confirm bevels. Verify travel and preload
+AL1225-A,34-721,Prescription,5.15,0.0,6.85,1.6,5.522562,7.95336,1.10336,1.6,Full,0.456239,0.35,0.0,Verify centring. Tip fused in STEP. Confirm bevels. Verify travel and preload
+AL1225-B,34-720,STEP,5.730021,0.0,7.430021,1.6,6.302577,8.333381,0.90336,1.6,Full,0.456263,0.349972,0.0,Verify centring. Tip fused in STEP. Verify travel and preload
+AL1225-B,34-721,STEP,5.15,0.0,6.85,1.6,5.722556,7.75336,0.90336,1.6,Full,0.456239,0.35,0.0,Verify centring. Tip fused in STEP. Verify travel and preload
+AL1225-C,34-720,Prescription,5.730021,0.0,7.430021,1.6,6.102583,8.533381,1.10336,1.6,Full,0.456263,0.349972,0.0,Verify centring. Tip fused in STEP. Confirm bevels. Verify travel and preload
+AL1225-C,34-721,Prescription,5.15,0.0,6.85,1.6,5.522562,7.95336,1.10336,1.6,Full,0.456239,0.35,0.0,Verify centring. Tip fused in STEP. Confirm bevels. Verify travel and preload
+AL2520-A,15-866,Prescription,5.5,0.0,7.3,1.6,6.344805,8.648467,0.955195,1.6,Full,0.6,0.2,0.0,Verify centring. Confirm bevels. Verify travel and preload
+AL2520-A,58-851,Prescription,6.125,0.0,7.875,1.4,7.009956,9.313618,0.865044,1.4,Full,-1.0,0.3,0.0,Verify centring. Confirm bevels. Verify travel and preload
+AL2520-A,58-854,Prescription,6.125,0.0,7.875,1.4,7.009956,9.313618,0.865044,1.4,Full,-1.0,0.3,0.0,Verify centring. Confirm bevels. Verify travel and preload
+AL2520-B,15-866,Prescription,5.5,0.0,7.3,1.6,6.344805,8.648467,0.955195,1.6,Full,0.6,0.2,0.0,Verify centring. Confirm bevels. Verify travel and preload
+AL2520-B,58-851,Prescription,6.125,0.0,7.875,1.4,7.009956,9.313618,0.865044,1.4,Full,-1.0,0.3,0.0,Verify centring. Confirm bevels. Verify travel and preload
+AL2520-B,58-854,Prescription,6.125,0.0,7.875,1.4,7.009956,9.313618,0.865044,1.4,Full,-1.0,0.3,0.0,Verify centring. Confirm bevels. Verify travel and preload
+AL2520-C,15-866,Prescription,5.5,0.0,7.3,1.6,6.344805,8.648467,0.955195,1.6,Full,0.6,0.2,0.0,Verify centring. Confirm bevels. Verify travel and preload
+AL2520-C,58-851,Prescription,6.125,0.0,7.875,1.4,7.009956,9.313618,0.865044,1.4,Full,-1.0,0.3,0.0,Verify centring. Confirm bevels. Verify travel and preload
+AL2520-C,58-854,Prescription,6.125,0.0,7.875,1.4,7.009956,9.313618,0.865044,1.4,Full,-1.0,0.3,0.0,Verify centring. Confirm bevels. Verify travel and preload
+AL2550-A,15-866,Prescription,5.5,0.0,7.3,1.6,5.992817,8.855223,1.307183,1.6,Full,0.6,0.2,0.0,Verify centring. Confirm bevels. Verify travel and preload
+AL2550-A,58-851,Prescription,6.125,0.0,7.875,1.4,6.641278,9.503683,1.233722,1.4,Full,-1.0,0.3,0.0,Verify centring. Confirm bevels. Verify travel and preload
+AL2550-A,58-854,Prescription,6.125,0.0,7.875,1.4,6.641278,9.503683,1.233722,1.4,Full,-1.0,0.3,0.0,Verify centring. Confirm bevels. Verify travel and preload
+AL2550-B,15-866,Prescription,5.5,0.0,7.3,1.6,5.992817,8.855223,1.307183,1.6,Full,0.6,0.2,0.0,Verify centring. Confirm bevels. Verify travel and preload
+AL2550-B,58-851,Prescription,6.125,0.0,7.875,1.4,6.641278,9.503683,1.233722,1.4,Full,-1.0,0.3,0.0,Verify centring. Confirm bevels. Verify travel and preload
+AL2550-B,58-854,Prescription,6.125,0.0,7.875,1.4,6.641278,9.503683,1.233722,1.4,Full,-1.0,0.3,0.0,Verify centring. Confirm bevels. Verify travel and preload
+AL2550-C,15-866,Prescription,5.5,0.0,7.3,1.6,5.992817,8.855223,1.307183,1.6,Full,0.6,0.2,0.0,Verify centring. Confirm bevels. Verify travel and preload
+AL2550-C,58-851,Prescription,6.125,0.0,7.875,1.4,6.641278,9.503683,1.233722,1.4,Full,-1.0,0.3,0.0,Verify centring. Confirm bevels. Verify travel and preload
+AL2550-C,58-854,Prescription,6.125,0.0,7.875,1.4,6.641278,9.503683,1.233722,1.4,Full,-1.0,0.3,0.0,Verify centring. Confirm bevels. Verify travel and preload
+LA1027-A,15-866,Prescription,5.5,0.0,7.3,1.6,6.591599,8.547382,0.708401,1.508401,Partial,0.4,0.0,0.0,Incomplete tip coverage. Confirm bevels. Verify travel and preload
+LA1027-A,58-851,Prescription,6.125,0.0,7.875,1.4,7.257971,9.213754,0.617029,1.317029,Partial,-1.2,0.1,0.0,Incomplete tip coverage. Verify centring. Confirm bevels. Verify travel and preload
+LA1027-A,58-854,Prescription,6.125,0.0,7.875,1.4,7.257971,9.213754,0.617029,1.317029,Partial,-1.2,0.1,0.0,Incomplete tip coverage. Verify centring. Confirm bevels. Verify travel and preload
+LA1027-B,15-866,Prescription,5.5,0.0,7.3,1.6,6.591599,8.547382,0.708401,1.508401,Partial,0.4,0.0,0.0,Incomplete tip coverage. Confirm bevels. Verify travel and preload
+LA1027-B,58-851,Prescription,6.125,0.0,7.875,1.4,7.257971,9.213754,0.617029,1.317029,Partial,-1.2,0.1,0.0,Incomplete tip coverage. Verify centring. Confirm bevels. Verify travel and preload
+LA1027-B,58-854,Prescription,6.125,0.0,7.875,1.4,7.257971,9.213754,0.617029,1.317029,Partial,-1.2,0.1,0.0,Incomplete tip coverage. Verify centring. Confirm bevels. Verify travel and preload
+LA1027-C,15-866,Prescription,5.5,0.0,7.3,1.6,6.591599,8.547382,0.708401,1.508401,Partial,0.4,0.0,0.0,Incomplete tip coverage. Confirm bevels. Verify travel and preload
+LA1027-C,58-851,Prescription,6.125,0.0,7.875,1.4,7.257971,9.213754,0.617029,1.317029,Partial,-1.2,0.1,0.0,Incomplete tip coverage. Verify centring. Confirm bevels. Verify travel and preload
+LA1027-C,58-854,Prescription,6.125,0.0,7.875,1.4,7.257971,9.213754,0.617029,1.317029,Partial,-1.2,0.1,0.0,Incomplete tip coverage. Verify centring. Confirm bevels. Verify travel and preload
+LA1027,15-866,Prescription,5.5,0.0,7.3,1.6,6.591599,8.547382,0.708401,1.508401,Partial,0.4,0.0,0.0,Incomplete tip coverage. Confirm bevels. Verify travel and preload
+LA1027,58-851,Prescription,6.125,0.0,7.875,1.4,7.257971,9.213754,0.617029,1.317029,Partial,-1.2,0.1,0.0,Incomplete tip coverage. Verify centring. Confirm bevels. Verify travel and preload
+LA1027,58-854,Prescription,6.125,0.0,7.875,1.4,7.257971,9.213754,0.617029,1.317029,Partial,-1.2,0.1,0.0,Incomplete tip coverage. Verify centring. Confirm bevels. Verify travel and preload
+LA1050-A,17-712,Prescription,-4.0,0.0,-2.2,1.4,-3.234865,-0.242812,1.034865,1.4,Full,1.9,0.000139,0.0,Confirm bevels. Verify travel and preload
+LA1050-A,17-713,Prescription,-4.0,0.0,-2.2,1.4,-3.234865,-0.242812,1.034865,1.4,Full,1.9,0.000139,0.0,Confirm bevels. Verify travel and preload
+LA1050-B,17-712,Prescription,-4.0,0.0,-2.2,1.4,-3.234865,-0.242812,1.034865,1.4,Full,1.9,0.000139,0.0,Confirm bevels. Verify travel and preload
+LA1050-B,17-713,Prescription,-4.0,0.0,-2.2,1.4,-3.234865,-0.242812,1.034865,1.4,Full,1.9,0.000139,0.0,Confirm bevels. Verify travel and preload
+LA1131-A,15-866,STEP,5.5,0.0,7.3,1.6,6.139089,8.129368,0.829368,1.6,Full,0.4,0.0,0.0,Verify travel and preload
+LA1131-A,58-851,STEP,6.125,0.0,7.875,1.4,6.788979,8.779258,0.904258,1.4,Full,-1.2,0.1,0.0,Verify centring. Verify travel and preload
+LA1131-A,58-854,STEP,6.125,0.0,7.875,1.4,6.788979,8.779258,0.904258,1.4,Full,-1.2,0.1,0.0,Verify centring. Verify travel and preload
+LA1131-B,15-866,Prescription,5.5,0.0,7.3,1.6,6.139089,8.129368,0.829368,1.6,Full,0.4,0.0,0.0,Confirm bevels. Verify travel and preload
+LA1131-B,58-851,Prescription,6.125,0.0,7.875,1.4,6.788979,8.779258,0.904258,1.4,Full,-1.2,0.1,0.0,Verify centring. Confirm bevels. Verify travel and preload
+LA1131-B,58-854,Prescription,6.125,0.0,7.875,1.4,6.788979,8.779258,0.904258,1.4,Full,-1.2,0.1,0.0,Verify centring. Confirm bevels. Verify travel and preload
+LA1131-C,15-866,Prescription,5.5,0.0,7.3,1.6,6.139089,8.129368,0.829368,1.6,Full,0.4,0.0,0.0,Confirm bevels. Verify travel and preload
+LA1131-C,58-851,Prescription,6.125,0.0,7.875,1.4,6.788979,8.779258,0.904258,1.4,Full,-1.2,0.1,0.0,Verify centring. Confirm bevels. Verify travel and preload
+LA1131-C,58-854,Prescription,6.125,0.0,7.875,1.4,6.788979,8.779258,0.904258,1.4,Full,-1.2,0.1,0.0,Verify centring. Confirm bevels. Verify travel and preload
+LA1131,15-866,Prescription,5.5,0.0,7.3,1.6,6.139089,8.129368,0.829368,1.6,Full,0.4,0.0,0.0,Confirm bevels. Verify travel and preload
+LA1131,58-851,Prescription,6.125,0.0,7.875,1.4,6.788979,8.779258,0.904258,1.4,Full,-1.2,0.1,0.0,Verify centring. Confirm bevels. Verify travel and preload
+LA1131,58-854,Prescription,6.125,0.0,7.875,1.4,6.788979,8.779258,0.904258,1.4,Full,-1.2,0.1,0.0,Verify centring. Confirm bevels. Verify travel and preload
+LA1134-A,15-866,Prescription,5.5,0.0,7.3,1.6,6.01082,7.980307,0.680307,1.480307,Partial,0.4,0.0,0.0,Incomplete tip coverage. Confirm bevels. Verify travel and preload
+LA1134-A,58-851,Prescription,6.125,0.0,7.875,1.4,6.655818,8.625305,0.750305,1.4,Full,-1.2,0.1,0.0,Verify centring. Confirm bevels. Verify travel and preload
+LA1134-A,58-854,Prescription,6.125,0.0,7.875,1.4,6.655818,8.625305,0.750305,1.4,Full,-1.2,0.1,0.0,Verify centring. Confirm bevels. Verify travel and preload
+LA1134-B,15-866,Prescription,5.5,0.0,7.3,1.6,6.01082,7.980307,0.680307,1.480307,Partial,0.4,0.0,0.0,Incomplete tip coverage. Confirm bevels. Verify travel and preload
+LA1134-B,58-851,Prescription,6.125,0.0,7.875,1.4,6.655818,8.625305,0.750305,1.4,Full,-1.2,0.1,0.0,Verify centring. Confirm bevels. Verify travel and preload
+LA1134-B,58-854,Prescription,6.125,0.0,7.875,1.4,6.655818,8.625305,0.750305,1.4,Full,-1.2,0.1,0.0,Verify centring. Confirm bevels. Verify travel and preload
+LA1134-C,15-866,Prescription,5.5,0.0,7.3,1.6,6.01082,7.980307,0.680307,1.480307,Partial,0.4,0.0,0.0,Incomplete tip coverage. Confirm bevels. Verify travel and preload
+LA1134-C,58-851,Prescription,6.125,0.0,7.875,1.4,6.655818,8.625305,0.750305,1.4,Full,-1.2,0.1,0.0,Verify centring. Confirm bevels. Verify travel and preload
+LA1134-C,58-854,Prescription,6.125,0.0,7.875,1.4,6.655818,8.625305,0.750305,1.4,Full,-1.2,0.1,0.0,Verify centring. Confirm bevels. Verify travel and preload
+LA1134,15-866,Prescription,5.5,0.0,7.3,1.6,6.01082,7.980307,0.680307,1.480307,Partial,0.4,0.0,0.0,Incomplete tip coverage. Confirm bevels. Verify travel and preload
+LA1134,58-851,Prescription,6.125,0.0,7.875,1.4,6.655818,8.625305,0.750305,1.4,Full,-1.2,0.1,0.0,Verify centring. Confirm bevels. Verify travel and preload
+LA1134,58-854,Prescription,6.125,0.0,7.875,1.4,6.655818,8.625305,0.750305,1.4,Full,-1.2,0.1,0.0,Verify centring. Confirm bevels. Verify travel and preload
+LA1145-A,17-712,Prescription,-4.0,0.0,-2.2,1.4,-2.835207,0.160066,0.635207,1.335207,Partial,1.9,0.000139,0.0,Incomplete tip coverage. Confirm bevels. Verify travel and preload
+LA1145-A,17-713,Prescription,-4.0,0.0,-2.2,1.4,-2.835207,0.160066,0.635207,1.335207,Partial,1.9,0.000139,0.0,Incomplete tip coverage. Confirm bevels. Verify travel and preload
+LA1145-B,17-712,Prescription,-4.0,0.0,-2.2,1.4,-2.835207,0.160066,0.635207,1.335207,Partial,1.9,0.000139,0.0,Incomplete tip coverage. Confirm bevels. Verify travel and preload
+LA1145-B,17-713,Prescription,-4.0,0.0,-2.2,1.4,-2.835207,0.160066,0.635207,1.335207,Partial,1.9,0.000139,0.0,Incomplete tip coverage. Confirm bevels. Verify travel and preload
+LA1172-A,15-866,Prescription,5.5,0.0,7.3,1.6,5.570597,7.568801,0.268801,1.068801,Partial,0.4,0.0,0.0,Incomplete tip coverage. Confirm bevels. Verify travel and preload
+LA1172-A,58-851,Prescription,6.125,0.0,7.875,1.4,6.198386,8.19659,0.32159,1.02159,Partial,-1.2,0.1,0.0,Incomplete tip coverage. Verify centring. Confirm bevels. Verify travel and preload
+LA1172-A,58-854,Prescription,6.125,0.0,7.875,1.4,6.198386,8.19659,0.32159,1.02159,Partial,-1.2,0.1,0.0,Incomplete tip coverage. Verify centring. Confirm bevels. Verify travel and preload
+LA1172-B,15-866,Prescription,5.5,0.0,7.3,1.6,5.570597,7.568801,0.268801,1.068801,Partial,0.4,0.0,0.0,Incomplete tip coverage. Confirm bevels. Verify travel and preload
+LA1172-B,58-851,Prescription,6.125,0.0,7.875,1.4,6.198386,8.19659,0.32159,1.02159,Partial,-1.2,0.1,0.0,Incomplete tip coverage. Verify centring. Confirm bevels. Verify travel and preload
+LA1172-B,58-854,Prescription,6.125,0.0,7.875,1.4,6.198386,8.19659,0.32159,1.02159,Partial,-1.2,0.1,0.0,Incomplete tip coverage. Verify centring. Confirm bevels. Verify travel and preload
+LA1229-A,15-866,Prescription,5.5,0.0,7.3,1.6,5.662576,7.653327,0.353327,1.153327,Partial,0.4,0.0,0.0,Incomplete tip coverage. Confirm bevels. Verify travel and preload
+LA1229-A,58-851,Prescription,6.125,0.0,7.875,1.4,6.293994,8.284745,0.409745,1.109745,Partial,-1.2,0.1,0.0,Incomplete tip coverage. Verify centring. Confirm bevels. Verify travel and preload
+LA1229-A,58-854,Prescription,6.125,0.0,7.875,1.4,6.293994,8.284745,0.409745,1.109745,Partial,-1.2,0.1,0.0,Incomplete tip coverage. Verify centring. Confirm bevels. Verify travel and preload
+LA1229-B,15-866,Prescription,5.5,0.0,7.3,1.6,5.662576,7.653327,0.353327,1.153327,Partial,0.4,0.0,0.0,Incomplete tip coverage. Confirm bevels. Verify travel and preload
+LA1229-B,58-851,Prescription,6.125,0.0,7.875,1.4,6.293994,8.284745,0.409745,1.109745,Partial,-1.2,0.1,0.0,Incomplete tip coverage. Verify centring. Confirm bevels. Verify travel and preload
+LA1229-B,58-854,Prescription,6.125,0.0,7.875,1.4,6.293994,8.284745,0.409745,1.109745,Partial,-1.2,0.1,0.0,Incomplete tip coverage. Verify centring. Confirm bevels. Verify travel and preload
+LA1256-A,17-712,Prescription,-4.0,0.0,-2.2,1.4,-3.773293,-0.775215,1.424785,1.4,Full,1.9,0.000139,0.0,Confirm bevels. Verify travel and preload
+LA1256-A,17-713,Prescription,-4.0,0.0,-2.2,1.4,-3.773293,-0.775215,1.424785,1.4,Full,1.9,0.000139,0.0,Confirm bevels. Verify travel and preload
+LA1256-B,17-712,Prescription,-4.0,0.0,-2.2,1.4,-3.773293,-0.775215,1.424785,1.4,Full,1.9,0.000139,0.0,Confirm bevels. Verify travel and preload
+LA1256-B,17-713,Prescription,-4.0,0.0,-2.2,1.4,-3.773293,-0.775215,1.424785,1.4,Full,1.9,0.000139,0.0,Confirm bevels. Verify travel and preload
+LA1301-A,17-712,Prescription,-4.0,0.0,-2.2,1.4,-3.726374,-0.736313,1.463687,1.4,Full,1.9,0.000139,0.0,Confirm bevels. Verify travel and preload
+LA1301-A,17-713,Prescription,-4.0,0.0,-2.2,1.4,-3.726374,-0.736313,1.463687,1.4,Full,1.9,0.000139,0.0,Confirm bevels. Verify travel and preload
+LA1301-B,17-712,Prescription,-4.0,0.0,-2.2,1.4,-3.726374,-0.736313,1.463687,1.4,Full,1.9,0.000139,0.0,Confirm bevels. Verify travel and preload
+LA1301-B,17-713,Prescription,-4.0,0.0,-2.2,1.4,-3.726374,-0.736313,1.463687,1.4,Full,1.9,0.000139,0.0,Confirm bevels. Verify travel and preload
+LA1384-A,17-712,Prescription,-4.0,0.0,-2.2,1.4,-3.41832,-0.420696,1.21832,1.4,Full,1.9,0.000139,0.0,Confirm bevels. Verify travel and preload
+LA1384-A,17-713,Prescription,-4.0,0.0,-2.2,1.4,-3.41832,-0.420696,1.21832,1.4,Full,1.9,0.000139,0.0,Confirm bevels. Verify travel and preload
+LA1384-B,17-712,Prescription,-4.0,0.0,-2.2,1.4,-3.41832,-0.420696,1.21832,1.4,Full,1.9,0.000139,0.0,Confirm bevels. Verify travel and preload
+LA1384-B,17-713,Prescription,-4.0,0.0,-2.2,1.4,-3.41832,-0.420696,1.21832,1.4,Full,1.9,0.000139,0.0,Confirm bevels. Verify travel and preload
+LA1401-A,17-712,Prescription,-4.0,0.0,-2.2,1.4,-2.133833,0.853042,-0.066167,0.633833,Centre misses,1.9,0.000139,0.0,Incomplete tip coverage. Confirm bevels. Verify travel and preload
+LA1401-A,17-713,Prescription,-4.0,0.0,-2.2,1.4,-2.133833,0.853042,-0.066167,0.633833,Centre misses,1.9,0.000139,0.0,Incomplete tip coverage. Confirm bevels. Verify travel and preload
+LA1401-B,17-712,Prescription,-4.0,0.0,-2.2,1.4,-2.133833,0.853042,-0.066167,0.633833,Centre misses,1.9,0.000139,0.0,Incomplete tip coverage. Confirm bevels. Verify travel and preload
+LA1401-B,17-713,Prescription,-4.0,0.0,-2.2,1.4,-2.133833,0.853042,-0.066167,0.633833,Centre misses,1.9,0.000139,0.0,Incomplete tip coverage. Confirm bevels. Verify travel and preload
+LA1417-A,17-712,Prescription,-4.0,0.0,-2.2,1.4,-3.527606,-0.53222,1.327606,1.4,Full,1.9,0.000139,0.0,Confirm bevels. Verify travel and preload
+LA1417-A,17-713,Prescription,-4.0,0.0,-2.2,1.4,-3.527606,-0.53222,1.327606,1.4,Full,1.9,0.000139,0.0,Confirm bevels. Verify travel and preload
+LA1417-B,17-712,Prescription,-4.0,0.0,-2.2,1.4,-3.527606,-0.53222,1.327606,1.4,Full,1.9,0.000139,0.0,Confirm bevels. Verify travel and preload
+LA1417-B,17-713,Prescription,-4.0,0.0,-2.2,1.4,-3.527606,-0.53222,1.327606,1.4,Full,1.9,0.000139,0.0,Confirm bevels. Verify travel and preload
+LA1422-A,15-866,Prescription,5.5,0.0,7.3,1.6,6.371793,8.361226,0.928207,1.6,Full,0.4,0.0,0.0,Confirm bevels. Verify travel and preload
+LA1422-A,58-851,Prescription,6.125,0.0,7.875,1.4,7.03033,9.019763,0.84467,1.4,Full,-1.2,0.1,0.0,Verify centring. Confirm bevels. Verify travel and preload
+LA1422-A,58-854,Prescription,6.125,0.0,7.875,1.4,7.03033,9.019763,0.84467,1.4,Full,-1.2,0.1,0.0,Verify centring. Confirm bevels. Verify travel and preload
+LA1422-B,15-866,Prescription,5.5,0.0,7.3,1.6,6.371793,8.361226,0.928207,1.6,Full,0.4,0.0,0.0,Confirm bevels. Verify travel and preload
+LA1422-B,58-851,Prescription,6.125,0.0,7.875,1.4,7.03033,9.019763,0.84467,1.4,Full,-1.2,0.1,0.0,Verify centring. Confirm bevels. Verify travel and preload
+LA1422-B,58-854,Prescription,6.125,0.0,7.875,1.4,7.03033,9.019763,0.84467,1.4,Full,-1.2,0.1,0.0,Verify centring. Confirm bevels. Verify travel and preload
+LA1422,15-866,Prescription,5.5,0.0,7.3,1.6,6.371793,8.361226,0.928207,1.6,Full,0.4,0.0,0.0,Confirm bevels. Verify travel and preload
+LA1422,58-851,Prescription,6.125,0.0,7.875,1.4,7.03033,9.019763,0.84467,1.4,Full,-1.2,0.1,0.0,Verify centring. Confirm bevels. Verify travel and preload
+LA1422,58-854,Prescription,6.125,0.0,7.875,1.4,7.03033,9.019763,0.84467,1.4,Full,-1.2,0.1,0.0,Verify centring. Confirm bevels. Verify travel and preload
+LA1433-A,15-866,Prescription,5.5,0.0,7.3,1.6,5.69019,7.68978,0.38978,1.18978,Partial,0.4,0.0,0.0,Incomplete tip coverage. Confirm bevels. Verify travel and preload
+LA1433-A,58-851,Prescription,6.125,0.0,7.875,1.4,6.322696,8.322286,0.447286,1.147286,Partial,-1.2,0.1,0.0,Incomplete tip coverage. Verify centring. Confirm bevels. Verify travel and preload
+LA1433-A,58-854,Prescription,6.125,0.0,7.875,1.4,6.322696,8.322286,0.447286,1.147286,Partial,-1.2,0.1,0.0,Incomplete tip coverage. Verify centring. Confirm bevels. Verify travel and preload
+LA1433-B,15-866,Prescription,5.5,0.0,7.3,1.6,5.69019,7.68978,0.38978,1.18978,Partial,0.4,0.0,0.0,Incomplete tip coverage. Confirm bevels. Verify travel and preload
+LA1433-B,58-851,Prescription,6.125,0.0,7.875,1.4,6.322696,8.322286,0.447286,1.147286,Partial,-1.2,0.1,0.0,Incomplete tip coverage. Verify centring. Confirm bevels. Verify travel and preload
+LA1433-B,58-854,Prescription,6.125,0.0,7.875,1.4,6.322696,8.322286,0.447286,1.147286,Partial,-1.2,0.1,0.0,Incomplete tip coverage. Verify centring. Confirm bevels. Verify travel and preload
+LA1433-C,15-866,Prescription,5.5,0.0,7.3,1.6,5.69019,7.68978,0.38978,1.18978,Partial,0.4,0.0,0.0,Incomplete tip coverage. Confirm bevels. Verify travel and preload
+LA1433-C,58-851,Prescription,6.125,0.0,7.875,1.4,6.322696,8.322286,0.447286,1.147286,Partial,-1.2,0.1,0.0,Incomplete tip coverage. Verify centring. Confirm bevels. Verify travel and preload
+LA1433-C,58-854,Prescription,6.125,0.0,7.875,1.4,6.322696,8.322286,0.447286,1.147286,Partial,-1.2,0.1,0.0,Incomplete tip coverage. Verify centring. Confirm bevels. Verify travel and preload
+LA1433,15-866,Prescription,5.5,0.0,7.3,1.6,5.69019,7.68978,0.38978,1.18978,Partial,0.4,0.0,0.0,Incomplete tip coverage. Confirm bevels. Verify travel and preload
+LA1433,58-851,Prescription,6.125,0.0,7.875,1.4,6.322696,8.322286,0.447286,1.147286,Partial,-1.2,0.1,0.0,Incomplete tip coverage. Verify centring. Confirm bevels. Verify travel and preload
+LA1433,58-854,Prescription,6.125,0.0,7.875,1.4,6.322696,8.322286,0.447286,1.147286,Partial,-1.2,0.1,0.0,Incomplete tip coverage. Verify centring. Confirm bevels. Verify travel and preload
+LA1461-A,15-866,Prescription,5.5,0.0,7.3,1.6,5.613262,7.60546,0.30546,1.10546,Partial,0.4,0.0,0.0,Incomplete tip coverage. Confirm bevels. Verify travel and preload
+LA1461-A,58-851,Prescription,6.125,0.0,7.875,1.4,6.242735,8.234933,0.359933,1.059933,Partial,-1.2,0.1,0.0,Incomplete tip coverage. Verify centring. Confirm bevels. Verify travel and preload
+LA1461-A,58-854,Prescription,6.125,0.0,7.875,1.4,6.242735,8.234933,0.359933,1.059933,Partial,-1.2,0.1,0.0,Incomplete tip coverage. Verify centring. Confirm bevels. Verify travel and preload
+LA1461-B,15-866,Prescription,5.5,0.0,7.3,1.6,5.613262,7.60546,0.30546,1.10546,Partial,0.4,0.0,0.0,Incomplete tip coverage. Confirm bevels. Verify travel and preload
+LA1461-B,58-851,Prescription,6.125,0.0,7.875,1.4,6.242735,8.234933,0.359933,1.059933,Partial,-1.2,0.1,0.0,Incomplete tip coverage. Verify centring. Confirm bevels. Verify travel and preload
+LA1461-B,58-854,Prescription,6.125,0.0,7.875,1.4,6.242735,8.234933,0.359933,1.059933,Partial,-1.2,0.1,0.0,Incomplete tip coverage. Verify centring. Confirm bevels. Verify travel and preload
+LA1461,15-866,Prescription,5.5,0.0,7.3,1.6,5.613262,7.60546,0.30546,1.10546,Partial,0.4,0.0,0.0,Incomplete tip coverage. Confirm bevels. Verify travel and preload
+LA1461,58-851,Prescription,6.125,0.0,7.875,1.4,6.242735,8.234933,0.359933,1.059933,Partial,-1.2,0.1,0.0,Incomplete tip coverage. Verify centring. Confirm bevels. Verify travel and preload
+LA1461,58-854,Prescription,6.125,0.0,7.875,1.4,6.242735,8.234933,0.359933,1.059933,Partial,-1.2,0.1,0.0,Incomplete tip coverage. Verify centring. Confirm bevels. Verify travel and preload
+LA1464-A,15-866,Prescription,5.5,0.0,7.3,1.6,5.528198,7.521606,0.221606,1.021606,Partial,0.4,0.0,0.0,Incomplete tip coverage. Confirm bevels. Verify travel and preload
+LA1464-A,58-851,Prescription,6.125,0.0,7.875,1.4,6.154312,8.14772,0.27272,0.97272,Partial,-1.2,0.1,0.0,Incomplete tip coverage. Verify centring. Confirm bevels. Verify travel and preload
+LA1464-A,58-854,Prescription,6.125,0.0,7.875,1.4,6.154312,8.14772,0.27272,0.97272,Partial,-1.2,0.1,0.0,Incomplete tip coverage. Verify centring. Confirm bevels. Verify travel and preload
+LA1464-B,15-866,Prescription,5.5,0.0,7.3,1.6,5.528198,7.521606,0.221606,1.021606,Partial,0.4,0.0,0.0,Incomplete tip coverage. Confirm bevels. Verify travel and preload
+LA1464-B,58-851,Prescription,6.125,0.0,7.875,1.4,6.154312,8.14772,0.27272,0.97272,Partial,-1.2,0.1,0.0,Incomplete tip coverage. Verify centring. Confirm bevels. Verify travel and preload
+LA1464-B,58-854,Prescription,6.125,0.0,7.875,1.4,6.154312,8.14772,0.27272,0.97272,Partial,-1.2,0.1,0.0,Incomplete tip coverage. Verify centring. Confirm bevels. Verify travel and preload
+LA1464,15-866,Prescription,5.5,0.0,7.3,1.6,5.528198,7.521606,0.221606,1.021606,Partial,0.4,0.0,0.0,Incomplete tip coverage. Confirm bevels. Verify travel and preload
+LA1464,58-851,Prescription,6.125,0.0,7.875,1.4,6.154312,8.14772,0.27272,0.97272,Partial,-1.2,0.1,0.0,Incomplete tip coverage. Verify centring. Confirm bevels. Verify travel and preload
+LA1464,58-854,Prescription,6.125,0.0,7.875,1.4,6.154312,8.14772,0.27272,0.97272,Partial,-1.2,0.1,0.0,Incomplete tip coverage. Verify centring. Confirm bevels. Verify travel and preload
+LA1484-A,15-866,Prescription,5.5,0.0,7.3,1.6,5.594271,7.571412,0.271412,1.071412,Partial,0.4,0.0,0.0,Incomplete tip coverage. Confirm bevels. Verify travel and preload
+LA1484-A,58-851,Prescription,6.125,0.0,7.875,1.4,6.222995,8.200136,0.325136,1.025136,Partial,-1.2,0.1,0.0,Incomplete tip coverage. Verify centring. Confirm bevels. Verify travel and preload
+LA1484-A,58-854,Prescription,6.125,0.0,7.875,1.4,6.222995,8.200136,0.325136,1.025136,Partial,-1.2,0.1,0.0,Incomplete tip coverage. Verify centring. Confirm bevels. Verify travel and preload
+LA1484-B,15-866,Prescription,5.5,0.0,7.3,1.6,5.594271,7.571412,0.271412,1.071412,Partial,0.4,0.0,0.0,Incomplete tip coverage. Confirm bevels. Verify travel and preload
+LA1484-B,58-851,Prescription,6.125,0.0,7.875,1.4,6.222995,8.200136,0.325136,1.025136,Partial,-1.2,0.1,0.0,Incomplete tip coverage. Verify centring. Confirm bevels. Verify travel and preload
+LA1484-B,58-854,Prescription,6.125,0.0,7.875,1.4,6.222995,8.200136,0.325136,1.025136,Partial,-1.2,0.1,0.0,Incomplete tip coverage. Verify centring. Confirm bevels. Verify travel and preload
+LA1484-C,15-866,Prescription,5.5,0.0,7.3,1.6,5.594271,7.571412,0.271412,1.071412,Partial,0.4,0.0,0.0,Incomplete tip coverage. Confirm bevels. Verify travel and preload
+LA1484-C,58-851,Prescription,6.125,0.0,7.875,1.4,6.222995,8.200136,0.325136,1.025136,Partial,-1.2,0.1,0.0,Incomplete tip coverage. Verify centring. Confirm bevels. Verify travel and preload
+LA1484-C,58-854,Prescription,6.125,0.0,7.875,1.4,6.222995,8.200136,0.325136,1.025136,Partial,-1.2,0.1,0.0,Incomplete tip coverage. Verify centring. Confirm bevels. Verify travel and preload
+LA1484,15-866,Prescription,5.5,0.0,7.3,1.6,5.594271,7.571412,0.271412,1.071412,Partial,0.4,0.0,0.0,Incomplete tip coverage. Confirm bevels. Verify travel and preload
+LA1484,58-851,Prescription,6.125,0.0,7.875,1.4,6.222995,8.200136,0.325136,1.025136,Partial,-1.2,0.1,0.0,Incomplete tip coverage. Verify centring. Confirm bevels. Verify travel and preload
+LA1484,58-854,Prescription,6.125,0.0,7.875,1.4,6.222995,8.200136,0.325136,1.025136,Partial,-1.2,0.1,0.0,Incomplete tip coverage. Verify centring. Confirm bevels. Verify travel and preload
+LA1509-A,15-866,STEP,5.5,0.0,7.3,1.6,5.790083,7.789602,0.489602,1.289602,Partial,0.4,0.0,0.0,Incomplete tip coverage. Verify travel and preload
+LA1509-A,58-851,STEP,6.125,0.0,7.875,1.4,6.426512,8.42603,0.55103,1.25103,Partial,-1.2,0.1,0.0,Incomplete tip coverage. Verify centring. Verify travel and preload
+LA1509-A,58-854,STEP,6.125,0.0,7.875,1.4,6.426512,8.42603,0.55103,1.25103,Partial,-1.2,0.1,0.0,Incomplete tip coverage. Verify centring. Verify travel and preload
+LA1509-B,15-866,Prescription,5.5,0.0,7.3,1.6,5.790083,7.789602,0.489602,1.289602,Partial,0.4,0.0,0.0,Incomplete tip coverage. Confirm bevels. Verify travel and preload
+LA1509-B,58-851,Prescription,6.125,0.0,7.875,1.4,6.426512,8.42603,0.55103,1.25103,Partial,-1.2,0.1,0.0,Incomplete tip coverage. Verify centring. Confirm bevels. Verify travel and preload
+LA1509-B,58-854,Prescription,6.125,0.0,7.875,1.4,6.426512,8.42603,0.55103,1.25103,Partial,-1.2,0.1,0.0,Incomplete tip coverage. Verify centring. Confirm bevels. Verify travel and preload
+LA1509-C,15-866,Prescription,5.5,0.0,7.3,1.6,5.790083,7.789602,0.489602,1.289602,Partial,0.4,0.0,0.0,Incomplete tip coverage. Confirm bevels. Verify travel and preload
+LA1509-C,58-851,Prescription,6.125,0.0,7.875,1.4,6.426512,8.42603,0.55103,1.25103,Partial,-1.2,0.1,0.0,Incomplete tip coverage. Verify centring. Confirm bevels. Verify travel and preload
+LA1509-C,58-854,Prescription,6.125,0.0,7.875,1.4,6.426512,8.42603,0.55103,1.25103,Partial,-1.2,0.1,0.0,Incomplete tip coverage. Verify centring. Confirm bevels. Verify travel and preload
+LA1509,15-866,Prescription,5.5,0.0,7.3,1.6,5.790083,7.789602,0.489602,1.289602,Partial,0.4,0.0,0.0,Incomplete tip coverage. Confirm bevels. Verify travel and preload
+LA1509,58-851,Prescription,6.125,0.0,7.875,1.4,6.426512,8.42603,0.55103,1.25103,Partial,-1.2,0.1,0.0,Incomplete tip coverage. Verify centring. Confirm bevels. Verify travel and preload
+LA1509,58-854,Prescription,6.125,0.0,7.875,1.4,6.426512,8.42603,0.55103,1.25103,Partial,-1.2,0.1,0.0,Incomplete tip coverage. Verify centring. Confirm bevels. Verify travel and preload
+LA1608-A,15-866,Prescription,5.5,0.0,7.3,1.6,5.895849,7.888543,0.588543,1.388543,Partial,0.4,0.0,0.0,Incomplete tip coverage. Confirm bevels. Verify travel and preload
+LA1608-A,58-851,Prescription,6.125,0.0,7.875,1.4,6.536404,8.529097,0.654097,1.354097,Partial,-1.2,0.1,0.0,Incomplete tip coverage. Verify centring. Confirm bevels. Verify travel and preload
+LA1608-A,58-854,Prescription,6.125,0.0,7.875,1.4,6.536404,8.529097,0.654097,1.354097,Partial,-1.2,0.1,0.0,Incomplete tip coverage. Verify centring. Confirm bevels. Verify travel and preload
+LA1608-B,15-866,Prescription,5.5,0.0,7.3,1.6,5.895849,7.888543,0.588543,1.388543,Partial,0.4,0.0,0.0,Incomplete tip coverage. Confirm bevels. Verify travel and preload
+LA1608-B,58-851,Prescription,6.125,0.0,7.875,1.4,6.536404,8.529097,0.654097,1.354097,Partial,-1.2,0.1,0.0,Incomplete tip coverage. Verify centring. Confirm bevels. Verify travel and preload
+LA1608-B,58-854,Prescription,6.125,0.0,7.875,1.4,6.536404,8.529097,0.654097,1.354097,Partial,-1.2,0.1,0.0,Incomplete tip coverage. Verify centring. Confirm bevels. Verify travel and preload
+LA1608-C,15-866,Prescription,5.5,0.0,7.3,1.6,5.895849,7.888543,0.588543,1.388543,Partial,0.4,0.0,0.0,Incomplete tip coverage. Confirm bevels. Verify travel and preload
+LA1608-C,58-851,Prescription,6.125,0.0,7.875,1.4,6.536404,8.529097,0.654097,1.354097,Partial,-1.2,0.1,0.0,Incomplete tip coverage. Verify centring. Confirm bevels. Verify travel and preload
+LA1608-C,58-854,Prescription,6.125,0.0,7.875,1.4,6.536404,8.529097,0.654097,1.354097,Partial,-1.2,0.1,0.0,Incomplete tip coverage. Verify centring. Confirm bevels. Verify travel and preload
+LA1608,15-866,STEP,5.5,0.0,7.3,1.6,5.895849,7.888543,0.588543,1.388543,Partial,0.4,0.0,0.0,Incomplete tip coverage. Verify travel and preload
+LA1608,58-851,STEP,6.125,0.0,7.875,1.4,6.536404,8.529097,0.654097,1.354097,Partial,-1.2,0.1,0.0,Incomplete tip coverage. Verify centring. Verify travel and preload
+LA1608,58-854,STEP,6.125,0.0,7.875,1.4,6.536404,8.529097,0.654097,1.354097,Partial,-1.2,0.1,0.0,Incomplete tip coverage. Verify centring. Verify travel and preload
+LA1612-A,13-598,Prescription,-2.175,0.0,-0.425,1.6,-1.968685,0.00762,0.43262,1.23262,Partial,0.246451,0.0,0.0,Incomplete tip coverage. Confirm bevels. Verify travel and preload
+LA1612-A,13-599,Prescription,-2.175,0.0,-0.425,1.6,-1.968685,0.00762,0.43262,1.23262,Partial,0.246451,0.0,0.0,Incomplete tip coverage. Confirm bevels. Verify travel and preload
+LA1612-A,34-720,Prescription,5.730021,0.0,7.430021,1.6,5.865085,7.841389,0.411368,1.211368,Partial,0.356263,0.249972,0.0,Incomplete tip coverage. Verify centring. Tip fused in STEP. Confirm bevels. Verify travel and preload
+LA1612-A,34-721,Prescription,5.15,0.0,6.85,1.6,5.285064,7.261368,0.411368,1.211368,Partial,0.356239,0.25,0.0,Incomplete tip coverage. Verify centring. Tip fused in STEP. Confirm bevels. Verify travel and preload
+LA1612-B,13-598,Prescription,-2.175,0.0,-0.425,1.6,-1.968685,0.00762,0.43262,1.23262,Partial,0.246451,0.0,0.0,Incomplete tip coverage. Confirm bevels. Verify travel and preload
+LA1612-B,13-599,Prescription,-2.175,0.0,-0.425,1.6,-1.968685,0.00762,0.43262,1.23262,Partial,0.246451,0.0,0.0,Incomplete tip coverage. Confirm bevels. Verify travel and preload
+LA1612-B,34-720,Prescription,5.730021,0.0,7.430021,1.6,5.865085,7.841389,0.411368,1.211368,Partial,0.356263,0.249972,0.0,Incomplete tip coverage. Verify centring. Tip fused in STEP. Confirm bevels. Verify travel and preload
+LA1612-B,34-721,Prescription,5.15,0.0,6.85,1.6,5.285064,7.261368,0.411368,1.211368,Partial,0.356239,0.25,0.0,Incomplete tip coverage. Verify centring. Tip fused in STEP. Confirm bevels. Verify travel and preload
+LA1614-A,34-720,Prescription,5.730021,0.0,7.430021,1.6,5.796954,7.736437,0.306416,1.106416,Partial,0.356263,0.249972,0.0,Incomplete tip coverage. Verify centring. Tip fused in STEP. Confirm bevels. Verify travel and preload
+LA1614-A,34-721,Prescription,5.15,0.0,6.85,1.6,5.216933,7.156416,0.306416,1.106416,Partial,0.356239,0.25,0.0,Incomplete tip coverage. Verify centring. Tip fused in STEP. Confirm bevels. Verify travel and preload
+LA1614-B,34-720,Prescription,5.730021,0.0,7.430021,1.6,5.796954,7.736437,0.306416,1.106416,Partial,0.356263,0.249972,0.0,Incomplete tip coverage. Verify centring. Tip fused in STEP. Confirm bevels. Verify travel and preload
+LA1614-B,34-721,Prescription,5.15,0.0,6.85,1.6,5.216933,7.156416,0.306416,1.106416,Partial,0.356239,0.25,0.0,Incomplete tip coverage. Verify centring. Tip fused in STEP. Confirm bevels. Verify travel and preload
+LA1616-A,13-598,Prescription,-2.175,0.0,-0.425,1.6,-2.098355,-0.093598,0.331402,1.131402,Partial,0.246451,0.0,0.0,Incomplete tip coverage. Confirm bevels. Verify travel and preload
+LA1616-A,13-599,Prescription,-2.175,0.0,-0.425,1.6,-2.098355,-0.093598,0.331402,1.131402,Partial,0.246451,0.0,0.0,Incomplete tip coverage. Confirm bevels. Verify travel and preload
+LA1616-A,34-720,Prescription,5.730021,0.0,7.430021,1.6,5.780156,7.784913,0.354892,1.154892,Partial,0.356263,0.249972,0.0,Incomplete tip coverage. Verify centring. Tip fused in STEP. Confirm bevels. Verify travel and preload
+LA1616-A,34-721,Prescription,5.15,0.0,6.85,1.6,5.200135,7.204892,0.354892,1.154892,Partial,0.356239,0.25,0.0,Incomplete tip coverage. Verify centring. Tip fused in STEP. Confirm bevels. Verify travel and preload
+LA1616-B,13-598,Prescription,-2.175,0.0,-0.425,1.6,-2.098355,-0.093598,0.331402,1.131402,Partial,0.246451,0.0,0.0,Incomplete tip coverage. Confirm bevels. Verify travel and preload
+LA1616-B,13-599,Prescription,-2.175,0.0,-0.425,1.6,-2.098355,-0.093598,0.331402,1.131402,Partial,0.246451,0.0,0.0,Incomplete tip coverage. Confirm bevels. Verify travel and preload
+LA1616-B,34-720,Prescription,5.730021,0.0,7.430021,1.6,5.780156,7.784913,0.354892,1.154892,Partial,0.356263,0.249972,0.0,Incomplete tip coverage. Verify centring. Tip fused in STEP. Confirm bevels. Verify travel and preload
+LA1616-B,34-721,Prescription,5.15,0.0,6.85,1.6,5.200135,7.204892,0.354892,1.154892,Partial,0.356239,0.25,0.0,Incomplete tip coverage. Verify centring. Tip fused in STEP. Confirm bevels. Verify travel and preload
+LA1630-A,15-866,Prescription,5.5,0.0,7.3,1.6,5.580455,7.634055,0.334055,1.134055,Partial,0.4,0.0,0.0,Incomplete tip coverage. Confirm bevels. Verify travel and preload
+LA1630-A,58-851,Prescription,6.125,0.0,7.875,1.4,6.208634,8.262233,0.387233,1.087233,Partial,-1.2,0.1,0.0,Incomplete tip coverage. Verify centring. Confirm bevels. Verify travel and preload
+LA1630-A,58-854,Prescription,6.125,0.0,7.875,1.4,6.208634,8.262233,0.387233,1.087233,Partial,-1.2,0.1,0.0,Incomplete tip coverage. Verify centring. Confirm bevels. Verify travel and preload
+LA1630-B,15-866,Prescription,5.5,0.0,7.3,1.6,5.580455,7.634055,0.334055,1.134055,Partial,0.4,0.0,0.0,Incomplete tip coverage. Confirm bevels. Verify travel and preload
+LA1630-B,58-851,Prescription,6.125,0.0,7.875,1.4,6.208634,8.262233,0.387233,1.087233,Partial,-1.2,0.1,0.0,Incomplete tip coverage. Verify centring. Confirm bevels. Verify travel and preload
+LA1630-B,58-854,Prescription,6.125,0.0,7.875,1.4,6.208634,8.262233,0.387233,1.087233,Partial,-1.2,0.1,0.0,Incomplete tip coverage. Verify centring. Confirm bevels. Verify travel and preload
+LA1631-A,15-866,Prescription,5.5,0.0,7.3,1.6,5.562521,7.61549,0.31549,1.11549,Partial,0.4,0.0,0.0,Incomplete tip coverage. Confirm bevels. Verify travel and preload
+LA1631-A,58-851,Prescription,6.125,0.0,7.875,1.4,6.189991,8.24296,0.36796,1.06796,Partial,-1.2,0.1,0.0,Incomplete tip coverage. Verify centring. Confirm bevels. Verify travel and preload
+LA1631-A,58-854,Prescription,6.125,0.0,7.875,1.4,6.189991,8.24296,0.36796,1.06796,Partial,-1.2,0.1,0.0,Incomplete tip coverage. Verify centring. Confirm bevels. Verify travel and preload
+LA1631-B,15-866,Prescription,5.5,0.0,7.3,1.6,5.562521,7.61549,0.31549,1.11549,Partial,0.4,0.0,0.0,Incomplete tip coverage. Confirm bevels. Verify travel and preload
+LA1631-B,58-851,Prescription,6.125,0.0,7.875,1.4,6.189991,8.24296,0.36796,1.06796,Partial,-1.2,0.1,0.0,Incomplete tip coverage. Verify centring. Confirm bevels. Verify travel and preload
+LA1631-B,58-854,Prescription,6.125,0.0,7.875,1.4,6.189991,8.24296,0.36796,1.06796,Partial,-1.2,0.1,0.0,Incomplete tip coverage. Verify centring. Confirm bevels. Verify travel and preload
+LA1632-A,58-851,Prescription,6.125,0.0,7.875,1.4,6.173714,8.113526,0.238526,0.938526,Partial,-1.2,0.1,0.0,Incomplete tip coverage. Verify centring. Confirm bevels. Verify travel and preload
+LA1632-A,58-854,Prescription,6.125,0.0,7.875,1.4,6.173714,8.113526,0.238526,0.938526,Partial,-1.2,0.1,0.0,Incomplete tip coverage. Verify centring. Confirm bevels. Verify travel and preload
+LA1632-B,58-851,Prescription,6.125,0.0,7.875,1.4,6.173714,8.113526,0.238526,0.938526,Partial,-1.2,0.1,0.0,Incomplete tip coverage. Verify centring. Confirm bevels. Verify travel and preload
+LA1632-B,58-854,Prescription,6.125,0.0,7.875,1.4,6.173714,8.113526,0.238526,0.938526,Partial,-1.2,0.1,0.0,Incomplete tip coverage. Verify centring. Confirm bevels. Verify travel and preload
+LA1633-A,15-866,Prescription,5.5,0.0,7.3,1.6,5.533067,7.549443,0.249443,1.049443,Partial,0.4,0.0,0.0,Incomplete tip coverage. Confirm bevels. Verify travel and preload
+LA1633-A,58-851,Prescription,6.125,0.0,7.875,1.4,6.159373,8.17575,0.30075,1.00075,Partial,-1.2,0.1,0.0,Incomplete tip coverage. Verify centring. Confirm bevels. Verify travel and preload
+LA1633-A,58-854,Prescription,6.125,0.0,7.875,1.4,6.159373,8.17575,0.30075,1.00075,Partial,-1.2,0.1,0.0,Incomplete tip coverage. Verify centring. Confirm bevels. Verify travel and preload
+LA1633-B,15-866,Prescription,5.5,0.0,7.3,1.6,5.533067,7.549443,0.249443,1.049443,Partial,0.4,0.0,0.0,Incomplete tip coverage. Confirm bevels. Verify travel and preload
+LA1633-B,58-851,Prescription,6.125,0.0,7.875,1.4,6.159373,8.17575,0.30075,1.00075,Partial,-1.2,0.1,0.0,Incomplete tip coverage. Verify centring. Confirm bevels. Verify travel and preload
+LA1633-B,58-854,Prescription,6.125,0.0,7.875,1.4,6.159373,8.17575,0.30075,1.00075,Partial,-1.2,0.1,0.0,Incomplete tip coverage. Verify centring. Confirm bevels. Verify travel and preload
+LA1708-A,15-866,Prescription,5.5,0.0,7.3,1.6,5.641956,7.655996,0.355996,1.155996,Partial,0.4,0.0,0.0,Incomplete tip coverage. Confirm bevels. Verify travel and preload
+LA1708-A,58-851,Prescription,6.125,0.0,7.875,1.4,6.272562,8.286602,0.411602,1.111602,Partial,-1.2,0.1,0.0,Incomplete tip coverage. Verify centring. Confirm bevels. Verify travel and preload
+LA1708-A,58-854,Prescription,6.125,0.0,7.875,1.4,6.272562,8.286602,0.411602,1.111602,Partial,-1.2,0.1,0.0,Incomplete tip coverage. Verify centring. Confirm bevels. Verify travel and preload
+LA1708-B,15-866,Prescription,5.5,0.0,7.3,1.6,5.641942,7.636059,0.336059,1.136059,Partial,0.4,0.0,0.0,Incomplete tip coverage. Confirm bevels. Verify travel and preload
+LA1708-B,58-851,Prescription,6.125,0.0,7.875,1.4,6.272547,8.266664,0.391664,1.091664,Partial,-1.2,0.1,0.0,Incomplete tip coverage. Verify centring. Confirm bevels. Verify travel and preload
+LA1708-B,58-854,Prescription,6.125,0.0,7.875,1.4,6.272547,8.266664,0.391664,1.091664,Partial,-1.2,0.1,0.0,Incomplete tip coverage. Verify centring. Confirm bevels. Verify travel and preload
+LA1708-C,15-866,Prescription,5.5,0.0,7.3,1.6,5.641956,7.655996,0.355996,1.155996,Partial,0.4,0.0,0.0,Incomplete tip coverage. Confirm bevels. Verify travel and preload
+LA1708-C,58-851,Prescription,6.125,0.0,7.875,1.4,6.272562,8.286602,0.411602,1.111602,Partial,-1.2,0.1,0.0,Incomplete tip coverage. Verify centring. Confirm bevels. Verify travel and preload
+LA1708-C,58-854,Prescription,6.125,0.0,7.875,1.4,6.272562,8.286602,0.411602,1.111602,Partial,-1.2,0.1,0.0,Incomplete tip coverage. Verify centring. Confirm bevels. Verify travel and preload
+LA1708,15-866,Prescription,5.5,0.0,7.3,1.6,5.641956,7.655996,0.355996,1.155996,Partial,0.4,0.0,0.0,Incomplete tip coverage. Confirm bevels. Verify travel and preload
+LA1708,58-851,Prescription,6.125,0.0,7.875,1.4,6.272562,8.286602,0.411602,1.111602,Partial,-1.2,0.1,0.0,Incomplete tip coverage. Verify centring. Confirm bevels. Verify travel and preload
+LA1708,58-854,Prescription,6.125,0.0,7.875,1.4,6.272562,8.286602,0.411602,1.111602,Partial,-1.2,0.1,0.0,Incomplete tip coverage. Verify centring. Confirm bevels. Verify travel and preload
+LA1725-A,17-712,Prescription,-4.0,0.0,-2.2,1.4,-3.83094,-0.832629,1.367371,1.4,Full,1.9,0.000139,0.0,Confirm bevels. Verify travel and preload
+LA1725-A,17-713,Prescription,-4.0,0.0,-2.2,1.4,-3.83094,-0.832629,1.367371,1.4,Full,1.9,0.000139,0.0,Confirm bevels. Verify travel and preload
+LA1725-B,17-712,Prescription,-4.0,0.0,-2.2,1.4,-3.83094,-0.832629,1.367371,1.4,Full,1.9,0.000139,0.0,Confirm bevels. Verify travel and preload
+LA1725-B,17-713,Prescription,-4.0,0.0,-2.2,1.4,-3.83094,-0.832629,1.367371,1.4,Full,1.9,0.000139,0.0,Confirm bevels. Verify travel and preload
+LA1805-A,15-866,Prescription,5.5,0.0,7.3,1.6,7.019145,9.007582,0.280855,1.080855,Partial,0.4,0.0,0.0,Incomplete tip coverage. Confirm bevels. Verify travel and preload
+LA1805-A,58-851,Prescription,6.125,0.0,7.875,1.4,7.699605,9.688042,0.175395,0.875395,Partial,-1.2,0.1,0.0,Incomplete tip coverage. Verify centring. Confirm bevels. Verify travel and preload
+LA1805-A,58-854,Prescription,6.125,0.0,7.875,1.4,7.699605,9.688042,0.175395,0.875395,Partial,-1.2,0.1,0.0,Incomplete tip coverage. Verify centring. Confirm bevels. Verify travel and preload
+LA1805-B,15-866,Prescription,5.5,0.0,7.3,1.6,7.019145,9.007582,0.280855,1.080855,Partial,0.4,0.0,0.0,Incomplete tip coverage. Confirm bevels. Verify travel and preload
+LA1805-B,58-851,Prescription,6.125,0.0,7.875,1.4,7.699605,9.688042,0.175395,0.875395,Partial,-1.2,0.1,0.0,Incomplete tip coverage. Verify centring. Confirm bevels. Verify travel and preload
+LA1805-B,58-854,Prescription,6.125,0.0,7.875,1.4,7.699605,9.688042,0.175395,0.875395,Partial,-1.2,0.1,0.0,Incomplete tip coverage. Verify centring. Confirm bevels. Verify travel and preload
+LA1908-A,15-866,Prescription,5.5,0.0,7.3,1.6,5.556442,7.553116,0.253116,1.053116,Partial,0.4,0.0,0.0,Incomplete tip coverage. Confirm bevels. Verify travel and preload
+LA1908-A,58-851,Prescription,6.125,0.0,7.875,1.4,6.183672,8.180346,0.305346,1.005346,Partial,-1.2,0.1,0.0,Incomplete tip coverage. Verify centring. Confirm bevels. Verify travel and preload
+LA1908-A,58-854,Prescription,6.125,0.0,7.875,1.4,6.183672,8.180346,0.305346,1.005346,Partial,-1.2,0.1,0.0,Incomplete tip coverage. Verify centring. Confirm bevels. Verify travel and preload
+LA1908-B,15-866,Prescription,5.5,0.0,7.3,1.6,5.556442,7.553116,0.253116,1.053116,Partial,0.4,0.0,0.0,Incomplete tip coverage. Confirm bevels. Verify travel and preload
+LA1908-B,58-851,Prescription,6.125,0.0,7.875,1.4,6.183672,8.180346,0.305346,1.005346,Partial,-1.2,0.1,0.0,Incomplete tip coverage. Verify centring. Confirm bevels. Verify travel and preload
+LA1908-B,58-854,Prescription,6.125,0.0,7.875,1.4,6.183672,8.180346,0.305346,1.005346,Partial,-1.2,0.1,0.0,Incomplete tip coverage. Verify centring. Confirm bevels. Verify travel and preload
+LA1908,15-866,Prescription,5.5,0.0,7.3,1.6,5.556442,7.553116,0.253116,1.053116,Partial,0.4,0.0,0.0,Incomplete tip coverage. Confirm bevels. Verify travel and preload
+LA1908,58-851,Prescription,6.125,0.0,7.875,1.4,6.183672,8.180346,0.305346,1.005346,Partial,-1.2,0.1,0.0,Incomplete tip coverage. Verify centring. Confirm bevels. Verify travel and preload
+LA1908,58-854,Prescription,6.125,0.0,7.875,1.4,6.183672,8.180346,0.305346,1.005346,Partial,-1.2,0.1,0.0,Incomplete tip coverage. Verify centring. Confirm bevels. Verify travel and preload
+LA1951-A,58-851,Prescription,6.125,0.0,7.875,1.4,9.277075,11.08955,-1.402075,0.0,No overlap,-1.2,0.1,0.0,Incomplete tip coverage. Verify centring. Confirm bevels. Verify travel and preload
+LA1951-A,58-854,Prescription,6.125,0.0,7.875,1.4,9.277075,11.08955,-1.402075,0.0,No overlap,-1.2,0.1,0.0,Incomplete tip coverage. Verify centring. Confirm bevels. Verify travel and preload
+LA1951-B,58-851,Prescription,6.125,0.0,7.875,1.4,9.277075,11.08955,-1.402075,0.0,No overlap,-1.2,0.1,0.0,Incomplete tip coverage. Verify centring. Confirm bevels. Verify travel and preload
+LA1951-B,58-854,Prescription,6.125,0.0,7.875,1.4,9.277075,11.08955,-1.402075,0.0,No overlap,-1.2,0.1,0.0,Incomplete tip coverage. Verify centring. Confirm bevels. Verify travel and preload
+LA1951-C,58-851,Prescription,6.125,0.0,7.875,1.4,9.277075,11.08955,-1.402075,0.0,No overlap,-1.2,0.1,0.0,Incomplete tip coverage. Verify centring. Confirm bevels. Verify travel and preload
+LA1951-C,58-854,Prescription,6.125,0.0,7.875,1.4,9.277075,11.08955,-1.402075,0.0,No overlap,-1.2,0.1,0.0,Incomplete tip coverage. Verify centring. Confirm bevels. Verify travel and preload
+LA1951,58-851,Prescription,6.125,0.0,7.875,1.4,9.277075,11.08955,-1.402075,0.0,No overlap,-1.2,0.1,0.0,Incomplete tip coverage. Verify centring. Confirm bevels. Verify travel and preload
+LA1951,58-854,Prescription,6.125,0.0,7.875,1.4,9.277075,11.08955,-1.402075,0.0,No overlap,-1.2,0.1,0.0,Incomplete tip coverage. Verify centring. Confirm bevels. Verify travel and preload
+LA1978-A,15-866,Prescription,5.5,0.0,7.3,1.6,5.537605,7.528791,0.228791,1.028791,Partial,0.4,0.0,0.0,Incomplete tip coverage. Confirm bevels. Verify travel and preload
+LA1978-A,58-851,Prescription,6.125,0.0,7.875,1.4,6.164091,8.155277,0.280277,0.980277,Partial,-1.2,0.1,0.0,Incomplete tip coverage. Verify centring. Confirm bevels. Verify travel and preload
+LA1978-A,58-854,Prescription,6.125,0.0,7.875,1.4,6.164091,8.155277,0.280277,0.980277,Partial,-1.2,0.1,0.0,Incomplete tip coverage. Verify centring. Confirm bevels. Verify travel and preload
+LA1978-B,15-866,Prescription,5.5,0.0,7.3,1.6,5.537605,7.528791,0.228791,1.028791,Partial,0.4,0.0,0.0,Incomplete tip coverage. Confirm bevels. Verify travel and preload
+LA1978-B,58-851,Prescription,6.125,0.0,7.875,1.4,6.164091,8.155277,0.280277,0.980277,Partial,-1.2,0.1,0.0,Incomplete tip coverage. Verify centring. Confirm bevels. Verify travel and preload
+LA1978-B,58-854,Prescription,6.125,0.0,7.875,1.4,6.164091,8.155277,0.280277,0.980277,Partial,-1.2,0.1,0.0,Incomplete tip coverage. Verify centring. Confirm bevels. Verify travel and preload
+LA1979-A,17-712,Prescription,-4.0,0.0,-2.2,1.4,-3.654208,-0.654853,1.454208,1.4,Full,1.9,0.000139,0.0,Confirm bevels. Verify travel and preload
+LA1979-A,17-713,Prescription,-4.0,0.0,-2.2,1.4,-3.654208,-0.654853,1.454208,1.4,Full,1.9,0.000139,0.0,Confirm bevels. Verify travel and preload
+LA1979-B,17-712,Prescription,-4.0,0.0,-2.2,1.4,-3.654208,-0.654853,1.454208,1.4,Full,1.9,0.000139,0.0,Confirm bevels. Verify travel and preload
+LA1979-B,17-713,Prescription,-4.0,0.0,-2.2,1.4,-3.654208,-0.654853,1.454208,1.4,Full,1.9,0.000139,0.0,Confirm bevels. Verify travel and preload
+LA1986-A,15-866,Prescription,5.5,0.0,7.3,1.6,5.729639,7.724569,0.424569,1.224569,Partial,0.4,0.0,0.0,Incomplete tip coverage. Confirm bevels. Verify travel and preload
+LA1986-A,58-851,Prescription,6.125,0.0,7.875,1.4,6.363696,8.358626,0.483626,1.183626,Partial,-1.2,0.1,0.0,Incomplete tip coverage. Verify centring. Confirm bevels. Verify travel and preload
+LA1986-A,58-854,Prescription,6.125,0.0,7.875,1.4,6.363696,8.358626,0.483626,1.183626,Partial,-1.2,0.1,0.0,Incomplete tip coverage. Verify centring. Confirm bevels. Verify travel and preload
+LA1986-B,15-866,Prescription,5.5,0.0,7.3,1.6,5.729639,7.724569,0.424569,1.224569,Partial,0.4,0.0,0.0,Incomplete tip coverage. Confirm bevels. Verify travel and preload
+LA1986-B,58-851,Prescription,6.125,0.0,7.875,1.4,6.363696,8.358626,0.483626,1.183626,Partial,-1.2,0.1,0.0,Incomplete tip coverage. Verify centring. Confirm bevels. Verify travel and preload
+LA1986-B,58-854,Prescription,6.125,0.0,7.875,1.4,6.363696,8.358626,0.483626,1.183626,Partial,-1.2,0.1,0.0,Incomplete tip coverage. Verify centring. Confirm bevels. Verify travel and preload
+LA4021,15-866,Prescription,5.5,0.0,7.3,1.6,7.764413,9.760594,-0.464413,0.335587,Centre misses,0.4,0.0,0.0,Incomplete tip coverage. Confirm bevels. Verify travel and preload
+LA4021,58-851,Prescription,6.125,0.0,7.875,1.4,8.465083,10.461264,-0.590083,0.109917,Centre misses,-1.2,0.1,0.0,Incomplete tip coverage. Verify centring. Confirm bevels. Verify travel and preload
+LA4021,58-854,Prescription,6.125,0.0,7.875,1.4,8.465083,10.461264,-0.590083,0.109917,Centre misses,-1.2,0.1,0.0,Incomplete tip coverage. Verify centring. Confirm bevels. Verify travel and preload
+LA4022,15-866,Prescription,5.5,0.0,7.3,1.6,6.087967,8.09084,0.79084,1.59084,Partial,0.4,0.0,0.0,Incomplete tip coverage. Confirm bevels. Verify travel and preload
+LA4022,58-851,Prescription,6.125,0.0,7.875,1.4,6.735916,8.73879,0.86379,1.4,Full,-1.2,0.1,0.0,Verify centring. Confirm bevels. Verify travel and preload
+LA4022,58-854,Prescription,6.125,0.0,7.875,1.4,6.735916,8.73879,0.86379,1.4,Full,-1.2,0.1,0.0,Verify centring. Confirm bevels. Verify travel and preload
+LA4023,15-866,Prescription,5.5,0.0,7.3,1.6,5.59075,7.587368,0.287368,1.087368,Partial,0.4,0.0,0.0,Incomplete tip coverage. Confirm bevels. Verify travel and preload
+LA4023,58-851,Prescription,6.125,0.0,7.875,1.4,6.219335,8.215953,0.340953,1.040953,Partial,-1.2,0.1,0.0,Incomplete tip coverage. Verify centring. Confirm bevels. Verify travel and preload
+LA4023,58-854,Prescription,6.125,0.0,7.875,1.4,6.219335,8.215953,0.340953,1.040953,Partial,-1.2,0.1,0.0,Incomplete tip coverage. Verify centring. Confirm bevels. Verify travel and preload
+LA4025,15-866,Prescription,5.5,0.0,7.3,1.6,5.579354,7.579053,0.279053,1.079053,Partial,0.4,0.0,0.0,Incomplete tip coverage. Confirm bevels. Verify travel and preload
+LA4025,58-851,Prescription,6.125,0.0,7.875,1.4,6.207488,8.207188,0.332188,1.032188,Partial,-1.2,0.1,0.0,Incomplete tip coverage. Verify centring. Confirm bevels. Verify travel and preload
+LA4025,58-854,Prescription,6.125,0.0,7.875,1.4,6.207488,8.207188,0.332188,1.032188,Partial,-1.2,0.1,0.0,Incomplete tip coverage. Verify centring. Confirm bevels. Verify travel and preload
+LA4028,15-866,Prescription,5.5,0.0,7.3,1.6,5.55284,7.549494,0.249494,1.049494,Partial,0.4,0.0,0.0,Incomplete tip coverage. Confirm bevels. Verify travel and preload
+LA4028,58-851,Prescription,6.125,0.0,7.875,1.4,6.179927,8.176581,0.301581,1.001581,Partial,-1.2,0.1,0.0,Incomplete tip coverage. Verify centring. Confirm bevels. Verify travel and preload
+LA4028,58-854,Prescription,6.125,0.0,7.875,1.4,6.179927,8.176581,0.301581,1.001581,Partial,-1.2,0.1,0.0,Incomplete tip coverage. Verify centring. Confirm bevels. Verify travel and preload
+LA4033,17-712,Prescription,-4.0,0.0,-2.2,1.4,-3.331232,-0.327477,1.131232,1.4,Full,1.9,0.000139,0.0,Confirm bevels. Verify travel and preload
+LA4033,17-713,Prescription,-4.0,0.0,-2.2,1.4,-3.331232,-0.327477,1.131232,1.4,Full,1.9,0.000139,0.0,Confirm bevels. Verify travel and preload
+LA4545,17-712,Prescription,-4.0,0.0,-2.2,1.4,-3.10897,-0.115445,0.90897,1.4,Full,1.9,0.000139,0.0,Confirm bevels. Verify travel and preload
+LA4545,17-713,Prescription,-4.0,0.0,-2.2,1.4,-3.10897,-0.115445,0.90897,1.4,Full,1.9,0.000139,0.0,Confirm bevels. Verify travel and preload
+LB1056-A,15-866,Prescription,5.5,0.0,7.3,1.6,5.556541,7.55879,0.25879,1.05879,Partial,0.4,0.0,0.0,Incomplete tip coverage. Confirm bevels. Verify travel and preload
+LB1056-A,58-851,Prescription,6.125,0.0,7.875,1.4,6.183775,8.186024,0.311024,1.011024,Partial,-1.2,0.1,0.0,Incomplete tip coverage. Verify centring. Confirm bevels. Verify travel and preload
+LB1056-A,58-854,Prescription,6.125,0.0,7.875,1.4,6.183775,8.186024,0.311024,1.011024,Partial,-1.2,0.1,0.0,Incomplete tip coverage. Verify centring. Confirm bevels. Verify travel and preload
+LB1056-B,15-866,Prescription,5.5,0.0,7.3,1.6,5.556541,7.55879,0.25879,1.05879,Partial,0.4,0.0,0.0,Incomplete tip coverage. Confirm bevels. Verify travel and preload
+LB1056-B,58-851,Prescription,6.125,0.0,7.875,1.4,6.183775,8.186024,0.311024,1.011024,Partial,-1.2,0.1,0.0,Incomplete tip coverage. Verify centring. Confirm bevels. Verify travel and preload
+LB1056-B,58-854,Prescription,6.125,0.0,7.875,1.4,6.183775,8.186024,0.311024,1.011024,Partial,-1.2,0.1,0.0,Incomplete tip coverage. Verify centring. Confirm bevels. Verify travel and preload
+LB1199-A,17-712,Prescription,-4.0,0.0,-2.2,1.4,-3.830061,-0.829666,1.370334,1.4,Full,1.9,0.000139,0.0,Confirm bevels. Verify travel and preload
+LB1199-A,17-713,Prescription,-4.0,0.0,-2.2,1.4,-3.830061,-0.829666,1.370334,1.4,Full,1.9,0.000139,0.0,Confirm bevels. Verify travel and preload
+LB1199-B,17-712,Prescription,-4.0,0.0,-2.2,1.4,-3.830061,-0.829666,1.370334,1.4,Full,1.9,0.000139,0.0,Confirm bevels. Verify travel and preload
+LB1199-B,17-713,Prescription,-4.0,0.0,-2.2,1.4,-3.830061,-0.829666,1.370334,1.4,Full,1.9,0.000139,0.0,Confirm bevels. Verify travel and preload
+LB1437-A,15-866,Prescription,5.5,0.0,7.3,1.6,5.594579,7.595454,0.295454,1.095454,Partial,0.4,0.0,0.0,Incomplete tip coverage. Confirm bevels. Verify travel and preload
+LB1437-A,58-851,Prescription,6.125,0.0,7.875,1.4,6.223315,8.22419,0.34919,1.04919,Partial,-1.2,0.1,0.0,Incomplete tip coverage. Verify centring. Confirm bevels. Verify travel and preload
+LB1437-A,58-854,Prescription,6.125,0.0,7.875,1.4,6.223315,8.22419,0.34919,1.04919,Partial,-1.2,0.1,0.0,Incomplete tip coverage. Verify centring. Confirm bevels. Verify travel and preload
+LB1437-B,15-866,Prescription,5.5,0.0,7.3,1.6,5.594579,7.595454,0.295454,1.095454,Partial,0.4,0.0,0.0,Incomplete tip coverage. Confirm bevels. Verify travel and preload
+LB1437-B,58-851,Prescription,6.125,0.0,7.875,1.4,6.223315,8.22419,0.34919,1.04919,Partial,-1.2,0.1,0.0,Incomplete tip coverage. Verify centring. Confirm bevels. Verify travel and preload
+LB1437-B,58-854,Prescription,6.125,0.0,7.875,1.4,6.223315,8.22419,0.34919,1.04919,Partial,-1.2,0.1,0.0,Incomplete tip coverage. Verify centring. Confirm bevels. Verify travel and preload
+LB1471-A,15-866,Prescription,5.5,0.0,7.3,1.6,5.795554,7.796158,0.496158,1.296158,Partial,0.4,0.0,0.0,Incomplete tip coverage. Confirm bevels. Verify travel and preload
+LB1471-A,58-851,Prescription,6.125,0.0,7.875,1.4,6.432196,8.432801,0.557801,1.257801,Partial,-1.2,0.1,0.0,Incomplete tip coverage. Verify centring. Confirm bevels. Verify travel and preload
+LB1471-A,58-854,Prescription,6.125,0.0,7.875,1.4,6.432196,8.432801,0.557801,1.257801,Partial,-1.2,0.1,0.0,Incomplete tip coverage. Verify centring. Confirm bevels. Verify travel and preload
+LB1471-B,15-866,Prescription,5.5,0.0,7.3,1.6,5.795554,7.796158,0.496158,1.296158,Partial,0.4,0.0,0.0,Incomplete tip coverage. Confirm bevels. Verify travel and preload
+LB1471-B,58-851,Prescription,6.125,0.0,7.875,1.4,6.432196,8.432801,0.557801,1.257801,Partial,-1.2,0.1,0.0,Incomplete tip coverage. Verify centring. Confirm bevels. Verify travel and preload
+LB1471-B,58-854,Prescription,6.125,0.0,7.875,1.4,6.432196,8.432801,0.557801,1.257801,Partial,-1.2,0.1,0.0,Incomplete tip coverage. Verify centring. Confirm bevels. Verify travel and preload
+LB1471,15-866,Prescription,5.5,0.0,7.3,1.6,5.795554,7.796158,0.496158,1.296158,Partial,0.4,0.0,0.0,Incomplete tip coverage. Confirm bevels. Verify travel and preload
+LB1471,58-851,Prescription,6.125,0.0,7.875,1.4,6.432196,8.432801,0.557801,1.257801,Partial,-1.2,0.1,0.0,Incomplete tip coverage. Verify centring. Confirm bevels. Verify travel and preload
+LB1471,58-854,Prescription,6.125,0.0,7.875,1.4,6.432196,8.432801,0.557801,1.257801,Partial,-1.2,0.1,0.0,Incomplete tip coverage. Verify centring. Confirm bevels. Verify travel and preload
+LB1630-A,17-712,Prescription,-4.0,0.0,-2.2,1.4,-3.6483,-0.645209,1.4483,1.4,Full,1.9,0.000139,0.0,Confirm bevels. Verify travel and preload
+LB1630-A,17-713,Prescription,-4.0,0.0,-2.2,1.4,-3.6483,-0.645209,1.4483,1.4,Full,1.9,0.000139,0.0,Confirm bevels. Verify travel and preload
+LB1630-B,17-712,Prescription,-4.0,0.0,-2.2,1.4,-3.6483,-0.645209,1.4483,1.4,Full,1.9,0.000139,0.0,Confirm bevels. Verify travel and preload
+LB1630-B,17-713,Prescription,-4.0,0.0,-2.2,1.4,-3.6483,-0.645209,1.4483,1.4,Full,1.9,0.000139,0.0,Confirm bevels. Verify travel and preload
+LB1676-A,15-866,Prescription,5.5,0.0,7.3,1.6,5.6428,7.641598,0.341598,1.141598,Partial,0.4,0.0,0.0,Incomplete tip coverage. Confirm bevels. Verify travel and preload
+LB1676-A,58-851,Prescription,6.125,0.0,7.875,1.4,6.273438,8.272237,0.397237,1.097237,Partial,-1.2,0.1,0.0,Incomplete tip coverage. Verify centring. Confirm bevels. Verify travel and preload
+LB1676-A,58-854,Prescription,6.125,0.0,7.875,1.4,6.273438,8.272237,0.397237,1.097237,Partial,-1.2,0.1,0.0,Incomplete tip coverage. Verify centring. Confirm bevels. Verify travel and preload
+LB1676-B,15-866,Prescription,5.5,0.0,7.3,1.6,5.6428,7.641598,0.341598,1.141598,Partial,0.4,0.0,0.0,Incomplete tip coverage. Confirm bevels. Verify travel and preload
+LB1676-B,58-851,Prescription,6.125,0.0,7.875,1.4,6.273438,8.272237,0.397237,1.097237,Partial,-1.2,0.1,0.0,Incomplete tip coverage. Verify centring. Confirm bevels. Verify travel and preload
+LB1676-B,58-854,Prescription,6.125,0.0,7.875,1.4,6.273438,8.272237,0.397237,1.097237,Partial,-1.2,0.1,0.0,Incomplete tip coverage. Verify centring. Confirm bevels. Verify travel and preload
+LB1676,15-866,Prescription,5.5,0.0,7.3,1.6,5.6428,7.641598,0.341598,1.141598,Partial,0.4,0.0,0.0,Incomplete tip coverage. Confirm bevels. Verify travel and preload
+LB1676,58-851,Prescription,6.125,0.0,7.875,1.4,6.273438,8.272237,0.397237,1.097237,Partial,-1.2,0.1,0.0,Incomplete tip coverage. Verify centring. Confirm bevels. Verify travel and preload
+LB1676,58-854,Prescription,6.125,0.0,7.875,1.4,6.273438,8.272237,0.397237,1.097237,Partial,-1.2,0.1,0.0,Incomplete tip coverage. Verify centring. Confirm bevels. Verify travel and preload
+LB1761-A,58-851,Prescription,6.125,0.0,7.875,1.4,6.832295,8.725187,0.850187,1.4,Full,-1.2,0.1,0.0,Verify centring. Confirm bevels. Verify travel and preload
+LB1761-A,58-854,Prescription,6.125,0.0,7.875,1.4,6.832295,8.725187,0.850187,1.4,Full,-1.2,0.1,0.0,Verify centring. Confirm bevels. Verify travel and preload
+LB1761-B,58-851,Prescription,6.125,0.0,7.875,1.4,6.832295,8.725187,0.850187,1.4,Full,-1.2,0.1,0.0,Verify centring. Confirm bevels. Verify travel and preload
+LB1761-B,58-854,Prescription,6.125,0.0,7.875,1.4,6.832295,8.725187,0.850187,1.4,Full,-1.2,0.1,0.0,Verify centring. Confirm bevels. Verify travel and preload
+LB1811-A,15-866,Prescription,5.5,0.0,7.3,1.6,5.944222,7.942785,0.642785,1.442785,Partial,0.4,0.0,0.0,Incomplete tip coverage. Confirm bevels. Verify travel and preload
+LB1811-A,58-851,Prescription,6.125,0.0,7.875,1.4,6.586652,8.585215,0.710215,1.4,Full,-1.2,0.1,0.0,Verify centring. Confirm bevels. Verify travel and preload
+LB1811-A,58-854,Prescription,6.125,0.0,7.875,1.4,6.586652,8.585215,0.710215,1.4,Full,-1.2,0.1,0.0,Verify centring. Confirm bevels. Verify travel and preload
+LB1811-B,15-866,Prescription,5.5,0.0,7.3,1.6,5.944222,7.942785,0.642785,1.442785,Partial,0.4,0.0,0.0,Incomplete tip coverage. Confirm bevels. Verify travel and preload
+LB1811-B,58-851,Prescription,6.125,0.0,7.875,1.4,6.586652,8.585215,0.710215,1.4,Full,-1.2,0.1,0.0,Verify centring. Confirm bevels. Verify travel and preload
+LB1811-B,58-854,Prescription,6.125,0.0,7.875,1.4,6.586652,8.585215,0.710215,1.4,Full,-1.2,0.1,0.0,Verify centring. Confirm bevels. Verify travel and preload
+LB1945-A,15-866,Prescription,5.5,0.0,7.3,1.6,5.570763,7.575337,0.275337,1.075337,Partial,0.4,0.0,0.0,Incomplete tip coverage. Confirm bevels. Verify travel and preload
+LB1945-A,58-851,Prescription,6.125,0.0,7.875,1.4,6.198558,8.203133,0.328133,1.028133,Partial,-1.2,0.1,0.0,Incomplete tip coverage. Verify centring. Confirm bevels. Verify travel and preload
+LB1945-A,58-854,Prescription,6.125,0.0,7.875,1.4,6.198558,8.203133,0.328133,1.028133,Partial,-1.2,0.1,0.0,Incomplete tip coverage. Verify centring. Confirm bevels. Verify travel and preload
+LB1945-B,15-866,Prescription,5.5,0.0,7.3,1.6,5.570763,7.575337,0.275337,1.075337,Partial,0.4,0.0,0.0,Incomplete tip coverage. Confirm bevels. Verify travel and preload
+LB1945-B,58-851,Prescription,6.125,0.0,7.875,1.4,6.198558,8.203133,0.328133,1.028133,Partial,-1.2,0.1,0.0,Incomplete tip coverage. Verify centring. Confirm bevels. Verify travel and preload
+LB1945-B,58-854,Prescription,6.125,0.0,7.875,1.4,6.198558,8.203133,0.328133,1.028133,Partial,-1.2,0.1,0.0,Incomplete tip coverage. Verify centring. Confirm bevels. Verify travel and preload
+LC1054-A,13-598,Prescription,-2.175,0.0,-0.425,1.6,-2.175,2.502107,1.75,1.6,Full,0.246451,0.0,0.0,Confirm bevels. Verify travel and preload
+LC1054-A,13-599,Prescription,-2.175,0.0,-0.425,1.6,-2.175,2.502107,1.75,1.6,Full,0.246451,0.0,0.0,Confirm bevels. Verify travel and preload
+LC1054-A,34-720,Prescription,5.730021,0.0,7.430021,1.6,5.730021,10.407128,1.7,1.6,Full,0.356263,0.249972,0.0,Verify centring. Tip fused in STEP. Confirm bevels. Verify travel and preload
+LC1054-A,34-721,Prescription,5.15,0.0,6.85,1.6,5.15,9.827107,1.7,1.6,Full,0.356239,0.25,0.0,Verify centring. Tip fused in STEP. Confirm bevels. Verify travel and preload
+LC1054-B,13-598,Prescription,-2.175,0.0,-0.425,1.6,-2.175,2.502107,1.75,1.6,Full,0.246451,0.0,0.0,Confirm bevels. Verify travel and preload
+LC1054-B,13-599,Prescription,-2.175,0.0,-0.425,1.6,-2.175,2.502107,1.75,1.6,Full,0.246451,0.0,0.0,Confirm bevels. Verify travel and preload
+LC1054-B,34-720,Prescription,5.730021,0.0,7.430021,1.6,5.730021,10.407128,1.7,1.6,Full,0.356263,0.249972,0.0,Verify centring. Tip fused in STEP. Confirm bevels. Verify travel and preload
+LC1054-B,34-721,Prescription,5.15,0.0,6.85,1.6,5.15,9.827107,1.7,1.6,Full,0.356239,0.25,0.0,Verify centring. Tip fused in STEP. Confirm bevels. Verify travel and preload
+LC1060-A,13-598,Prescription,-2.175,0.0,-0.425,1.6,-2.175,2.192198,1.75,1.6,Full,0.246451,0.0,0.0,Confirm bevels. Verify travel and preload
+LC1060-A,13-599,Prescription,-2.175,0.0,-0.425,1.6,-2.175,2.192198,1.75,1.6,Full,0.246451,0.0,0.0,Confirm bevels. Verify travel and preload
+LC1060-A,34-720,Prescription,5.730021,0.0,7.430021,1.6,5.730021,10.097219,1.7,1.6,Full,0.356263,0.249972,0.0,Verify centring. Tip fused in STEP. Confirm bevels. Verify travel and preload
+LC1060-A,34-721,Prescription,5.15,0.0,6.85,1.6,5.15,9.517198,1.7,1.6,Full,0.356239,0.25,0.0,Verify centring. Tip fused in STEP. Confirm bevels. Verify travel and preload
+LC1060-B,13-598,Prescription,-2.175,0.0,-0.425,1.6,-2.175,2.192198,1.75,1.6,Full,0.246451,0.0,0.0,Confirm bevels. Verify travel and preload
+LC1060-B,13-599,Prescription,-2.175,0.0,-0.425,1.6,-2.175,2.192198,1.75,1.6,Full,0.246451,0.0,0.0,Confirm bevels. Verify travel and preload
+LC1060-B,34-720,Prescription,5.730021,0.0,7.430021,1.6,5.730021,10.097219,1.7,1.6,Full,0.356263,0.249972,0.0,Verify centring. Tip fused in STEP. Confirm bevels. Verify travel and preload
+LC1060-B,34-721,Prescription,5.15,0.0,6.85,1.6,5.15,9.517198,1.7,1.6,Full,0.356239,0.25,0.0,Verify centring. Tip fused in STEP. Confirm bevels. Verify travel and preload
+LC1093-A,17-712,Prescription,-4.0,0.0,-2.2,1.4,-4.0,6.705429,1.8,1.4,Full,1.9,0.000139,0.0,Confirm bevels. Verify travel and preload
+LC1093-A,17-713,Prescription,-4.0,0.0,-2.2,1.4,-4.0,6.705429,1.8,1.4,Full,1.9,0.000139,0.0,Confirm bevels. Verify travel and preload
+LC1093-B,17-712,Prescription,-4.0,0.0,-2.2,1.4,-4.0,6.705429,1.8,1.4,Full,1.9,0.000139,0.0,Confirm bevels. Verify travel and preload
+LC1093-B,17-713,Prescription,-4.0,0.0,-2.2,1.4,-4.0,6.705429,1.8,1.4,Full,1.9,0.000139,0.0,Confirm bevels. Verify travel and preload
+LC1120-A,13-590,Prescription,-2.175,0.0,-0.425,1.6,-2.175,3.415482,1.75,1.6,Full,0.46773,0.0,0.0,Confirm bevels. Verify travel and preload
+LC1120-A,13-591,Prescription,-2.175,0.0,-0.425,1.6,-2.175,3.415482,1.75,1.6,Full,0.442803,0.0,0.0,Confirm bevels. Verify travel and preload
+LC1120-A,15-866,Prescription,5.5,0.0,7.3,1.6,5.5,11.090482,1.8,1.6,Full,0.4,0.0,0.0,Confirm bevels. Verify travel and preload
+LC1120-A,58-851,Prescription,6.125,0.0,7.875,1.4,6.125,11.715482,1.75,1.4,Full,-1.2,0.1,0.0,Verify centring. Confirm bevels. Verify travel and preload
+LC1120-A,58-854,Prescription,6.125,0.0,7.875,1.4,6.125,11.715482,1.75,1.4,Full,-1.2,0.1,0.0,Verify centring. Confirm bevels. Verify travel and preload
+LC1120-B,13-590,Prescription,-2.175,0.0,-0.425,1.6,-2.175,3.415482,1.75,1.6,Full,0.46773,0.0,0.0,Confirm bevels. Verify travel and preload
+LC1120-B,13-591,Prescription,-2.175,0.0,-0.425,1.6,-2.175,3.415482,1.75,1.6,Full,0.442803,0.0,0.0,Confirm bevels. Verify travel and preload
+LC1120-B,15-866,Prescription,5.5,0.0,7.3,1.6,5.5,11.090482,1.8,1.6,Full,0.4,0.0,0.0,Confirm bevels. Verify travel and preload
+LC1120-B,58-851,Prescription,6.125,0.0,7.875,1.4,6.125,11.715482,1.75,1.4,Full,-1.2,0.1,0.0,Verify centring. Confirm bevels. Verify travel and preload
+LC1120-B,58-854,Prescription,6.125,0.0,7.875,1.4,6.125,11.715482,1.75,1.4,Full,-1.2,0.1,0.0,Verify centring. Confirm bevels. Verify travel and preload
+LC1120-C,13-590,Prescription,-2.175,0.0,-0.425,1.6,-2.175,3.415482,1.75,1.6,Full,0.46773,0.0,0.0,Confirm bevels. Verify travel and preload
+LC1120-C,13-591,Prescription,-2.175,0.0,-0.425,1.6,-2.175,3.415482,1.75,1.6,Full,0.442803,0.0,0.0,Confirm bevels. Verify travel and preload
+LC1120-C,15-866,Prescription,5.5,0.0,7.3,1.6,5.5,11.090482,1.8,1.6,Full,0.4,0.0,0.0,Confirm bevels. Verify travel and preload
+LC1120-C,58-851,Prescription,6.125,0.0,7.875,1.4,6.125,11.715482,1.75,1.4,Full,-1.2,0.1,0.0,Verify centring. Confirm bevels. Verify travel and preload
+LC1120-C,58-854,Prescription,6.125,0.0,7.875,1.4,6.125,11.715482,1.75,1.4,Full,-1.2,0.1,0.0,Verify centring. Confirm bevels. Verify travel and preload
+LC1120,13-590,Prescription,-2.175,0.0,-0.425,1.6,-2.175,3.415482,1.75,1.6,Full,0.46773,0.0,0.0,Confirm bevels. Verify travel and preload
+LC1120,13-591,Prescription,-2.175,0.0,-0.425,1.6,-2.175,3.415482,1.75,1.6,Full,0.442803,0.0,0.0,Confirm bevels. Verify travel and preload
+LC1120,15-866,Prescription,5.5,0.0,7.3,1.6,5.5,11.090482,1.8,1.6,Full,0.4,0.0,0.0,Confirm bevels. Verify travel and preload
+LC1120,58-851,Prescription,6.125,0.0,7.875,1.4,6.125,11.715482,1.75,1.4,Full,-1.2,0.1,0.0,Verify centring. Confirm bevels. Verify travel and preload
+LC1120,58-854,Prescription,6.125,0.0,7.875,1.4,6.125,11.715482,1.75,1.4,Full,-1.2,0.1,0.0,Verify centring. Confirm bevels. Verify travel and preload
+LC1315-A,17-712,Prescription,-4.0,0.0,-2.2,1.4,-4.0,9.024727,1.8,1.4,Full,1.9,0.000139,0.0,Confirm bevels. Verify travel and preload
+LC1315-A,17-713,Prescription,-4.0,0.0,-2.2,1.4,-4.0,9.024727,1.8,1.4,Full,1.9,0.000139,0.0,Confirm bevels. Verify travel and preload
+LC1315-B,17-712,Prescription,-4.0,0.0,-2.2,1.4,-4.0,9.024727,1.8,1.4,Full,1.9,0.000139,0.0,Confirm bevels. Verify travel and preload
+LC1315-B,17-713,Prescription,-4.0,0.0,-2.2,1.4,-4.0,9.024727,1.8,1.4,Full,1.9,0.000139,0.0,Confirm bevels. Verify travel and preload
+LC1439-A,13-598,Prescription,-2.175,0.0,-0.425,1.6,-2.175,2.120879,1.75,1.6,Full,0.246451,0.0,0.0,Confirm bevels. Verify travel and preload
+LC1439-A,13-599,Prescription,-2.175,0.0,-0.425,1.6,-2.175,2.120879,1.75,1.6,Full,0.246451,0.0,0.0,Confirm bevels. Verify travel and preload
+LC1439-A,34-720,Prescription,5.730021,0.0,7.430021,1.6,5.730021,10.0259,1.7,1.6,Full,0.356263,0.249972,0.0,Verify centring. Tip fused in STEP. Confirm bevels. Verify travel and preload
+LC1439-A,34-721,Prescription,5.15,0.0,6.85,1.6,5.15,9.445879,1.7,1.6,Full,0.356239,0.25,0.0,Verify centring. Tip fused in STEP. Confirm bevels. Verify travel and preload
+LC1439-B,13-598,Prescription,-2.175,0.0,-0.425,1.6,-2.175,2.120879,1.75,1.6,Full,0.246451,0.0,0.0,Confirm bevels. Verify travel and preload
+LC1439-B,13-599,Prescription,-2.175,0.0,-0.425,1.6,-2.175,2.120879,1.75,1.6,Full,0.246451,0.0,0.0,Confirm bevels. Verify travel and preload
+LC1439-B,34-720,Prescription,5.730021,0.0,7.430021,1.6,5.730021,10.0259,1.7,1.6,Full,0.356263,0.249972,0.0,Verify centring. Tip fused in STEP. Confirm bevels. Verify travel and preload
+LC1439-B,34-721,Prescription,5.15,0.0,6.85,1.6,5.15,9.445879,1.7,1.6,Full,0.356239,0.25,0.0,Verify centring. Tip fused in STEP. Confirm bevels. Verify travel and preload
+LC1582-A,13-590,Prescription,-2.175,0.0,-0.425,1.6,-2.175,3.474074,1.75,1.6,Full,0.46773,0.0,0.0,Confirm bevels. Verify travel and preload
+LC1582-A,13-591,Prescription,-2.175,0.0,-0.425,1.6,-2.175,3.474074,1.75,1.6,Full,0.442803,0.0,0.0,Confirm bevels. Verify travel and preload
+LC1582-A,15-866,Prescription,5.5,0.0,7.3,1.6,5.5,11.149074,1.8,1.6,Full,0.4,0.0,0.0,Confirm bevels. Verify travel and preload
+LC1582-A,58-851,Prescription,6.125,0.0,7.875,1.4,6.125,11.774074,1.75,1.4,Full,-1.2,0.1,0.0,Verify centring. Confirm bevels. Verify travel and preload
+LC1582-A,58-854,Prescription,6.125,0.0,7.875,1.4,6.125,11.774074,1.75,1.4,Full,-1.2,0.1,0.0,Verify centring. Confirm bevels. Verify travel and preload
+LC1582-B,13-590,Prescription,-2.175,0.0,-0.425,1.6,-2.175,3.474074,1.75,1.6,Full,0.46773,0.0,0.0,Confirm bevels. Verify travel and preload
+LC1582-B,13-591,Prescription,-2.175,0.0,-0.425,1.6,-2.175,3.474074,1.75,1.6,Full,0.442803,0.0,0.0,Confirm bevels. Verify travel and preload
+LC1582-B,15-866,Prescription,5.5,0.0,7.3,1.6,5.5,11.149074,1.8,1.6,Full,0.4,0.0,0.0,Confirm bevels. Verify travel and preload
+LC1582-B,58-851,Prescription,6.125,0.0,7.875,1.4,6.125,11.774074,1.75,1.4,Full,-1.2,0.1,0.0,Verify centring. Confirm bevels. Verify travel and preload
+LC1582-B,58-854,Prescription,6.125,0.0,7.875,1.4,6.125,11.774074,1.75,1.4,Full,-1.2,0.1,0.0,Verify centring. Confirm bevels. Verify travel and preload
+LC1582-C,13-590,Prescription,-2.175,0.0,-0.425,1.6,-2.175,3.474074,1.75,1.6,Full,0.46773,0.0,0.0,Confirm bevels. Verify travel and preload
+LC1582-C,13-591,Prescription,-2.175,0.0,-0.425,1.6,-2.175,3.474074,1.75,1.6,Full,0.442803,0.0,0.0,Confirm bevels. Verify travel and preload
+LC1582-C,15-866,Prescription,5.5,0.0,7.3,1.6,5.5,11.149074,1.8,1.6,Full,0.4,0.0,0.0,Confirm bevels. Verify travel and preload
+LC1582-C,58-851,Prescription,6.125,0.0,7.875,1.4,6.125,11.774074,1.75,1.4,Full,-1.2,0.1,0.0,Verify centring. Confirm bevels. Verify travel and preload
+LC1582-C,58-854,Prescription,6.125,0.0,7.875,1.4,6.125,11.774074,1.75,1.4,Full,-1.2,0.1,0.0,Verify centring. Confirm bevels. Verify travel and preload
+LC1582,13-590,Prescription,-2.175,0.0,-0.425,1.6,-2.175,3.474074,1.75,1.6,Full,0.46773,0.0,0.0,Confirm bevels. Verify travel and preload
+LC1582,13-591,Prescription,-2.175,0.0,-0.425,1.6,-2.175,3.474074,1.75,1.6,Full,0.442803,0.0,0.0,Confirm bevels. Verify travel and preload
+LC1582,15-866,Prescription,5.5,0.0,7.3,1.6,5.5,11.149074,1.8,1.6,Full,0.4,0.0,0.0,Confirm bevels. Verify travel and preload
+LC1582,58-851,Prescription,6.125,0.0,7.875,1.4,6.125,11.774074,1.75,1.4,Full,-1.2,0.1,0.0,Verify centring. Confirm bevels. Verify travel and preload
+LC1582,58-854,Prescription,6.125,0.0,7.875,1.4,6.125,11.774074,1.75,1.4,Full,-1.2,0.1,0.0,Verify centring. Confirm bevels. Verify travel and preload
+LC1611-A,17-712,Prescription,-4.0,0.0,-2.2,1.4,-4.0,4.298738,1.8,1.4,Full,1.9,0.000139,0.0,Confirm bevels. Verify travel and preload
+LC1611-A,17-713,Prescription,-4.0,0.0,-2.2,1.4,-4.0,4.298738,1.8,1.4,Full,1.9,0.000139,0.0,Confirm bevels. Verify travel and preload
+LC1611-B,17-712,Prescription,-4.0,0.0,-2.2,1.4,-4.0,4.298738,1.8,1.4,Full,1.9,0.000139,0.0,Confirm bevels. Verify travel and preload
+LC1611-B,17-713,Prescription,-4.0,0.0,-2.2,1.4,-4.0,4.298738,1.8,1.4,Full,1.9,0.000139,0.0,Confirm bevels. Verify travel and preload
+LC1715-A,13-590,Prescription,-2.175,0.0,-0.425,1.6,-2.175,4.682216,1.75,1.6,Full,0.46773,0.0,0.0,Confirm bevels. Verify travel and preload
+LC1715-A,13-591,Prescription,-2.175,0.0,-0.425,1.6,-2.175,4.682216,1.75,1.6,Full,0.442803,0.0,0.0,Confirm bevels. Verify travel and preload
+LC1715-A,15-866,Prescription,5.5,0.0,7.3,1.6,5.5,12.357216,1.8,1.6,Full,0.4,0.0,0.0,Confirm bevels. Verify travel and preload
+LC1715-A,58-851,Prescription,6.125,0.0,7.875,1.4,6.125,12.982216,1.75,1.4,Full,-1.2,0.1,0.0,Verify centring. Confirm bevels. Verify travel and preload
+LC1715-A,58-854,Prescription,6.125,0.0,7.875,1.4,6.125,12.982216,1.75,1.4,Full,-1.2,0.1,0.0,Verify centring. Confirm bevels. Verify travel and preload
+LC1715-B,13-590,Prescription,-2.175,0.0,-0.425,1.6,-2.175,4.682216,1.75,1.6,Full,0.46773,0.0,0.0,Confirm bevels. Verify travel and preload
+LC1715-B,13-591,Prescription,-2.175,0.0,-0.425,1.6,-2.175,4.682216,1.75,1.6,Full,0.442803,0.0,0.0,Confirm bevels. Verify travel and preload
+LC1715-B,15-866,Prescription,5.5,0.0,7.3,1.6,5.5,12.357216,1.8,1.6,Full,0.4,0.0,0.0,Confirm bevels. Verify travel and preload
+LC1715-B,58-851,Prescription,6.125,0.0,7.875,1.4,6.125,12.982216,1.75,1.4,Full,-1.2,0.1,0.0,Verify centring. Confirm bevels. Verify travel and preload
+LC1715-B,58-854,Prescription,6.125,0.0,7.875,1.4,6.125,12.982216,1.75,1.4,Full,-1.2,0.1,0.0,Verify centring. Confirm bevels. Verify travel and preload
+LC1715-C,13-590,Prescription,-2.175,0.0,-0.425,1.6,-2.175,4.682216,1.75,1.6,Full,0.46773,0.0,0.0,Confirm bevels. Verify travel and preload
+LC1715-C,13-591,Prescription,-2.175,0.0,-0.425,1.6,-2.175,4.682216,1.75,1.6,Full,0.442803,0.0,0.0,Confirm bevels. Verify travel and preload
+LC1715-C,15-866,Prescription,5.5,0.0,7.3,1.6,5.5,12.357216,1.8,1.6,Full,0.4,0.0,0.0,Confirm bevels. Verify travel and preload
+LC1715-C,58-851,Prescription,6.125,0.0,7.875,1.4,6.125,12.982216,1.75,1.4,Full,-1.2,0.1,0.0,Verify centring. Confirm bevels. Verify travel and preload
+LC1715-C,58-854,Prescription,6.125,0.0,7.875,1.4,6.125,12.982216,1.75,1.4,Full,-1.2,0.1,0.0,Verify centring. Confirm bevels. Verify travel and preload
+LC1715,13-590,Prescription,-2.175,0.0,-0.425,1.6,-2.175,4.682216,1.75,1.6,Full,0.46773,0.0,0.0,Confirm bevels. Verify travel and preload
+LC1715,13-591,Prescription,-2.175,0.0,-0.425,1.6,-2.175,4.682216,1.75,1.6,Full,0.442803,0.0,0.0,Confirm bevels. Verify travel and preload
+LC1715,15-866,Prescription,5.5,0.0,7.3,1.6,5.5,12.357216,1.8,1.6,Full,0.4,0.0,0.0,Confirm bevels. Verify travel and preload
+LC1715,58-851,Prescription,6.125,0.0,7.875,1.4,6.125,12.982216,1.75,1.4,Full,-1.2,0.1,0.0,Verify centring. Confirm bevels. Verify travel and preload
+LC1715,58-854,Prescription,6.125,0.0,7.875,1.4,6.125,12.982216,1.75,1.4,Full,-1.2,0.1,0.0,Verify centring. Confirm bevels. Verify travel and preload
+LD1170,13-590,Prescription,-2.175,0.0,-0.425,1.6,-2.175,3.410775,1.75,1.6,Full,0.46773,0.0,0.0,Confirm bevels. Verify travel and preload
+LD1170,13-591,Prescription,-2.175,0.0,-0.425,1.6,-2.175,3.410775,1.75,1.6,Full,0.442803,0.0,0.0,Confirm bevels. Verify travel and preload
+LD1170,15-866,Prescription,5.5,0.0,7.3,1.6,5.5,11.085775,1.8,1.6,Full,0.4,0.0,0.0,Confirm bevels. Verify travel and preload
+LD1170,58-851,Prescription,6.125,0.0,7.875,1.4,6.125,11.710775,1.75,1.4,Full,-1.2,0.1,0.0,Verify centring. Confirm bevels. Verify travel and preload
+LD1170,58-854,Prescription,6.125,0.0,7.875,1.4,6.125,11.710775,1.75,1.4,Full,-1.2,0.1,0.0,Verify centring. Confirm bevels. Verify travel and preload
+LD1357,13-598,Prescription,-2.175,0.0,-0.425,1.6,-2.175,2.10199,1.75,1.6,Full,0.246451,0.0,0.0,Confirm bevels. Verify travel and preload
+LD1357,13-599,Prescription,-2.175,0.0,-0.425,1.6,-2.175,2.10199,1.75,1.6,Full,0.246451,0.0,0.0,Confirm bevels. Verify travel and preload
+LD1357,34-720,Prescription,5.730021,0.0,7.430021,1.6,5.730021,10.007011,1.7,1.6,Full,0.356263,0.249972,0.0,Verify centring. Tip fused in STEP. Confirm bevels. Verify travel and preload
+LD1357,34-721,Prescription,5.15,0.0,6.85,1.6,5.15,9.42699,1.7,1.6,Full,0.356239,0.25,0.0,Verify centring. Tip fused in STEP. Confirm bevels. Verify travel and preload
+LD1464,13-590,Prescription,-2.175,0.0,-0.425,1.6,-2.175,3.973793,1.75,1.6,Full,0.46773,0.0,0.0,Confirm bevels. Verify travel and preload
+LD1464,13-591,Prescription,-2.175,0.0,-0.425,1.6,-2.175,3.973793,1.75,1.6,Full,0.442803,0.0,0.0,Confirm bevels. Verify travel and preload
+LD1464,15-866,Prescription,5.5,0.0,7.3,1.6,5.5,11.648793,1.8,1.6,Full,0.4,0.0,0.0,Confirm bevels. Verify travel and preload
+LD1464,58-851,Prescription,6.125,0.0,7.875,1.4,6.125,12.273793,1.75,1.4,Full,-1.2,0.1,0.0,Verify centring. Confirm bevels. Verify travel and preload
+LD1464,58-854,Prescription,6.125,0.0,7.875,1.4,6.125,12.273793,1.75,1.4,Full,-1.2,0.1,0.0,Verify centring. Confirm bevels. Verify travel and preload
+LD1613,13-590,Prescription,-2.175,0.0,-0.425,1.6,-2.175,3.38638,1.75,1.6,Full,0.46773,0.0,0.0,Confirm bevels. Verify travel and preload
+LD1613,13-591,Prescription,-2.175,0.0,-0.425,1.6,-2.175,3.38638,1.75,1.6,Full,0.442803,0.0,0.0,Confirm bevels. Verify travel and preload
+LD1613,15-866,Prescription,5.5,0.0,7.3,1.6,5.5,11.06138,1.8,1.6,Full,0.4,0.0,0.0,Confirm bevels. Verify travel and preload
+LD1613,58-851,Prescription,6.125,0.0,7.875,1.4,6.125,11.68638,1.75,1.4,Full,-1.2,0.1,0.0,Verify centring. Confirm bevels. Verify travel and preload
+LD1613,58-854,Prescription,6.125,0.0,7.875,1.4,6.125,11.68638,1.75,1.4,Full,-1.2,0.1,0.0,Verify centring. Confirm bevels. Verify travel and preload
+LD2060,13-598,Prescription,-2.175,0.0,-0.425,1.6,-2.175,2.536324,1.75,1.6,Full,0.246451,0.0,0.0,Confirm bevels. Verify travel and preload
+LD2060,13-599,Prescription,-2.175,0.0,-0.425,1.6,-2.175,2.536324,1.75,1.6,Full,0.246451,0.0,0.0,Confirm bevels. Verify travel and preload
+LD2060,34-720,Prescription,5.730021,0.0,7.430021,1.6,5.730021,10.441345,1.7,1.6,Full,0.356263,0.249972,0.0,Verify centring. Tip fused in STEP. Confirm bevels. Verify travel and preload
+LD2060,34-721,Prescription,5.15,0.0,6.85,1.6,5.15,9.861324,1.7,1.6,Full,0.356239,0.25,0.0,Verify centring. Tip fused in STEP. Confirm bevels. Verify travel and preload
+LD2297,13-590,Prescription,-2.175,0.0,-0.425,1.6,-2.175,5.011817,1.75,1.6,Full,0.46773,0.0,0.0,Confirm bevels. Verify travel and preload
+LD2297,13-591,Prescription,-2.175,0.0,-0.425,1.6,-2.175,5.011817,1.75,1.6,Full,0.442803,0.0,0.0,Confirm bevels. Verify travel and preload
+LD2297,15-866,Prescription,5.5,0.0,7.3,1.6,5.5,12.686817,1.8,1.6,Full,0.4,0.0,0.0,Confirm bevels. Verify travel and preload
+LD2297,58-851,Prescription,6.125,0.0,7.875,1.4,6.125,13.311817,1.75,1.4,Full,-1.2,0.1,0.0,Verify centring. Confirm bevels. Verify travel and preload
+LD2297,58-854,Prescription,6.125,0.0,7.875,1.4,6.125,13.311817,1.75,1.4,Full,-1.2,0.1,0.0,Verify centring. Confirm bevels. Verify travel and preload

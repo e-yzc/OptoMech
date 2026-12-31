@@ -22,6 +22,8 @@ mechanical:
     tip_radius: 11.5
     solid_indices: [18, 19]
     volumes: [19.913414, 5.484480]
+  screw_tip_diameter: 1.4
+  screw_from_shoulder: 1.75
   step:
     url: https://www.edmundoptics.eu/document/download/384346
     origin: [0.763249516, 12.326546564, 18.557887481]
@@ -33,7 +35,7 @@ mechanical:
       decimals: 6
       sha256: 6cef9a1b625b9b01fa6892aca201ceaa955caf53d3d23c9f8e48c3914bbbe4c6
       bytes: 6230207
-      record: d6b48eafbe94636a
+      record: 2ccb35602ce7aeca
       measured:
         axis_height: 25.4
         width: 50.8

@@ -96,6 +96,7 @@ from .stacks import holders as holders
 from .stacks import lens_contacts as lens_contacts
 from .stacks import placeholder as placeholder
 from .stacks import placeholder_holder as placeholder_holder
+from .stacks import retention_warning as retention_warning
 from .stacks import validate as validate
 
 
@@ -267,6 +268,8 @@ def build(scene, *, frozen_bases: dict | None = None, assembly_hardware: bool = 
             fix = f"Keep the tilt within {adjust:g} deg or use another mount." if adjust else "Set the tilt to 0 or use a kinematic mount."
             out["diagnostics"].append(f"'{el.name}': its axis is tilted {tilt:.2f} deg out of the table plane, but {why}. {fix}")
 
+        if warning := retention_warning(el, mount):
+            out["diagnostics"].append(f"'{el.name}': {mount_pn}. {warning}")
         limit = mount.get("max_optic_thickness")
         if "min_optic_thickness" in mount and contact_thickness(el) is None:
             out["diagnostics"].append(f"'{el.name}': verify at least {mount['min_optic_thickness']:g} mm "

@@ -3,7 +3,7 @@
 import csv
 import sys
 
-from optomech.mechanics.stacks import held_thickness, holders, lens_contacts
+from optomech.mechanics.stacks import held_thickness, holders, retention_warning
 from optomech.parts import catalog
 from optomech.parts.interfaces import carrier_thread
 from optomech.scene import _build_element
@@ -29,18 +29,8 @@ def rows():
                 checks.append("Confirm aperture")
             elif aperture < ca:
                 checks.append("Mount limits aperture")
-            if "ring_thickness" in m and held and m["shoulder_x"] + held[0] + m["ring_thickness"] > m["thickness"]/2 + .001:
-                checks.append("Ring projects beyond body. Verify engagement")
-            if number in {"KS1", "KS1D"}:
-                # STEP tip diameter 2.38125 mm, centre 2.667 mm ahead of the shoulder.
-                rim = element.diameter - 2 * lens["mechanical"].get("flat_rim_width", 0.)
-                left, right = lens_contacts(element, dict(m, shoulder_aperture=rim, ring_aperture=rim))
-                screw = lens_contacts(element, m)[0] + 2.667
-                margin = min(screw - left, right - screw)
-                if margin < 0:
-                    checks.append("Screw centre misses rim")
-                elif margin < 2.38125 / 2:
-                    checks.append("Partial screw tip coverage")
+            if warning := retention_warning(element, m):
+                checks.append(warning.rstrip("."))
             if "seat_depth" in m:
                 checks.append("Check seat and edge contact")
             if "min_optic_thickness" in m and "edge_thickness" not in lens["mechanical"]:

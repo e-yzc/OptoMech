@@ -511,7 +511,7 @@ def _profile_errors(record: dict, body) -> dict[str, tuple[float | None, int]]:
 
     from ..scene import _build_element, surface_sag
 
-    el = _build_element({"name": "p", "part": record["part_number"], "position": [0, 0, 0], "axis": [0, 0, 1]})
+    el = _build_element({**catalog.optic_params(record), "name": "p", "position": [0, 0, 0], "axis": [0, 0, 1]})
     out = {}
     for side, s in zip(("1", "2"), el.surfaces):
         if not (s.conic or s.asphere):

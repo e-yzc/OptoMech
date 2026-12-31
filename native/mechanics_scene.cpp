@@ -232,6 +232,20 @@ Stack resolve(const Element& e, Records& records, std::vector<Support>& supports
         };
         front_contact = e.front.span(e.curvature_front, inner("shoulder_aperture"), outer)[0] - e.thickness / 2;
         rear_contact = e.back.span(e.curvature_back, inner("ring_aperture"), outer)[1] + e.thickness / 2;
+        if (m.has("screw_tip_diameter")) {
+            const double r = e.cylinder ? 0. : outer;
+            const double left = e.front.span(e.curvature_front,r,outer)[0] - e.thickness/2;
+            const double right = e.back.span(e.curvature_back,r,outer)[1] + e.thickness/2;
+            const double centre = front_contact + dimension(m,"screw_from_shoulder");
+            const double margin = std::min(centre-left, right-centre);
+            const auto prefix = "'" + e.name + "': " + part + ". ";
+            if (margin + dimension(m,"screw_tip_diameter")/2 < -rounding)
+                scene.support_notes.push_back(prefix + "The set screw has no overlap with the lens rim. Use a different carrier.");
+            else if (margin < -rounding)
+                scene.support_notes.push_back(prefix + "The set screw centre misses the lens rim. Choose another carrier or verify retention.");
+            else if (margin < dimension(m,"screw_tip_diameter")/2 - rounding)
+                scene.support_notes.push_back(prefix + "The set screw tip only partly covers the lens rim. Check bevel clearance.");
+        }
     }
     if (!direct && !prism && !clamp) {
         bool fits = std::abs(e.diameter - diameter) <= nominal;
@@ -291,7 +305,11 @@ Stack resolve(const Element& e, Records& records, std::vector<Support>& supports
     if (e.type == "lens" && m.has("shoulder_x")) {
         body_off = front_contact - m.get("shoulder_x").number();
         post_off = body_off + mount.size[0]/2 - m.num("post_offset", mount.size[0]/2);
-        if (m.has("ring_thickness")) ring_face = rear_contact - body_off;
+        if (m.has("ring_thickness")) {
+            ring_face = rear_contact - body_off;
+            if (ring_face + dimension(m,"ring_thickness") > mount.size[0]/2 + rounding)
+                scene.support_notes.push_back("'" + e.name + "': " + part + ". The retaining ring projects beyond the mount. Verify thread engagement.");
+        }
     }
     if (placeholder) {
         const bool reflects = records.part(part).get("optical").get("reflects").boolean();

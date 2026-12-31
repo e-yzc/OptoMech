@@ -18,6 +18,8 @@ mechanical:
   front_plate_thickness: 4.5
   shoulder_x: 5.15
   shoulder_aperture: 10.95
+  screw_tip_diameter: 1.6
+  screw_from_shoulder: 1.7
   step:
     url: https://www.edmundoptics.eu/document/download/415818
     origin: [-19.25, -13.51, -11.1]
@@ -29,7 +31,7 @@ mechanical:
       decimals: 6
       sha256: d8a5b9330fee2db433d7b3f4e60c4779d289c505f019bb8c35447a5821dcf4d1
       bytes: 2184037
-      record: 5c82768673e6060b
+      record: 0061bc62b661c32f
       measured:
         axis_height: 15.0
         width: 23.5

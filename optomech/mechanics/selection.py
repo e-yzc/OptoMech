@@ -17,7 +17,7 @@ from ..parts.interfaces import adapter_threads, carrier_thread, post_thread, sup
 from . import build
 from .primitives import off_table, optic_envelope, primitive_collisions, prism_footprint
 from .shapes import _corners, upright
-from .stacks import MOUNT_KEYS, _check_optic_mount, _height_range, _self_mounting, clamp_extent, held_thickness
+from .stacks import MOUNT_KEYS, _check_optic_mount, _height_range, _self_mounting, clamp_extent, retention_warning
 
 if TYPE_CHECKING:
     from ..scene import Element, Scene
@@ -153,11 +153,8 @@ def _candidates(el: Element, options: dict[str, list[dict]], locks: dict[str, st
         if el.type == "lens" and opening and el.clear_aperture and opening < el.clear_aperture:
             carrier_warnings.append(f"{carrier['part_number']} limits the {el.clear_aperture:g} mm lens aperture "
                                     f"to {opening:g} mm. Check beam clearance.")
-        if el.type == "lens" and "ring_thickness" in m:
-            held = held_thickness(el, m)
-            if held and m["shoulder_x"] + held[0] + m["ring_thickness"] > m["thickness"]/2 + .001:
-                carrier_warnings.append("The retaining ring projects beyond the mount. Verify thread engagement.")
-        if el.type == "lens" and "seat_depth" in m and "ring_thickness" not in m:
+        retention = retention_warning(el, m)
+        if not retention and el.type == "lens" and "seat_depth" in m and "ring_thickness" not in m:
             carrier_warnings.append("Verify the set screw contacts the lens rim and retains it concentrically.")
         if "#8 (M4) counterbore" in carrier["description"]:
             carrier_warnings.append("Verify the through screw and remove the post stud for the counterbore.")
@@ -203,8 +200,8 @@ def _candidates(el: Element, options: dict[str, list[dict]], locks: dict[str, st
                     keep = mount == el.mount and margin >= _ADJUSTMENT_MARGIN_MM
                     keep_carrier = bool(el.mount) and mount.get("optic_mount") == (el.mount or {}).get("optic_mount")
                     other = sum(r["vendor"].casefold() != preferred_vendor.casefold() for r in records.values())
-                    rank = (not keep, _UNKNOWN_THREAD in warnings, margin < _ADJUSTMENT_MARGIN_MM, not keep_carrier,
-                            not preferred, other, -round(margin, 5),
+                    rank = (not keep, bool(retention), _UNKNOWN_THREAD in warnings, margin < _ADJUSTMENT_MARGIN_MM,
+                            not keep_carrier, not preferred, other, -round(margin, 5),
                             -sum(bool(reuse[pn]) for pn in mount.values()), cost, tuple(sorted(mount.items())))
                     reachable.append(_Candidate(mount, (lo, hi), warnings, rank))
     if reachable:

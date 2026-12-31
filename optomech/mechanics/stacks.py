@@ -179,6 +179,27 @@ def lens_contacts(el, mount: dict) -> tuple[float, float]:
             profile_span(back, ring, outer)[1] + half)
 
 
+def retention_warning(el, mount: dict) -> str | None:
+    """Check axial overlap with the actual rim. This does not predict preload."""
+    if el.type != "lens" or "shoulder_x" not in mount:
+        return None
+    if "ring_thickness" in mount:
+        front, rear = lens_contacts(el, mount)
+        if mount["shoulder_x"] + rear - front + mount["ring_thickness"] > mount["thickness"]/2 + ROUNDING_MM:
+            return "The retaining ring projects beyond the mount. Verify thread engagement."
+    if "screw_tip_diameter" in mount:
+        left, right = lens_contacts(el, dict(mount, shoulder_aperture=el.diameter, ring_aperture=el.diameter))
+        centre = lens_contacts(el, mount)[0] + mount["screw_from_shoulder"]
+        margin = min(centre - left, right - centre)
+        if margin + mount["screw_tip_diameter"]/2 < -ROUNDING_MM:
+            return "The set screw has no overlap with the lens rim. Use a different carrier."
+        if margin < -ROUNDING_MM:
+            return "The set screw centre misses the lens rim. Choose another carrier or verify retention."
+        if margin < mount["screw_tip_diameter"]/2 - ROUNDING_MM:
+            return "The set screw tip only partly covers the lens rim. Check bevel clearance."
+    return None
+
+
 def held_thickness(el, mount_mech: dict) -> tuple[float, str] | None:
     """How much of the optic a retaining-ring mount must take along its axis, and what that is, or None where the
     record does not say. A lens is clamped near its edge: what sits in the bore is the glass outside the mount's
