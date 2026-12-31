@@ -297,8 +297,12 @@ struct Design {
 
     std::pair<Column,std::string> solve_v(bool trust=false) const;
 
-    template<class Algebra>
-    std::pair<Column,std::string> solve(Algebra& math) const {
+    struct IgnoreStep {
+        void operator()(const char*,int,const Column&,double,double,int) const {}
+    };
+
+    template<class Algebra, class Observer=IgnoreStep>
+    std::pair<Column,std::string> solve(Algebra& math, Observer observe={}) const {
         auto x=initial;
         const auto n=x.size();
         double damping=1e-3;
@@ -309,6 +313,7 @@ struct Design {
         };
         auto block=math.compute([&]{return start_search();});
         double merit=math.norm(block.data.data(),rows), start=merit;
+        observe("initial",0,x,merit,damping,rejected);
         auto free=std::make_unique<bool[]>(n);
         for (int cycle=1;cycle<=spec.max_iterations && !target_met(block.measured);++cycle) {
             iterations=cycle;
@@ -349,9 +354,11 @@ struct Design {
                 free.get(),damping,merit,true,step,trial,[]{return true;});
             damping=result.damping;
             merit=result.score;
+            observe(result.accepted ? "accepted" : "attempt",cycle,x,merit,damping,rejected);
             if (!result.trials) converged=true;
             if (converged || !result.accepted) break;
         }
+        observe("stop",iterations,x,merit,damping,rejected);
         return {x,report(x,block.measured,converged,iterations,rejected,start,merit)};
     }
 };

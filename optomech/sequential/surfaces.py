@@ -238,6 +238,9 @@ class SurfaceTrace:
 
         if type(geometry_only) is not bool or (geometry_only and detailed):
             raise SceneError("geometry_only must be a boolean and requires summary output")
+        from .surface_pupil import pupil_samples
+
+        samples = pupil_samples(self.system.optimize, self.rays)
         angles = self.fields if fields is None else normalize_fields(fields)
         weights = self.system.field_weights if fields is None else [1.0] * len(angles)
         if detailed and len(angles) * len(self.tables) * self.rays > 5_000_000:
@@ -258,14 +261,16 @@ class SurfaceTrace:
         if geometry_only:
             common["geometry_only"] = True
         if self.system.optimize is not None:
-            common["warning"] = "Traced the fixed prescription. The optimize block was not applied."
+            common["warning"] = "Traced the fixed prescription without running the optimizer."
+            if samples is not None:
+                common["pupil"] = deepcopy(self.system.optimize["pupil"])
         reports = []
         for field, weight in zip(angles, weights, strict=True):
             rows = {}
             for i, name in enumerate(self.chief_ray_ids):
                 aim_stats = {}
                 hits, clipped, missed, tir, power, x, y, rms, opl, _, data = self.run(
-                    i, field, batch_size, detailed=detailed, geometry_only=geometry_only, aim_stats=aim_stats
+                    i, field, batch_size, detailed=detailed, geometry_only=geometry_only, aim_stats=aim_stats, samples=samples
                 )
                 row = dict(
                     wavelength_nm=self.system.wavelengths_nm[i],

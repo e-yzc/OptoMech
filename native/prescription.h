@@ -6,6 +6,7 @@
 #include <variant>
 
 namespace optomech {
+double profile_clearance(double gap, double radius, const Profile&, double, const Profile&, double, double quadratic);
 bool profiles_separated(double gap, double radius, const Profile&, double, const Profile&, double);
 
 struct Singlet {

@@ -68,15 +68,94 @@ measure), `wavelength_nm` and `target`. The constraint uses a collimated
 paraxial unit-height ray, including A2 and the signed gaps after mirrors.
 Its solution must lie inside the given bounds even on the first evaluation.
 
-## Check the result
+## Clearance and curvature bounds
 
-Every trial retraces all active fields and colours through the native kernel.
-Every weighted ray must arrive with positive power. `min_power_fraction`
-sets a floor on transmitted power relative to incident power in each channel.
-The solver also checks conic domains and samples 65 radial positions in
-squared radius for crossings between adjacent coaxial glass faces with
-finite clear apertures. Check actual mechanical clearance separately, especially
-for tilted surfaces and narrow features between samples.
+Every optimization trial checks glass thickness and the air between centered
+lens elements over their common declared semi-diameter, even outside the
+sampled pupil. The native check uses center and edge sag for spheres and
+interval bounds for polynomial and conic profiles. It rejects contact,
+crossings and unresolved intervals. To reserve extra axial air space, add
+`min_clearance_mm: 0.1` under `optimize`. This setting applies to air gaps,
+not the glass thickness. Leave a little room above the specified minimum.
+
+`optimization.clearance.limiting` identifies the pair with the smallest
+certified lower bound in mm. For aspheres this can be conservative. The
+`unchecked_surfaces` list identifies missing apertures, transformed pairs,
+mirrors and coordinate breaks where the centered check cannot establish
+clearance. A positive requested margin fails if these checks are incomplete.
+Verify physical outer diameters, mounts and folded paths separately.
+
+For a curvature exactly on a bound, the solver accepts a one-representable-step
+round-trip difference from converting the radius back to curvature. It snaps
+that value to the bound before scaling.
+
+## Pupil and transmission
+
+The default uses a full disk and requires all active rays to arrive with
+positive power. For an annular pupil with a 35% central obscuration by
+radius, put the following settings alongside `variables` under `optimize`.
+
+```yaml
+  pupil: {obscuration_ratio: 0.35}
+  min_ray_fraction: 0.90
+  min_power_fraction: 0.75
+  vignetting_penalty_mm: 0.1
+  verification_rays: 4096
+```
+
+Use fewer than 4,096 rays for the search in this example. The solver holds
+normalized pupil coordinates fixed across trials. The annular sampler
+spaces launches evenly in squared radius with a golden-angle rotation.
+The input power is distributed over the illuminated annulus. The obscuration
+does not count as clipping. This controls geometric sampling only. The FFT
+imaging and bench export paths do not acquire a physical obstruction.
+
+For an explicit equal-weight set, replace `pupil` with
+`pupil: {samples: [[0.5, 0], [-0.5, 0], [0, 0.5], [0, -0.5]]}`
+and use `--rays 4`. Supply one normalized pair per ray inside the unit disk.
+Omit `verification_rays` with custom points. The geometric trace of the
+saved surface prescription reuses its pupil plan. For OPD with a custom
+pupil or allowed clipping, the image reference uses the detected centroid
+because the first launch need not be the chief ray.
+
+A `min_ray_fraction` below one permits only aperture clipping and requires
+a positive `min_power_fraction`. Both limits apply separately to every
+active field and wavelength. At least two rays per channel must reach the
+image. Aiming failures, missed surfaces and total internal reflection
+invalidate the trial. Each clipped launch retains its residual slots at
+zero. The solver avoids differencing across changes to the survivor mask.
+The merit adds the field- and wavelength-weighted clipped fraction times
+`vignetting_penalty_mm` squared (default 1 mm). Inspect
+`optimization.throughput` for counts and power fractions.
+
+For generated pupils, `verification_rays` rescores the final prescription
+on a denser rotated sample. Read `optimization.verification` for its own
+merit, RMS, objective values and throughput. A failed power or clipping
+limit rejects verification. A missed tolerance clears `target_met`.
+
+## Observe a solve
+
+```python
+from optomech.scene import load_prescription
+from optomech.sequential.design import PreparedPrescription
+
+prepared = PreparedPrescription(load_prescription("examples/sequential/optimize_doublet.yaml"), rays=512)
+
+def progress(event):
+    if event["event"] in ("accepted", "stop"):
+        print(event["iteration"], event["merit"], event["active_bounds"])
+
+solved, report = prepared.optimize(callback=progress, history=True)
+```
+
+Both surface tables and air-spaced lens lists support these optional Python
+arguments. The callback receives plain snapshots, including initial and stop
+events. Values are in variable order. Active bounds use zero-based variable
+indices. Depending on strategy, events also carry trial scores, damping,
+predicted reduction, model agreement or a rejection reason. Omit
+`history=True` to stream events without retaining them in the report.
+
+## Check the result
 
 The default active-set solver enforces bounds inside each damped least-squares
 step. `--strategy projected` clips steps and `--strategy trust-region` adapts

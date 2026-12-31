@@ -12,6 +12,7 @@ import numpy as np
 from ..scene.values import SceneError, _check_keys, _is_number
 from .design import PreparedPrescription, normalize_fields
 from .exchange.model import Face, System
+from .surface_pupil import pupil_samples, validate_pupil
 from .surfaces import SurfaceTrace
 
 _FOCAL = {"effective_focal_length_mm", "focal_position_mm"}
@@ -56,6 +57,17 @@ def _parameter(face: Face, key: str, value: float | None = None) -> float:
     return getattr(face, key)
 
 
+def _bounded(key, value, lo, hi):
+    # A serialized radius can round one representable curvature step past
+    # the original bound. Do not relax bounds for physically different values.
+    if key == "curvature":
+        if value == math.nextafter(lo, -math.inf):
+            return lo
+        if value == math.nextafter(hi, math.inf):
+            return hi
+    return value
+
+
 def validate(system: System) -> None:
     """Check the optimization plan without preparing or tracing another System."""
     plan = system.optimize
@@ -63,7 +75,8 @@ def validate(system: System) -> None:
         return
     _keys(
         plan,
-        {"variables", "objectives", "max_iterations", "focal_constraint", "min_power_fraction"},
+        {"variables", "objectives", "max_iterations", "focal_constraint", "min_power_fraction",
+         "pupil", "min_ray_fraction", "vignetting_penalty_mm", "verification_rays", "min_clearance_mm"},
         {"variables"},
         "optimize",
     )
@@ -72,6 +85,22 @@ def validate(system: System) -> None:
         raise SceneError("optimize.max_iterations must be an integer from 1 to 500")
     if not _is_number(floor) or not 0 <= floor <= 1:
         raise SceneError("optimize.min_power_fraction must be in [0, 1]")
+    margin = plan.get("min_clearance_mm", 0.0)
+    if not _is_number(margin) or margin < 0:
+        raise SceneError("min_clearance_mm must be finite and nonnegative")
+    validate_pupil(plan)
+    fraction = plan.get("min_ray_fraction", 1.0)
+    if not _is_number(fraction) or not 0 < fraction <= 1:
+        raise SceneError("min_ray_fraction must be in (0, 1]")
+    if fraction < 1 and not floor:
+        raise SceneError("vignetting requires positive min_power_fraction")
+    penalty = plan.get("vignetting_penalty_mm", 1.0)
+    if not _is_number(penalty) or penalty <= 0:
+        raise SceneError("vignetting_penalty_mm must be positive")
+    if "verification_rays" in plan:
+        rays = plan["verification_rays"]
+        if type(rays) is not int or not 2 <= rays <= 5_000_000:
+            raise SceneError("verification_rays must be an integer in [2, 5000000]")
     variables = plan["variables"]
     goals = plan.get("objectives", _DEFAULT)
     if not all(isinstance(rows, list) and rows for rows in (variables, goals)):
@@ -132,7 +161,7 @@ def validate(system: System) -> None:
         initial = _parameter(face, key)
         if key.startswith("a") and key != "abbe" and face.semi_diameter is None:
             raise SceneError(f"surface {i}: asphere optimization requires semi_diameter")
-        if row is not constraint and (not _is_number(initial) or not lo <= initial <= hi):
+        if row is not constraint and (not _is_number(initial) or not lo <= _bounded(key, initial, lo, hi) <= hi):
             raise SceneError(f"surface {i}: {key} needs a numeric starting value within bounds")
         poses |= key in _POSE
     limited = 0
@@ -207,7 +236,7 @@ def _constrain(spec, constraint):
     lo, hi = constraint["bounds"]
     if not c and key == "radius":
         raise SceneError("focal_constraint needs a plane, use curvature")
-    value = c if key == "curvature" else 1 / c
+    value = _bounded(key, c if key == "curvature" else 1 / c, lo, hi)
     if not lo <= value <= hi:
         raise SceneError("infeasible focal_constraint outside bounds")
     face = spec.surfaces[i]
@@ -218,42 +247,76 @@ def _constrain(spec, constraint):
     return dict(**constraint, value=actual, error_mm=actual - target, radius_mm=face.radius if c else None, curvature=c)
 
 
-def _check_glass(spec):
-    """Screen for impossible conics and crossing faces beyond the traced pupil."""
+def _check_glass(spec, margin=0.0):
+    """Certify centered material boundaries over their common declared apertures."""
+    from .._native import native
+
+    limiting = None
+    unchecked = []
+    direction = 1
+    previous = None
+    gap = 0.0
     for i, face in enumerate(spec.surfaces[1:-1], 1):
         r = face.semi_diameter
         if r and (1 + face.conic) * (r / face.radius) ** 2 > 1 + 1e-13:
             raise SceneError(f"surface {i}: conic ends inside its clear aperture")
-        other = spec.surfaces[i + 1]
-        if (
-            face.material is None
-            or not r
-            or not other.semi_diameter
-            or face.transformed
-            or other.transformed
-            or other.coordinate_break
-        ):
-            continue
-        # Check both the axial and the edge samples of the common clear zone.
-        r2 = np.linspace(0.0, min(r, other.semi_diameter) ** 2, 65)
+        # A stop in air is not a lens boundary. Accumulate its thickness
+        # without letting it hide a crossing between the surrounding lenses.
+        if face.mirror or face.coordinate_break:
+            unchecked.append(i)
+            previous = None
+            if face.mirror:
+                direction *= -1
+        elif face.material is not None or spec.surfaces[i - 1].material is not None:
+            if previous is not None:
+                j, first = previous
+                if not first.semi_diameter or not r or first.transformed or face.transformed:
+                    unchecked.append(i)
+                else:
+                    radius = min(first.semi_diameter, r)
+                    required = margin if first.material is None else 0.0
+                    # Leave arithmetic headroom for edge contact and serialization.
+                    guard = 64 * math.ulp(max(1.0, abs(gap), radius))
+                    left, right = (first, face) if direction > 0 else (face, first)
+                    try:
+                        lower = native.profile_clearance(
+                            direction * gap - required - guard, radius,
+                            1 / left.radius, left.conic, left.asphere,
+                            1 / right.radius, right.conic, right.asphere, right.a2 - left.a2,
+                        )
+                    except ValueError as exc:
+                        raise SceneError(f"surfaces {j} and {i}: {exc}") from None
+                    if not math.isfinite(lower) or lower <= 0:
+                        medium = "glass" if first.material is not None else "air"
+                        raise SceneError(
+                            f"surfaces {j} and {i}: {medium} interfaces intersect or clearance "
+                            f"cannot be certified within radius {radius:g} mm"
+                        )
+                    lower += required + guard
+                    if limiting is None or lower < limiting["lower_bound_mm"]:
+                        limiting = dict(surfaces=[j, i], lower_bound_mm=lower, aperture_radius_mm=radius)
+            previous = i, face
+            gap = 0.0
+        gap += face.thickness
+    if unchecked and margin:
+        raise SceneError(f"min_clearance_mm cannot be verified at surfaces {unchecked}")
+    return dict(limiting=limiting, unchecked_surfaces=unchecked, min_clearance_mm=margin)
 
-        def sag(s):
-            c = 1 / s.radius
-            z = c * r2 / (1 + np.sqrt(np.maximum(0.0, 1 - (1 + s.conic) * c * c * r2)))
-            return z + r2 * np.polynomial.polynomial.polyval(r2, [s.a2, *s.asphere])
 
-        gap = face.thickness + sag(other) - sag(face)
-        if not np.all(np.isfinite(gap)) or np.any(gap * np.sign(face.thickness) <= 0):
-            raise SceneError(f"surface {i}: glass interfaces intersect within the clear aperture")
-
-
-def _spread(trace, i, rays, measure):
+def _spread(trace, i, rays, measure, mask=None, *, custom=False):
     """Signed per-ray residuals retain the derivative through perfect focus."""
+    # Keep one residual slot per launch, even when clipping changes the mask.
+    # Rejected rays carry no usable coordinates, OPL or power.
+    if mask is not None:
+        rays = rays[mask]
     w = rays[:, 5] / rays[:, 5].sum()
     if measure == "opd_rms_mm":
         from .surface_imaging import reference_sphere
 
-        opd, _, _ = reference_sphere(trace, i, rays)
+        # An annulus or arbitrary point set need not contain the chief.
+        # Never let an arbitrary first survivor define the image centre.
+        origin = w @ rays[:, :2] if custom or mask is not None else None
+        opd, _, _ = reference_sphere(trace, i, rays, origin=origin)
         residual = np.sqrt(w) * (opd - w @ opd)
     else:
         xy = rays[:, :2]
@@ -261,6 +324,11 @@ def _spread(trace, i, rays, measure):
         if measure.startswith("centroid"):
             return float(center[1 if measure == "centroid_y_mm" else 0]), None
         residual = (np.sqrt(w[:, None]) * (xy - center)).ravel()
+    if mask is not None:
+        width = residual.size // len(rays)
+        full = np.zeros((len(mask), width))
+        full[mask] = residual.reshape(-1, width)
+        residual = full.ravel()
     return float(np.linalg.norm(residual)), residual
 
 
@@ -272,6 +340,9 @@ class _Trial:
     rms_mm: float
     constraint: dict | None
     transmission: float
+    clearance: dict
+    throughput: list[dict]
+    masks: tuple[bytes, ...]
 
     @property
     def merit(self):
@@ -282,17 +353,26 @@ class _Trial:
 
 
 class _Problem:
-    def __init__(self, prepared, batch_size, fields_deg):
-        self.spec = prepared.spec
+    def __init__(self, prepared, batch_size, fields_deg, *, verify=False):
+        # Keep large custom point sets outside per-trial geometry copies.
+        self.plan = prepared.spec.optimize
+        self.spec = replace(prepared.spec, optimize=None)
         self.rays = prepared.rays
         self.batch = batch_size
-        self.plan = self.spec.optimize
+        if verify:
+            self.rays = self.plan["verification_rays"]
+        self.fraction = self.plan.get("min_ray_fraction", 1.0)
+        self.vignette = self.fraction < 1
+        self.last_failure = None
         self.goals = self.plan.get("objectives", _DEFAULT)
         self.variables = self.plan["variables"]
         self.fields = normalize_fields(self.spec.fields_deg if fields_deg is None else fields_deg)
         self.weights = self.spec.field_weights if fields_deg is None else [1.0] * len(self.fields)
         self.lo, self.hi = np.array([row["bounds"] for row in self.variables], dtype=float).T
-        self.initial = np.array([_parameter(self.spec.surfaces[v["surface"]], v["vary"]) for v in self.variables])
+        self.initial = np.array([
+            _bounded(v["vary"], _parameter(self.spec.surfaces[v["surface"]], v["vary"]), *v["bounds"])
+            for v in self.variables
+        ])
         self.evaluations = 0
         self.rejected = 0
         for goal in self.goals:
@@ -306,43 +386,63 @@ class _Problem:
         count = self.rays * len(self.fields) * len(self.spec.wavelengths_nm)
         if self.rays < 2 or count > 5_000_000:
             raise SceneError("optimization needs at least two rays per pupil and at most 5000000 in total")
-        if count * len(self.goals) * len(self.variables) > 32_000_000:
+        if count * len(self.goals) * (1 if verify else len(self.variables)) > 32_000_000:
             raise SceneError("optimization Jacobian is too large, reduce ray count, variables or objectives")
 
+        self.samples = pupil_samples(self.plan, self.rays, verify=verify)
+
     def values(self, x):
-        return np.clip(self.lo + (self.hi - self.lo) * x, self.lo, self.hi)
+        values = np.clip(self.lo + (self.hi - self.lo) * x, self.lo, self.hi)
+        return np.where(x == 1, self.hi, np.where(x == 0, self.lo, values))
 
     def evaluate(self, x):
         self.evaluations += 1
         spec = deepcopy(self.spec)
-        spec.optimize = None
         for row, value in zip(self.variables, self.values(x), strict=True):
             _parameter(spec.surfaces[row["surface"]], row["vary"], float(value))
         constraint = _constrain(spec, self.plan["focal_constraint"]) if "focal_constraint" in self.plan else None
-        _check_glass(spec)
+        clearance = _check_glass(spec, self.plan.get("min_clearance_mm", 0.0))
         trace = SurfaceTrace(spec, self.rays)
-        parts, scores = [], []
+        parts, scores, throughput, masks = [], [], [], []
         variance, transmission = 0.0, 1.0
         for j, (field, weight) in enumerate(zip(self.fields, self.weights, strict=True)):
             if not weight:
                 continue
             a = weight / sum(self.weights)
             bundles = {}
+            active = {}
             for i, power in enumerate(trace.powers):
                 if not power:
                     continue
-                block = trace.run(i, field, self.batch, detailed=True)
+                block = trace.run(i, field, self.batch, detailed=True, samples=self.samples)
                 rays = block[-1]
-                if block[0] != self.rays or np.any(rays[:, 5] <= 0):
+                hits, clipped, missed, tir = block[:4]
+                if self.vignette:
+                    if missed or tir or hits + clipped != self.rays:
+                        raise SceneError("only aperture clipping is allowed during vignetted optimization")
+                    if hits < 2 or hits / self.rays < self.fraction:
+                        raise SceneError("transmission below optimize.min_ray_fraction or fewer than two hits")
+                    mask = rays[:, 8] == 0
+                    if np.any(rays[mask, 5] <= 0):
+                        raise SceneError("detected rays must have positive power")
+                    active[i] = mask
+                    masks.append(np.packbits(mask).tobytes())
+                    # Penalize lost area with a separate, fixed-length term.
+                    loss = self.plan.get("vignetting_penalty_mm", 1.0)
+                    parts.append(np.array([loss * math.sqrt(a * power * clipped / self.rays)]))
+                elif hits != self.rays or np.any(rays[:, 5] <= 0):
                     raise SceneError(
                         "optimization requires an unvignetted pupil with positive power on every weighted ray"
                     )
                 transmission = min(transmission, block[4] / power)
                 if transmission + 1e-14 < self.plan.get("min_power_fraction", 0.0):
                     raise SceneError("transmission below optimize.min_power_fraction")
+                throughput.append(dict(field_index=j, wavelength_nm=spec.wavelengths_nm[i], hits=hits,
+                                       clipped=clipped, ray_fraction=hits / self.rays, power_fraction=block[4] / power))
                 bundles[i] = rays
             combined = np.concatenate(list(bundles.values()))
-            rms, spot = _spread(trace, None, combined, "polychromatic_rms_mm")
+            mask_all = np.concatenate(list(active.values())) if active else None
+            rms, spot = _spread(trace, None, combined, "polychromatic_rms_mm", mask_all)
             variance += a * rms**2
             for goal in self.goals:
                 if goal.get("field_index", j) != j:
@@ -366,7 +466,8 @@ class _Problem:
                     elif name in _FOCAL:
                         value, signed = _focal(spec, name, wave), None
                     else:
-                        value, signed = _spread(trace, index, bundles[index], name)
+                        value, signed = _spread(trace, index, bundles[index], name, active.get(index),
+                                                custom=self.samples is not None)
                     scale = importance * a
                     if index is not None and "wavelength_nm" not in goal:
                         scale *= trace.powers[index]
@@ -387,12 +488,13 @@ class _Problem:
         residual = np.concatenate(parts)
         if not np.isfinite(residual).all() or not math.isfinite(float(residual @ residual)):
             raise SceneError("nonfinite merit in surface optimization")
-        return _Trial(spec, residual, scores, math.sqrt(variance), constraint, transmission)
+        return _Trial(spec, residual, scores, math.sqrt(variance), constraint, transmission, clearance, throughput, tuple(masks))
 
     def attempt(self, x):
         try:
             return self.evaluate(x)
-        except (SceneError, ArithmeticError):
+        except (SceneError, ArithmeticError) as exc:
+            self.last_failure = str(exc)
             self.rejected += 1
             return None
 
@@ -407,6 +509,10 @@ class _Problem:
                     z = x.copy()
                     z[j] += sign * step
                     trial = self.attempt(z) if 0 <= z[j] <= 1 else None
+                    # A mask change is discontinuous. Shrink or use the
+                    # unchanged side rather than differentiating a lost ray.
+                    if trial is not None and trial.masks != current.masks:
+                        trial = None
                     sides.append((z[j], trial.residual) if trial else (x[j], current.residual))
                 (l, low), (h, high) = sides
                 if h > l:
@@ -452,7 +558,7 @@ def _step(hessian, gradient, damping, lower, upper, projected):
 
 
 def solve(
-    prepared: PreparedPrescription, batch_size: int, fields_deg=None, strategy: str = "active-set"
+    prepared: PreparedPrescription, batch_size: int, fields_deg=None, strategy: str = "active-set", callback=None
 ) -> tuple[System, dict]:
     """Rebuild the physical tables at each trial, leaving the prepared input unchanged."""
     if not isinstance(prepared.spec, System) or prepared.spec.optimize is None:
@@ -463,12 +569,21 @@ def solve(
     validate(prepared.spec)
     problem = _Problem(prepared, batch_size, fields_deg)
     x = (problem.initial - problem.lo) / (problem.hi - problem.lo)
+    if "verification_rays" in problem.plan and problem.plan["verification_rays"] <= problem.rays:
+        raise SceneError("verification_rays must exceed the optimization ray count")
     current = first = problem.evaluate(x)
     iterations = 0
     damping = 1e-4
     trust = strategy == "trust-region"
     radius = 0.25 if trust else 1.0
     stop = "iteration_limit"
+    def emit(event, **details):
+        if callback is not None:
+            callback(dict(event=event, iteration=iterations, evaluations=problem.evaluations, rejected=problem.rejected,
+                          merit=current.merit, values=problem.values(x).tolist(), damping=damping,
+                          min_power_fraction=current.transmission, clearance=current.clearance, **details))
+
+    emit("initial")
     while iterations < problem.plan.get("max_iterations", 30) and not current.met():
         jac = problem.jacobian(x, current)
         hessian, gradient = jac.T @ jac, jac.T @ current.residual
@@ -480,7 +595,7 @@ def solve(
             stop = "stationary" if np.all(np.diag(hessian) > 0) else "unobservable"
             break
         iterations += 1
-        for _ in range(16):
+        for attempt in range(1, 17):
             step = _step(
                 hessian, gradient, damping, np.maximum(-x, -radius), np.minimum(1 - x, radius), strategy == "projected"
             )
@@ -491,10 +606,15 @@ def solve(
                 if trial is not None and trial.merit < current.merit:
                     agreement = (current.merit - trial.merit) / prediction
                     x, current = candidate, trial
+                    emit("accepted", attempt=attempt, predicted_reduction=prediction, agreement=agreement)
                     damping = max(1e-12, damping * (0.25 if agreement > 0.75 else 2 if agreement < 0.25 else 1))
                     if trust:
                         radius = min(1.0, radius * (2 if agreement > 0.75 else 0.5 if agreement < 0.25 else 1))
                     break
+                emit("rejected", attempt=attempt, predicted_reduction=prediction,
+                     reason=problem.last_failure if trial is None else "no merit decrease")
+            else:
+                emit("rejected", attempt=attempt, reason="no predicted decrease")
             damping *= 8
             if trust:
                 radius *= 0.5
@@ -524,9 +644,25 @@ def solve(
         min_power_fraction=current.transmission,
         variables=variables,
         objectives=current.objectives,
+        throughput=current.throughput,
+        clearance=current.clearance,
+        pupil=dict(rays=problem.rays, **deepcopy(problem.plan.get("pupil", {}))),
     )
+    if "verification_rays" in problem.plan:
+        verification = _Problem(prepared, batch_size, fields_deg, verify=True)
+        try:
+            final = verification.evaluate(x)
+        except SceneError as exc:
+            raise SceneError(f"independent pupil verification failed: {exc}") from None
+        report["verification"] = dict(rays=verification.rays, rms_mm=final.rms_mm, merit=final.merit,
+                                      throughput=final.throughput, objectives=final.objectives)
+        if "tolerance_mm" in problem.goals[0]:
+            report["verification"]["target_met"] = final.met()
     if current.constraint:
         report["focal_constraint"] = current.constraint
     if "tolerance_mm" in problem.goals[0]:
-        report["target_met"] = current.met()
+        report["target_met"] = current.met() and report.get("verification", {}).get("target_met", True)
+        if stop == "target_met" and not report["target_met"]:
+            stop = report["stop"] = "verification_missed_target"
+    emit("stop", stop=stop)
     return solved, report

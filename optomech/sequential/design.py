@@ -145,15 +145,39 @@ class PreparedPrescription:
         return [(f.origin[0], f.curvature, f.aperture_radius) for f in scene.surfaces]
 
     def optimize(self, *, batch_size: int = 65536, fields_deg=None,
-                 strategy: str = "active-set") -> tuple[Prescription | System, dict]:
-        """Return a new prescription and convergence report. The prepared input stays fixed."""
-        if self.surface_trace is not None:
-            from .surface_optimize import solve as solve_surfaces
+                 strategy: str = "active-set", callback=None, history: bool = False) -> tuple[Prescription | System, dict]:
+        """Solve a copy. Optional callback(event) receives snapshots in solver order."""
+        from copy import deepcopy
 
-            return solve_surfaces(self, batch_size, fields_deg, strategy)
         from .optimize import solve
+        from .surface_optimize import solve as solve_surfaces
 
-        return solve(self, batch_size, fields_deg, strategy)
+        if callback is not None and not callable(callback):
+            raise SceneError("callback must be callable")
+        if type(history) is not bool:
+            raise SceneError("history must be a boolean")
+        events = []
+
+        def observe(event):
+            plan = self.spec.optimize
+            if isinstance(plan, dict):
+                bounds = [v["bounds"] for v in plan["variables"]]
+            else:
+                assert plan is not None
+                bounds = [v[2:] for v in plan.variables]
+            event["active_bounds"] = [i for i, (v, limits) in enumerate(zip(event["values"], bounds, strict=True))
+                                      if v in limits]
+            if history:
+                events.append(deepcopy(event))
+            if callback is not None:
+                callback(deepcopy(event))
+
+        listener = observe if history or callback is not None else None
+        solver = solve_surfaces if self.surface_trace is not None else solve
+        solved, report = solver(self, batch_size, fields_deg, strategy, callback=listener)
+        if history:
+            report["history"] = events
+        return solved, report
 
     def exit_pupil(self, wavelength_nm: float) -> dict:
         """Complex pupil field, sampled in 2D for a surface table or radially for singlets."""

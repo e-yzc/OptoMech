@@ -72,26 +72,41 @@ double& Singlet::variable(const std::string& attr) {
     throw std::invalid_argument("vary r1, r2, thickness, gap_after, a conic or an even asphere coefficient");
 }
 
-bool profiles_separated(double gap,double r,const Profile& a,double c,const Profile& b,double d) {
-    if (!(gap>0 && gap<=1e9 && gap-a.height(c,r)+b.height(d,r)>0)) return false;
-    if (a.spherical() && b.spherical()) return true; // monotone separation
-    // Resolve interior crossings using the bench ray solver's sag bounds.
-    // An unresolved interval is unsafe, even if its sampled endpoints pass.
+// Bound separation over the whole common aperture, including between rays.
+// Work in squared radius. A positive lower bound certifies separation. If
+// subdivision runs out of budget, fail closed instead of accepting samples.
+double profile_clearance(double gap, double r, const Profile& a, double c,
+                         const Profile& b, double d, double quadratic) {
+    if (!(gap>0 && gap<=1e9)) return 0;
+    auto separation=[&](double radius) {
+        return gap-a.height(c,radius)+b.height(d,radius)+quadratic*radius*radius;
+    };
+    const double edge=separation(r);
+    if (!(edge>0)) return 0;
+    if (!quadratic && a.spherical() && b.spherical()) return std::min(gap,edge);
     int remaining=4096;
-    auto clear=[&](auto&& self,double lo,double hi,int depth)->bool {
+    auto bound=[&](auto&& self,double lo,double hi,double left,double right,int depth)->double {
         auto range=[&](const Profile& p,double k) {
             return physics::profile_range(lo,hi,k,1+p.conic,p.terms.size(),
                                           [&](auto j){return p.terms[j];},0.);
         };
         const auto [al,ah,agl,agh,ok1]=range(a,c);
         const auto [bl,bh,bgl,bgh,ok2]=range(b,d);
-        if (!ok1 || !ok2) return false;
-        if (gap-ah+bl>0 || agh<=bgl || agl>=bgh) return true;
-        const double mid=(lo+hi)/2, radius=std::sqrt(mid);
-        return depth && remaining-- > 0 && gap-a.height(c,radius)+b.height(d,radius)>0 &&
-               self(self,lo,mid,depth-1) && self(self,mid,hi,depth-1);
+        if (!ok1 || !ok2) return 0;
+        if (agh<=bgl+quadratic || agl>=bgh+quadratic) return std::min(left,right);
+        const double lower=gap-ah+bl+quadratic*(quadratic<0 ? hi : lo);
+        if (lower>0) return lower;
+        if (!depth || remaining--<=0) return 0;
+        const double mid=(lo+hi)/2, center=separation(std::sqrt(mid));
+        if (!(center>0)) return 0;
+        const double first=self(self,lo,mid,left,center,depth-1);
+        return first>0 ? std::min(first,self(self,mid,hi,center,right,depth-1)) : 0;
     };
-    return clear(clear,0,r*r,32);
+    return bound(bound,0,r*r,gap,edge,32);
+}
+
+bool profiles_separated(double gap,double r,const Profile& a,double c,const Profile& b,double d) {
+    return profile_clearance(gap,r,a,c,b,d,0)>0;
 }
 
 void Prescription::check_clearance() const {

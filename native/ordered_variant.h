@@ -205,6 +205,8 @@ struct VariantEvent : variant::State {
     const char* kind;
     const Column& x;
     double merit;
+    int rejected;
+    const char* reason;
 };
 struct IgnoreVariant { void operator()(const VariantEvent&) const {} };
 
@@ -243,7 +245,7 @@ std::pair<Column,std::string> solve_variant(const Design& design,Observer&& obse
     int rejected=0;
     variant::State s;
     auto emit=[&](const char* kind,const Column& point,double value) {
-        observe(VariantEvent{s,kind,point,value});
+        observe(VariantEvent{s,kind,point,value,rejected,nullptr});
     };
     auto probe=[&](const char* kind,const Column& point,double& value) -> std::optional<Block> {
         if (point.empty()) return {};
@@ -252,8 +254,9 @@ std::pair<Column,std::string> solve_variant(const Design& design,Observer&& obse
             value=score(trial);
             emit(kind,point,value);
             return trial;
-        } catch (const std::invalid_argument&) {
+        } catch (const std::invalid_argument& error) {
             ++rejected;
+            observe(VariantEvent{s,"rejected",x,merit,rejected,error.what()});
             return {};
         }
     };

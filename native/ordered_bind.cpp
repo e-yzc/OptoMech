@@ -1,5 +1,6 @@
 #include "aberrations.h"
 #include "ordered_design.h"
+#include "ordered_variant.h"
 #include "ordered_tilt.h"
 #include <nanobind/stl/map.h>
 #include <nanobind/stl/vector.h>
@@ -50,6 +51,11 @@ struct PythonAlgebra {
 void bind_ordered(nb::module_& m) {
     using namespace om::ordered;
     using namespace nb::literals;
+    m.def("profile_clearance", [](double gap, double radius, double c, double conic,
+                                  const std::vector<double>& terms, double d, double other_conic,
+                                  const std::vector<double>& other_terms, double quadratic) {
+        return optomech::profile_clearance(gap,radius,{conic,terms},c,{other_conic,other_terms},d,quadratic);
+    });
     using Table = om::Array<const double, -1, -1>;
     using Mirrors=std::vector<bool>;
     using Frames=std::vector<Pose>;
@@ -235,18 +241,46 @@ void bind_ordered(nb::module_& m) {
             std::copy(result.data.begin(),result.data.end(),out.data());
             return nb::make_tuple(out.array(),p.objectives_json(result.measured));
         })
-        .def("solve_v", [](const Design& p,bool trust) {
+        .def("solve_v", [](const Design& p,bool trust,nb::object callback) {
+            const bool observe=!callback.is_none();
             auto [x,report]=[&] {
                 nb::gil_scoped_release release;
-                return p.solve_v(trust);
+                if (!observe) return p.solve_v(trust);
+                return solve_variant(p,[&](const VariantEvent& e) {
+                    nb::gil_scoped_acquire lock;
+                    nb::dict row;
+                    row["event"]=e.kind;
+                    row["iteration"]=e.iteration;
+                    row["attempt"]=e.attempt;
+                    row["values"]=e.x;
+                    row["merit"]=e.merit;
+                    row["damping"]=e.damping;
+                    row["rejected"]=e.rejected;
+                    if (e.reason) row["reason"]=e.reason;
+                    if (std::isfinite(e.pred)) row["predicted_reduction"]=e.pred;
+                    if (std::isfinite(e.rho)) row["agreement"]=e.rho;
+                    if (std::string(e.kind)=="stop") row["stop"]=e.status;
+                    callback(row);
+                },trust);
             }();
             return nb::make_tuple(x,report);
-        },nb::arg("trust")=false)
-        .def("solve", [](const Design& p,nb::callable dot,nb::callable gradient,nb::callable factor) {
+        },nb::arg("trust")=false,"callback"_a=nb::none())
+        .def("solve", [](const Design& p,nb::callable dot,nb::callable gradient,nb::callable factor,nb::object callback) {
             PythonAlgebra math{dot,gradient,factor};
-            auto [x,report]=p.solve(math);
+            auto [x,report]=p.solve(math,[&](const char* event,int i,const Column& values,
+                                            double merit,double damping,int rejected) {
+                if (callback.is_none()) return;
+                nb::dict row;
+                row["event"]=event;
+                row["iteration"]=i;
+                row["values"]=values;
+                row["merit"]=merit;
+                row["damping"]=damping;
+                row["rejected"]=rejected;
+                callback(row);
+            });
             return nb::make_tuple(x,report);
-        });
+        },"dot"_a,"gradient"_a,"factor"_a,"callback"_a=nb::none());
     m.def("ordered_trace", [table](Table data, double launch, double pupil,
                               double power, double wavelength, std::size_t rays, std::size_t batch,
                               std::size_t workers, std::size_t offset, bool detailed,
