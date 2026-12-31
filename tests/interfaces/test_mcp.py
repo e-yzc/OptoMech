@@ -421,3 +421,16 @@ def test_sequential_surface_focus():
     assert "bench_yaml" not in report
     assert "sequential-surfaces" in report["prescription_yaml"]
     assert report["optimization"]["rms_mm"] < 0.01
+
+
+def test_surface_aiming_and_imaging_mcp():
+    from pathlib import Path
+
+    example = Path(__file__).parents[2] / "examples/sequential/doublet.yaml"
+    result = call("sequential_design", {"scene_path": str(example), "optimize": True, "focus_gap_mm": [10, 200],
+                                        "aiming": "iterative", "imaging": True, "samples": 96, "field_deg": [1, -2]})
+    assert not result.is_error
+    report = result.structured_content
+    assert report["fields"][0]["by_source"]["source_1"]["aiming"]["failed"] == 0
+    assert report["imaging"]["field_deg"] == [1, -2]
+    assert "aiming: iterative" in report["prescription_yaml"]

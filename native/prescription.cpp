@@ -292,7 +292,7 @@ static om::ordered::Summary trace_colour(const Scene& scene, std::size_t i, doub
     const auto faces = colour_faces(scene,i);
     auto run=geometry_only ? om::ordered::trace<true> : om::ordered::trace<false>;
     return run(faces,src.position[0],pupil,src.power,src.wavelength_nm,rays,batch,workers,
-                              nullptr,image,0,nullptr,nullptr,field,nullptr,{},{},0);
+                              nullptr,image,0,nullptr,nullptr,field,nullptr,{},{},0,0.,nullptr);
 }
 
 void ordered_image(const Scene& scene, double pupil, const std::string& source, Image& image,

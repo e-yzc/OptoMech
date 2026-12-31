@@ -252,30 +252,64 @@ void bind_ordered(nb::module_& m) {
                               std::size_t workers, std::size_t offset, bool detailed,
                               std::optional<nb::tuple> image, std::array<double,2> field_deg,bool geometry_only,
                               std::optional<double> object_distance, std::size_t stop_index,
-                              const Column& a2,const Mirrors& mirror,const Column& throughput,const Frames& frames) {
-        if (!rays || rays > 100000000 || (detailed && rays > 5000000))
+                              const Column& a2,const Mirrors& mirror,const Column& throughput,const Frames& frames,
+                              bool iterative,std::optional<Matrix> samples,bool aim_detail) {
+        if (!rays || rays > 100000000 || ((detailed || aim_detail || samples) && rays > 5000000))
             throw nb::value_error("Invalid sequential ray count");
-        if (!object_distance && (stop_index || !a2.empty() || !mirror.empty() || !throughput.empty() || !frames.empty()))
+        if (!object_distance && (iterative || stop_index || !a2.empty() || !mirror.empty() || !throughput.empty() || !frames.empty()))
             object_distance=physics::Infinity;
         if (object_distance && !(*object_distance>0))
             throw nb::value_error("Expected a positive object distance or infinity");
         auto faces=table(data,object_distance.has_value(),a2,mirror,throughput,frames);
+        if (aim_detail && !iterative) throw nb::value_error("Aiming diagnostics require iterative aiming");
+        double radius=0.;
+        if (iterative) {
+            if (faces.size()<2 || stop_index>=faces.size()-1)
+                throw nb::value_error("Expected an optical surface as aperture stop");
+            radius=data(stop_index,2);
+            // A converged solution on the rim may lie outside by the
+            // solver tolerance. This allowance applies only to the stop.
+            auto& stop=faces[stop_index];
+            const double rim=radius+2e-12*std::max(1.,radius);
+            stop.radius_sq=physics::square(rim);
+            if (stop.profile) {
+                auto p=std::make_shared<Asphere>(*stop.profile);
+                p->f[physics::APRAD]=rim;
+                stop.profile=p;
+            }
+        }
+        std::vector<Coordinates> points;
+        if (samples) {
+            if (samples->shape(0)!=rays || samples->shape(1)!=2)
+                throw nb::value_error("Expected one normalized pupil pair per ray");
+            points.reserve(rays);
+            for (std::size_t i=0; i<rays; ++i) {
+                const double u=(*samples)(i,0), v=(*samples)(i,1);
+                if (!(u*u+v*v<=1.+1e-14)) throw nb::value_error("Expected points within unit pupil disk");
+                points.push_back({u,v});
+            }
+        }
         auto pixels = image ? optomech::make_image(*image) : optomech::Image{};
         om::Owned<double> detail(detailed ? rays : 0, 9);
+        om::Owned<double> aiming(aim_detail ? rays : 0,7);
         Summary s;
         {
             nb::gil_scoped_release release;
             auto run=geometry_only ? trace<true> : trace<false>;
             s = run(faces, launch, pupil, power, wavelength, rays, batch, workers,
                       detailed ? detail.data() : nullptr, image ? &pixels : nullptr, offset, nullptr, nullptr,
-                      field_deg,nullptr,{},object_distance,stop_index);
+                      field_deg,points.empty() ? nullptr : points.data(),{},object_distance,stop_index,
+                      radius,aim_detail ? aiming.data() : nullptr);
         }
         const auto [w, x, y, rms, mean_opl] = s.metrics();
-        return nb::make_tuple(s.counts[detected], s.counts[clipped], s.counts[missed], s.counts[tir],
+        auto result=nb::make_tuple(s.counts[detected], s.counts[clipped], s.counts[missed], s.counts[tir],
                               w, x, y, rms, mean_opl, optomech::finish_image(pixels),
                               detail.array());
+        if (!iterative) return result;
+        return nb::make_tuple(result,s.failed,s.max_iterations,s.max_residual,aiming.array());
     }, "faces"_a.noconvert(), "launch"_a, "pupil"_a, "power"_a, "wavelength"_a, "rays"_a,
        "batch"_a, "workers"_a, "offset"_a, "detailed"_a=false, "image"_a=nb::none(),
        "field_deg"_a=std::array<double,2>{},"geometry_only"_a=false, "object_distance"_a=nb::none(),
-       "stop_index"_a=0,"a2"_a=Column{},"mirror"_a=Mirrors{},"throughput"_a=Column{},"frames"_a=Frames{});
+       "stop_index"_a=0,"a2"_a=Column{},"mirror"_a=Mirrors{},"throughput"_a=Column{},"frames"_a=Frames{},
+       "iterative"_a=false,"samples"_a=nb::none(),"aim_detail"_a=false);
 }

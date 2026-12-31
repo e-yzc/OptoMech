@@ -73,8 +73,14 @@ class System:
     wavelength_weights: list[float] = field(default_factory=list)
     fields_deg: list[list[float]] = field(default_factory=lambda: [[0.0, 0.0]])
     field_weights: list[float] = field(default_factory=list)
+    aiming: str = "paraxial"
+    optimize: dict | None = None
 
     def __post_init__(self):
+        if self.aiming not in ("paraxial", "iterative"):
+            raise SceneError("aiming must be paraxial or iterative")
+        if self.optimize is not None and not isinstance(self.optimize, dict):
+            raise SceneError("surface optimize must be a mapping")
         self.wavelength_weights = self.wavelength_weights or [1.0] * len(self.wavelengths_nm)
         self.field_weights = self.field_weights or [1.0] * len(self.fields_deg)
         if type(self.primary) is not int or not 1 <= self.primary <= len(self.wavelengths_nm):
@@ -164,6 +170,10 @@ class System:
         for value in [self.name, *(v for s in self.surfaces for v in (s.comment, s.coating))]:
             if not isinstance(value, str) or not value.isprintable():
                 raise SceneError("expected single-line prescription text")
+        if self.optimize is not None:
+            from ..surface_optimize import validate
+
+            validate(self)
 
     def configured(self, overrides: dict) -> System:
         """Apply independent per-surface changes, e.g. {2: {"thickness": 12}}."""
@@ -237,7 +247,12 @@ class System:
         return faces
 
     def data(self):
-        return {"kind": "sequential-surfaces", **asdict(self)}
+        data = {"kind": "sequential-surfaces", **asdict(self)}
+        if self.aiming == "paraxial":
+            del data["aiming"]
+        if self.optimize is None:
+            del data["optimize"]
+        return data
 
     @classmethod
     def from_native(cls, spec: Prescription):
@@ -262,6 +277,8 @@ class System:
 
     def native(self) -> Prescription:
         """Convert to the restricted singlet YAML representation."""
+        if self.aiming != "paraxial" or self.optimize is not None:
+            raise SceneError("singlet YAML cannot represent surface aiming or optimization settings")
         obj, *faces, image = self.surfaces
         if obj != Face(thickness=math.inf) or image != Face():
             raise SceneError("singlet YAML needs a plane object at infinity and a plain image plane")

@@ -269,9 +269,10 @@ def sequential_design(scene_yaml: str | None = None, scene_path: str | None = No
                       weights: list[float] | None = None, field_deg: list[float] | None = None,
                       fields_deg: list[list[float]] | None = None, geometry_only: bool = False,
                       strategy: str | None = None, focus_gap_mm: list[float] | None = None,
-                      configurations: dict[str, Any] | None = None) -> dict[str, Any]:
+                      configurations: dict[str, Any] | None = None, aiming: str | None = None) -> dict[str, Any]:
     """Trace a prescription in surface order. Air-spaced singlets also return bench_yaml.
-    For surface prescriptions, use optimize with focus_gap_mm=[lo, hi] for bounded sensor focus.
+    For surfaces set aiming="iterative" to aim at the physical stop. Use optimize to apply
+    the prescription's surface variables, or focus_gap_mm=[lo, hi] with optimize for sensor focus alone.
     Use configurations to trace named alternatives with overrides keyed by surface number. Use export_only to skip tracing.
     Optimization defaults to the active-set solver. Set strategy="projected" to clip steps to the bounds.
     The experimental strategy="trust-region" reports stop="local" for an unconfirmed local stop.
@@ -288,7 +289,7 @@ def sequential_design(scene_yaml: str | None = None, scene_path: str | None = No
     spec, report = run_design(spec, optimize=optimize, imaging=imaging, export_only=export_only,
                               rays=rays, batch_size=batch_size, samples=samples, defocus_mm=defocus_mm,
                               weights=weights, field_deg=field_deg, fields_deg=fields_deg, geometry_only=geometry_only,
-                              strategy=strategy, focus_gap_mm=focus_gap_mm, configurations=configurations)
+                              strategy=strategy, focus_gap_mm=focus_gap_mm, configurations=configurations, aiming=aiming)
     if optimize:
         report["prescription_yaml"] = yaml.safe_dump(prescription_data(spec), sort_keys=False)
     if isinstance(spec, Prescription) and configurations is None:

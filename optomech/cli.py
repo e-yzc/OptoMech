@@ -73,7 +73,7 @@ def _cmd_sequential(args) -> dict:
                               rays=args.rays, batch_size=args.batch_size, samples=args.samples,
                               defocus_mm=args.defocus_mm, weights=args.weights, field_deg=args.field_deg,
                               fields_deg=args.trace_field_deg, geometry_only=args.geometry_only, strategy=args.strategy,
-                              focus_gap_mm=args.focus_gap_mm, configurations=configurations)
+                              focus_gap_mm=args.focus_gap_mm, configurations=configurations, aiming=args.aiming)
     outputs = {}
     if args.optimize:
         outputs["optimize"] = yaml.safe_dump(prescription_data(spec), sort_keys=False).encode()
@@ -484,6 +484,8 @@ def main(argv: list[str] | None = None) -> int:
     seq.add_argument("--focus-gap-mm", type=float, nargs=2, metavar=("LO", "HI"),
                      help="with --optimize, solve for the signed image gap within these bounds")
     seq.add_argument("--configurations", metavar="CASES.yaml", help="trace named surface overrides")
+    seq.add_argument("--aiming", choices=("paraxial", "iterative"),
+                     help="override pupil aiming, iterative targets the physical stop")
     seq.add_argument("--imaging", action="store_true", help="compute the diffraction PSF and MTF")
     seq.add_argument("--samples", type=int, default=128, help="pupil samples per side for imaging")
     seq.add_argument("--geometry-only", action="store_true",

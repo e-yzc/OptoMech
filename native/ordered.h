@@ -66,7 +66,7 @@ struct Face {
 // Propagate height and slope from the first vertex to the stop. The ray
 // passing through its centre satisfies A*x+B*slope=0, so crosses the
 // unperturbed axis a distance B/A from the first vertex.
-inline double pupil_z(const std::vector<Face>& faces, std::size_t stop) {
+inline double pupil_z(const std::vector<Face>& faces, std::size_t stop, double* height_scale=nullptr) {
     if (faces.size()<2 || stop>=faces.size()-1)
         throw std::invalid_argument("Expected an optical surface as aperture stop");
     double a=1., b=0., c=0., d=1.;
@@ -83,10 +83,11 @@ inline double pupil_z(const std::vector<Face>& faces, std::size_t stop) {
     }
     if (!(std::abs(a)>1e-14) || !std::isfinite(b/a))
         throw std::invalid_argument("Stop has no finite paraxial entrance pupil");
+    if (height_scale) *height_scale=a;
     return faces.front().vertex+b/a;
 }
 
-enum Status { detected, clipped, missed, tir };
+enum Status { detected, clipped, missed, tir, aim_failed };
 template<typename T> struct RayState {
     T x, y, dx, dy, dz, power, opl;
     std::size_t surface;
@@ -199,11 +200,16 @@ OM_RAY_INLINE RayState<T> advance(const Face& f, std::size_t k, bool image, T& z
 
 struct Summary {
     std::size_t counts[4]{};
+    std::size_t failed=0, max_iterations=0;
+    double max_residual=0.;
     double chief_x=0, chief_y=0;
     optomech::reduction::Accumulator weight, sx, sy, sr2, sopl;
 
     void merge(const Summary& s) {
         for (std::size_t i=0; i<4; ++i) counts[i] += s.counts[i];
+        failed+=s.failed;
+        max_iterations=std::max(max_iterations,s.max_iterations);
+        max_residual=std::max(max_residual,s.max_residual);
         weight.add(s.weight.value());
         sx.add(s.sx.value());
         sy.add(s.sy.value());
@@ -219,7 +225,7 @@ struct Summary {
     }
 
     void record(const Ray& r) {
-        ++counts[r.status];
+        ++counts[r.status==aim_failed ? missed : r.status];
         if (r.status != detected) return;
         weight.add(r.power);
         sx.add(r.power * r.x);
@@ -395,6 +401,94 @@ struct Illumination {
 
 using Coordinates = std::array<double,2>;
 
+// Solve in entrance-pupil coordinates. At infinity these translate the
+// incident plane wave, while at finite conjugates they change only direction.
+// Trial intersections ignore vignetting. The final trace reapplies every
+// aperture and coating, even when an earlier face clips an aimed ray.
+struct StopAimer {
+    std::vector<Face> path;
+    const Illumination& beam;
+    double launch, radius, scale, tolerance;
+
+    StopAimer(const std::vector<Face>& faces,std::size_t stop,const Illumination& beam,
+              double launch,double radius,double scale)
+        : path(faces.begin(),faces.begin()+stop+1),beam(beam),launch(launch),radius(radius),
+          scale(scale),tolerance(1e-12*std::max(1.,radius)) {
+        if (!(radius>0 && std::isfinite(radius)))
+            throw std::invalid_argument("Iterative aiming requires a finite stop radius");
+        for (auto& f:path) {
+            f.radius_sq=physics::Infinity;
+            if (f.profile) {
+                auto p=std::make_shared<Asphere>(*f.profile);
+                // The polynomial root search is bounded over twice the
+                // nominal radius. Stay within that validated sag domain.
+                p->f[physics::APRAD]=p->terms.empty() ? physics::Infinity : 2*p->f[physics::APRAD];
+                f.profile=p;
+            }
+        }
+    }
+
+    // Intersect the last row in local coordinates, before its refraction.
+    bool project(double u,double v,Coordinates& xy) const {
+        double z=launch;
+        Ray r=beam.start(u,v,1.);
+        for (std::size_t j=0; j<path.size(); ++j) {
+            r=step<true>(path[j],j,j+1==path.size(),z,r);
+            if (r.status!=detected) return false;
+        }
+        xy={r.x,r.y};
+        return std::isfinite(r.x) && std::isfinite(r.y);
+    }
+
+    struct Solution {
+        Coordinates input{}, hit{};
+        double residual=physics::Infinity;
+        std::size_t iterations=0;
+        bool converged=false;
+    };
+
+    Solution solve(Coordinates target) const {
+        for (auto& t:target) t*=radius;
+        // A maps a paraxial entrance-pupil height onto stop height, even
+        // when a powered front group inverts the pupil.
+        Solution s;
+        s.input={target[0]/scale,target[1]/scale};
+        if (!project(s.input[0],s.input[1],s.hit)) {
+            s.input={0.,0.};
+            if (!project(0.,0.,s.hit)) return s;
+        }
+        auto error=[&](Coordinates hit) { return std::hypot(hit[0]-target[0],hit[1]-target[1]); };
+        s.residual=error(s.hit);
+        while (s.residual>tolerance && s.iterations<16) {
+            ++s.iterations;
+            const auto [u,v]=s.input;
+            const double h=1e-6*std::max({1.,std::abs(u),std::abs(v)});
+            Coordinates xp,xm,yp,ym;
+            if (!project(u+h,v,xp) || !project(u-h,v,xm) ||
+                !project(u,v+h,yp) || !project(u,v-h,ym)) break;
+            const double a=xp[0]-xm[0], b=yp[0]-ym[0], c=xp[1]-xm[1], d=yp[1]-ym[1];
+            const double det=a*d-b*c;
+            if (!(std::abs(det)>1e-13*(a*a+b*b+c*c+d*d))) break;
+            const double x=target[0]-s.hit[0], y=target[1]-s.hit[1];
+            const double du=2*h*(d*x-b*y)/det, dv=2*h*(a*y-c*x)/det;
+            bool improved=false;
+            for (double alpha=1.; alpha>=1./256; alpha*=.5) {
+                Coordinates next;
+                if (project(u+alpha*du,v+alpha*dv,next) && error(next)<s.residual) {
+                    s.input={u+alpha*du,v+alpha*dv};
+                    s.hit=next;
+                    s.residual=error(next);
+                    improved=true;
+                    break;
+                }
+            }
+            if (!improved) break;
+        }
+        s.converged=s.residual<=tolerance;
+        return s;
+    }
+};
+
 inline void launch_strip(Columns& out, const Illumination& beam, double launch, double pupil,
                          double incident, const Coordinates* points, std::size_t count,
                          std::size_t first, std::size_t n) {
@@ -428,7 +522,8 @@ inline Summary trace(const std::vector<Face>& faces, double launch, double pupil
                      double* output = nullptr, optomech::Image* image = nullptr, std::size_t offset = 0,
                      double* sphere = nullptr, MeritSample* merit = nullptr,
                      std::array<double,2> field_deg = {}, const Coordinates* pupil_cache=nullptr,
-                     Resume saved={}, std::optional<double> object_distance={}, std::size_t stop_index=0) {
+                     Resume saved={}, std::optional<double> object_distance={}, std::size_t stop_index=0,
+                     double stop_radius=0., double* aim_detail=nullptr) {
     if (faces.empty() || !count || !batch_size || !workers)
         throw std::invalid_argument("Expected ordered faces and positive ray, batch and worker counts");
     if (geometry_only && (output || image || sphere || merit))
@@ -445,13 +540,20 @@ inline Summary trace(const std::vector<Face>& faces, double launch, double pupil
     const double incident = geometry_only ? 1. : power * (1. / count);
     const bool finite=object_distance && std::isfinite(*object_distance);
     if (finite) launch=faces.front().vertex-*object_distance;
-    const double entrance=object_distance ? pupil_z(faces,stop_index) : faces.front().vertex;
+    double height_scale=1.;
+    const double entrance=object_distance ? pupil_z(faces,stop_index,&height_scale) : faces.front().vertex;
     const Illumination beam(field_deg, launch-entrance,finite,faces.front().index);
+    std::optional<StopAimer> aimer;
+    if (stop_radius) {
+        if (!object_distance || saved.columns) throw std::invalid_argument("Invalid aiming prescription");
+        aimer.emplace(faces,stop_index,beam,launch,stop_radius,height_scale);
+    }
     // Compute moments about the chief to avoid subtracting the square of
     // a large image height from a nearly identical second moment.
     const bool off_axis=beam.tilted || bool(faces.front().pose);
     if (off_axis) {
-        Ray chief=beam.start(0.,0.,incident);
+        const auto uv=aimer ? aimer->solve({0.,0.}).input : Coordinates{0.,0.};
+        Ray chief=beam.start(uv[0],uv[1],incident);
         double z=launch;
         for (std::size_t j=0; j<faces.size() && chief.status==detected; ++j)
             chief=step<geometry_only>(faces[j],j,j+1==faces.size(),z,chief);
@@ -472,16 +574,38 @@ inline Summary trace(const std::vector<Face>& faces, double launch, double pupil
                 std::size_t k = saved.face;
                 if (saved.columns)
                     std::memcpy(&lanes[k%2],saved.columns+base/strip,sizeof(Columns));
-                else
+                else if (!aimer)
                     launch_strip(lanes[0],beam,launch,pupil,incident,pupil_cache,count,first+base,n);
                 // If any lane is exceptional, restart just this face from
                 // intact input columns and classify each crossing separately.
-                while (k+1 < faces.size() && transmit_strip<geometry_only>(faces[k], n, lanes[k%2], lanes[1-k%2])) ++k;
+                while (!aimer && k+1 < faces.size() && transmit_strip<geometry_only>(faces[k], n, lanes[k%2], lanes[1-k%2])) ++k;
                 const auto& input = lanes[k%2];
                 Summary local;
                 for (std::size_t i=0; i<n; ++i) {
-                    double z = input.z[i];
-                    Ray r = input.read(i);
+                    double z=launch;
+                    Ray r;
+                    if (aimer) {
+                        const auto index=first+base+i;
+                        const auto [u,v]=pupil_cache ? pupil_cache[index] : optomech::sunflower(index,count);
+                        const auto aim=aimer->solve({u,v});
+                        auto& stats=collect ? local : pending;
+                        stats.max_iterations=std::max(stats.max_iterations,aim.iterations);
+                        if (aim.converged) {
+                            stats.max_residual=std::max(stats.max_residual,aim.residual);
+                            r=beam.start(aim.input[0],aim.input[1],incident);
+                        } else {
+                            ++stats.failed;
+                            r={0.,0.,0.,0.,0.,0.,0.,stop_index,aim_failed};
+                        }
+                        if (aim_detail) {
+                            const double row[]={aim.input[0],aim.input[1],aim.hit[0],aim.hit[1],
+                                                aim.residual,double(aim.iterations),double(aim.converged)};
+                            std::copy_n(row,7,aim_detail+index*7);
+                        }
+                    } else {
+                        z=input.z[i];
+                        r=input.read(i);
+                    }
                     for (auto j=k; j<faces.size() && r.status == detected; ++j) {
                         if (sphere && j+1 == faces.size()) {
                             // Reference sphere centred on the chief image point in air.

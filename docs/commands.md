@@ -1067,7 +1067,16 @@ For a [surface table](../optomech/scene/guide/sequential.md#trace-a-surface-tabl
 use the full CLI or `uv run optomech sequential FILE`. Add `--configurations cases.yaml`
 for named surface overrides or `--focus-gap-mm LO HI --optimize solved.yaml` to
 focus a planar sensor. Use `irradiance FILE image --sequential --size-mm 16 16`
-for a geometric image. Bench export and diffraction require singlet geometry.
+for a geometric image. Bench export requires singlet geometry.
+
+Use `--aiming iterative` to solve for each physical stop intercept. For a
+[surface optimization plan](surface-optimization.md), combine `--optimize solved.yaml`
+and `--imaging` to compute diffraction at the selected design. The first
+prescribed field is imaged unless overridden by `--field-deg X Y`.
+
+```sh
+uv run optomech sequential examples/sequential/optimize_doublet.yaml --optimize solved.yaml --imaging --samples 256
+```
 
 For singlets use `optomech sequential FILE --optimize solved.yaml` for a bounded active-set solve.
 Add `--strategy projected` to compare with steps clipped to the permitted range.
@@ -1085,7 +1094,7 @@ uv run optomech sequential examples/sequential/singlet.yaml --export-only --benc
 uv run optomech trace singlet_bench.yaml
 ```
 
-The MCP tool `sequential_design` returns `bench_yaml` inline. Set `export_only=true` to skip tracing.
+For singlets the MCP tool `sequential_design` returns `bench_yaml` inline. Set `export_only=true` to skip tracing.
 Use `--optimize solved.yaml` to apply the bounded variables before tracing and export.
 Add `--imaging --samples 256` for the diffraction PSF and MTF, `--png spot.png` to
 plot both and `--defocus-mm -0.05 0 0.05` to compare image planes. Use new filenames.

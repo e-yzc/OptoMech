@@ -3,7 +3,7 @@
 from __future__ import annotations
 
 import math
-from dataclasses import asdict
+from dataclasses import asdict, replace
 from typing import TYPE_CHECKING
 
 from ..scene import SceneError, _is_number
@@ -144,28 +144,35 @@ class PreparedPrescription:
     def _geometry(scene):
         return [(f.origin[0], f.curvature, f.aperture_radius) for f in scene.surfaces]
 
-    def optimize(self, *, batch_size: int = 65536, fields_deg=None, strategy: str = "active-set") -> tuple[Prescription, dict]:
+    def optimize(self, *, batch_size: int = 65536, fields_deg=None,
+                 strategy: str = "active-set") -> tuple[Prescription | System, dict]:
         """Return a new prescription and convergence report. The prepared input stays fixed."""
+        if self.surface_trace is not None:
+            from .surface_optimize import solve as solve_surfaces
+
+            return solve_surfaces(self, batch_size, fields_deg, strategy)
         from .optimize import solve
 
-        if self.surface_trace is not None:
-            raise SceneError("surface optimization requires explicit focus_gap_mm bounds")
         return solve(self, batch_size, fields_deg, strategy)
 
     def exit_pupil(self, wavelength_nm: float) -> dict:
-        """Radial complex field for unit incident amplitude, referenced to the axial image point."""
+        """Complex pupil field, sampled in 2D for a surface table or radially for singlets."""
+        if self.surface_trace is not None:
+            from .surface_imaging import exit_pupil as surface_pupil
+
+            return surface_pupil(self, wavelength_nm)
         from .imaging import exit_pupil
 
-        if self.surface_trace is not None:
-            raise SceneError("exit pupil field calculation requires a singlet prescription")
         return exit_pupil(self, wavelength_nm)
 
     def imaging(self, *, samples: int = 128, defocus_mm=None, weights=None, field_deg=None) -> dict:
         """Scalar diffraction at the sensor. Optional field_deg gives horizontal and vertical incident angles."""
+        if self.surface_trace is not None:
+            from .surface_imaging import imaging as surface_imaging
+
+            return surface_imaging(self, samples=samples, defocus_mm=defocus_mm, weights=weights, field_deg=field_deg)
         from .imaging import imaging
 
-        if self.surface_trace is not None:
-            raise SceneError("diffraction imaging requires a singlet prescription, use irradiance for geometric images")
         return imaging(self, samples=samples, defocus_mm=defocus_mm, weights=weights, field_deg=field_deg)
 
     def _run(self, source, batch_size: int, detailed: bool = False, image: tuple | None = None,
@@ -197,7 +204,7 @@ class PreparedPrescription:
         """Summarize each wavelength. Optional ray rows are in global launch order within each source.
 
         Columns are detector-local x, y (mm), local dx, dy, dz, power, OPL (mm), zero-based
-        terminal surface, and status (0 detected, 1 clipped, 2 missed, 3 TIR). For rejected
+        terminal surface, and status (0 detected, 1 clipped, 2 missed, 3 TIR, 4 aiming failed). For rejected
         rays only the terminal surface and status are meaningful. Geometry-only
         summaries weight each surviving ray equally and omit power and OPL.
         """
@@ -256,8 +263,19 @@ class PreparedPrescription:
 def run_design(spec: Prescription | System, *, optimize: bool = False, imaging: bool = False,
                export_only: bool = False, rays: int = 200, batch_size: int = 65536, geometry_only: bool = False,
                samples: int = 128, defocus_mm=None, weights=None, field_deg=None, fields_deg=None,
-               strategy: str | None = None, focus_gap_mm=None, configurations=None) -> tuple[Prescription | System, dict]:
+               strategy: str | None = None, focus_gap_mm=None, configurations=None,
+               aiming: str | None = None) -> tuple[Prescription | System, dict]:
     """Optimize when requested, then evaluate the chosen prescription."""
+    if aiming is not None:
+        if isinstance(spec, Prescription):
+            if aiming != "paraxial":
+                from .exchange import System
+
+                if spec.optimize:
+                    raise SceneError("use surface YAML with surface variables to optimize with iterative aiming")
+                spec = replace(System.from_native(spec), aiming=aiming)
+        else:
+            spec = replace(spec, aiming=aiming)
     if strategy is not None and not optimize:
         raise SceneError("Selecting a sequential strategy requires optimization")
     requested_image = imaging or defocus_mm is not None or weights is not None or field_deg is not None
@@ -269,8 +287,10 @@ def run_design(spec: Prescription | System, *, optimize: bool = False, imaging: 
         return spec, trace_configurations(spec, configurations, rays=rays, batch_size=batch_size,
                                           geometry_only=geometry_only, fields_deg=fields_deg)
     if focus_gap_mm is not None:
-        if not optimize or strategy or fields_deg is not None or requested_image:
-            raise SceneError("focus_gap_mm needs optimization with the prescription fields and no strategy or imaging")
+        if not isinstance(spec, Prescription) and spec.optimize is not None:
+            raise SceneError("choose either a surface optimize plan or focus_gap_mm")
+        if not optimize or strategy or fields_deg is not None:
+            raise SceneError("focus_gap_mm needs optimization with the prescription fields and no strategy")
     if export_only:
         if not isinstance(spec, Prescription):
             raise SceneError("bench export requires an air-spaced singlet prescription")
@@ -291,6 +311,7 @@ def run_design(spec: Prescription | System, *, optimize: bool = False, imaging: 
     report = (prepared.trace(batch_size=batch_size, geometry_only=geometry_only) if fields_deg is None
               else prepared.trace_fields(fields_deg, batch_size=batch_size, geometry_only=geometry_only))
     if optimize:
+        report.pop("warning", None)
         for row in report.get("fields", [report]):
             row.pop("warning", None)
         report["optimization"] = solution

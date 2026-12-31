@@ -50,3 +50,53 @@ def test_weighted_image(source):
     assert image["excluded_power"] == 0
     with pytest.raises(SceneError, match="size_mm"):
         prepared.irradiance()
+
+
+PLAN = EXAMPLE.with_name("optimize_doublet.yaml")
+
+
+def test_surface_optimization_and_diffraction_cli(tmp_path, capsys):
+    solved = tmp_path / "solved.yaml"
+    args = [
+        "sequential",
+        str(PLAN),
+        "--optimize",
+        str(solved),
+        "--imaging",
+        "--samples",
+        "96",
+        "--defocus-mm",
+        "-0.1",
+        "0.1",
+        "--rays",
+        "73",
+    ]
+    assert cli.main(args) == 0
+    report = json.loads(capsys.readouterr().out)
+    assert "warning" not in report and all("warning" not in f for f in report["fields"])
+    assert report["aiming"] == "iterative"
+    assert report["optimization"]["rms_mm"] < 0.02
+    assert len(report["imaging"]["through_focus"]) == 2
+    assert report["imaging"]["mtf"][0] == pytest.approx(1)
+    spec = load_prescription(solved)
+    assert spec.aiming == "iterative" and spec.optimize == load_prescription(PLAN).optimize
+    assert spec.surfaces[2].radius == report["optimization"]["variables"][0]["value"]
+    assert cli.main(["sequential", str(solved), "--aiming", "paraxial"]) == 0
+    fixed = json.loads(capsys.readouterr().out)
+    assert fixed["aiming"] == "paraxial"
+    assert "warning" in fixed
+
+
+def test_surface_solver_settings_exchange(tmp_path):
+    from optomech.sequential.exchange import convert
+
+    copy = tmp_path / "copy.yaml"
+    convert(PLAN, copy, strict=True)
+    assert load_prescription(copy) == load_prescription(PLAN)
+    target = tmp_path / "fixed.json"
+    with pytest.raises(SceneError, match="optimization plan"):
+        convert(PLAN, target, strict=True)
+    assert not target.exists()
+    assert len(convert(PLAN, target)["warnings"]) == 2
+    fixed = load_prescription(target)
+    assert fixed.optimize is None and fixed.aiming == "paraxial"

@@ -16,6 +16,10 @@ COUNT = 73
 
 @pytest.fixture(scope="module")
 def objective():
+    return _doublet(50., 40.)
+
+
+def _doublet(front_radius, gap):
     """Construct the reference directly so no OptoMech index, sag or interchange code is shared."""
     pytest.importorskip("optiland")
     from optiland.materials import Material
@@ -26,9 +30,9 @@ def objective():
     lens = Optic()
     lens.surfaces.add(index=0, thickness=200)
     lens.surfaces.add(index=1, thickness=3, is_stop=True)
-    lens.surfaces.add(index=2, radius=50, thickness=4, material=bk7)
+    lens.surfaces.add(index=2, radius=front_radius, thickness=4, material=bk7)
     lens.surfaces.add(index=3, radius=-25, thickness=2, material=sf5)
-    lens.surfaces.add(index=4, radius=-80, conic=-0.5, thickness=40, surface_type="even_asphere",
+    lens.surfaces.add(index=4, radius=-80, conic=-0.5, thickness=gap, surface_type="even_asphere",
                       coefficients=[0., 1e-7, -2e-10], tol=1e-14, max_iter=100)
     lens.surfaces.add(index=5)
     lens.set_aperture("EPD", 4.)
@@ -138,3 +142,94 @@ def test_tilted_system_in_exported_optic(mirror, record):
     reference = f"Optiland {version('optiland')}"
     record(f"{label} image XY (mm)", got[:, :2], np.column_stack((rays.x, rays.y)), 1e-10, reference)
     record(f"{label} direction", got[:, 2:5], np.column_stack((rays.L, rays.M, rays.N)), 1e-12, reference)
+
+
+@pytest.mark.parametrize("distance", [np.inf, 200.])
+def test_iterative_internal_stop(distance, record):
+    """Aim through a strong positive singlet. Each engine solves its own nonlinear inverse."""
+    pytest.importorskip("optiland")
+    from optiland.materials import IdealMaterial
+    from optiland.optic import Optic
+
+    from optomech.sequential.exchange import Face, System
+
+    lens = Optic()
+    lens.surfaces.add(index=0, thickness=distance)
+    lens.surfaces.add(index=1, radius=24, thickness=5, material=IdealMaterial(1.6))
+    lens.surfaces.add(index=2, radius=-40, thickness=8)
+    lens.surfaces.add(index=3, is_stop=True, thickness=16)
+    lens.surfaces.add(index=4)
+    lens.set_aperture("float_by_stop_size", 6.)
+    lens.fields.set_type("angle")
+    lens.fields.add(x=0., y=0.)
+    lens.fields.add(x=0., y=6.)
+    lens.wavelengths.add(.55, is_primary=True)
+    lens.ray_tracer.set_aiming("iterative", max_iter=35, tol=1e-12)
+    system = System("internal stop", 9.8159509202454, [550.], [
+        Face(thickness=distance), Face(radius=24, thickness=5, material=1.6, semi_diameter=12),
+        Face(radius=-40, thickness=8, semi_diameter=10), Face(stop=True, thickness=16, semi_diameter=3), Face(),
+    ], fields_deg=[[0., 6.]], aiming="iterative")
+    prepared = PreparedPrescription(system, rays=COUNT)
+    j = np.arange(COUNT)
+    angle = j * (np.pi * (3 - np.sqrt(5.)))
+    r = np.sqrt(j / (COUNT - 1))
+    pupil = np.column_stack((r * np.cos(angle), r * np.sin(angle)))
+    rays = lens.trace_generic(np.zeros(COUNT), np.ones(COUNT), *pupil.T, .55)
+    stop = np.column_stack((lens.surfaces[3].x, lens.surfaces[3].y))
+    solution = prepared.surface_trace.aim(0, (0., 6.), pupil)
+    assert solution["converged"].all()
+    assert solution["iterations"].max() > 0
+    block = prepared.trace(detailed=True, batch_size=13)["by_source"]["source_1"]
+    assert block["hits"] == block["aiming"]["converged"] == COUNT
+    got = block["rays"]
+    reference = f"Optiland {version('optiland')} iterative"
+    record("aimed stop XY (mm)", solution["stop_xy_mm"], stop, 1e-9, reference)
+    record("aimed image XY (mm)", got[:, :2], np.column_stack((rays.x, rays.y)), 1e-9, reference)
+    record("aimed image direction", got[:, 2:5], np.column_stack((rays.L, rays.M, rays.N)), 1e-10, reference)
+
+
+def _reference_rms(front_radius, gap):
+    """Field-weighted variance from Optiland ray positions and unpolarized Fresnel power."""
+    from optiland.rays import RealRays
+    from reference import fresnel_transmission
+
+    lens = _doublet(front_radius, gap)
+    moments = []
+    for field in FIELDS:
+        origin, direction = _launch(field)
+        positions, slopes, powers = [], [], []
+        for nm, weight in zip(WAVES, (1, 2, 1), strict=True):
+            rays = RealRays(*origin.T, *direction.T, np.ones(COUNT), np.full(COUNT, nm / 1000))
+            lens.surfaces.trace(rays)
+            ns = [float(np.asarray(lens.surfaces[i].material_post.n(nm / 1000)).item()) for i in (2, 3)]
+            group = dict(position=[6, 0, 0], radii=[front_radius, -25, -80], thicknesses=[4, 2], materials=ns)
+            positions.append(np.column_stack((rays.x, rays.y)))
+            slopes.append(np.column_stack((rays.L / rays.N, rays.M / rays.N)))
+            powers.append(weight * fresnel_transmission(lens, [group], nm)["mean"])
+        xy, power = np.concatenate(positions), np.concatenate(powers)
+        slope = np.concatenate(slopes)
+        xy -= np.average(xy, axis=0, weights=power)
+        slope -= np.average(slope, axis=0, weights=power)
+        moments.append([np.average(v.sum(axis=1), weights=power) for v in (xy*xy, xy*slope, slope*slope)])
+    # Independent best gap for the given radius. The intercept on a translated
+    # sensor moves linearly with gap, so the weighted variance is quadratic.
+    a, b, c = np.average(moments, axis=0, weights=[1., .5])
+    return np.sqrt(a), gap - b/c, np.sqrt(a - b*b/c)
+
+
+def test_optimized_polychromatic_lens(record):
+    pytest.importorskip("optiland")
+    spec = load_prescription(EXAMPLE.with_name("optimize_doublet.yaml"))
+    solved, report = PreparedPrescription(spec, rays=COUNT).optimize()
+    front, gap = solved.surfaces[2].radius, solved.surfaces[4].thickness
+    assert report["converged"]
+    assert front == 35.  # active lower bound
+    before, _, _ = _reference_rms(50., 40.)
+    after, predicted, _ = _reference_rms(front, gap)
+    _, _, neighboring_best = _reference_rms(front + 0.1, gap)
+    assert after < neighboring_best
+    assert after < 0.02 * before
+    reference = f"Optiland {version('optiland')} with Fresnel weights"
+    record("starting polychromatic RMS (mm)", report["initial_rms_mm"], before, 1e-10, reference)
+    record("optimized polychromatic RMS (mm)", report["rms_mm"], after, 1e-10, reference)
+    record("optimized gap at active radius bound (mm)", gap, predicted, 1e-6, reference)

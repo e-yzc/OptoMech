@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import json
 from copy import deepcopy
+from dataclasses import replace
 from pathlib import Path
 
 import yaml
@@ -69,6 +70,12 @@ def convert(source: str | Path, output: str | Path, *, native: bool = False, str
     suffix = path.suffix.lower()
     if native and suffix not in (".yaml", ".yml"):
         raise SceneError("--native requires YAML output")
+    if native or suffix not in (".yaml", ".yml"):
+        if system.optimize is not None:
+            warnings.append("exporting fixed geometry without the OptoMech optimization plan")
+        if system.aiming != "paraxial":
+            warnings.append("configure iterative aiming separately in the destination program")
+        system = replace(system, optimize=None, aiming="paraxial")
     if suffix in (".yaml", ".yml"):
         if native:
             if any(face.comment for face in system.surfaces[2:-1:2]):

@@ -42,7 +42,7 @@ def _launch_depth(face: Face, pupil: float) -> float:
         depth = max(0.0, -1 / face.radius) * radius**2
         for order, coefficient in enumerate([face.a2, *face.asphere], 1):
             if coefficient < 0:
-                depth -= coefficient * radius**(2 * order)
+                depth -= coefficient * radius ** (2 * order)
         if math.isfinite(depth):
             return max(10.0, radius, depth + 1.0)
     except OverflowError:
@@ -80,9 +80,12 @@ class SurfaceTrace:
         if len(stops) != 1:
             raise SceneError("surface tracing requires an explicit aperture stop")
         self.stop = stops[0]
+        self.iterative = spec.aiming == "iterative"
+        stop_radius = spec.surfaces[self.stop].semi_diameter
+        if self.iterative and not stop_radius:
+            raise SceneError("iterative aiming requires a finite semi_diameter on the stop")
         self.pupil = spec.entrance_pupil_mm
         if self.pupil is None:
-            stop_radius = spec.surfaces[self.stop].semi_diameter
             if self.stop != 1 or not stop_radius:
                 raise SceneError("specify entrance_pupil_mm for this stop")
             self.pupil = 2 * stop_radius
@@ -94,7 +97,7 @@ class SurfaceTrace:
         transformed = False
         for i, (s, (position, rotation)) in enumerate(zip(spec.surfaces[1:], spec.frames(), strict=True), 1):
             if s.coordinate_break or s.transformed:
-                if i <= self.stop:
+                if i <= self.stop and not self.iterative:
                     raise SceneError(f"surface {i}: coordinate changes must follow the aperture stop")
                 transformed = True
             if not s.coordinate_break:
@@ -137,19 +140,68 @@ class SurfaceTrace:
         self.powers = [w / total for w in spec.wavelength_weights]
         self.chief_ray_ids = {f"source_{i + 1}": i * rays for i in range(len(self.tables))}
 
-    def run(self, i, field, batch_size, *, geometry_only=False, detailed=False, image=None, incident=None):
+    def _points(self, i, field, xy):
+        from .design import normalize_fields
+
+        if type(i) is not int or not 0 <= i < len(self.tables):
+            raise SceneError("expected a zero-based wavelength index")
+        try:
+            points = np.ascontiguousarray(xy, dtype=np.float64)
+        except (ValueError, TypeError, OverflowError) as exc:
+            raise SceneError("expected numeric pupil coordinates") from exc
+        if points.ndim != 2 or points.shape[1] != 2 or not 1 <= len(points) <= 5_000_000:
+            raise SceneError("expected 1 to 5000000 normalized pupil coordinate pairs")
+        return normalize_fields([field])[0], points
+
+    def sample(self, i, field, xy):
+        """Trace normalized pupil points in order with unit total incident power."""
+        field, points = self._points(i, field, xy)
+        return self.run(i, field, 65536, detailed=True, incident=1.0, samples=points)[-1]
+
+    def aim(self, i, field, xy):
+        """Solve normalized stop targets, independently of the configured trace mode.
+
+        Entrance coordinates are offsets from the paraxial chief at the
+        entrance pupil. The physical trace can still clip a converged ray.
+        """
+        field, points = self._points(i, field, xy)
+        data = self.run(i, field, 65536, samples=points, aim_detail=True)
+        return dict(
+            entrance_xy_mm=data[:, :2],
+            stop_xy_mm=data[:, 2:4],
+            residual_mm=data[:, 4],
+            iterations=data[:, 5].astype(int),
+            converged=data[:, 6].astype(bool),
+        )
+
+    def run(
+        self,
+        i,
+        field,
+        batch_size,
+        *,
+        geometry_only=False,
+        detailed=False,
+        image=None,
+        incident=None,
+        samples=None,
+        aim_detail=False,
+        aim_stats=None,
+    ):
         if type(batch_size) is not int or batch_size < 1:
             raise SceneError("batch_size must be a positive integer")
         power = self.powers[i] if incident is None else incident
+        count = self.rays if samples is None else len(samples)
+        iterative = self.iterative or aim_detail
         try:
-            return native.ordered_trace(
+            result = native.ordered_trace(
                 self.tables[i],
                 self.launch,
                 self.pupil,
                 power,
                 self.system.wavelengths_nm[i],
-                self.rays,
-                min(batch_size, self.rays),
+                count,
+                min(batch_size, count),
                 workers(),
                 i * self.rays,
                 detailed,
@@ -162,9 +214,24 @@ class SurfaceTrace:
                 self.mirror,
                 self.throughput,
                 self.frames,
+                iterative,
+                samples,
+                aim_detail,
             )
         except ValueError as exc:
             raise SceneError(str(exc)) from None
+        if iterative:
+            result, failed, iterations, residual, data = result
+            if aim_detail:
+                return data
+            if aim_stats is not None:
+                aim_stats.update(
+                    converged=count - failed,
+                    failed=failed,
+                    max_iterations=iterations,
+                    max_residual_mm=residual if failed < count else None,
+                )
+        return result
 
     def trace(self, fields, *, batch_size, detailed, geometry_only, multiple=False):
         from .design import normalize_fields
@@ -180,6 +247,7 @@ class SurfaceTrace:
             name=self.system.name,
             entrance_pupil_mm=self.pupil,
             stop_surface=self.stop,
+            aiming=self.system.aiming,
             primary=self.system.primary,
             surface_numbers=self.numbers,
             image_gap_mm=self.system.surfaces[-2].thickness,
@@ -189,12 +257,15 @@ class SurfaceTrace:
         )
         if geometry_only:
             common["geometry_only"] = True
+        if self.system.optimize is not None:
+            common["warning"] = "Traced the fixed prescription. The optimize block was not applied."
         reports = []
         for field, weight in zip(angles, weights, strict=True):
             rows = {}
             for i, name in enumerate(self.chief_ray_ids):
+                aim_stats = {}
                 hits, clipped, missed, tir, power, x, y, rms, opl, _, data = self.run(
-                    i, field, batch_size, detailed=detailed, geometry_only=geometry_only
+                    i, field, batch_size, detailed=detailed, geometry_only=geometry_only, aim_stats=aim_stats
                 )
                 row = dict(
                     wavelength_nm=self.system.wavelengths_nm[i],
@@ -211,6 +282,8 @@ class SurfaceTrace:
                 )
                 if detailed:
                     row["rays"] = data
+                if aim_stats:
+                    row["aiming"] = aim_stats
                 rows[name] = row
             reports.append(dict(**common, field_deg=list(field), field_weight=weight, by_source=rows))
         if multiple or len(reports) > 1:

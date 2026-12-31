@@ -291,7 +291,7 @@ surface YAML, ZMX, SEQ and Optiland JSON. Input that raises conversion warnings
 must be reviewed with `sequential-convert` before tracing. The native ordered
 kernel traces each interface directly, including the glass-to-glass boundary
 inside a cemented group. Use `--native` on conversion only when you need
-air-spaced singlet YAML for the bench, diffraction or lens-variable optimizer.
+air-spaced singlet YAML for bench conversion.
 
 ```sh
 uv run optomech sequential examples/sequential/doublet.yaml --rays 1000
@@ -300,9 +300,9 @@ uv run optomech irradiance focused.yaml image --sequential --size-mm 16 16 --bin
 ```
 
 Give one explicit stop and a pupil diameter. A first-face stop can supply the
-diameter from its clear aperture. Each wavelength uses the paraxial entrance
-pupil imaged through the surfaces before the stop. This does not correct pupil
-aberrations by iterative ray aiming. The first vertex is at z = 0. An object
+diameter from its clear aperture. By default each wavelength uses the
+paraxial entrance pupil imaged through the surfaces before the stop.
+The first vertex is at z = 0. An object
 distance of infinity launches a plane wave with its phase referenced to the
 chief ray on the plane at `launch_z_mm`. A positive finite distance launches
 from a point whose chief ray aims at the pupil centre. Fields specify independent
@@ -314,7 +314,7 @@ Use repeated `--trace-field-deg X Y` for an equally weighted override.
 In Python, call `PreparedPrescription(system).trace(detailed=True)` from
 `optomech.sequential.design`. Each ray gives local x, y, three direction
 cosines, power, optical path, physical row index and status (0 detected,
-1 clipped, 2 missed, 3 total internal reflection). Look up the row in
+1 clipped, 2 missed, 3 total internal reflection, 4 aiming failed). Look up the row in
 `surface_numbers` to recover the file surface number, counting the object as 0.
 
 * Use signed gaps after a `mirror: true` surface. Reflection retains the
@@ -324,8 +324,9 @@ cosines, power, optical path, physical row index and status (0 detected,
 * A numeric material sets a constant index. Adding `abbe` specifies a d-line
   index and Abbe number for the Buchdahl dispersion approximation. A polynomial
   asphere needs a finite circular semi-diameter.
-* After the stop, `decenter_mm: [x, y]` and `tilt_deg: [rx, ry, rz]` transform
-  a single face. A `coordinate_break: true` row changes the frame for
+* `decenter_mm: [x, y]` and `tilt_deg: [rx, ry, rz]` transform
+  a single face. Changes up to and including the stop require iterative aiming.
+  A `coordinate_break: true` row changes the frame for
   subsequent surfaces. Rotations apply about x, then y, then z. CODE V
   and Optiland export can fold these rows into physical surface placements.
 
@@ -350,3 +351,59 @@ configuration tables, arbitrary coating stacks, noncircular apertures
 and non-sequential objects remain outside this exchange. CODE V export
 supports even terms from A4 through A20. Check glass names, apertures and
 ray results in the destination program before relying on a conversion.
+
+## Aim at the physical stop
+
+Set `aiming: iterative` on the surface table or pass `--aiming iterative`
+to `sequential`. The default is `paraxial`. Iterative aiming samples the
+physical stop disk uniformly in area. Its finite `semi_diameter` sets the
+target radius even when the entrance pupil diameter suggests another size.
+The native solver starts at the paraxial pupil, traces to the stop in its
+local frame and adjusts each launch by damped Newton iteration. For a finite
+object, this changes ray direction. At infinity it changes the launch point.
+The nominal paraxial pupil must be finite.
+
+Inspect `by_source.source_1.aiming` for counts, maximum iteration count and
+maximum residual among successful rays. The solver allows 16 iterations
+and targets a residual in mm of at most 1e-12 times the larger of one and
+the stop radius in mm. Failed rays count as missed. All clear apertures
+apply on the final trace, so a converged ray can still clip.
+
+In Python, `prepared.surface_trace.aim(0, [0, 6], [[0, 0], [0, 1]])`
+reports the real chief and marginal launch offsets, stop hits, iteration
+counts, residuals and convergence for the first wavelength at 6° vertical
+field. Use `sample` with the same arguments for detailed ray rows in the
+configured aiming mode. Pupil coordinates lie in the unit disk.
+
+## Optimize and image a surface table
+
+The [optimization example](../../../examples/sequential/optimize_doublet.yaml)
+varies the first glass radius and sensor gap of a cemented objective. It
+requires at least 85% transmitted power in each active field and wavelength.
+The merit combines both angular fields and all three wavelengths.
+
+```sh
+uv run optomech sequential examples/sequential/optimize_doublet.yaml --rays 1000 --optimize solved.yaml --imaging --samples 256 --png spot.png
+uv run optomech sequential solved.yaml --field-deg 1 -2 --samples 256 --defocus-mm -0.1 0 0.1
+```
+
+With an `optimize` block, `--optimize` applies the
+[bounded surface solver](../../../docs/surface-optimization.md).
+Inspect the stop reason, convergence, selected values and active bounds.
+Keep the saved YAML to retain the plan and aiming choice. Conversion to
+vendor formats exports fixed geometry and warns about omitted settings.
+To vary just the image gap on a table without a plan, use `--focus-gap-mm`.
+
+Imaging uses a scalar reference sphere and an FFT of the complex pupil.
+The PSF is computed before sensor cropping. The first field supplies the
+default image. Use `--field-deg X Y` to select another. The wavelengths mix
+incoherently using their incident weights and transmitted power.
+`--defocus-mm` offsets the plane along local sensor z. Compare the tangential
+and sagittal MTF, wavelength centroids, pupil power errors and Strehl at
+increasing sample counts. Large focus errors may undersample the phase.
+Bring the sensor near focus or increase `--samples` before using these results.
+In Python, `prepared.exit_pupil(wavelength_nm)` returns the two-dimensional
+complex field, OPD, validity mask and local coordinates at the first field.
+
+MCP `sequential_design` accepts the same YAML plus `aiming`, `optimize`,
+`imaging`, `samples`, `field_deg`, `weights` and `defocus_mm`.
