@@ -75,6 +75,12 @@ def check(folder: Path, *, cad: bool = True, native: bool = False, split: bool =
     assert json.loads(run("trace", scene, "--no-cad", "--ghosts", "2"))["ghost_order"] == 2
     fiber = json.loads(run("trace", EXAMPLES / "fiber_to_fiber.yaml", "--no-collisions"))
     assert abs(fiber["detectors"]["fiber_out"]["fiber"]["coupling"] - 0.408359) < 1e-5
+    fold = EXAMPLES / "tolerancing/fold.yaml"
+    sweep = json.loads(run("tolerance", fold))
+    assert sweep["nominal"]["passed"] and sweep["passed"] == 0
+    mc = json.loads(run("tolerance", fold, "--monte-carlo", "16", "--seed", "73", "--details"))
+    replay = json.loads(run("tolerance", fold, "--replay", "7", "--seed", "73"))
+    assert replay["trials"] == [mc["trials"][7]]
     focus = json.loads(run("optimize", EXAMPLES / "worst_field.yaml", "--no-collisions"))
     assert focus["converged"] and focus["feasible"]
     achromat = EXAMPLES / "achromat.yaml"

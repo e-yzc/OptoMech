@@ -1,3 +1,4 @@
+#include "tolerance.h"
 #include "optimize_bind.h"
 #include "geometric.h"
 #include "ghost_report.h"
@@ -19,6 +20,14 @@ using namespace optomech;
 using Column = om::Array<const double, -1>;
 
 void bind_geometric(nb::module_& m) {
+    using tolerance::Study;
+    nb::class_<Study>(m, "ToleranceStudy")
+        .def("run", &Study::run, nb::call_guard<nb::gil_scoped_release>());
+    m.def("prepare_tolerance", [](const std::string& text, nb::callable part, nb::callable material) {
+        Records records([&](const std::string& key){return nb::cast<std::string>(part(key));},
+                        [&](const std::string& key){return nb::cast<std::string>(material(key));});
+        return Study(parse_scene_yaml(text), records);
+    });
     bind_damped_search(m);
     m.def("default_depths", &default_depths);
     using namespace nb::literals;

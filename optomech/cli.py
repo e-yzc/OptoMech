@@ -33,6 +33,20 @@ def _load_scene(path: str, rays: int | None, allow_large: bool = False) -> Scene
     return scene
 
 
+def _cmd_tolerance(args) -> dict:
+    from .tolerancing import prepare_tolerance
+
+    try:
+        study = prepare_tolerance(args.scene)
+        if args.replay is not None:
+            return study.monte_carlo(1, seed=args.seed, first=args.replay, details=True)
+        if args.monte_carlo is not None:
+            return study.monte_carlo(args.monte_carlo, seed=args.seed, details=args.details)
+        return study.sensitivity()
+    except (OSError, ValueError) as exc:
+        raise SceneError(str(exc)) from exc
+
+
 def _cmd_sequential(args) -> dict:
     import yaml
 
@@ -448,6 +462,15 @@ def main(argv: list[str] | None = None) -> int:
         from .geometric import main as geometric_main
 
         return geometric_main(arguments[1:])
+
+    tol = command("tolerance", _cmd_tolerance, help="study geometric placement errors on installed optics")
+    tol.add_argument("scene")
+    method = tol.add_mutually_exclusive_group()
+    method.add_argument("--sensitivity", action="store_true", help="probe each error in both directions (default)")
+    method.add_argument("--monte-carlo", type=int, metavar="N")
+    method.add_argument("--replay", type=int, metavar="INDEX")
+    tol.add_argument("--seed", type=int, default=0)
+    tol.add_argument("--details", action="store_true", help="include each Monte Carlo trial")
 
     seq = command("sequential", _cmd_sequential, help="trace, optimize or image a lens prescription")
     seq.add_argument("scene")

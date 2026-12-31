@@ -14,6 +14,9 @@ and the third to optimize a lens prescription. In a source checkout the Python c
 uses the prefix `uv run`. With a packaged command omit that prefix and any `--extra`
 options in the examples below.
 
+Run `optomech tolerance examples/tolerancing/fold.yaml --monte-carlo 10000 --seed 73`
+for an [installed bench tolerance study](tolerancing.md).
+
 ## Lightweight installation and Python
 
 A checkout requires a [C++17 compiler](native-backend.md). For the core package, run `uv sync --locked --no-dev` and use
