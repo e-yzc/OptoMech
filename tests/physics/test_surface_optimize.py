@@ -172,3 +172,28 @@ def test_gap_bound_is_active(strategy):
     solved, report = PreparedPrescription(spec, rays=31).optimize(strategy=strategy)
     assert report["converged"]
     assert solved.surfaces[4].thickness == 90
+
+
+@pytest.mark.parametrize("order", [24, 26])
+def test_weak_high_order_asphere_columns_remain_observable(order):
+    # Each coefficient can change the sag at the 5 mm rim by 0.1 mm.
+    # The illuminated patch is much smaller. Unscaled normal equations
+    # lose the highest powers and stall or hit the iteration cap.
+    spec = load_prescription(EXAMPLE.with_name("optimize_doublet.yaml"))
+    variables = spec.optimize["variables"]
+    variables.append(var(4, "conic", -1, 1))
+    for power in range(4, order + 1, 2):
+        limit = 0.1 / 5**power
+        variables.append(var(4, f"a{power}", -limit, limit))
+
+    solved, report = PreparedPrescription(spec, rays=128).optimize(history=True)
+    models = [e for e in report["history"] if e["event"] == "linearization"]
+    norms = models[0]["column_norms"]
+    assert len(norms) == len(variables)
+    assert max(norms) > 1e8 * min(norms) > 0
+    assert report["stop"] == "stationary" and report["converged"]
+    assert models[-1]["projected_gradient_norm"] <= models[-1]["stationarity_threshold"]
+    assert report["merit"] < 5.249601e-6
+    assert solved.surfaces[4].asphere[-1] == variables[-1]["bounds"][1]
+    assert len(variables) - 1 in report["history"][-1]["active_bounds"]
+    json.dumps(report, allow_nan=False)

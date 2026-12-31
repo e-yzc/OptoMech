@@ -629,14 +629,28 @@ def solve(
         # asphere terms whose change in merit can be much less than one mm².
         projected = np.where(((x == 0) & (gradient > 0)) | ((x == 1) & (gradient < 0)), 0.0, gradient)
         scale = np.sqrt(np.maximum(np.diag(hessian), 1e-24))
-        if np.max(np.abs(projected) / scale) <= 1e-10 * max(1.0, math.sqrt(current.merit)):
+        gradient_norm = float(np.max(np.abs(projected) / scale))
+        threshold = 1e-10 * max(1.0, math.sqrt(current.merit))
+        if callback is not None:
+            emit("linearization", column_norms=np.sqrt(np.diag(hessian)).tolist(),
+                 projected_gradient_norm=gradient_norm, stationarity_threshold=threshold)
+        if gradient_norm <= threshold:
             stop = "stationary" if np.all(np.diag(hessian) > 0) else "unobservable"
             break
+        # Box normalization alone leaves high-order asphere columns many
+        # orders weaker than focus. In the normal equations their relative
+        # magnitude is squared and lstsq can discard an entire direction.
+        # Solve for scale * step so the active-set tests use the same
+        # sensitivity units as the stationarity check.
+        model = hessian / scale[:, None] / scale
+        slope = gradient / scale
         iterations += 1
         for attempt in range(1, 17):
-            step = _step(
-                hessian, gradient, damping, np.maximum(-x, -radius), np.minimum(1 - x, radius), strategy == "projected"
-            )
+            lower, upper = np.maximum(-x, -radius), np.minimum(1 - x, radius)
+            lo, hi = lower * scale, upper * scale
+            delta = _step(model, slope, damping, lo, hi, strategy == "projected")
+            # Preserve exact bound contact across the scale round trip.
+            step = np.where(delta == lo, lower, np.where(delta == hi, upper, delta / scale))
             prediction = -float(step @ (2 * gradient + hessian @ step))
             if prediction > 0:
                 candidate = np.clip(x + step, 0.0, 1.0)

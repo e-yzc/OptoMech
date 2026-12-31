@@ -185,6 +185,20 @@ indices. Depending on strategy, events also carry trial scores, damping,
 predicted reduction, model agreement or a rejection reason. Omit
 `history=True` to stream events without retaining them in the report.
 
+Surface tables emit a `linearization` event at each point where the solver
+checks stationarity. `column_norms` gives each residual derivative's
+Euclidean norm in variable order, with variables scaled to their bound
+intervals. A zero norm signals no first-order information about that
+variable here. Compare `projected_gradient_norm` with
+`stationarity_threshold` to see how close the local model is to stopping.
+
+For example, an extended asphere may allow appreciable sag changes at the
+rim while the rays sample only a small central region. High powers then
+have much weaker derivatives than focus. The surface solver scales each
+local step by its column sensitivity and transforms the step bounds with
+it. This keeps weak derivatives in the solve. It cannot recover information
+about an unilluminated region. Check the full aperture separately.
+
 ## Check the result
 
 The default active-set solver enforces bounds inside each damped least-squares
