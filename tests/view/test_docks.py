@@ -1,4 +1,4 @@
-"""Default bench panels, compact navigation and saved positions."""
+"""Default bench panels and saved positions."""
 
 import shutil
 import subprocess
@@ -17,14 +17,11 @@ import {readFileSync} from 'node:fs';
 const html = readFileSync('index.html', 'utf8');
 const tabs = [...html.matchAll(/<button data-tab="(\\w+)"/g)].map(match => match[1]);
 const slots = ['right','right2','bottom','left'];
-const plan = (saved=[], narrow=false) => dockLayout(tabs,saved,slots,narrow);
+const plan = (saved=[]) => dockLayout(tabs,saved,slots);
 const group = side => plan().filter(row => row.side === side).map(row => row.tab);
 assert.deepEqual(group('right'), ['scene','inspect','layers']);
 assert.deepEqual(group('right2'), ['monitors','analysis']);
 assert.deepEqual(group('bottom'), ['optimizer','errors','notes','session']);
-const compact = plan([],true);
-assert.ok(compact.every(row => row.side === 'bottom'));
-assert.deepEqual(compact.map(row => row.tab),plan().map(row => row.tab));
 const position = {tab:'inspect',side:'float',left:12,top:15,width:310,height:240};
 const saved = [{tab:'analysis',side:'left'},position,{tab:'analysis',side:'right'},
   {tab:'gone',side:'bottom'},{tab:'session',side:'float'},{tab:'layers',side:'missing'}];

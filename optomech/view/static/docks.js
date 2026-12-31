@@ -1,14 +1,13 @@
 import { raiseWindow, windowLeft } from './floating.js';
 
-// Each row starts with the tab to show on a fresh bench. One strip on
-// narrow screens keeps the same reading order and leaves the canvas wide.
+// Each row starts with the tab to show on a fresh bench at every window size.
 const defaults = {
   right:['scene','inspect','layers'],
   right2:['monitors','analysis'],
   bottom:['optimizer','errors','notes','session']
 };
 
-function dockLayout(tabs,saved,slots,narrow) {
+function dockLayout(tabs,saved,slots) {
   const left = new Set(tabs), layout = [];
   for (const row of saved) {
     if (row.tab !== 'session' && (slots.includes(row.side) || row.side === 'float') && left.delete(row.tab)) {
@@ -16,7 +15,7 @@ function dockLayout(tabs,saved,slots,narrow) {
     }
   }
   for (const [side,group] of Object.entries(defaults)) {
-    for (const tab of group) if (left.delete(tab)) layout.push({tab,side:narrow ? 'bottom' : side});
+    for (const tab of group) if (left.delete(tab)) layout.push({tab,side});
   }
   for (const tab of left) layout.push({tab,side:'bottom'});
   return layout;
@@ -34,9 +33,7 @@ export function docks({$, h, changed}) {
     bottom:'bottom left',bottom3:'bottom center',bottom2:'bottom right'};
   const names = Object.keys(slots);
   const edge = side => side.replace(/[23]$/,'');
-  const narrow = matchMedia('(max-width: 800px)');
   const hosts = {}, widths = {};
-  let lastTab;
   const clamp = (v,min,max) => Math.max(min,Math.min(max,v));
   const menu = h('div',{class:'dockMenu',popover:'auto',role:'group','aria-labelledby':'dockMenuTitle'});
   const ghost = h('div',{id:'dockGhost',hidden:''});
@@ -69,7 +66,6 @@ export function docks({$, h, changed}) {
   }
   function visit(b) {
     if (b.style.display === 'none') return;
-    lastTab = b;
     activate(b);
     changed();
   }
@@ -166,10 +162,7 @@ export function docks({$, h, changed}) {
       h('div',{class:'dockActions'},
         action('Float panel',() => move(b,'float',{left:windowLeft(355)}),{disabled:current === 'float' || null}),
         action('Reset layout',() => {
-          // Saving a flattened mobile layout would pin all tabs to the
-          // bottom when the window becomes wide again.
           try { localStorage.removeItem(storage); } catch {}
-          lastTab = null;
           layout();
           changed();
         })));
@@ -182,7 +175,7 @@ export function docks({$, h, changed}) {
   function layout(state={}) {
     Object.keys(widths).forEach(k => delete widths[k]);
     Object.assign(widths,{bottomRatio:.59,rightRatio:.465},state.widths);
-    for (const row of dockLayout(buttons.map(id),state.layout || [],names,narrow.matches)) {
+    for (const row of dockLayout(buttons.map(id),state.layout || [],names)) {
       place(buttons.find(b => id(b) === row.tab),row.side,row);
     }
     for (const host of Object.values(hosts)) {
@@ -221,15 +214,7 @@ export function docks({$, h, changed}) {
     }
     app.append(rail);
   }
-  function restore() {
-    try { layout(JSON.parse(localStorage.getItem(storage)) || {}); } catch { layout(); }
-  }
-  restore();
-  narrow.addEventListener('change',() => {
-    restore();
-    if (lastTab && lastTab.style.display !== 'none') activate(lastTab);
-    changed();
-  });
+  try { layout(JSON.parse(localStorage.getItem(storage)) || {}); } catch { layout(); }
   // Optimizer and Session become available only after the scene loads.
   // Never leave a dock displaying an inaccessible editor.
   const visibility = new MutationObserver(() => {

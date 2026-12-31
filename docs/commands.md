@@ -634,7 +634,7 @@ Click **Fit** at the top left of the viewer or press **F** to fit the bench.
 Toggle **Snap** in the bottom status bar or press **S**.
 The upper right panel holds **Scene**, **Properties** and **Layers**.
 **Beam Profile** and **Analysis** sit below it. **Optimizer**, **Issues** and **Notes** sit under the bench.
-Narrow windows group the tabs in a single panel. Use the left and right arrow keys to switch
+Resizing keeps the panels in place and preserves the active tabs. Use the left and right arrow keys to switch
 tabs within a focused panel. Saved layouts stay in place until you reset them.
 In **Scene**, search by component or part, expand groups and mounts, or filter to the
 selection, hidden parts or locked components. A click selects a part. Double-click to

@@ -149,12 +149,17 @@ def check(engine):
         viewer.get_by_text("Keep at least one source", exact=False).wait_for()
         assert viewer.locator("#deleteConfirm").is_disabled()
         viewer.locator("#deleteCancel").click()
-        for width in (1440, 1024, 898, 650):
+        viewer.locator('[data-tab="layers"]').click()
+        viewer.locator('[data-tab="analysis"]').click()
+        viewer.locator('[data-tab="notes"]').click()
+        for width in (1440, 1024, 801, 800, 650, 1024):
             page.set_viewport_size({"width": width, "height": 800})
             # Let the editor iframe process its media query and resize observers before measuring the docks.
             viewer.locator("#toolbar").evaluate(
                 "el => new Promise(resolve => requestAnimationFrame(() => requestAnimationFrame(() => resolve())))"
             )
+            for side, tab in (("right", "layers"), ("right2", "analysis"), ("bottom", "notes")):
+                assert viewer.locator(f'[data-side="{side}"] [data-tab="{tab}"].on').is_visible()
             for selector in ("#toolbar", "#traceBar", ".dockTabs:visible"):
                 bar = viewer.locator(selector).first
                 assert bar.evaluate("e => e.scrollWidth <= e.clientWidth && e.clientHeight < 44")
