@@ -1,0 +1,39 @@
+/* Keep the search field and view tools available on long benches. */
+#tab-scene .scene-tools {
+  position:sticky; top:-10px; z-index:2;
+  padding:7px 0; margin:0; background:var(--panel);
+}
+#sceneCategory {
+  color:var(--text); background:var(--bg); border:1px solid var(--line);
+  height:26px; font:inherit; border-radius:4px; width:85px; padding-inline:3px;
+}
+#tab-scene .scene-tools button, #tree .tree-action {
+  display:grid; place-items:center; flex:none; width:24px; height:26px;
+  border:0; padding:0; border-radius:4px; cursor:pointer; color:var(--muted);
+  background:transparent;
+}
+#tab-scene .scene-tools button:disabled { opacity:.4; cursor:default; }
+#tab-scene .scene-tools button:hover:enabled, #tree .tree-action:hover {
+  background:var(--active); color:var(--text);
+}
+#tab-scene .scene-tools button svg, #tree .tree-action svg {
+  width:16px; height:16px; fill:none; stroke:currentColor; stroke-linecap:round;
+  stroke-linejoin:round; stroke-width:1.6;
+}
+#tree button { scroll-margin-top:44px; }
+#tree .tree-row:not(:hover,:focus-within) .tree-action:not(.persistent) { display:none; }
+#tree .tree-row.sceneHidden .tree-i { opacity:.6; }
+#tree .tree-row.sceneHidden .tree-i.sel { opacity:1; }
+#tree .tree-action.persistent { color:var(--accent); }
+#tree .tree-part span { overflow-wrap:anywhere; }
+#tree .sceneReset { width:auto; display:inline-flex; color:var(--accent); padding:0 3px; }
+@container (max-width:275px) {
+  #tab-scene .scene-tools { gap:2px; flex-wrap:wrap; }
+  #sceneQuery { flex:1 0 100%; }
+  #sceneCategory { flex:1; }
+  #tree button { scroll-margin-top:74px; }
+  #tree .tree-row:is(:hover,:focus-within) .tree-i small { display:none; }
+}
+@media (hover:none) {
+  #tree .tree-row:not(:hover,:focus-within) .tree-action:not(.persistent) { display:grid; }
+}

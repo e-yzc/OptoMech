@@ -24,7 +24,7 @@ const h = () => ({dataset:{}, append(){}, replaceChildren(){}, querySelectorAll:
   classList:{toggle(name,on){this[name]=on;}}});
 const nodes = {}, $ = id => nodes[id] ??= h();
 """ + html[html.index("function openReview("):html.index("function reviewCounts(")]
-    script += "\n".join(function(name) for name in ("panel", "hardwareReview", "showCollisions"))
+    script += "\n".join(function(name) for name in ("panel", "hardwareReview", "showCollisions", "renderParts"))
     script += """
 const pair = {message:'overlap',a:{element:'lens'},b:{element:'post'}};
 const report = {collisions:[pair], diagnostics:['overlap','unmounted'], detectors:{}, parts_list:{items:[]}};

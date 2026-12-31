@@ -1,0 +1,31 @@
+.sceneHeading { display:flex; align-items:center; gap:8px; }
+#tab-scene .sceneHeading h1 {
+  flex:1; min-width:0; font-size:13px; overflow:hidden; white-space:nowrap; text-overflow:ellipsis;
+}
+#openParts { flex:none; padding:4px 7px; font-size:12px; }
+#partTotal, #measureCount { color:var(--muted); font-variant-numeric:tabular-nums; }
+#partsReport {
+  width:min(690px,92vw); max-height:82vh; background:var(--panel); color:var(--text);
+  border:1px solid var(--line); border-radius:8px; padding:0 16px 12px;
+}
+#partsReport::backdrop { background:#0007; }
+#partsReport form { position:sticky; top:0; background:var(--panel); padding:12px 0; justify-content:space-between; }
+#partsReport td { vertical-align:top; padding-block:7px; }
+#partsReport td:not(.n) { overflow-wrap:anywhere; }
+#partsReport table { margin:12px 0; }
+#partsReport small { display:block; color:var(--muted); }
+#traceDevice { order:10; font-size:11px; white-space:nowrap; }
+@media(max-width:1050px) { #traceDevice { display:none; } }
+#measureMenu:has(#showMeasures:not([hidden])) { width:min(310px,95vw); max-height:65vh; overflow:auto; }
+#showMeasures { border-top:1px solid var(--line); padding:4px; }
+#showMeasures summary { padding:6px; }
+#measures button { width:auto; padding:3px 8px; }
+#clearListed { font-size:12px; color:var(--muted); }
+.noteTools { flex-wrap:wrap; background:var(--panel); padding-bottom:6px; }
+.noteTools label, #noteFilter { font-size:12px; }
+#noteFilter { border-radius:4px; background:var(--bg); color:var(--text); padding:4px; border:1px solid var(--line); }
+.noteLink { display:block; width:100%; overflow:hidden; text-overflow:ellipsis; text-align:left; white-space:nowrap; margin-block:4px; }
+#notesList .note { scroll-margin-top:44px; overflow-wrap:anywhere; }
+#notesList summary { font-size:11px; color:var(--muted); }
+#notesList .row, #session .row { flex-wrap:wrap; }
+.stepText { white-space:pre-wrap; overflow-wrap:anywhere; }

@@ -526,7 +526,7 @@ The lens outlines exaggerate curvature and show cemented interfaces.
 
 For a source with several wavelengths enter e.g. `488, 532, 640` in **Properties** or
 when adding the source. Power is shared equally and the ray count applies to each line.
-For large fields, use **Calculate M²** under detector results to run the beam measurement.
+For large fields, use **Calculate M²** under **Advanced measurements** in **Analysis**.
 
 Open **Optimizer** to use the scene’s `optimize` targets or minimize geometric RMS spot
 radius at a detector. Select components on the bench or in **Scene**, check the motions
@@ -621,6 +621,11 @@ saved. It shows elements, rays and detectors in schematic and physical views. No
 written to `SCENE.notes.yaml` beside the scene (`beam_expander.notes.yaml` for `beam_expander.yaml`), never into the
 scene. Their format is in [the notes guide](../optomech/scene/guide/notes.md). `--session DIR` replays a recorded
 agent session step by step instead. The same memory check applies to live scenes and recorded steps.
+In **Session**, use the arrows, slider or timeline to review each step and its outcome.
+Expand the original request, tool arguments or raw response for details.
+In **Notes**, choose **Pin note** or press **N**, then click a component. Filter by
+**Open**, **Resolved** or **All**. **Selected only** limits the list to notes on the selected
+components. Click a pin or a note in **Properties** to open it for editing in **Notes**.
 Use `--rays N` to reduce sampling or `--allow-large` to accept the estimated memory use.
 The viewer opens in **Schematic**. Press **1** for Schematic or **3** for 3D.
 The view buttons sit next to **Fit** in the viewer.
@@ -631,7 +636,12 @@ The upper right panel holds **Scene**, **Properties** and **Layers**.
 **Beam Profile** and **Analysis** sit below it. **Optimizer**, **Issues** and **Notes** sit under the bench.
 Narrow windows group the tabs in a single panel. Use the left and right arrow keys to switch
 tabs within a focused panel. Saved layouts stay in place until you reset them.
-The **Scene** tab contains the searchable component tree and parts list.
+In **Scene**, search by component or part, expand groups and mounts, or filter to the
+selection, hidden parts or locked components. A click selects a part. Double-click to
+inspect it in **Properties**. Hover or focus a row to show its actions. Hiding a component
+also hides its mount and labels while keeping it in the trace.
+Open **Parts list** in the Scene header for quantities, component references and prices
+from the saved trace. A priced subtotal excludes items with unknown prices.
 Find detector results and clipping in **Analysis**. Press **?** to search commands and panels.
 Open **Issues** to review errors and warnings. Use **Selected only** to focus on the
 current selection. Choose **Locate** to find a part, **Inspect** to see its properties,
@@ -643,6 +653,9 @@ Use a panel's **⋯** menu to pick a dock position visually, float the panel or 
 Open **Theme Picker** from the toolbar's **⋯** menu. Preview a preset or adjust the canvas,
 panels, highlights and logo accent. Reset returns to Carbon. Color preferences stay in your browser.
 Source labels match the rays. In **Layers**, toggle source and component labels independently.
+Schematic and physical views keep their own display options. Use **Ray outcomes** to
+isolate arriving rays or inspect stopped and clipped paths. **Reset layers** restores
+visibility across views and keeps custom source colors.
 Click a face of the lower-left cube for an orthographic view. Click the center again to
 flip to the opposite face, or choose a signed axis around it to see an adjacent plane.
 In Schematic, click **XY** to see the bench from above. Click **3D** to orbit again.
@@ -698,7 +711,7 @@ and reports the actual bench distances. To measure a fixed point on a surface in
 3D, hold Alt while picking it. That point stays at its original coordinates.
 
 Uncheck **Layers → Measurements** to hide dimensions until you turn them back on
-or start measuring again. Use **Properties → Measurements** to remove one measurement, or **Clear** while
+or start measuring again. Use **Measure → Measurements** to review or remove individual measurements, or **Clear** while
 measuring to remove all of them. Undo and redo work for these actions. Deleting
 a component removes its attached measurements and undo restores them together,
 even after reopening the design while the server retains its undo history.
@@ -757,7 +770,7 @@ Turn on **Ghost rays** in **Layers** to follow reflected rays in the viewer. Whe
 scene has ghost tracing off, this shows up to two reflections for this view only.
 To include ghost measurements in saved scene reports, set `fresnel: {ghost_order: 2}` in YAML.
 
-In **Analysis**, **Detector measurements** shows results from the same trace as the rays. Each percentage compares
+In **Analysis**, **Detector comparison** shows results from the same trace as the rays. Each percentage compares
 received power with total launched power. **Preview** shows geometric power. Once the
 trace settles, coherent interferometer outputs show port power when available. The spot,
 centroid and RMS radius describe geometric hits. A monitor can count multiple crossings.
@@ -789,7 +802,11 @@ aliases, explicit ray lists and changing catalog numbers. Replay scenes are read
 ### Throughput and loss in the workbench
 
 Choose **Monitor** on the toolbar to add a passive measurement plane.
-Open **Analysis** to compare all monitors and detectors.
+Open **Analysis** to compare power and throughput across monitors and detectors.
+Click an output to open **Beam Profile**. Expand the settings above the table to choose
+a model, source, reference or crossing direction. Compatible model and source choices
+carry over to the profile. **Power distribution & loss** shows the loss at each plane.
+Under **Ray hits & clipping**, click a component to highlight it on the bench.
 For the transmission of one optic, place a forward monitor on each side and select the
 upstream one as **Reference**. The downstream percentage is the power ratio times 100.
 Loss is −10 log₁₀ of that ratio in dB. A dark reference makes both values undefined.

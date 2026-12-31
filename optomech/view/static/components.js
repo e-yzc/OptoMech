@@ -116,7 +116,10 @@ export function componentLocks({h,state,remember,refresh,status}) {
     return true;
   }
   function toggle() {
-    const {data,names,enabled} = state();
+    toggleNames(state().names);
+  }
+  function toggleNames(names) {
+    const {data,enabled} = state();
     if (!enabled) return;
     const items = [...data.sources,...data.elements];
     if (!names.length || names.some(name => !items.some(item => item.name === name && item.entry))) {
@@ -137,7 +140,7 @@ export function componentLocks({h,state,remember,refresh,status}) {
     return h('button',{id:'lockComponent',class:'btn',type:'button',text:label(names),onclick:toggle,
       title:'Toggle protection against moving and deleting (L)', 'aria-keyshortcuts':'L'});
   }
-  return {isLocked,apply,blocked,toggle,label,actionButton};
+  return {isLocked,apply,blocked,toggle,toggleNames,label,actionButton};
 }
 
 export function componentMenu({$,h,stage,canvas,pick,select,inspectSelection,editAction,state,frame,mount,profile,note,fit,locks,groups,moveExactly,replaceAction}) {

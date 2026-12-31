@@ -17,7 +17,7 @@ function download(report, filename) {
   setTimeout(() => URL.revokeObjectURL(url), 1000);
 }
 
-export function analysisPanel({$,h,num,setIssues,refresh,openProfile,select,syncProfile,inspectPower,inspecting}) {
+export function analysisPanel({$,h,num,setIssues,refresh,openProfile,select,syncProfile,inspectPower,inspecting,trial=()=>false}) {
   const source = $('powerSource'), ref = $('powerRef'), model = $('powerModel'), direction = $('powerDirection');
   const results = $('powerResults'), totals = $('powerTotals'), info = $('powerInfo'), save = $('exportPower');
   let data, planes, manual = false, baseline, baselineKey;
@@ -31,6 +31,7 @@ export function analysisPanel({$,h,num,setIssues,refresh,openProfile,select,sync
     model.value = next.model;
     choices();
     source.value = next.source;
+    scope();
   }
   function options(menu, choices) {
     const old = menu.value;
@@ -38,24 +39,46 @@ export function analysisPanel({$,h,num,setIssues,refresh,openProfile,select,sync
     if (choices.some(([value]) => value === old)) menu.value = old;
   }
   const fmt = value => value == null ? '—' : num(value,5);
-  function card(row) {
-    const prior = baseline?.rows.find(r => r.name === row.name);
-    const delta = (x,y,factor=1,suffix='') => Number.isFinite(x) && Number.isFinite(y) && x !== y ?
-      ' ('+(x>y ? '+' : '')+fmt((x-y)*factor)+suffix+')' : '';
-    const el = planes.find(e => e.name === row.name);
-    const inspect = h('button',{class:'plane',text:row.name,title:'Open properties',
+  function scope() {
+    const lane = $('powerCrossings').hidden ? '' : direction.value+' on two-way monitors';
+    $('powerScope').textContent = [model.value === 'field' ? 'Coherent field' : 'Geometric rays',
+      source.value || 'All sources','vs '+(ref.value || 'launch'),lane].filter(Boolean).join(' · ');
+  }
+  function comparison(rows,draft) {
+    const headers = ['Output','Power','Throughput'];
+    const saved = new Map(baseline?.rows.map(row => [row.name,row]));
+    if (draft) headers.push('Δ pp');
+    const head = h('tr',{},headers.map((text,i) => h('th',{scope:'col',class:i ? 'n' : '',text,
+      title:i === 3 ? 'Throughput change from saved in percentage points' : null})));
+    const entries = rows.flatMap(row => {
+      const el = planes.find(e => e.name === row.name);
+      const profile = h('button',{class:'plane',text:row.name,'aria-label':'Open Beam Profile for '+row.name,
+        onclick:() => openProfile(el,{source:source.value,model:model.value,direction:row.direction})});
+      const prior = saved.get(row.name)?.throughput;
+      const ratio = row.throughput;
+      const delta = Number.isFinite(prior) && Number.isFinite(ratio) ? (ratio-prior)*100 : null;
+      const value = h('tr',{},
+        h('th',{scope:'row'},profile,row.name === ref.value ? h('small',{text:'Reference'}) : null),
+        h('td',{class:'n',text:fmt(row.power)}),
+        h('td',{class:'n',text:ratio == null ? '—' : fmt(ratio*100)+'%'}),
+        draft ? h('td',{class:'n',text:(delta > 0 ? '+' : '')+fmt(delta)}) : null);
+      return row.message ? [value,h('tr',{},h('td',{class:'powerMessage',colspan:headers.length,text:row.message}))] : [value];
+    });
+    return h('table',{'aria-label':'Output powers and throughput'},h('thead',{},head),h('tbody',{},entries));
+  }
+  function distribution(row) {
+    const prior = baseline?.rows.find(r => r.name === row.name)?.power;
+    const change = Number.isFinite(prior) && Number.isFinite(row.power) && prior !== row.power ?
+      ' ('+(row.power > prior ? '+' : '')+fmt(row.power-prior)+')' : '';
+    const inspect = h('button',{class:'plane',text:row.name,'aria-label':'Inspect '+row.name,
       onclick:() => select({kind:'element',name:row.name})});
-    const profile = h('button',{class:'btn',text:'Beam profile',
-      onclick:() => openProfile(el,{source:source.value,model:model.value,direction:row.direction})});
     const ratio = row.throughput;
     const loss = ratio === 0 ? '∞ dB' : row.loss_db == null ? '—' : fmt(row.loss_db)+' dB';
-    return h('div',{class:'card'},
-      h('div',{class:'row'},inspect,h('strong',{text:ratio == null ? '—' : fmt(100*ratio)+'%'+delta(ratio,prior?.throughput,100,' pp')})),
-      h('div',{class:'meta',text:[row.type,row.direction,row.name === ref.value ? 'reference' : ''].filter(Boolean).join(' ')}),
-      h('div',{class:'meter'},h('div',{style:'width:'+Math.min(100,100*ratio)+'%'})),
-      h('div',{class:'row'},h('div',{},h('div',{text:(model.value==='field' ? 'Port power ' : 'Geometric power ')+fmt(row.power)+delta(row.power,prior?.power)}),
-        h('div',{class:'meta',text:'Loss '+loss})),profile),
-      row.message ? h('p',{class:'meta',text:row.message}) : null);
+    return h('div',{class:'powerItem'},
+      h('div',{class:'row'},inspect,h('span',{text:'Loss '+loss})),
+      ratio == null ? null : h('div',{class:'meter'},h('div',{style:'width:'+Math.min(100,100*ratio)+'%'})),
+      h('div',{class:'row meta'},h('span',{text:[row.type,row.direction].filter(Boolean).join(' · ')}),
+        h('span',{text:'Power '+fmt(row.power)+change})));
   }
   function choices() {
     if (!data) return;
@@ -63,8 +86,11 @@ export function analysisPanel({$,h,num,setIssues,refresh,openProfile,select,sync
     options(source,[...(field ? [] : [['','All sources']]), ...(data.channels || data.sources).filter(s => !field || s.wave)
       .map(s => [s.name,(s.label || s.name)+' '+s.wavelength_nm+' nm'])]);
     totals.replaceChildren();
+    $('powerDistribution').hidden = true;
+    $('powerBreakdown').replaceChildren();
     info.textContent = '';
     save.disabled = true;
+    scope();
     if (!planes.length) {
       results.textContent = data.editor ? 'Add a monitor to measure power anywhere along a beam.' : 'No monitors or detectors in this trace.';
       return;
@@ -81,11 +107,15 @@ export function analysisPanel({$,h,num,setIssues,refresh,openProfile,select,sync
     if (!draft && !report.error) baseline = report;
     if (savedReport?.rows) baseline = savedReport;
     baselineKey = key;
-    if (results.style) results.style.opacity = '';
+    results.setAttribute('aria-busy','false');
     if (inspectPower) inspectPower(report,baseline,draft);
     totals.replaceChildren();
-    $('powerDraft').hidden = !draft && !waiting;
-    $('powerDraft').textContent = waiting ? 'Updating…' : 'Live draft Unsaved';
+    $('powerDistribution').hidden = true;
+    $('powerBreakdown').replaceChildren();
+    $('powerDraft').hidden = false;
+    $('powerDraft').className = draft || waiting ? 'meta' : 'meta saved';
+    const label = trial() ? 'Optimizer trial' : 'Live draft';
+    $('powerDraft').textContent = waiting ? 'Updating…' : !draft ? 'Saved trace' : label+(baseline ? ' · Δ pp vs saved' : ' · Saved comparison unavailable');
     if (report.error) {
       setIssues('Analysis',[{text:report.error,error:true}]);
       results.textContent = report.error;
@@ -93,9 +123,8 @@ export function analysisPanel({$,h,num,setIssues,refresh,openProfile,select,sync
       return;
     }
     const field = model.value === 'field';
-    const line = (label,value) => h('div',{class:'row'},h('span',{class:'meta',text:label}),h('b',{text:fmt(value)}));
-    totals.append(line('Launched power',report.launched_power));
-    if (ref.value) totals.append(line('Reference power',report.reference_power));
+    totals.append(h('span',{text:'Launched '+fmt(report.launched_power)}));
+    if (ref.value) totals.append(h('span',{text:'Reference '+fmt(report.reference_power)}));
     const issues = report.rows.filter(row => row.message).map(row => ({
       text:row.name+' — '+row.message,error:row.power == null,target:{element:row.name}
     }));
@@ -105,7 +134,9 @@ export function analysisPanel({$,h,num,setIssues,refresh,openProfile,select,sync
       issues.push({text});
     }
     setIssues('Analysis',issues);
-    results.replaceChildren(...report.rows.map(card));
+    results.replaceChildren(comparison(report.rows,draft));
+    $('powerDistribution').hidden = !report.rows.length;
+    $('powerBreakdown').replaceChildren(...report.rows.map(distribution));
     info.textContent = 'Throughput is plane power divided by reference power. Power uses scene units. ' +
       (field ? 'Port power includes interference between paths from the selected source.' :
         'Ray power excludes interference and ghosts. Repeated crossings can exceed 100%.' +
@@ -117,7 +148,7 @@ export function analysisPanel({$,h,num,setIssues,refresh,openProfile,select,sync
     save.disabled = true;
     $('powerDraft').hidden = false;
     $('powerDraft').textContent = 'Updating… Previous results shown until the trace finishes.';
-    if (results.style) results.style.opacity = '.55';
+    results.setAttribute('aria-busy','true');
     if (inspectPower) inspectPower(null);
   }
   $('powerAdd').onclick = () => $('addMonitor').click();
@@ -137,9 +168,18 @@ export function analysisPanel({$,h,num,setIssues,refresh,openProfile,select,sync
     $('powerDraft').hidden = true;
     $('powerAdd').hidden = !data?.editor;
     save.disabled = true;
-    $('powerFilters').hidden = !data;
+    $('powerSettings').hidden = !data;
+    $('advancedMeasurements').hidden = !Object.keys(data?.report.detectors || {}).length;
+    const elements = Object.values(data?.report.elements || {});
+    const clipped = elements.filter(el => el.rays_clipped > 0).length;
+    $('rayClipping').hidden = !elements.length;
+    $('clipCount').textContent = clipped ? clipped+' affected' : 'None clipped';
+    $('clipCount').className = clipped ? 'warn' : '';
     totals.replaceChildren();
+    $('powerDistribution').hidden = true;
+    $('powerBreakdown').replaceChildren();
     info.textContent = '';
+    results.setAttribute('aria-busy','false');
     results.textContent = 'Trace unavailable';
     $('fieldHint').hidden = true;
     if (!data) return;
@@ -198,7 +238,7 @@ export function detectorMetrics(d, launched, saved, savedLaunch, num) {
   return {throughput,signal,rms,centroid,dark:dark ? (port ? 'Dark port' : 'No signal') : ''};
 }
 
-export function detectorPanel({$,h,num,select,drawSpot}) {
+export function detectorPanel({$,h,num,select,drawSpot,trial=()=>false}) {
   const panel = $('readouts'), details = $('readingDetails');
   const labels = {throughput:'Throughput',rms:'RMS radius',signal:'Power',centroid:'Centroid'};
   const key = 'optomech.readouts.1';
@@ -244,7 +284,7 @@ export function detectorPanel({$,h,num,select,drawSpot}) {
     const saved = quality === 'saved';
     const old = data.report.elements[name];
     const stats = saved ? old : readings?.elements?.[name];
-    const state = {saved:'Saved trace',full:'Draft · changes from saved',quick:'Reduced preview',medium:'Reduced preview',
+    const state = {saved:'Saved trace',full:trial() ? 'Trial · changes from saved' : 'Draft · changes from saved',quick:'Reduced preview',medium:'Reduced preview',
       pending:'Updating… Previous values',error:'Trace unavailable'};
     if (quality === 'pending') {
       slot.firstChild.textContent = state.pending;
@@ -276,7 +316,7 @@ export function detectorPanel({$,h,num,select,drawSpot}) {
     frame = {data,quality,readings};
     inspect($('liveElement')?.dataset.name);
     panel.dataset.quality = quality;
-    const state = {full:'Live draft',quick:'Reduced preview',medium:'Reduced preview',pending:'Updating…',error:'Unavailable'};
+    const state = {full:trial() ? 'Optimizer trial' : 'Live draft',quick:'Reduced preview',medium:'Reduced preview',pending:'Updating…',error:'Unavailable'};
     $('readingState').textContent = state[quality] || 'Saved trace';
     const saved = quality === 'saved';
     const detectors = saved ? data.report.detectors : readings?.detectors;

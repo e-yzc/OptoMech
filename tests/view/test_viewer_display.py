@@ -405,7 +405,7 @@ def test_selection_keeps_the_dock_until_properties_is_requested():
     let selected, selectionNames, tab='analysis';
     const document = {querySelector:()=>null};
     let optimizerNames, followed;
-    const profile = {follow:p=>followed=p};
+    const profile = {follow:p=>followed=p}, buildTree = {selection(){}};
     const loadOptimizer = {selection:names=>optimizerNames=names};
     const switchTab = name => tab=name, groups={expand:names=>names};
     const $ = () => ({querySelector:()=>({})});
@@ -434,7 +434,7 @@ def test_selection_keeps_the_dock_until_properties_is_requested():
 
 def test_isolate_selection_tracks_labels_hardware_and_deselection():
     _run(_function("applyIsolation") + """
-    const toggle={checked:true}, $=()=>toggle, componentLabels={invalidate(){}};
+    const hiddenComponents=new Set(), toggle={checked:true}, $=()=>toggle, componentLabels={invalidate(){}};
     const byName=new Map([['A',[{}, {}, {}]],['B',[{},{}]]]);
     let selectionNames=['A'];
     applyIsolation();
@@ -614,4 +614,29 @@ def test_optimizer_checkboxes_preserve_scene_limits_and_selected_motions():
     $('optForm').onsubmit({preventDefault(){}});
     assert.deepEqual(variables,[...config.variables,{of:'L1',vary:'yaw_deg',range:5},{of:'L1',vary:'z',range:10}]);
     assert.equal(config.variables.length,1);
+    """)
+
+
+def test_notes_filter_status_and_selection_independently():
+    _run(_function("matchesNote") + """
+    const lens = {anchor:{element:'L1'}}, source = {resolved:true,anchor:{element:'S'}};
+    const ray = {anchor:{ray:{id:1}}};
+    assert(matchesNote(lens,'open',null));
+    assert(!matchesNote(lens,'resolved',null));
+    assert(matchesNote(source,'resolved',['L1','S']));
+    assert(!matchesNote(source,'open',['S']));
+    assert(!matchesNote(source,'all',['L1']));
+    assert(!matchesNote(ray,'all',[]));
+    assert(matchesNote(ray,'all',null));
+    """)
+
+
+def test_parts_report_does_not_treat_missing_prices_as_a_total():
+    _run(_function("renderParts") + """
+    const rows=[], box={replaceChildren(...items){rows.length=0; rows.push(...items)},append(){}};
+    const $=()=>box, h=(_,args)=>({...args,append(){}});
+    renderParts({items:[],priced_subtotal_usd:12,total_cost_usd:null},'Test');
+    assert.equal(rows[1].text,'Priced subtotal $12.00 · Total unknown');
+    renderParts({items:[],total_cost_usd:12},'Test');
+    assert.equal(rows[1].text,'Total $12.00');
     """)

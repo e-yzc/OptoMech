@@ -93,12 +93,6 @@
   .pin.orphan { background: var(--bad); }
   .pin.sel { outline: 2px solid var(--sel); }
   #hint { position: absolute; left: 12px; bottom: 10px; color: var(--muted); font-size: 11px; pointer-events: none; }
-  #toggles { padding: 6px; font-size: 12px; line-height: 1.65; }
-  #toggles label { display: flex; gap: 6px; align-items: center; cursor: pointer; }
-  #toggles .grp { color: var(--muted); font-size: 10px; text-transform: uppercase; letter-spacing: .06em; margin: 6px 0 2px; }
-  #toggles label[hidden] { display: none; }
-  #toggles small { display: block; color: var(--muted); margin: 3px 0 0 21px; }
-  #toggles .n { color: var(--muted); margin-left: auto; font-variant-numeric: tabular-nums; }
   #scalebar { position: absolute; right: 12px; bottom: 28px; color: var(--muted); font-size: 11px; text-align: center; pointer-events: none; }
   #scalebar div { height: 6px; border: 1px solid var(--muted); border-top: 0; margin-bottom: 2px; }
   #modehint { position: absolute; left: 50%; bottom: 44px; transform: translateX(-50%); background: #24405a; color: #fff;
@@ -109,14 +103,6 @@
   #powerFilters label, #optimizer label { color:var(--muted); font-size:12px; min-width:0; }
   #powerFilters select, #optimizer select, #optimizer input { display:block; background:var(--bg); border:1px solid #344153; color:var(--text);
     width:100%; font:inherit; padding:6px 2px; border-radius:4px; margin-top:3px; text-overflow:ellipsis; }
-  #powerTotals { margin:10px 0; }
-  #powerResults .card { background:var(--panel2); font-variant-numeric:tabular-nums; }
-  #powerResults .meter { background:#354356; margin:8px 0; height:4px; border-radius:3px; overflow:hidden; }
-  #powerResults .meter div { background:var(--ok); height:100%; }
-  #powerResults .plane { color:var(--sel); background:none; padding:0; font:inherit; font-weight:600;
-    border:0; cursor:pointer; overflow-wrap:anywhere; }
-  #powerResults .plane:hover { text-decoration:underline; }
-  #powerResults strong { font-size:16px; }
   h1 { font-size: 15px; margin: 4px 0 2px; font-weight: 600; }
   h2 { font-size: 11px; letter-spacing: .08em; text-transform: uppercase; color: var(--muted); margin: 18px 0 6px; font-weight: 600; }
   h3 { margin: 0 0 6px; font-size: 13px; font-weight: 600; }
@@ -353,6 +339,10 @@
 <link rel="stylesheet" href="./editor.css">
 <link rel="stylesheet" href="./catalog.css">
 <link rel="stylesheet" href="./inspector.css">
+<link rel="stylesheet" href="./scene-panel.css">
+<link rel="stylesheet" href="./analysis-panel.css">
+<link rel="stylesheet" href="./layers-panel.css">
+<link rel="stylesheet" href="./reports.css">
 <link rel="stylesheet" href="./properties.css">
 <link rel="stylesheet" href="./optimizer.css">
 <link rel="stylesheet" href="./beam-profile.css">
@@ -419,7 +409,11 @@
   <button data-mode="distance">Distance <kbd>D</kbd></button>
   <button data-mode="angle">Angle <kbd>A</kbd></button>
   <button data-mode="height">Height <kbd>H</kbd></button>
-  <button id="showMeasures" hidden>Measurements <span id="measureCount"></span></button>
+  <details id="showMeasures" hidden>
+    <summary>Measurements <span id="measureCount"></span></summary>
+    <div id="measures"></div>
+    <button id="clearListed">Clear all measurements</button>
+  </details>
 </div>
 <div id="arrangeMenu" popover>
   <strong id="arrangeNote"></strong>
@@ -650,7 +644,7 @@
     <div id="tabs">
       <button data-tab="scene">Scene</button><button data-tab="inspect">Properties</button><button data-tab="analysis">Analysis</button><button data-tab="optimizer" id="optTab">Optimizer</button><button data-tab="monitors">Beam Profile</button><button data-tab="errors" id="errorsTab">Issues</button><button data-tab="layers">Layers</button><button data-tab="notes">Notes<span class="badge" id="noteCount" style="display:none"></span></button><button data-tab="session" id="epTab" style="display:none">Session</button>
     </div>
-    <div class="tab on" id="tab-inspect"><div id="inspect"><p class="meta">Click an element, a source, a ray or a detector card to inspect it. Hover highlights.</p></div><div id="measures"></div></div>
+    <div class="tab on" id="tab-inspect"><div id="inspect"><p class="meta">Click an element, a source, a ray or a detector card to inspect it. Hover highlights.</p></div></div>
     <div class="tab" id="tab-optimizer">
       <div id="optimizer">
         <div id="optResult" aria-live="polite"></div>
@@ -675,44 +669,57 @@
       </div>
     </div>
     <div class="tab" id="tab-analysis">
-      <div class="row"><h1>Throughput</h1><button class="btn" id="exportPower" disabled>Export CSV</button></div>
+      <div class="row"><h1>Compare outputs</h1><button class="btn" id="exportPower" title="Export output powers and throughput" disabled>Export CSV</button></div>
+      <details id="powerSettings">
+        <summary><span id="powerScope">Power settings</span></summary>
+        <div id="powerFilters">
+          <label>Power model<select id="powerModel"><option value="rays">Geometric rays</option><option value="field">Coherent field</option></select></label>
+          <label>Source<select id="powerSource"></select></label>
+          <label>Reference<select id="powerRef"></select></label>
+          <label id="powerCrossings">Two-way monitors<select id="powerDirection"><option value="both">Both directions</option><option value="forward">Forward</option><option value="backward">Backward</option></select></label>
+        </div>
+        <div id="fieldHint" class="meta" hidden></div>
+        <div class="meta" id="powerInfo"></div>
+      </details>
       <div id="powerDraft" class="meta" hidden></div>
-      <div id="powerFilters">
-        <label>Power model<select id="powerModel"><option value="rays">Geometric rays</option><option value="field">Coherent field</option></select></label>
-        <label>Source<select id="powerSource"></select></label>
-        <label>Reference<select id="powerRef"></select></label>
-        <label id="powerCrossings">Two-way monitors<select id="powerDirection"><option value="both">Both directions</option><option value="forward">Forward</option><option value="backward">Backward</option></select></label>
-      </div>
-      <div id="fieldHint" class="meta" hidden></div>
-      <div id="powerTotals"></div>
       <div id="powerResults" aria-live="polite">Waiting for a trace…</div>
+      <div id="powerTotals" class="meta"></div>
+      <details id="powerDistribution" hidden>
+        <summary>Power distribution &amp; loss</summary>
+        <div id="powerBreakdown"></div>
+      </details>
+      <details id="rayClipping"><summary>Ray hits &amp; clipping <small id="clipCount"></small></summary>
+        <div class="meta">Saved trace · Select a component to highlight it.</div>
+        <div id="elements"></div>
+      </details>
       <section id="readouts" hidden>
-        <div class="row"><h1>All-source measurements</h1><span class="meta" id="readingState"></span></div>
+        <div class="row"><h1>Detector comparison</h1><span class="meta" id="readingState"></span></div>
+        <div class="meta">All sources · All recorded crossings</div>
         <details id="metricOptions">
           <summary>Choose measurements</summary>
           <div id="metricChoices"></div>
+          <p class="meta">Power uses the field port when available and geometric power otherwise. Throughput is relative to launch. Changes from saved appear in parentheses, in percentage points (pp) for throughput.</p>
         </details>
         <div id="readingDetails"></div>
-        <div class="meta">These totals include every source and recorded crossing. They use port power when available and geometric power otherwise. Changes from the saved trace appear in parentheses. Throughput changes use percentage points (pp).</div>
       </section>
+      <details id="advancedMeasurements">
+        <summary>Advanced measurements <small id="detCount"></small></summary>
+        <div class="meta">Saved detector results · Focus, divergence, M² and polarization when available</div>
+        <div id="detectors"></div>
+      </details>
       <div class="row"><button class="btn" id="powerAdd" hidden>+ Monitor</button></div>
-      <div class="reports">
-        <details><summary>Detector results <small id="detCount"></small></summary><div id="detectors"></div></details>
-        <details><summary>Ray hits &amp; clipping</summary><div id="elements"></div></details>
-      </div>
-      <details style="margin-top:12px"><summary>How power is measured</summary><div class="meta" id="powerInfo"></div></details>
     </div>
     <div class="tab" id="tab-scene">
-      <h1 id="title">Loading…</h1>
+      <div class="sceneHeading"><h1 id="title">Loading…</h1>
+        <button class="btn" id="openParts" aria-haspopup="dialog" disabled>Parts list <span id="partTotal"></span></button>
+      </div>
       <div class="meta"><span class="dot" id="dot"></span><span id="meta"></span></div>
     <div id="objects">
       <div class="scene-tools">
         <label id="sceneQuery"><input type="search" id="search" placeholder="Filter components" aria-label="Filter components"></label>
       </div>
       <div id="tree"><div class="meta" role="status">Loading the optical bench…</div></div></div>
-      <div class="reports">
-        <details><summary>Parts list <small id="partTotal"></small></summary><div id="parts"></div></details>
-      </div>
+
     </div>
     <div class="tab" id="tab-errors">
       <div class="row issueToolbar"><strong id="issueCounts"></strong>
@@ -724,43 +731,73 @@
     <div class="tab" id="tab-monitors"><div id="monitorEmpty" class="meta">Add a monitor or detector to view its beam profile.</div></div>
     <div class="tab" id="tab-layers">
     <div id="toggles">
-      <label title="Hidden mounts and supports still affect tracing and collision checks."><input type="checkbox" id="hardwareOn" checked>Mounts and supports</label>
-      <label title="Clear the selection to show all components again. Rays remain visible."><input type="checkbox" id="isolateSelection" disabled>Isolate selection</label>
-      <label id="vendorBodiesOption"><input type="checkbox" id="vendorBodies" checked>Vendor bodies</label>
-      <label><input type="checkbox" id="gridOn">Grid (25 mm)</label>
-      <label><input type="checkbox" id="labelsOn">Component labels</label>
-      <label><input type="checkbox" id="sourcesOn" checked>Source labels</label>
-      <label><input type="checkbox" id="measuresOn" checked>Measurements</label>
-      <small id="bodyNote"></small>
-      <div class="grp">Rays by source</div><div id="srcToggles"></div>
-      <div class="grp">Paths by fate</div>
-      <small id="raySample"></small>
-      <label><input type="checkbox" data-status="arriving" checked>Arriving<span class="n" id="n-arriving"></span></label>
-      <label><input type="checkbox" data-status="stopped" checked>Stopped<span class="n" id="n-stopped"></span></label>
-      <label title="passed just outside an aperture (an optic without a mount lets it go on)"><input type="checkbox" data-status="clipped" checked>Clipped<span class="n" id="n-clipped"></span></label>
-      <label><input type="checkbox" data-status="escaped" checked>Escaped<span class="n" id="n-escaped"></span></label>
-      <label id="unfinishedRow" hidden><input type="checkbox" data-status="unfinished" checked>Unfinished<span class="n" id="n-unfinished"></span></label>
-      <label><input type="checkbox" id="diffractedOn" checked>Diffracted<span class="n" id="n-diffracted"></span></label>
-      <label title="Show the scene’s ghost rays or trace up to two reflections for this view only. The saved scene and report stay unchanged."><input type="checkbox" id="ghostRays">Ghost rays<span class="n" id="n-ghost"></span></label>
-      <div class="grp">Schematic</div>
-      <label title="each source's chief ray, along every branch it takes"><input type="checkbox" id="chiefOn" checked>Chief rays</label>
-      <label title="Beam margins on either side of the chief ray."><input type="checkbox" id="edgeOn" checked>Edge rays</label>
-      <label title="off: every optic the same height, with amber marks at the real aperture of the element that limits a beam (its stop)"><input type="checkbox" id="realSizes" checked>Real sizes</label>
+      <div class="layerTools">
+        <label title="Select components to isolate them. Clear the selection to show all components again. Rays remain visible."><input type="checkbox" id="isolateSelection" disabled>Isolate selection</label>
+        <button class="btn" id="resetLayers" title="Restore visibility in all views and keep custom source colors">Reset layers</button>
+      </div>
+      <details open><summary>Visibility</summary>
+        <label><input type="checkbox" id="labelsOn">Component labels</label>
+        <label><input type="checkbox" id="sourcesOn" checked>Source labels</label>
+        <label><input type="checkbox" id="measuresOn" checked>Measurements</label>
+        <label id="gridRow"><input type="checkbox" id="gridOn">Grid (25 mm)</label>
+      </details>
+      <details open id="schematicLayers"><summary>Schematic</summary>
+        <label title="Each source’s chief ray along every branch"><input type="checkbox" id="chiefOn" checked>Chief rays</label>
+        <label title="Beam margins on either side of the chief ray"><input type="checkbox" id="edgeOn" checked>Edge rays</label>
+        <label title="Turn off to draw optics at equal height with amber marks at the limiting aperture"><input type="checkbox" id="realSizes" checked>Real sizes</label>
+      </details>
+      <details open id="hardwareLayers"><summary>Hardware</summary>
+        <label title="Hidden mounts and supports still affect tracing and collision checks."><input type="checkbox" id="hardwareOn" checked>Mounts and supports</label>
+        <label id="vendorBodiesOption"><input type="checkbox" id="vendorBodies" checked>Vendor bodies</label>
+        <small id="bodyNote"></small>
+      </details>
+      <details open id="sourceLayers"><summary>Sources <span id="sourceCount" class="n"></span></summary>
+        <div id="srcToggles"></div>
+      </details>
+      <details open id="rayLayers"><summary>Ray display</summary>
+        <label><input type="checkbox" id="diffractedOn" checked>Diffracted<span class="n" id="n-diffracted"></span></label>
+        <label title="Show the scene’s ghost rays or trace up to two reflections for this view only. The saved scene and report stay unchanged."><input type="checkbox" id="ghostRays">Ghost rays<span class="n" id="n-ghost"></span></label>
+      </details>
+      <details open><summary>Ray outcomes <span class="n" id="outcomeCount"></span></summary>
+        <div class="layerActions" role="group" aria-label="Ray outcome presets">
+          <button class="btn" data-outcomes="all">All</button>
+          <button class="btn" data-outcomes="arriving">Arriving only</button>
+          <button class="btn" data-outcomes="stopped clipped" title="Show stopped and clipped paths">Stopped + clipped</button>
+        </div>
+        <label><input type="checkbox" data-status="arriving" checked>Arriving<span class="n" id="n-arriving"></span></label>
+        <label><input type="checkbox" data-status="stopped" checked>Stopped<span class="n" id="n-stopped"></span></label>
+        <label title="Passed just outside an aperture. The ray can continue when the optic has no mount."><input type="checkbox" data-status="clipped" checked>Clipped<span class="n" id="n-clipped"></span></label>
+        <label><input type="checkbox" data-status="escaped" checked>Escaped<span class="n" id="n-escaped"></span></label>
+        <label id="unfinishedRow" hidden><input type="checkbox" data-status="unfinished" checked>Unfinished<span class="n" id="n-unfinished"></span></label>
+        <small id="raySample"></small>
+      </details>
     </div>
     </div>
-    <div class="tab" id="tab-notes"><div id="noteForm"></div><div id="notesList"></div></div>
+    <div class="tab" id="tab-notes">
+      <div class="row noteTools">
+        <button class="btn" data-mode="note" aria-keyshortcuts="N" title="Click a component or point in the viewer (N)">Pin note</button>
+        <select id="noteFilter" aria-label="Note status"><option value="open">Open</option><option value="resolved">Resolved</option><option value="all">All</option></select>
+        <label><input type="checkbox" id="noteSelection">Selected only</label>
+        <span class="meta" id="notesSummary"></span>
+      </div>
+      <div id="noteForm"></div><div id="notesList"></div></div>
     <div class="tab" id="tab-session"><div id="session"></div></div>
   </aside>
   <div id="epbar">
-    <div class="row"><button class="btn" id="epPrev">◀</button><button class="btn" id="epNext">▶</button>
+    <div class="row"><button class="btn" id="epPrev" aria-label="Previous step">◀</button><button class="btn" id="epNext" aria-label="Next step">▶</button>
       <strong id="epLabel"></strong><span class="meta" id="epAction"></span>
       <label class="meta" style="margin-left:auto"><input type="checkbox" id="epFollow"> follow the last step</label></div>
-    <input type="range" id="epSlider" min="0" max="0" value="0">
+    <input type="range" id="epSlider" aria-label="Session step" min="0" max="0" value="0">
     <div id="epticks"></div>
   </div>
 </div>
 
+<dialog id="partsReport" aria-labelledby="partsTitle">
+  <form method="dialog" class="row"><h1 id="partsTitle">Parts list</h1><button class="btn">Close</button></form>
+  <div id="parts"></div>
+</dialog>
 <footer id="traceBar">
+  <span class="meta" id="traceDevice" title="Trace device and precision"></span>
   <div id="busy" hidden>
     <span id="traceTask"></span><span id="traceTime"></span>
     <div role="progressbar" aria-labelledby="traceTask" aria-describedby="traceTime"></div>
@@ -1556,6 +1593,7 @@ function showCollisions(collisions,scope = 'Saved') {
 function draw(data) {
   const layout = proposal || draftRays?.hardware;
   if (layout) data = {...data, shapes:layout.shapes, table:layout.board};
+  syncLayerView(data);
   place = view === 'schematic' ? schematicPlace(data) : (p => p);
   resetContent();
   const box = new THREE.Box3();
@@ -1649,7 +1687,7 @@ function draw(data) {
   grid.position.set(0, 0, tableZ + (data.table ? 0.2 : 0));
   grid.userData.z = tableZ;
   grid.geometry = { dispose() { fine.geometry.dispose(); coarse.geometry.dispose(); } };
-  grid.visible = view !== 'schematic' && ($('gridOn').checked || !data.table);
+  grid.visible = view !== 'schematic' && $('gridOn').checked;
   scene.add(grid);
   bounds = box.clone();
   if (data.table && view !== 'schematic') {
@@ -1670,7 +1708,9 @@ function rayVisibleSource(data, rayId) {
 
 // ------------------------------------------------------------------ views
 let view = 'persp';
-let otherGrid = true; // The bottom view starts with a grid in place of the solid board.
+// Bottom has its own grid in place of the solid board. In the other views,
+// default to a grid when there is no board until the user sets a preference.
+const gridPreferences = new Map();
 function fit(region = bounds) {
   const size = region.getSize(new THREE.Vector3()), centre = region.getCenter(new THREE.Vector3());
   const reach = Math.max(size.x, size.y, size.z, 50);
@@ -1728,7 +1768,6 @@ function setView(v) {
     worldFrame = fullPlane ? null : currentFrame();
   }
   const redraw = [view,v].some(name => name === 'schematic' || name === 'bottom');
-  if (v === 'bottom' || view === 'bottom') [otherGrid,$('gridOn').checked] = [$('gridOn').checked,otherGrid];
   view = v;
   viewControls.show(v === 'schematic' ? v : 'persp');
   camera = v === 'persp' ? persp : ortho;
@@ -1823,13 +1862,20 @@ function boxOf(name, role) {
   // A simplified mount may share the optic's mesh. Select its assembly in that case.
   return role && b.isEmpty() ? boxOf(name) : b;
 }
+const hiddenComponents = new Set();
+function toggleVisibility(name) {
+  if (!hiddenComponents.delete(name)) hiddenComponents.add(name);
+  applyIsolation();
+  refreshHighlights();
+  buildTree.visibility();
+}
 function applyIsolation() {
   const toggle = $('isolateSelection');
   toggle.disabled = !selectionNames.length;
   if (toggle.disabled) toggle.checked = false;
   const visible = toggle.checked ? new Set(selectionNames) : null;
   for (const [name,objects] of byName) {
-    const show = !visible || visible.has(name);
+    const show = !hiddenComponents.has(name) && (!visible || visible.has(name));
     for (const obj of objects) obj.visible = show;
   }
   componentLabels.invalidate();
@@ -1837,7 +1883,7 @@ function applyIsolation() {
 $('isolateSelection').onchange = () => { applyIsolation(); refreshHighlights(); };
 function refreshHighlights() {
   outlineOptimizer();
-  const extra = selectionNames.filter(n => n !== selected?.name && byName.has(n));
+  const extra = selectionNames.filter(n => n !== selected?.name && byName.get(n)?.some(o => o.visible));
   while (extraBoxes.length < extra.length) {
     const box = new THREE.Box3Helper(new THREE.Box3(),0x4fb3ff);
     overlay.add(box); extraBoxes.push(box);
@@ -1848,7 +1894,7 @@ function refreshHighlights() {
   });
   hoverBox.visible = !!(hovered && hovered.name && byName.get(hovered.name)?.some(o => o.visible) && (!selected || selected.name !== hovered.name));
   if (hoverBox.visible) hoverBox.box.copy(boxOf(hovered.name)).expandByScalar(1);
-  selBox.visible = !!(selected && selected.name && byName.has(selected.name));
+  selBox.visible = !!(selected && selected.name && byName.get(selected.name)?.some(o => o.visible));
   if (selBox.visible) selBox.box.copy(boxOf(selected.name)).expandByScalar(1.5);
   if (rayHighlight) { overlay.remove(rayHighlight); rayHighlight.geometry.dispose(); rayHighlight = null; }
   if (ghostHighlight) { overlay.remove(ghostHighlight); ghostHighlight.geometry.dispose(); ghostHighlight = null; }
@@ -2861,6 +2907,8 @@ function select(p, names) {
   selected = p ? (p.kind === 'ray' ? { kind: 'ray', id: p.id, bounce: p.bounce, branch: p.branch, t: p.t } : { kind: p.kind, name: p.name, role: p.role }) : null;
   mountUI.selection(mountSelection());
   profile.follow(selected);
+  buildTree.selection(selectionNames,selected?.name);
+  if ($('noteSelection').checked) renderNotes();
   if ($('selectedIssues').checked) renderIssues();
   if ($('isolateSelection').checked) applyIsolation();
   $('isolateSelection').disabled = !selectionNames.length;
@@ -3047,8 +3095,8 @@ const loadOptimizer = optimizerPanel({$,h,num,setIssues,getJSON,locks,draftEntri
     remember(snapshotDrafts());
     restorePending(next);
   }});
-const readouts = detectorPanel({$,h,num,select,drawSpot});
-const analysis = analysisPanel({$,h,num,setIssues,syncProfile:profile.selectPower,
+const readouts = detectorPanel({$,h,num,trial:()=>!!trialDrafts,select,drawSpot});
+const analysis = analysisPanel({$,h,num,trial:()=>!!trialDrafts,setIssues,syncProfile:profile.selectPower,
   inspecting:() => !!$('livePower') && $('tab-inspect').classList.contains('on'),
   inspectPower(report,baseline,draft) {
     const slot = $('livePower');
@@ -3518,7 +3566,7 @@ function drawMeasures() {
   $('measureCount').textContent = measures.length;
   const box = $('measures'); box.replaceChildren();
   if (!measures.length) return;
-  box.append(h('h2',{text:'Measurements'}));
+
   for (const m of measures) {
     const endpoints = m.whats.join(' → ');
     const title = m.kind[0].toUpperCase()+m.kind.slice(1);
@@ -3528,10 +3576,8 @@ function drawMeasures() {
       h('div',{text:endpoints}),h('div',{class:'meta',text:m.detail})));
   }
 }
-$('showMeasures').onclick = () => {
-  switchTab('inspect');
-  $('measures').scrollIntoView({block:'start'});
-};
+$('showMeasures').addEventListener('click',e => e.stopPropagation());
+$('clearListed').onclick = () => $('clearMeas').click();
 $('clearMeas').onclick = () => {
   down = null;
   pending = [];
@@ -3567,8 +3613,7 @@ function drawNotes() {
     if (!n.at_mm) return;
     const div = h('div', { class: 'pin' + (n.resolved ? ' resolved' : '') + (n.orphaned ? ' orphan' : '') + (selectedNote === n.id ? ' sel' : ''), title: n.text, text: `${n.id} ${n.text.split('\n')[0].slice(0, 32)}` });
     div.addEventListener('pointerdown', e => e.stopPropagation());
-    div.addEventListener('click', e => { e.stopPropagation(); selectedNote = n.id; switchTab('notes'); renderNotes(); drawNotes();
-      $('notesList').querySelector('.note.sel')?.scrollIntoView({block:'nearest'}); });
+    div.addEventListener('click', e => { e.stopPropagation(); revealNote(n); });
     const at = place(n.at_mm);
     const obj = new CSS2DObject(div);
     obj.position.set(...at); obj.center.set(0, 1); noteGroup.add(obj);
@@ -3581,9 +3626,19 @@ function drawNotes() {
 function notesFor(pred) {
   const list = visibleNotes().filter(pred);
   if (!list.length) return h('p', { class: 'meta', text: 'No notes pinned here.' });
-  return h('div', {}, list.map(noteCard));
+  return h('div', {}, list.map(n => h('button',{class:'btn noteLink',onclick:()=>revealNote(n),
+    text:(n.resolved ? 'Resolved · ' : '')+n.text,title:'Open in Notes'})));
 }
-function noteCard(n, keepEdit = false) {  // keepEdit: the Notes tab's card, which reopens an edit in progress
+function revealNote(n) {
+  selectedNote = n.id;
+  $('noteFilter').value = n.resolved ? 'resolved' : 'open';
+  if (!selectionNames.includes(n.anchor?.element)) $('noteSelection').checked = false;
+  switchTab('notes');
+  renderNotes();
+  drawNotes();
+  $('notesList').querySelector('.note.sel')?.scrollIntoView({block:'nearest'});
+}
+function noteCard(n) {
   const card = h('div', { class: 'note' + (n.resolved ? ' resolved' : '') + (selectedNote === n.id ? ' sel' : '') });
   const text = h('div', { class: 't', text: n.text || '(empty)' });
   const meta = h('div', { class: 'a', text: `${n.id} ${anchorText(n)}${n.step !== undefined ? ' step ' + n.step : ''}${n.orphaned ? ' its anchor is gone: shown where it was' : ''} ${n.updated || n.created}` });
@@ -3615,26 +3670,42 @@ function noteCard(n, keepEdit = false) {  // keepEdit: the Notes tab's card, whi
       controls.target.copy(centre);
       controls.update();
     }
-    if (n.anchor && n.anchor.element) select({ kind: 'element', name: n.anchor.element });
+    if (!n.orphaned && n.anchor?.element) select({
+      kind:lastData?.sources.some(s=>s.name===n.anchor.element) ? 'source' : 'element',name:n.anchor.element });
     else if (!n.orphaned && n.anchor && n.anchor.ray) select({ kind: 'ray', id: n.ray_now ?? n.anchor.ray.id, bounce: n.anchor.ray.bounce, branch: n.anchor.ray.branch, t: n.anchor.ray.t });
-    selectedNote = n.id; drawNotes();
+    selectedNote = n.id; drawNotes(); renderNotes();
   } });
-  card.append(text, meta, h('div', { class: 'row', style: 'margin-top:6px' }, go, edit, res, del));
-  if (keepEdit === true && editing.has(n.id)) openEdit();
+  const target = n.anchor?.element || (n.anchor?.ray ? 'Ray '+n.anchor.ray.id : 'Bench point');
+  card.append(h('strong',{text:target+(n.orphaned ? ' · Missing anchor' : n.resolved ? ' · Resolved' : '')}),
+    text, ...section('Anchor details',meta), h('div', { class: 'row', style: 'margin-top:6px' }, go, edit, res, del));
+  if (editing.has(n.id)) openEdit();
   return card;
 }
+$('noteFilter').onchange = $('noteSelection').onchange = renderNotes;
+function matchesNote(n,status,selectedNames) {
+  return (!selectedNames || selectedNames.includes(n.anchor?.element)) &&
+    (status === 'all' || !!n.resolved === (status === 'resolved'));
+}
 function renderNotes() {
+  $('notesSummary').textContent = '';
   const list = $('notesList'); list.replaceChildren();
   if (notesError) { list.append(h('div', { class: 'diag', text: notesError })); drawTicks(); return; }
-  list.append(h('p', { class: 'meta', text: `Stored in ${notesFile || 'the sidecar file'}. Press N or use Note. The schematic pins to centres. Other views also support surface, ray and table points.` }));
-  const here = visibleNotes(), other = notes.filter(n => n.here === false);
-  if (!here.length) list.append(h('p', { class: 'meta', text: 'No notes yet.' }));
-  here.slice().sort((a, b) => (a.resolved - b.resolved)).forEach(n => list.append(noteCard(n, true)));
+  const scope = $('noteSelection').checked ? selectionNames : null;
+  const filtered = notes.filter(n=>matchesNote(n,$('noteFilter').value,scope));
+  const here = filtered.filter(n=>n.here !== false), other = filtered.filter(n=>n.here === false);
+  $('notesSummary').textContent = here.length+' of '+visibleNotes().length;
+  $('notesSummary').title = notesFile;
+  if (!here.length) list.append(h('p', {class:'meta',text:scope && !scope.length
+    ? 'Select a component to see its notes.' : !notes.length
+    ? 'Choose Pin note, then click a component in the viewer.' : 'No matching notes on this step.'}));
+  here.sort((a,b)=>Number(!!a.resolved)-Number(!!b.resolved)).forEach(n=>list.append(noteCard(n)));
   if (other.length) {
     list.append(h('h2', { text: 'Notes of other steps' }));
     other.forEach(n => list.append(h('div', { class: 'note' + (n.resolved ? ' resolved' : '') }, h('div', { class: 't', text: n.text }),
       h('div', { class: 'row' }, h('span', { class: 'a', text: `${n.id} step ${n.step}` }), h('button', { class: 'btn', text: `Go to step ${n.step}`, onclick: () => goStep(n.step) })))));
   }
+  const sessionNotes = $('sessionNotes');
+  if (sessionNotes) sessionNotes.replaceChildren(notesFor(()=>true));
   drawTicks();
 }
 let draft = null;
@@ -3692,11 +3763,17 @@ async function noteOp(op, note, at = {}) {
   } finally {
     pendingNotes--;
   }
-  if (j.note && j.note.id) selectedNote = j.note.id;
-  if (j.stale) return true;  // stored; the bench drawn is older than the server's: getJSON loads it and its notes again
   const now = stepped(shown) ? stepped(shown).step : null;
+  if (j.note?.id) selectedNote = j.note.id;
+  if (op === 'create' && step === now) {
+    $('noteFilter').value = 'open';
+    if (!selectionNames.includes(note.anchor?.element)) $('noteSelection').checked = false;
+  }
+  if (j.stale) return true;  // stored; the bench drawn is older than the server's: getJSON loads it and its notes again
+
   if (step === now && ver === shownVersion) { ++notesSeq; notesError = ''; setIssues('Notes',[]); notes = j.notes; drawNotes(); renderNotes(); }
   else await loadNotes();  // stored on another step than the one shown: place the notes on this one
+  if (lastData) tree(lastData);
   if (selected) renderInspect();
   return true;
 }
@@ -3864,9 +3941,11 @@ function hardwareReview(r, links) {
 }
 function panel(data) {
   const r = data.report;
-  $('title').textContent = r.scene;
+  $('title').title = $('title').textContent = r.scene;
   const count = data.sources.length + data.elements.length;
-  $('meta').textContent = count+' component'+(count === 1 ? '' : 's')+' '+r.device+' '+r.dtype;
+  $('meta').textContent = count+' component'+(count === 1 ? '' : 's');
+  $('traceDevice').textContent = [r.device,r.dtype].filter(Boolean).join(' ');
+  $('openParts').disabled = false;
   const hardware = [], optical = [], links = [];
   // showCollisions owns these messages for both saved and draft geometry.
   const collisions = new Set((r.collisions || []).map(c => c.message));
@@ -3917,18 +3996,41 @@ function panel(data) {
   for (const el of data.elements) {
     const s = r.elements[el.name];
     table.append(h('tr', { class: 'click', onclick: () => select({ kind: 'element', name: el.name }) },
-      h('td', {}, el.name, h('small', { text: el.part ? `${el.part} — ${el.description}` : el.type })),
+      h('td', {}, h('button',{class:'clipElement',type:'button',title:'Select '+el.name,text:el.name}), h('small', { text: el.part ? `${el.part} — ${el.description}` : el.type })),
       h('td', { class: 'n' + (s.rays_hit ? '' : ' miss'), text: s.rays_hit }), h('td', { class: 'n' + (s.rays_clipped ? ' clip' : ''), text: s.rays_clipped })));
   }
   $('elements').replaceChildren(table);
 
-  const parts = h('table', {}, h('tr', {}, h('th', { class: 'n', text: 'Qty' }), h('th', { text: 'Part' })));
-  for (const item of r.parts_list.items) parts.append(h('tr', {}, h('td', { class: 'n', text: item.quantity }), h('td', {}, item.part_number, h('small', { text: item.description }))));
-  $('parts').replaceChildren(parts);
+  renderParts(r.parts_list,r.scene);
+}
+
+$('openParts').onclick = () => $('partsReport').showModal();
+function renderParts(bill,sceneName) {
+  const money = value => value == null ? 'Unknown' : value.toLocaleString('en-US',{style:'currency',currency:'USD'});
+  const table = h('table',{},h('thead',{},h('tr',{},['Qty','Part','Used by','Unit price'].map(text=>h('th',{text})))));
+  const rows = h('tbody');
+  for (const item of bill.items) {
+    rows.append(h('tr',{},h('td',{class:'n',text:item.quantity}),
+      h('td',{},h('strong',{text:item.part_number}),h('small',{text:[item.description,item.note].filter(Boolean).join(' · ')})),
+      h('td',{text:item.used_by?.join(', ') || '—'}),h('td',{class:'n',text:money(item.price_usd)+(item.unit === 'm' && item.price_usd != null ? '/m' : '')})));
+  }
+  table.append(rows);
+  const total = bill.total_cost_usd == null
+    ? 'Priced subtotal '+money(bill.priced_subtotal_usd)+' · Total unknown'
+    : 'Total '+money(bill.total_cost_usd);
+  const box = $('parts');
+  box.replaceChildren(h('p',{class:'meta',text:'Saved scene · '+sceneName}),h('strong',{text:total}));
+  for (const [key,label] of [['not_in_catalog','Outside catalog'],['not_orderable','Not orderable'],
+      ['unpriced','Missing prices'],['assumptions','Assumptions']]) {
+    if (bill[key]?.length) box.append(h('p',{},h('strong',{text:label+' · '}),bill[key].join(', ')));
+  }
+  box.append(table,h('p',{class:'meta',text:'Verify specifications and prices with the vendor before ordering.'}));
 }
 
 $('sceneQuery').prepend(icon('search'));
-const buildTree = sceneTree({$,h,locks,groups,hover:setHover,mount:name => openMounts([name]),
+const buildTree = sceneTree({$,h,locks,groups,
+  inspect:inspectSelection,isHidden:name=>hiddenComponents.has(name),toggleVisibility,
+  hover:setHover,mount:name => openMounts([name]),
   sourceColor,
   choose:(hit,event) => {
     if (event) return pickSelection(hit,event);
@@ -3945,6 +4047,7 @@ const buildTree = sceneTree({$,h,locks,groups,hover:setHover,mount:name => openM
 });
 function tree(data) {
   buildTree(data,visibleNotes());
+  buildTree.selection(selectionNames,selected?.name);
   historyButtons();
   refreshHighlights();
 }
@@ -4015,6 +4118,9 @@ async function loadGhostLayer(data) {
 }
 function rayToggles(data) {
   const box = $('srcToggles');
+  $('sourceLayers').hidden = !data.sources.length;
+  const active = data.sources.filter(s => srcOn.get(s.name) !== false).length;
+  $('sourceCount').textContent = active+' / '+data.sources.length+' on';
   const key = JSON.stringify(data.sources.map(s => [s.name, s.wavelength_nm, srcColor.get(s.name)]));
   if (box.dataset.sources !== key) {
     // Keep visibility and explicit colours by name, but refresh the wavelength
@@ -4026,28 +4132,49 @@ function rayToggles(data) {
     for (const s of data.sources) {
       if (!srcOn.has(s.name)) srcOn.set(s.name, true);
       const cb = h('input', { type: 'checkbox' }); cb.checked = srcOn.get(s.name);
-      cb.addEventListener('change', () => { srcOn.set(s.name, cb.checked); if (lastData) draw(lastData); });
-      const sw = h('span', { class: 'sw', title: 'click to change the colour of its rays',
+      cb.addEventListener('change', () => { srcOn.set(s.name, cb.checked); redrawRayLayers(); });
+      const sw = h('span', { class:'sw', role:'button', tabindex:0, 'aria-label':'Ray color for '+s.name, title:'Change ray color',
         style: `display:inline-block;width:12px;height:12px;border-radius:3px;margin-right:5px;vertical-align:-2px;cursor:pointer;outline:1px solid rgba(255,255,255,.25);background:${sourceColor(s)}` });
       sw.addEventListener('click', e => { e.preventDefault(); e.stopPropagation(); colourPopover(sw, s); });
+      sw.addEventListener('keydown', e => {
+        if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); sw.click(); }
+      });
       box.append(h('label', {}, cb, sw, `${s.name} ${s.wavelength_nm} nm`));
       if (editing === s.name) reopen = () => colourPopover(sw, s);
     }
-    const all = on => { for (const s of data.sources) srcOn.set(s.name, on); box.querySelectorAll('input[type=checkbox]').forEach(c => { c.checked = on; }); if (lastData) draw(lastData); };
-    box.prepend(h('div', { style: 'display:flex;gap:4px;margin:2px 0 4px' },
-      h('button', { class: 'btn', style: 'padding:1px 7px;font-size:11px', text: 'Show all', onclick: () => all(true) }), h('button', { class: 'btn', style: 'padding:1px 7px;font-size:11px', text: 'Hide all', onclick: () => all(false) })));
+    const all = on => {
+      for (const s of data.sources) srcOn.set(s.name, on);
+      box.querySelectorAll('input[type=checkbox]').forEach(c => { c.checked = on; });
+      redrawRayLayers();
+    };
+    box.prepend(h('div', {class:'layerActions', hidden:data.sources.length < 2 ? '' : null},
+      h('button', { class: 'btn', text: 'Show all', onclick: () => all(true) }),
+      h('button', { class: 'btn', text: 'Hide all', onclick: () => all(false) })));
     reopen?.();
   }
   // Shared prefixes count once in each fate, even across many branches of a single launch.
   const ids = { arriving: new Set(), stopped: new Set(), clipped: new Set(), escaped: new Set(), unfinished: new Set() };
-  (data.seg_fates || []).forEach((fates, i) => {
-    for (const fate of fates) ids[fate].add(data.seg_info[i][0]);
-  });
+  const schematic = view === 'schematic';
+  const launches = Object.values(data.rays).filter(r => srcOn.get(data.sources[r[0]]?.name) !== false);
+  if (schematic) {
+    (data.schematic_fates || []).forEach((fates,i) => {
+      const row = data.schematic_rays[i];
+      if (srcOn.get(data.sources[row[7]]?.name) === false || !$(row[8] ? 'edgeOn' : 'chiefOn').checked) return;
+      for (const fate of fates) ids[fate].add(i);
+    });
+    $('raySample').textContent = 'Diagram segments before outcome filtering. A split path can count toward several outcomes.';
+  } else {
+    (data.seg_fates || []).forEach((fates,i) => {
+      const id = data.seg_info[i][0], ray = data.rays[id];
+      if (srcOn.get(data.sources[ray?.[0]]?.name) === false || (ray?.[2] && !$('diffractedOn').checked)) return;
+      for (const fate of fates) ids[fate].add(id);
+    });
+    const sampled = Object.keys(data.rays).length;
+    $('raySample').textContent = `${sampled} of ${data.rays_launched ?? data.report?.rays_launched ?? sampled} launches sampled. Counts overlap for splits and clips.`;
+  }
   for (const [fate, rays] of Object.entries(ids)) $('n-' + fate).textContent = rays.size;
-  $('unfinishedRow').hidden = !ids.unfinished.size;
-  const launches = Object.values(data.rays);
+  $('unfinishedRow').hidden = !ids.unfinished.size && !(schematic ? data.schematic_fates : data.seg_fates)?.some(f => f.includes('unfinished'));
   $('n-diffracted').textContent = launches.filter(r => r[2]).length;
-  $('raySample').textContent = `${launches.length} of ${data.rays_launched ?? data.report?.rays_launched ?? launches.length} launches sampled. Counts overlap for splits and clips.`;
   const gd = data.ghosts_drawn;
   if (!$('ghostRays').checked || view === 'schematic') {
     $('n-ghost').textContent = view === 'schematic' ? '3D only' : 'off';
@@ -4070,8 +4197,55 @@ $('ghostRays').onchange = () => {
   draw(lastData);
   if (selected?.kind === 'ray') renderInspect();
 };
-for (const id of ['hardwareOn', 'vendorBodies', 'diffractedOn', 'gridOn', 'labelsOn', 'sourcesOn', 'chiefOn', 'edgeOn', 'realSizes']) $(id).addEventListener('change', () => { if (lastData) draw(lastData); });
-document.querySelectorAll('[data-status]').forEach(cb => cb.addEventListener('change', () => { if (lastData) draw(lastData); }));
+const outcomeFilters = [...$('toggles').querySelectorAll('[data-status]')];
+const outcomePresets = [...$('toggles').querySelectorAll('[data-outcomes]')];
+function presetIncludes(button, checkbox) {
+  const preset = button.dataset.outcomes;
+  return preset === 'all' || preset.split(' ').includes(checkbox.dataset.status);
+}
+function syncLayerView(data) {
+  const schematic = view === 'schematic', bottom = view === 'bottom';
+  $('schematicLayers').hidden = !schematic;
+  for (const id of ['hardwareLayers','rayLayers','gridRow']) $(id).hidden = schematic;
+  $('gridOn').checked = gridPreferences.get(bottom) ?? (bottom || !data.table);
+  const shown = outcomeFilters.filter(cb => !cb.parentElement.hidden);
+  const active = shown.filter(cb => cb.checked).length;
+  $('outcomeCount').textContent = active+' / '+shown.length+' on';
+  for (const button of outcomePresets) {
+    button.setAttribute('aria-pressed', String(shown.every(cb => cb.checked === presetIncludes(button,cb))));
+  }
+}
+function redrawRayLayers() {
+  if (!lastData) return;
+  rayToggles(draftRays || lastData);
+  draw(lastData);
+}
+for (const button of outcomePresets) button.onclick = () => {
+  for (const cb of outcomeFilters) cb.checked = presetIncludes(button,cb);
+  if (lastData) draw(lastData);
+};
+for (const cb of outcomeFilters) cb.onchange = () => { if (lastData) draw(lastData); };
+$('gridOn').onchange = () => {
+  gridPreferences.set(view === 'bottom',$('gridOn').checked);
+  if (lastData) draw(lastData);
+};
+$('resetLayers').onclick = () => {
+  if (!lastData) return;
+  hiddenComponents.clear();
+  buildTree.visibility();
+  for (const cb of $('toggles').querySelectorAll('input[type=checkbox]')) cb.checked = cb.defaultChecked;
+  srcOn.clear();
+  delete $('srcToggles').dataset.sources;
+  gridPreferences.clear();
+  ghostPreference = undefined;
+  $('ghostRays').checked = !!lastData.report.ghost_order;
+  setIssues('Ghost rays',[]);
+  redrawRayLayers();
+  drawMeasures();
+  if (selected?.kind === 'ray') renderInspect();
+};
+for (const id of ['chiefOn','edgeOn','diffractedOn']) $(id).onchange = redrawRayLayers;
+for (const id of ['hardwareOn','vendorBodies','labelsOn','sourcesOn','realSizes']) $(id).onchange = () => { if (lastData) draw(lastData); };
 
 // ------------------------------------------------------------------ recorded sessions
 let epStep = null, epFollow = false, sessionOpened = false;
@@ -4086,6 +4260,8 @@ function stepPanel(data) {
   $('epbar').style.display = 'block';
   if (!sessionOpened) { sessionOpened = true; switchTab('session'); }
   const slider = $('epSlider');
+  $('epPrev').disabled = step.step === 0;
+  $('epNext').disabled = step.step === step.steps;
   slider.max = step.steps;
   slider.value = step.step;
   $('epLabel').textContent = `step ${step.step} / ${step.steps}`;
@@ -4109,21 +4285,21 @@ function sessionPanel(se, box) {
   const c = se.call || {};
   $('epAction').textContent = se.step ? `${c.tool}${c.ok === false ? ' refused' : ''}` : 'the request';
   const last = se.step === se.steps && se.final;
-  const benchNote = se.bench_step === null ? 'No bench yet.' : !se.step ? '' : se.bench_step === se.step ? 'The bench drawn is the one this call worked on.' : `The bench drawn is the one from step ${se.bench_step}; this call changed nothing on it.`;
-  box.append(h('h1', { text: se.title || 'Agent session' }),
-    h('div', { class: 'row', style: 'margin-top:4px' },
-      se.agent ? h('span', { class: 'pill', text: se.agent }) : null,
-      h('span', { class: 'pill', text: `${se.steps} tool calls` }),
-      se.final ? h('span', { class: 'pill ok', text: 'finished' }) : h('span', { class: 'pill', text: 'in progress' })),
-    h('div', { class: 'bubble user' }, h('span', { class: 'who', text: 'request' }), se.instruction || ''),
-    ...(se.step ? [
-      h('div', { class: 'bubble agent' }, h('span', { class: 'who', text: `agent step ${se.step}` }), c.say || ''),
-      ...section(`Call: ${c.tool}`, h('pre', { text: pj(se.args) })),
-      ...(c.ok === false ? section('Refused', h('pre', { text: c.error || '' })) : section('Result', h('pre', { text: typeof se.result === 'string' ? se.result : pj(se.result) }))),
-    ] : [h('p', { class: 'meta', text: se.scene_file ? `Step 0: the bench handed to the agent (${se.scene_file}).` : 'Step 0: the agent starts from an empty bench.' })]),
-    ...(last ? [h('div', { class: 'bubble agent' }, h('span', { class: 'who', text: 'agent final message' }), se.final)] : []),
-    h('p', { class: 'meta', text: benchNote }),
-    ...section('Notes on this step', notesFor(() => true)));
+  const bench = se.bench_step === null ? 'No bench available' : !se.step ? 'Initial bench'
+    : se.bench_step === se.step ? 'Bench from this step' : 'Bench unchanged since step '+se.bench_step;
+  const outcome = !se.step ? 'Start' : c.ok === false ? 'Refused' : c.ok ? 'Completed' : 'No result';
+  box.append(h('div',{class:'row'},h('h1',{text:'Step '+se.step+' of '+se.steps+' · '+(c.tool || 'Request')}),
+    h('span',{class:'pill'+(c.ok === false ? ' miss' : c.ok ? ' ok' : ''),text:outcome})),
+    h('p',{class:'meta',text:bench}),
+    h('p',{class:'stepText',text:se.step ? c.say || '' : se.instruction || ''}));
+  if (c.ok === false) box.append(h('p',{class:'diag',text:c.error || 'Request refused'}));
+  if (last) box.append(h('p',{class:'stepText',text:se.final}));
+  if (se.step) box.append(...section('Original request',h('p',{class:'stepText',text:se.instruction || ''})),
+    ...section('Tool arguments',h('pre',{text:pj(se.args ?? {})})),
+    ...section('Raw response',h('pre',{text:typeof se.result === 'string' ? se.result : pj(se.result ?? null)})));
+  box.append(...section('Session details',h('p',{text:[se.title,se.agent,se.scene_file,
+      se.final ? 'Finished' : 'In progress'].filter(Boolean).join(' · ')})),
+    ...section('Notes on this step',h('div',{id:'sessionNotes'},notesFor(()=>true))));
 }
 async function goStep(k) {
   epFollow = false; $('epFollow').checked = false;
@@ -4168,6 +4344,8 @@ function clearBench(data) {
   resetContent();
   activeColour?.close();
   $('srcToggles').replaceChildren(); delete $('srcToggles').dataset.sources;
+  $('sourceLayers').hidden = true;
+  $('bodyNote').textContent = '';
   $('tree').replaceChildren(); lastData = null; selected = null; hovered = null;
   shownVersion = data.version;
   refreshHighlights();
@@ -4175,7 +4353,10 @@ function clearBench(data) {
   pending = [];
   rulers.load({});
   drawMeasures();
-  $('title').textContent = data.file || ''; $('meta').textContent = `step ${stepped(data).step}: no bench drawn`;
+  $('traceDevice').textContent = $('partTotal').textContent = '';
+  $('openParts').disabled = true;
+  $('partsReport').close();
+  $('title').title = $('title').textContent = data.file || ''; $('meta').textContent = `step ${stepped(data).step}: no bench drawn`;
   for (const id of ['detectors', 'elements', 'parts']) $(id).replaceChildren(h('p', { class: 'meta', text: '—' }));
   $('raySample').textContent = '';
   for (const k of ['arriving', 'stopped', 'clipped', 'escaped', 'unfinished', 'diffracted', 'ghost']) $('n-' + k).textContent = '';

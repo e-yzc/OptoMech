@@ -1,0 +1,26 @@
+#toggles { font-size:12px; line-height:1.4; }
+#toggles [hidden] { display:none; }
+#toggles .layerTools, #toggles .layerActions {
+  display:flex; align-items:center; flex-wrap:wrap; gap:4px; padding:2px 0 5px;
+}
+#toggles .layerTools {
+  justify-content:space-between; position:sticky; top:-7px; background:var(--panel); z-index:1;
+}
+#toggles .layerActions[hidden] { display:none; }
+#toggles .btn { font-size:11px; padding:4px 6px; }
+#toggles .btn[aria-pressed=true] { background:var(--sel); color:var(--bg); }
+#toggles details { padding:0; }
+#toggles details[open] { padding-bottom:6px; }
+#toggles summary { padding:6px 0; color:var(--text); font-weight:600; cursor:pointer; }
+#toggles label {
+  display:flex; gap:7px; align-items:center; cursor:pointer; min-height:24px;
+  overflow-wrap:anywhere; color:var(--text);
+}
+#toggles label:hover { background:var(--panel2); }
+#toggles label:has(input:disabled) { color:var(--muted); cursor:default; }
+#toggles input[type=checkbox] { flex:none; width:14px; height:14px; margin:0; accent-color:var(--sel); }
+#toggles .sw { padding:0; flex:none; border:0; }
+#toggles .sw:focus-visible { box-shadow:0 0 0 2px var(--sel); }
+#toggles small { display:block; color:var(--muted); font-size:11px; margin:3px 0; }
+#toggles .n { color:var(--muted); margin-left:auto; font-weight:400; font-variant-numeric:tabular-nums; }
+#toggles summary .n { float:right; font-size:11px; }

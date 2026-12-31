@@ -98,6 +98,8 @@ def shoot(name: str, cfg: dict, out: Path, port: int, models: bool) -> list[Path
         page = browser.new_page(viewport={"width": W, "height": H}, device_scale_factor=SCALE)
         page.goto(f"http://localhost:{port}/")
         settle(page)
+        # Hardware and ghost controls are available in physical views.
+        page.evaluate("window.__viewer.setView('persp')")
         page.click('[data-tab="layers"]')
         if models:
             page.uncheck("#vendorBodies")
