@@ -78,13 +78,22 @@ class Study {
     };
     struct Variable {
         std::size_t row;
-        double lo, hi, weight;
+        double lo=0, hi=0, price=1, reference=1, exponent=1;
+        Point scales, prices;
+        double coordinate(double initial) const;
+        double scale(double x, double initial) const;
+        double cost(double x, double initial) const;
     };
     struct Plan {
         std::vector<Variable> variables;
         std::size_t budget=128, samples=128, validation=512;
         double target=0, sigma=3;
-        bool conservative=false;
+        bool conservative=false, priced=false;
+        std::string objective="minimize_cost", unit="relative";
+        double fixed=0;
+        std::optional<double> cost_budget;
+        void configure_cost(const Value&);
+        std::size_t combinations() const;
     };
     struct Block {
         std::vector<std::size_t> rows;
@@ -92,6 +101,7 @@ class Study {
     };
     std::vector<Block> blocks;
     Plan worst, design, allocation;
+    Variable price_variable(const Value&, std::size_t row) const;
     void configure_search(const Value&);
     Point draw(std::uint64_t, std::size_t) const;
     static std::pair<double,double> wilson(std::size_t passed, std::size_t n);

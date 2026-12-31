@@ -192,9 +192,10 @@ Each variable names one error. Its bounds use that row's units and must
 include the initial value. Robust design changes the signed `bias` within
 those bounds, keeping the reference centroid fixed. The solver maximizes
 joint yield, breaking ties by lower mean and then lower peak loss.
-Allocation changes the positive sigma or half width. It minimizes the sum
+Allocation changes the positive sigma or half width. By default it minimizes the sum
 of weight × original scale / proposed scale over variable rows. Weights
 default to one. This cost is a relative manufacturing effort proxy.
+For quoted prices and spending limits see [cost and yield optimization](#cost-and-yield-optimization).
 `criterion` defaults to `empirical` for observed yield. Use `wilson_lower` to
 require the lower endpoint of the 95% Wilson interval to meet `target_yield`.
 If no feasible candidate is found the solver returns the highest observed
@@ -238,6 +239,117 @@ evaluates one candidate at a time.
 | Ordered worst case | 128 | 2.03 | — |
 | Ordered robust design | 1792 | 26.30 | 7.92 |
 | Ordered allocation | 1792 | 25.92 | 8.53 |
+
+## Cost and yield optimization
+
+Run the [priced bench example](../examples/tolerancing/cost.yaml) with
+`optomech tolerance examples/tolerancing/cost.yaml --allocate --seed 73`
+or call `prepare_tolerance("examples/tolerancing/cost.yaml").allocate(seed=73)`.
+Both use the same native search on benches or sequential prescriptions.
+Use `--compensate` to score yield after alignment or refocus.
+
+Choose one objective under `tolerancing.allocation`.
+
+| Objective | Required input | Selection among feasible candidates |
+|---|---|---|
+| `minimize_cost` (default) | `target_yield` | Lowest build cost, then highest yield |
+| `maximize_yield` | `cost_budget` | Highest yield, then lowest build cost |
+| `minimize_cost_per_good` | Positive observed yield | Lowest build cost divided by observed yield |
+
+You can impose both constraints in any mode. The cost budget always applies
+to one attempted build. A yield target uses the observed fraction or the
+lower 95% Wilson endpoint according to `criterion`. The criterion controls
+feasibility. Cost per good unit always uses the observed fraction and is
+null for zero passes. It assumes independent builds, full cost on every
+attempt and scrapping failures without salvage or rework.
+
+### Enter prices
+
+Use one common `cost_unit` label (default `units`) and enter all prices in
+that unit. Each build costs `fixed_cost` (default zero) plus the sum of
+`variable_costs`. Include unchanging expenses once in the fixed amount.
+Use incremental prices for features on the same part to avoid counting
+a base price twice. The engine does no currency conversion, catalog pricing
+or automatic costing of compensator travel. Example prices are illustrative.
+
+This block combines a discrete quote with a continuous curve for the
+[sequential pair](../examples/tolerancing/prescription.yaml).
+
+```yaml
+  allocation:
+    objective: maximize_yield
+    cost_unit: USD
+    fixed_cost: 30
+    cost_budget: 55
+    variables:
+      - error: front.r1
+        grades:
+          - {scale: 0.05, cost: 18}
+          - {scale: 0.15, cost: 9}
+          - {scale: 0.30, cost: 4}
+      - error: rear.gap_after
+        min: 0.03
+        max: 0.4
+        cost: {reference_scale: 0.25, reference_cost: 5, exponent: 1.5}
+```
+
+- Grades specify 2 to 10000 positive scales in increasing order with
+  positive, nonincreasing prices. Include the original scale for comparison.
+  The solver can select only listed grades.
+- Continuous costs follow `reference_cost × (reference_scale / scale)^exponent`.
+  Use a positive reference price and scale. The exponent defaults to 1 and
+  must be positive and at most 10. The price reference stays fixed when
+  replaying a different initial tolerance.
+- Scales use the existing error's sigma or half width in its original units.
+  Give every variable a price model or keep all variables in relative
+  weight mode. Use fixed costs and unit labels only with explicit prices.
+
+### Interpret the search
+
+When the product of all grade counts fits `max_evaluations` and every
+variable has grades, C++ evaluates every combination. The report gives
+`status: enumerated` and a `training_frontier` sorted by price. Each point
+improves yield over every cheaper choice. The frontier includes choices
+outside the constraints to show what extra spending could buy. Exhaustive
+coverage applies only to those grades on those training draws.
+
+For larger grids, curves and mixed plans, the bounded search snaps grade
+coordinates to quoted levels and checks neighboring grades. A limited search
+can miss a better combination. Check `selected.training.feasible` and
+`selected.validation.feasible` separately. If the solver finds no feasible
+choice it prefers the highest yield within budget, or the cheapest visited
+choice if all exceed budget. Inspect `budget_met` and `target_met` when
+the corresponding constraints are present.
+
+In the priced bench example, nine combinations fit the search budget.
+At seed 73 the solver selects 0.045 mm source and 0.040 mm camera sigma
+for $52 per attempt under a $55 limit. Validation yield rises from 67.81%
+to 85.24% on 8192 fresh draws. The additional yield raises the cost per
+passing unit from $57.51 to $61.00. With `minimize_cost_per_good` the
+original $39 grades win instead.
+
+### Cost search benchmark
+
+Run `uv run python benchmarks/tolerance_cost.py` to compare all three objectives.
+The bench evaluates nine grade pairs with 2048 training draws and two
+8192-draw validation runs. The sequential pair uses the mixed model above
+with 384 rays per assembly, 32 candidates, 64 training draws and two
+128-draw validation runs. Minimum cost uses an 83% target. Maximum yield
+uses a $55 budget. Cost per good has no additional constraints.
+
+Median elapsed milliseconds over five runs after warmup on shared macOS
+arm64 hardware, seed 73, including report conversion and excluding setup.
+Load was high and variable during measurement. Treat these as run times
+for this session. All reports matched exactly across worker counts.
+
+| Study | Objective | Assemblies | 1 worker | 10 workers |
+|---|---|---:|---:|---:|
+| Bench | Minimum cost | 34816 | 214.33 | 44.69 |
+| Bench | Maximum yield | 34816 | 209.18 | 21.17 |
+| Bench | Minimum cost per good | 34816 | 233.22 | 26.66 |
+| Ordered | Minimum cost | 2304 | 303.72 | 59.93 |
+| Ordered | Maximum yield | 2304 | 322.06 | 28.37 |
+| Ordered | Minimum cost per good | 2304 | 310.30 | 35.81 |
 
 ## Manufacturing errors
 

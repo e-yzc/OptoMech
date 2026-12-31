@@ -21,6 +21,8 @@ for [manufacturing errors and sequential refocus](tolerancing.md#manufacturing-e
 run `optomech tolerance examples/tolerancing/recovery.yaml --monte-carlo 10000 --seed 73 --compensate`.
 Use `optomech tolerance examples/tolerancing/robust.yaml` with `--worst-case`,
 `--robust-design` or `--allocate` for [correlated errors and production yield](tolerancing.md#robust-design-and-tolerance-allocation).
+Run `optomech tolerance examples/tolerancing/cost.yaml --allocate --seed 73`
+to [maximize yield within a price limit](tolerancing.md#cost-and-yield-optimization).
 
 ## Lightweight installation and Python
 

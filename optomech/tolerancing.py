@@ -46,7 +46,7 @@ class ToleranceStudy:
         return self._search("robust_design", seed, compensate)
 
     def allocate(self, *, seed: int = 0, compensate: bool = False) -> dict:
-        """Minimize weighted inverse tolerances subject to a yield target."""
+        """Optimize tolerance costs or yield using the declared allocation objective."""
         return self._search("allocation", seed, compensate)
 
     def replay(self, index: int, *, seed: int = 0, compensate: bool = False) -> dict:

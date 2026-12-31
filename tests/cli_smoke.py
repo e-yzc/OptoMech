@@ -88,6 +88,9 @@ def check(folder: Path, *, cad: bool = True, native: bool = False, split: bool =
     assert design["selected"]["validation"]["passed"] > design["baseline"]["validation"]["passed"]
     allocation = json.loads(run("tolerance", robust, "--allocate", "--seed", "73"))
     assert allocation["selected"]["training"]["target_met"]
+    priced = json.loads(run("tolerance", EXAMPLES / "tolerancing/cost.yaml", "--allocate", "--seed", "73"))
+    assert priced["status"] == "enumerated" and priced["evaluations"] == 9
+    assert priced["selected"]["validation"]["budget_met"] and priced["selected"]["validation"]["cost"] == 52
     recovery = EXAMPLES / "tolerancing/recovery.yaml"
     paired = json.loads(run("tolerance", recovery, "--compensate", "--monte-carlo", "32", "--seed", "73", "--details"))
     assert paired["passed"] < paired["aligned"]["passed"] < 32

@@ -73,30 +73,27 @@ void Study::configure_search(const Value& spec) {
         require(worst.sigma>0 && worst.sigma<=100,"invalid normal_sigma");
     }
     auto configure=[&](Plan& plan,const Value& cfg,bool allocate) {
-        if (allocate) {
-            cfg.keys({"variables","samples","validation_samples","max_evaluations","target_yield","criterion"});
-            auto criterion=cfg.str("criterion","empirical");
-            require(criterion=="empirical" || criterion=="wilson_lower","invalid yield criterion");
-            plan.conservative=criterion=="wilson_lower";
-            plan.target=cfg.get("target_yield").number(true);
-            require(plan.target<=1,"invalid target_yield");
-        } else cfg.keys({"variables","samples","validation_samples","max_evaluations"});
+        if (allocate) plan.configure_cost(cfg);
+        else cfg.keys({"variables","samples","validation_samples","max_evaluations"});
         plan.samples=count(cfg,"samples",128);
         plan.validation=count(cfg,"validation_samples",512);
         plan.budget=count(cfg,"max_evaluations",64);
         std::set<size_t> used;
         for (const auto& row : cfg.get("variables").list()) {
-            if (allocate) row.keys({"error","min","max","weight"});
-            else row.keys({"error","min","max"});
             const auto i=index(row.get("error"));
             require(used.insert(i).second,"duplicate variable "+errors[i].name);
-            double lo=row.get("min").number(allocate), hi=row.get("max").number();
-            double start=allocate ? errors[i].scale : errors[i].bias;
-            double weight=row.num("weight",1);
-            require(lo>=-1e6 && lo<hi && hi<=1e6 && lo<=start && start<=hi,
+            if (allocate) {
+                plan.variables.push_back(price_variable(row,i));
+                continue;
+            }
+            row.keys({"error","min","max"});
+            Variable v;
+            v.row=i;
+            v.lo=row.get("min").number();
+            v.hi=row.get("max").number();
+            require(v.lo>=-1e6 && v.lo<v.hi && v.hi<=1e6 && v.lo<=errors[i].bias && errors[i].bias<=v.hi,
                     "bounds must contain initial value of "+errors[i].name);
-            require(weight>0 && weight<=1e6 && (!allocate || lo>=1e-15),"invalid allocation weight or minimum");
-            plan.variables.push_back({i,lo,hi,weight});
+            plan.variables.push_back(v);
         }
         require(!used.empty(),"expected search variables");
     };
@@ -141,10 +138,13 @@ struct Population {
 // All candidates are normalized. Cache clipped boundary probes and
 // preserve the incumbent even when the budget runs out inside a poll.
 template<class Score>
-void minimize(Point start,size_t budget,bool corners,Score score,std::ostringstream& out) {
+void minimize(Point start,size_t budget,bool corners,Score score,std::ostringstream& out,
+              const std::vector<size_t>& grades={}) {
     std::map<Point,Point> cache;
     Point best, rank;
-    auto probe=[&](const Point& x)->std::pair<Point,string> {
+    auto probe=[&](Point x)->std::pair<Point,string> {
+        for (size_t i=0;i<grades.size();++i) if (grades[i])
+            x[i]=std::round(x[i]*(grades[i]-1))/(grades[i]-1);
         if (cache.size()>=budget) return {{},"evaluation_limit"};
         auto [it,fresh]=cache.try_emplace(x);
         if (fresh) {
@@ -177,7 +177,22 @@ void minimize(Point start,size_t budget,bool corners,Score score,std::ostringstr
         if (n==2) mat={.6,.8,.8,-.6};
         return mat;
     };
+    // A binary grade cannot be crossed by the poll's quarter-range step.
+    // Check actual adjacent grades before polling and after each refinement.
+    auto neighbors=[&]() {
+        const Point center=best;
+        for (size_t i=0;i<grades.size() && cache.size()<budget;++i) if (grades[i]) {
+            for (double direction : {-1.,1.}) {
+                auto x=center;
+                x[i]=std::clamp(x[i]+direction/(grades[i]-1),0.,1.);
+                probe(x);
+            }
+        }
+        return best!=center;
+    };
+    neighbors();
     auto result=optimization::poll(best,rank,true,10000,1e-5,probe,basis);
+    while (neighbors()) result=optimization::poll(best,rank,true,10000,1e-5,probe,basis);
     out << ",\"evaluations\":" << cache.size() << ",\"max_evaluations\":" << budget
         << ",\"status\":" << quote(result.status);
 }
@@ -281,27 +296,31 @@ std::string Study::search(const string& method,std::uint64_t seed,size_t workers
     }
 
     Point start;
-    for (auto v : plan.variables) {
+    for (const auto& v : plan.variables) {
         const auto& e=errors[v.row];
-        start.push_back(((allocate ? e.scale : e.bias)-v.lo)/(v.hi-v.lo));
+        start.push_back(v.coordinate(allocate ? e.scale : e.bias));
     }
     auto setting=[&](const Point& x,size_t i) {
-        auto v=plan.variables[i];
+        const auto& v=plan.variables[i];
         const auto& e=errors[v.row];
-        if (x[i]==start[i]) return allocate ? e.scale : e.bias;
-        return x[i]==1 ? v.hi : v.lo+x[i]*(v.hi-v.lo);
+        return v.scale(x[i],allocate ? e.scale : e.bias);
+    };
+    auto price=[&](const Point& x,size_t i) {
+        const auto& v=plan.variables[i];
+        return v.cost(x[i],errors[v.row].scale);
     };
     auto population=[&](const Point& x,size_t first,size_t samples) {
         Population p;
+        p.cost=plan.fixed;
         Point bias, scale;
         for (const auto& e : errors) {
             bias.push_back(e.bias);
             scale.push_back(e.scale);
         }
         for (size_t i=0;i<x.size();++i) {
-            auto v=plan.variables[i];
+            const auto& v=plan.variables[i];
             (allocate ? scale : bias)[v.row]=setting(x,i);
-            if (allocate) p.cost+=v.weight*errors[v.row].scale/scale[v.row];
+            if (allocate) p.cost+=price(x,i);
         }
         std::vector<Outcome> results(samples);
         std::vector<std::exception_ptr> failures(samples);
@@ -325,19 +344,33 @@ std::string Study::search(const string& method,std::uint64_t seed,size_t workers
         }
         return p;
     };
-    auto feasible=[&](size_t passed,size_t n) {
+    const bool per_good=plan.objective=="minimize_cost_per_good";
+    auto target_met=[&](size_t passed,size_t n) {
         return (plan.conservative ? wilson(passed,n).first : double(passed)/n)>=plan.target;
+    };
+    auto affordable=[&](double cost) {
+        return !plan.cost_budget || cost<=*plan.cost_budget*(1+1e-13);
     };
     Population baseline, selected;
     Point best, chosen;
+    const size_t combinations=allocate ? plan.combinations() : 0;
+    // Keep the highest training yield at each price for the discrete frontier.
+    std::map<double,std::pair<size_t,Point>> frontier;
     auto score=[&](const Point& x) {
         auto p=population(x,0,plan.samples);
         if (x==start) baseline=p;
-        double miss=1-double(p.passed)/plan.samples;
+        const double y=double(p.passed)/plan.samples, miss=1-y;
         Point rank={miss,p.mean,p.peak};
         if (allocate) {
-            if (feasible(p.passed,plan.samples)) rank={0,p.cost,miss,p.mean};
-            else rank={1,miss,p.mean,p.cost};
+            if (combinations) {
+                auto& entry=frontier[p.cost];
+                if (entry.second.empty() || entry.first<p.passed) entry={p.passed,x};
+            }
+            if (!affordable(p.cost)) rank={1,1,p.cost,miss,p.mean};
+            else if (!target_met(p.passed,plan.samples) || (per_good && !p.passed))
+                rank={1,0,miss,p.mean,p.cost};
+            else if (plan.objective=="maximize_yield") rank={0,miss,p.cost,p.mean};
+            else rank={0,per_good ? p.cost/y : p.cost,miss,p.mean};
         }
         if (best.empty() || rank<best) {
             best=rank;
@@ -346,9 +379,49 @@ std::string Study::search(const string& method,std::uint64_t seed,size_t workers
         }
         return rank;
     };
-    minimize(start,plan.budget,false,score,out);
-    if (allocate) out << ",\"target_yield\":" << plan.target
-                      << ",\"criterion\":\"" << (plan.conservative ? "wilson_lower" : "empirical") << '"';
+    auto settings=[&](const Point& x) {
+        out << '{';
+        for (size_t i=0;i<x.size();++i)
+            out << (i ? "," : "") << quote(errors[plan.variables[i].row].name) << ':' << setting(x,i);
+        out << '}';
+    };
+    if (combinations) {
+        Point x(start.size());
+        for (size_t j=0;j<combinations;++j) {
+            size_t code=j;
+            for (size_t i=0;i<x.size();++i) {
+                const size_t n=plan.variables[i].scales.size();
+                x[i]=double(code%n)/(n-1);
+                code/=n;
+            }
+            score(x);
+        }
+        out << ",\"evaluations\":" << combinations << ",\"max_evaluations\":" << plan.budget
+            << ",\"status\":\"enumerated\",\"training_frontier\":[";
+        size_t highest=0;
+        bool first=true;
+        for (const auto& [cost,entry] : frontier) {
+            if (!first && entry.first<=highest) continue;
+            highest=entry.first;
+            out << (first ? "" : ",") << "{\"cost\":" << cost << ",\"yield\":"
+                << double(highest)/plan.samples << ",\"scales\":";
+            settings(entry.second);
+            out << '}';
+            first=false;
+        }
+        out << ']';
+    } else {
+        std::vector<size_t> grades;
+        for (const auto& v : plan.variables) grades.push_back(v.scales.size());
+        minimize(start,plan.budget,false,score,out,grades);
+    }
+    if (allocate) {
+        out << ",\"objective\":" << quote(plan.objective) << ",\"cost_unit\":" << quote(plan.unit)
+            << ",\"fixed_cost\":" << plan.fixed;
+        if (plan.cost_budget) out << ",\"cost_budget\":" << *plan.cost_budget;
+        if (plan.target) out << ",\"target_yield\":" << plan.target
+                            << ",\"criterion\":\"" << (plan.conservative ? "wilson_lower" : "empirical") << '"';
+    }
     auto summary=[&](Population p,size_t first,size_t n) {
         const double y=double(p.passed)/n;
         const auto [lo,hi]=wilson(p.passed,n);
@@ -356,14 +429,27 @@ std::string Study::search(const string& method,std::uint64_t seed,size_t workers
             << ",\"invalid_geometry\":" << p.invalid << ",\"yield\":" << y
             << ",\"wilson_95\":[" << lo << ',' << hi
             << "],\"mean_loss\":" << p.mean << ",\"peak_loss\":" << p.peak;
-        if (allocate) out << ",\"cost\":" << p.cost << ",\"target_met\":" << feasible(p.passed,n);
+        if (allocate) {
+            out << ",\"cost\":" << p.cost << ",\"cost_per_good\":";
+            if (p.passed) out << p.cost/y;
+            else out << "null";
+            bool met=target_met(p.passed,n);
+            if (plan.target) out << ",\"target_met\":" << met;
+            if (plan.cost_budget) out << ",\"budget_met\":" << affordable(p.cost);
+            out << ",\"feasible\":" << (met && affordable(p.cost) && (!per_good || p.passed));
+        }
         out << '}';
     };
     auto report=[&](const Point& x,Population p) {
-        out << (allocate ? "{\"scales\":{" : "{\"biases\":{");
-        for (size_t i=0;i<x.size();++i)
-            out << (i ? "," : "") << quote(errors[plan.variables[i].row].name) << ':' << setting(x,i);
-        out << "},\"training\":";
+        out << (allocate ? "{\"scales\":" : "{\"biases\":");
+        settings(x);
+        if (allocate) {
+            out << ",\"variable_costs\":{";
+            for (size_t i=0;i<x.size();++i)
+                out << (i ? "," : "") << quote(errors[plan.variables[i].row].name) << ':' << price(x,i);
+            out << '}';
+        }
+        out << ",\"training\":";
         summary(p,0,plan.samples);
         out << ",\"validation\":";
         summary(population(x,plan.samples,plan.validation),plan.samples,plan.validation);
