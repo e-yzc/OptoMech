@@ -6,6 +6,8 @@
 #include <variant>
 
 namespace optomech {
+bool profiles_separated(double gap, double radius, const Profile&, double, const Profile&, double);
+
 struct Singlet {
     std::string name;
     double r1, r2, thickness, diameter, gap;

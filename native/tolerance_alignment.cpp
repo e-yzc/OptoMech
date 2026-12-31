@@ -27,11 +27,34 @@ void Study::configure_alignment(const Value& spec, Records& records) {
     const double budget = spec.num("max_evaluations",64);
     require(budget>=2 && budget<=10000 && std::floor(budget)==budget, "max_evaluations must be 2 to 10000");
     max_evaluations = size_t(budget);
+    auto add_control=[&](const Value& row,const string& name,const string& key,double low,double high) {
+        Control c{name,key,low,high,row.num("min",low),row.num("max",high),
+                  row.num("resolution",0),row.num("repeatability_sigma",0)};
+        require(c.lo>=low && c.hi<=high && c.lo<=0 && c.hi>=0 && c.lo<c.hi,
+                name+"."+key+": bounds must include zero and stay within installed travel");
+        require(c.resolution>=0 && c.sigma>=0 && c.sigma<=1e6, "invalid resolution or repeatability");
+        if (c.resolution>0) {
+            require((c.hi-c.lo)/c.resolution<1e12, "resolution too small for travel");
+            c.lo = std::max(c.lo,std::ceil(c.lo/c.resolution-1e-12)*c.resolution);
+            c.hi = std::min(c.hi,std::floor(c.hi/c.resolution+1e-12)*c.resolution);
+            require(c.lo<c.hi, "resolution exceeds available travel");
+        }
+        controls.push_back(c);
+    };
     std::set<std::pair<string,string>> used;
     for (const auto& row : rows) {
         row.keys({"of","vary","min","max","resolution","repeatability_sigma"});
         const auto name = row.get("of").text(), key = row.get("vary").text();
         require(used.emplace(name,key).second, "duplicate compensator "+name+"."+key);
+        if (ordered) {
+            require(key=="adjust_gap_mm" && name==ordered->lenses.back().name,
+                    "sequential refocus requires adjust_gap_mm on the last lens");
+            const auto lo=row.get("min").number(), hi=row.get("max").number();
+            require(ordered->lenses.back().gap+lo>0 && ordered->lenses.back().gap+hi<=1e9,
+                    "invalid image gap travel");
+            add_control(row,name,key,lo,hi);
+            continue;
+        }
         const auto seat = std::find_if(bench.assemblies.begin(),bench.assemblies.end(),
                                        [&](const Assembly& a){return a.name==name;});
         require(seat!=bench.assemblies.end() && seat->reachable, name+": expected a reachable installed mount");
@@ -55,18 +78,7 @@ void Study::configure_alignment(const Value& spec, Records& records) {
             low = -range-offset;
             high = range-offset;
         } else throw std::invalid_argument(name+": unavailable adjuster "+key);
-        Control c{name,key,low,high,row.num("min",low),row.num("max",high),
-                  row.num("resolution",0),row.num("repeatability_sigma",0)};
-        require(c.lo>=low && c.hi<=high && c.lo<=0 && c.hi>=0 && c.lo<c.hi,
-                name+"."+key+": bounds must include zero and stay within installed travel");
-        require(c.resolution>=0 && c.sigma>=0 && c.sigma<=1e6, "invalid resolution or repeatability");
-        if (c.resolution>0) {
-            require((c.hi-c.lo)/c.resolution<1e12, "resolution too small for travel");
-            c.lo = std::max(c.lo,std::ceil(c.lo/c.resolution-1e-12)*c.resolution);
-            c.hi = std::min(c.hi,std::floor(c.hi/c.resolution+1e-12)*c.resolution);
-            require(c.lo<c.hi, "resolution exceeds available travel");
-        }
-        controls.push_back(c);
+        add_control(row,name,key,low,high);
         auto& drive = drives[name];
         drive.axis[key] = controls.size()-1;
         if (drive.axis.size()>1) continue;
@@ -150,9 +162,14 @@ Study::Alignment Study::align(Workspace& work, const Point& delta, const std::ve
                               std::uint64_t seed, size_t id) const {
     const auto n=controls.size();
     Alignment result{Point(n),Point(n),initial,"already_passed"};
+    if (initial.front().invalid) {
+        result.status="invalid_geometry";
+        return result;
+    }
     // Missing light can never improve a blur score. Rank the remaining
     // candidates by normalized requirement violations, then centering.
     auto rank = [&](const std::vector<Reading>& values) {
+        if (values.front().invalid) return optimization::Rank{2.,0.,0.,0.};
         double missing=0, violation=0, center=0;
         bool passed=true;
         for (size_t i=0;i<values.size();++i) {

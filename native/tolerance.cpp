@@ -65,9 +65,16 @@ std::vector<size_t> Study::surfaces_of(const Element& element) const {
 
 Study::Study(Value root, Records& records) {
     auto spec = root.get("tolerancing");
-    spec.keys({"errors","requirements","compensators","max_evaluations"});
+
     root.fields.erase("tolerancing");
-    bench = build_scene(root, records);
+    if (root.str("kind")=="sequential") {
+        spec.keys({"errors","requirements","compensators","max_evaluations","fields_deg","rays_per_wavelength"});
+        prepare_ordered(root,spec,records);
+    } else {
+        spec.keys({"errors","requirements","compensators","max_evaluations"});
+        bench = build_scene(root, records);
+        launches=bench.rays.size();
+    }
     check(!bench.wave && !bench.polarized && !bench.ghost_order && !root.has("coupling"),
           "only scalar geometric scenes without ghosts are supported");
     for (const auto& source : bench.sources) emitted += source.power;
@@ -79,16 +86,25 @@ Study::Study(Value root, Records& records) {
         const auto target = row.get("of").text(), axis = row.get("vary").text();
         const auto name = row.str("name", target+"."+axis);
         check(names.insert(name).second, "duplicate error " + name);
-        const bool rotation = axis=="tilt_x_deg" || axis=="tilt_y_deg" || axis=="roll_deg";
+        const bool wedge=axis=="wedge_x_deg" || axis=="wedge_y_deg";
+        const bool manufacturing=wedge || axis=="r1" || axis=="r2" || axis=="thickness" ||
+                                 axis=="gap_after" || axis=="index";
+        const bool rotation = wedge || axis=="tilt_x_deg" || axis=="tilt_y_deg" || axis=="roll_deg";
         const bool local = axis=="local_x" || axis=="local_y" || axis=="local_z";
-        check(rotation || local || axis=="x" || axis=="y" || axis=="z", "unknown axis " + axis);
-        string width = rotation ? "half_width_deg" : "half_width_mm";
-        string sigma = rotation ? "sigma_deg" : "sigma_mm";
+        check(!ordered || manufacturing,"sequential prescriptions require manufacturing errors");
+        check(manufacturing || rotation || local || axis=="x" || axis=="y" || axis=="z", "unknown axis " + axis);
+        const string unit=axis=="index" ? "index" : rotation ? "deg" : "mm";
+        string width="half_width_"+unit, sigma="sigma_"+unit;
         bool normal = row.has(sigma);
         row.keys({"of","vary","name",normal ? sigma.c_str() : width.c_str()});
         double scale = row.get(normal ? sigma : width).number(true);
         check(scale <= 1e6, "error scale exceeds supported range");
         Error e{name,target,axis,{},{},rotation,normal,scale,{}};
+        if (manufacturing) {
+            add_manufacturing(e);
+            errors.push_back(std::move(e));
+            continue;
+        }
         Vec optical{};
         for (const auto& el : bench.elements) if (el.name==target) {
             e.pivot=el.position;
@@ -112,21 +128,32 @@ Study::Study(Value root, Records& records) {
     check(spec.get("requirements").list().size()<=256, "expected at most 256 requirements");
     for (const auto& r : spec.get("requirements").list()) {
         const auto at = r.get("at").text(), metric = r.get("measure").text();
-        check(std::any_of(bench.elements.begin(),bench.elements.end(),[&](const Element& el) {
+        check(ordered ? at=="image" : std::any_of(bench.elements.begin(),bench.elements.end(),[&](const Element& el) {
             return el.name==at && el.type=="detector";
         }), "unknown detector " + at);
         const bool lower = metric=="throughput" || metric=="coverage";
         check(lower || metric=="rms_radius_mm" || metric=="centroid_displacement_mm", "unknown measure " + metric);
         const char* key = lower ? "min" : "max";
-        r.keys({"at","measure",key,"min_coverage"});
+        if (ordered) r.keys({"at","measure",key,"min_coverage","wavelength_nm"});
+        else r.keys({"at","measure",key,"min_coverage"});
         const double limit = r.get(key).number(), coverage = r.num("min_coverage",lower ? 0 : 1);
         check(limit>=0 && (!lower || limit<=1) && coverage>=0 && coverage<=1, "invalid requirement bounds");
-        requirements.push_back({at,metric,lower,limit,coverage});
+        if (!ordered) requirements.push_back({at,metric,lower,limit,coverage});
+        else {
+            const auto before=requirements.size();
+            const auto wavelength=r.has("wavelength_nm") ? r.get("wavelength_nm").number(true) : 0.;
+            for (size_t k=0;k<fields.size()*bench.sources.size();++k)
+                if (!wavelength || bench.sources[k%bench.sources.size()].wavelength_nm==wavelength)
+                    requirements.push_back({at,metric,lower,limit,coverage,k});
+            check(requirements.size()>before,"unknown prescription wavelength");
+            check(requirements.size()<=1024,"too many field and wavelength requirements");
+        }
     }
     check(!requirements.empty(), "expected at least one requirement");
     configure_alignment(spec,records);
     Workspace work(bench);
     reference = evaluate(work, {});
+    check(!reference.front().invalid,"invalid nominal lens geometry");
     for (size_t i=0; i<requirements.size(); ++i)
         check(requirements[i].measure!="centroid_displacement_mm" || reference[i].throughput>0,
               "no nominal centroid at " + requirements[i].detector);
@@ -135,10 +162,18 @@ Study::Study(Value root, Records& records) {
 std::vector<Study::Reading> Study::evaluate(Workspace& work, const Point& delta, const Point& settings) const {
     // Recreate every pose from nominal, including the fixed seat before actuation.
     // Neither optical errors nor the preceding candidate can change the stops.
+    if (ordered) return trace_ordered(delta,settings);
     work.packed.sf = bench.packed.sf;
+    if (!parts.empty()) {
+        try {
+            manufacture(work.packed,delta);
+        } catch (const std::invalid_argument&) {
+            return invalid_geometry();
+        }
+    }
     bool sourceMoved = false;
     for (size_t i=0; i<delta.size(); ++i) {
-        if (delta[i]==0) continue;
+        if (delta[i]==0 || errors[i].lens) continue;
         const auto& e = errors[i];
         const double angle = delta[i]*(pi/180.);
         auto point = [&](Vec p) {
@@ -215,7 +250,7 @@ std::string Study::run(size_t samples, std::uint64_t seed, size_t first, bool de
     check(first+count-1 <= 0xffffffffULL, "trial index exceeds replay range");
     // Limit simultaneous launch storage on large benches. The transport
     // kernel also allocates space for active branches and detector arrivals.
-    workers = std::min(workers, std::max<size_t>(1, 2000000 / std::max<size_t>(1,bench.rays.size())));
+    workers = std::min(workers, std::max<size_t>(1, 2000000 / std::max<size_t>(1,ordered ? rays : launches)));
     struct Trial {
         std::vector<double> delta;
         std::vector<Reading> readings;
@@ -226,12 +261,14 @@ std::string Study::run(size_t samples, std::uint64_t seed, size_t first, bool de
     out << std::setprecision(17) << std::boolalpha;
     out << "{\"method\":\"" << (sensitivity ? "sensitivity" : "monte_carlo")
         << "\",\"seed\":" << seed << ",\"first\":" << first << ",\"samples\":" << count
-        << ",\"rays_per_trial\":" << bench.rays.size() << ",\"errors\":[";
+        << ",\"rays_per_trial\":" << launches;
+    if (ordered) out << ",\"kind\":\"sequential\",\"rays_per_wavelength\":" << rays;
+    out << ",\"errors\":[";
     for (size_t i=0; i<errors.size(); ++i) {
         const auto& e = errors[i];
         if (i) out << ',';
         out << "{\"name\":" << quote(e.name) << ",\"of\":" << quote(e.target) << ",\"vary\":" << quote(e.axis)
-            << ",\"unit\":\"" << (e.rotation ? "deg" : "mm") << "\",\""
+            << ",\"unit\":\"" << (e.axis=="index" ? "index" : e.rotation ? "deg" : "mm") << "\",\""
             << (e.normal ? "sigma" : "half_width") << "\":" << e.scale << '}';
     }
     std::vector<size_t> failures(requirements.size()), aligned_failures(requirements.size());
@@ -248,18 +285,22 @@ std::string Study::run(size_t samples, std::uint64_t seed, size_t first, bool de
             if (write) {
                 if (i) out << ',';
                 out << "{\"value\":";
-                if (v.throughput>0 || r.lower) out << value;
+                if (!v.invalid && (v.throughput>0 || r.lower)) out << value;
                 else out << "null";
                 out << ",\"coverage\":" << v.coverage << ",\"met\":" << met << '}';
             }
         }
-        if (write) out << "],\"passed\":" << passed << '}';
+        if (write) {
+            out << "],\"passed\":" << passed;
+            if (readings.front().invalid) out << ",\"invalid_geometry\":true";
+            out << '}';
+        }
         return passed;
     };
     out << "],\"nominal\":";
     score(reference,true,nullptr);
     out << ",\"trials\":[";
-    size_t passed=0, aligned=0, evaluations=0, lost_after_setting=0;
+    size_t invalid=0, passed=0, aligned=0, evaluations=0, lost_after_setting=0;
     std::map<std::string,size_t> statuses;
     Point peak(controls.size()), travel(controls.size());
     std::vector<size_t> limits(controls.size());
@@ -304,6 +345,7 @@ std::string Study::run(size_t samples, std::uint64_t seed, size_t first, bool de
                 }
                 out << "],\"result\":";
             }
+            invalid+=t.readings.front().invalid;
             if (score(t.readings,write,&failures)) ++passed;
             else if (!first_failure) first_failure = first+offset+j;
             if (compensate) {
@@ -343,10 +385,16 @@ std::string Study::run(size_t samples, std::uint64_t seed, size_t first, bool de
         out << "{\"at\":" << quote(r.detector) << ",\"measure\":" << quote(r.measure)
             << ",\"" << (r.lower ? "min" : "max") << "\":" << r.limit
             << ",\"min_coverage\":" << r.coverage << ",\"failures\":" << failures[i];
+        if (ordered) {
+            auto field=fields[r.channel/bench.sources.size()];
+            out << ",\"field_deg\":[" << field[0] << ',' << field[1] << "],\"wavelength_nm\":"
+                << bench.sources[r.channel%bench.sources.size()].wavelength_nm;
+        }
         if (compensate) out << ",\"aligned_failures\":" << aligned_failures[i];
         out << '}';
     }
     out << "],\"passed\":" << passed;
+    if (ordered || !parts.empty()) out << ",\"invalid_geometry\":" << invalid;
     auto yield_report=[&](size_t successes,std::optional<size_t> failure) {
         if (sensitivity) return;
         out << ",\"first_failure\":" << (failure ? std::to_string(*failure) : "null");

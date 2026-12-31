@@ -1,5 +1,5 @@
 #pragma once
-#include "scene.h"
+#include "prescription.h"
 
 namespace optomech::tolerance {
 // One immutable installation, shared across workers and successive studies.
@@ -12,14 +12,25 @@ class Study {
         double scale;
         std::vector<std::size_t> surfaces;
         std::size_t first = 0, count = 0;
+        std::optional<std::size_t> lens;
+    };
+    struct Glass {
+        double dn=0, wedge_x=0, wedge_y=0;
+    };
+    struct Part {
+        std::size_t element;
+        std::vector<std::size_t> rows;
+        Singlet nominal;
     };
     struct Requirement {
         std::string detector, measure;
         bool lower;
         double limit, coverage;
+        std::size_t channel=0;
     };
     struct Reading {
         double x, y, rms, throughput, coverage;
+        bool invalid=false;
     };
     struct Control {
         std::string target, axis;
@@ -39,6 +50,16 @@ class Study {
         std::size_t evaluations = 0;
     };
     Scene bench;
+    std::optional<Prescription> ordered;
+    std::vector<Part> parts;
+    std::vector<std::array<double,2>> fields, pupil;
+    std::size_t rays=0, launches=0;
+    void prepare_ordered(const Value&, const Value&, Records&);
+    void add_manufacturing(Error&);
+    std::vector<Reading> trace_ordered(const Point&, const Point&) const;
+    void manufacture(om::transport::Packed&, const Point&) const;
+    void perturb(std::vector<Singlet>&, std::vector<Glass>&, const Point&) const;
+    std::vector<Reading> invalid_geometry() const;
     std::vector<Error> errors;
     std::vector<Requirement> requirements;
     std::vector<Reading> reference;

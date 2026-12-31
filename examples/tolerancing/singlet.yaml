@@ -1,0 +1,29 @@
+# Illustrative manufacturing tolerances on a fixed installed singlet.
+name: Singlet exit wedge and glass variation
+table: {part: MB4560/M, corner: [-112.5, -137.5]}
+mount_defaults: {post: TR30/M, post_holder: PH30/M, base: BA1S/M}
+sources:
+  - {name: beam, type: collimated, position: [0, 0, 75], axis: [1, 0, 0], wavelength_nm: 633, diameter: 2, rays: 300}
+elements:
+  - name: lens
+    part: LA1509-A
+    position: [100, 0, 75]
+    axis: [1, 0, 0]
+    mount: {optic_mount: LMR1/M}
+  - name: camera
+    part: CS165MU/M
+    position: [200, 0, 75]
+    axis: [1, 0, 0]
+    mount: {adapter: AE4M6M}
+tolerancing:
+  errors:
+    - {of: lens, vary: r1, half_width_mm: 0.1}
+    - {of: lens, vary: thickness, half_width_mm: 0.05}
+    - {of: lens, vary: index, sigma_index: 0.0002}
+    - {of: lens, vary: wedge_y_deg, half_width_deg: 0.03}
+    - {of: lens, vary: z, sigma_mm: 0.005}
+  requirements:
+    - {at: camera, measure: centroid_displacement_mm, max: 0.015}
+    - {at: camera, measure: rms_radius_mm, max: 0.025}
+  compensators:
+    - {of: camera, vary: adjust_height_mm, min: -0.05, max: 0.05, resolution: 0.001}

@@ -1,4 +1,4 @@
-"""Native geometric tolerancing of a fixed installation."""
+"""Native geometric tolerancing of benches and sequential prescriptions."""
 
 from __future__ import annotations
 
@@ -38,5 +38,5 @@ class ToleranceStudy:
 
 
 def prepare_tolerance(path: str | Path) -> ToleranceStudy:
-    """Read a native geometric bench with a tolerancing block."""
+    """Read a native bench or sequential prescription with a tolerancing block."""
     return ToleranceStudy(Path(path).read_text(encoding="utf-8-sig"))

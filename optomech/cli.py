@@ -464,14 +464,14 @@ def main(argv: list[str] | None = None) -> int:
 
         return geometric_main(arguments[1:])
 
-    tol = command("tolerance", _cmd_tolerance, help="study geometric placement errors on installed optics")
+    tol = command("tolerance", _cmd_tolerance, help="study placement and manufacturing errors on benches and prescriptions")
     tol.add_argument("scene")
     method = tol.add_mutually_exclusive_group()
     method.add_argument("--sensitivity", action="store_true", help="probe each error in both directions (default)")
     method.add_argument("--monte-carlo", type=int, metavar="N")
     method.add_argument("--replay", type=int, metavar="INDEX")
     tol.add_argument("--seed", type=int, default=0)
-    tol.add_argument("--compensate", action="store_true", help="recover failed assemblies with installed adjusters")
+    tol.add_argument("--compensate", action="store_true", help="use declared adjusters or sequential refocus")
     tol.add_argument("--details", action="store_true", help="include each Monte Carlo trial")
 
     seq = command("sequential", _cmd_sequential, help="trace, optimize or image a lens prescription")

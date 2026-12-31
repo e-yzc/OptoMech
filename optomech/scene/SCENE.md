@@ -9,7 +9,7 @@ the expected results. Files named `examples/...` live in the source repository.
 For one placement across several source positions or tolerances, see [folded imaging](guide/folded.md)
 or request `scene_guide(topic="folded")`. The Python example scores all configurations together.
 
-For placement errors and as-built yield, see [installed bench tolerancing](../../docs/tolerancing.md).
+For manufacturing and placement errors, refocus and yield, see [bench and sequential tolerancing](../../docs/tolerancing.md).
 Use [optimize](guide/optimize.md) for alignment targets, worst-field objectives and feasibility limits.
 Use [aiming](guide/aiming.md) to keep a pupil grid fixed while moving mirrors or to place a backing
 behind an optical face. These bench calculations use the standard installation.

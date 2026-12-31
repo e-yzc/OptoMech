@@ -12,7 +12,7 @@ target_compile_definitions(om_yaml PUBLIC YAML_DECLARE_STATIC PRIVATE
     YAML_VERSION_MAJOR=0 YAML_VERSION_MINOR=2 YAML_VERSION_PATCH=7 YAML_VERSION_STRING="0.2.7")
 
 add_library(om_core STATIC bill.cpp image_core.cpp fft.cpp prescription.cpp report.cpp transport.cpp value.cpp records.cpp dispersion.cpp scene.cpp mechanics.cpp
-    mechanics_scene.cpp tolerance.cpp tolerance_alignment.cpp geometric.cpp spot.cpp polarization.cpp field_core.cpp wave_scene.cpp
+    mechanics_scene.cpp tolerance.cpp tolerance_alignment.cpp tolerance_glass.cpp geometric.cpp spot.cpp polarization.cpp field_core.cpp wave_scene.cpp
     attach.cpp beam_power.cpp differentials.cpp)
 set_target_properties(om_core PROPERTIES POSITION_INDEPENDENT_CODE ON CXX_VISIBILITY_PRESET hidden)
 target_link_libraries(om_core PRIVATE om_yaml)

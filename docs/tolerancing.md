@@ -1,4 +1,4 @@
-# Installed bench tolerancing
+# Bench and sequential tolerancing
 
 Use a two-sided sweep to see which single placement errors can violate a requirement.
 Use Monte Carlo to estimate the fraction of assemblies that meet every requirement
@@ -52,12 +52,12 @@ holding the others at zero. These probes do not bound the combined error.
 Local Z follows the optical axis. For a horizontal beam local X is
 world up crossed with the axis, normalized, and local Y points up.
 The frame follows the engine's `frame_from_axis` convention near vertical.
-Operations compose in list order about the nominal element or source position.
+Placement errors compose in list order about the nominal element or source position.
 List rotations before translations to keep a decenter independent of tilt.
 
 ## Read the result
 
-Each requirement applies to the combined light of all sources at one detector.
+On a bench, each requirement applies to the combined light of all sources at one detector.
 A missing beam fails even a zero minimum. Power weights the centroid and radius.
 Coverage counts distinct positive-power launch IDs divided by all launched rays.
 Split branches can reach different detectors. Check throughput as well as coverage.
@@ -96,10 +96,117 @@ runs the geometric transport with one thread per assembly and reduces results
 in index order. Set `OPTOMECH_NUM_THREADS` to limit parallelism. Use
 `first=` to run a contiguous subset of Monte Carlo trials.
 
-This release supports scalar geometric sources in the native bench format.
-It excludes wave propagation, polarization, ghosts, sequential prescriptions,
-manufacturing variations, translation stages, collisions and CAD qualification.
+The study supports scalar geometric beams and centered singlet prescriptions.
+It excludes wave propagation, polarization, ghosts, translation stages, collisions
+and CAD qualification. Compound and cylindrical lenses cannot be targets of
+manufacturing errors.
 A truncated trace aborts the study. A low yield does not predict aligned yield.
+
+## Manufacturing errors
+
+Use the [installed singlet](../examples/tolerancing/singlet.yaml) to combine
+manufacturing errors, decenter and camera height adjustment. The
+[sequential pair](../examples/tolerancing/prescription.yaml) uses the nominal
+solution of `examples/sequential/pair.yaml` with two fields, three wavelengths
+and a common focus adjustment. Both examples use illustrative distributions.
+Check vendor specifications before assigning tolerances to purchased parts.
+
+```sh
+optomech tolerance examples/tolerancing/singlet.yaml --sensitivity
+optomech sequential examples/tolerancing/prescription.yaml --trace-field-deg 1 0
+optomech tolerance examples/tolerancing/prescription.yaml --monte-carlo 1000 --seed 73 --compensate
+optomech tolerance examples/tolerancing/prescription.yaml --replay 7 --seed 73 --compensate
+```
+
+Use the same `of` and `vary` rows as for placement errors. Each manufacturing
+row adds a signed deviation to a circular singlet. Face numbering follows
+the installed prescription after any flip, in forward propagation order.
+
+| vary | Uniform half width or normal sigma | Interpretation |
+|---|---|---|
+| r1, r2 | half_width_mm, sigma_mm | Signed front or rear radius. A positive change makes a negative radius less negative. A plane has no finite radius to perturb. |
+| thickness | half_width_mm, sigma_mm | Center thickness between the vertices |
+| gap_after | half_width_mm, sigma_mm | Air gap after a sequential lens, including the final distance to the image |
+| index | half_width_index, sigma_index | Additive refractive index change, identical at each wavelength for that lens |
+| wedge_x_deg, wedge_y_deg | half_width_deg, sigma_deg | Tilt of a planar rear face toward local X or Y about its vertex |
+
+The index offset changes refraction and Fresnel transmission at both
+interfaces while preserving the nominal dispersion differences. A fixed
+coating reflectance stays fixed. Wedge components set the exit normal
+proportional to `[tan(x), tan(y), 1]` in the lens frame. The model retains the
+circular aperture in the tilted face plane. It checks clearance conservatively
+using the maximum wedge height across the rim. It does not model edge grinding.
+
+An installed bench keeps the midpoint of the two vertices fixed while
+thickness changes. The native engine updates both faces, the barrel edge and
+the wavelength table before applying placement errors and moving adjusters.
+Holders stay as installed. Verify retaining geometry separately. A sequential
+train fixes the first vertex and accumulates thicknesses and gaps downstream.
+Changing a thickness therefore moves every following vertex and the image
+plane. Use a bench scene for independent spatial placements.
+
+### Fields, wavelengths and refocus
+
+For `kind: sequential`, attach a study to the fixed prescription as follows.
+The names here match the two-lens example.
+
+```yaml
+tolerancing:
+  rays_per_wavelength: 200
+  fields_deg: [[0, 0], [1, 0]]
+  errors:
+    - {of: front, vary: r1, half_width_mm: 0.15}
+    - {of: rear, vary: index, sigma_index: 0.0003}
+    - {of: rear, vary: gap_after, half_width_mm: 0.25}
+  requirements:
+    - {at: image, measure: rms_radius_mm, max: 0.015}
+    - {at: image, measure: throughput, min: 0.8, wavelength_nm: 587.6}
+  compensators:
+    - {of: rear, vary: adjust_gap_mm, min: -0.3, max: 0.3, resolution: 0.005}
+```
+
+The defaults are one on-axis field and 200 rays per field and wavelength.
+The pupil is shared by all realizations. Each requirement expands in field
+order, then wavelength order. The optional `wavelength_nm` selects one listed
+wavelength. Each result reports its field and wavelength in `requirements`.
+Throughput is relative to incident power in that channel. Centroid displacement
+uses that channel's nominal centroid. A pass requires all expanded limits.
+The native ordered tracer retains its vectorized path for centered systems.
+Nonzero wedge uses the scalar ordered intersection and refraction kernels in
+the rotated exit frame.
+
+Use `--compensate` to vary the final gap by one common offset for the whole
+assembly. Specify `adjust_gap_mm` on the last lens with explicit `min` and
+`max` bounds including zero. These limits come from the study, since a
+prescription has no mount inventory. The offset adds to the manufactured
+image gap. The same resolution, repeatability and verification rules apply
+as on the bench. The ordinary `optimize` block never runs during a study.
+
+A nonpositive thickness, overlapping prescription surfaces, a radius crossing
+zero, invalid refractive index or excessive wedge can invalidate a sample.
+The summary includes `invalid_geometry` in the failed population. Replay
+shows `invalid_geometry: true` and null measurements for that sample.
+The solver skips such assemblies. A valid geometry with clipped or missing
+rays follows the normal coverage rules.
+
+In Python use `prepare_tolerance(path)` for either input format. The
+standalone CLI and Python binding share the C++ study implementation.
+
+### Reproduce a travel limit
+
+With the supplied two-field example, 1,000 assemblies and seed 73, 611
+assemblies passed as built and 999 after refocus. Repeating the study with
+800 and 3,200 rays per field and wavelength preserved every pass decision
+from the 200-ray run. The limits and distributions are illustrative.
+
+```sh
+optomech tolerance examples/tolerancing/prescription.yaml --replay 302 --seed 73 --compensate
+```
+
+Trial 302 used all 0.30 mm of negative focus travel. At 486.1 nm and a
+1° horizontal field, the RMS radius was 15.369 µm against a 15 µm limit.
+An independent trace of that channel at each of the 121 permitted settings
+confirmed that the lower stop was the best available setting.
 
 ## Recover failed assemblies
 
@@ -196,7 +303,7 @@ Each contains the requested command, actual setting, limit flag and remaining
 negative and positive travel. Compare `alignment.search_status` with
 `alignment.result.passed` to distinguish a search failure from a positioning
 error. The available statuses are `already_passed`, `target_met`,
-`evaluation_limit`, `iteration_limit` and `no_recovery`.
+`evaluation_limit`, `iteration_limit`, `no_recovery` and `invalid_geometry`.
 
 ## Benchmark
 
@@ -219,7 +326,28 @@ on both cameras against the installed Python bench outside the timed region.
 It reports the median time, extra trace count and assemblies per second for
 one worker and the configured worker limit.
 
-### Example benchmark results
+Run `uv run python benchmarks/manufacturing.py` for an installed singlet, a
+two-field sequential pair and the same pair with exit wedge. Each workload
+compares native as-built and compensated runs on identical draws and checks
+that changing the worker count preserves the complete summary. The Python
+harness times one native call per population. Change `--rays`, `--trials`,
+`--seed` and `--repeats` to explore other workloads.
+
+### Manufacturing benchmark results
+
+The default manufacturing benchmark used 64 assemblies, seed 73 and 200
+rays per field and wavelength. These are median wall times from three runs
+on macOS arm64 with 10 workers and concurrent workloads. Use the script
+to measure local performance. Both worker settings produced the same
+reports. The paired times include the as-built trace and recovery.
+
+| Workload | Rays per assembly | As built | With recovery | Passes before → after |
+|---|---:|---:|---:|---:|
+| Installed singlet | 200 | 6.17 ms | 75.33 ms | 33 → 64 |
+| Centered pair | 1,200 | 2.53 ms | 6.64 ms | 34 → 64 |
+| Pair with rear wedge | 1,200 | 13.84 ms | 37.87 ms | 34 → 64 |
+
+### Beam expander benchmark results
 
 On a macOS 26.5.2 arm64 host with other workloads running, the default seed
 73 produced 3 passes before alignment and 64 after alignment at both ray

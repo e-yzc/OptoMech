@@ -86,6 +86,15 @@ def check(folder: Path, *, cad: bool = True, native: bool = False, split: bool =
     assert paired["passed"] < paired["aligned"]["passed"] < 32
     single = json.loads(run("tolerance", recovery, "--compensate", "--replay", "7", "--seed", "73"))
     assert single["trials"] == [paired["trials"][7]]
+    prescription = EXAMPLES / "tolerancing/prescription.yaml"
+    refocus = json.loads(run("tolerance", prescription, "--compensate"))
+    assert refocus["kind"] == "sequential" and refocus["rays_per_trial"] == 1200
+    assert refocus["passed"] < refocus["aligned"]["passed"] and not refocus["invalid_geometry"]
+    fixed_pair = json.loads(run("sequential", prescription))
+    assert abs(fixed_pair["by_source"]["source_1"]["rms_radius_mm"] -
+               refocus["nominal"]["measurements"][0]["value"]) < 1e-10
+    glass = json.loads(run("tolerance", EXAMPLES / "tolerancing/singlet.yaml", "--monte-carlo", "16", "--compensate"))
+    assert glass["aligned"]["passed"] > glass["passed"]
     focus = json.loads(run("optimize", EXAMPLES / "worst_field.yaml", "--no-collisions"))
     assert focus["converged"] and focus["feasible"]
     achromat = EXAMPLES / "achromat.yaml"
