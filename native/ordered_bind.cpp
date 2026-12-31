@@ -1,6 +1,7 @@
 #include "aberrations.h"
 #include "ordered_design.h"
 #include "surface_derivatives.h"
+#include "surface_normal.h"
 #include "ordered_variant.h"
 #include "ordered_tilt.h"
 #include <nanobind/stl/map.h>
@@ -295,13 +296,35 @@ void bind_ordered(nb::module_& m) {
             stop.profile=p;
         }
     };
+    using Slopes=om::Array<const double,-1,-1,3>;
+    m.def("surface_reduce", [](Matrix rays,Slopes slopes,Coordinates center,double power,
+                              std::optional<Matrix> mean,bool gram) {
+        const auto n=rays.shape(0),m=slopes.shape(0);
+        if (!n || !m || m>256 || rays.shape(1)!=9 || slopes.shape(1)!=n ||
+            !(power>0) || (mean && (mean->shape(0)!=m || mean->shape(1)!=3)))
+            throw nb::value_error("Invalid surface reduction dimensions or power");
+        om::check_rows(n,rays);
+        om::check_rows(m,slopes);
+        if (mean) om::check_rows(m,*mean);
+        om::Owned<double> out(m,mean ? (gram ? m+1 : 1) : 3);
+        {
+            nb::gil_scoped_release release;
+            if (mean) surface::normal(rays.data(),slopes.data(),n,m,center[0],center[1],power,
+                                      mean->data(),gram,out.data());
+            else surface::moments(rays.data(),slopes.data(),n,m,center[0],center[1],out.data());
+        }
+        return out.array();
+    },"rays"_a.noconvert(),"slopes"_a.noconvert(),"center"_a,"power"_a,"mean"_a,"gram"_a);
     using Change=std::tuple<std::size_t,int,double>;
     m.def("surface_bundle", [table,open_stop](Table data,double launch,double distance,double pupil,
               double power,Coordinates field,std::size_t stop,bool iterative,const Column& a2,
               const Mirrors& mirrors,const Column& throughput,std::size_t count,std::size_t batch,
               std::size_t workers,const std::vector<Change>& changes,std::optional<Matrix> points,
-              std::optional<Matrix> cached,bool save) -> nb::object {
-        if (!count || count>5000000 || !batch || !workers || changes.empty() || changes.size()>64 ||
+              std::optional<Matrix> cached,bool save,std::size_t offset,std::size_t total,
+              std::size_t group) -> nb::object {
+        if (!total) total=count;
+        if (!count || count>5000000 || !batch || !workers || changes.empty() || changes.size()>256 ||
+            !group || group>64 || total>5000000 || offset>total || count>total-offset ||
             count*changes.size()>4000000 || data.shape(0)<2 || stop>=data.shape(0)-1 ||
             !(distance>0 && pupil>0 && power>0))
             throw nb::value_error("Invalid surface bundle dimensions or launch");
@@ -331,15 +354,23 @@ void bind_ordered(nb::module_& m) {
         bool ok;
         {
             nb::gil_scoped_release release;
-            ok=surface::bundle(faces,vars,launch,distance,pupil,power,field,stop,radius,
-                points ? points->data() : nullptr,count,std::min(count,batch),std::min(workers,std::size_t(256)),
-                first,cached ? cached->data() : nullptr,save ? prefix.data() : nullptr,rays.data(),columns.data());
+            // Every group starts at the same earliest changed face. Never
+            // reuse a prefix that could depend on a different group.
+            ok=true;
+            for (std::size_t j=0;j<vars.size() && ok;j+=group) {
+                const std::vector<surface::Variable> part(vars.begin()+j,vars.begin()+std::min(j+group,vars.size()));
+                const double* prior=cached ? cached->data() : (save && j ? prefix.data() : nullptr);
+                ok=surface::bundle(faces,part,launch,distance,pupil,power,field,stop,radius,
+                    points ? points->data() : nullptr,count,std::min(count,batch),std::min(workers,std::size_t(256)),
+                    first,prior,save && !j ? prefix.data() : nullptr,rays.data(),columns.data()+3*j*count,offset,total);
+            }
         }
         if (!ok) return nb::none();
         return nb::make_tuple(rays.array(),columns.array(),prefix.array());
     },"data"_a.noconvert(),"launch"_a,"distance"_a,"pupil"_a,"power"_a,"field"_a,"stop"_a,
       "iterative"_a,"a2"_a,"mirrors"_a,"throughput"_a,"count"_a,"batch"_a,"workers"_a,"changes"_a,
-      "points"_a=nb::none(),"cached"_a=nb::none(),"save"_a=false);
+      "points"_a=nb::none(),"cached"_a=nb::none(),"save"_a=false,
+      "offset"_a=0,"total"_a=0,"group"_a=64);
     m.def("ordered_trace", [table,open_stop](Table data, double launch, double pupil,
                               double power, double wavelength, std::size_t rays, std::size_t batch,
                               std::size_t workers, std::size_t offset, bool detailed,

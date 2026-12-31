@@ -149,7 +149,8 @@ inline bool bundle(const std::vector<Face>& faces,const std::vector<Variable>& v
                    double launch,double distance,double pupil,double power,Coordinates field,
                    std::size_t stop,double radius,const double* samples,std::size_t count,
                    std::size_t batch,std::size_t workers,std::size_t first,
-                   const double* cached,double* save,double* rays,double* columns) {
+                   const double* cached,double* save,double* rays,double* columns,
+                   std::size_t offset,std::size_t total) {
     double scale=1;
     const double entrance=pupil_z(faces,stop,&scale);
     const bool finite=std::isfinite(distance);
@@ -165,7 +166,7 @@ inline bool bundle(const std::vector<Face>& faces,const std::vector<Variable>& v
     const auto jobs=batch<parallel_threshold ? 1 : std::min(workers,batch);
     std::vector<Differential> storage(width*jobs);
     std::atomic<bool> failed{false};
-    const double incident=power*(1./count);
+    const double incident=power*(1./total);
     auto run=[&](std::size_t i,Differential* d) {
         std::fill_n(d,width,Differential{});
         double z=launch;
@@ -175,7 +176,7 @@ inline bool bundle(const std::vector<Face>& faces,const std::vector<Variable>& v
             ray={p[0],p[1],p[2],p[3],p[4],p[5],p[6],0,detected};
             z=p[7];
         } else {
-            const auto point=samples ? Coordinates{samples[2*i],samples[2*i+1]} : optomech::sunflower(i,count);
+            const auto point=samples ? Coordinates{samples[2*i],samples[2*i+1]} : optomech::sunflower(offset+i,total);
             if (aimer) {
                 const auto aim=aimer->solve(point);
                 if (!aim.converged) return false;

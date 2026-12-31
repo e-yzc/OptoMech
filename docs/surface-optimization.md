@@ -155,10 +155,20 @@ always traces from the source.
 Set `jacobian: finite-difference` under `optimize` to force full retraces.
 The solver also uses numerical differences for changing materials, object
 distance, transformed surfaces, dependent focal constraints, paraxial focal
-or OPD goals and searches that allow clipping. Singular derivatives, more
-than 64 variables or more than four million ray-variable combinations
-across fields and wavelengths also trigger the numerical path. All paths
-retain clearance and throughput checks. The report counts
+or OPD goals and searches that allow clipping. Singular derivatives and more
+than 256 variables also trigger the numerical path.
+
+For analytical solves, the native trace processes up to 64 variable directions
+at once. All groups start at the earliest affected surface. Each field shares
+one power normalization and centroid across the contributing wavelengths of
+a polychromatic spot. The solver accumulates the normal equations in strips
+of 128 rays, including products between groups, without storing a full residual
+Jacobian. If one field exceeds four million ray-variable combinations, it
+retraces bounded windows of the same launch samples to compute the centroid
+derivatives and then the normal equations. Those windows bypass the prefix
+cache. The overall problem size limits still apply.
+
+All paths retain clearance and throughput checks. The report counts
 `optimization.jacobians.analytical`, `optimization.jacobians.numerical`
 and `optimization.cached_bundles`. One cache reuse covers one field and
 wavelength in one evaluation.

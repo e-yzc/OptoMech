@@ -347,6 +347,7 @@ class _Trial:
     throughput: list[dict]
     masks: tuple[bytes, ...]
     columns: np.ndarray | None = None
+    normal: tuple[np.ndarray, np.ndarray] | None = None
 
     @property
     def merit(self):
@@ -357,7 +358,8 @@ class _Trial:
 
 
 class _Problem:
-    def __init__(self, prepared, batch_size, fields_deg, *, verify=False):
+    def __init__(self, prepared, batch_size, fields_deg, *, verify=False, stream=False):
+        self.stream = stream
         # Keep large custom point sets outside per-trial geometry copies.
         if type(batch_size) is not int or batch_size < 1:
             raise SceneError("batch_size must be a positive integer")
@@ -415,6 +417,13 @@ class _Problem:
         clearance = _check_glass(spec, self.plan.get("min_clearance_mm", 0.0))
         trace = SurfaceTrace(spec, self.rays)
         changes = variations(spec, self.variables) if derivatives and self.derivatives.enabled else None
+        deferred = bool(changes) and self.derivatives.oversized(trace)
+        if deferred and not self.stream:
+            # Explicit dense diagnostics keep their numerical fallback.
+            changes = None
+        if changes and self.stream:
+            hessian = np.zeros((len(changes), len(changes)))
+            gradient = np.zeros(len(changes))
         columns = []
         parts, scores, throughput, masks = [], [], [], []
         variance, transmission = 0.0, 1.0
@@ -428,16 +437,18 @@ class _Problem:
             for i, power in enumerate(trace.powers):
                 if not power:
                     continue
-                data = self.derivatives.bundle(trace, i, field, power, changes) if changes else None
+                data = self.derivatives.bundle(trace, i, field, power, changes) if changes and not deferred else None
                 if data is None:
-                    # Retry the ordinary trace for clipping, critical angles
-                    # and singular stop maps. It retains all failure reasons.
-                    changes = None
+                    # Oversized fields need the nominal centroid before replay.
+                    # Otherwise retry failed tangents with full diagnostics.
+                    if not deferred:
+                        changes = None
                     block = trace.run(i, field, self.batch, detailed=True, samples=self.samples)
                     rays = block[-1]
                     hits, clipped, missed, tir, received = block[:5]
                 else:
                     rays, slopes[i] = data
+                    del data
                     hits, clipped, missed, tir = self.rays, 0, 0, 0
                     received = float(rays[:, 5].sum())
                 if self.vignette:
@@ -496,7 +507,17 @@ class _Problem:
                         scale *= trace.powers[index]
                     error = signed if signed is not None and target == 0 else np.array([value - target])
                     parts.append(math.sqrt(scale) * error)
-                    if changes:
+                    if changes and self.stream:
+                        normal = self.derivatives.reduce(
+                            trace, field, changes, bundles, slopes, index,
+                            combined if poly else bundles[index], name, value, target,
+                        )
+                        if normal is None:
+                            changes = None
+                        else:
+                            hessian += scale * normal[0]
+                            gradient += scale * normal[1]
+                    elif changes:
                         source = combined if poly else bundles[index]
                         tangent = np.concatenate(list(slopes.values()), axis=1) if poly else slopes[index]
                         jac = spot_columns(source, tangent, name, value, signed, target)
@@ -519,9 +540,12 @@ class _Problem:
         residual = np.concatenate(parts)
         if not np.isfinite(residual).all() or not math.isfinite(float(residual @ residual)):
             raise SceneError("nonfinite merit in surface optimization")
-        jacobian = (columns[0] if len(columns) == 1 else np.concatenate(columns)) if changes else None
+        normal = None
+        if changes and self.stream and np.isfinite(hessian).all() and np.isfinite(gradient).all():
+            normal = hessian, gradient
+        jacobian = (columns[0] if len(columns) == 1 else np.concatenate(columns)) if changes and columns else None
         return _Trial(spec, residual, scores, math.sqrt(variance), constraint, transmission, clearance,
-                      throughput, tuple(masks), jacobian)
+                      throughput, tuple(masks), jacobian, normal)
 
     def attempt(self, x, *, derivatives=True):
         try:
@@ -530,6 +554,13 @@ class _Problem:
             self.last_failure = str(exc)
             self.rejected += 1
             return None
+
+    def normal_equations(self, x, current):
+        if current.normal is not None:
+            self.derivatives.analytical += 1
+            return current.normal
+        jac = self.jacobian(x, current)
+        return jac.T @ jac, jac.T @ current.residual
 
     def jacobian(self, x, current):
         if current.columns is not None:
@@ -604,7 +635,7 @@ def solve(
     if strategy not in ("active-set", "projected", "trust-region"):
         raise SceneError("expected sequential strategy active-set, projected or trust-region")
     validate(prepared.spec)
-    problem = _Problem(prepared, batch_size, fields_deg)
+    problem = _Problem(prepared, batch_size, fields_deg, stream=True)
     x = (problem.initial - problem.lo) / (problem.hi - problem.lo)
     if "verification_rays" in problem.plan and problem.plan["verification_rays"] <= problem.rays:
         raise SceneError("verification_rays must exceed the optimization ray count")
@@ -623,8 +654,7 @@ def solve(
 
     emit("initial")
     while iterations < problem.plan.get("max_iterations", 30) and not current.met():
-        jac = problem.jacobian(x, current)
-        hessian, gradient = jac.T @ jac, jac.T @ current.residual
+        hessian, gradient = problem.normal_equations(x, current)
         # Normalize each component by its residual sensitivity, including small
         # asphere terms whose change in merit can be much less than one mm².
         projected = np.where(((x == 0) & (gradient > 0)) | ((x == 1) & (gradient < 0)), 0.0, gradient)

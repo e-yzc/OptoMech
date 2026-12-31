@@ -7,6 +7,11 @@ import numpy as np
 from .._native import native, workers
 from ..scene.values import SceneError
 
+# Cap live raw tangents per field. The native kernel also bounds the
+# number of simultaneous directions in each ray's working state.
+_MAX_TANGENTS = 4_000_000
+_GROUP_SIZE = 64
+
 
 def variations(spec, variables):
     """Map surface numbers to native rows. Gaps translate the following suffix."""
@@ -48,8 +53,7 @@ class SurfaceDerivatives:
             problem.plan.get("jacobian", "auto") == "auto"
             and not problem.vignette
             and "focal_constraint" not in problem.plan
-            and len(self.variables) <= 64
-            and count * len(self.variables) <= 4_000_000
+            and len(self.variables) <= 256
             and all(goal["measure"] in ("polychromatic_rms_mm", "rms_radius_mm", "centroid_x_mm", "centroid_y_mm")
                     for goal in problem.goals)
             and not any(s.transformed or s.coordinate_break for s in problem.spec.surfaces)
@@ -64,15 +68,17 @@ class SurfaceDerivatives:
             for v in self.variables
         )
 
-    def bundle(self, trace, i, field, power, changes):
+    def bundle(self, trace, i, field, power, changes, start=0, count=None):
+        size = trace.rays if count is None else count
+        points = None if self.samples is None else self.samples[start:start + size]
         key = i, tuple(field)
-        saved = self.cache.get(key)
-        save = self.cacheable and saved is None
+        saved = self.cache.get(key) if count is None else None
+        save = count is None and self.cacheable and saved is None
         try:
             data = native.surface_bundle(
                 trace.tables[i], trace.launch, trace.distance, trace.pupil, power, field,
                 trace.stop_index, trace.iterative, trace.a2, trace.mirror, trace.throughput,
-                trace.rays, self.batch, workers(), changes, self.samples, saved, save,
+                size, self.batch, workers(), changes, points, saved, save, start, trace.rays, _GROUP_SIZE,
             )
         except ValueError as exc:
             raise SceneError(str(exc)) from None
@@ -84,7 +90,54 @@ class SurfaceDerivatives:
             self.cache[key] = prefix
         if saved is not None:
             self.reuses += 1
-        return rays, slopes.reshape(len(changes), trace.rays, 3)
+        return rays, slopes.reshape(len(changes), size, 3)
+
+    def oversized(self, trace):
+        return trace.rays * len(trace.powers) * len(self.variables) > _MAX_TANGENTS
+
+    def blocks(self, trace, field, changes, bundles, slopes, index):
+        """Replay oversized fields in ray windows, preserving global launch IDs."""
+        for i in bundles if index is None else [index]:
+            if i in slopes:
+                yield bundles[i], slopes[i]
+                continue
+            size = max(1, _MAX_TANGENTS // len(changes))
+            for start in range(0, trace.rays, size):
+                data = self.bundle(trace, i, field, trace.powers[i], changes, start, min(size, trace.rays - start))
+                if data is None:
+                    yield None
+                    return
+                yield data
+                del data
+
+    def reduce(self, trace, field, changes, bundles, slopes, index, rays, name, value, target):
+        """Return JᵀJ and Jᵀr for one objective, before its scalar weight."""
+        w = rays[:, 5]
+        power = w.sum()
+        center = tuple((w / power) @ rays[:, :2])
+        mean = np.zeros((len(changes), 3))
+        for block in self.blocks(trace, field, changes, bundles, slopes, index):
+            if block is None:
+                return None
+            mean += native.surface_reduce(*block, center, power, None, False)
+            del block
+        mean /= power
+        if name.startswith("centroid"):
+            row = mean[:, int(name == "centroid_y_mm")]
+        else:
+            if target and value <= 1e-15:
+                return None
+            gram = target == 0
+            total = np.zeros((len(changes), len(changes) + 1 if gram else 1))
+            for block in self.blocks(trace, field, changes, bundles, slopes, index):
+                if block is None:
+                    return None
+                total += native.surface_reduce(*block, center, power, mean, gram)
+                del block
+            if gram:
+                return total[:, :-1], total[:, -1]
+            row = total[:, 0] / value
+        return np.outer(row, row), row * (value - target)
 
 
 def spot_columns(rays, slopes, measure, value, signed, target):

@@ -121,3 +121,94 @@ def test_opd_falls_back_to_full_retraces():
     _, result = PreparedPrescription(spec, rays=31).optimize()
     assert result["jacobians"] == dict(analytical=0, numerical=1)
     assert result["cached_bundles"] == 0
+
+
+@pytest.mark.parametrize("window", [False, True])
+@pytest.mark.parametrize("custom", [False, True])
+def test_streamed_normal_equations_match_dense(monkeypatch, window, custom):
+    from optomech.sequential import surface_derivatives as sd
+
+    spec = load_prescription("examples/sequential/optimize_doublet.yaml")
+    spec.optimize.update(
+        variables=[var(4, "conic", -1, 1), var(2, "radius", 35, 65), var(4, "a4", -1e-4, 1e-4),
+                   var(4, "thickness", 10, 200), var(4, "a6", -1e-6, 1e-6)],
+        objectives=[dict(measure="polychromatic_rms_mm", weight=1.2),
+                    dict(measure="rms_radius_mm", target=0.1, weight=0.3),
+                    dict(measure="centroid_x_mm", field_index=1, target=0.2),
+                    dict(measure="centroid_y_mm", wavelength_nm=587.6),
+                    dict(measure="rms_radius_mm", wavelength_nm=486.1)])
+    if custom:
+        spec.optimize["pupil"] = dict(obscuration_ratio=0.3)
+    dense, x = problem(spec, rays=269)
+    # Place the earliest changing face outside the first group, exercise
+    # cross-group products, and leave a partial final launch window.
+    streamed = _Problem(PreparedPrescription(spec, rays=269), 13, None, stream=True)
+    for point in (x, x + 0.01):
+        expected = dense.evaluate(point)
+        with monkeypatch.context() as patch:
+            patch.setattr(sd, "_GROUP_SIZE", 1)
+            if window:
+                patch.setattr(sd, "_MAX_TANGENTS", 5 * 71)
+            actual = streamed.evaluate(point)
+        assert actual.columns is None and actual.normal is not None
+        np.testing.assert_allclose(actual.residual, expected.residual, atol=2e-13)
+        h, g = streamed.normal_equations(point, actual)
+        j = expected.columns
+        np.testing.assert_allclose(h, j.T @ j, rtol=2e-11, atol=1e-14)
+        np.testing.assert_allclose(g, j.T @ expected.residual, rtol=2e-11, atol=1e-14)
+    assert streamed.derivatives.reuses == (0 if window else 6)
+
+
+def test_large_asphere_retains_analytical_equations():
+    spec = load_prescription("examples/sequential/optimize_doublet.yaml")
+    spec.optimize["variables"] += [var(4, "conic", -1, 1)] + [
+        var(4, f"a{i}", -0.1 / 5**i, 0.1 / 5**i) for i in range(4, 40, 2)
+    ]
+    p = _Problem(PreparedPrescription(spec, rays=32768), 65536, None, stream=True)
+    x = (p.initial - p.lo) / (p.hi - p.lo)
+    current = p.evaluate(x)
+    assert current.columns is None and current.normal is not None
+    h, g = p.normal_equations(x, current)
+    assert h.shape == (21, 21) and g.shape == (21,)
+    assert np.all(np.diag(h) > 0)
+    assert p.evaluations == p.derivatives.analytical == 1
+
+
+def test_more_than_64_variables_preserve_cross_group_products():
+    spec = load_prescription("examples/sequential/optimize_doublet.yaml")
+    # Put radius and focus on opposite sides of the native group boundary.
+    radius, focus = spec.optimize["variables"]
+    extra = [var(i, f"a{k}", -0.1 / 6**k, 0.1 / 6**k) for i in (2, 3) for k in range(4, 68, 2)]
+    small, x = problem(spec)
+    ref = small.evaluate(x).columns
+    spec.optimize["variables"] = [radius, *extra, focus]
+    large = _Problem(PreparedPrescription(spec, rays=97), 17, None, stream=True)
+    point = (large.initial - large.lo) / (large.hi - large.lo)
+    current = large.evaluate(point)
+    assert current.normal is not None
+    h, g = current.normal
+    assert h.shape == (66, 66)
+    np.testing.assert_allclose(h[np.ix_([0, -1], [0, -1])], ref.T @ ref, rtol=1e-11)
+    np.testing.assert_allclose(g[[0, -1]], ref.T @ current.residual, rtol=1e-11)
+
+
+def test_partial_window_failure_discards_entire_model(monkeypatch):
+    from optomech.sequential import surface_derivatives as sd
+
+    spec = load_prescription("examples/sequential/optimize_doublet.yaml")
+    p = _Problem(PreparedPrescription(spec, rays=97), 17, None, stream=True)
+    x = (p.initial - p.lo) / (p.hi - p.lo)
+    original = p.derivatives.bundle
+
+    def fail_last(trace, i, field, power, changes, start, count):
+        if field[0] and i == 2 and start:
+            return None
+        return original(trace, i, field, power, changes, start, count)
+
+    monkeypatch.setattr(sd, "_MAX_TANGENTS", 100)
+    monkeypatch.setattr(p.derivatives, "bundle", fail_last)
+    current = p.evaluate(x)
+    assert current.normal is None
+    h, g = p.normal_equations(x, current)
+    assert p.derivatives.numerical == 1
+    assert np.isfinite(h).all() and np.isfinite(g).all()
