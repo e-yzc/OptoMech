@@ -1,0 +1,46 @@
+part_number: '32-992'
+vendor: Edmund Optics
+description: N-SF11 double-concave lens, 25 mm diameter, f = -25 mm, uncoated
+kind: lens
+optical:
+  wavelength_range_nm: [400, 2500]
+  coating: uncoated
+  r1: -39.78
+  r2: 39.78
+  thickness: 2.5
+  material: N-SF11
+  clear_aperture: 24.0
+mechanical:
+  diameter: 25.0
+  edge_thickness: 6.33
+  flat_rim_width: 0.3
+  step:
+    url: https://www.edmundoptics.eu/document/download/380768
+    origin: [0, 0, 1.25]
+    x: [1, 0, 0]
+    z: [0, 0, 1]
+    audit:
+      checked: 2026-12-31
+      status: agrees
+      decimals: 6
+      sha256: 93d6f79f0e6f814b0053121a482ca8316386dd1b9e9d734fbfc198e8dc436553
+      bytes: 13358
+      record: c8f5c354cdeaccc6
+      measured:
+        diameter: 25.0
+        thickness: 2.5
+        r1: -39.78
+        r2: 39.78
+        edge_thickness: 6.333957
+nominal:
+  wavelength_nm: 587.6
+  efl: -25.0
+  bfl: -25.69
+commercial:
+  checked: 2026-12-31
+  url: https://www.edmundoptics.eu/p/25mm-dia-x25mm-fl-uncoated-double-concave-lens/2757/
+source:
+  checked: 2026-12-31
+  url: https://www.edmundoptics.eu/document/download/374164
+  note: Drawing 32992 at 587.6 nm. Product page supplies wavelength limits. Edge measured across the flat annulus.
+    The model extends the curved face to the rim.

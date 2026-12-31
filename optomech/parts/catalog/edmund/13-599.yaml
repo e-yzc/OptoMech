@@ -1,0 +1,42 @@
+part_number: '13-599'
+vendor: Edmund Optics
+description: Compact fixed mirror mount for 12.7 mm optics with set screw, 8-32
+kind: mount
+mechanical:
+  optic_diameter: 12.7
+  post_thread: 8-32
+  axis_height: 25.4
+  width: 18.0
+  thickness: 6.35
+  clear_aperture: 9.9
+  min_optic_thickness: 2.0
+  seat_depth: 5.35
+  post_offset: 3.175
+  shoulder_x: -2.175
+  shoulder_aperture: 9.9
+  step:
+    url: https://www.edmundoptics.eu/document/download/488623
+    origin: [0, 0, -3.175]
+    x: [0, 0, 1]
+    z: [0, 1, 0]
+    audit:
+      checked: 2026-12-31
+      status: agrees
+      decimals: 6
+      sha256: 7782de5a63f192262a178fe34507d972325e306bcee1caacfa0019c53f03ee1e
+      bytes: 375152
+      record: ebd49a5057a83bad
+      measured:
+        axis_height: 25.4
+        width: 18.0
+        thickness: 6.35
+commercial:
+  checked: 2026-12-31
+  url: https://www.edmundoptics.com/p/05-dia-thin-mirror-mount-832/42146/
+source:
+  checked: 2026-12-31
+  url: https://www.edmundoptics.com/ViewDocument/prnt_13599.pdf
+  note: >-
+    Drawing 13599 section A-A gives 6.4 mm thickness, 5.4 mm seat depth and 3.2 mm to the 8-32 tap.
+    STEP gives the corresponding unrounded dimensions. The M3 set screw bears on the optic edge.
+    The part page gives the minimum thickness. A smaller optic would shift the centreline down.

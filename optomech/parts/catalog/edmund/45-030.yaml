@@ -1,0 +1,46 @@
+part_number: '45-030'
+vendor: Edmund Optics
+description: N-SF11 plano-concave lens, 25 mm diameter, f = -25 mm, uncoated
+kind: lens
+optical:
+  wavelength_range_nm: [400, 2500]
+  coating: uncoated
+  r1: -19.62
+  r2: .inf
+  thickness: 3.5
+  material: N-SF11
+  clear_aperture: 24.0
+mechanical:
+  diameter: 25.0
+  edge_thickness: 7.75
+  flat_rim_width: 0.3
+  step:
+    url: https://www.edmundoptics.eu/document/download/380925
+    origin: [0, 0, 1.75]
+    x: [1, 0, 0]
+    z: [0, 0, 1]
+    audit:
+      checked: 2026-12-31
+      status: agrees
+      decimals: 6
+      sha256: d118491adf8dfc4af69cf0c86ad491f85eeb3cafa2b99b6f971615aba219e0a4
+      bytes: 11258
+      record: 206c241cf4e1226a
+      measured:
+        diameter: 25.0
+        thickness: 3.5
+        r1: -19.62
+        edge_thickness: 7.754311
+        r2: .inf
+nominal:
+  wavelength_nm: 587.6
+  efl: -25.0
+  bfl: -26.96
+commercial:
+  checked: 2026-12-31
+  url: https://www.edmundoptics.eu/p/250mm-dia-x25-fl-uncoated-plano-concave-lens/5542/
+source:
+  checked: 2026-12-31
+  url: https://www.edmundoptics.eu/document/download/374248
+  note: Drawing 45030 at 587.6 nm. Product page supplies wavelength limits. Edge measured across the flat annulus.
+    The model extends the curved face to the rim.

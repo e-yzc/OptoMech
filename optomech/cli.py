@@ -385,6 +385,12 @@ def _cmd_lens_audit(args) -> dict:
     return lens_audit(args.part, args.file, element=args.element)
 
 
+def _cmd_lens_library(args) -> dict:
+    from .parts.lensfile.library import scan_library
+
+    return scan_library(args.directory, args.vendor)
+
+
 def _cmd_lens_import(args) -> dict:
     from .parts.lensfile import import_lens
 
@@ -618,7 +624,7 @@ def main(argv: list[str] | None = None) -> int:
     m = command("mounts", _cmd_mounts, help="suggest hardware for named optics or all unmounted optics")
     m.add_argument("scene")
     m.add_argument("names", nargs="*", metavar="ELEMENT")
-    m.add_argument("--vendor", help="hardware vendor for scenes without catalog parts")
+    m.add_argument("--vendor", help="preferred hardware vendor, allowing compatible commercial alternatives")
 
     s = command("step", _cmd_step, help="write a STEP assembly and check the solid bodies for collisions")
     s.add_argument("scene")
@@ -646,6 +652,10 @@ def main(argv: list[str] | None = None) -> int:
     la.add_argument("file", help="path of the lens file on this machine")
     la.add_argument("--element", type=int, default=None, help="which glass element of the file (1, 2, ...) when it holds several")
 
+    library = command("lens-library", _cmd_lens_library, help="review local Zemax and CODE V files as catalog drafts")
+    library.add_argument("directory", help="recursively scan this directory without installing parts")
+    library.add_argument("--vendor", help="vendor for the draft records")
+
     li = command("lens-import", _cmd_lens_import, help="turn a Zemax or CODE V lens file into a draft catalog record")
     li.add_argument("file", help="path of the lens file on this machine")
     li.add_argument("-o", "--output", default=None, help="write the record here (.yaml); without it the YAML is in the JSON output")
@@ -665,7 +675,7 @@ def main(argv: list[str] | None = None) -> int:
     audit.add_argument("--tolerance-mm", type=float, default=0.05)
 
     p = command("parts", _cmd_parts, help="list catalog parts")
-    p.add_argument("--vendor", default=None, help="only this vendor's parts: Thorlabs (real), Generic (generated, not sold)")
+    p.add_argument("--vendor", default=None, help="only this vendor's parts: Thorlabs, Edmund Optics, Generic (generated, not sold)")
 
     g = command("generic", _cmd_generic, help="the generated vendor (catalog/generic): name the records that differ from "
                                        "what the generator gives, or rewrite them")

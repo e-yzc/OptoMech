@@ -1,0 +1,35 @@
+part_number: '56-933'
+vendor: Edmund Optics
+description: Black anodized aluminum breadboard, 304.8 x 152.4 mm, 1/4-20 taps
+kind: breadboard
+mechanical:
+  size: [304.8, 152.4]
+  thickness: 12.7
+  pitch: 25.4
+  hole_inset: 12.7
+  table_thread: 1/4-20
+  step:
+    url: https://www.edmundoptics.eu/document/download/384233
+    origin: [0, 12.7, -304.8]
+    x: [0, 0, 1]
+    z: [0, 1, 0]
+    audit:
+      checked: 2026-12-31
+      status: agrees
+      decimals: 6
+      sha256: d208fbc632eb741c0f8b888403a5cb107b0604d0addb8ea385c6dbb3d17b2b1f
+      bytes: 995740
+      record: 5c7be92a6584f93a
+      measured:
+        size:
+        - 304.8
+        - 152.4
+        thickness: 12.7
+commercial:
+  checked: 2026-12-31
+  url: https://www.edmundoptics.com/p/12quot-x-6quot-breadboard/13876/
+source:
+  checked: 2026-12-31
+  url: https://www.edmundoptics.com/ViewDocument/prnt_56933.pdf
+  note: Drawing 56933 gives the outline, thickness, pitch and edge offsets. All 72 STEP hole axes match the grid.
+    Thread designation from the product page. The STEP cylinders do not establish thread pitch.

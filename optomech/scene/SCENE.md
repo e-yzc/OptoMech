@@ -239,10 +239,10 @@ exp(i (k z - omega t)), so right circular is [1, -i] / sqrt(2).
 ## Elements
 
 Use a catalog part wherever one exists: the part supplies the optical prescription and its size.
-The catalog has two vendors. Thorlabs parts are real and can be ordered. Generic parts (numbers starting with G,
+Thorlabs and Edmund Optics records describe commercial parts. Check availability and fit before ordering. Generic parts (numbers starting with G,
 such as GPX25-099 or GKM-25) are generated: they trace, mount and cost like any other, but no
 one sells them, and the parts list names them under `not_orderable`. Use them for free exploration, or where the
-person asks; do not mix the two in a setup that will be built.
+person asks; keep generated parts out of builds. Compatible Edmund and Thorlabs parts may share a stack.
 
 ```yaml
 - name: L1
@@ -467,6 +467,9 @@ A lens `material` is a name from the engine's glass data, or a number for a cons
 case, spaces, hyphens or underscores (`N-BK7`, `nbk7`, `n_bk7`), and common names work: `BK7` is N-BK7,
 `UVFS`, `fused quartz`, `HPFS` and `Suprasil` are `fused silica`, `K9` is H-K9L, `silicon` is Si.
 
+See the [complete materials index](guide/materials.md) for all names and valid wavelength ranges.
+Common choices include the following.
+
 - SCHOTT: N-BK7, N-BK7HT, N-BK10, N-K5, N-ZK7, N-FK5, N-FK51A, N-PK51, N-PSK53A, N-BAK1, N-BAK2, N-BAK4, N-BALF4,
   N-BAF4, N-BAF10, N-BAF52, N-BASF64, N-SK2, N-SK11, N-SK14, N-SK16, N-SSK2, N-SSK5, N-SSK8, N-KF9, N-F2, N-KZFS4, N-KZFS8,
   N-LAK8, N-LAK9, N-LAK10, N-LAK12, N-LAK14, N-LAK21, N-LAK22, N-LAK34, N-LAF2, N-LAF34, LAFN7, N-LASF9, N-LASF40, N-LASF41,
@@ -486,7 +489,7 @@ naming the band. The data are taken as published: catalogue glasses are relative
 absolute (about 3e-4 higher). A uniaxial crystal is one isotropic index (no birefringence), so pick the ray
 you want. An unknown name is refused with the closest known names.
 
-A material not in this list (a photoresist, a polymer) is given in the scene's own `materials` block, by one of
+A material absent from the index (a photoresist, a polymer) is given in the scene's own `materials` block, by one of
 refractiveindex.info's dispersion formulas 1 to 9 (1 and 2 Sellmeier, 3 polynomial, 5 Cauchy n = c0 + c1 w^c2 + ...)
 with its coefficients for wavelengths w in um, as the database gives them, and the band its data hold for. Its index
 must be finite and at least 1 at every wavelength of `range_nm`, both ends included (it is sampled at 2001
@@ -525,6 +528,10 @@ Locking an omitted optional role such as `base` keeps it omitted. Stacks with
 `mount_locks` are complete and bypass `mount_defaults`. Omit `mount_locks` for a
 manual stack that keeps its hardware when moved.
 
+- Use `optomech mounts` to compare commercial hardware across vendors. Check the thread at each joint.
+  For example, Edmund 13-787 supports 25.0 through 25.4 mm optics and accepts a Thorlabs TR30/M post.
+  The M4 top stud is independent of the holder attachment. Pair an M6 holder with an M6 board or base.
+  A range endpoint or nominal post size may differ by 0.001 mm due to rounding. Verify near-limit fits.
 - A mirror in a kinematic mount may be pitched up to the mount's adjustment range. Other mounts are fixed. The
   front plate of a KM100 turns with the optic and its back plate stays upright, so a tilted bore clips the beam where
   its tilted edge is; the report names the plate (`blocked[].piece`).
@@ -548,12 +555,12 @@ manual stack that keeps its hardware when moved.
   z) instead; the report's mount stack gives the direction taken (`base_deg`) and the hole (`bolt_hole_mm`), and a
   diagnostic names what a base hits and by how much.
 - A camera (`CS165MU/M`) has its own tap: leave out `optic_mount` and give `adapter: AE4M6M`.
-- A catalog part that no mount of its own vendor holds (an iris such as ID25/M, a Faraday rotator, a square grating,
+- A catalog part that no compatible mount holds (an iris such as ID25/M, a Faraday rotator, a square grating,
   a 12.7 mm cube) stands on a placeholder holder when its `mount` has no `optic_mount`: a 10 mm block under its body,
   on the post, holder and base given. It is not a part: `diagnostics` names the element and its body's size, the
   report's mount stack gives `placeholder_holder` (block and body in mm), the parts list names it under
   `not_in_catalog` with no part number or price, and the viewer and the STEP export draw it as a plain block. Choose
-  a holder for it before building. A part some mount of its vendor holds still needs that `optic_mount`.
+  a holder for it before building. A part a compatible mount holds still needs that `optic_mount`.
 
 ## The rest of the guide
 
@@ -570,6 +577,7 @@ manual stack that keeps its hardware when moved.
 - `guide/imaging.md`: Detector imaging
 - `guide/optimize.md`: Optimize
 - `guide/aiming.md`: Pupil aiming and rigid frames
+- `guide/materials.md` lists the glass and crystal names and wavelength limits.
 - `guide/design.md`: Native and custom optimization, ray bundles, ordered paths and repeated evaluations
 - `guide/folded.md`: Shared placements, flex cases, pupil grids and physical sensor verification
 - `guide/notes.md`: Notes

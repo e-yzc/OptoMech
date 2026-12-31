@@ -1,0 +1,44 @@
+part_number: '32-875'
+vendor: Edmund Optics
+description: N-BK7 double-convex lens, 25 mm diameter, f = 150 mm, uncoated
+kind: lens
+optical:
+  wavelength_range_nm: [350, 2200]
+  coating: uncoated
+  r1: 154.52
+  r2: -154.52
+  thickness: 3.4
+  material: N-BK7
+  clear_aperture: 24.0
+mechanical:
+  diameter: 25.0
+  edge_thickness: 2.39
+  step:
+    url: https://www.edmundoptics.eu/document/download/380686
+    origin: [0, 0, 1.7]
+    x: [1, 0, 0]
+    z: [0, 0, 1]
+    audit:
+      checked: 2026-12-31
+      status: agrees
+      decimals: 6
+      sha256: 8bad77451362e94740ccd143bda3badea4d0dc8824a060d08dd9f2b2bbf97e2c
+      bytes: 9752
+      record: abc145314704693a
+      measured:
+        diameter: 25.0
+        thickness: 3.4
+        r1: 154.52
+        r2: -154.52
+        edge_thickness: 2.387144
+nominal:
+  wavelength_nm: 587.6
+  efl: 150.0
+  bfl: 148.88
+commercial:
+  checked: 2026-12-31
+  url: https://www.edmundoptics.eu/p/25mm-dia-x-150mm-fl-uncoated-double-convex-lens/2661/
+source:
+  checked: 2026-12-31
+  url: https://www.edmundoptics.eu/document/download/374082
+  note: Drawing 32875 at 587.6 nm. Product page supplies wavelength limits.

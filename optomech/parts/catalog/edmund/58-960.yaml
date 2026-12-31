@@ -1,0 +1,28 @@
+part_number: '58-960'
+vendor: Edmund Optics
+description: Steel post, 12.7 mm diameter, 25.4 mm long, 8-32 stud
+kind: post
+mechanical:
+  length: 25.4
+  diameter: 12.7
+  stud_thread: 8-32
+  length_between_shoulders: true
+  step:
+    url: https://www.edmundoptics.eu/document/download/461056
+    origin: [-4.7, 0, 0]
+    x: [0, 1, 0]
+    z: [-1, 0, 0]
+    audit:
+      checked: 2026-12-31
+      status: agrees
+      decimals: 6
+      sha256: 4132de33d07aa855f05726b635b63485561b1815a62d5549d7bb677425951ed8
+      bytes: 55476
+      record: f0bd21d87a929175
+      measured:
+        length: 25.4
+        diameter: 12.7
+source:
+  checked: 2026-12-31
+  url: https://www.edmundoptics.com/ViewDocument/prnt_58960.pdf
+  note: Drawing 58960. Length includes the full-diameter collar and excludes the two projecting studs. Remove the lower 1/4-20 screw for full insertion into a holder. The vendor STEP includes both projections.

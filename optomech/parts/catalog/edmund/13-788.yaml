@@ -1,0 +1,46 @@
+part_number: '13-788'
+vendor: Edmund Optics
+description: Compact SM1 retaining-ring lens mount for 25.0 to 25.4 mm optics, 8-32
+kind: mount
+mechanical:
+  optic_diameter: 25.4
+  also_holds: [25.0]
+  optic_diameter_range: [25.0, 25.4]
+  post_thread: 8-32
+  axis_height: 25.4
+  width: 30.0
+  thickness: 12.0
+  clear_aperture: 22.0
+  min_optic_thickness: 1.0
+  max_optic_thickness: 8.0
+  shoulder_x: -5
+  shoulder_aperture: 23
+  ring_aperture: 22
+  ring_thickness: 3
+  step:
+    url: https://www.edmundoptics.eu/document/download/488625
+    origin: [0, 0, -6.0]
+    x: [0, 0, 1]
+    z: [0, 1, 0]
+    audit:
+      checked: 2026-12-31
+      status: agrees
+      decimals: 6
+      sha256: 359991065ff231c2f4cec645541b68eb8863a678a6e9f88aa41e9615e3368c39
+      bytes: 129795
+      record: d618758516eb603a
+      measured:
+        axis_height: 25.4
+        width: 30.0
+        thickness: 12.0
+commercial:
+  checked: 2026-12-31
+  url: https://www.edmundoptics.com/p/id1-thin-mount-832/42148/
+source:
+  checked: 2026-12-31
+  url: https://www.edmundoptics.com/ViewDocument/prnt_13788.pdf
+  note: >-
+    Drawing 13788 section A-A and STEP show a 23.0 mm shoulder aperture and a 22.0 mm retaining ring
+    aperture. The smaller ring limits transmission. The product page lists the shoulder aperture
+    and a 1 to 8 mm optic thickness range. Check ring engagement for thick optics. The STEP shows
+    the ring at a fixed position.

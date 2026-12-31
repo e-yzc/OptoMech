@@ -1,0 +1,23 @@
+part_number: 'LA1289'
+vendor: Thorlabs
+description: N-BK7 plano-convex lens, 12.7 mm diameter, f = 30 mm, uncoated
+kind: lens
+optical:
+  wavelength_range_nm: [350, 2000]
+  coating: uncoated
+  r1: 15.5
+  r2: .inf
+  thickness: 3.2
+  material: N-BK7
+  clear_aperture: 11.43
+mechanical:
+  diameter: 12.7
+  edge_thickness: 1.8
+nominal:
+  wavelength_nm: 587.6
+  efl: 30
+  bfl: 27.9
+source:
+  checked: 2026-12-31
+  url: https://www.thorlabs.com/catalogpages/V21/669.PDF
+  note: Rounded V21 dimensions. Clear aperture and band follow the uncoated N-BK7 family. No STEP audit.

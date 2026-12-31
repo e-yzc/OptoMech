@@ -1,0 +1,42 @@
+part_number: '13-598'
+vendor: Edmund Optics
+description: Compact fixed mirror mount for 12.7 mm optics with set screw, M4
+kind: mount
+mechanical:
+  optic_diameter: 12.7
+  post_thread: M4
+  axis_height: 25.4
+  width: 18.0
+  thickness: 6.35
+  clear_aperture: 9.9
+  min_optic_thickness: 2.0
+  seat_depth: 5.35
+  post_offset: 3.175
+  shoulder_x: -2.175
+  shoulder_aperture: 9.9
+  step:
+    url: https://www.edmundoptics.eu/document/download/488622
+    origin: [0, 0, -3.175]
+    x: [0, 0, 1]
+    z: [0, 1, 0]
+    audit:
+      checked: 2026-12-31
+      status: agrees
+      decimals: 6
+      sha256: 89dad13f43d9aeb92892f1288139badc114e9732983f6dbb3f3db9cb1bac03d8
+      bytes: 375172
+      record: 7dacee5371f5f3db
+      measured:
+        axis_height: 25.4
+        width: 18.0
+        thickness: 6.35
+commercial:
+  checked: 2026-12-31
+  url: https://www.edmundoptics.com/p/05-dia-thin-mirror-mount-m4/42145/
+source:
+  checked: 2026-12-31
+  url: https://www.edmundoptics.com/ViewDocument/prnt_13598.pdf
+  note: >-
+    Drawing 13598 section A-A gives 6.4 mm thickness, 5.4 mm seat depth and 3.2 mm to the M4 tap.
+    STEP gives the corresponding unrounded dimensions. The M3 set screw bears on the optic edge.
+    The part page gives the minimum thickness. A smaller optic would shift the centreline down.

@@ -91,6 +91,12 @@ def _check(record: dict, path: Path) -> None:
         if record["kind"] not in ("lens", "prism") or not isinstance(r, (int, float)) or isinstance(r, bool) or not 0 <= r < 1:
             raise CatalogError(f"{path.name}: optical.ar_reflectance is a lens coating's residual reflectance per "
                                f"face (0 to 1), got {r!r} on a {record['kind']}")
+    if kind == "mount" and "optic_diameter_range" in mech:
+        bounds = mech["optic_diameter_range"]
+        if not (isinstance(bounds, list) and len(bounds) == 2 and
+                all(isinstance(d, (float, int)) and not isinstance(d, bool) and math.isfinite(d) for d in bounds)
+                and 0 < bounds[0] < bounds[1] and mech.get("optic_diameter") == bounds[1]):
+            raise CatalogError(f"{path.name}: optic_diameter_range must be [positive minimum, optic_diameter]")
     if kind == "prism":
         absent = PRISM_OPTICAL - set(optical)
         if absent:

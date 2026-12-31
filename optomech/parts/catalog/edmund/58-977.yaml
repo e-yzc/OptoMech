@@ -1,0 +1,29 @@
+part_number: '58-977'
+vendor: Edmund Optics
+description: Post holder for 12.7 mm posts, 38.1 mm tall, 1/4-20 base
+kind: post_holder
+mechanical:
+  height: 38.1
+  diameter: 25.4
+  post_diameter: 12.7
+  bore_depth: 31.75
+  base_thread: 1/4-20
+  step:
+    url: https://www.edmundoptics.eu/document/download/384382
+    origin: [-3.76697, -6.894622, -31.428117]
+    x: [1, 0, 0]
+    z: [0, 0, 1]
+    audit:
+      checked: 2026-12-31
+      status: agrees
+      decimals: 6
+      sha256: 4d9255e222b5c8af6e258829e0d443981f5c6447d3d7e8d6cceb113a50a76ccc
+      bytes: 519299
+      record: cf64854ef87a8fef
+      measured:
+        height: 38.1
+        diameter: 25.4
+source:
+  checked: 2026-12-31
+  url: https://www.edmundoptics.com/ViewDocument/prnt_58977.pdf
+  note: Drawing 58977, section A-A. Bore depth is height less the 6.35 mm floor. Three contact pads locate a 12.7 mm post. The thumbscrew projects 12.14 mm past the barrel in STEP.

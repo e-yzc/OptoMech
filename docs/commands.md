@@ -119,6 +119,7 @@ returns the full result.
 | `audit` | `audit_parts` | Compare records with their vendor STEP bodies |
 | `audit-dimensions` | `audit_dimensions` | Check dimensions against measurements already recorded in the catalog |
 | `lens-audit` | `audit_lens_file` | Compare a lens record with a Zemax or CODE V file |
+| `lens-library` | none | Review local Zemax and CODE V directories |
 | `lens-import` | `import_lens_file` | Draft a lens record from a Zemax or CODE V file |
 | `stream` | none | Write geometric detector crossings in batches |
 | `sequential` | `sequential_design` | Trace or optimize a prescription, calculate PSF and MTF or export a bench |
@@ -496,7 +497,7 @@ You can also drop one YAML file onto Home. The thumbnails show a top view of sav
 Use **⋯** beside a design to export the YAML, duplicate it with its notes, rename it or delete it.
 Renaming preserves the scene name inside the YAML. Deletion permanently removes both files.
 
-**Component** on the toolbar filters Thorlabs optics by category, size, coating, wavelength
+**Component** on the toolbar filters Thorlabs and Edmund optics by category, size, coating, wavelength
 and search text. The wavelength filter uses records with a specified range. Expand **3D model**
 to orbit the engine solid (requires CAD). For a grating, choose an integer diffraction order
 (default +1) and groove angle. Check critical specifications with the vendor.
@@ -612,6 +613,10 @@ before building. Generic hardware is simulated.
 For a read-only report use `uv run optomech mounts scene.yaml` or append element names
 to review individual stacks. The MCP tool `suggest_mounts` accepts optional `names`,
 `vendor` and `locks`, for example `{"L1":{"optic_mount":"LMR1/M"}}` for `locks`.
+
+Use `--vendor "Edmund Optics"` to prefer Edmund hardware. The solver can use compatible commercial
+parts from either supplier. Lock individual part numbers to require them. A selected table determines
+the attachment thread. See [diameter and thread checks](edmund-catalog.md).
 
 Switch tabs or use **Home** to open another design. Closing a tab keeps its saved file.
 Only saved edits survive a page reload. History is separate for each design during the server session.
@@ -893,7 +898,7 @@ optomech bom SCENE
 The parts the scene needs, mount hardware included. Output keys: `items` (each with `part_number`, `vendor`,
 `quantity`, `kind`, `description`, `used_by`, `orderable`, `price_usd`, `cost_usd`), `total_parts`,
 `not_in_catalog` (optics given without a part, laser boxes and placeholder holders), `not_orderable` (generated
-parts), `priced_subtotal_usd`, `total_cost_usd` and `unpriced`. Thorlabs parts have `price_usd: null`.
+parts), `priced_subtotal_usd`, `total_cost_usd` and `unpriced`. Thorlabs and Edmund parts have `price_usd: null`.
 The subtotal sums priced lines only. The total is null when either `unpriced` or `not_in_catalog` is nonempty.
 Check `assumptions` for fibre lengths. Prices for generated parts are illustrative.
 
@@ -927,13 +932,13 @@ and files with multiple hard links.
 ## parts
 
 ```
-optomech parts [--vendor Thorlabs|Generic]
+optomech parts [--vendor Thorlabs|"Edmund Optics"|Generic]
 ```
 
 Lists catalog parts: `part_number`, `vendor`, `kind`, `description`, `body_audit` and `orderable` for each.
-`--vendor` is not case sensitive. An unknown vendor is an error that lists the vendors. `Thorlabs` parts are real
-parts. `Generic` parts are a generic set of parts for free exploration that no one sells (`orderable: false`). Do
-not mix the two vendors in a setup someone will build.
+`--vendor` is not case sensitive. An unknown vendor is an error that lists the vendors. `Thorlabs` and
+`Edmund Optics` describe commercial parts. `Generic` parts are a generic set of parts for free exploration that no one sells (`orderable: false`). Do
+not mix generated parts with commercial ones for a build.
 
 ```bash
 uv run optomech parts --vendor Thorlabs
@@ -1026,6 +1031,28 @@ uv run optomech lens-audit AL1225-A tests/data/lensfiles/al1225_synthetic.zmx
 ```
 
 MCP: `audit_lens_file(part_number, file_path, element)`.
+
+## lens-library
+
+```bash
+uv run optomech lens-library tests/data/lensfiles
+uv run optomech lens-library /path/to/collection --vendor "Edmund Optics" > review.json
+```
+
+Use the Python CLI or the CAD package. The command recursively scans local Zemax
+(`.zmx`, `.zar`) and CODE V (`.seq`, `.len`) files. Only set the vendor for a collection from one supplier.
+Each result identifies a file by relative path and SHA-256. A prescription can yield several glass
+elements. A rejected file with no readable elements counts once.
+
+- `draft` includes YAML for a representable lens.
+- `review` also includes YAML. Check the warnings for duplicate identifiers, model glasses, missing
+  materials or coatings the reader could not map.
+- `rejected` explains why the reader could not produce a lens record.
+
+The command leaves the catalog unchanged. It extracts lenses and omits system spacing and layout.
+Confirm stock numbers, apertures, coatings and mechanical data before installing any draft.
+Keep the input files and review output local. To try a public collection, point the command at a local
+[RayOptics](https://github.com/mjhoptics/ray-optics) installation containing example files.
 
 ## lens-import
 

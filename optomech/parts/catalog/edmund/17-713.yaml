@@ -1,0 +1,43 @@
+part_number: '17-713'
+vendor: Edmund Optics
+description: Compact fixed mirror mount for 50.8 mm optics with set screw, 8-32
+kind: mount
+mechanical:
+  optic_diameter: 50.8
+  post_thread: 8-32
+  axis_height: 38.1
+  width: 56.0
+  thickness: 10.0
+  clear_aperture: 48.0
+  min_optic_thickness: 2.0
+  seat_depth: 9.0
+  post_offset: 5.0
+  shoulder_x: -4
+  shoulder_aperture: 48
+  step:
+    url: https://www.edmundoptics.eu/document/download/522227
+    origin: [0, 0, 5.0]
+    x: [0, 0, 1]
+    z: [0, 1, 0]
+    audit:
+      checked: 2026-12-31
+      status: agrees
+      decimals: 6
+      sha256: 1a62da698bc1b020ca709d6ccfd8d00dda79e61b5a2d22e08ef6e59978b5ec12
+      bytes: 182346
+      record: b87a31121d7011a1
+      measured:
+        axis_height: 38.1
+        width: 56.0
+        thickness: 10.0
+commercial:
+  checked: 2026-12-31
+  url: https://www.edmundoptics.com/p/508mm-optic-dia-thin-mirror-mount-832/47066/
+source:
+  checked: 2026-12-31
+  url: https://www.edmundoptics.com/ViewDocument/prnt_17713.pdf
+  note: >-
+    Drawing 17713 gives a 48 mm aperture and 38.1 mm centreline height. STEP gives a 1 mm
+    shoulder in a 10 mm body, hence a 9 mm seat depth.
+    Check the seat before relying on the axial mirror position. The M3 set screw
+    bears on the optic edge. The product page gives the minimum thickness.

@@ -419,11 +419,16 @@ void clearance_advice(const Scene& scene,const om::transport::Segments& seg,std:
 using Suggestions=std::map<string,std::vector<string>>;
 static std::vector<string> alternatives(const Assembly& a,const Element& e,double top,Records& records) {
     supported(records.support_parts!=nullptr);
-    const auto vendor=records.part(e.mount.str("post_holder")).str("vendor");
+    const auto& holder=records.part(e.mount.str("post_holder"));
+    const auto& post=records.part(e.mount.str("post"));
     mech::Stock holders,posts;
     for (size_t i=0;i<records.support_count;++i) {
         const auto& part=records.part(records.support_parts[i]);
-        if (part.str("vendor")!=vendor) continue;
+        const bool sleeve=part.str("kind")=="post_holder";
+        const auto& current=sleeve ? holder : post;
+        const auto thread=sleeve ? "base_thread" : "stud_thread";
+        if (part.str("vendor")!=current.str("vendor") ||
+            part.get("mechanical").str(thread)!=current.get("mechanical").str(thread)) continue;
         const auto& m=part.get("mechanical");
         auto pn=part.str("part_number");
         if (part.str("kind")=="post_holder")
@@ -562,6 +567,8 @@ void bench_json(std::ostream& out,const Scene& scene, Records& records,std::vect
             << R"(,"bolt_hole_mm":)" << (hole ? xy(*hole) : "null") << R"(,"post_position_mm":)" << xy(a.post,3)
             << R"(,"tilt_deg":)" << rounded(std::asin(std::min(1.,std::abs(e.axis[2])))*180/3.14159265358979323846,4)
             << R"(,"adjust_range_deg":)" << m.num("adjust_range_deg",0);
+        if (e.type=="lens" && m.has("shoulder_x")) out << R"(,"mount_offset_mm":)" << a.mount_offset;
+        if (std::isfinite(a.ring_face)) out << R"(,"ring_face_x_mm":)" << a.ring_face;
         if (a.base_deg) out << R"(,"base_deg":)" << *a.base_deg;
         if (!e.mount.has("optic_mount") && e.type=="grating") {
             double h=mech::placeholder_height;

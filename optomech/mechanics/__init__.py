@@ -89,9 +89,11 @@ from .stacks import _laser_boxes as _laser_boxes
 from .stacks import _mount_offsets as _mount_offsets
 from .stacks import _self_mounting as _self_mounting
 from .stacks import clamp_extent as clamp_extent
+from .stacks import contact_thickness
 from .stacks import cube_side as cube_side
 from .stacks import held_thickness as held_thickness
 from .stacks import holders as holders
+from .stacks import lens_contacts as lens_contacts
 from .stacks import placeholder as placeholder
 from .stacks import placeholder_holder as placeholder_holder
 from .stacks import validate as validate
@@ -221,6 +223,15 @@ def build(scene, *, frozen_bases: dict | None = None, assembly_hardware: bool = 
             el = replace(el, position=(*el.position[:2], el.position[2] + dz))
         rec = {key: catalog.load_part(pn) for key, pn in el.mount.items()}
         post, holder = (rec[k]["mechanical"] for k in ("post", "post_holder"))
+        vendors = {r["vendor"] for r in rec.values()} | {catalog.load_part(table["part"])["vendor"]}
+        if el.part:
+            vendors.add(catalog.load_part(el.part)["vendor"])
+        if len(vendors) > 1:
+            out["diagnostics"].append(f"'{el.name}': mixed hardware ({', '.join(sorted(vendors))}). "
+                                      "Verify seating, threads and fastener engagement before assembly.")
+        if "bore_diameter" in holder and post["diameter"] >= holder["bore_diameter"]:
+            out["diagnostics"].append(f"'{el.name}': no positive nominal post clearance. "
+                                      "Measure the bore and post before assembly.")
         # What the post screws into: the optic mount, the element's own body when it has a tap, or a placeholder
         # holder under a part that no mount of its vendor holds.
         held_by_placeholder = placeholder(el)
@@ -257,6 +268,9 @@ def build(scene, *, frozen_bases: dict | None = None, assembly_hardware: bool = 
             out["diagnostics"].append(f"'{el.name}': its axis is tilted {tilt:.2f} deg out of the table plane, but {why}. {fix}")
 
         limit = mount.get("max_optic_thickness")
+        if "min_optic_thickness" in mount and contact_thickness(el) is None:
+            out["diagnostics"].append(f"'{el.name}': verify at least {mount['min_optic_thickness']:g} mm "
+                                      f"of material at the contact points of {mount_pn}.")
         if limit is not None and el.type in HELD_FLAT and held_thickness(el, mount) is None:
             fix = (f"Use a catalog part with a 'thickness' at most {limit:g} mm." if el.type in HOUSED else
                    f"Use a catalog part, or give '{el.name}' a 'thickness' (mm, its body along the axis), at most "
@@ -274,7 +288,7 @@ def build(scene, *, frozen_bases: dict | None = None, assembly_hardware: bool = 
         if not reachable:
             msg = (f"'{el.name}': beam height {z_axis:g} mm is out of reach for {el.mount['post_holder']} with "
                    f"{el.mount['post']} (range {lo:.1f} to {hi:.1f} mm).")
-            alt = _alternatives(z_axis, z0, base_t, mount["axis_height"], catalog.load_part(el.mount["post_holder"])["vendor"])
+            alt = _alternatives(z_axis, z0, base_t, mount["axis_height"], rec)
             out["diagnostics"].append(msg + (f" These reach it: {'; '.join(alt)}." if alt else " No catalog combination reaches it.")
                                       + " The stack's own overlaps (post, holder, base, mount) follow from this.")
         # The numbers a blocked-ray line gives (blocked_advice): the top of each piece of the stack, the beam height,
@@ -362,6 +376,12 @@ def build(scene, *, frozen_bases: dict | None = None, assembly_hardware: bool = 
             "post_position_mm": [round(x, 3), round(y, 3)],
             "tilt_deg": round(tilt, 4), "adjust_range_deg": adjust,
         }
+        if el.type == "lens" and "shoulder_x" in mount:
+            assembly = out["assemblies"][el.name]
+            assembly["mount_offset_mm"] = body_off
+            if "ring_thickness" in mount:
+                _, rear = lens_contacts(el, mount)
+                assembly["ring_face_x_mm"] = rear - body_off
         if base is not None:  # the way the base points from the post, as 'base_deg' takes it
             out["assemblies"][el.name]["base_deg"] = _angle_deg(bases[el.name][1])
         if adjustments:

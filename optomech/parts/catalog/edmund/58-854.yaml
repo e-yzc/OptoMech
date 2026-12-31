@@ -1,0 +1,51 @@
+part_number: '58-854'
+vendor: Edmund Optics
+description: 'Kinematic three-screw mirror mount for 25.0 to 25.4 mm optics, #8 (M4) counterbore'
+kind: mount
+mechanical:
+  optic_diameter: 25.4
+  also_holds: [25.0]
+  optic_diameter_range: [25.0, 25.4]
+  adjust_range_deg: 5.0
+  front_plate_thickness: 6.35
+  axis_height: 25.4
+  width: 50.8
+  thickness: 22.95
+  clear_aperture: 22.9
+  min_optic_thickness: 1.8
+  seat_depth: 5.35
+  post_offset: 16.6
+  shoulder_x: 6.125
+  shoulder_aperture: 22.9
+  radial_screw:
+    angle_deg: 135
+    tip_radius: 11.5
+    solid_indices: [18, 19]
+    volumes: [19.913414, 5.484480]
+  step:
+    url: https://www.edmundoptics.eu/document/download/384346
+    origin: [0.763249516, 12.326546564, 18.557887481]
+    x: [0, 0, -1]
+    z: [0, 1, 0]
+    audit:
+      checked: 2026-12-31
+      status: agrees
+      decimals: 6
+      sha256: 6cef9a1b625b9b01fa6892aca201ceaa955caf53d3d23c9f8e48c3914bbbe4c6
+      bytes: 6230207
+      record: d6b48eafbe94636a
+      measured:
+        axis_height: 25.4
+        width: 50.8
+        thickness: 22.95
+commercial:
+  checked: 2026-12-31
+  url: https://www.edmundoptics.eu/p/25254mm-diameter-kinematic-mount-3-screws/15651/
+source:
+  checked: 2026-12-31
+  url: https://www.edmundoptics.com/ViewDocument/prnt_58854.pdf
+  note: >-
+    Drawing 58854 rev 000 gives 38.5 mm overall depth with adjusters. STEP gives 22.95 mm
+    across both plates, a 6.35 mm moving plate and 5.35 mm to its shoulder (drawing 6.4 and
+    5.4 mm). The mounting hole is a counterbore for an M4 or 8-32 screw. Remove the post stud
+    and check screw length. Aperture and minimum optic thickness are from the product page.

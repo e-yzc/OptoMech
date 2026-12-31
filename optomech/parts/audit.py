@@ -119,7 +119,8 @@ def checks(record: dict) -> dict:
 
 _DIMENSIONS = frozenset("""
     diameter edge_thickness thickness width axis_height clear_aperture optic_diameter size cube_side
-    max_optic_thickness height seat_depth post_offset front_plate_thickness pitch hole_inset length
+    min_optic_thickness max_optic_thickness optic_diameter_range post_diameter height seat_depth post_offset front_plate_thickness pitch hole_inset length
+    flat_rim_width shoulder_x shoulder_aperture ring_thickness ring_aperture
     tap_offset body_offset bore_depth bore_diameter max_optic_height base_height top_height seat_x seat_y
     body_x body_y hole_from_end reach_min reach_max r1 r2 radii thicknesses radius hole_diameter hole_range
 """.split())

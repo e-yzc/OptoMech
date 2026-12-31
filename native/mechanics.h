@@ -22,6 +22,7 @@ struct Assembly {
     double holder_top = 0, mount_bottom = 0;
     bool placement_clear = true;
     double base_thickness = 0, axis_height = 0;
+    double mount_offset = std::numeric_limits<double>::quiet_NaN(), ring_face = std::numeric_limits<double>::quiet_NaN();
 };
 std::vector<Assembly> pack_mechanics(Scene&, Records&, om::transport::Packed&);
 

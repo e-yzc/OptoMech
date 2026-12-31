@@ -6,13 +6,15 @@ parts is in [SCENE.md](../optomech/scene/SCENE.md).
 ## Where records are
 
 - One YAML file per part: `optomech/parts/catalog/<vendor>/<file>.yaml`, with `<vendor>` in lower case
-  (`thorlabs`, `generic`).
+  (`thorlabs`, `edmund`, `generic`).
 - The file name is the part number with `/` replaced by `_` (`CS165MU/M` is `CS165MU_M.yaml`).
 - A scene names a part by its `part_number`. The lookup ignores case. A part number may be used by one vendor only.
-- Two vendors ship with the engine:
+- Catalog sources include
   - **Thorlabs**: real parts, read from the vendor's product pages, drawings, spec sheets and lens files.
+  - **Edmund Optics** uses the stock number without its leading #. Quote it in YAML.
+    The [Edmund catalog checks](edmund-catalog.md) cover optics, mounts, posts, holders, bases and breadboards.
   - **Generic**: a generic set of parts for free exploration. No one sells them. They trace and mount like any
-    other part. Do not mix them with Thorlabs parts in a setup someone will build.
+    other part. Do not mix them with commercial parts in a setup someone will build.
 - The records are not guaranteed to be accurate. Check a number a result depends on against the vendor's current
   specification.
 
@@ -67,13 +69,13 @@ source:                       # where the numbers come from
 | Key | Required | Meaning |
 |---|---|---|
 | `part_number` | yes | The vendor's part number, as a scene writes it |
-| `vendor` | yes | `Thorlabs` or `Generic` |
+| `vendor` | yes | `Thorlabs`, `Edmund Optics` or `Generic` |
 | `description` | yes | One line, as a person would say it |
 | `kind` | yes | One of the kinds below |
 | `optical` | optics | What the tracer needs. Its keys depend on the kind (below) |
 | `mechanical` | yes | Outer dimensions, and for hardware how it holds an optic and stacks. `step` points at the vendor body |
 | `nominal` | no | Vendor-quoted figures, such as a lens's `efl` and `bfl` (mm) at `wavelength_nm`, that tests compare with the record |
-| `commercial` | no | Only `url` (the item page), `checked` (a date) and `price_usd` (a positive number). Thorlabs records carry no price. A generated part's price is suggestive only |
+| `commercial` | no | Only `url` (the item page), `checked` (a date) and `price_usd` (a positive number). Commercial parts carry no price. A generated part's price is suggestive only |
 | `source` | yes | Where the numbers come from: `url`, `checked` (a date) and a `note` |
 
 Kinds:
@@ -204,6 +206,35 @@ list's `assumptions` name that length for the totals.
   take a table bolt), optional `hole_from_end`.
 - **breadboard:** `size: [x, y]`, `thickness`, `pitch` (between tapped holes), `hole_inset` (edge to the first hole).
 
+### Lens seating
+
+For a measured seat, `shoulder_x` is the signed axial position of the fixed contact face in
+the mount frame. `shoulder_aperture` and `ring_aperture` give the opening diameters at their
+respective contact planes. `clear_aperture` is the optical limit, which can be smaller.
+`ring_thickness` identifies the movable ring. On two-ring carriers the rear ring stays fixed.
+A lens with `flat_rim_width` has a planar annulus of that radial width beyond its figured surface.
+
+The model finds the minimum axial coordinate on the first face over the shoulder annulus and
+the maximum on the last face over the ring annulus. Subtracting `shoulder_x` from the first
+coordinate gives the mount centre relative to the lens midpoint. Subtracting that offset from
+the last coordinate gives the ring face in the mount frame. Flipping the lens exchanges and
+reverses the surface profiles. Mounts without a measured shoulder retain their previous placement.
+
+For a two-piece radial screw, `radial_screw` records the initial tip radius and angle from
++y towards +z around the local x axis. The STEP solid indices and volumes identify the pieces
+to move together. Recheck those values whenever the vendor file changes.
+
+### Fit fields
+
+- A mount may specify `optic_diameter_range: [minimum, maximum]` for a continuous range.
+  Set `optic_diameter` to the upper limit. The range takes precedence over the list of discrete sizes.
+  `min_optic_thickness` applies at the contact edge and `max_optic_thickness` limits the glass within the bore.
+- `post_thread` on a mount mates with `stud_thread` on a post. `length_between_shoulders: true` measures
+  the post from seating face to seating face, including a full-width collar and excluding threaded projections.
+- `post_diameter` on a holder names the supported post size. Use `bore_diameter` for a measured round bore.
+  A holder's `base_thread` mates with the base's `holder_thread`, or directly with the board's `table_thread`.
+  The base and board must agree on `table_thread`. Use `M4`, `M6`, `8-32` and `1/4-20` for these families.
+
 ## The vendor body and the part frame
 
 Vendor STEP files are never shipped. `mechanical.step.url` says where the vendor publishes one, and `optomech
@@ -289,3 +320,18 @@ only a suggestive `price_usd`. The parts list names a generated part under `not_
 3. Run `optomech audit PART --record` and commit the record once it agrees. Run it again after any change to the
    record's numbers or frame. Never commit the vendor's file.
 4. A fibre has no body: cite the vendor's spec sheet in `source.url` and skip steps 2 and 3.
+
+## Refreshing the materials index
+
+The [materials index](../optomech/scene/guide/materials.md) and generated section of `materials.yaml`
+use the [CC0 refractiveindex.info database](https://github.com/polyanskiy/refractiveindex.info-database)
+packaged in Optiland 0.6.0. Supply that version's unpacked data directory.
+
+```bash
+uv run python scripts/import_glass.py /path/to/optiland/database/data-nk
+uv run pytest -q tests/parts/test_material_data.py
+```
+
+The importer preserves curated names and aliases and excludes ambiguous normalized names.
+It checks glass indices at the d, F and C lines and tests dispersion across each published interval.
+These records describe the real refractive index only. Verify current glass availability separately.

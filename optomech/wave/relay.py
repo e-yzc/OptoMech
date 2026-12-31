@@ -33,7 +33,8 @@ def mount_bores(scene: Scene) -> dict[str, float]:
                 continue
             el = lenses[b.owner]
             axis = frame(b)[0]
-            if (b.anchor is not None and math.dist(b.anchor, el.position) < 1e-8 and
+            # A seated carrier moves axially relative to the lens midpoint.
+            if (b.anchor is not None and np.linalg.norm(np.cross(np.subtract(b.anchor, el.position), axis)) < 1e-8 and
                     abs(np.dot(axis, el.axis)) > 1 - 1e-12):
                 bores[b.owner] = b.bore_radius
     return bores

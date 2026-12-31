@@ -1,0 +1,46 @@
+part_number: '32-994'
+vendor: Edmund Optics
+description: N-BK7 double-concave lens, 25 mm diameter, f = -100 mm, uncoated
+kind: lens
+optical:
+  wavelength_range_nm: [350, 2200]
+  coating: uncoated
+  r1: -104.2
+  r2: 104.2
+  thickness: 5.0
+  material: N-BK7
+  clear_aperture: 24.0
+mechanical:
+  diameter: 25.0
+  edge_thickness: 6.43
+  flat_rim_width: 0.3
+  step:
+    url: https://www.edmundoptics.eu/document/download/380770
+    origin: [0, 0, 2.5]
+    x: [1, 0, 0]
+    z: [0, 0, 1]
+    audit:
+      checked: 2026-12-31
+      status: agrees
+      decimals: 6
+      sha256: d6c8b63712b70dc24811c62666c4b10d4839276cf842fc4bd44a45220b849181
+      bytes: 13233
+      record: d8aad3f06ddddd97
+      measured:
+        diameter: 25.0
+        thickness: 5.0
+        r1: -104.2
+        r2: 104.2
+        edge_thickness: 6.433336
+nominal:
+  wavelength_nm: 587.6
+  efl: -100.0
+  bfl: -101.64
+commercial:
+  checked: 2026-12-31
+  url: https://www.edmundoptics.eu/p/25mm-dia-x100mm-fl-uncoated-double-concave-lens/2759/
+source:
+  checked: 2026-12-31
+  url: https://www.edmundoptics.eu/document/download/374166
+  note: Drawing 32994 at 587.6 nm. Product page supplies wavelength limits. Edge measured across the flat annulus.
+    The model extends the curved face to the rim.

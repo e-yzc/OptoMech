@@ -301,9 +301,9 @@ export function mounting({h,setIssues,getJSON,stepQ,data,entries,preview,apply,p
     if (!records.length) return heading;
     const vendors = [...new Set(records.map(record => record.vendor).filter(Boolean))].sort();
     const activeVendor = vendor || records.find(record => record.part_number === part)?.vendor;
-    const available = records.filter(record => record.kind === 'breadboard' && (!activeVendor || record.vendor === activeVendor));
+    const available = records.filter(record => record.kind === 'breadboard' && (!activeVendor || (record.vendor === 'Generic') === (activeVendor === 'Generic')));
     const controls = h('div',{class:'mount-form'},
-      current ? null : dropdown('Hardware vendor',[option('','Automatic'),...vendors.map(v => option(v,v))],vendor || '',v => {
+      current ? null : dropdown('Preferred hardware vendor',[option('','Automatic'),...vendors.map(v => option(v,v))],vendor || '',v => {
         vendor = v || undefined;
         board = undefined;
         choices.clear();
@@ -342,7 +342,7 @@ export function mounting({h,setIssues,getJSON,stepQ,data,entries,preview,apply,p
       records.find(record => record.part_number === data().table?.part)?.vendor;
     const targets = h('div',{class:'mount-form'});
     for (const {key,kind,label,optional} of roles) {
-      let available = records.filter(p => p.kind === kind && (!vendorHint || p.vendor === vendorHint));
+      let available = records.filter(p => p.kind === kind && (!vendorHint || (p.vendor === 'Generic') === (vendorHint === 'Generic')));
       const locked = Object.hasOwn(current,key), value = locked ? current[key] ?? omitted : '';
       // Keep the saved part visible if a later catalog reload no longer returns it.
       if (locked && current[key] && !available.some(p => p.part_number === value)) {
@@ -351,7 +351,7 @@ export function mounting({h,setIssues,getJSON,stepQ,data,entries,preview,apply,p
       const auto = 'Automatic' + (item.mount?.[key] ? ' '+item.mount[key] : '');
       const options = [option('',auto)];
       if (optional) options.push(option(omitted,'Omit and lock'));
-      options.push(...available.map(p => option(p.part_number,p.part_number+' '+p.description)));
+      options.push(...available.map(p => option(p.part_number,p.part_number+' '+p.vendor+' · '+p.description)));
       targets.append(dropdown(label,options,value,v => updateLock(item.name,key,v),item.name+key));
     }
     const actions = h('div',{class:'row'});

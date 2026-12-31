@@ -1,0 +1,28 @@
+part_number: '58-955'
+vendor: Edmund Optics
+description: Steel post, 12.7 mm diameter, 101.6 mm long, M4 stud
+kind: post
+mechanical:
+  length: 101.6
+  diameter: 12.7
+  stud_thread: M4
+  length_between_shoulders: true
+  step:
+    url: https://www.edmundoptics.eu/document/download/451051
+    origin: [73.437693, 22.667647, -26.246213]
+    x: [0, 1, 0]
+    z: [-1, 0, 0]
+    audit:
+      checked: 2026-12-31
+      status: agrees
+      decimals: 6
+      sha256: ae108882385a34a078c66b3bc117ce6254e167d961e4fde04e4d0579bb6dedf5
+      bytes: 6042665
+      record: 6b2ac78a0636a9f0
+      measured:
+        length: 101.600365
+        diameter: 12.700006
+source:
+  checked: 2026-12-31
+  url: https://www.edmundoptics.com/ViewDocument/prnt_58955.pdf
+  note: Drawing 58955. Length includes the full-diameter collar and excludes the two projecting studs. Remove the lower M6 screw for full insertion into a holder. The vendor STEP includes both projections.

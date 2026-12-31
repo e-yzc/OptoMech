@@ -286,11 +286,13 @@ def measure(record: dict) -> dict[str, Any]:
                 first = (box.min.Z + box.max.Z) / 2 < 0  # r1 is the surface on the -z side
                 radius[first], vertex[first] = ball
                 out["r1" if first else "r2"] = radius[first]
-            elif f.geom_type == bd.GeomType.PLANE and box.max.Z - box.min.Z < 1e-6 and f.is_inside(
-                    bd.Vector(0, 0, box.min.Z), 1e-6):
-                first = box.min.Z < (lo[2] + hi[2]) / 2
-                if first not in vertex:
-                    radius[first], vertex[first] = math.inf, box.min.Z
+            elif f.geom_type == bd.GeomType.PLANE and box.max.Z - box.min.Z < 1e-6:
+                # STEP import may pad a plane's bounding box on both sides. Its lower bound can
+                # miss the face. Test on the plane itself so a flat annular rim is still excluded.
+                z = box.center().Z
+                first = z < (lo[2] + hi[2]) / 2
+                if first not in vertex and f.is_inside(bd.Vector(0, 0, z), 1e-6):
+                    radius[first], vertex[first] = math.inf, z
             elif _on_rim(f, box, size[0]):  # the side may come in pieces (engraved text is cut into it)
                 flank = [min(flank[0], box.min.Z), max(flank[1], box.max.Z)]
         if len(vertex) == 2:  # the centre thickness: a concave face's vertex lies inside the body's extent
@@ -342,6 +344,8 @@ def measure(record: dict) -> dict[str, Any]:
     if kind == "adapter":
         return {"length": size[2], "diameter": size[0]}
     if kind == "post":
+        if record["mechanical"].get("length_between_shoulders"):
+            return _post_shoulders(body, size[0])
         return {"length": size[2], "diameter": size[0]}
     if kind == "post_holder":
         return {"height": size[2], "diameter": size[1]}
@@ -350,6 +354,35 @@ def measure(record: dict) -> dict[str, Any]:
     if kind == "breadboard":
         return {"size": [size[0], size[1]], "thickness": size[2]}
     return {}
+
+
+def _post_shoulders(body, diameter: float) -> dict[str, float]:
+    """Measure between the outer seating faces, including any full-width removable collar.
+
+    The studs project past these faces. Require axial planes spanning most of the barrel in
+    both directions to exclude their tips, small bores and engraving. Use the measured OD,
+    independent of the catalog length and diameter.
+    """
+    import build123d as bd
+
+    lower, upper = math.inf, -math.inf
+    for face in body.faces():
+        if face.geom_type != bd.GeomType.PLANE:
+            continue
+        normal = face.normal_at().Z
+        if abs(normal) < 1 - 1e-6:
+            continue
+        box = face.bounding_box()
+        if min(box.size.X, box.size.Y) < 0.7 * diameter:
+            continue
+        z = box.center().Z
+        if normal < 0:
+            lower = min(lower, z)
+        else:
+            upper = max(upper, z)
+    if lower >= upper:
+        raise catalog.CatalogError("could not identify both post shoulders in the STEP body")
+    return {"length": upper - lower, "diameter": diameter}
 
 
 def _sphere(f) -> tuple[float, float] | None:

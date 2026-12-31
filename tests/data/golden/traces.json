@@ -1153,8 +1153,8 @@
    ]
   },
   "seg_end": {
-   "abs_sum": "1046407.978391726",
-   "sha256": "3f241d5d3cc07b271fe71fa3f47f53b128da7797a8fc5003bbc5bb0354b3a867",
+   "abs_sum": "1046411.7999922358",
+   "sha256": "072395d7454dc8e83be8a1210abed914361da1aa9d40ee78f9d3544dd2a3cd35",
    "shape": [
     5733,
     3
@@ -1594,8 +1594,8 @@
    ]
   },
   "seg_end": {
-   "abs_sum": "697385.6282485088",
-   "sha256": "81bf337bf6ffdd37708d3e70bed8525a5915d1919f1327bdac363313054fedd5",
+   "abs_sum": "697389.4498490186",
+   "sha256": "1a644f69249122a92209cc8feaa0003bfe553a56c0da7d6b52e9b054c5a85a8d",
    "shape": [
     4320,
     3
@@ -3098,8 +3098,8 @@
    ]
   },
   "fiber_to_fiber.seg_end": {
-   "abs_sum": "697385.6282485088",
-   "sha256": "81bf337bf6ffdd37708d3e70bed8525a5915d1919f1327bdac363313054fedd5",
+   "abs_sum": "697389.4498490186",
+   "sha256": "1a644f69249122a92209cc8feaa0003bfe553a56c0da7d6b52e9b054c5a85a8d",
    "shape": [
     4320,
     3

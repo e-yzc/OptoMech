@@ -1,0 +1,44 @@
+part_number: '45-127'
+vendor: Edmund Optics
+description: N-BK7 plano-convex lens, 25 mm diameter, f = 60 mm, uncoated
+kind: lens
+optical:
+  wavelength_range_nm: [350, 2200]
+  coating: uncoated
+  r1: 31.01
+  r2: .inf
+  thickness: 4.7
+  material: N-BK7
+  clear_aperture: 24.0
+mechanical:
+  diameter: 25.0
+  edge_thickness: 2.07
+  step:
+    url: https://www.edmundoptics.eu/document/download/380972
+    origin: [0, 0, 2.35]
+    x: [1, 0, 0]
+    z: [0, 0, 1]
+    audit:
+      checked: 2026-12-31
+      status: agrees
+      decimals: 6
+      sha256: 7f37d2e9b232752100c7e5f4ed660c43d8dec2fbdb3630da5d6b0e29795982d7
+      bytes: 9556
+      record: 683198209ea39048
+      measured:
+        diameter: 25.0
+        thickness: 4.7
+        r1: 31.01
+        edge_thickness: 2.069044
+        r2: .inf
+nominal:
+  wavelength_nm: 587.6
+  efl: 60.0
+  bfl: 56.9
+commercial:
+  checked: 2026-12-31
+  url: https://www.edmundoptics.eu/p/250mm-dia-x-600mm-fl-uncoated-plano-convex-lens/5616/
+source:
+  checked: 2026-12-31
+  url: https://www.edmundoptics.eu/document/download/374295
+  note: Drawing 45127 at 587.6 nm. Product page supplies wavelength limits.

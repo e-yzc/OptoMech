@@ -21,8 +21,9 @@ The CAD tools check mechanical clearances and export STEP assemblies.
 The green beam illuminates the sample. The collection arm sends five wavelengths through a pinhole and onto a
 grating.*
 
-You can specify lenses, mirrors, mounts and posts by their Thorlabs part numbers or make your designs with
-synthetic parts from the generic catalog or fully custom parts. In the same YAML file, you can tell the optimizer which components may move, how far and what reading to aim for at a detector. In the [fibre-to-fibre example](examples/fiber_to_fiber.yaml),
+Use Thorlabs part numbers, Edmund Optics stock numbers, generated parts or custom prescriptions.
+The [materials index](optomech/scene/guide/materials.md) lists glass names and wavelength limits.
+Use [lens-library](docs/commands.md#lens-library) to review local Zemax and CODE V collections. In the same YAML file, you can tell the optimizer which components may move, how far and what reading to aim for at a detector. In the [fibre-to-fibre example](examples/fiber_to_fiber.yaml),
 the optimizer keeps both lenses fixed and moves the receiving fibre by about 30 µm, raising the predicted
 coupling from 41% to over 99% in the paraxial model.
 

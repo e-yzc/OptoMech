@@ -33,6 +33,7 @@ _BFL_TOLERANCE_MM = {
     "AC254-030-A": 0.7,
     "AC254-100-A": 0.1,
     "LA4545": 0.1,
+    "LA1540": 0.1,  # V21 rounds both radius and thickness to 0.1 mm.
     **{f"{family}{variant}": 0.15
        for family in ("LA1027", "LA1134", "LA1433", "LA1484", "LA1951", "LC1120", "LC1582", "LC1715")
        for variant in ("", "-A", "-B", "-C")},

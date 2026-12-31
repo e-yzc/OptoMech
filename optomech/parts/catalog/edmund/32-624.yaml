@@ -1,0 +1,44 @@
+part_number: '32-624'
+vendor: Edmund Optics
+description: N-BK7 double-convex lens, 25 mm diameter, f = 50 mm, uncoated
+kind: lens
+optical:
+  wavelength_range_nm: [350, 2200]
+  coating: uncoated
+  r1: 50.8
+  r2: -50.8
+  thickness: 5.0
+  material: N-BK7
+  clear_aperture: 24.0
+mechanical:
+  diameter: 25.0
+  edge_thickness: 1.88
+  step:
+    url: https://www.edmundoptics.eu/document/download/380605
+    origin: [0, 0, 2.5]
+    x: [1, 0, 0]
+    z: [0, 0, 1]
+    audit:
+      checked: 2026-12-31
+      status: agrees
+      decimals: 6
+      sha256: 6d9053c6bf9d85841ca8596e140c48679502076de8af3c32a68b90710fa2652e
+      bytes: 9654
+      record: 685c52aeb5d83404
+      measured:
+        diameter: 25.0
+        thickness: 5.0
+        r1: 50.8
+        r2: -50.8
+        edge_thickness: 1.87619
+nominal:
+  wavelength_nm: 587.6
+  efl: 50.0
+  bfl: 48.29
+commercial:
+  checked: 2026-12-31
+  url: https://www.edmundoptics.eu/p/25mm-dia-x-50mm-fl-uncoated-double-convex-lens/2460/
+source:
+  checked: 2026-12-31
+  url: https://www.edmundoptics.eu/document/download/374006
+  note: Drawing 32624 at 587.6 nm. Product page supplies wavelength limits.

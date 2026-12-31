@@ -1,0 +1,44 @@
+part_number: '45-278'
+vendor: Edmund Optics
+description: N-BK7 plano-convex lens, 25 mm diameter, f = 40 mm, uncoated
+kind: lens
+optical:
+  wavelength_range_nm: [350, 2200]
+  coating: uncoated
+  r1: 20.67
+  r2: .inf
+  thickness: 5.6
+  material: N-BK7
+  clear_aperture: 24.0
+mechanical:
+  diameter: 25.0
+  edge_thickness: 1.39
+  step:
+    url: https://www.edmundoptics.eu/document/download/381101
+    origin: [0, 0, 2.8]
+    x: [1, 0, 0]
+    z: [0, 0, 1]
+    audit:
+      checked: 2026-12-31
+      status: agrees
+      decimals: 6
+      sha256: c1487c1edfb1d018669948aed08da2355b846af3744106f775a281c83fb5cab9
+      bytes: 9486
+      record: 65e2add98a88fbb3
+      measured:
+        diameter: 25.0
+        thickness: 5.6
+        r1: 20.67
+        edge_thickness: 1.392044
+        r2: .inf
+nominal:
+  wavelength_nm: 587.6
+  efl: 40.0
+  bfl: 36.31
+commercial:
+  checked: 2026-12-31
+  url: https://www.edmundoptics.eu/p/250mm-dia-x-400mm-fl-uncoated-plano-convex-lens/5762/
+source:
+  checked: 2026-12-31
+  url: https://www.edmundoptics.eu/document/download/374418
+  note: Drawing 45278 at 587.6 nm. Product page supplies wavelength limits.

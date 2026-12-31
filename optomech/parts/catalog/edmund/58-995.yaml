@@ -1,0 +1,40 @@
+part_number: '58-995'
+vendor: Edmund Optics
+description: Threaded base plate, 60 x 35 mm, M6 center tap, 2 slots
+kind: base
+mechanical:
+  thickness: 7.0
+  width: 35.0
+  length: 60.0
+  hole_from_end: 30.0
+  holder_thread: M6
+  table_thread: M6
+  # A 12.7 mm holder radius plus 5 mm head radius and 0.3 mm clearance.
+  reach_min: 18.0
+  # Keep the full screw head on the plate at the open end.
+  reach_max: 25.0
+  step:
+    url: https://www.edmundoptics.eu/document/download/463535
+    origin: [-17.5, 30.0, 0]
+    x: [0, 1, 0]
+    z: [0, 0, 1]
+    audit:
+      checked: 2026-12-31
+      status: agrees
+      decimals: 6
+      sha256: c6ef44b1c498604d2ff05d4aa556b792d3c3c13c43448ca7e894ec16d54cceeb
+      bytes: 1584333
+      record: 4af9dd23db535a0c
+      measured:
+        thickness: 7.0
+        width: 35.0
+        length: 60.0
+        hole_from_end: 30.0
+source:
+  checked: 2026-12-31
+  url: https://www.edmundoptics.com/ViewDocument/prnt_58995.pdf
+  note: >-
+    Drawing 58995. Use the center tap with a M6 stud and a 25.4 mm holder.
+    Placement uses one 7.1 mm wide centerline slot, rounded end centered 12.5 mm
+    from the tap. Other taps and slots are omitted from placement. Reach assumes a
+    table screw head no wider than 10 mm. Check stud length and screw seating.

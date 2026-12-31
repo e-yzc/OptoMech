@@ -244,6 +244,8 @@ std::string geometric_report(Scene&& scene, const ReportOptions& options, std::s
         out << comma() << quote(a.name) << R"(:{"post_xy_mm":[)" << number(a.post[0]) << ',' << number(a.post[1])
             << R"(],"reachable":)" << a.reachable << R"(,"range_mm":[)" << number(a.lo) << ',' << number(a.hi) << ']';
         if (a.reachable) out << R"(,"post_inserted_mm":)" << number(a.inserted);
+        if (std::isfinite(a.ring_face)) out << R"(,"ring_face_x_mm":)" << number(a.ring_face);
+        if (std::isfinite(a.mount_offset)) out << R"(,"mount_offset_mm":)" << number(a.mount_offset);
         if (a.bolt) out << R"(,"bolt_hole_mm":[)" << number((*a.bolt)[0]) << ',' << number((*a.bolt)[1]) << ']';
         if (a.base_deg) out << R"(,"base_deg":)" << number(*a.base_deg);
         out << '}';

@@ -151,9 +151,13 @@ struct Stack {
     double pitch = 0, front = 0;
     bool placeholder = false;
     std::optional<std::array<Body,3>> clamp;
+    double ring_face = none;
 };
 
-Stack resolve(const Element& e, Records& records, std::vector<Support>& supports) {
+Stack resolve(const Element& e, Records& records, std::vector<Support>& supports, Scene& scene) {
+    // Match parts/interfaces.py. Published ranges and measured bores allow one micrometre of rounding.
+    constexpr double rounding = .001 + 1e-9;
+    constexpr double nominal = .1 + 1e-9;
     const auto& spec = e.mount;
     spec.keys({"post", "post_holder", "base", "adapter", "optic_mount"});
     auto part = spec.str("optic_mount", e.part);
@@ -165,7 +169,42 @@ Stack resolve(const Element& e, Records& records, std::vector<Support>& supports
     const auto& m = mechanical(records, part, direct ? e.type : "mount");
     const auto& post = mechanical(records, spec.get("post").text(), "post");
     const auto& holder = mechanical(records, spec.get("post_holder").text(), "post_holder");
-    if (spec.has("adapter")) mechanical(records, spec.str("adapter"), "adapter");
+    const auto board_name = scene.table.get("part").text();
+    const auto& board = mechanical(records, board_name, "breadboard");
+    auto compatible = [&](const std::string& a, const std::string& b) {
+        if (!a.empty() && !b.empty() && a != b)
+            throw std::invalid_argument(e.name + ": incompatible threads (" + a + " and " + b + ")");
+    };
+    if (spec.has("adapter")) {
+        const auto& adapter = mechanical(records, spec.str("adapter"), "adapter");
+        compatible(adapter.str("external_thread"), m.str("post_thread"));
+        compatible(adapter.str("internal_thread"), post.str("stud_thread"));
+    } else compatible(m.str("post_thread"), post.str("stud_thread"));
+    if (spec.has("base")) {
+        const auto& base = mechanical(records, spec.str("base"), "base");
+        compatible(holder.str("base_thread"), base.str("holder_thread"));
+        compatible(board.str("table_thread"), base.str("table_thread"));
+    } else compatible(holder.str("base_thread"), board.str("table_thread"));
+    double d = dimension(post, "diameter");
+    if (holder.has("post_diameter") && std::abs(d - dimension(holder,"post_diameter")) > rounding)
+        throw std::invalid_argument(e.name + ": wrong nominal post diameter");
+    if (holder.has("bore_diameter")) {
+        double gap = dimension(holder,"bore_diameter") - d;
+        if (gap < -rounding || gap > .5 + 1e-9)
+            throw std::invalid_argument(e.name + ": post does not fit holder bore");
+        if (gap <= 0) scene.support_notes.push_back("'" + e.name +
+            "': no positive nominal post clearance. Measure the bore and post before assembly.");
+    }
+    std::set<std::string> vendors{records.part(board_name).str("vendor")};
+    if (!e.part.empty()) vendors.insert(records.part(e.part).str("vendor"));
+    for (const auto* role : {"post","post_holder","optic_mount","base","adapter"})
+        if (spec.has(role)) vendors.insert(records.part(spec.str(role)).str("vendor"));
+    if (vendors.size() > 1) {
+        std::string names;
+        for (const auto& v : vendors) names += (names.empty() ? "" : ", ") + v;
+        scene.support_notes.push_back("'" + e.name + "': mixed hardware (" + names +
+            "). Verify seating, threads and fastener engagement before assembly.");
+    }
     auto style = m.str("style");
     const bool platform = style == "platform";
     const bool clamp=style=="clamp";
@@ -184,19 +223,35 @@ Stack resolve(const Element& e, Records& records, std::vector<Support>& supports
         throw std::invalid_argument(e.name + ": the platform must carry a cube or prism");
     double diameter = direct || clamp ? 0. : dimension(m, "optic_diameter");
     double aperture = m.num("clear_aperture", diameter);
+    double front_contact = 0, rear_contact = 0;
+    if (e.type == "lens" && !clamp && !direct) {
+        const double rim = e.part.empty() ? 0. : mechanical(records,e.part,"lens").num("flat_rim_width",0.);
+        const double outer = e.diameter / 2 - rim;
+        auto inner = [&](const char* field) {
+            return e.cylinder ? 0. : std::min(outer, m.num(field, aperture) / 2);
+        };
+        front_contact = e.front.span(e.curvature_front, inner("shoulder_aperture"), outer)[0] - e.thickness / 2;
+        rear_contact = e.back.span(e.curvature_back, inner("ring_aperture"), outer)[1] + e.thickness / 2;
+    }
     if (!direct && !prism && !clamp) {
-        bool fits = std::abs(e.diameter - diameter) <= .1;
-        if (m.has("also_holds"))
-            for (const auto& d : m.get("also_holds").list()) fits |= std::abs(e.diameter - d.number(true)) <= .1;
+        bool fits = std::abs(e.diameter - diameter) <= nominal;
+        if (m.has("optic_diameter_range")) {
+            auto [lo,hi] = pair(m.get("optic_diameter_range"));
+            fits = e.diameter >= lo - rounding && e.diameter <= hi + rounding;
+        } else if (m.has("also_holds"))
+            for (const auto& size : m.get("also_holds").list()) fits |= std::abs(e.diameter - size.number(true)) <= nominal;
         if (!fits) throw std::invalid_argument(e.name + ": wrong mount diameter");
+        if (!platform && m.has("min_optic_thickness")) {
+            double minimum = dimension(m, "min_optic_thickness");
+            double contact = e.thickness;
+            if (e.type == "lens") contact = e.part.empty() ? 0 : mechanical(records,e.part,"lens").num("edge_thickness",0);
+            if (e.type == "ideal_lens" || !(contact > 0))
+                scene.support_notes.push_back("'" + e.name + "': verify minimum thickness at the contact points of " + part + ".");
+            else if (contact < minimum - rounding)
+                throw std::invalid_argument(e.name + ": optic below minimum mount thickness");
+        }
         if (!platform && e.type != "ideal_lens" && m.has("max_optic_thickness")) {
-            double held = e.thickness;
-            if (e.type == "lens") {
-                double outer = e.diameter/2, inner = std::min(outer, aperture/2);
-                if (e.cylinder) inner=0;
-                held += e.back.span(e.curvature_back,inner,outer)[1] -
-                        e.front.span(e.curvature_front,inner,outer)[0];
-            }
+            const double held = e.type == "lens" ? rear_contact - front_contact : e.thickness;
             if (!(held > 0 && held <= dimension(m, "max_optic_thickness") + .05))
                 throw std::invalid_argument(e.name + ": mount thickness fit cannot be confirmed");
         }
@@ -232,6 +287,12 @@ Stack resolve(const Element& e, Records& records, std::vector<Support>& supports
     auto [body_off, post_off] = offsets(mount.size[0], m.num("seat_depth", none),
                                         m.num("post_offset", mount.size[0]/2), m.num("tap_offset", none),
                                         m.num("body_offset", 0), e.type == "lens" ? 0. : e.thickness);
+    double ring_face = none;
+    if (e.type == "lens" && m.has("shoulder_x")) {
+        body_off = front_contact - m.get("shoulder_x").number();
+        post_off = body_off + mount.size[0]/2 - m.num("post_offset", mount.size[0]/2);
+        if (m.has("ring_thickness")) ring_face = rear_contact - body_off;
+    }
     if (placeholder) {
         const bool reflects = records.part(part).get("optical").get("reflects").boolean();
         body_off = post_off = (reflects ? -.5 : .5)*mount.size[0];
@@ -258,7 +319,7 @@ Stack resolve(const Element& e, Records& records, std::vector<Support>& supports
     supports.push_back(s);
     return {e, part, std::atan2(u[1], u[0]), body_off, dimension(post, "length"), dimension(post, "diameter"),
             dimension(holder, "bore_depth"), center, mount, pitch,
-            tilted ? dimension(m, "front_plate_thickness") : 0, placeholder,parts};
+            tilted ? dimension(m, "front_plate_thickness") : 0, placeholder,parts,ring_face};
 }
 } // namespace
 
@@ -309,7 +370,7 @@ std::vector<Assembly> pack_mechanics(Scene& scene, Records& records, om::transpo
         }
         if (!t) throw std::invalid_argument(e.name + ": mounts require a table");
         if (std::abs(e.base_deg) > 1e9) throw std::invalid_argument(e.name + ": invalid base_deg");
-        stacks.push_back(resolve(e, records, supports));
+        stacks.push_back(resolve(e, records, supports, scene));
     }
     auto append = [&](const std::string& owner, const std::string& role, const std::string& part, const Body& body) {
         auto offset = packed.bf.size();
@@ -341,6 +402,9 @@ std::vector<Assembly> pack_mechanics(Scene& scene, Records& records, om::transpo
             a.mount_bottom=bottom;
             a.base_thickness=bt;
             a.axis_height=m.axis_height;
+            if (e.type=="lens" && !stack.part.empty() && records.part(stack.part).get("mechanical").has("shoulder_x"))
+                a.mount_offset=stack.offset;
+            a.ring_face=stack.ring_face;
             a.placement_clear=!bases[i].depth;
             if (s.base) {
                 double angle = bases[i].angle;

@@ -7,17 +7,17 @@ use the same stack placement and primitive geometry as the OptoMech mechanical r
 from __future__ import annotations
 
 import math
-import re
 from collections import Counter
 from dataclasses import dataclass, replace
 from itertools import product
 from typing import TYPE_CHECKING
 
 from ..parts import catalog
+from ..parts.interfaces import adapter_threads, carrier_thread, post_thread, support_error
 from . import build
 from .primitives import off_table, optic_envelope, primitive_collisions, prism_footprint
 from .shapes import _corners, upright
-from .stacks import MOUNT_KEYS, _check_optic_mount, _height_range, _self_mounting, clamp_extent
+from .stacks import MOUNT_KEYS, _check_optic_mount, _height_range, _self_mounting, clamp_extent, held_thickness
 
 if TYPE_CHECKING:
     from ..scene import Element, Scene
@@ -82,13 +82,14 @@ def _height_and_preference(el: Element, carrier: dict) -> tuple[float, bool]:
         _, lowest = prism_footprint(el)
         return float(m["height"] + el.position[2] - lowest), True
     preferred = (adjust > 0) if el.type == "mirror" else not adjust
+    if el.type == "lens" and "seat_depth" in m:
+        preferred = False
     return float(m["axis_height"]), preferred
 
 
 def _thread_options(carrier: dict, post: dict, adapters: list[dict | None]) -> list[tuple[dict | None, list[str]]]:
-    """Use the metric interfaces identified by the catalog, flagging incomplete attachment data."""
-    attach = re.search(r"\b(M[46])\b(?:\)|\s)*\s*(?:tap|counterbore|stud)", carrier["description"], re.I)
-    stud = re.search(r"\b(M[46])\s+(?:stud|setscrew)", post["description"], re.I)
+    """Use the thread interfaces identified by the catalog, flagging incomplete attachment data."""
+    attach, stud = carrier_thread(carrier), post_thread(post)
     options = []
     for rec in adapters:
         if attach is None or stud is None:
@@ -96,16 +97,16 @@ def _thread_options(carrier: dict, post: dict, adapters: list[dict | None]) -> l
             if rec is None or None not in adapters:
                 options.append((rec, [_UNKNOWN_THREAD]))
             continue
-        top, bottom = attach[1].upper(), stud[1].upper()
+        top, bottom = attach, stud
         if rec is None and top == bottom:
             options.append((None, []))
-        if rec is not None and re.search(rf"internal {bottom}\b.*external {top}\b", rec["description"], re.I):
+        if rec is not None and adapter_threads(rec) == (bottom, top):
             options.append((rec, ["Verify adapter length, available thread depth and fastener engagement."]))
     return options
 
 
 def _candidates(el: Element, options: dict[str, list[dict]], locks: dict[str, str | None],
-                reuse: Counter[str]) -> tuple[list[_Candidate], str | None]:
+                reuse: Counter[str], board: dict, preferred_vendor: str) -> tuple[list[_Candidate], str | None]:
     from ..scene import SceneError
 
     # Settings refer to the installed carrier's travel, pivot and seat.
@@ -127,6 +128,7 @@ def _candidates(el: Element, options: dict[str, list[dict]], locks: dict[str, st
     carrier_errors: list[str] = []
     nearest: tuple[float, float, float] | None = None
     interfaces = False
+    issue = None
     for rec in carriers:
         if rec is None:
             if not _self_mounting(el):
@@ -146,6 +148,19 @@ def _candidates(el: Element, options: dict[str, list[dict]], locks: dict[str, st
             carrier_errors.append(f"{carrier['part_number']} cannot hold the {tilt:g}° tilt.")
             continue
         axis_height, preferred = _height_and_preference(el, carrier)
+        carrier_warnings = []
+        opening = m.get("clear_aperture")
+        if el.type == "lens" and opening and el.clear_aperture and opening < el.clear_aperture:
+            carrier_warnings.append(f"{carrier['part_number']} limits the {el.clear_aperture:g} mm lens aperture "
+                                    f"to {opening:g} mm. Check beam clearance.")
+        if el.type == "lens" and "ring_thickness" in m:
+            held = held_thickness(el, m)
+            if held and m["shoulder_x"] + held[0] + m["ring_thickness"] > m["thickness"]/2 + .001:
+                carrier_warnings.append("The retaining ring projects beyond the mount. Verify thread engagement.")
+        if el.type == "lens" and "seat_depth" in m and "ring_thickness" not in m:
+            carrier_warnings.append("Verify the set screw contacts the lens rim and retains it concentrically.")
+        if "#8 (M4) counterbore" in carrier["description"]:
+            carrier_warnings.append("Verify the through screw and remove the post stud for the counterbore.")
         for post in posts:
             assert post is not None
             threads = _thread_options(carrier, post, adapters)
@@ -155,9 +170,12 @@ def _candidates(el: Element, options: dict[str, list[dict]], locks: dict[str, st
                     continue
                 h, p = holder["mechanical"], post["mechanical"]
                 bore = h.get("bore_diameter")
-                if bore is not None and (p["diameter"] > bore + 1e-6 or bore - p["diameter"] > 0.5):
-                    continue
                 if not threads:
+                    issue = "No compatible post-to-carrier thread or adapter."
+                    continue
+                mismatch = support_error(post, holder, base, board)
+                if mismatch:
+                    issue = mismatch
                     continue
                 interfaces = True
                 thickness = base["mechanical"]["thickness"] if base is not None else 0.0
@@ -173,8 +191,8 @@ def _candidates(el: Element, options: dict[str, list[dict]], locks: dict[str, st
                     pieces = zip(MOUNT_KEYS, (rec, post, holder, base, adapter))
                     records = {role: part for role, part in pieces if part is not None}
                     mount = {role: part["part_number"] for role, part in records.items()}
-                    warnings = list(thread_warnings)
-                    if bore is None:
+                    warnings = thread_warnings + carrier_warnings
+                    if bore is None and "post_diameter" not in h:
                         warnings.append("Verify the holder bore fits the post.")
                     if margin < _ADJUSTMENT_MARGIN_MM:
                         warnings.append("The post is within 0.1 mm of an adjustment limit.")
@@ -184,14 +202,17 @@ def _candidates(el: Element, options: dict[str, list[dict]], locks: dict[str, st
                     cost = math.inf if None in prices else sum(price for price in prices if price is not None)
                     keep = mount == el.mount and margin >= _ADJUSTMENT_MARGIN_MM
                     keep_carrier = bool(el.mount) and mount.get("optic_mount") == (el.mount or {}).get("optic_mount")
+                    other = sum(r["vendor"].casefold() != preferred_vendor.casefold() for r in records.values())
                     rank = (not keep, _UNKNOWN_THREAD in warnings, margin < _ADJUSTMENT_MARGIN_MM, not keep_carrier,
-                            not preferred, -round(margin, 5),
+                            not preferred, other, -round(margin, 5),
                             -sum(bool(reuse[pn]) for pn in mount.values()), cost, tuple(sorted(mount.items())))
                     reachable.append(_Candidate(mount, (lo, hi), warnings, rank))
     if reachable:
         return sorted(reachable, key=lambda c: c.rank), None
     if nearest is not None:
         return [], f"No compatible stack reaches {z:g} mm. The nearest range is {nearest[1]:g} to {nearest[2]:g} mm."
+    if not interfaces and issue:
+        return [], issue
     if not interfaces and carrier_errors and "optic_mount" in locks:
         return [], carrier_errors[0]
     if carrier_errors and all("tilt" in why for why in carrier_errors):
@@ -348,15 +369,19 @@ def suggest_mounts(scene: Scene, names: list[str] | None = None, *,
     table = scene.table if scene.table is not None else table
     if table is not None:
         board_vendor = catalog.load_part(table["part"], "breadboard")["vendor"]
-        if vendor is not None and vendor.casefold() != board_vendor.casefold():
-            raise SceneError(f"The breadboard belongs to {board_vendor}. Use that vendor for its hardware.")
-        vendor = board_vendor
+        if vendor and (vendor.casefold() == "generic") != (board_vendor == "Generic"):
+            raise SceneError("Keep generated and commercial hardware separate.")
+        vendor = vendor or board_vendor
     if vendor is None:
         optic_parts = [by_name[n].part for n in names if n in by_name]
         vendor = next((catalog.load_part(part)["vendor"] for part in optic_parts if part is not None), "Thorlabs")
     assert vendor is not None
     table = _choose_board(scene, vendor) if table is None and names else table
-    parts = {role: catalog.list_parts(kind, vendor) for role, kind in MOUNT_KEYS.items()}
+    synthetic = vendor.casefold() == "generic"
+    if table is None and names and not synthetic and vendor.casefold() != "thorlabs":
+        table = _choose_board(scene, "Thorlabs")
+    parts = {role: [r for r in catalog.list_parts(kind) if bool(r["source"].get("synthetic")) == synthetic]
+             for role, kind in MOUNT_KEYS.items()}
     reuse = Counter(pn for el in scene.elements for pn in (el.mount or {}).values())
     items: dict[str, dict] = {}
     candidates: dict[str, list[_Candidate]] = {}
@@ -366,14 +391,15 @@ def suggest_mounts(scene: Scene, names: list[str] | None = None, *,
         items[name] = item
         if el is None or el.type == "monitor" or name in caged:
             item["error"] = f"'{name}' cannot use an individual mount. Choose a physical element outside a cage."
-        elif el.part and catalog.load_part(el.part)["vendor"].casefold() != vendor.casefold():
+        elif el.part and catalog.is_synthetic(el.part) != synthetic:
             item["error"] = f"{el.part} is from a different vendor than the {vendor} hardware."
         elif table is None:
             item["error"] = f"No {vendor} breadboard fits the bench with room for hardware."
         else:
             saved_locks = {role: (el.mount or {}).get(role) for role in getattr(el, "mount_locks", None) or ()}
             try:
-                options, error = _candidates(el, parts, (locks or {}).get(name, saved_locks), reuse)
+                options, error = _candidates(el, parts, (locks or {}).get(name, saved_locks), reuse,
+                                             catalog.load_part(table["part"]), vendor)
             except SceneError as exc:
                 options, error = [], str(exc)
             if error is not None:

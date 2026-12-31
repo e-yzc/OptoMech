@@ -1,0 +1,46 @@
+part_number: '13-790'
+vendor: Edmund Optics
+description: Compact SM05 retaining-ring lens mount for 12.5 to 12.7 mm optics, 8-32
+kind: mount
+mechanical:
+  optic_diameter: 12.7
+  also_holds: [12.5]
+  optic_diameter_range: [12.5, 12.7]
+  post_thread: 8-32
+  axis_height: 25.4
+  width: 18.0
+  thickness: 10.0
+  clear_aperture: 10.0
+  min_optic_thickness: 1.0
+  max_optic_thickness: 8.0
+  shoulder_x: -4
+  shoulder_aperture: 10.5
+  ring_aperture: 10
+  ring_thickness: 3
+  step:
+    url: https://www.edmundoptics.eu/document/download/488627
+    origin: [0, 0, 5.0]
+    x: [0, 0, -1]
+    z: [0, 1, 0]
+    audit:
+      checked: 2026-12-31
+      status: agrees
+      decimals: 6
+      sha256: 72194de76821303922e35f5f48b3f4120e83f73cb933b62c9c5dbcd16a044839
+      bytes: 129552
+      record: 98adee0db00ccd31
+      measured:
+        axis_height: 25.4
+        width: 18.0
+        thickness: 10.0
+commercial:
+  checked: 2026-12-31
+  url: https://www.edmundoptics.com/p/id05-thin-mount-832/42150/
+source:
+  checked: 2026-12-31
+  url: https://www.edmundoptics.com/ViewDocument/prnt_13790.pdf
+  note: >-
+    Drawing 13790 section A-A and STEP show a 10.5 mm shoulder aperture and a 10.0 mm retaining ring
+    aperture. The smaller ring limits transmission. The product page lists the shoulder aperture
+    and a 1 to 8 mm optic thickness range. Check ring engagement for thick optics. The STEP shows
+    the ring at a fixed position.
