@@ -18,22 +18,23 @@ void check(bool ok, const string& message) {
     if (!ok) throw std::invalid_argument("tolerancing: " + message);
 }
 
+} // namespace
+
 // SplitMix64. Each realization owns a disjoint block of counters, including
 // both variates of each Box-Muller pair. No thread-local generator state.
-double uniform(std::uint64_t seed, std::uint64_t counter) {
+double Study::uniform(std::uint64_t seed, std::uint64_t counter) {
     auto x = seed + 0x9e3779b97f4a7c15ULL * (counter + 1);
     x = (x ^ (x >> 30)) * 0xbf58476d1ce4e5b9ULL;
     x = (x ^ (x >> 27)) * 0x94d049bb133111ebULL;
     return (double((x ^ (x >> 31)) >> 12) + .5) * 0x1p-52;
 }
 
-Vec rotate(Vec v, Vec axis, double angle) {
+Vec Study::rotate(Vec v, Vec axis, double angle) {
     const auto c = std::cos(angle), s = std::sin(angle);
     const auto perp = cross(axis, v);
     const auto dot = std::inner_product(axis.begin(), axis.end(), v.begin(), 0.);
     for (int k=0; k<3; ++k) v[k] = c*v[k] + s*perp[k] + (1-c)*dot*axis[k];
     return v;
-}
 }
 
 struct Study::Workspace {
@@ -44,9 +45,27 @@ struct Study::Workspace {
     explicit Workspace(const Scene& s) : packed(s.packed), seen(s.rays.size()) {}
 };
 
+// Packed rows put every optical face before every rim. Both pose errors
+// and actuators must move all rows belonging to the element.
+std::vector<size_t> Study::surfaces_of(const Element& element) const {
+    size_t face=0, edge=0;
+    for (const auto& e : bench.elements) edge+=e.faces;
+    std::vector<size_t> rows;
+    for (const auto& e : bench.elements) {
+        if (&e==&element) {
+            for (size_t i=0; i<e.faces; ++i) rows.push_back(face+i);
+            for (size_t i=0; i<e.edges; ++i) rows.push_back(edge+i);
+            break;
+        }
+        face+=e.faces;
+        edge+=e.edges;
+    }
+    return rows;
+}
+
 Study::Study(Value root, Records& records) {
     auto spec = root.get("tolerancing");
-    spec.keys({"errors","requirements"});
+    spec.keys({"errors","requirements","compensators","max_evaluations"});
     root.fields.erase("tolerancing");
     bench = build_scene(root, records);
     check(!bench.wave && !bench.polarized && !bench.ghost_order && !root.has("coupling"),
@@ -71,17 +90,10 @@ Study::Study(Value root, Records& records) {
         check(scale <= 1e6, "error scale exceeds supported range");
         Error e{name,target,axis,{},{},rotation,normal,scale,{}};
         Vec optical{};
-        size_t face = 0, edge = 0;
-        for (const auto& el : bench.elements) edge += el.faces;
-        for (const auto& el : bench.elements) {
-            if (el.name == target) {
-                e.pivot = el.position;
-                optical = el.axis;
-                for (size_t j=0; j<el.faces; ++j) e.surfaces.push_back(face+j);
-                for (size_t j=0; j<el.edges; ++j) e.surfaces.push_back(edge+j);
-            }
-            face += el.faces;
-            edge += el.edges;
+        for (const auto& el : bench.elements) if (el.name==target) {
+            e.pivot=el.position;
+            optical=el.axis;
+            e.surfaces=surfaces_of(el);
         }
         for (const auto& src : bench.sources) if (src.name == target) {
             e.first = src.first_ray;
@@ -112,6 +124,7 @@ Study::Study(Value root, Records& records) {
         requirements.push_back({at,metric,lower,limit,coverage});
     }
     check(!requirements.empty(), "expected at least one requirement");
+    configure_alignment(spec,records);
     Workspace work(bench);
     reference = evaluate(work, {});
     for (size_t i=0; i<requirements.size(); ++i)
@@ -119,9 +132,9 @@ Study::Study(Value root, Records& records) {
               "no nominal centroid at " + requirements[i].detector);
 }
 
-std::vector<Study::Reading> Study::evaluate(Workspace& work, const std::vector<double>& delta) const {
-    // Reset poses from nominal. The packed hardware, coating and glass tables
-    // remain unchanged for the lifetime of this worker.
+std::vector<Study::Reading> Study::evaluate(Workspace& work, const Point& delta, const Point& settings) const {
+    // Recreate every pose from nominal, including the fixed seat before actuation.
+    // Neither optical errors nor the preceding candidate can change the stops.
     work.packed.sf = bench.packed.sf;
     bool sourceMoved = false;
     for (size_t i=0; i<delta.size(); ++i) {
@@ -159,6 +172,8 @@ std::vector<Study::Reading> Study::evaluate(Workspace& work, const std::vector<d
             }
         }
     }
+    if (!controls.empty()) work.packed.bf=bench.packed.bf;
+    if (!settings.empty()) actuate(work.packed,settings);
     om::transport::Params params;
     params.min_child_power = bench.min_child_power;
     const auto result = om::transport::trace(sourceMoved ? work.rays : bench.rays, work.packed, params);
@@ -183,7 +198,16 @@ std::vector<Study::Reading> Study::evaluate(Workspace& work, const std::vector<d
     return out;
 }
 
-std::string Study::run(size_t samples, std::uint64_t seed, size_t first, bool details, size_t workers) const {
+std::pair<double,bool> Study::measurement(size_t i, const Reading& v) const {
+    const auto& r=requirements[i];
+    const double value = r.measure=="throughput" ? v.throughput : r.measure=="coverage" ? v.coverage :
+                         r.measure=="rms_radius_mm" ? v.rms : std::hypot(v.x-reference[i].x,v.y-reference[i].y);
+    check(std::isfinite(value), "nonfinite measurement");
+    return {value,v.throughput>0 && v.coverage>=r.coverage && (r.lower ? value>=r.limit : value<=r.limit)};
+}
+
+std::string Study::run(size_t samples, std::uint64_t seed, size_t first, bool details, size_t workers, bool compensate) const {
+    check(!compensate || !controls.empty(), "compensation requires declared compensators");
     const bool sensitivity = samples==0;
     check(first<=0xffffffffULL && samples<=10000000, "invalid trial range");
     const size_t count = sensitivity ? 2*errors.size() : samples;
@@ -195,6 +219,7 @@ std::string Study::run(size_t samples, std::uint64_t seed, size_t first, bool de
     struct Trial {
         std::vector<double> delta;
         std::vector<Reading> readings;
+        Alignment alignment;
     };
     std::ostringstream out;
     out.imbue(std::locale::classic());
@@ -209,25 +234,21 @@ std::string Study::run(size_t samples, std::uint64_t seed, size_t first, bool de
             << ",\"unit\":\"" << (e.rotation ? "deg" : "mm") << "\",\""
             << (e.normal ? "sigma" : "half_width") << "\":" << e.scale << '}';
     }
-    std::vector<size_t> failures(requirements.size());
-    std::optional<size_t> first_failure;
-    auto score = [&](const std::vector<Reading>& readings, bool write, bool nominal) {
+    std::vector<size_t> failures(requirements.size()), aligned_failures(requirements.size());
+    std::optional<size_t> first_failure, first_unrecovered;
+    auto score = [&](const std::vector<Reading>& readings, bool write, std::vector<size_t>* misses) {
         bool passed = true;
         if (write) out << "{\"measurements\":[";
         for (size_t i=0; i<requirements.size(); ++i) {
             const auto& r = requirements[i];
             const auto& v = readings[i];
-            double value = r.measure=="throughput" ? v.throughput : r.measure=="coverage" ? v.coverage :
-                           r.measure=="rms_radius_mm" ? v.rms : std::hypot(v.x-reference[i].x,v.y-reference[i].y);
-            check(std::isfinite(value), "nonfinite measurement");
-            bool valid = v.throughput>0;
-            bool met = valid && v.coverage>=r.coverage && (r.lower ? value>=r.limit : value<=r.limit);
-            if (!nominal && !met) ++failures[i];
+            auto [value,met]=measurement(i,v);
+            if (misses && !met) ++(*misses)[i];
             passed &= met;
             if (write) {
                 if (i) out << ',';
                 out << "{\"value\":";
-                if (valid || r.lower) out << value;
+                if (v.throughput>0 || r.lower) out << value;
                 else out << "null";
                 out << ",\"coverage\":" << v.coverage << ",\"met\":" << met << '}';
             }
@@ -236,9 +257,12 @@ std::string Study::run(size_t samples, std::uint64_t seed, size_t first, bool de
         return passed;
     };
     out << "],\"nominal\":";
-    score(reference,true,true);
+    score(reference,true,nullptr);
     out << ",\"trials\":[";
-    size_t passed = 0;
+    size_t passed=0, aligned=0, evaluations=0, lost_after_setting=0;
+    std::map<std::string,size_t> statuses;
+    Point peak(controls.size()), travel(controls.size());
+    std::vector<size_t> limits(controls.size());
     // Bound temporary storage independently of population size. Join before
     // reducing in trial order so worker scheduling never affects the report.
     constexpr size_t batch = 512;
@@ -261,6 +285,7 @@ std::string Study::run(size_t samples, std::uint64_t seed, size_t first, bool de
                         t.delta[k] = errors[k].scale*z;
                     }
                     t.readings = evaluate(work,t.delta);
+                    if (compensate) t.alignment=align(work,t.delta,t.readings,seed,id);
                 }
             } catch (...) {
                 exceptions[begin] = std::current_exception();
@@ -279,8 +304,35 @@ std::string Study::run(size_t samples, std::uint64_t seed, size_t first, bool de
                 }
                 out << "],\"result\":";
             }
-            if (score(t.readings,write,false)) ++passed;
+            if (score(t.readings,write,&failures)) ++passed;
             else if (!first_failure) first_failure = first+offset+j;
+            if (compensate) {
+                const auto& a=t.alignment;
+                evaluations+=a.evaluations;
+                ++statuses[a.status];
+                if (write) out << ",\"alignment\":{\"search_status\":" << quote(a.status)
+                               << ",\"evaluations\":" << a.evaluations << ",\"settings\":[";
+                for (size_t k=0;k<controls.size();++k) {
+                    const auto& c=controls[k];
+                    const double x=a.actual[k];
+                    const bool limit=(x!=0 && (x==c.lo || x==c.hi));
+                    peak[k]=std::max(peak[k],std::abs(x));
+                    travel[k]+=std::abs(x);
+                    limits[k]+=limit;
+                    if (write) {
+                        if (k) out << ',';
+                        out << "{\"command\":" << a.commanded[k] << ",\"actual\":" << x
+                            << ",\"at_limit\":" << limit << ",\"remaining\":[" << x-c.lo << ',' << c.hi-x << "]}";
+                    }
+                }
+                if (write) out << "],\"result\":";
+                if (score(a.readings,write,&aligned_failures)) ++aligned;
+                else {
+                    if (a.status=="target_met") ++lost_after_setting;
+                    if (!first_unrecovered) first_unrecovered=first+offset+j;
+                }
+                if (write) out << '}';
+            }
             if (write) out << '}';
         }
     }
@@ -290,17 +342,45 @@ std::string Study::run(size_t samples, std::uint64_t seed, size_t first, bool de
         if (i) out << ',';
         out << "{\"at\":" << quote(r.detector) << ",\"measure\":" << quote(r.measure)
             << ",\"" << (r.lower ? "min" : "max") << "\":" << r.limit
-            << ",\"min_coverage\":" << r.coverage << ",\"failures\":" << failures[i] << '}';
+            << ",\"min_coverage\":" << r.coverage << ",\"failures\":" << failures[i];
+        if (compensate) out << ",\"aligned_failures\":" << aligned_failures[i];
+        out << '}';
     }
     out << "],\"passed\":" << passed;
-    if (!sensitivity) {
-        out << ",\"first_failure\":" << (first_failure ? std::to_string(*first_failure) : "null");
+    auto yield_report=[&](size_t successes,std::optional<size_t> failure) {
+        if (sensitivity) return;
+        out << ",\"first_failure\":" << (failure ? std::to_string(*failure) : "null");
         constexpr double z = 1.959963984540054;
-        const double p = double(passed)/count, d = count+z*z;
-        const double center = (passed+z*z/2)/d;
+        const double p = double(successes)/count, d = count+z*z;
+        const double center = (successes+z*z/2)/d;
         const double half = z*std::sqrt(count*p*(1-p)+z*z/4)/d;
-        out << ",\"yield\":" << p << ",\"wilson_95\":[" << (passed ? center-half : 0.)
-            << ',' << (passed==count ? 1. : center+half) << ']';
+        out << ",\"yield\":" << p << ",\"wilson_95\":[" << (successes ? center-half : 0.)
+            << ',' << (successes==count ? 1. : center+half) << ']';
+    };
+    yield_report(passed,first_failure);
+    if (compensate) {
+        out << ",\"aligned\":{\"passed\":" << aligned << ",\"recovered\":" << aligned-passed
+            << ",\"lost_after_setting\":" << lost_after_setting
+            << ",\"evaluations\":" << evaluations << ",\"max_evaluations\":" << max_evaluations;
+        yield_report(aligned,first_unrecovered);
+        out << ",\"search_statuses\":{";
+        bool comma=false;
+        for (const auto& [key,n] : statuses) {
+            if (comma) out << ',';
+            out << quote(key) << ':' << n;
+            comma=true;
+        }
+        out << "},\"compensators\":[";
+        for (size_t k=0;k<controls.size();++k) {
+            const auto& c=controls[k];
+            if (k) out << ',';
+            out << "{\"of\":" << quote(c.target) << ",\"vary\":" << quote(c.axis)
+                << ",\"installed_limits\":[" << c.physical_lo << ',' << c.physical_hi
+                << "],\"bounds\":[" << c.lo << ',' << c.hi << "],\"resolution\":" << c.resolution
+                << ",\"repeatability_sigma\":" << c.sigma << ",\"max_abs_travel\":" << peak[k]
+                << ",\"mean_abs_travel\":" << travel[k]/count << ",\"at_limit\":" << limits[k] << '}';
+        }
+        out << "]}";
     }
     out << '}';
     return out.str();

@@ -81,6 +81,11 @@ def check(folder: Path, *, cad: bool = True, native: bool = False, split: bool =
     mc = json.loads(run("tolerance", fold, "--monte-carlo", "16", "--seed", "73", "--details"))
     replay = json.loads(run("tolerance", fold, "--replay", "7", "--seed", "73"))
     assert replay["trials"] == [mc["trials"][7]]
+    recovery = EXAMPLES / "tolerancing/recovery.yaml"
+    paired = json.loads(run("tolerance", recovery, "--compensate", "--monte-carlo", "32", "--seed", "73", "--details"))
+    assert paired["passed"] < paired["aligned"]["passed"] < 32
+    single = json.loads(run("tolerance", recovery, "--compensate", "--replay", "7", "--seed", "73"))
+    assert single["trials"] == [paired["trials"][7]]
     focus = json.loads(run("optimize", EXAMPLES / "worst_field.yaml", "--no-collisions"))
     assert focus["converged"] and focus["feasible"]
     achromat = EXAMPLES / "achromat.yaml"

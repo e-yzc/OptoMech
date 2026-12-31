@@ -179,7 +179,7 @@ using Path = std::filesystem::path;
 template<class Char>
 std::string tolerance_command(int argc, Char** argv, optomech::Records& records) {
     std::uint64_t samples=0, seed=0, first=0;
-    bool details=false, selected=false;
+    bool details=false, selected=false, compensate=false;
     for (int i=3; i<argc; ++i) {
         auto key=Path(argv[i]).u8string();
         auto number=[&]() {
@@ -194,6 +194,7 @@ std::string tolerance_command(int argc, Char** argv, optomech::Records& records)
         };
         if (key=="--seed") seed=number();
         else if (key=="--details") details=true;
+        else if (key=="--compensate") compensate=true;
         else {
             if (selected) throw std::invalid_argument("select one tolerance method");
             selected=true;
@@ -211,7 +212,7 @@ std::string tolerance_command(int argc, Char** argv, optomech::Records& records)
     if (!in) throw std::invalid_argument("cannot open tolerance study");
     auto root=optomech::parse_scene_yaml(std::string(std::istreambuf_iterator<char>(in), {}));
     optomech::tolerance::Study study(std::move(root),records);
-    return study.run(samples,samples ? seed : 0,first,details,workers());
+    return study.run(samples,samples ? seed : 0,first,details,workers(),compensate);
 }
 
 // A report with no collision option keeps the selected edition's full CAD
@@ -404,7 +405,7 @@ int main(int argc, char** argv) {
                 "  trace FILE [--collisions | --cad] [--rays N] [--ghosts N]  Optical report\n"
                 "  detectors FILE [--hits] [--no-field] [--ghosts N]          Detector readings\n"
                 "  optimize FILE [-o NEW.yaml] [--collisions | --cad]         Adjust a bench\n"
-                "  tolerance FILE [--sensitivity | --monte-carlo N | --replay INDEX] [--seed N] [--details]\n"
+                "  tolerance FILE [--sensitivity | --monte-carlo N | --replay INDEX] [--seed N] [--details] [--compensate]\n"
                 "  sequential FILE [--optimize NEW.yaml [--strategy active-set|trust-region|projected]]\n"
                 "  view FILE [--no-open]                                    Inspect a bench\n"
                 "  parts [--vendor NAME] | bom FILE | audit-dimensions [PART ...]\n"

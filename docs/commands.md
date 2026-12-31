@@ -15,7 +15,8 @@ uses the prefix `uv run`. With a packaged command omit that prefix and any `--ex
 options in the examples below.
 
 Run `optomech tolerance examples/tolerancing/fold.yaml --monte-carlo 10000 --seed 73`
-for an [installed bench tolerance study](tolerancing.md).
+for an [installed bench tolerance study](tolerancing.md). To measure alignment recovery,
+run `optomech tolerance examples/tolerancing/recovery.yaml --monte-carlo 10000 --seed 73 --compensate`.
 
 ## Lightweight installation and Python
 

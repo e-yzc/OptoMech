@@ -39,10 +39,11 @@ def _cmd_tolerance(args) -> dict:
     try:
         study = prepare_tolerance(args.scene)
         if args.replay is not None:
-            return study.monte_carlo(1, seed=args.seed, first=args.replay, details=True)
+            return study.monte_carlo(1, seed=args.seed, first=args.replay, details=True, compensate=args.compensate)
         if args.monte_carlo is not None:
-            return study.monte_carlo(args.monte_carlo, seed=args.seed, details=args.details)
-        return study.sensitivity()
+            return study.monte_carlo(args.monte_carlo, seed=args.seed, details=args.details,
+                                     compensate=args.compensate)
+        return study.sensitivity(compensate=args.compensate)
     except (OSError, ValueError) as exc:
         raise SceneError(str(exc)) from exc
 
@@ -470,6 +471,7 @@ def main(argv: list[str] | None = None) -> int:
     method.add_argument("--monte-carlo", type=int, metavar="N")
     method.add_argument("--replay", type=int, metavar="INDEX")
     tol.add_argument("--seed", type=int, default=0)
+    tol.add_argument("--compensate", action="store_true", help="recover failed assemblies with installed adjusters")
     tol.add_argument("--details", action="store_true", help="include each Monte Carlo trial")
 
     seq = command("sequential", _cmd_sequential, help="trace, optimize or image a lens prescription")
