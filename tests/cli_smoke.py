@@ -75,6 +75,53 @@ def check(folder: Path, *, cad: bool = True, native: bool = False, split: bool =
     assert json.loads(run("trace", scene, "--no-cad", "--ghosts", "2"))["ghost_order"] == 2
     fiber = json.loads(run("trace", EXAMPLES / "fiber_to_fiber.yaml", "--no-collisions"))
     assert abs(fiber["detectors"]["fiber_out"]["fiber"]["coupling"] - 0.408359) < 1e-5
+    fold = EXAMPLES / "tolerancing/fold.yaml"
+    sweep = json.loads(run("tolerance", fold))
+    assert sweep["nominal"]["passed"] and sweep["passed"] == 0
+    mc = json.loads(run("tolerance", fold, "--monte-carlo", "16", "--seed", "73", "--details"))
+    replay = json.loads(run("tolerance", fold, "--replay", "7", "--seed", "73"))
+    assert replay["trials"] == [mc["trials"][7]]
+    robust = EXAMPLES / "tolerancing/robust.yaml"
+    worst = json.loads(run("tolerance", robust, "--worst-case"))
+    assert abs(worst["measurements"][0]["value"] - .57) < 1e-12
+    design = json.loads(run("tolerance", robust, "--robust-design", "--seed", "73"))
+    assert design["selected"]["validation"]["passed"] > design["baseline"]["validation"]["passed"]
+    allocation = json.loads(run("tolerance", robust, "--allocate", "--seed", "73"))
+    assert allocation["selected"]["training"]["target_met"]
+    priced = json.loads(run("tolerance", EXAMPLES / "tolerancing/cost.yaml", "--allocate", "--seed", "73"))
+    assert priced["status"] == "enumerated" and priced["evaluations"] == 9
+    assert priced["selected"]["validation"]["budget_met"] and priced["selected"]["validation"]["cost"] == 52
+    html = folder / "study µ.html"
+    assert json.loads(run("tolerance", fold, "--report", html)) == sweep
+    saved = html.read_bytes()
+    assert b"Sensitivity" in saved and b"fold.tilt_y_deg" in saved
+    run("tolerance", fold, "--report", html, status=2)
+    assert html.read_bytes() == saved
+    run("tolerance", robust, "--allocate", "--report", "study.csv")
+    assert "Selected yield" in (folder / "study.csv").read_text(encoding="utf-8")
+    recovery = EXAMPLES / "tolerancing/recovery.yaml"
+    paired = json.loads(run("tolerance", recovery, "--compensate", "--monte-carlo", "32", "--seed", "73", "--details"))
+    assert paired["passed"] < paired["aligned"]["passed"] < 32
+    single = json.loads(run("tolerance", recovery, "--compensate", "--replay", "7", "--seed", "73"))
+    assert single["trials"] == [paired["trials"][7]]
+    doublet = EXAMPLES / "tolerancing/doublet.yaml"
+    table = json.loads(run("tolerance", doublet, "--compensate"))
+    assert table["kind"] == "sequential-surfaces" and len(table["requirements"]) == 12
+    assert table["passed"] < table["aligned"]["passed"]
+    witness = json.loads(run("tolerance", doublet, "--worst-case", "--compensate", "--report", "worst.html"))
+    limiting = witness["measurements"][witness["limiting_requirement"]]
+    assert limiting["wavelength_nm"] in (486.1, 587.6, 656.3) and "field_deg" in limiting
+    assert witness["alignment"]["settings"][0]["of"] == "S4"
+    assert "adjust_gap_mm" in (folder / "worst.html").read_text(encoding="utf-8")
+    prescription = EXAMPLES / "tolerancing/prescription.yaml"
+    refocus = json.loads(run("tolerance", prescription, "--compensate"))
+    assert refocus["kind"] == "sequential" and refocus["rays_per_trial"] == 1200
+    assert refocus["passed"] < refocus["aligned"]["passed"] and not refocus["invalid_geometry"]
+    fixed_pair = json.loads(run("sequential", prescription))
+    assert abs(fixed_pair["by_source"]["source_1"]["rms_radius_mm"] -
+               refocus["nominal"]["measurements"][0]["value"]) < 1e-10
+    glass = json.loads(run("tolerance", EXAMPLES / "tolerancing/singlet.yaml", "--monte-carlo", "16", "--compensate"))
+    assert glass["aligned"]["passed"] > glass["passed"]
     focus = json.loads(run("optimize", EXAMPLES / "worst_field.yaml", "--no-collisions"))
     assert focus["converged"] and focus["feasible"]
     achromat = EXAMPLES / "achromat.yaml"

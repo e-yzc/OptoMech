@@ -531,8 +531,10 @@ def scene_from_dict(data: dict, *, _installation: Scene | None = None) -> Scene:
     if not isinstance(data, dict):
         raise SceneError("scene file must be a mapping with 'sources' and 'elements'")
     _check_keys(data, {"name", "sources", "elements", "table", "mount_defaults", "optimize", "obstacles", "fresnel", "cages",
-                       "children", "coupling", "materials", "field"},
+                       "children", "coupling", "materials", "field", "tolerancing"},
                 {"sources", "elements"}, "scene")
+    if "tolerancing" in data and not isinstance(data["tolerancing"], dict):
+        raise SceneError("expected tolerancing mapping")
     for key in ("sources", "elements"):
         if not isinstance(data[key] or [], list):
             raise SceneError(f"scene: '{key}' must be a list of mappings, one per {key[:-1]}, got {data[key]!r}")

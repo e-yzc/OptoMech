@@ -1,0 +1,40 @@
+# Illustrative per-assembly prices, independent of catalog and BOM pricing.
+name: Correlated source and camera heights
+sources:
+  - name: beam
+    type: rays
+    position: [0, 0, 0]
+    axis: [1, 0, 0]
+    wavelength_nm: 633
+    launch: [{direction: [0, 0, 1]}]
+elements:
+  - {name: fold, type: mirror, position: [50, 0, 0], yaw_deg: 135, diameter: 25}
+  - {name: camera, type: detector, position: [50, 100, 0], axis: [0, 1, 0], diameter: 10}
+tolerancing:
+  errors:
+    - {of: beam, vary: z, sigma_mm: 0.09, bias: 0.06}
+    - {of: camera, vary: z, sigma_mm: 0.08}
+  correlations:
+    - errors: [beam.z, camera.z]
+      matrix: [[1, 0.6], [0.6, 1]]
+  requirements:
+    - {at: camera, measure: centroid_displacement_mm, max: 0.1}
+  allocation:
+    objective: maximize_yield
+    cost_unit: USD
+    fixed_cost: 30
+    cost_budget: 55
+    variables:
+      - error: beam.z
+        grades:
+          - {scale: 0.025, cost: 20}
+          - {scale: 0.045, cost: 12}
+          - {scale: 0.090, cost: 5}
+      - error: camera.z
+        grades:
+          - {scale: 0.020, cost: 18}
+          - {scale: 0.040, cost: 10}
+          - {scale: 0.080, cost: 4}
+    samples: 2048
+    validation_samples: 8192
+    max_evaluations: 16

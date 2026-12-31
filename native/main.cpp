@@ -1,3 +1,4 @@
+#include "tolerance.h"
 #include "geometric.h"
 #include "bill.h"
 #include "embedded.h"
@@ -174,6 +175,63 @@ unsigned workers() {
 }
 
 using Path = std::filesystem::path;
+
+template<class Char>
+std::string tolerance_command(int argc, Char** argv, optomech::Records& records) {
+    std::uint64_t samples=0, seed=0, first=0;
+    Path output;
+    std::string search;
+    bool details=false, selected=false, compensate=false;
+    for (int i=3; i<argc; ++i) {
+        auto key=Path(argv[i]).u8string();
+        auto number=[&]() {
+            if (++i==argc) throw std::invalid_argument("missing value for "+key);
+            auto text=Path(argv[i]).u8string();
+            std::uint64_t n=0;
+            auto end=text.data()+text.size();
+            auto parsed=std::from_chars(text.data(),end,n);
+            if (parsed.ec!=std::errc{} || parsed.ptr!=end)
+                throw std::invalid_argument("expected a nonnegative integer for "+key);
+            return n;
+        };
+        if (key=="--seed") seed=number();
+        else if (key=="--report") {
+            if (!output.empty() || ++i==argc) throw std::invalid_argument("choose one report path");
+            output=argv[i];
+            if (output.extension()!=".html" && output.extension()!=".csv")
+                throw std::invalid_argument("choose an .html or .csv tolerance report");
+        }
+        else if (key=="--details") details=true;
+        else if (key=="--compensate") compensate=true;
+        else {
+            if (selected) throw std::invalid_argument("select one tolerance method");
+            selected=true;
+            if (key=="--monte-carlo") {
+                samples=number();
+                if (!samples) throw std::invalid_argument("expected positive sample count");
+            } else if (key=="--replay") {
+                first=number();
+                samples=1;
+                details=true;
+            } else if (key=="--worst-case") search="worst_case";
+            else if (key=="--robust-design") search="robust_design";
+            else if (key=="--allocate") search="allocation";
+            else if (key!="--sensitivity") throw std::invalid_argument("unknown option "+key);
+        }
+    }
+    std::ifstream in(Path(argv[2]),std::ios::binary);
+    if (!in) throw std::invalid_argument("cannot open tolerance study");
+    auto root=optomech::parse_scene_yaml(std::string(std::istreambuf_iterator<char>(in), {}));
+    optomech::tolerance::Study study(std::move(root),records);
+    auto result=search.empty() ? study.run(samples,samples ? seed : 0,first,details,workers(),compensate)
+                               : study.search(search,seed,workers(),compensate);
+    if (!output.empty()) {
+        optomech::NewOutput file(output);
+        file.write(optomech::tolerance::render_report(result,output.extension()==".csv" ? "csv" : "html"));
+        file.finish();
+    }
+    return result;
+}
 
 // A report with no collision option keeps the selected edition's full CAD
 // policy. The small executable reserves plain trace for its geometric report.
@@ -366,6 +424,7 @@ int main(int argc, char** argv) {
                 "  trace FILE [--collisions | --cad] [--rays N] [--ghosts N]  Optical report\n"
                 "  detectors FILE [--hits] [--no-field] [--ghosts N]          Detector readings\n"
                 "  optimize FILE [-o NEW.yaml] [--collisions | --cad]         Adjust a bench\n"
+                "  tolerance FILE [--sensitivity | --monte-carlo N | --replay INDEX | --worst-case | --robust-design | --allocate] [--seed N] [--details] [--compensate] [--report FILE.html|FILE.csv]\n"
                 "  sequential FILE [--optimize NEW.yaml [--strategy active-set|trust-region|projected]]\n"
                 "  view FILE [--no-open]                                    Inspect a bench\n"
                 "  parts [--vendor NAME] | bom FILE | audit-dimensions [PART ...]\n"
@@ -401,13 +460,15 @@ int main(int argc, char** argv) {
         const bool optimize = command=="optimize" && argc>=3 && argv[2][0]!='-';
         const bool stream = command=="stream";
         const bool fixed = command=="sequential";
+        const bool tolerance = command=="tolerance" && argc>=3 && argv[2][0]!='-';
         const bool bill = command=="bom" && argc==3 && argv[2][0]!='-';
-        if (report || optimize || stream || fixed || bill || command=="irradiance" || command=="physical") {
-            if (!listing_current(true) || ((stream || bill || command=="physical" || command=="irradiance") && !listing_current()))
+        if (tolerance || report || optimize || stream || fixed || bill || command=="irradiance" || command=="physical") {
+            if (!listing_current(true) || ((tolerance || stream || bill || command=="physical" || command=="irradiance") && !listing_current()))
                 return fallback(argv,"installed materials or catalog differ from embedded records");
             std::optional<std::string> result;
             try {
-                if (bill) {
+                if (tolerance) result=tolerance_command(argc,argv,records);
+                else if (bill) {
                     std::ifstream in(Path(argv[2]),std::ios::binary);
                     if (!in) throw std::invalid_argument("cannot open scene file");
                     auto root=optomech::parse_scene_yaml(std::string(std::istreambuf_iterator<char>(in), {}));

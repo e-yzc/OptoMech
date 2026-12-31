@@ -1,0 +1,30 @@
+# Pointing recovery with installed hardware. Study limits and knob precision are illustrative.
+name: Fold mirror alignment recovery
+table: {part: MB4560/M, corner: [-112.5, -137.5]}
+mount_defaults: {post: TR30/M, post_holder: PH30/M, base: BA1S/M}
+sources:
+  - name: beam
+    type: rays
+    position: [0, 0, 75]
+    axis: [1, 0, 0]
+    wavelength_nm: 633
+    launch: [{direction: [0, 0, 1]}]
+elements:
+  - name: fold
+    part: BB1-E02
+    position: [150, 0, 75]
+    yaw_deg: 135
+    mount: {optic_mount: KM100}
+  - name: camera
+    part: CS165MU/M
+    position: [150, 100, 75]
+    axis: [0, 1, 0]
+    mount: {adapter: AE4M6M}
+tolerancing:
+  errors:
+    - {of: fold, vary: tilt_y_deg, half_width_deg: 0.05}
+  requirements:
+    - {at: camera, measure: centroid_displacement_mm, max: 0.01}
+  compensators:
+    - {of: fold, vary: adjust_yaw_deg, min: -0.03, max: 0.03, resolution: 0.001}
+  max_evaluations: 24

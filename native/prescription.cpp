@@ -72,7 +72,7 @@ double& Singlet::variable(const std::string& attr) {
     throw std::invalid_argument("vary r1, r2, thickness, gap_after, a conic or an even asphere coefficient");
 }
 
-static bool separated(double gap,double r,const Profile& a,double c,const Profile& b,double d) {
+bool profiles_separated(double gap,double r,const Profile& a,double c,const Profile& b,double d) {
     if (!(gap>0 && gap<=1e9 && gap-a.height(c,r)+b.height(d,r)>0)) return false;
     if (a.spherical() && b.spherical()) return true; // monotone separation
     // Resolve interior crossings using the bench ray solver's sag bounds.
@@ -99,19 +99,20 @@ void Prescription::check_clearance() const {
     for (std::size_t i=0; i<lenses.size(); ++i) {
         const auto& l = lenses[i];
         if (!i && !l.front.spherical())
-            check(separated(std::max(1.,l.diameter),l.diameter/2,plane,0,l.front,1/l.r1),
+            check(profiles_separated(std::max(1.,l.diameter),l.diameter/2,plane,0,l.front,1/l.r1),
                   "First lens reaches the source plane");
-        check(separated(l.thickness,l.diameter/2,l.front,1/l.r1,l.back,1/l.r2),
+        check(profiles_separated(l.thickness,l.diameter/2,l.front,1/l.r1,l.back,1/l.r2),
               "Invalid sequential lens dimensions for " + l.name);
         auto next = i+1 < lenses.size() ? &lenses[i+1] : nullptr;
         double r = (next ? std::min(l.diameter,next->diameter) : l.diameter)/2;
-        check(separated(l.gap,r,l.back,1/l.r2,next ? next->front : plane,next ? 1/next->r1 : 0),
+        check(profiles_separated(l.gap,r,l.back,1/l.r2,next ? next->front : plane,next ? 1/next->r1 : 0),
               l.name + " reaches " + (next ? next->name : "the image plane") + ", increase gap_after");
     }
 }
 
 Prescription prescription(const Value& root) {
-    root.keys({"kind","name","entrance_pupil_mm","wavelengths_nm","lenses","optimize"});
+    root.keys({"kind","name","entrance_pupil_mm","wavelengths_nm","lenses","optimize","tolerancing"});
+    if (root.has("tolerancing")) check(root.get("tolerancing").is_map(),"expected tolerancing mapping");
     check(root.str("kind") == "sequential", "expected kind: sequential");
     Prescription p{name_of(root), positive(root.get("entrance_pupil_mm")), {}, {}};
     std::set<double> wavelengths;

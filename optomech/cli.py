@@ -33,6 +33,29 @@ def _load_scene(path: str, rays: int | None, allow_large: bool = False) -> Scene
     return scene
 
 
+def _cmd_tolerance(args) -> dict:
+    from .tolerancing import prepare_tolerance, tolerance_report
+
+    try:
+        study = prepare_tolerance(args.scene)
+        if args.search:
+            result = getattr(study, args.search)(seed=args.seed, compensate=args.compensate)
+        elif args.replay is not None:
+            result = study.monte_carlo(1, seed=args.seed, first=args.replay, details=True, compensate=args.compensate)
+        elif args.monte_carlo is not None:
+            result = study.monte_carlo(args.monte_carlo, seed=args.seed, details=args.details,
+                                       compensate=args.compensate)
+        else:
+            result = study.sensitivity(compensate=args.compensate)
+        if args.report:
+            text = tolerance_report(result, args.report.suffix[1:])
+            with args.report.open("x", encoding="utf-8", newline="") as file:
+                file.write(text)
+        return result
+    except (OSError, ValueError) as exc:
+        raise SceneError(str(exc)) from exc
+
+
 def _cmd_convert(args) -> dict:
     from .sequential.exchange import convert
 
@@ -467,6 +490,19 @@ def main(argv: list[str] | None = None) -> int:
         from .geometric import main as geometric_main
 
         return geometric_main(arguments[1:])
+
+    tol = command("tolerance", _cmd_tolerance, help="study placement and manufacturing errors on benches and prescriptions")
+    tol.add_argument("scene")
+    method = tol.add_mutually_exclusive_group()
+    method.add_argument("--sensitivity", action="store_true", help="probe each error in both directions (default)")
+    method.add_argument("--monte-carlo", type=int, metavar="N")
+    method.add_argument("--replay", type=int, metavar="INDEX")
+    for flag, action in (("--worst-case", "worst_case"), ("--robust-design", "robust_design"), ("--allocate", "allocate")):
+        method.add_argument(flag, dest="search", action="store_const", const=action)
+    tol.add_argument("--seed", type=int, default=0)
+    tol.add_argument("--compensate", action="store_true", help="use declared adjusters or sequential refocus")
+    tol.add_argument("--report", type=Path, help="write a new .html or .csv tolerance report")
+    tol.add_argument("--details", action="store_true", help="include each Monte Carlo trial")
 
     conv = command("sequential-convert", _cmd_convert, help="convert a sequential system between YAML, ZMX, SEQ and Optiland JSON")
     conv.add_argument("source")

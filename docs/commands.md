@@ -14,6 +14,19 @@ and the third to optimize a lens prescription. In a source checkout the Python c
 uses the prefix `uv run`. With a packaged command omit that prefix and any `--extra`
 options in the examples below.
 
+Run `optomech tolerance examples/tolerancing/fold.yaml --monte-carlo 10000 --seed 73`
+for an [installed bench tolerance study](tolerancing.md). Use
+`optomech tolerance examples/tolerancing/prescription.yaml --sensitivity --compensate`
+for [manufacturing errors and sequential refocus](tolerancing.md#manufacturing-errors). To measure alignment recovery,
+run `optomech tolerance examples/tolerancing/recovery.yaml --monte-carlo 10000 --seed 73 --compensate`.
+Use `optomech tolerance examples/tolerancing/robust.yaml` with `--worst-case`,
+`--robust-design` or `--allocate` for [correlated errors and production yield](tolerancing.md#robust-design-and-tolerance-allocation).
+Run `optomech tolerance examples/tolerancing/cost.yaml --allocate --seed 73`
+to [maximize yield within a price limit](tolerancing.md#cost-and-yield-optimization).
+Use `optomech tolerance examples/tolerancing/doublet.yaml --worst-case --compensate`
+for [cemented interfaces and ordered surface errors](tolerancing.md#surface-table-tolerancing).
+Add `--report cost.html` or `--report cost.csv` to [export a new report](tolerancing.md#reports-and-visualization).
+
 ## Lightweight installation and Python
 
 A checkout requires a [C++17 compiler](native-backend.md). For the core package, run `uv sync --locked --no-dev` and use

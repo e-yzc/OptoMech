@@ -1,0 +1,37 @@
+# A fold mirror 100 mm from the camera. Bounds are illustrative.
+name: Correlated source and camera heights
+sources:
+  - name: beam
+    type: rays
+    position: [0, 0, 0]
+    axis: [1, 0, 0]
+    wavelength_nm: 633
+    launch: [{direction: [0, 0, 1]}]
+elements:
+  - {name: fold, type: mirror, position: [50, 0, 0], yaw_deg: 135, diameter: 25}
+  - {name: camera, type: detector, position: [50, 100, 0], axis: [0, 1, 0], diameter: 10}
+tolerancing:
+  errors:
+    - {of: beam, vary: z, sigma_mm: 0.09, bias: 0.06}
+    - {of: camera, vary: z, sigma_mm: 0.08}
+  correlations:
+    - errors: [beam.z, camera.z]
+      matrix: [[1, 0.6], [0.6, 1]]
+  requirements:
+    - {at: camera, measure: centroid_displacement_mm, max: 0.1}
+  worst_case: {normal_sigma: 3, max_evaluations: 48}
+  robust_design:
+    variables:
+      - {error: camera.z, min: -0.12, max: 0.12}
+    samples: 512
+    validation_samples: 4096
+    max_evaluations: 32
+  allocation:
+    variables:
+      - {error: beam.z, min: 0.01, max: 0.12, weight: 2}
+      - {error: camera.z, min: 0.01, max: 0.12}
+    criterion: wilson_lower
+    target_yield: 0.90
+    samples: 512
+    validation_samples: 4096
+    max_evaluations: 64

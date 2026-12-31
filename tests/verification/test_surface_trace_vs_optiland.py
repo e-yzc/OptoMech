@@ -233,3 +233,32 @@ def test_optimized_polychromatic_lens(record):
     record("starting polychromatic RMS (mm)", report["initial_rms_mm"], before, 1e-10, reference)
     record("optimized polychromatic RMS (mm)", report["rms_mm"], after, 1e-10, reference)
     record("optimized gap at active radius bound (mm)", gap, predicted, 1e-6, reference)
+
+
+@pytest.mark.parametrize("trial,front,gap", [(0, 49.85, 40.), (1, 50.15, 40.), (8, 50., 39.7), (9, 50., 40.3)])
+def test_tolerance_probes_vs_optiland(trial, front, gap, record):
+    """Rebuild each manufactured objective separately in the independent tracer."""
+    from optomech import prepare_tolerance
+
+    optic = _doublet(front, gap)
+    from optiland.rays import RealRays
+    from reference import fresnel_transmission
+
+    study = prepare_tolerance(EXAMPLE.parents[1] / "tolerancing/doublet.yaml")
+    readings = study.sensitivity()["trials"][trial]["result"]["measurements"]
+    for f, field in enumerate(FIELDS):
+        for w, nm in enumerate(WAVES):
+            origin, direction = _launch(field)
+            rays = RealRays(*origin.T, *direction.T, np.ones(COUNT), np.full(COUNT, nm/1000))
+            optic.surfaces.trace(rays)
+            ns = [float(np.asarray(optic.surfaces[i].material_post.n(nm/1000)).item()) for i in (2, 3)]
+            lens = dict(position=[6, 0, 0], radii=[front, -25, -80], thicknesses=[4, 2], materials=ns)
+            power = fresnel_transmission(optic, [lens], nm)["mean"]
+            xy = np.column_stack((rays.x, rays.y))
+            centroid = np.average(xy, axis=0, weights=power)
+            rms = np.sqrt(np.average(np.sum((xy-centroid)**2, axis=1), weights=power))
+            k = f*len(WAVES)+w
+            label = f"probe {trial} field {field} {nm} nm"
+            reference = f"Optiland {version('optiland')} + unpolarized Fresnel"
+            record(label+" RMS (mm)", readings[k]["value"], rms, 1e-9, reference)
+            record(label+" transmission", readings[6+k]["value"], power.mean(), 1e-12, reference)

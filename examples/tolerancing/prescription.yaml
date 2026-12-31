@@ -1,0 +1,23 @@
+# Nominal solution of examples/sequential/pair.yaml. Illustrative error scales.
+kind: sequential
+name: Air-spaced pair with image refocus
+entrance_pupil_mm: 4
+wavelengths_nm: [486.1, 587.6, 656.3]
+lenses:
+  - {name: front, r1: 46, r2: .inf, thickness: 3, diameter: 12, material: N-BK7, gap_after: 8}
+  - {name: rear, r1: 50, r2: .inf, thickness: 3, diameter: 12, material: N-BK7, gap_after: 41.405356223581208}
+tolerancing:
+  rays_per_wavelength: 200
+  fields_deg: [[0, 0], [1, 0]]
+  errors:
+    - {of: front, vary: r1, half_width_mm: 0.15}
+    - {of: rear, vary: thickness, half_width_mm: 0.05}
+    - {of: front, vary: gap_after, sigma_mm: 0.05}
+    - {of: rear, vary: index, sigma_index: 0.0003}
+    - {of: rear, vary: gap_after, half_width_mm: 0.25}
+  requirements:
+    - {at: image, measure: rms_radius_mm, max: 0.015}
+    - {at: image, measure: throughput, min: 0.8}
+  compensators:
+    - {of: rear, vary: adjust_gap_mm, min: -0.3, max: 0.3, resolution: 0.005}
+  max_evaluations: 24

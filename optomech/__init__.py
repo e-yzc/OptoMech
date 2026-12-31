@@ -32,8 +32,10 @@ if TYPE_CHECKING:
     from .scene import Scene, SceneError, load_scene, scene_from_dict
     from .scene import check_rays as check_rays
     from .scene.aiming import PupilAim, audit_aim, resolve_aim
+    from .tolerancing import ToleranceStudy, prepare_tolerance
 
 __all__ = [
+    "ToleranceStudy", "prepare_tolerance",
     "TraceBatch", "trace_batches", "trace_coherent",
     "CaseEvaluation", "DesignCase", "GroupEvaluation", "GroupMeasure", "PreparedDesignGroup",
     "Evaluation", "Frame", "HitResult", "PathResult", "PreparedDesign", "PupilAim", "RayBundle", "Scene", "SceneError", "TraceResult",
@@ -51,6 +53,7 @@ _EXPORTS = {
                 "PreparedDesignGroup", "prepare_scene"),
     ".engine.stream": ("TraceBatch", "trace_batches", "trace_coherent"),
     ".engine.trace": ("TraceResult", "ghost_orders", "trace", "trace_many"),
+    ".tolerancing": ("ToleranceStudy", "prepare_tolerance"),
     ".geometric": ("geometric_trace",),
     ".geometry": ("Frame",),
     ".mechanics": ("box_from_frame", "convex_blocker", "rear_box"),
