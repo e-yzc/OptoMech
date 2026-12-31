@@ -343,3 +343,18 @@ uv run pytest -q tests/parts/test_material_data.py
 The importer preserves curated names and aliases and excludes ambiguous normalized names.
 It checks glass indices at the d, F and C lines and tests dispersion across each published interval.
 These records describe the real refractive index only. Verify current glass availability separately.
+
+## Connector plates and measured lens rims
+
+A `fiber_mount` takes the part slot of a detector with a separate `fiber` field.
+Use the [mounted receiver example](../examples/fiber_mount.yaml). The active datum
+is the ferrule stop. The plate front sits at `plate_front_x` along the incoming axis.
+A threaded carrier needs a matching `internal_thread` and measured `thread_seat_x`.
+The offset of the carrier centre is the plate front coordinate minus the thread seat
+coordinate. See [FC mounting](fc-adapter-step.md) for the physical installation.
+
+On round lenses `rim_lands` lists the measured, disjoint cylindrical contact intervals
+in mm relative to the vertex midpoint, in order along the unflipped lens axis.
+Flip reverses and negates the intervals. The screw centre margin is the maximum of
+the signed margins to each interval, so a bevel between cemented elements remains
+a gap. The measured interval endpoints are compared to STEP within 0.001 mm.

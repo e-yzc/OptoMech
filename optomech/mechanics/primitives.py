@@ -117,7 +117,8 @@ def optic_envelope(el) -> Shape | None:
         z1 = optic_thickness(el, _THIN[el.type]) / 2
         z0 = -z1
     else:  # detector, block, filter, transmitting grating or phase plate, ideal lens: the body lies behind the face
-        z0, z1 = 0.0, body_depth(el, mech)
+        z0 = mech.get("body_front_x", 0.)
+        z1 = z0 + body_depth(el, mech)
     return Shape(el.name, "optic", el.part, *native.axial_box(el.position, u, a, z0, z1))
 
 

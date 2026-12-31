@@ -459,12 +459,21 @@ void element(Scene& scene, Records& records, const Value& spec, std::vector<Surf
     if (spec.has("part")) {
         spec.keys({"name", "position", "axis", "yaw_deg", "pitch_deg", "mount", "base_deg", "part", "type", "flip",
                    "transmission_axis_deg", "fast_axis_deg", "rf_mhz", "order", "orders", "sound_deg", "groove_deg",
-                   "trace_substrate", "wedge_azimuth_deg", "roll_deg"});
+                   "trace_substrate", "wedge_azimuth_deg", "roll_deg", "fiber"});
         e.part = spec.get("part").text();
         const auto& part = records.part(e.part);
         e.type = part.get("kind").text();
+        if (e.type == "fiber_mount") {
+            require(spec.has("fiber"), "a fibre mount needs a catalog fiber");
+            e.type = "detector";
+            params.kind = Value::Mapping;
+            params.fields["fiber"] = spec.get("fiber");
+            params.fields["clear_aperture"] = part.get("mechanical").get("clear_aperture");
+        } else {
+            require(!spec.has("fiber"), "fiber requires a fibre mount or inline detector");
+            params = part.get("optical");
+        }
         require(spec.str("type", e.type) == e.type, "part and type disagree");
-        params = part.get("optical");
         if (spec.has("roll_deg")) params.fields["roll_deg"] = spec.get("roll_deg");
         if (spec.has("trace_substrate")) {
             require(e.type == "beamsplitter", "trace_substrate requires a catalog splitter");
@@ -639,7 +648,8 @@ void element(Scene& scene, Records& records, const Value& spec, std::vector<Surf
     }
     if (e.type == "lens") {
         if (rectangular) e.lens_half_size={width,height};
-        lens(params, e, spec.has("flip") && spec.get("flip").boolean(), opening, stop, faces, edges);
+        e.lens_flipped = spec.has("flip") && spec.get("flip").boolean();
+        lens(params, e, e.lens_flipped, opening, stop, faces, edges);
     } else {
         if (params.has("thickness")) e.thickness = positive(params.get("thickness"));
         if (params.has("cube_side")) {

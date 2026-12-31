@@ -37,6 +37,8 @@ MECHANICAL_FIELDS = {
     "post_holder": {"height", "bore_depth", "diameter"},
     "base": {"thickness", "width", "length", "reach_min", "reach_max"},
     "adapter": {"length"},
+    "fiber_mount": {"diameter", "thickness", "connector", "key_width", "external_thread", "ferrule_angle_deg",
+                    "plate_thickness", "plate_front_x", "body_front_x", "connector_diameter", "clear_aperture"},
     "breadboard": {"size", "thickness", "pitch", "hole_inset"},
 }
 # A clamp holder (`style: clamp`) holds a rectangular optic between two arms, its height set by the optic: no bore
@@ -91,6 +93,29 @@ def _check(record: dict, path: Path) -> None:
         if record["kind"] not in ("lens", "prism") or not isinstance(r, (int, float)) or isinstance(r, bool) or not 0 <= r < 1:
             raise CatalogError(f"{path.name}: optical.ar_reflectance is a lens coating's residual reflectance per "
                                f"face (0 to 1), got {r!r} on a {record['kind']}")
+    if kind == "fiber_mount":
+        if (mech.get("connector") not in ("FC/PC", "FC/APC") or mech.get("external_thread") != "SM1"
+                or not all(_positive_number(mech.get(k)) for k in ("key_width", "diameter", "thickness", "plate_thickness",
+                                                                    "clear_aperture", "connector_diameter"))
+                or not all(type(mech.get(k)) in (float, int) and math.isfinite(mech[k])
+                           for k in ("plate_front_x", "body_front_x"))
+                or not mech["clear_aperture"] < mech["connector_diameter"] <= mech["diameter"]
+                or mech["body_front_x"] > mech["plate_front_x"]
+                or mech["plate_front_x"] + mech["plate_thickness"] > mech["body_front_x"] + mech["thickness"]
+                or type(mech.get("ferrule_angle_deg")) not in (float, int)
+                or not 0 <= mech["ferrule_angle_deg"] < 90):
+            raise CatalogError(f"{path.name}: invalid FC mount dimensions or connector")
+    if "rim_lands" in mech:
+        lands = mech["rim_lands"]
+        if kind != "lens" or not isinstance(lands, list) or not lands:
+            raise CatalogError(f"{path.name}: expected cylindrical rim lands on a lens")
+        previous = -math.inf
+        for land in lands:
+            if (not isinstance(land, list) or len(land) != 2
+                    or not all(type(x) in (int, float) and math.isfinite(x) for x in land)
+                    or not previous < land[0] < land[1]):
+                raise CatalogError(f"{path.name}: rim_lands must be ordered, disjoint axial intervals")
+            previous = land[1]
     if kind == "mount" and "optic_diameter_range" in mech:
         bounds = mech["optic_diameter_range"]
         if not (isinstance(bounds, list) and len(bounds) == 2 and
@@ -408,6 +433,9 @@ def element_params(part_number: str) -> dict:
 def optic_params(record: dict) -> dict:
     """Use the same scene fields for both proposed and installed optics."""
     part_number = record["part_number"]
+    if record["kind"] == "fiber_mount":
+        m = record["mechanical"]
+        return {"type": "detector", "diameter": m["diameter"], "clear_aperture": m["clear_aperture"]}
     if record["kind"] not in OPTIC_KINDS:
         raise CatalogError(f"'{part_number}' is a {record['kind']}, not an optic; use it under 'mount' or 'table'")
     params = {"type": record["kind"]}

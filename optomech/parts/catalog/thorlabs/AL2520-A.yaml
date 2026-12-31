@@ -19,24 +19,29 @@ optical:
   clear_aperture: 22.5
 mechanical:
   diameter: 25
+  rim_lands: [[1.696154, 3.6]]
   step:
     url: https://media.thorlabs.com/globalassets/items/a/al/al2/al2520-a/16047-e0w.step
     origin: [0, 0, -3.8]
     x: [1, 0, 0]
     z: [0, 0, -1]
     audit:
-      checked: 2026-12-17
+      checked: 2026-12-31
       status: agrees
+      decimals: 6
       sha256: f1081425f80f2e56774a24940bad5ae47947a609ce1eb2375223a1c311e0bdc3
       bytes: 66500
-      record: 6a2e46d0a6b7c09d
+      record: d1edc0e0dd821645
       measured:
         diameter: 25.0
         thickness: 7.6
         asphere1 sag:
-          error: 0.0002
+          error: 0.000196
           samples: 36
         r2: .inf
+        rim_lands:
+        - - 1.696154
+          - 3.6
 nominal:
   wavelength_nm: 780
   efl: 20.0

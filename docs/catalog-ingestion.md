@@ -78,3 +78,31 @@ specialized parts and new quotes. Rejected rows include invalid identifiers,
 duplicate targets and malformed records. The command exits 1 for any rejection
 or an empty batch and 2 for setup errors. Check the status counts even on exit 0.
 Rerun catalog tests and the relevant assembled contact checks before committing.
+
+## Thorlabs evidence
+
+The [STEP report](thorlabs-step.csv) records the inspected file and part digests.
+With the reviewed files cached, regenerate it with
+`uv run python scripts/check_thorlabs_step.py > build/thorlabs-step.csv`.
+The full batch has 538 agreeing measurements, 20 fibres with no solid model, 15
+excluded STEP bodies and three lenses with only a V21 prescription. Two of the
+538 are [FC adapter plates](fc-adapter-step.md) added after the original review.
+
+The original 211 review rows break down as follows.
+
+| Records | Decision |
+|---:|---|
+| 175 | Specialized optical components and clamp or platform mounts passed functional checks and dimensional comparisons. |
+| 1 | LMR18/M uses the 0.75 inch post height, 19.05 mm, confirmed by STEP. Rounding to 19.1 mm had put it on the comparison boundary. |
+| 20 | Fibres passed cladding, coating, band and mode fit checks. A bare fibre record represents a mode with no assembly solid. |
+| 8 | [Lens edge thickness discrepancies](thorlabs-lens-edges.md) exclude these vendor bodies from placement. |
+| 7 | [Two prisms, one iris and four detectors](thorlabs-exclusions.md) have conflicting dimensions or lack a verified sensor plane. |
+
+The YAML path accepts the supported specialist kinds through
+[functional checks](../scripts/specialized_parts.py). New fibre specifications require
+independent review. The 15 excluded bodies appear as `quarantined`. The three V21
+lenses appear as `prescription_only`. Neither status is eligible for installation.
+These decisions apply only to the existing records and the exact reviewed contents
+in the [exclusion register](../scripts/thorlabs-exclusions.csv). In measured runs the
+importer verifies the file hashes of excluded bodies. The independent checks in the
+linked reports establish why those files cannot supply placement geometry.

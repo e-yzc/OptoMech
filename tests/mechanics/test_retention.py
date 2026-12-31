@@ -86,3 +86,13 @@ def test_recorded_retention_covers_set_screws_and_matches_seats():
     assert by_pair["32-477", "KS1"]["Coverage"] == "Centre misses"
     assert by_pair["32-481", "KS1D"]["Coverage"] == "Partial"
     assert by_pair["32-994", "KS1D"]["Coverage"] == "Full"
+
+
+def test_split_rim_does_not_bridge_a_bevel(audit):
+    lands = [(-2., -.2), (.2, 2.)]
+    margin, length, status = audit.land_coverage(lands, 0., 1.)
+    assert status == "Centre misses"
+    assert (margin, length) == pytest.approx((-.2, .6))
+    assert audit.land_coverage(lands, 0., .2)[2] == "No overlap"
+    assert audit.land_coverage(lands, .6, 1.)[2] == "Partial"
+    assert audit.land_coverage(lands, 1., 1.)[2] == "Full"

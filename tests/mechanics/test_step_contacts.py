@@ -63,3 +63,30 @@ def test_axial_alignment_alone_does_not_establish_contact(audit):
     # Back face is exactly in the shoulder plane but fits through the clear bore.
     glass = cylinder(3.9, -2, 0)
     assert audit.contacts(geometry, glass, None)[1] == pytest.approx(0.1)
+
+
+def test_step_land_span_excludes_spherical_vertex(audit, monkeypatch):
+    from types import SimpleNamespace
+
+    glass = bd.Sphere(5)
+    monkeypatch.setattr(audit, "lens", lambda name: (SimpleNamespace(surfaces=[]), glass, "STEP"))
+    assert audit.land_span("synthetic", 6) == pytest.approx((-4, 4))
+
+
+def test_flagged_pairs_rechecked_on_measured_step_surfaces():
+    import csv
+
+    root = Path(__file__).parents[2] / "docs"
+    with (root / "edmund-step.csv").open() as f:
+        flagged = [(r["Lens"], r["Mount STEP"]) for r in csv.DictReader(f) if r["Contact review"] != "Clear"]
+    with (root / "edmund-step-reseated.csv").open() as f:
+        seated = list(csv.DictReader(f))
+    assert flagged == [(r["Lens"], r["Mount STEP"]) for r in seated]
+    for row in seated:
+        assert row["Lens geometry"] == "STEP"
+        assert float(row["Intersection mm3"]) <= .001
+        assert float(row["Shoulder gap mm"]) <= .001
+        if row["Ring gap mm"]:
+            assert float(row["Ring gap mm"]) <= .001
+        protruding = row["Lens"] == "AC127-025-A" and row["Mount STEP"] in {"13-789", "13-790"}
+        assert row["Contact review"] == ("Ring protrusion" if protruding else "Clear")

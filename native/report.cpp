@@ -567,7 +567,7 @@ void bench_json(std::ostream& out,const Scene& scene, Records& records,std::vect
             << R"(,"bolt_hole_mm":)" << (hole ? xy(*hole) : "null") << R"(,"post_position_mm":)" << xy(a.post,3)
             << R"(,"tilt_deg":)" << rounded(std::asin(std::min(1.,std::abs(e.axis[2])))*180/3.14159265358979323846,4)
             << R"(,"adjust_range_deg":)" << m.num("adjust_range_deg",0);
-        if (e.type=="lens" && m.has("shoulder_x")) out << R"(,"mount_offset_mm":)" << a.mount_offset;
+        if (std::isfinite(a.mount_offset)) out << R"(,"mount_offset_mm":)" << a.mount_offset;
         if (std::isfinite(a.ring_face)) out << R"(,"ring_face_x_mm":)" << a.ring_face;
         if (a.base_deg) out << R"(,"base_deg":)" << *a.base_deg;
         if (!e.mount.has("optic_mount") && e.type=="grating") {
@@ -615,7 +615,7 @@ void band_report(std::ostream& out,const Scene& scene,Records& records,std::vect
     for (const auto& e:scene.elements) {
         auto index=first;
         first+=e.faces;
-        if (e.part.empty()) continue;
+        if (e.part.empty() || !records.part(e.part).has("optical")) continue;
         const auto& spec=records.part(e.part).get("optical");
         if (!spec.has("wavelength_range_nm")) continue;
         const auto& band=spec.get("wavelength_range_nm").list();
@@ -842,7 +842,7 @@ static Scene inline_scene(Value& root, Records& records, int rays, bool report=f
         supported(report || type=="lens" || type=="detector" || type=="monitor" || type=="mirror" ||
                   type=="filter" || type=="beamsplitter" || type=="block" || type=="ideal_lens");
         if (!report) for (auto key : {"mount","base_deg","trace_substrate"}) supported(!el.has(key));
-        const auto& optics=part ? part->get("optical") : el;
+        const auto& optics=part && part->has("optical") ? part->get("optical") : el;
         if (!report) for (auto key : {"fiber","mode_field_diameter","cube_side","hole_diameter","aperture",
                          "transmission_profile","substrate","polarizing"})
             supported(!optics.has(key));
@@ -989,7 +989,7 @@ string inline_report(Value root, Records& records, size_t workers, bool primitiv
     const size_t faces=edge;
     for (size_t i=0; i<elements.size(); ++i) {
         const auto& e=scene.elements[i];
-        const auto& spec=e.part.empty() ? elements[i] : records.part(e.part).get("optical");
+        const auto& spec=e.part.empty() || !records.part(e.part).has("optical") ? elements[i] : records.part(e.part).get("optical");
         const auto count=e.faces;
         const auto start=face;
         physics::I through=0;
@@ -1099,7 +1099,7 @@ string inline_report(Value root, Records& records, size_t workers, bool primitiv
         if (e.type!="detector" && e.type!="monitor") continue;
         if (!first) out << ',';
         first=false;
-        const auto& spec=e.part.empty() ? elements[i] : records.part(e.part).get("optical");
+        const auto& spec=e.part.empty() || !records.part(e.part).has("optical") ? elements[i] : records.part(e.part).get("optical");
         auto pixel=spec.num("pixel_um",0);
         auto data=detector_summary(hits[e.name],scene,e,fields[e.name],pixel,diagnostics);
         if (params.ghost_order) {

@@ -13,17 +13,19 @@ optical:
 mechanical:
   diameter: 25.4
   edge_thickness: 6.6
+  rim_lands: [[-2.94378, 0.415253], [0.698096, 3.409294]]
   step:
     url: https://media.thorlabs.com/globalassets/items/a/ac/ac2/ac254-150-a/20530-e0w.step?v=0116101929
     origin: [0, 0, 0]
     x: [1, 0, 0]
     z: [0, 0, -1]
     audit:
-      checked: 2026-12-16
+      checked: 2026-12-31
       status: agrees
+      decimals: 6
       sha256: ae486f9d599cb1987f4ad30c9716040bbb985aa607971eb0ad28237aaf070506
       bytes: 274389
-      record: 9ddca31c1fc73ad3
+      record: fac7925c2d1ab0a0
       measured:
         diameter: 25.4
         radii:
@@ -33,7 +35,12 @@ mechanical:
         thicknesses:
         - 5.7
         - 2.2
-        edge_thickness: 6.607
+        edge_thickness: 6.607181
+        rim_lands:
+        - - -2.94378
+          - 0.415253
+        - - 0.698096
+          - 3.409294
 nominal:
   wavelength_nm: 587.6
   efl: 150

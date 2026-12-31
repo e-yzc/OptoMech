@@ -136,3 +136,124 @@ def mode(part_number: str) -> FiberMode:
     from . import catalog
 
     return fit(catalog.load_part(part_number, "fiber"))
+
+
+@dataclass(frozen=True)
+class FiberEnd:
+    """An exposed fibre facet at a single wavelength. All axes are world unit vectors.
+
+    The mechanical axis points out of the fibre. The face normal tilts toward the clock
+    direction. Deflection is positive for a beam bent away from that direction.
+    """
+
+    part_number: str
+    wavelength_nm: float
+    polish: str
+    angle_deg: float
+    clock_deg: float
+    fiber_index: float
+    external_index: float
+    axis: tuple[float, float, float]
+    normal: tuple[float, float, float]
+    launch_axis: tuple[float, float, float]
+    deflection_deg: float
+    mfd_mm: float
+    tangential_diameter_mm: float
+    transmission: float
+
+    @property
+    def acceptance_axis(self) -> tuple[float, float, float]:
+        """Incoming propagation direction that refracts onto the inward fibre axis."""
+        x, y, z = self.launch_axis
+        return -x, -y, -z
+
+    @property
+    def waist_diameter_mm(self) -> float:
+        """Circular Gaussian with the area of the projected 1/e² intensity ellipse."""
+        return math.sqrt(self.mfd_mm * self.tangential_diameter_mm)
+
+    def _scene_position(self, position) -> list[float]:
+        from ..scene.values import _vec
+
+        if self.external_index != 1:
+            raise ValueError("The scene Gaussian fibre helpers require air (external_index=1)")
+        return list(_vec({"position": position}, "position", "fibre end"))
+
+    def gaussian_source(self, name: str, position, rays: int = 1000, *, guided_power: float = 1.0) -> dict:
+        """Scene source at the facet centre, with the unpolarized Fresnel loss already applied."""
+        from ..scene.values import _positive
+
+        power = _positive({"guided_power": guided_power}, "guided_power", "fibre end")
+        return dict(name=name, type="gaussian", position=self._scene_position(position), axis=list(self.launch_axis),
+                    wavelength_nm=self.wavelength_nm, waist_diameter=self.waist_diameter_mm,
+                    rays=rays, power=power * self.transmission)
+
+    def detector(self, name: str, position, *, diameter_mm: float | None = None) -> dict:
+        """Reciprocal mode in air at the facet. Multiply coupled power by transmission once for guided power."""
+        from ..scene.values import _positive
+
+        window = 8 * self.waist_diameter_mm if diameter_mm is None else diameter_mm
+        diameter = _positive({"diameter_mm": window}, "diameter_mm", "fibre end")
+        return dict(name=name, type="detector", position=self._scene_position(position),
+                    axis=list(self.acceptance_axis), diameter=diameter, mode_field_diameter=self.waist_diameter_mm)
+
+
+def fiber_end(part_number: str, wavelength_nm: float, axis, *, polish: str, fiber_index: float,
+              angle_deg: float = 0.0, clock_deg: float = 0.0, external_index: float = 1.0) -> FiberEnd:
+    """Refract the guided axis at an exposed PC or APC facet. See docs/fiber-end.md for conventions.
+
+    Supply the optical index at wavelength_nm independently of the mode field fit. The clock
+    turns the outward normal from local x toward local y about the outward mechanical axis.
+    """
+    from ..scene.values import _axis, _is_number, _turned, frame_from_axis
+
+    for key, value in (("wavelength_nm", wavelength_nm), ("angle_deg", angle_deg), ("clock_deg", clock_deg),
+                       ("fiber_index", fiber_index), ("external_index", external_index)):
+        if not _is_number(value):
+            raise ValueError(f"fibre end: {key} must be a finite number")
+    if fiber_index < 1 or external_index < 1:
+        raise ValueError("fibre end: fiber_index and external_index must each be at least one")
+    if not ((polish == "PC" and angle_deg == 0) or (polish == "APC" and 0 < angle_deg < 90)):
+        raise ValueError("fibre end: PC requires angle_deg=0, APC requires 0 < angle_deg < 90")
+    u, _, z = _turned(frame_from_axis(_axis({"axis": axis}, "fibre end")), clock_deg % 360)
+    guided = mode(part_number)
+    diameter = guided.mfd_mm(wavelength_nm)
+    alpha = math.radians(angle_deg)
+    sin_beta = fiber_index / external_index * math.sin(alpha)
+    if sin_beta >= 1:
+        raise ValueError("fibre end: at or above the critical angle, no transmitted axial beam")
+    beta = math.asin(sin_beta)
+    delta = beta - alpha
+    ci, ct = math.cos(alpha), math.cos(beta)
+
+    def tilt(theta: float) -> tuple[float, float, float]:
+        a, b = math.cos(theta), math.sin(theta)
+        return a*z[0] + b*u[0], a*z[1] + b*u[1], a*z[2] + b*u[2]
+
+    # Fresnel power transmission for a lossless bare interface, averaged over s and p.
+    scale = 4 * fiber_index * external_index * ci * ct
+    ts = scale / (fiber_index * ci + external_index * ct)**2
+    tp = scale / (external_index * ci + fiber_index * ct)**2
+    return FiberEnd(part_number=guided.part, wavelength_nm=wavelength_nm, polish=polish, angle_deg=angle_deg,
+                    clock_deg=clock_deg % 360, fiber_index=fiber_index, external_index=external_index, axis=z,
+                    normal=tilt(alpha), launch_axis=tilt(-delta), deflection_deg=math.degrees(delta),
+                    mfd_mm=diameter, tangential_diameter_mm=diameter * ct / ci, transmission=(ts + tp) / 2)
+
+
+def mounted_fiber_end(part_number: str, mount: str, wavelength_nm: float, plate_axis, *,
+                      fiber_index: float, angle_deg: float = 0., clock_deg: float = 0.,
+                      external_index: float = 1.) -> FiberEnd:
+    """Use the adapter drawing's clocking. The plate axis points into the connector.
+
+    The ferrule bore tilts toward local up going into the mount. The fibre's outward
+    axis points the other way. Clock is the polish normal's azimuth around that axis.
+    """
+    from ..scene.values import _axis, frame_from_axis
+    from . import catalog
+
+    mech = catalog.load_part(mount, "fiber_mount")["mechanical"]
+    _, up, inward = frame_from_axis(_axis({"axis": plate_axis}, "fibre adapter"))
+    tilt = math.radians(mech["ferrule_angle_deg"])
+    outward = [-math.cos(tilt)*a - math.sin(tilt)*b for a, b in zip(inward, up)]
+    return fiber_end(part_number, wavelength_nm, outward, polish=mech["connector"].split("/")[1],
+                     fiber_index=fiber_index, angle_deg=angle_deg, clock_deg=clock_deg, external_index=external_index)

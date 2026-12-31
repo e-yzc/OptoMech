@@ -20,26 +20,38 @@ the 24 mm clear aperture of 32-477. Trace the intended beam to check clipping.
 ## STEP contact checks
 
 The [contact table](edmund-step.csv) covers the same pairs. Every mount uses the audited vendor STEP.
-Both parts use vendor STEP for 184 pairs, including 79 mixed pairs. For the remaining 1,084,
-the lens solid comes from the Thorlabs prescription. The table labels the lens geometry on every row.
-To repeat a check with the relevant files cached, run `uv run python scripts/check_edmund_step.py 13-787`.
-Omit the mount numbers to scan the entire table. The script checks STEP hashes and uses a prescription
-for any lens without a cached file. It never downloads geometry.
+Both parts use vendor STEP in 1,238 of 1,268 pairs, including 1,133 of the 1,163 mixed pairs.
+The remaining 30 pairings use prescriptions for four doublets with disputed edge dimensions
+and three V21 singlets without STEP files. See [Thorlabs evidence](catalog-ingestion.md#thorlabs-evidence).
 
-The check places each lens in its unflipped orientation and intersects the glass with the individual
-mount solids, including the repositioned retaining ring where present. Each shoulder and each of the 474 movable rings
-has its own contact check. All shoulder gaps were at most 0.000057 mm. All ring gaps
-rounded to zero at six decimals. The largest total intersection was 0.000068 mm³.
-The review limits are 0.001 mm per gap and 0.001 mm³ total intersection. A clear contact
-row still needs a retention check.
+To repeat a check with local files, run `uv run python scripts/check_edmund_step.py 13-787`.
+Omit mount numbers for the full table. Verify the lens geometry column before comparing
+runs. Missing lenses fall back to the prescription, and a different STEP hash stops the check.
 
-The [screw table](edmund-retention.csv) compares the STEP tip with the cylindrical lens rim
-on 13 mounts. Regenerate it with `uv run python scripts/check_retention.py > docs/edmund-retention.csv`
-using the same local files. Of 794 pairs, 114 use lens STEP and 680 use prescriptions.
-The rim covers the full tip in 506 cases and part of it in 249 more with the centre still
-on the rim. In another 31 the centre misses but the tip still overlaps. In eight cases
-there is no overlap at all (LA1951 and its A, B and C variants in 58-851 and 58-854).
-Avoid these eight combinations. Check bevels, screw travel and preload even with full coverage.
+The first pass intersects each unflipped lens with individual mount solids at the runtime
+prescription position. Each shoulder and each of 474 movable rings has its own check.
+At the 0.001 mm gap and 0.001 mm³ overlap limits, 1,085 were clear, 108 showed overlap,
+73 had gaps and two had projecting rings. A catalog radius or thickness rounded to
+0.1 mm can shift a contact by several micrometres.
+
+The [second pass](edmund-step-reseated.csv) uses the STEP glass to locate the shoulder and
+ring contacts on all 183 flagged pairs. Run `uv run python scripts/check_edmund_step.py --reseat`
+with the same cache and the first pass saved in `docs/edmund-step.csv`. For spherical and
+plane faces, this pass compares the measured profile at each contact opening with the
+outer edges, including bevels. It keeps the optical midpoint fixed and shifts the carrier,
+post and movable ring. All 181 gaps and overlaps cleared. The largest changes were 0.020988 mm at the
+carrier and 0.035988 mm at the ring. The two projecting rings remain.
+The second pass is a CAD check only. Scene placement continues to use the optical prescription.
+
+The [screw table](edmund-retention.csv) reports the separate retention screen at the
+prescription position. Run `uv run python scripts/check_retention.py > docs/edmund-retention.csv`
+with the same cache. Of 794 pairs, 774 use lens STEP and 20 use prescriptions.
+The screw covers separate cylindrical lands on a doublet without counting a bevel gap
+as usable glass. The first and last X columns bound the full span. Tip overlap sums the
+actual contact intervals. Of the 794, 351 have full tip coverage, 387 partial coverage
+and 46 some overlap with the centre outside the rim. Ten have zero overlap.
+Avoid LA1951 and its A, B and C variants and LA4021 in 58-851 and 58-854.
+Check screw travel, preload and alignment even with full coverage.
 The opposite gap estimates play at a centred position. It does not predict centring under load.
 
 - On KS1 and KS1D, the screw tip is 2.38125 mm wide and centred 2.667 mm ahead of the seat.

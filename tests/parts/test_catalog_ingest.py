@@ -150,3 +150,52 @@ def test_cached_hardware_batch_in_empty_catalog(tmp_path, monkeypatch, parts):
             assert {r["part_number"] for r in catalog.list_parts()} == set(parts)
     finally:
         catalog._records.cache_clear()
+
+
+@pytest.mark.parametrize(("pn", "status", "dimensions"), [
+    ("1060XP", "unchanged", "no_body"), ("PS991", "quarantined", "differs"),
+    ("PDP90A", "quarantined", "not_measured"), ("AC254-050-C", "quarantined", "differs"),
+    ("LA1289", "prescription_only", "not_recorded"), ("LMR18/M", "unchanged", "agrees"),
+    ("CH1A", "unchanged", "agrees"), ("BSH1/M", "unchanged", "agrees"),
+])
+def test_existing_specialized_decisions(tmp_path, pn, status, dimensions):
+    path = catalog.record_path(pn)
+    row, = ingest.run([path], "Thorlabs", tmp_path / "check")["rows"]
+    assert (row["status"], row["dimensions"]) == (status, dimensions)
+    assert not row["issues"]
+
+
+def test_exclusion_does_not_suppress_revision_or_new_record(tmp_path, monkeypatch):
+    record = copy.deepcopy(catalog.load_part("PS991"))
+    src = write(tmp_path, "part.yaml", record)
+    monkeypatch.setattr(vendor, "step_usable", lambda r: False)
+    result = ingest.run([src], "Thorlabs", tmp_path / "missing", measure=True)
+    assert result["counts"] == {"review": 1}
+    record["mechanical"]["step"]["audit"]["sha256"] = "0"*64
+    write(tmp_path, "part.yaml", record)
+    assert ingest.run([src], "Thorlabs", tmp_path / "altered")["counts"] == {"review": 1}
+    monkeypatch.setattr(catalog, "list_parts", lambda: [])
+    monkeypatch.setattr(catalog, "CATALOG_DIR", tmp_path / "empty")
+    write(tmp_path, "part.yaml", catalog.load_part("PS991"))
+    assert ingest.run([src], "Thorlabs", tmp_path / "new", measure=True, install=True)["counts"] == {"review": 1}
+    assert not (tmp_path / "empty").exists()
+
+
+def test_thorlabs_dispositions_match_current_records():
+    import csv
+
+    path = Path(__file__).parents[2] / "docs/thorlabs-step.csv"
+    with path.open() as f:
+        rows = list(csv.DictReader(f))
+    parts = catalog.list_parts(vendor="Thorlabs")
+    assert [r["Part"] for r in rows] == [p["part_number"] for p in parts]
+    for row, record in zip(rows, parts, strict=True):
+        assert row["Record digest"] == vendor.record_digest(record)
+        assert row["Outcome"] == audit._dimensions(record, .05)["status"], row
+        stored = audit.recorded(record)
+        assert row["STEP SHA-256"] == (stored["sha256"] if stored else "")
+        if row["Evidence"] == "STEP measurement":
+            assert row["Compared fields"] and row["Outcome"] == "agrees"
+        elif row["Evidence"] == "Excluded from CAD":
+            assert row["Outcome"] in {"differs", "not_measured"}
+            assert not vendor.has_body(record)

@@ -14,17 +14,19 @@ mechanical:
   diameter: 25.4
   # vendor STEP body (side and bevels); the family table says 8.2
   edge_thickness: 8.35
+  rim_lands: [[-2.461725, -0.86973], [-0.586888, 5.605006]]
   step:
     url: https://media.thorlabs.com/globalassets/items/a/ac/ac2/ac254-030-b/7402-e0w.step
     origin: [0, 0, 0]
     x: [1, 0, 0]
     z: [0, 0, -1]
     audit:
-      checked: 2026-12-08
+      checked: 2026-12-31
       status: agrees
+      decimals: 6
       sha256: 9533a27953e7d8707c13c9d38acb263d5eb4de231e4d5eadfc3ab4d8ca9e91f7
       bytes: 334645
-      record: b6fd63a72a205832
+      record: a0a58f7db6d3eb7f
       measured:
         diameter: 25.4
         radii:
@@ -34,7 +36,12 @@ mechanical:
         thicknesses:
         - 12.0
         - 1.5
-        edge_thickness: 8.35
+        edge_thickness: 8.349573
+        rim_lands:
+        - - -2.461725
+          - -0.86973
+        - - -0.586888
+          - 5.605006
 nominal:
   wavelength_nm: 855
   efl: 30.0

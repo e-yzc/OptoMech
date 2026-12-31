@@ -379,6 +379,10 @@ def build(scene, *, frozen_bases: dict | None = None, assembly_hardware: bool = 
             "post_position_mm": [round(x, 3), round(y, 3)],
             "tilt_deg": round(tilt, 4), "adjust_range_deg": adjust,
         }
+        if el.type == "detector" and el.part and catalog.load_part(el.part)["kind"] == "fiber_mount":
+            out["assemblies"][el.name]["mount_offset_mm"] = body_off
+            out["diagnostics"].append(f"'{el.name}': remove the retaining ring for {el.part}. "
+                                      "Verify thread engagement, connector key and fibre tip position.")
         if el.type == "lens" and "shoulder_x" in mount:
             assembly = out["assemblies"][el.name]
             assembly["mount_offset_mm"] = body_off

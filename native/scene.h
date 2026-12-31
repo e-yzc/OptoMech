@@ -55,7 +55,7 @@ struct Element {
     Frame lens_frame{};
     double diameter = 0, thickness = 0, cube_side = 0;
     Profile front, back;
-    bool cylinder = false;
+    bool cylinder = false, lens_flipped = false;
     std::map<double, double> mode_radii; // wavelength in nm to radius in mm
     double curvature_front = 0, curvature_back = 0;
     double base_deg = std::numeric_limits<double>::quiet_NaN();

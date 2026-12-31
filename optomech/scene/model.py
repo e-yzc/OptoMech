@@ -270,6 +270,7 @@ class Element:
     install_position: Vec | None = None
     install_axis: Vec | None = None
     adjustment: dict[str, float] = field(default_factory=dict)
+    lens_flipped: bool = False
 
     @property
     def outer_radius(self) -> float:

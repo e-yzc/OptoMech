@@ -13,17 +13,19 @@ optical:
 mechanical:
   diameter: 50.8
   edge_thickness: 10.3
+  rim_lands: [[-2.234848, -1.01744], [-0.689395, 7.736645]]
   step:
     url: https://media.thorlabs.com/globalassets/items/a/ac/ac5/ac508-080-b/7420-e0w.step
     origin: [0, 0, 0]
     x: [1, 0, 0]
     z: [0, 0, -1]
     audit:
-      checked: 2026-12-16
+      checked: 2026-12-31
       status: agrees
+      decimals: 6
       sha256: 801a7cce1693f274983c1fc8e28546f51e2ad62f8caa157be6eafc3573fe6306
       bytes: 460269
-      record: 236122cf034a9873
+      record: 9760b67daaba36a3
       measured:
         diameter: 50.8
         radii:
@@ -33,7 +35,12 @@ mechanical:
         thicknesses:
         - 16.0
         - 2.0
-        edge_thickness: 10.311
+        edge_thickness: 10.311465
+        rim_lands:
+        - - -2.234848
+          - -1.01744
+        - - -0.689395
+          - 7.736645
 nominal:
   wavelength_nm: 855
   efl: 80

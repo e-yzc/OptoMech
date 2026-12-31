@@ -6,7 +6,7 @@ mechanical:
   # vendor: optic diameter Ø18 mm
   optic_diameter: 18.0
   # vendor: optical height 0.75" (19.1 mm)
-  axis_height: 19.1
+  axis_height: 19.05
   # vendor body: outer diameter of the ring
   width: 22.86
   # vendor body: overall thickness along the optical axis
@@ -15,18 +15,23 @@ mechanical:
   max_optic_thickness: 7.4
   # vendor: clear aperture Ø0.61" (Ø15.5 mm) of the retaining ring
   clear_aperture: 15.5
+  # STEP annular contacts. Keep the smaller published clear aperture for rays.
+  shoulder_x: -4.318
+  shoulder_aperture: 15.748
+  ring_aperture: 15.748
+  ring_thickness: 2.032
   step:
     url: https://media.thorlabs.com/globalassets/items/l/lm/lmr/lmr18_m/8641-e0w.step
     origin: [-19.728056402, 14.636932908, 3.054568060]
     x: [0, 0, 1]
     z: [0, 1, 0]
     audit:
-      checked: 2026-12-30
+      checked: 2026-12-31
       status: agrees
       decimals: 6
       sha256: 4193b4bcff5f4206e1ada792c0800dcbb5efcdf671ea02afc078629cc8d2dc6f
       bytes: 1500319
-      record: ab2abeb4b7b7eec4
+      record: cafd521971f01308
       measured:
         axis_height: 19.05
         width: 22.86
@@ -41,5 +46,7 @@ source:
     table ("Lens Mount with Retaining Ring for Ø18 mm Optics, M4 Tap"). Width, thickness and the part frame read off
     the vendor STEP body (8641-E0W): the bore axis of the ring, up from the M4 tap, origin at mid thickness. Internally
     threaded mount with a retaining lip; one retaining ring included, which the vendor body carries on the front face.
-    The STEP bore axis is 19.050 mm above the mounting plane, equal to the vendor’s 0.75 in. The catalog uses the
-    published metric value of 19.1 mm. Their difference is exactly the 0.05 mm audit tolerance.'
+    The STEP bore axis is 19.050 mm above the mounting plane, equal to the vendor’s 0.75 in. Use this height
+    for placement. The published metric equivalent rounds to 19.1 mm. In the mount frame, the shoulder at
+    X = -4.318 mm and the moving ring both have a 7.874 mm inner radius. The supplied ring spans
+    X = 2.608059 to 4.640059 mm. The specified 15.5 mm clear aperture is smaller than the 15.748 mm bore.'

@@ -14,6 +14,7 @@ mechanical:
   diameter: 25.4
   # vendor STEP body (side and bevels); the family table says 4.5
   edge_thickness: 4.59
+  rim_lands: [[-0.955761, -0.35489], [-0.072048, 3.347336]]
   step:
     url: https://media.thorlabs.com/globalassets/items/a/ac/ac2/ac254-075-b/7408-e0w.step
     # the file's origin is the middle of its extent; the concave last vertex lies inside it
@@ -21,11 +22,12 @@ mechanical:
     x: [1, 0, 0]
     z: [0, 0, -1]
     audit:
-      checked: 2026-12-08
+      checked: 2026-12-31
       status: agrees
+      decimals: 6
       sha256: 33f4adc2d5569f1d6ee3945779098b3efe508ceab1510f1dfb478e5e623cf9b8
       bytes: 298266
-      record: 5754ac6f392cfbe2
+      record: 81ec172b1923bd06
       measured:
         diameter: 25.4
         radii:
@@ -35,7 +37,12 @@ mechanical:
         thicknesses:
         - 5.0
         - 1.6
-        edge_thickness: 4.586
+        edge_thickness: 4.585939
+        rim_lands:
+        - - -0.955761
+          - -0.35489
+        - - -0.072048
+          - 3.347336
 nominal:
   wavelength_nm: 855
   efl: 75.0

@@ -96,12 +96,20 @@ def rim(number):
     if not boxes:
         raise ValueError(f"{number}: no cylindrical lens rim")
     spans = sorted((b.min.X, b.max.X) for b in boxes)
-    low, high = spans[0]
-    for start, end in spans[1:]:
-        if start > high + ROUNDING_MM:
-            raise ValueError(f"{number}: discontinuous cylindrical rim, inspect manually")
-        high = max(high, end)
-    return low, high
+    lands = []
+    for start, end in spans:
+        if lands and start <= lands[-1][1] + 1e-6:
+            lands[-1][1] = max(lands[-1][1], end)
+        else:
+            lands.append([start, end])
+    return lands
+
+
+def land_coverage(lands, centre, width):
+    """Keep gaps between glasses out of the overlap and the screw-centre margin."""
+    projections = [coverage(a, b, centre, width) for a, b in lands]
+    margin, _, status = max(projections)
+    return margin, sum(p[1] for p in projections), status
 
 
 def check(number, mount, step):
@@ -111,8 +119,9 @@ def check(number, mount, step):
     if source != step["Lens geometry"] or abs(offset - float(step["Body offset mm"])) > 1e-6:
         raise ValueError(f"{number}, {mount}: regenerate edmund-step.csv with this cache and seating")
     _, (centre, width, radial), seat = mount_features(mount)
-    low, high = (x - offset for x in rim(number))
-    margin, overlap, status = coverage(low, high, centre, width)
+    lands = [(a - offset, b - offset) for a, b in rim(number)]
+    low, high = lands[0][0], lands[-1][1]
+    margin, overlap, status = land_coverage(lands, centre, width)
     glass = shape.translate((-offset, 0, 0))
     gap = min(glass.distance_to(f) for f in seat)
     play = opposite_gap(mount, el.outer_radius)
@@ -129,6 +138,8 @@ def check(number, mount, step):
         flags.append("Verify centring")
     if mount in {"34-720", "34-721"}:
         flags.append("Tip fused in STEP")
+    if len(lands) > 1:
+        flags.append("Split cylindrical rim")
     if source == "Prescription":
         flags.append("Confirm bevels")
     flags.append("Verify travel and preload")

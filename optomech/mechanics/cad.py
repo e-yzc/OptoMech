@@ -464,6 +464,14 @@ def model_body(record: dict, table_holes: bool = True):
     kind, m = record["kind"], record["mechanical"]
     if kind == "detector" and "axis_height" in m:  # a camera body: x along the light, z up, origin at the sensor
         return bd.Pos(m.get("body_offset", 0.0), 0, m["height"] / 2 - m["axis_height"]) * bd.Box(m["thickness"], m["width"], m["height"])
+    if kind == "fiber_mount":
+        # Conservative connector envelope with the verified plate and clear through bore.
+        t, front, depth = m["plate_thickness"], m["plate_front_x"], m["thickness"]
+        plate = bd.Pos(front + t/2, 0, 0) * bd.Cylinder(m["diameter"]/2, t, rotation=(0, 90, 0))
+        center = m["body_front_x"] + depth/2
+        shank = bd.Pos(center, 0, 0) * bd.Cylinder(m["connector_diameter"]/2, depth, rotation=(0, 90, 0))
+        bore = bd.Pos(center, 0, 0) * bd.Cylinder(m["clear_aperture"]/2, depth+2, rotation=(0, 90, 0))
+        return (plate + shank) - bore
     if kind == "adapter":  # a sleeve, the origin at the centre of its lower end
         return bd.Pos(0, 0, m["length"] / 2) * bd.Cylinder(m.get("diameter", 6.0) / 2, m["length"])
     if kind in catalog.OPTIC_KINDS:
@@ -841,7 +849,22 @@ def _items(scene: Scene, table_holes: bool = True, use_vendor: bool = True, buil
 
     mech = mechanics.build(scene) if built is None else built
     items = []
+    threaded = set()
+
+    def fc_body(el, record, source):
+        import build123d as bd
+
+        plane = bd.Plane(origin=el.position, x_dir=el.axis, z_dir=el.surfaces[0].frame[1])
+        return plane.location * part_body(record, source == "vendor")[0]
+
     for el in scene.elements:
+        if el.type == "detector" and el.part and catalog.load_part(el.part)["kind"] == "fiber_mount":
+            record = catalog.load_part(el.part)
+            source = "vendor" if use_vendor and vendor.has_body(record) else "model"
+            threaded.add(el.name)
+            items.append(_Item(el.name, "optic", el.part, "detector", source, _optic_bounds(el),
+                               lambda el=el, rec=record, src=source: fc_body(el, rec, src)))
+            continue
         if el.type == "monitor":  # a plane in the beam, not a thing on the table
             continue
         bounds = _optic_bounds(el)
@@ -865,6 +888,21 @@ def _items(scene: Scene, table_holes: bool = True, use_vendor: bool = True, buil
         yaw = s.yaw if s.role not in ("post", "adapter") else 0.0
         housing = record["kind"] not in catalog.OPTIC_KINDS or "axis_height" in record["mechanical"]  # hardware, or a camera body
         source = "vendor" if use_vendor and housing and vendor.has_body(record) else "model"
+        if s.role == "mount" and s.owner in threaded:
+            # The threaded adapter replaces the loose retaining ring.
+            def carrier(s=s, yaw=yaw, rec=record, src=source):
+                if src == "vendor":
+                    solids = vendor.load_body(rec).solids()
+                    if len(solids) != 2:
+                        raise ValueError("Expected the threaded carrier and its loose retaining ring")
+                    local = max(solids, key=lambda solid: solid.volume)
+                else:
+                    m = rec["mechanical"]
+                    local = _mount_model(dict(m, optic_diameter=m["thread_diameter"]))
+                return placed(s, yaw, local)
+
+            items.append(_Item(s.owner, s.role, s.part, s.role, source, _vendor_bounds(s, yaw), carrier))
+            continue
         # A model fits inside the shape mechanics laid out for it; a vendor body can stick out of it (knobs, screws).
         face = mech["assemblies"].get(s.owner, {}).get("ring_face_x_mm") if s.role == "mount" else None
         radius = radii.get(s.owner) if source == "vendor" and "radial_screw" in record["mechanical"] else None
@@ -913,7 +951,20 @@ def _freeform(*solids) -> bool:
     import build123d as bd
 
     kinds = {bd.GeomType.BSPLINE, bd.GeomType.REVOLUTION, bd.GeomType.BEZIER}
-    return all(any(f.geom_type in kinds for f in s.faces()) for s in solids)
+    # A small spline patch may be lettering on a threaded adapter. Perturbing
+    # such a part invents interference at exactly mating cylindrical faces.
+    for solid in solids:
+        threshold = None
+        for face in solid.faces():
+            if face.geom_type not in kinds:
+                continue
+            if threshold is None:
+                threshold = .01 * solid.area
+            if face.area >= threshold:
+                break
+        else:
+            return False
+    return True
 
 
 def _boxes_meet(a, b) -> bool:
@@ -951,7 +1002,7 @@ def _overlap(a, b) -> tuple[float, float]:
     for sa in a.solids():
         for sb in b.solids():
             common = sa.intersect(sb)
-            if not common and _freeform(sa, sb) and _boxes_meet(sa, sb):
+            if not common and _boxes_meet(sa, sb) and _freeform(sa, sb):
                 # OpenCascade finds nothing where two spline faces nearly coincide (an asphere against its
                 # vendor body). Moved by 1 um they intersect cleanly; the volume changes by under area x 1 um.
                 import build123d as bd

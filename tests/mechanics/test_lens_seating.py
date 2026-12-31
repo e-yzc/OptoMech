@@ -122,14 +122,21 @@ def test_contact_scan_matches_current_seats():
         assert float(row["Post offset mm"]) == pytest.approx(post, abs=1e-6)
         if "ring_thickness" in m:
             assert float(row["Ring face x mm"]) == pytest.approx(lens_contacts(el, m)[1] - offset, abs=1e-6)
-            assert float(row["Ring gap mm"]) <= .001
+            assert row["Ring gap mm"]
         else:
             assert not row["Ring gap mm"]
-        protrudes = pn == "AC127-025-A" and mount in {"13-789", "13-790"}
-        assert row["Contact review"] == ("Ring protrusion" if protrudes else "Clear")
-        assert float(row["Shoulder gap mm"]) <= .001
-        assert float(row["Nearest gap mm"]) <= .001
-        assert float(row["Intersection mm3"]) <= .001
+        # STEP glass can differ from the rounded optical prescription. Preserve every nonconformance.
+        flags = []
+        for field, label in (("Shoulder gap mm", "Shoulder gap"), ("Ring gap mm", "Ring gap"),
+                             ("Intersection mm3", "Overlap"), ("Ring protrusion mm", "Ring protrusion")):
+            if float(row[field] or 0) > .001:
+                flags.append(label)
+        assert row["Contact review"] == (" | ".join(flags) or "Clear"), (pn, mount)
+        assert row["Intersection mm3"] and row["Shoulder gap mm"]
+        assert row["Lens geometry"] == ("STEP" if "origin" in catalog.load_part(pn)["mechanical"].get("step", {})
+                                        else "Prescription")
+    assert any(r["Contact review"] == "Overlap" and r["Lens"] == "LA1027" for r in checks)
+
 
 
 @pytest.mark.parametrize(("lens", "mount", "warning"), [

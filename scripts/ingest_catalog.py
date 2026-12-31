@@ -19,13 +19,15 @@ from optomech.parts import audit, catalog, vendor
 from optomech.scene import _build_element
 
 if __package__:
+    from .specialized_parts import SPECIAL_KINDS, SPECIAL_STYLES, validate_specialized
     from .vendor_tables import read_table
 else:
+    from specialized_parts import SPECIAL_KINDS, SPECIAL_STYLES, validate_specialized
     from vendor_tables import read_table
 
 FOLDERS = {"Thorlabs": "thorlabs", "Edmund Optics": "edmund"}
 HOSTS = {"Thorlabs": ("thorlabs.com",), "Edmund Optics": ("edmundoptics.com", "edmundoptics.eu")}
-KINDS = {"lens", "mirror", "post", "post_holder", "mount", "base", "breadboard", "adapter"}
+KINDS = {"lens", "mirror", "post", "post_holder", "mount", "base", "breadboard", "adapter", "fiber_mount"}
 PART = re.compile(r"[A-Za-z0-9][A-Za-z0-9_.+-]*(?:/[A-Za-z0-9_-]+)?")
 
 
@@ -82,9 +84,7 @@ def validate(record, supplier):
     kind, m = record["kind"], record["mechanical"]
     if not isinstance(m, dict):
         raise ValueError("Missing mechanical mapping")
-    if kind not in KINDS:
-        return
-    if kind in catalog.OPTIC_KINDS:
+    if kind in KINDS and kind in catalog.OPTIC_KINDS:
         optical = record["optical"]
         if "wavelength_range_nm" not in optical:
             raise ValueError("Missing wavelength band")
@@ -172,6 +172,35 @@ def without_audit(record):
     return dict(record, mechanical=m)
 
 
+def inspect_exclusion(record, old, measure, row):
+    """Recognize only reviewed, unchanged exceptions. Never install them or expose a CAD frame."""
+    step = record["mechanical"].get("step", {})
+    pn = record["part_number"]
+    if record["vendor"] == "Thorlabs" and old and record == old and not row["issues"]:
+        with Path(__file__).with_name("thorlabs-exclusions.csv").open(encoding="utf-8") as stream:
+            decision = next((r for r in csv.DictReader(stream) if r["part_number"] == pn), None)
+        digest = hashlib.sha256(yaml.safe_dump(record, sort_keys=True).encode()).hexdigest()
+        if decision and digest == decision["record_sha256"]:
+            result = audit._dimensions(record, .05)
+            row.update(dimensions=result["status"], unchecked=result["unchecked_fields"],
+                       compared=[c["field"] for c in result["checks"]], reason=decision["reason"])
+            if not step and result["status"] == "not_recorded":
+                return "prescription_only"
+            if step and result["status"] in {"differs", "not_measured"}:
+                block = step["audit"]
+                if "measurement_frame" in block:
+                    check_frame(block["measurement_frame"])
+                row["step_sha256"] = block["sha256"]
+                if measure:
+                    if not vendor.step_usable(record) or vendor.file_sha256(vendor.step_path(record)) != block["sha256"]:
+                        row["issues"].append("Missing or changed excluded STEP")
+                        return "review"
+                    row["verification"] = "file hash only"
+                return "quarantined"
+    row["issues"].append("Missing STEP datum" if step else "Missing STEP source")
+    return "review"
+
+
 def inspect(record, supplier, existing, measure, row):
     validate(record, supplier)
     pn = record["part_number"]
@@ -179,16 +208,33 @@ def inspect(record, supplier, existing, measure, row):
     if old and old["vendor"] != supplier:
         raise ValueError(f"Part number belongs to {old['vendor']}")
     step = record["mechanical"].get("step")
-    if record["kind"] not in KINDS or record["mechanical"].get("style", "ring") != "ring":
-        row["issues"].append("Specialized part requires individual review")
+    kind = record["kind"]
+    style = record["mechanical"].get("style", "ring")
+    if kind in SPECIAL_KINDS or (kind == "mount" and style in SPECIAL_STYLES):
+        row["issues"].extend(validate_specialized(record))
+    elif kind not in KINDS or style != "ring":
+        row["issues"].append("Unsupported part or mount style")
         return "review"
-    if step and not all(k in step for k in ("origin", "x", "z")):
-        row["issues"].append("Missing STEP datum")
-        return "review"
-    if measure and (not step or not vendor.has_body(record)):
+    if kind == "fiber":
+        row["dimensions"] = "no_body"
+        if old and record != old:
+            row["changed_fields"] = sorted(k for k in old.keys() | record.keys() if old.get(k) != record.get(k))
+            return "changed"
+        if not old:
+            row["issues"].append("New fibre needs independent specification review")
+        return "review" if row["issues"] else "unchanged"
+    if not step or not all(k in step for k in ("origin", "x", "z")):
+        if old and without_audit(old) != without_audit(record):
+            before, after = without_audit(old), without_audit(record)
+            row["changed_fields"] = sorted(k for k in before.keys() | after.keys() if before.get(k) != after.get(k))
+            row["issues"].append("Changed record has no usable STEP frame")
+            return "changed"
+        return inspect_exclusion(record, old, measure, row)
+    if measure and not vendor.has_body(record):
         row["issues"].append("Missing or incomplete cached STEP")
         return "review"
     if step and measure:
+        row["verification"] = "fresh measurement"
         prior = step.pop("audit", None)
         try:
             block = audit.measure_record(record)
@@ -213,7 +259,9 @@ def inspect(record, supplier, existing, measure, row):
         row["changed_fields"] = sorted(k for k in before.keys() | after.keys() if before.get(k) != after.get(k))
         if row["changed_fields"]:
             return "changed"
-        if row["issues"] or result["status"] in {"differs", "uncertain", "stale"}:
+        if result["status"] != "agrees":
+            row["issues"].append(f"STEP dimensions: {result['status']}")
+        if row["issues"]:
             return "review"
         return "unchanged"
     if record["kind"] == "lens":
@@ -224,7 +272,7 @@ def inspect(record, supplier, existing, measure, row):
     for key in interfaces.get(record["kind"], []):
         if not m.get(key):
             row["issues"].append(f"Missing {key}")
-    if record["kind"] == "mount" and "shoulder_x" not in m:
+    if record["kind"] == "mount" and style == "ring" and "shoulder_x" not in m:
         row["issues"].append("Verify the mount shoulder datum and opening")
     if record["kind"] == "post_holder" and not (m.get("bore_diameter") or m.get("post_diameter")):
         row["issues"].append("Missing bore or supported post diameter")

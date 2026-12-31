@@ -89,6 +89,12 @@ def _check_optic_mount(el, pn: str, m: dict, who: str) -> None:
     """Raise SceneError where optic mount `pn` (record mechanical `m`) cannot hold the element."""
     from ..scene import SceneError
 
+    if el.type == "detector" and el.part and catalog.load_part(el.part)["kind"] == "fiber_mount":
+        plate = catalog.load_part(el.part)["mechanical"]
+        if (plate["external_thread"] != m.get("internal_thread") or "thread_seat_x" not in m
+                or plate["plate_thickness"] > m["thickness"]/2 - m["thread_seat_x"] + ROUNDING_MM):
+            raise SceneError(f"{who}: {pn} needs a verified {plate['external_thread']} thread and seat for {el.part}")
+        return
     if m.get("style") == "clamp":
         clamp_extent(el, pn, m, who)
         return
@@ -190,8 +196,11 @@ def retention_warning(el, mount: dict) -> str | None:
     if "screw_tip_diameter" in mount:
         left, right = lens_contacts(el, dict(mount, shoulder_aperture=el.diameter, ring_aperture=el.diameter))
         centre = lens_contacts(el, mount)[0] + mount["screw_from_shoulder"]
-        margin = min(centre - left, right - centre)
-        if margin + mount["screw_tip_diameter"]/2 < -ROUNDING_MM:
+        lands = catalog.load_part(el.part)["mechanical"].get("rim_lands") if el.part else None
+        if lands and el.lens_flipped:
+            lands = [(-b, -a) for a, b in reversed(lands)]
+        margin = max(min(centre - a, b - centre) for a, b in (lands or [(left, right)]))
+        if margin + mount["screw_tip_diameter"]/2 <= 0:
             return "The set screw has no overlap with the lens rim. Use a different carrier."
         if margin < -ROUNDING_MM:
             return "The set screw centre misses the lens rim. Choose another carrier or verify retention."
@@ -281,6 +290,11 @@ def _mount_offsets(el, mount: dict) -> tuple[float, float]:
     body and to the post axis. A mount with `seat_depth` holds the optic in a bore at its front;
     a camera gives both offsets from its sensor."""
     thickness = mount.get("thickness", 0.)
+    if el.type == "detector" and el.part and "thread_seat_x" in mount:
+        plate = catalog.load_part(el.part)
+        if plate["kind"] == "fiber_mount":
+            body = plate["mechanical"]["plate_front_x"] - mount["thread_seat_x"]
+            return body, body + thickness/2 - mount.get("post_offset", thickness/2)
     if el.type == "lens" and "shoulder_x" in mount:
         front, _ = lens_contacts(el, mount)
         body = front - mount["shoulder_x"]

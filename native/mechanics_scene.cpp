@@ -237,9 +237,21 @@ Stack resolve(const Element& e, Records& records, std::vector<Support>& supports
             const double left = e.front.span(e.curvature_front,r,outer)[0] - e.thickness/2;
             const double right = e.back.span(e.curvature_back,r,outer)[1] + e.thickness/2;
             const double centre = front_contact + dimension(m,"screw_from_shoulder");
-            const double margin = std::min(centre-left, right-centre);
+            double margin = std::min(centre-left, right-centre);
+            if (!e.part.empty()) {
+                const auto& glass = mechanical(records,e.part,"lens");
+                if (glass.has("rim_lands")) {
+                    // Measure against each cylindrical section separately, excluding cement-line bevel gaps.
+                    const double station = e.lens_flipped ? -centre : centre;
+                    margin = -std::numeric_limits<double>::infinity();
+                    for (const auto& land : glass.get("rim_lands").list()) {
+                        auto [lo,hi] = pair(land);
+                        margin = std::max(margin, std::min(station-lo,hi-station));
+                    }
+                }
+            }
             const auto prefix = "'" + e.name + "': " + part + ". ";
-            if (margin + dimension(m,"screw_tip_diameter")/2 < -rounding)
+            if (margin + dimension(m,"screw_tip_diameter")/2 <= 0)
                 scene.support_notes.push_back(prefix + "The set screw has no overlap with the lens rim. Use a different carrier.");
             else if (margin < -rounding)
                 scene.support_notes.push_back(prefix + "The set screw centre misses the lens rim. Choose another carrier or verify retention.");
@@ -247,7 +259,16 @@ Stack resolve(const Element& e, Records& records, std::vector<Support>& supports
                 scene.support_notes.push_back(prefix + "The set screw tip only partly covers the lens rim. Check bevel clearance.");
         }
     }
-    if (!direct && !prism && !clamp) {
+    const bool fc = e.type == "detector" && !e.part.empty() && records.part(e.part).str("kind") == "fiber_mount";
+    if (fc) {
+        scene.support_notes.push_back("'" + e.name + "': remove the retaining ring for " + e.part +
+            ". Verify thread engagement, connector key and fibre tip position.");
+        const auto& plate = mechanical(records,e.part,"fiber_mount");
+        if (!m.has("thread_seat_x") || plate.str("external_thread") != m.str("internal_thread") ||
+            dimension(plate,"plate_thickness") > dimension(m,"thickness")/2 - m.get("thread_seat_x").number() + rounding)
+            throw std::invalid_argument(e.name + ": fibre adapter requires a matching verified thread and seat");
+    }
+    if (!direct && !prism && !clamp && !fc) {
         bool fits = std::abs(e.diameter - diameter) <= nominal;
         if (m.has("optic_diameter_range")) {
             auto [lo,hi] = pair(m.get("optic_diameter_range"));
@@ -301,6 +322,10 @@ Stack resolve(const Element& e, Records& records, std::vector<Support>& supports
     auto [body_off, post_off] = offsets(mount.size[0], m.num("seat_depth", none),
                                         m.num("post_offset", mount.size[0]/2), m.num("tap_offset", none),
                                         m.num("body_offset", 0), e.type == "lens" ? 0. : e.thickness);
+    if (fc) {
+        body_off = mechanical(records,e.part,"fiber_mount").get("plate_front_x").number() - m.get("thread_seat_x").number();
+        post_off = body_off + mount.size[0]/2 - m.num("post_offset", mount.size[0]/2);
+    }
     double ring_face = none;
     if (e.type == "lens" && m.has("shoulder_x")) {
         body_off = front_contact - m.get("shoulder_x").number();
@@ -420,7 +445,8 @@ std::vector<Assembly> pack_mechanics(Scene& scene, Records& records, om::transpo
             a.mount_bottom=bottom;
             a.base_thickness=bt;
             a.axis_height=m.axis_height;
-            if (e.type=="lens" && !stack.part.empty() && records.part(stack.part).get("mechanical").has("shoulder_x"))
+            if ((e.type=="lens" && !stack.part.empty() && records.part(stack.part).get("mechanical").has("shoulder_x"))
+                || (e.type=="detector" && !e.part.empty() && records.part(e.part).str("kind")=="fiber_mount"))
                 a.mount_offset=stack.offset;
             a.ring_face=stack.ring_face;
             a.placement_clear=!bases[i].depth;

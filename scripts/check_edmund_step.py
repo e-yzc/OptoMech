@@ -110,11 +110,44 @@ def review(shoulder, ring, protrusion, total):
     return " | ".join(flags) or "Clear"
 
 
-def check(number, mount):
+@cache
+def land_span(number, diameter):
+    """Axial extrema of the glass outside a contact opening in the lens frame."""
+    _, glass, source = lens(number)
+    if source != "STEP":
+        raise ValueError(f"{number}: reseating requires a verified lens STEP")
+    from OCP.gp import gp_Dir, gp_Lin, gp_Pnt
+    from OCP.IntCurvesFace import IntCurvesFace_ShapeIntersector
+
+    # For a sphere or plane, axial extrema over the annulus occur on the
+    # inner circle or a profile edge (including a chamfer). A bounding box
+    # can include the discarded vertex of a trimmed sphere.
+    el = lens(number)[0]
+    if any(s.asphere or s.conic or s.cylinder for s in el.surfaces):
+        raise ValueError(f"{number}: requires a separate search for interior extrema")
+    radius = diameter/2
+    query = IntCurvesFace_ShapeIntersector()
+    query.Load(glass.wrapped, 1e-7)
+    # Rotate away from the seam of a half-sphere.
+    query.Perform(gp_Lin(gp_Pnt(0, .6*radius, .8*radius), gp_Dir(1, 0, 0)), -1e4, 1e4)
+    if not query.IsDone() or query.NbPnt() < 2:
+        raise ValueError(f"{number}: missing STEP intersection at the opening")
+    points = [query.Pnt(i).X() for i in range(1, query.NbPnt()+1)]
+    points.extend(v.X for v in glass.vertices() if v.Y**2 + v.Z**2 >= (radius - 1e-7)**2)
+    return min(points), max(points)
+
+
+def check(number, mount, *, reseat=False):
     el, shape, source = lens(number)
     m = catalog.load_part(mount)["mechanical"]
     offset, post = _mount_offsets(el, m)
     face = lens_contacts(el, m)[1] - offset if "ring_thickness" in m else None
+    if reseat:
+        measured = land_span(number, m["shoulder_aperture"])[0] - m["shoulder_x"]
+        post += measured - offset
+        offset = measured
+        if face is not None:
+            face = land_span(number, m["ring_aperture"])[1] - offset
     glass = shape.translate((-offset, 0, 0))
     total = 0.
     note = ""
@@ -154,12 +187,21 @@ def check(number, mount):
 
 
 if __name__ == "__main__":
+    import argparse
+
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("mounts", nargs="*")
+    parser.add_argument("--reseat", action="store_true", help="recheck flagged rows using the actual STEP lens profile")
+    args = parser.parse_args()
     writer = csv.writer(sys.stdout, lineterminator="\n")
     writer.writerow(["Lens", "Mount STEP", "Lens geometry", "Body offset mm", "Post offset mm",
                      "Ring face x mm", "Nearest gap mm", "Intersection mm3", "Note",
                      "Shoulder gap mm", "Ring gap mm", "Ring protrusion mm", "Contact review"])
-    with open("docs/edmund-mounts.csv") as file:
+    with open("docs/edmund-step.csv" if args.reseat else "docs/edmund-mounts.csv") as file:
         for row in csv.DictReader(file):
-            if len(sys.argv) == 1 or row["Mount"] in sys.argv[1:]:
-                writer.writerow(check(row["Lens"], row["Mount"]))
+            mount = row["Mount STEP"] if args.reseat else row["Mount"]
+            if args.reseat and row["Contact review"] == "Clear":
+                continue
+            if not args.mounts or mount in args.mounts:
+                writer.writerow(check(row["Lens"], mount, reseat=args.reseat))
                 sys.stdout.flush()

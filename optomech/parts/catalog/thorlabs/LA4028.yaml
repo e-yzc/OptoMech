@@ -15,23 +15,28 @@ optical:
 mechanical:
   diameter: 25.4
   edge_thickness: 2.0
+  rim_lands: [[-0.601668, 0.894987]]
   step:
     url: https://media.thorlabs.com/globalassets/items/l/la/la4/la4028/la4028-e0w.step
     origin: [9.0263, 11.3897, 21.004]
     x: [1, 0, 0]
     z: [0, 0, -1]
     audit:
-      checked: 2026-12-16
+      checked: 2026-12-31
       status: agrees
+      decimals: 6
       sha256: d077a708f08e415962121a00264a3ad4354f20ec6c179ecda744d3f42aa34717
       bytes: 239059
-      record: ba0d8423c2536072
+      record: 5f96d174e06d3267
       measured:
         diameter: 25.4
         thickness: 2.29
         r1: 275.061
-        edge_thickness: 1.997
+        edge_thickness: 1.996654
         r2: .inf
+        rim_lands:
+        - - -0.601668
+          - 0.894987
 nominal:
   wavelength_nm: 587.6
   efl: 600.0

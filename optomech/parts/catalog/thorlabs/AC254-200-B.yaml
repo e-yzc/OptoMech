@@ -13,6 +13,7 @@ optical:
 mechanical:
   diameter: 25.4
   edge_thickness: 7.3
+  rim_lands: [[-3.114855, -0.961121], [-0.678279, 3.898047]]
   step:
     url: https://media.thorlabs.com/globalassets/items/a/ac/ac2/ac254-200-b/7411-e0w.step
     # the file's origin is the middle of its extent; the concave last vertex lies inside it
@@ -20,11 +21,12 @@ mechanical:
     x: [1, 0, 0]
     z: [0, 0, -1]
     audit:
-      checked: 2026-12-08
+      checked: 2026-12-31
       status: agrees
+      decimals: 6
       sha256: 7eda9162fefbfe50fef0c42138c8dc481fdde4f25ab5ca90d374e4665c56f4ce
       bytes: 326482
-      record: 3bef6a3b58435f65
+      record: a6c89e59ae5bb14c
       measured:
         diameter: 25.4
         radii:
@@ -34,7 +36,12 @@ mechanical:
         thicknesses:
         - 4.0
         - 4.0
-        edge_thickness: 7.296
+        edge_thickness: 7.295745
+        rim_lands:
+        - - -3.114855
+          - -0.961121
+        - - -0.678279
+          - 3.898047
 nominal:
   wavelength_nm: 855
   efl: 200.0
