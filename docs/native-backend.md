@@ -41,10 +41,25 @@ use the bench intersection routine. If a ray clips, misses or undergoes total
 internal reflection, the tracer retries the face from the saved input rays
 to classify each result.
 
-Windows x64 uses SSE2. Linux ARM64 uses explicit NEON with GCC 13 and
-earlier. GCC 14 and later on ARM64, GCC on x86-64 and Apple Clang vectorize
-the same equations automatically. The scalar loop covers other targets and
-partial vectors. No CPU-specific package is required.
+Linux x86-64 and Windows x64 include three versions of the same ray loop.
+At first use, the engine checks CPU features and the registers saved by the
+operating system. It selects AVX2 when available and falls back to SSE2.
+AVX-512 is opt-in because the fastest width depends on the processor.
+No CPU-specific package is required.
+
+Set `OPTOMECH_SIMD_WIDTH` before starting the process to cap the selected
+width. In Python, restart the process to change an existing selection.
+
+| Setting | Preferred instructions | Double-precision rays per vector |
+|---|---|---:|
+| `128` | SSE2 | 2 |
+| `256` or unset | AVX2 | 4 |
+| `512` | AVX-512 | 8 |
+
+If a width is unavailable, the engine selects the widest supported width
+below the cap. The setting does not affect macOS or ARM64 builds. Linux
+ARM64 uses NEON with GCC 13 and earlier. GCC 14 and later on ARM64 and
+Apple Clang vectorize the same equations automatically.
 
 To repeat the CI check from a checkout, run
 
@@ -53,12 +68,13 @@ uv run scripts/build_geometric.py --check-simd
 uv run --no-project --python 3.12 scripts/check_ordered_simd.py
 ```
 
-The check compares accepted strips bit for bit with single-ray calculations
-and verifies that exceptional rays trigger a retry. It then uses `objdump`
-(`llvm-objdump` on Windows) to inspect packed multiplication, division and
-square root instructions in the CLI's full and geometry-only kernels.
-The disassembler is needed only for this check. Measure throughput separately
-on the target CPU.
+The check inspects the register width of packed multiplication, division
+and square root instructions in each compiled full and geometry-only kernel.
+Only this check needs `objdump` (`llvm-objdump` on Windows). It compares
+supported kernels bit for bit with single-ray calculations, verifies
+fallback for exceptional rays and reports median time per ray per face
+over twelve refracting surfaces. Timings are informational. An unsupported
+width exercises the fallback and has no timing of its own.
 
 ## Complete standalone CLI
 

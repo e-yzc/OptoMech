@@ -1,5 +1,7 @@
 """Check the production ray loops after scripts/build_geometric.py --check-simd."""
 
+import os
+import platform
 import re
 import shutil
 import subprocess
@@ -10,39 +12,48 @@ from pathlib import Path
 from build_geometric import BUILD
 
 # GNU and LLVM objdump spell ARM vector widths on the register and the
-# mnemonic respectively. Ignore scalar double arithmetic and register moves.
+# mnemonic respectively. On x86, the mnemonic alone does not tell us the
+# vector width. Read the operand registers, including masked AVX-512 forms.
 PACKED = re.compile(
-    r"^[ \t]*[\da-f]+:[ \t]+(?:v?(sqrt|div|mul)pd\b|f(sqrt|div|mul)(?:\.2d\b|[ \t]+v\d+\.2d\b))",
+    r"^[ \t]*[\da-f]+:[ \t]+(?:v?(sqrt|div|mul)pd\b.*?\b([xyz])mm\d+\b"
+    r"|f(sqrt|div|mul)(?:\.2d\b|[ \t]+v\d+\.2d\b))",
     re.MULTILINE,
 )
-# LLVM may print a bool template argument as an integer or leave the
-# MSVC COFF symbol decorated ($0A@ for zero and $00 for one).
-KERNEL = re.compile(
-    r"om::ordered::transmit_dense<(false|true|0|1)>\("
-    r"|^\?\?\$transmit_dense@\$0(A@|0)@ordered@om@@"
-)
+WIDTH = {"x": 128, "y": 256, "z": 512, "": 128}
+FUSED = re.compile(r"^[ \t]*[\da-f]+:[ \t]+vfn?m(?:add|sub)", re.MULTILINE)
+AVX = re.compile(r"^[ \t]*[\da-f]+:[ \t]+v[a-z]", re.MULTILINE)
 
 
-def check(disassembly: str) -> None:
-    # Inspect the two named kernels independently. A few packed operations
-    # can come from combining components of a single ray.
+def check(disassembly: str, kernel: str = "transmit_dense", bits: int = 128) -> None:
+    # LLVM may print a bool template argument as an integer or leave the
+    # MSVC COFF symbol decorated ($0A@ for zero and $00 for one).
+    symbol = re.compile(
+        rf"om::ordered::{kernel}<(false|true|0|1)>\("
+        rf"|^\?\?\${kernel}@\$0(A@|0)@ordered@om@@"
+    )
     symbols = re.split(r"^[\da-f]+ <(.+)>:$", disassembly, flags=re.MULTILINE)
     passed = set()
     for name, body in zip(symbols[1::2], symbols[2::2], strict=True):
-        match = KERNEL.search(name)
+        match = symbol.search(name)
         if not match:
             continue
         geometry = match[1] in {"true", "1"} or match[2] == "0"
         mode = "geometry only" if geometry else "full"
-        count = Counter(x86 or arm for x86, arm in PACKED.findall(body))
-        print(f"{mode} packed doubles: sqrt={count['sqrt']} div={count['div']} mul={count['mul']}")
+        if FUSED.search(body):
+            raise SystemExit(f"Unexpected fused operation in {kernel} ({mode})")
+        if bits == 128 and AVX.search(body):
+            raise SystemExit(f"Baseline {kernel} ({mode}) requires AVX")
+        if bits == 256 and re.search(r"\bzmm\d+\b", body):
+            raise SystemExit(f"AVX2 {kernel} ({mode}) uses ZMM registers")
+        count = Counter(x86 or arm for x86, reg, arm in PACKED.findall(body) if WIDTH[reg] == bits)
+        print(f"{mode} {bits}-bit packed doubles: sqrt={count['sqrt']} div={count['div']} mul={count['mul']}", flush=True)
         # One vector group includes the quadric, surface normal, refraction
         # and direction normalization. Fresnel power adds two divisions.
         if count["sqrt"] >= 4 and count["div"] >= (8 if geometry else 10) and count["mul"] >= 24:
             passed.add(mode)
     missing = {"full", "geometry only"} - passed
     if missing:
-        raise SystemExit(f"Missing or scalar transmit_dense kernel: {', '.join(sorted(missing))}")
+        raise SystemExit(f"Missing {bits}-bit arithmetic in {kernel}: {', '.join(sorted(missing))}")
 
 
 def main() -> None:
@@ -50,18 +61,31 @@ def main() -> None:
     parity = BUILD / ("Release/ordered_simd.exe" if windows else "ordered_simd")
     if windows and not parity.exists():  # Single-configuration generator
         parity = BUILD / "ordered_simd.exe"
-    subprocess.run([parity], check=True)
-    # The production object retains function boundaries even on Windows,
-    # where the executable has no private symbols.
-    obj, = [p for p in BUILD.rglob("prescription*") if p.name in {
-        "prescription.cpp.o", "prescription.cpp.obj", "prescription.obj",
-    }]
+    targets = {128: ("prescription", "transmit_dense")}
+    if sys.platform in {"linux", "win32"} and platform.machine().lower() in {"amd64", "x86_64"}:
+        targets[256] = ("ordered_avx2", "transmit_avx2")
+        targets[512] = ("ordered_avx512", "transmit_avx512")
+
+    # Inspect every compiled width even when this host cannot execute it.
+    # The object retains function boundaries on Windows too.
     tool = "objdump"
     if windows:
         tool = shutil.which("llvm-objdump") or str(Path("C:/Program Files/LLVM/bin/llvm-objdump.exe"))
-    print(f"Inspecting {obj} with {tool}")
-    check(subprocess.check_output([tool, "-d", "--demangle", "--no-show-raw-insn", obj],
-                                  encoding="utf-8", errors="replace"))
+    for bits, (source, kernel) in targets.items():
+        names = {source + suffix for suffix in (".cpp.o", ".cpp.obj", ".obj")}
+        obj, = [p for p in BUILD.rglob(source + "*") if p.name in names]
+        print(f"Inspecting {obj} with {tool}", flush=True)
+        check(subprocess.check_output([tool, "-d", "--demangle", "--no-show-raw-insn", obj],
+                                      encoding="utf-8", errors="replace"), kernel, bits)
+
+    # A fresh process exercises the cached production dispatch for each choice.
+    env = os.environ.copy()
+    env.pop("OPTOMECH_SIMD_WIDTH", None)
+    subprocess.run([parity], env=env, check=True)
+    if len(targets) > 1:
+        for bits in targets:
+            env["OPTOMECH_SIMD_WIDTH"] = str(bits)
+            subprocess.run([parity, str(bits)], env=env, check=True)
 
 
 if __name__ == "__main__":

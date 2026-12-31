@@ -26,11 +26,33 @@ if(NOT APPLE AND NOT MSVC AND NOT EMSCRIPTEN)
     find_package(OpenMP REQUIRED)
     target_link_libraries(om_core PUBLIC OpenMP::OpenMP_CXX)
 endif()
+
+# Build each x86 kernel separately. In particular the feature probe and the
+# default ray loop must run before we know whether YMM/ZMM state is available.
+set(dispatch_default OFF)
+if((WIN32 OR CMAKE_SYSTEM_NAME STREQUAL "Linux") AND
+   CMAKE_SYSTEM_PROCESSOR MATCHES "^(x86_64|amd64|AMD64)$" AND CMAKE_SIZEOF_VOID_P EQUAL 8)
+    set(dispatch_default ON)
+endif()
+option(OPTOMECH_X86_DISPATCH "Build runtime-selected x86-64 ray kernels" ${dispatch_default})
+if(OPTOMECH_X86_DISPATCH)
+    target_sources(om_core PRIVATE ordered_dispatch.cpp ordered_avx2.cpp ordered_avx512.cpp)
+    target_compile_definitions(om_core PUBLIC OM_ORDERED_DISPATCH)
+    if(MSVC)
+        set_source_files_properties(ordered_avx2.cpp PROPERTIES COMPILE_OPTIONS /arch:AVX2)
+        set_source_files_properties(ordered_avx512.cpp PROPERTIES COMPILE_OPTIONS /arch:AVX512)
+    else()
+        set_property(SOURCE prescription.cpp ordered_bind.cpp ordered_dispatch.cpp ../tests/ordered_simd.cpp
+            APPEND PROPERTY COMPILE_OPTIONS -march=x86-64)
+        set_source_files_properties(ordered_avx2.cpp PROPERTIES COMPILE_OPTIONS "-march=x86-64;-mavx2")
+        set_source_files_properties(ordered_avx512.cpp PROPERTIES COMPILE_OPTIONS "-march=x86-64;-mavx512f")
+    endif()
+endif()
 if(CMAKE_CXX_COMPILER_ID STREQUAL "GNU")
     # The ordered ray loop uses masked roots and divisions. GCC cannot
     # vectorize these while preserving math errno and synchronous FP traps.
     # Preserve signed zeros, NaN/Inf checks and operation order. Keep FMA contraction off.
-    set_property(SOURCE prescription.cpp ordered_bind.cpp ../tests/ordered_simd.cpp APPEND PROPERTY
+    set_property(SOURCE prescription.cpp ordered_bind.cpp ordered_avx2.cpp ../tests/ordered_simd.cpp APPEND PROPERTY
         COMPILE_OPTIONS -fno-math-errno -fno-trapping-math)
 endif()
 

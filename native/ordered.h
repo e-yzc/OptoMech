@@ -4,6 +4,9 @@
 #include "intersection.h"
 #include "interaction.h"
 #include "ordered_simd.h"
+#ifdef OM_ORDERED_DISPATCH
+#include "ordered_dispatch.h"
+#endif
 #include "irradiance.h"
 #include "parallel.h"
 #include "reduction.h"
@@ -192,6 +195,10 @@ struct Columns {
     }
 };
 
+#ifdef OM_ORDERED_WIDTH
+template<bool geometry_only>
+static OM_RAY_INLINE bool transmit_wide(const Face& face, std::size_t n, const Columns& before, Columns& after) {
+#else
 // A stable function boundary for inspection of the production machine code.
 template<bool geometry_only>
 #ifdef _MSC_VER
@@ -200,15 +207,17 @@ __declspec(noinline)
 __attribute__((noinline))
 #endif
 inline bool transmit_dense(const Face& face, std::size_t n, const Columns& before, Columns& after) {
+#endif
     std::size_t i=0;
 #ifdef OM_ORDERED_PACKED
-    using simd::Pair;
+    using simd::Pack;
     simd::Mask retry{};
-    for (; i+1<n; i+=2) {
-        const RayState<Pair> ray{Pair::load(before.x+i), Pair::load(before.y+i),
-                                 Pair::load(before.dx+i), Pair::load(before.dy+i), Pair::load(before.dz+i),
-                                 Pair::load(before.w+i), Pair::load(before.opl+i), 0, {}};
-        Pair z=Pair::load(before.z+i);
+    constexpr auto lanes = sizeof(Pack)/sizeof(double);
+    for (; i+lanes<=n; i+=lanes) {
+        const RayState<Pack> ray{Pack::load(before.x+i), Pack::load(before.y+i),
+                                 Pack::load(before.dx+i), Pack::load(before.dy+i), Pack::load(before.dz+i),
+                                 Pack::load(before.w+i), Pack::load(before.opl+i), 0, {}};
+        Pack z=Pack::load(before.z+i);
         const auto r=advance<true,geometry_only>(face,0,false,z,ray);
         r.x.store(after.x+i); r.y.store(after.y+i); z.store(after.z+i);
         r.dx.store(after.dx+i); r.dy.store(after.dy+i); r.dz.store(after.dz+i);
@@ -216,7 +225,11 @@ inline bool transmit_dense(const Face& face, std::size_t n, const Columns& befor
         retry=retry|r.status;
     }
     unsigned bad = retry.any();
+#ifdef OM_ORDERED_WIDTH
+    for (; i<n; ++i)
+#else
     if (i<n) // A partial pair has exactly one scalar lane.
+#endif
 #else
     unsigned bad = 0;
 #if defined(__clang__) && defined(__aarch64__)
@@ -235,6 +248,7 @@ inline bool transmit_dense(const Face& face, std::size_t n, const Columns& befor
     return !bad;
 }
 
+#ifndef OM_ORDERED_WIDTH
 template<bool geometry_only>
 inline bool transmit_strip(const Face& face, std::size_t n, const Columns& before, Columns& after) {
     if (face.profile) {
@@ -246,7 +260,11 @@ inline bool transmit_strip(const Face& face, std::size_t n, const Columns& befor
         }
         return true;
     }
+#ifdef OM_ORDERED_DISPATCH
+    return dispatch<geometry_only>(face,n,before,after);
+#else
     return transmit_dense<geometry_only>(face,n,before,after);
+#endif
 }
 
 struct MeritSample {
@@ -419,4 +437,5 @@ inline Summary trace(const std::vector<Face>& faces, double launch, double pupil
     });
     return result;
 }
+#endif // !OM_ORDERED_WIDTH
 } // namespace om::ordered

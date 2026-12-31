@@ -1,7 +1,9 @@
 // Compare the production strip with the single-ray fallback in the same release build.
 #include "ordered.h"
 #include <algorithm>
+#include <chrono>
 #include <cstdio>
+#include <cstdlib>
 #include <cstring>
 
 namespace {
@@ -53,8 +55,7 @@ bool compare(const Face& face, std::size_t n, const Columns& input, Status expec
     return true;
 }
 
-template<bool geometry>
-bool check() {
+Columns sample() {
     Columns in{};
     for (std::size_t i=0;i<strip;++i) {
         double dx=(int(i%7)-3)*.013, dy=(int(i%11)-5)*.009;
@@ -62,6 +63,12 @@ bool check() {
                     1./(i+1),i*.123,0,detected},-10.-i*.03);
     }
     in.write(0,{-0.,0.,-0.,0.,1.,1.,-0.,0,detected},-10.);
+    return in;
+}
+
+template<bool geometry>
+bool check() {
+    const auto in=sample();
     for (auto face : {Face{0,0,16,1,1.},Face{0,.05,16,1,1./1.5},Face{0,-.05,16,1.5,1.5}})
         for (std::size_t n=1;n<=strip;++n)
             if (!compare<geometry>(face,n,in)) return false;
@@ -90,9 +97,68 @@ bool check() {
     }
     return true;
 }
+
+// Throughput is informational. Keep the twelve faces and all the input
+// rays identical between processes, excluding startup and the warmup.
+template<bool geometry>
+void benchmark() {
+    using Clock=std::chrono::steady_clock;
+    Face faces[12]{};
+    for (int i=0;i<12;++i)
+        faces[i]={4.*i,i%2 ? -.002 : .002,100.,i%2 ? 1.5 : 1.,i%2 ? 1.5 : 1./1.5};
+    const auto input=sample();
+    constexpr int repeats=1024;
+    double times[5];
+    for (int trial=-1;trial<5;++trial) {
+        auto start=Clock::now();
+        for (int k=0;k<repeats;++k) {
+            Columns rays[2];
+            for (int i=0;i<12;++i)
+                if (!transmit_strip<geometry>(faces[i],strip,i ? rays[(i-1)%2] : input,rays[i%2])) {
+                    std::puts("Skipping timing due to scalar retry");
+                    return;
+                }
+        }
+        if (trial>=0) times[trial]=std::chrono::duration<double,std::nano>(Clock::now()-start).count();
+    }
+    std::sort(times,times+5);
+    std::printf("%s median %.3f ns per ray per face (12 refracting surfaces, 1 worker)\n",
+                geometry ? "Geometry only" : "Full",times[2]/(repeats*strip*12));
+}
+
+#ifdef OM_ORDERED_DISPATCH
+template<bool geometry>
+bool matches(unsigned bits) {
+    const Kernel expected=bits==512 ? transmit_avx512<geometry> :
+                          bits==256 ? transmit_avx2<geometry> : transmit_dense<geometry>;
+    return selected_kernel<geometry>()==expected;
+}
+#endif
 } // namespace
 
-int main() {
+int main(int argc,char** argv) {
+#ifdef OM_ORDERED_DISPATCH
+    using namespace om::ordered;
+    static_assert(select_width(128,512)==128 && select_width(256,512)==256);
+    static_assert(select_width(512,128)==128 && select_width(512,256)==256);
+    static_assert(select_width(512,0)==256 && select_width(128,0)==128);
+    const unsigned available=supported_width(512) ? 512 : supported_width(256) ? 256 : 128;
+    const unsigned requested=argc>1 ? std::atoi(argv[1]) : 0;
+    const auto active=selected_width();
+    std::printf("SIMD requested=%u available=%u selected=%u\n",requested,available,active);
+    if (active!=select_width(available,requested) || !matches<false>(active) || !matches<true>(active))
+        return 1;
+#else
+    if (argc>1) return 1; // The CI runner expected dispatch in this build.
+#endif
     if (!check<false>() || !check<true>()) return 1;
     std::puts("Ordered full and geometry-only strips match scalar fallback bit for bit.");
+#ifdef OM_ORDERED_DISPATCH
+    if (requested>available) {
+        std::printf("Skipping unsupported %u-bit timing. Dispatch fallback verified.\n",requested);
+        return 0;
+    }
+#endif
+    benchmark<false>();
+    benchmark<true>();
 }

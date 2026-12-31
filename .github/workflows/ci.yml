@@ -117,7 +117,7 @@ jobs:
           build/geometric-install/bin/optomech detectors examples/clipped_beam.yaml | grep '"rays_blocked":323'
           build/geometric-install/bin/optomech detectors examples/michelson.yaml | grep '"port_power":0.87476'
           build/geometric-install/bin/optomech detectors examples/achromat.yaml --ghosts 2 | grep '"order_traced":2'
-      - name: Check sequential SIMD instructions and bitwise parity
+      - name: Check sequential SIMD widths, bitwise parity and timings
         run: uv run --no-project --python 3.12 scripts/check_ordered_simd.py
       - uses: actions/upload-artifact@v7
         if: github.ref_type == 'tag' || matrix.os == 'ubuntu-latest'
