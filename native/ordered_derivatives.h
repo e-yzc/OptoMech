@@ -1,5 +1,6 @@
 #pragma once
 #include "ordered_merit.h"
+#include "dual.h"
 
 namespace om::ordered {
 // A thickness or gap translates the entire suffix. In local coordinates
@@ -7,7 +8,29 @@ namespace om::ordered {
 struct Variation {
     std::size_t face;
     double distance, curvature;
+    std::size_t dependent=std::size_t(-1);
+    double response=0;
+
+    double dc(std::size_t k) const {
+        return (face==k ? curvature : 0.)+(dependent==k ? response : 0.);
+    }
 };
+
+// Differentiate the same reduced-slope recurrence as focal_lengths.
+// The last air gap translates the sensor and cannot change lens power.
+inline double focal_slope(const std::vector<Face>& faces,const Variation& v,bool back) {
+    ad::Dual height=1,slope=0;
+    for (std::size_t k=0;k+1<faces.size();++k) {
+        const double after=faces[k+1].index;
+        const ad::Dual curvature(faces[k].curvature,v.dc(k));
+        slope=slope-(after-faces[k].index)*curvature*height;
+        if (k+2<faces.size()) {
+            const ad::Dual length(faces[k+1].vertex-faces[k].vertex,v.face==k+1 ? v.distance : 0.);
+            height=height+slope*length/after;
+        }
+    }
+    return ((back ? height : ad::Dual(1))/(0-slope)).derivative;
+}
 
 // At the nominal ray's z, x and y describe the displacement of the ray
 // line, not the moving intersection. The other entries differentiate
@@ -44,8 +67,8 @@ inline bool differentiate_face(const Face& face, std::size_t k, std::size_t n,
         dlog[i]=-factor*(rs/(ds*ds)+rp/(dp*dp))/(1-.5*(rs*rs+rp*rp));
     }
     for (std::size_t j=0;j<vars.size();++j) {
-        if (vars[j].face>k) continue;
-        const double dc=vars[j].face==k ? vars[j].curvature : 0.;
+        if (vars[j].face>k && vars[j].dependent>k) continue;
+        const double dc=vars[j].dc(k);
         const double dl=vars[j].face==k ? vars[j].distance : 0.;
         auto& d=tangent[j];
         for (std::size_t i=0;i<n;++i) {
@@ -78,7 +101,7 @@ inline bool evaluate_spot(const std::vector<Face>& faces, const std::vector<Vari
                           double* out, double& measured) {
     const auto blocks=(rays+strip-1)/strip;
     std::size_t first=faces.size();
-    for (const auto& v:vars) first=std::min(first,v.face);
+    for (const auto& v:vars) first=std::min(first,std::min(v.face,v.dependent));
     const auto jobs=rays<parallel_threshold ? 1 : std::min(blocks,workers);
     const auto bytes=rays*(sizeof(MeritSample)+vars.size()*sizeof(double))+blocks*sizeof(Summary)
                     +jobs*vars.size()*sizeof(Tangent);

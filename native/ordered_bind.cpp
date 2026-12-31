@@ -1,6 +1,7 @@
 #include "aberrations.h"
 #include "ordered_design.h"
 #include "surface_derivatives.h"
+#include "buchdahl.h"
 #include "surface_normal.h"
 #include "ordered_variant.h"
 #include "ordered_tilt.h"
@@ -316,12 +317,33 @@ void bind_ordered(nb::module_& m) {
         return out.array();
     },"rays"_a.noconvert(),"slopes"_a.noconvert(),"center"_a,"power"_a,"mean"_a,"gram"_a);
     using Change=std::tuple<std::size_t,int,double>;
+    m.def("model_glass_gradient", [](double nd,double vd,double wavelength) {
+        using om::ad::Dual;
+        const double d=wavelength/1000-.5875618;
+        if (!(nd>1 && vd>0 && 1+2.5*d>0)) throw nb::value_error("Invalid model glass or wavelength");
+        return Coordinates{optomech::buchdahl(Dual(nd,1),Dual(vd),d).derivative,
+                           optomech::buchdahl(Dual(nd),Dual(vd,1),d).derivative};
+    });
+    m.def("surface_focal_gradient", [table](Table data,const Column& a2,const Mirrors& mirrors,
+                                             const std::vector<Change>& changes,bool back) {
+        if (data.shape(0)<2) throw nb::value_error("Expected a surface table");
+        const auto faces=table(data,true,a2,mirrors);
+        Column gradient;
+        for (auto [index,kind,scale]:changes) {
+            auto v=surface::variable(faces,index,kind,scale);
+            om::ad::Dual y=1,slope=0;
+            surface::paraxial(faces,v,faces.size()-1,y,slope);
+            if (slope.value==0.) throw nb::value_error("Afocal system");
+            gradient.push_back(((back ? y : om::ad::Dual(1)) / (0-slope)).derivative);
+        }
+        return gradient;
+    });
     m.def("surface_bundle", [table,open_stop](Table data,double launch,double distance,double pupil,
               double power,Coordinates field,std::size_t stop,bool iterative,const Column& a2,
               const Mirrors& mirrors,const Column& throughput,std::size_t count,std::size_t batch,
               std::size_t workers,const std::vector<Change>& changes,std::optional<Matrix> points,
               std::optional<Matrix> cached,bool save,std::size_t offset,std::size_t total,
-              std::size_t group) -> nb::object {
+              std::size_t group,std::optional<std::size_t> dependent,const Column& dc) -> nb::object {
         if (!total) total=count;
         if (!count || count>5000000 || !batch || !workers || changes.empty() || changes.size()>256 ||
             !group || group>64 || total>5000000 || offset>total || count>total-offset ||
@@ -333,11 +355,21 @@ void bind_ordered(nb::module_& m) {
         if (iterative) open_stop(faces,stop,radius);
         std::size_t first=faces.size();
         std::vector<surface::Variable> vars;
+        bool coupled=dependent.has_value();
+        if (dependent) {
+            if (*dependent>=faces.size()-1 || dc.size()!=changes.size())
+                throw nb::value_error("Invalid dependent curvature");
+            first=*dependent;
+        }
         for (auto [index,kind,scale]:changes) {
-            if (index>=faces.size() || kind<surface::gap || kind>49 || !std::isfinite(scale))
-                throw nb::value_error("Invalid surface derivative");
+            auto v=surface::variable(faces,index,kind,scale);
+            if (dependent) {
+                v.dependent=*dependent;
+                v.dc=dc[vars.size()];
+            }
+            coupled|=kind==surface::glass;
             first=std::min(first,index);
-            vars.push_back({index,kind,scale});
+            vars.push_back(v);
         }
         if (((save || cached) && first<=stop) ||
             (cached && (save || cached->shape(1)!=8)) || (points && points->shape(1)!=2))
@@ -360,7 +392,8 @@ void bind_ordered(nb::module_& m) {
             for (std::size_t j=0;j<vars.size() && ok;j+=group) {
                 const std::vector<surface::Variable> part(vars.begin()+j,vars.begin()+std::min(j+group,vars.size()));
                 const double* prior=cached ? cached->data() : (save && j ? prefix.data() : nullptr);
-                ok=surface::bundle(faces,part,launch,distance,pupil,power,field,stop,radius,
+                const auto trace=coupled ? surface::bundle<true> : surface::bundle<false>;
+                ok=trace(faces,part,launch,distance,pupil,power,field,stop,radius,
                     points ? points->data() : nullptr,count,std::min(count,batch),std::min(workers,std::size_t(256)),
                     first,prior,save && !j ? prefix.data() : nullptr,rays.data(),columns.data()+3*j*count,offset,total);
             }
@@ -370,7 +403,7 @@ void bind_ordered(nb::module_& m) {
     },"data"_a.noconvert(),"launch"_a,"distance"_a,"pupil"_a,"power"_a,"field"_a,"stop"_a,
       "iterative"_a,"a2"_a,"mirrors"_a,"throughput"_a,"count"_a,"batch"_a,"workers"_a,"changes"_a,
       "points"_a=nb::none(),"cached"_a=nb::none(),"save"_a=false,
-      "offset"_a=0,"total"_a=0,"group"_a=64);
+      "offset"_a=0,"total"_a=0,"group"_a=64,"dependent"_a=nb::none(),"dc"_a=Column{});
     m.def("ordered_trace", [table,open_stop](Table data, double launch, double pupil,
                               double power, double wavelength, std::size_t rays, std::size_t batch,
                               std::size_t workers, std::size_t offset, bool detailed,

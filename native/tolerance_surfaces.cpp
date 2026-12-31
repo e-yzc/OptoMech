@@ -1,4 +1,5 @@
 #include "tolerance.h"
+#include "buchdahl.h"
 #include "ordered.h"
 #include <algorithm>
 #include <cmath>
@@ -20,17 +21,11 @@ double extended(const Value& v) {
     return v.number();
 }
 
-// Match the exchange model's three-term Buchdahl fit for Nd/Vd glasses.
-// Coefficients from Optiland 0.7.1, BuchdahlDModel (see LICENSE.buchdahl).
 double model_index(double nd,double vd,double wavelength) {
     require(nd>1 && vd>0,"invalid model glass");
-    double d=wavelength/1000-.5875618;
+    const double d=wavelength/1000-.5875618;
     require(1+2.5*d>0,"wavelength below model glass dispersion pole");
-    double w=d/(1+2.5*d), u=1/vd;
-    double c1=.004160+nd*(.002330-.003697*nd)+u*(4.462559-4.697604*nd+2.326660*u);
-    double c2=.066434-.037014*nd*nd+u*(-7.636396+5.551013*nd+12.597434*u);
-    double c3=-.032218-.009654*nd*nd+u*(2.230357+1.934983*nd-103.318994*u);
-    return nd+w*(c1+w*(c2+w*c3));
+    return buchdahl(nd,vd,d);
 }
 
 Frame axes_at(const Frame& axes,const Vec& angles) {

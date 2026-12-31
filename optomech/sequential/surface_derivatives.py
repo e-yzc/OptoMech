@@ -13,7 +13,7 @@ _MAX_TANGENTS = 4_000_000
 _GROUP_SIZE = 64
 
 
-def variations(spec, variables):
+def variations(spec, variables, wave):
     """Map surface numbers to native rows. Gaps translate the following suffix."""
     changes = []
     for row in variables:
@@ -29,6 +29,12 @@ def variations(spec, variables):
                 c = 1 / spec.surfaces[i].radius
                 scale *= -c * c
             changes.append((i - 1, -1, scale))
+        elif key in ("material", "abbe"):
+            face = spec.surfaces[i]
+            if face.abbe is not None:
+                dn = native.model_glass_gradient(face.material, face.abbe, wave)
+                scale *= dn[int(key == "abbe")]
+            changes.append((i - 1, -3, scale))
         elif key == "conic":
             changes.append((i - 1, 0, scale))
         elif key.startswith("a") and key[1:].isdigit():
@@ -36,6 +42,45 @@ def variations(spec, variables):
         else:
             return None
     return changes
+
+
+class Directions:
+    """Wavelength-specific index seeds and one shared dependent curvature."""
+
+    def __init__(self, trace, seeds, constraint):
+        self.seeds = seeds
+        self.dependent = None if constraint is None else constraint["surface"] - 1
+        self.dc = None
+        if constraint is not None:
+            # F(x,c(x)) = target at the specified wavelength. The resulting
+            # physical curvature (and its derivative) applies to all colours.
+            i = trace.system.wavelengths_nm.index(constraint["wavelength_nm"])
+            partial = self._partials(trace, i, constraint["measure"])
+            if not math.isfinite(partial[-1]) or not partial[-1]:
+                raise ValueError("singular dependent curvature")
+            self.dc = -partial[:-1] / partial[-1]
+            if not np.isfinite(self.dc).all():
+                raise ValueError("nonfinite dependent curvature")
+
+    def __len__(self):
+        return len(self.seeds[0])
+
+    def _partials(self, trace, i, name):
+        changes = self.seeds[i]
+        if self.dependent is not None:
+            changes = [*changes, (self.dependent, -1, 1.0)]
+        return np.asarray(native.surface_focal_gradient(
+            trace.tables[i], trace.a2, trace.mirror, changes, name == "focal_position_mm"
+        ))
+
+    def focal(self, trace, i, name):
+        try:
+            partial = self._partials(trace, i, name)
+        except (ValueError, ArithmeticError):
+            return None
+        if self.dc is None:
+            return partial
+        return partial[:-1] + partial[-1] * self.dc
 
 
 class SurfaceDerivatives:
@@ -49,13 +94,18 @@ class SurfaceDerivatives:
         self.variables = problem.variables
         self.samples = problem.samples
         self.batch = problem.batch
+        self.constraint = problem.plan.get("focal_constraint")
+        self.dispersive = any(v["vary"] in ("material", "abbe") for v in self.variables)
+        self.focal_only = all(g["measure"] in ("effective_focal_length_mm", "focal_position_mm")
+                              for g in problem.goals)
         self.enabled = (
             problem.plan.get("jacobian", "auto") == "auto"
             and not problem.vignette
-            and "focal_constraint" not in problem.plan
             and len(self.variables) <= 256
-            and all(goal["measure"] in ("polychromatic_rms_mm", "rms_radius_mm", "centroid_x_mm", "centroid_y_mm")
-                    for goal in problem.goals)
+            and all(goal["measure"] in (
+                "polychromatic_rms_mm", "rms_radius_mm", "centroid_x_mm", "centroid_y_mm",
+                "effective_focal_length_mm", "focal_position_mm",
+            ) for goal in problem.goals)
             and not any(s.transformed or s.coordinate_break for s in problem.spec.surfaces)
             and not any(v["vary"].startswith(("tilt_", "decenter_")) for v in self.variables)
         )
@@ -66,7 +116,22 @@ class SurfaceDerivatives:
         self.cacheable = count * 8 * 8 <= 96 * 1024**2 and all(
             v["surface"] > stop or (v["surface"] == stop and v["vary"] == "thickness")
             for v in self.variables
-        )
+        ) and (self.constraint is None or self.constraint["surface"] > stop)
+
+    def directions(self, trace):
+        waves = trace.system.wavelengths_nm
+        try:
+            if self.dispersive:
+                seeds = [variations(trace.system, self.variables, wave) for wave in waves]
+            else:
+                seeds = [variations(trace.system, self.variables, waves[0])] * len(waves)
+            if not seeds[0] or (self.dispersive and any(
+                not math.isfinite(scale) for rows in seeds for _, _, scale in rows
+            )):
+                return None
+            return Directions(trace, seeds, self.constraint)
+        except (ValueError, ArithmeticError):
+            return None
 
     def bundle(self, trace, i, field, power, changes, start=0, count=None):
         size = trace.rays if count is None else count
@@ -78,7 +143,8 @@ class SurfaceDerivatives:
             data = native.surface_bundle(
                 trace.tables[i], trace.launch, trace.distance, trace.pupil, power, field,
                 trace.stop_index, trace.iterative, trace.a2, trace.mirror, trace.throughput,
-                size, self.batch, workers(), changes, points, saved, save, start, trace.rays, _GROUP_SIZE,
+                size, self.batch, workers(), changes.seeds[i], points, saved, save, start, trace.rays, _GROUP_SIZE,
+                changes.dependent, [] if changes.dc is None else changes.dc.tolist(),
             )
         except ValueError as exc:
             raise SceneError(str(exc)) from None

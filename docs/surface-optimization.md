@@ -137,11 +137,20 @@ limit rejects verification. A missed tolerance clears `target_met`.
 
 The default `jacobian: auto` differentiates a centered surface table in the
 same native pass that traces each field and wavelength. The supported goals
-are polychromatic and monochromatic RMS and x or y centroid. Supported
-variables are signed inter-surface thicknesses, radius or curvature, conic
-and even sag coefficients from A2 through A98. The derivatives include the
+are polychromatic and monochromatic spot RMS, x or y centroid, effective
+focal length and signed back focus. Supported variables include signed
+inter-surface thicknesses, radius or curvature, conic, even sag coefficients
+from A2 through A98, numeric material index and model-glass Abbe number. The derivatives include the
 surface intersection, changes in the unit normal, refraction or reflection,
 Fresnel power, the weighted centroid and normalization of ray weights.
+
+Native forward-mode differentiation propagates changes in model-glass Nd
+and Vd through the dispersion formula at each wavelength. Changes in index
+affect refraction and Fresnel weights at both glass boundaries. A focal
+constraint determines one curvature at the specified wavelength. Its
+derivative applies to that surface at every wavelength, including when
+the surface affects the entrance pupil. A solve with only paraxial goals
+still traces the physical rays for throughput checks.
 
 If a variable moves the pupil, the solver differentiates the paraxial
 entrance position or solves for the launch correction that holds the
@@ -153,9 +162,8 @@ The optional cache is limited to 96 MiB. Independent pupil verification
 always traces from the source.
 
 Set `jacobian: finite-difference` under `optimize` to force full retraces.
-The solver also uses numerical differences for changing materials, object
-distance, transformed surfaces, dependent focal constraints, paraxial focal
-or OPD goals and searches that allow clipping. Singular derivatives and more
+The solver also uses numerical differences for changing object distance,
+transformed surfaces, OPD goals and searches that allow clipping. Singular derivatives and more
 than 256 variables also trigger the numerical path.
 
 For analytical solves, the native trace processes up to 64 variable directions

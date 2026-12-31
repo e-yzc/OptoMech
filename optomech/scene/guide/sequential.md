@@ -52,12 +52,13 @@ step to the bounds, use `--strategy projected` with `--optimize`,
 `pair.optimize(strategy="projected")` in Python or `strategy="projected"`
 with `optimize=true` in MCP.
 
-Spherical prescriptions targeting zero RMS spot radius use an analytical
-Jacobian for radii, thicknesses and air gaps. It
-accounts for the changes in refraction, Fresnel power and spot centroid
-at each field and wavelength. The solver falls back to finite differences
-for dependent radii, aspheres, other objectives, near-singular rays or
-when the derivative workspace would exceed its memory budget.
+For spherical lens lists, the solver differentiates radii, thicknesses
+and air gaps for zero-target RMS spots, effective focal length and back
+focus. These objectives can be combined. Native forward-mode derivatives
+follow a dependent radius through each wavelength and field. Spot derivatives
+include refraction, Fresnel power and the weighted centroid. The solver falls
+back to finite differences for aspheric lens lists, OPD, nonzero spot targets,
+near-singular rays or when the derivative workspace exceeds its budget.
 
 For an experimental alternative, use `--strategy trust-region` or
 `strategy="trust-region"` in Python and MCP. When numerical derivatives

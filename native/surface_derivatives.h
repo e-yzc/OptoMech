@@ -1,16 +1,63 @@
 #pragma once
 #include "ordered.h"
+#include "dual.h"
 
 namespace om::ordered::surface {
 
 // The surface table uses signed vertex separations, curvature, conic and
 // coefficients of u^p, u=x²+y². Scale includes the optimizer's box width.
-enum Parameter { gap=-2, curvature=-1, conic=0 };
+enum Parameter { glass=-3, gap=-2, curvature=-1, conic=0 };
 struct Variable {
     std::size_t face;
     int power;
     double scale;
+    // A glass changes the index on both sides of any intervening mirrors.
+    std::size_t exit_face=std::size_t(-1);
+    std::size_t dependent=std::size_t(-1);
+    double dc=0;
+
+    double ratio(const Face& f,std::size_t i) const {
+        if (power!=glass || f.mirror) return 0;
+        const double after=f.index/f.ratio;
+        if (i==face) return (ad::Dual(f.index)/ad::Dual(after,scale)).derivative;
+        if (i==exit_face) return (ad::Dual(f.index,scale)/after).derivative;
+        return 0;
+    }
 };
+
+inline Variable variable(const std::vector<Face>& faces,std::size_t index,int kind,double scale) {
+    if (index>=faces.size() || kind<glass || kind>49 || !std::isfinite(scale))
+        throw std::invalid_argument("Invalid surface derivative");
+    Variable v{index,kind,scale};
+    if (kind==glass) {
+        if (faces[index].mirror || index+1==faces.size())
+            throw std::invalid_argument("Expected a transmitting interface for glass derivative");
+        v.exit_face=index+1;
+        while (v.exit_face<faces.size() && faces[v.exit_face].mirror) ++v.exit_face;
+    }
+    return v;
+}
+
+// Use the same paraxial update for the entrance pupil and the focal goals.
+// A gap variable belongs to the following vertex.
+inline void paraxial(const std::vector<Face>& faces,const Variable& v,std::size_t end,
+                     ad::Dual& y,ad::Dual& slope) {
+    for (std::size_t i=0;i<end;++i) {
+        const auto& f=faces[i];
+        const ad::Dual mu(f.mirror ? -1. : f.ratio,v.ratio(f,i));
+        double dc=i==v.dependent ? v.dc : 0.;
+        if (i==v.face) {
+            if (v.power==curvature) dc+=v.scale;
+            if (v.power==1) dc+=2*v.scale;
+        }
+        const ad::Dual c(f.curvature+(f.profile ? 2*f.profile->f[physics::NF] : 0.),dc);
+        slope=mu*slope+(mu-1)*c*y;
+        if (i+2<faces.size()) {
+            const ad::Dual length(faces[i+1].vertex-f.vertex,i+1==v.face && v.power==gap ? v.scale : 0.);
+            y=y+length*slope;
+        }
+    }
+}
 
 // Differentials of the physical hit (z relative to its vertex), unit
 // direction and log power. Two extra columns can follow the launch XY.
@@ -37,6 +84,7 @@ inline std::pair<double,double> partial(int power,double c,double k,double u,dou
 
 // Reuse each nominal intersection for all columns. Differentiate the
 // implicit sag constraint, the normalized normal, Snell and Fresnel in turn.
+template<bool coupled>
 inline bool propagate(const Face& f,std::size_t face,bool image,const Ray& a,const Ray& b,
                       double travel,const std::vector<Variable>& vars,Differential* tangent,
                       std::size_t columns) {
@@ -80,13 +128,18 @@ inline bool propagate(const Face& f,std::size_t face,bool image,const Ray& a,con
         double dh=0,dg=0,dl=0;
         if (j<vars.size()) {
             const auto& v=vars[j];
-            if (face==v.face) {
+            if (face==v.face && v.power!=glass) {
                 if (v.power==gap) dl=v.scale;
                 else {
                     const auto [height,gradient]=partial(v.power,c,k,u,root);
                     dh=v.scale*height;
                     dg=v.scale*gradient;
                 }
+            }
+            if constexpr (coupled) if (face==v.dependent) {
+                const auto [height,gradient]=partial(curvature,c,k,u,root);
+                dh+=v.dc*height;
+                dg+=v.dc*gradient;
             }
         }
         const double x=d.x+travel*d.dx,y=d.y+travel*d.dy,z=d.z+travel*d.dz-dl;
@@ -103,6 +156,25 @@ inline bool propagate(const Face& f,std::size_t face,bool image,const Ray& a,con
         d.dy=factor*d.dy+du*slope*my+bend*dm_y;
         d.dz=factor*d.dz+du*slope*mz+bend*dm_z;
         d.log_power+=loss*du;
+        if constexpr (coupled) {
+            // The existing terms differentiate incidence and the moving
+            // normal at fixed index ratio. Add only the direct ratio term.
+            const double dmu=j<vars.size() ? vars[j].ratio(f,face) : 0.;
+            if (dmu!=0.) {
+                const ad::Dual ratio(mu,dmu);
+                const auto ct=sqrt(1-ratio*ratio*(1-ci*ci));
+                const auto deflection=ratio*ci-ct;
+                d.dx+=dmu*a.dx+deflection.derivative*mx;
+                d.dy+=dmu*a.dy+deflection.derivative*my;
+                d.dz+=dmu*a.dz+deflection.derivative*mz;
+                if (f.throughput<0) {
+                    const auto rs=deflection/(ratio*ci+ct);
+                    const auto rp=(ci-ratio*ct)/(ci+ratio*ct);
+                    const auto transmission=1-.5*(rs*rs+rp*rp);
+                    d.log_power+=transmission.derivative/transmission.value;
+                }
+            }
+        }
     }
     return true;
 }
@@ -129,22 +201,12 @@ inline bool fix_stop(Differential* d,std::size_t n) {
 // with the original height transfer coefficient A.
 inline double entrance_shift(const std::vector<Face>& faces,std::size_t stop,double entrance,
                              double A,const Variable& v) {
-    double y=faces.front().vertex-entrance,slope=1,dy=0,ds=0;
-    for (std::size_t j=0;j<stop;++j) {
-        const auto& f=faces[j];
-        const double mu=f.mirror ? -1. : f.ratio;
-        const double c=f.curvature+(f.profile ? 2*f.profile->f[physics::NF] : 0.);
-        const double dc=j!=v.face ? 0. : v.power==curvature ? v.scale : v.power==1 ? 2*v.scale : 0.;
-        ds=mu*ds+(mu-1)*(dc*y+c*dy);
-        slope=mu*slope+(mu-1)*c*y;
-        const double length=faces[j+1].vertex-f.vertex;
-        dy+=length*ds;
-        if (j+1==v.face && v.power==gap) dy+=v.scale*slope;
-        y+=length*slope;
-    }
-    return dy/A;
+    ad::Dual y=faces.front().vertex-entrance,slope=1;
+    paraxial(faces,v,stop,y,slope);
+    return y.derivative/A;
 }
 
+template<bool coupled>
 inline bool bundle(const std::vector<Face>& faces,const std::vector<Variable>& vars,
                    double launch,double distance,double pupil,double power,Coordinates field,
                    std::size_t stop,double radius,const double* samples,std::size_t count,
@@ -227,7 +289,7 @@ inline bool bundle(const std::vector<Face>& faces,const std::vector<Variable>& v
             if (ray.status!=detected || !(ray.power>0)) return false;
             if (j<first && first>stop) continue;
             if (!(std::abs(before.dz)>1e-10)) return false;
-            if (!propagate(faces[j],j,image,before,ray,(z-start)/before.dz,vars,d,j<=stop ? width : n))
+            if (!propagate<coupled>(faces[j],j,image,before,ray,(z-start)/before.dz,vars,d,j<=stop ? width : n))
                 return false;
             if (aim_derivatives && j==stop && !fix_stop(d,n)) return false;
         }

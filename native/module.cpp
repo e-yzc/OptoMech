@@ -26,7 +26,7 @@ void bind_trace_power(nanobind::module_ &m);
 void bind_spatial(nanobind::module_ &m);
 
 NB_MODULE(_optomech_native, m) {
-    m.attr("ABI_VERSION") = 30;
+    m.attr("ABI_VERSION") = 31;
     bind_geometric(m);
     bind_attach(m);
     bind_mechanics(m);

@@ -172,14 +172,14 @@ struct Design {
         return faces;
     }
 
-    // Spherical spot solves differentiate the nominal trace. Keep the
-    // numerical path for dependent radii, other merits and singular rays.
+    // Combine signed spherical spots with paraxial goals. Retain the
+    // numerical path for OPD, nonzero spot targets and singular rays.
     template<bool derivatives>
     bool spot_evaluation(std::vector<Face>& faces, Evaluation& out) const {
-        if (spec.focal_constraint || pupil_cache.empty()) return false;
+        if (pupil_cache.empty()) return false;
         for (const auto& f:faces) if (f.profile) return false;
-        for (const auto& s:spectra)
-            if (s.goals.size()!=1 || s.goals[0].measure!=spot_radius || s.goals[0].target!=0) return false;
+        for (const auto& s:spectra) for (const auto& g:s.goals)
+            if (g.measure==opd_rms || (g.measure==spot_radius && g.target!=0)) return false;
         std::vector<Variation> vars;
         if constexpr (derivatives) for (std::size_t j=0;j<lenses.size();++j) {
             const auto k=2*lenses[j];
@@ -192,16 +192,50 @@ struct Design {
                 vars.push_back({k+1+(attr=="gap_after"),1.,0.});
             } else return false;
         }
+        if constexpr (derivatives) if (spec.focal_constraint) {
+            const auto& c=*spec.focal_constraint;
+            const auto colour=std::find(spec.wavelengths.begin(),spec.wavelengths.end(),c.wavelength);
+            set_indices(faces,colour-spec.wavelengths.begin());
+            const auto k=2*c.lens+(c.attr=="r2");
+            const bool back=c.measure=="focal_position_mm";
+            const double sensitivity=focal_slope(faces,{k,0.,1.},back);
+            if (!sensitivity || !std::isfinite(sensitivity)) return false;
+            for (auto& v:vars) {
+                v.response=-focal_slope(faces,v,back)/sensitivity;
+                v.dependent=k;
+            }
+        }
         out.data.resize(rows*(1+vars.size()));
-        out.measured.resize(spectra.size());
+        out.measured.reserve(spectra.size());
         std::size_t offset=0;
-        for (std::size_t i=0;i<spectra.size();++i) {
-            const auto& s=spectra[i];
+        for (const auto& s:spectra) {
             set_indices(faces,s.colour);
-            if (!evaluate_spot<derivatives>(faces,vars,launch(),spec.pupil,rays,batch,workers,s.field,pupil_cache.data(),
-                               s.exit_rays.get(),s.goals[0].weight,rows,out.data.data()+offset,out.measured[i]))
-                return false;
-            offset+=s.rows;
+            bool traced=false;
+            for (const auto& g:s.goals) {
+                auto* row=out.data.data()+offset;
+                if (g.measure==spot_radius) {
+                    double rms;
+                    if (!evaluate_spot<derivatives>(faces,vars,launch(),spec.pupil,rays,batch,workers,s.field,
+                                       pupil_cache.data(),s.exit_rays.get(),g.weight,rows,row,rms)) return false;
+                    out.measured.push_back(rms);
+                    traced=true;
+                } else {
+                    const auto [bfl,efl]=focal_lengths(faces);
+                    const bool back=g.measure==focal_position;
+                    const double value=back ? bfl : efl;
+                    out.measured.push_back(value);
+                    row[0]=std::sqrt(g.weight)*(value-g.target);
+                    for (std::size_t j=0;j<vars.size();++j)
+                        row[(j+1)*rows]=std::sqrt(g.weight)*focal_slope(faces,vars[j],back);
+                }
+                offset+=g.rows(rays);
+            }
+            // A focal-only objective still requires every active ray to arrive.
+            if (!traced) {
+                const auto check=trace(faces,launch(),spec.pupil,1.,0.,rays,batch,workers,
+                                       nullptr,nullptr,0,nullptr,nullptr,s.field,pupil_cache.data());
+                if (check.counts[detected]!=rays || !(std::get<0>(check.metrics())>0)) return false;
+            }
         }
         for (double v:out.data) if (!std::isfinite(v)) return false;
         // A detector translation leaves every transmitted direction and

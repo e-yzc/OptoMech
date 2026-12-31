@@ -212,3 +212,101 @@ def test_partial_window_failure_discards_entire_model(monkeypatch):
     h, g = p.normal_equations(x, current)
     assert p.derivatives.numerical == 1
     assert np.isfinite(h).all() and np.isfinite(g).all()
+
+
+def test_model_glass_focal_derivatives_closed_form():
+    # At the d line n=Nd regardless of Vd. For a plano-convex lens,
+    # EFL=R/(n-1) and BFL=EFL-t/n. Columns use normalized box coordinates.
+    spec = System("d line", 3, [587.5618], [
+        Face(thickness=math.inf),
+        Face(stop=True, material=1.5, abbe=50, thickness=6, radius=30, semi_diameter=4),
+        Face(thickness=55), Face(),
+    ], optimize=dict(variables=[var(1, "material", 1.4, 1.6), var(1, "abbe", 30, 70),
+                                var(1, "radius", 20, 40), var(1, "thickness", 4, 8)],
+                     objectives=[dict(measure="effective_focal_length_mm"), dict(measure="focal_position_mm")]))
+    p, x = problem(spec)
+    trial = compare(p, x)
+    np.testing.assert_allclose(trial.columns, [
+        [-24, 0, 40, 0], [(-120 + 6 / 1.5**2) * 0.2, 0, 40, -4 / 1.5]
+    ], atol=1e-12)
+    assert trial.rms_mm > 0  # focal-only solves still check real rays
+
+
+@pytest.mark.parametrize("aiming", ["iterative", "paraxial"])
+@pytest.mark.parametrize("constraint", [None, "effective_focal_length_mm", "focal_position_mm"])
+def test_dispersive_entrance_and_constrained_focus(aiming, constraint, monkeypatch):
+    from optomech.sequential import surface_derivatives as sd
+
+    spec = System("dispersive pupil", 2, [486.1, 587.6, 656.3], [
+        Face(thickness=100),
+        Face(material=1.55, abbe=53, thickness=5, radius=38, semi_diameter=6, a2=1e-4),
+        Face(stop=True, thickness=50, radius=-45, semi_diameter=2), Face(),
+    ], fields_deg=[[2, -1]], aiming=aiming, optimize=dict(
+        variables=[var(1, "material", 1.45, 1.65), var(1, "abbe", 30, 75),
+                   var(1, "a2", -0.001, 0.001), var(1, "thickness", 3, 7), var(2, "radius", -60, -35)],
+        objectives=[dict(measure="polychromatic_rms_mm"),
+                    dict(measure="focal_position_mm", wavelength_nm=656.3, target=35),
+                    dict(measure="effective_focal_length_mm", wavelength_nm=486.1, target=37)]))
+    if constraint:
+        spec.optimize["focal_constraint"] = dict(**var(1, "curvature", 0.01, 0.05),
+                                                measure=constraint, target=37, wavelength_nm=587.6)
+    monkeypatch.setattr(sd, "_GROUP_SIZE", 2)
+    p, x = problem(spec)
+    expected = compare(p, x)
+    assert not p.derivatives.cache
+    streamed = _Problem(PreparedPrescription(spec, rays=97), 17, None, stream=True)
+    h, g = streamed.evaluate(x).normal
+    np.testing.assert_allclose(h, expected.columns.T @ expected.columns, rtol=1e-10, atol=1e-12)
+    np.testing.assert_allclose(g, expected.columns.T @ expected.residual, rtol=1e-10, atol=1e-12)
+
+
+def test_index_change_across_mirror_with_fixed_throughput():
+    spec = System("glass return", 3, [550], [
+        Face(thickness=math.inf), Face(stop=True, thickness=2, semi_diameter=3),
+        Face(material=1.55, thickness=4, radius=50, semi_diameter=4, transmittance=0.91, reflectance=0.08),
+        Face(mirror=True, thickness=-3, radius=-60, semi_diameter=5),
+        Face(radius=45, thickness=-30, semi_diameter=5), Face()
+    ], fields_deg=[[1, 0]], optimize=dict(variables=[var(2, "material", 1.4, 1.7), var(3, "radius", -80, -50)]))
+    p, x = problem(spec)
+    compare(p, x)
+    compare(p, x + 0.01)
+    assert p.derivatives.reuses == 1
+
+
+def test_focal_constraint_before_stop_invalidates_fixed_prefix():
+    spec = System("dependent front", 2, [550], [
+        Face(thickness=math.inf), Face(material=1.5, thickness=5, radius=30, semi_diameter=6),
+        Face(stop=True, thickness=2, semi_diameter=2), Face(material=1.6, thickness=4, radius=80),
+        Face(thickness=50), Face(),
+    ], aiming="iterative", optimize=dict(
+        variables=[var(3, "material", 1.5, 1.7), var(3, "radius", 70, 90)],
+        focal_constraint=dict(**var(1, "radius", 15, 70), measure="effective_focal_length_mm",
+                              wavelength_nm=550, target=40)))
+    p, x = problem(spec)
+    compare(p, x)
+    compare(p, x + 0.02)
+    assert not p.derivatives.cache
+
+
+def test_constrained_glass_solve_matches_independent_numerical_search():
+    from optomech.sequential.surface_optimize import _focal
+
+    spec = load_prescription("examples/sequential/optimize_doublet.yaml")
+    spec.surfaces[2].material = 1.517
+    spec.surfaces[2].abbe = 64.0
+    spec.optimize["variables"] += [
+        var(2, "material", 1.48, 1.56), var(2, "abbe", 45, 80), var(3, "radius", -32, -21)
+    ]
+    measure = "effective_focal_length_mm"
+    target = _focal(spec, measure, 587.6)
+    spec.optimize["focal_constraint"] = dict(
+        **var(4, "curvature", -0.05, 0.05), measure=measure, target=target, wavelength_nm=587.6
+    )
+    solved, report = PreparedPrescription(spec, rays=113).optimize()
+    control = replace(spec, optimize={**spec.optimize, "jacobian": "finite-difference"})
+    _, ref = PreparedPrescription(control, rays=113).optimize()
+    assert report["converged"] and ref["converged"]
+    assert report["jacobians"]["numerical"] == ref["jacobians"]["analytical"] == 0
+    assert report["evaluations"] < ref["evaluations"]
+    assert report["merit"] == pytest.approx(ref["merit"], rel=1e-9)
+    assert _focal(solved, measure, 587.6) == pytest.approx(target, abs=1e-10)

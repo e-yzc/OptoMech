@@ -458,3 +458,31 @@ def test_detector_motion_matches_full_retrace(strategy):
         assert measured == reference
     assert p.optimize(fields_deg=fields, strategy=strategy) == p.optimize(
         batch_size=67, fields_deg=fields, strategy=strategy)
+
+
+@pytest.mark.parametrize("dependent", ["front", "rear"])
+def test_constrained_spot_and_focal_columns_match_full_retraces(dependent):
+    from dataclasses import replace
+
+    from optomech.sequential.model import FocalConstraint, Objective, Optimization
+    from optomech.sequential.optimize import _Trials
+
+    pair = load_prescription("examples/sequential/pair.yaml")
+    free = "rear" if dependent == "front" else "front"
+    variables = ((free, "r1", 40., 65.), ("front", "gap_after", 3., 14.), ("front", "thickness", 2., 6.))
+    constraint = FocalConstraint("effective_focal_length_mm", 50., 587.6, dependent, "r1", (40., 65.))
+    goals = (Objective("focal_position_mm", 44., 0.2), Objective("rms_radius_mm"),
+             Objective("effective_focal_length_mm", 50., wavelength_nm=587.6))
+    spec = replace(pair, optimize=Optimization(variables, 10, goals, constraint))
+    trials = _Trials(PreparedPrescription(spec, rays=131), 47, fields_deg=[(0., 0.), (2., -1.)])
+    x = trials.initial
+    residual, jac, _ = trials.evaluate(x, True)
+    np.testing.assert_allclose(residual, trials.evaluate(x, False)[0], atol=1e-13)
+    for j in range(len(x)):
+        step = np.zeros_like(x)
+        step[j] = 2e-4
+        plus, minus = (trials.evaluate(x + sign * step, False)[0] for sign in (1, -1))
+        np.testing.assert_allclose(jac[:, j], (plus - minus) / (2 * step[j]), atol=2e-10, rtol=1e-6)
+    # The dependent curvature holds the green EFL fixed in both fields.
+    for index in (3 * (1 + 2 * 131), 4 * (1 + 2 * 131) + 1):
+        np.testing.assert_allclose(jac[index], 0., atol=1e-13)

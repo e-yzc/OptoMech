@@ -12,7 +12,7 @@ import numpy as np
 from ..scene.values import SceneError, _check_keys, _is_number
 from .design import PreparedPrescription, normalize_fields
 from .exchange.model import Face, System
-from .surface_derivatives import SurfaceDerivatives, spot_columns, variations
+from .surface_derivatives import SurfaceDerivatives, spot_columns
 from .surface_pupil import pupil_samples, validate_pupil
 from .surfaces import SurfaceTrace
 
@@ -416,8 +416,9 @@ class _Problem:
         constraint = _constrain(spec, self.plan["focal_constraint"]) if "focal_constraint" in self.plan else None
         clearance = _check_glass(spec, self.plan.get("min_clearance_mm", 0.0))
         trace = SurfaceTrace(spec, self.rays)
-        changes = variations(spec, self.variables) if derivatives and self.derivatives.enabled else None
-        deferred = bool(changes) and self.derivatives.oversized(trace)
+        changes = self.derivatives.directions(trace) if derivatives and self.derivatives.enabled else None
+        focal_only = self.derivatives.focal_only
+        deferred = bool(changes) and not focal_only and self.derivatives.oversized(trace)
         if deferred and not self.stream:
             # Explicit dense diagnostics keep their numerical fallback.
             changes = None
@@ -437,11 +438,13 @@ class _Problem:
             for i, power in enumerate(trace.powers):
                 if not power:
                     continue
-                data = self.derivatives.bundle(trace, i, field, power, changes) if changes and not deferred else None
+                data = None
+                if changes and not deferred and not focal_only:
+                    data = self.derivatives.bundle(trace, i, field, power, changes)
                 if data is None:
                     # Oversized fields need the nominal centroid before replay.
                     # Otherwise retry failed tangents with full diagnostics.
-                    if not deferred:
+                    if not deferred and not focal_only:
                         changes = None
                     block = trace.run(i, field, self.batch, detailed=True, samples=self.samples)
                     rays = block[-1]
@@ -507,7 +510,16 @@ class _Problem:
                         scale *= trace.powers[index]
                     error = signed if signed is not None and target == 0 else np.array([value - target])
                     parts.append(math.sqrt(scale) * error)
-                    if changes and self.stream:
+                    if changes and name in _FOCAL:
+                        row_derivative = changes.focal(trace, index, name)
+                        if row_derivative is None or not np.isfinite(row_derivative).all():
+                            changes = None
+                        elif self.stream:
+                            hessian += scale * np.outer(row_derivative, row_derivative)
+                            gradient += scale * (value - target) * row_derivative
+                        else:
+                            columns.append(math.sqrt(scale) * row_derivative[None, :])
+                    elif changes and self.stream:
                         normal = self.derivatives.reduce(
                             trace, field, changes, bundles, slopes, index,
                             combined if poly else bundles[index], name, value, target,
