@@ -105,7 +105,8 @@ def test_back_focus_eliminates_radius_through_thickness_trials():
         PreparedPrescription(prescription_from_dict(data)).optimize()
 
 
-def test_jacobian_bitwise_across_ray_and_column_schedules(monkeypatch):
+@pytest.mark.parametrize("with_opd", [False, True])
+def test_jacobian_bitwise_across_ray_and_column_schedules(monkeypatch, with_opd):
     from dataclasses import replace
 
     from optomech.sequential.model import Objective, Optimization
@@ -114,7 +115,10 @@ def test_jacobian_bitwise_across_ray_and_column_schedules(monkeypatch):
     pair = load_prescription("examples/sequential/pair.yaml")
     variables = (("front", "r1", 46., 54.), ("front", "thickness", 2., 6.),
                  ("front", "gap_after", 3., 14.), ("rear", "gap_after", 40., 48.))
-    plan = Optimization(variables, 1, (Objective("rms_radius_mm"), Objective("opd_rms_mm")))
+    goals = (Objective("rms_radius_mm", weight=2.),)
+    if with_opd:
+        goals += (Objective("opd_rms_mm"),)
+    plan = Optimization(variables, 1, goals)
     p = PreparedPrescription(replace(pair, optimize=plan), rays=2051)
 
     def evaluate(workers, batch):
@@ -123,9 +127,40 @@ def test_jacobian_bitwise_across_ray_and_column_schedules(monkeypatch):
         matrix, measured = trials.engine.evaluate(trials.initial, True)
         return matrix.tobytes(), measured
 
-    # A single large batch uses ray parallelism. Shorter batches queue
-    # more column pairs than workers, with a partial strip at the end.
+    # Compare full-pupil scheduling with multiple batches, including a
+    # partial strip at the end and two different chief-ray references.
     assert evaluate(1, p.rays) == evaluate(2, p.rays) == evaluate(2, 1024)
+
+
+@pytest.mark.parametrize("strategy", ["active-set", "trust-region", "projected"])
+def test_spot_jacobian_matches_retrace_at_bound(strategy):
+    from dataclasses import replace
+
+    from optomech.sequential.model import Optimization
+
+    pair = load_prescription("examples/sequential/pair.yaml")
+    # Branches are deliberately out of surface order. The front radius
+    # starts at its upper bound, requiring an inward forward difference.
+    variables = (("rear", "gap_after", 40., 48.), ("front", "r1", 46., 50.),
+                 ("rear", "r1", 46., 54.))
+    lenses = (pair.lenses[0], replace(pair.lenses[1], conic1=-.2))
+    p = PreparedPrescription(replace(pair, lenses=lenses, optimize=Optimization(variables, 8)), rays=129)
+    fields = [(0., 0.), (1., -2.)]
+    assert p.optimize(strategy=strategy, fields_deg=fields) == p.optimize(
+        strategy=strategy, fields_deg=fields, batch_size=63)
+
+
+def test_spot_jacobian_preserves_clipped_pupil_error():
+    from dataclasses import replace
+
+    from optomech.scene import SceneError
+
+    pair = load_prescription("examples/sequential/pair.yaml")
+    lenses = (pair.lenses[0], replace(pair.lenses[1], diameter=3.))
+    p = PreparedPrescription(replace(pair, lenses=lenses), rays=129)
+    for batch in (p.rays, 63):
+        with pytest.raises(SceneError, match="unvignetted pupil"):
+            p.optimize(batch_size=batch)
 
 
 def test_sequential_pupil_transfer():

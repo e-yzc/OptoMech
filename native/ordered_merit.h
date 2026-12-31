@@ -53,6 +53,16 @@ inline double focal_radius(std::vector<Face>& faces, std::size_t k, bool back, d
     return -b/a;
 }
 
+inline void spot_residuals(const MeritSample* detail, std::size_t rays, double weight, double w,
+                           double x, double y, double* out, const double* left=nullptr, double span=1.) {
+    for (std::size_t i=0;i<rays;++i) {
+        const auto scale=std::sqrt(weight*detail[i].weight/w);
+        const double u=scale*(detail[i].x-x), v=scale*(detail[i].y-y);
+        out[2*i]=left ? (u-left[2*i])/span : u;
+        out[2*i+1]=left ? (v-left[2*i+1])/span : v;
+    }
+}
+
 inline void residuals(const std::vector<Face>& faces, double launch, double pupil, std::size_t rays,
                       std::size_t batch, std::size_t workers, const std::vector<Objective>& goals,
                       double* residual, double* measured, std::array<double,2> field,const Coordinates* pupil_cache,
@@ -87,13 +97,13 @@ inline void residuals(const std::vector<Face>& faces, double launch, double pupi
         *measured++ = values[goal.measure];
         if (goal.rows(rays) == 1) {
             *residual++ = std::sqrt(goal.weight)*(values[goal.measure]-goal.target);
+        } else if (goal.measure == spot_radius) {
+            spot_residuals(detail.data(),rays,goal.weight,w,x,y,residual);
+            residual+=2*rays;
         } else {
             for (std::size_t i=0; i<rays; ++i) {
                 const auto weight = std::sqrt(goal.weight*detail[i].weight/w);
-                if (goal.measure == spot_radius) {
-                    *residual++ = weight*(detail[i].x-x);
-                    *residual++ = weight*(detail[i].y-y);
-                } else *residual++ = weight*sphere[i];
+                *residual++ = weight*sphere[i];
             }
         }
     }
@@ -107,6 +117,7 @@ class PrefixBank {
     std::vector<std::size_t> starts;
     std::size_t step=0, blocks=0;
 
+public:
     static bool same(const Face& a, const Face& b) {
         // Compare each scalar bitwise, including the sign of zero.
         auto equal=[](double x, double y) { return !std::memcmp(&x,&y,sizeof(x)); };
@@ -114,7 +125,6 @@ class PrefixBank {
             && equal(a.radius_sq,b.radius_sq) && equal(a.index,b.index) && equal(a.ratio,b.ratio);
     }
 
-public:
     PrefixBank(const std::vector<std::vector<Face>>& tables, double launch, double pupil,
                std::size_t rays, std::size_t batch, std::size_t workers, std::array<double,2> field,
                const Coordinates* points, bool forward, std::size_t jobs) {
@@ -181,6 +191,105 @@ public:
     }
 };
 
+// For signed spot residuals, visit the pupil once for the whole
+// Jacobian. Fork each perturbation at its first changed face while the
+// nominal strip is still in local storage. Only detector samples survive across strips.
+inline bool spot_jacobian(const std::vector<std::vector<Face>>& tables, double launch, double pupil,
+                          std::size_t rays, std::size_t workers, const Coordinates* points,
+                          double weight, const double* spans, double* result, double* measured,
+                          std::size_t stride, std::array<double,2> field, bool forward) {
+    const auto blocks=(rays+strip-1)/strip;
+    const auto count=tables.size();
+    const std::size_t first=measured ? 0 : (forward ? 2 : 1);
+    const std::size_t step=forward ? 2 : 1;
+    const auto end=tables.front().size()-1;
+    const auto vertex=tables.front().front().vertex;
+    const Illumination beam(field,launch-vertex);
+    // Bound temporary storage independently of the number of columns.
+    if (count>16*1024*1024/(rays*sizeof(MeritSample)+blocks*sizeof(Summary))) return false;
+    std::vector<Summary> totals(count);
+    std::vector<std::pair<std::size_t,std::size_t>> branches;
+    for (std::size_t j=first;j<count;j+=step) {
+        const auto& faces=tables[j];
+        // A moved entrance vertex changes the launch for tilted fields.
+        if (faces.size()!=end+1 || (beam.tilted && faces.front().vertex!=vertex)) return false;
+        centre_on_chief<false>(totals[j],beam,faces,launch,1./rays);
+        std::size_t k=0;
+        if (!j) k=end;
+        else while (k<end && PrefixBank::same(tables[0][k],faces[k])) ++k;
+        branches.emplace_back(k,j);
+    }
+    std::sort(branches.begin(),branches.end());
+    std::unique_ptr<MeritSample[]> samples(new (std::nothrow) MeritSample[count*rays]);
+    if (!samples) return false;
+    std::vector<Summary> partial(count*blocks);
+    std::atomic<bool> invalid{false};
+    parallel_for(blocks,workers,[&](auto begin,auto stop) {
+        Columns nominal[2], trial[2];
+        for (auto b=begin;b<stop;++b) {
+            const auto base=b*strip, n=std::min(strip,rays-base);
+            launch_strip(nominal[0],beam,launch,pupil,1./rays,points,rays,base,n);
+            std::size_t k=0;
+            for (const auto& [start,j]:branches) {
+                for (;k<start;++k) {
+                    if (!transmit_strip<false>(tables[0][k],n,nominal[k%2],nominal[1-k%2])) {
+                        invalid=true;
+                        return;
+                    }
+                }
+                const auto& faces=tables[j];
+                const Columns* in=&nominal[k%2];
+                for (auto f=k;f<end;++f) {
+                    if (!transmit_strip<false>(faces[f],n,*in,trial[f%2])) {
+                        invalid=true;
+                        return;
+                    }
+                    in=&trial[f%2];
+                }
+                auto& sum=partial[j*blocks+b];
+                auto* out=samples.get()+j*rays+base;
+                const auto& plane=faces.back();
+                for (std::size_t i=0;i<n;++i) {
+                    // At zero curvature the only finite root is -lz/dz.
+                    const double t=physics::root_ratio(plane.vertex-in->z[i],in->dz[i]);
+                    const double x=in->x[i]+t*in->dx[i], y=in->y[i]+t*in->dy[i], w=in->w[i];
+                    if (!(t>1e-9 && x*x+y*y<=plane.radius_sq)) {
+                        invalid=true;
+                        return;
+                    }
+                    out[i]={x,y,w};
+                    sum.weight.add(w);
+                    const double dx=x-totals[j].chief_x, dy=y-totals[j].chief_y;
+                    sum.sx.add(w*dx);
+                    sum.sy.add(w*dy);
+                    if (!j) sum.sr2.add(w*(dx*dx+dy*dy));
+                }
+            }
+        }
+    });
+    // Preserve the regular trace's loss classification and exception order.
+    if (invalid) return false;
+    for (std::size_t j=first;j<count;j+=step) {
+        auto& sum=totals[j];
+        for (std::size_t b=0;b<blocks;++b) sum.merge(partial[j*blocks+b]);
+        const auto [w,x,y,rms,opl]=sum.metrics();
+        if (!(w>0)) return false;
+        if (!j) *measured=rms;
+        // Stage each left residual in its output column, then overwrite
+        // it with the derivative. Forward steps use the nominal column.
+        auto* out=result+((j+1)/2)*stride;
+        const auto* detail=samples.get()+j*rays;
+        if (!j || j%2) {
+            spot_residuals(detail,rays,weight,w,x,y,out);
+        } else {
+            const auto span=spans[j/2-1];
+            if (!forward && !(span>0)) return false;
+            spot_residuals(detail,rays,weight,w,x,y,out,forward ? result : out,span);
+        }
+    }
+    return true;
+}
+
 // The first table is the nominal design. Successive validated table pairs are
 // the left and right perturbations. Forward columns use the nominal residual
 // in place of the left perturbation and can have a negative span at a bound.
@@ -189,6 +298,10 @@ inline void equations(const std::vector<std::vector<Face>>& tables, double launc
                       const std::vector<Objective>& goals, std::size_t rows, const double* spans,
                       double* result, double* measured, std::array<double,2> field, std::size_t stride,
                       const Coordinates* pupil_cache, bool forward=false, Resume fixed={}) {
+    if (tables.size()>=5 && pupil_cache && batch>=rays &&
+        goals.size()==1 && goals[0].measure==spot_radius && goals[0].target==0 &&
+        spot_jacobian(tables,launch,pupil,rays,workers,pupil_cache,goals[0].weight,spans,result,measured,stride,field,forward))
+        return;
     // With an accepted trial the caller already has the nominal residual.
     if (measured) residuals(tables[0], launch, pupil, rays, batch, workers, goals, result, measured, field,pupil_cache,fixed);
     const auto variables = tables.size()/2;

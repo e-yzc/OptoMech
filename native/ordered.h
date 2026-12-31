@@ -303,6 +303,23 @@ struct Illumination {
     }
 };
 
+template<bool geometry_only>
+inline void centre_on_chief(Summary& result, const Illumination& beam, const std::vector<Face>& faces,
+                            double launch, double incident) {
+    // Compute moments about the chief to avoid subtracting the square of
+    // a large image height from a nearly identical second moment.
+    if (beam.tilted) {
+        Ray chief=beam.start(0.,0.,incident);
+        double z=launch;
+        for (std::size_t j=0; j<faces.size() && chief.status==detected; ++j)
+            chief=advance<false,geometry_only>(faces[j],j,j+1==faces.size(),z,chief);
+        if (chief.status==detected) {
+            result.chief_x=chief.x;
+            result.chief_y=chief.y;
+        }
+    }
+}
+
 using Coordinates = std::array<double,2>;
 
 inline void launch_strip(Columns& out, const Illumination& beam, double launch, double pupil,
@@ -354,18 +371,7 @@ inline Summary trace(const std::vector<Face>& faces, double launch, double pupil
     Summary result;
     const double incident = geometry_only ? 1. : power * (1. / count);
     const Illumination beam(field_deg, launch-faces.front().vertex);
-    // Compute moments about the chief to avoid subtracting the square of
-    // a large image height from a nearly identical second moment.
-    if (beam.tilted) {
-        Ray chief=beam.start(0.,0.,incident);
-        double z=launch;
-        for (std::size_t j=0; j<faces.size() && chief.status==detected; ++j)
-            chief=advance<false,geometry_only>(faces[j],j,j+1==faces.size(),z,chief);
-        if (chief.status==detected) {
-            result.chief_x=chief.x;
-            result.chief_y=chief.y;
-        }
-    }
+    centre_on_chief<geometry_only>(result,beam,faces,launch,incident);
     transport::for_launch_batches(count, batch_size, [&](std::size_t first, std::size_t last) {
         std::atomic<std::size_t> next{0};
         const auto stop = last-first;
