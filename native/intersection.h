@@ -101,6 +101,7 @@ inline double sag_reach(I k, double r2, View<const double, 2> sf, View<const I, 
             z = (1 + 1e-06) / (std::abs(c) * k1);
         }
     }
+    if (const double a2 = quadratic_sag(k, sf)) z += std::abs(a2) * r2;
     p = r2 * r2;
     for (i = 0; i < si(k, I_NASPH); i += 1) {
         z += std::abs(sa(k, i)) * p;
@@ -152,7 +153,9 @@ inline std::tuple<double, double, double, double, bool> profile_range(double ulo
 inline std::tuple<double, double, double, double, bool> profile_range(I k, double ulo, double uhi,
                                                                       View<const double, 2> sf, View<const I, 2> si,
                                                                       View<const double, 2> sa) {
-    return profile_range(ulo,uhi,sf(k,C),sf(k,K1),si(k,I_NASPH),[&](I i){return sa(k,i);});
+    auto [lo,hi,glo,ghi,valid]=profile_range(ulo,uhi,sf(k,C),sf(k,K1),si(k,I_NASPH),[&](I i){return sa(k,i);});
+    const double a2=quadratic_sag(k,sf);
+    return {lo+smaller(a2*ulo,a2*uhi),hi+larger(a2*ulo,a2*uhi),glo+a2,ghi+a2,valid};
 }
 
 inline std::tuple<double, double> aperture_chord(I k, double px, double py, double dx, double dy, double t0,
@@ -267,7 +270,7 @@ inline std::tuple<double, double> asphere_span(I k, double px, double py, double
     ra2 = square((px + ta * dx)) + square((py + ta * dy));
     rb2 = square((px + tb * dx)) + square((py + tb * dy));
     bound = sag_reach(k, larger(ra2, rb2), sf, si, sa);
-    margin = 10.0 * eps * (1.0 + bound);
+    margin = 10.0 * std::abs(eps) * (1.0 + bound);
     if (smaller(za, zb) > bound + margin || larger(za, zb) < -bound - margin) {
         return std::make_tuple(Infinity, -Infinity);
     }

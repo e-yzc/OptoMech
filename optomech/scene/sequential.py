@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import json
 from pathlib import Path
+from typing import TYPE_CHECKING
 
 import yaml
 
@@ -14,13 +15,24 @@ from .model import Scene
 from .values import SceneError
 from .yaml_input import load_yaml
 
+if TYPE_CHECKING:
+    from ..sequential.exchange import System
+
 
 def prescription_lenses(rows) -> tuple[Lens, ...]:
     return tuple(Lens(name, r1, r2, thickness, diameter, material, gap, k1, k2, tuple(a1), tuple(a2))
                  for name, r1, r2, thickness, diameter, material, gap, k1, k2, a1, a2 in rows)
 
 
-def prescription_from_dict(data: dict) -> Prescription:
+def prescription_from_dict(data: dict) -> Prescription | System:
+    if isinstance(data, dict) and data.get("kind") == "sequential-surfaces":
+        from ..sequential.exchange import system_from_dict
+
+        return _ordered(system_from_dict(data))
+    return _singlets(data)
+
+
+def _singlets(data: dict) -> Prescription:
     name, rows, waves, pupil, variables, iterations, objectives, focal, bench = unpack(data)
     lenses = prescription_lenses(rows)
     wavelengths = tuple(waves)
@@ -37,9 +49,39 @@ def validate_geometry(spec: Prescription) -> Scene:
     return scene_from_dict(to_bench(spec))
 
 
-def load_prescription(path: str | Path) -> Prescription:
+def load_prescription(path: str | Path) -> Prescription | System:
+    if Path(path).suffix.lower() in (".zmx", ".zar", ".seq", ".json"):
+        return _load_system(Path(path))
     try:
         data = load_yaml(Path(path).read_text(encoding="utf-8"))
     except (OSError, UnicodeError, yaml.YAMLError) as exc:
         raise SceneError(f"cannot read prescription '{path}': {exc}") from None
     return prescription_from_dict(data)
+
+
+def _load_system(path: Path) -> Prescription | System:
+    from ..sequential.exchange import read_system
+
+    warnings: list[str] = []
+    system = read_system(path, warnings)
+    if warnings:
+        raise SceneError(" / ".join(warnings))
+    return _ordered(system)
+
+
+def _ordered(system: System) -> Prescription | System:
+    """Retain the legacy bench and imaging API for representable singlets."""
+    from ..sequential.design import prescription_data
+
+    try:
+        legacy = system.native()
+    except SceneError:
+        return system
+    if any(s.comment for s in system.surfaces[2:-1:2]):
+        return system
+    try:
+        return _singlets(prescription_data(legacy))
+    except SceneError:
+        # The lens builder requires mechanical edge clearance and equal
+        # apertures. A surface table can instead describe clipped bundles.
+        return system

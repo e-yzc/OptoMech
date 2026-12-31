@@ -24,6 +24,10 @@ class _Trials:
         fields = [] if fields_deg is None else normalize_fields(fields_deg)
         if type(batch_size) is not int or batch_size <= 0:
             raise SceneError("batch_size must be a positive integer")
+        from .model import Prescription
+
+        if not isinstance(prepared.spec, Prescription):
+            raise SceneError("surface optimization requires explicit focus_gap_mm bounds")
         self.spec = prepared.spec
         try:
             self.engine = native.OrderedDesign(

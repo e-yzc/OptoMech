@@ -25,7 +25,7 @@ def test_mcp_server_offers_the_engine_as_tools():
     instructions, tools, guide = asyncio.run(go())
     assert {t.name for t in tools} == {"scene_guide", "audit_dimensions", "list_parts", "get_part", "check_scene", "check_convergence", "trace_scene", "beam_profile", "parts_list",
                                        "suggest_mounts", "save_scene", "export_step", "view_scene", "fetch_vendor_files", "audit_parts",
-                                       "optimize_scene", "sequential_design", "detector_irradiance", "physical_optics",
+                                       "optimize_scene", "sequential_design", "convert_sequential", "detector_irradiance", "physical_optics",
                                        "pupil_diffraction", "fiber_scan", "audit_lens_file", "import_lens_file"}
     assert all(t.description and len(t.description) > 40 for t in tools)  # an agent chooses tools by these
     assert "scene_guide" in instructions and guide.contents[0].text.startswith("# Scene format")
@@ -409,3 +409,28 @@ def test_mcp_convex_support_guide():
     trace_result = call("trace_scene", {"scene_yaml": example})
     assert not trace_result.is_error, trace_result.content
     assert trace_result.structured_content["detectors"]["camera"]["power"] == 0.5
+
+
+def test_sequential_surface_focus():
+    from pathlib import Path
+
+    example = Path(__file__).parents[2] / "examples/sequential/doublet.yaml"
+    result = call("sequential_design", {"scene_path": str(example), "optimize": True, "focus_gap_mm": [10, 200]})
+    assert not result.is_error
+    report = result.structured_content
+    assert "bench_yaml" not in report
+    assert "sequential-surfaces" in report["prescription_yaml"]
+    assert report["optimization"]["rms_mm"] < 0.01
+
+
+def test_surface_aiming_and_imaging_mcp():
+    from pathlib import Path
+
+    example = Path(__file__).parents[2] / "examples/sequential/doublet.yaml"
+    result = call("sequential_design", {"scene_path": str(example), "optimize": True, "focus_gap_mm": [10, 200],
+                                        "aiming": "iterative", "imaging": True, "samples": 96, "field_deg": [1, -2]})
+    assert not result.is_error
+    report = result.structured_content
+    assert report["fields"][0]["by_source"]["source_1"]["aiming"]["failed"] == 0
+    assert report["imaging"]["field_deg"] == [1, -2]
+    assert "aiming: iterative" in report["prescription_yaml"]

@@ -18,11 +18,54 @@ These results are for [8dfc55b](https://github.com/e-yzc/OptoMech/commit/8dfc55b
 | Waist diameter (µm) | 40.2980 | 40.3039 and 40.2977 | 0.03% relative |
 | Normalised Michelson port power | 1 | 0.9999998 | 0.000001 absolute |
 
+## Sequential surface tables
+
+The [cemented doublet comparison](../tests/verification/test_surface_trace_vs_optiland.py)
+constructs the reference system independently in Optiland 0.7.1. It traces
+73 matched pupil samples at each of two fields and three wavelengths, from
+a finite object through a separate stop, a cemented interface and an aspheric
+exit face. Across 438 rays the largest absolute differences were below
+3 × 10⁻¹⁵ mm in image coordinates, 1.4 × 10⁻¹⁵ in direction cosines and
+1.2 × 10⁻¹³ mm in optical path. Transmission uses Fresnel equations at
+the reference incidence angles. This test covers one prescription.
+Zemax and CODE V file round trips do not test their proprietary ray tracers.
+
+### Aiming, optimization and diffraction
+
+The [surface comparisons](../tests/verification/test_surface_trace_vs_optiland.py)
+also exercise Optiland 0.7.1's iterative aimer on a 6° field through a powered
+singlet with an internal stop. The two engines solve for their own launches.
+For 73 rays each at infinity and at a 200 mm object distance, the largest
+coordinate differences were 2.26 × 10⁻¹² mm at the stop and 3.09 × 10⁻¹³ mm
+at the image.
+
+With 73 rays per field and wavelength, the
+[bounded doublet](../examples/sequential/optimize_doublet.yaml) reached the
+35 mm lower bound on the front radius. Its image gap was 81.296337 mm.
+Optiland ray positions and slopes independently predict the best gap at
+that radius within 3 × 10⁻⁹ mm. Moving the radius to 35.1 mm and refocusing
+increased RMS. This checks a local solution. The field-weighted geometric
+RMS changed from 983.05 µm to 2.48 µm. Repeating with 1,000 rays per field
+and wavelength gave 2.50 µm. Use the diffraction PSF for physical resolution.
+
+The [scalar FFT comparison](../tests/verification/test_surface_imaging_vs_optiland.py)
+uses an independently constructed plano-convex lens, a 4 mm pupil, a 550 nm
+wavelength and image gaps of 98 and 99 mm. Across those two planes the
+maximum absolute Strehl difference was 0.00328. The central 13 × 13 samples
+of the peak-normalized PSF differed by at most 0.00192 on the respective
+native grids. The two programs use slightly different pixel pitches.
+After interpolating the reference profile to matching physical positions,
+the maximum peak-normalized difference along the central row was 0.00795
+or less.
+
+Run all three comparisons with
+`uv run --locked --with optiland==0.7.1 pytest -q tests/verification/test_surface_trace_vs_optiland.py tests/verification/test_surface_imaging_vs_optiland.py`.
+
 ## Tracing the same rays in Optiland
 
 For a thick lens with an aspheric surface, it's easier to send the same rays through a second implementation. The [Optiland comparison](../tests/verification/test_raytrace_vs_optiland.py) uses 13 lens systems. Each sees a collimated beam on axis, a tilted beam and rays from a point source, at 486.1, 587.6 and 656.3 nm.
 
-The table gives the largest absolute difference for each quantity across all 117 combinations.
+The table gives the largest absolute difference for each quantity across all 117 combinations. The comparison was repeated with Optiland 0.7.1 and reproduced the values below. The [polarization checks](../tests/verification/test_polarization_vs_optiland.py) use the real part of the Optiland glass index at 633 nm for both lossless interface models.
 
 | Quantity | Maximum difference | Test tolerance |
 | --- | ---: | ---: |
@@ -37,7 +80,7 @@ Both programs start from the same lens prescription. If a radius in the catalog 
 Run this from the repository root. The `--with` option installs Optiland for this comparison only. Leave out `OPTOMECH_VERIFY_REPORT=build-reference.json` if you only need the test results.
 
 ```sh
-OPTOMECH_VERIFY_REPORT=build-reference.json uv run --with optiland==0.6.3 pytest -q -rs \
+OPTOMECH_VERIFY_REPORT=build-reference.json uv run --with optiland==0.7.1 pytest -q -rs \
   tests/physics/test_blocking.py::test_mount_passes_only_its_clear_aperture \
   tests/physics/test_wave_gaussian.py::test_lens_focuses_a_gaussian_beam_to_its_closed_form_waist \
   tests/physics/test_interferometers.py::test_michelson_output_port_fringe_is_its_closed_form \

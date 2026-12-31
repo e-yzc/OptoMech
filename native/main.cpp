@@ -372,6 +372,7 @@ std::optional<std::string> sequential(int argc, Char** argv, optomech::Records& 
     std::ifstream in(input, std::ios::binary);
     if (!in) throw std::invalid_argument("cannot read prescription '" + input.u8string() + "'");
     std::string data(std::istreambuf_iterator<char>(in), {});
+    if (optomech::exchange_prescription(input,data)) return {};
     auto spec = optomech::prescription(optomech::parse_scene_yaml(data));
     std::string optimization;
     if (!solved.empty()) {

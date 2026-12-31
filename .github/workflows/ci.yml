@@ -42,7 +42,7 @@ jobs:
         if: github.ref_type == 'tag'
         run: uv run --locked scripts/build_docs.py
       # Only the external comparison suite needs a second ray tracer.
-      - run: uv run --locked --with optiland==0.6.3 pytest -q tests/verification
+      - run: uv run --locked --with optiland==0.7.1 pytest -q tests/verification tests/scene/test_exchange.py tests/scene/test_surface_exchange.py tests/physics/test_exchange_asphere.py
 
   # Exercise the optional HCIPy wave backend.
   extras:

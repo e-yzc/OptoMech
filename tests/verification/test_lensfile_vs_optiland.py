@@ -11,7 +11,7 @@ from pathlib import Path
 
 import pytest
 
-from optomech.parts import catalog
+from optomech.parts import catalog, materials
 from optomech.parts.lensfile import read_lens_file
 
 sys.path.insert(0, str(Path(__file__).parent.parent))
@@ -32,8 +32,10 @@ def _optiland(path):
     for i, s in enumerate(surfaces):
         g = s.geometry
         coeffs = [float(c) for c in (getattr(g, "coefficients", None) or [])]
-        if path.suffix == ".zmx" and coeffs:
-            coeffs = coeffs[1:]  # Zemax EVENASPH coefficients start at r^2
+        if coeffs:
+            # Optiland 0.7.1 indexes both formats from r². Our lens records start at r⁴.
+            assert coeffs[0] == 0.0, path.name
+            coeffs = coeffs[1:]
         while coeffs and coeffs[-1] == 0:
             coeffs.pop()
         thickness = z[i + 1] - z[i] if i + 1 < len(z) and math.isfinite(z[i]) else None
@@ -52,8 +54,17 @@ def _files(tmp_path):
         record = catalog.load_part(pn)
         opt, d = record["optical"], record["mechanical"]["diameter"]
         name = pn.replace("/", "_")
-        (tmp_path / f"{name}.zmx").write_text(zemax_text(opt, d))
-        (tmp_path / f"{name}.seq").write_text(codev_text(opt, d))
+        # This check compares geometry. Give Optiland 0.7.1 explicit catalogs
+        # and a dispersion model for silica, which has no entry in either.
+        zmx = zemax_text(opt, d).replace("ENPD 5", "GCAT SCHOTT OHARA\nENPD 5")
+        seq = codev_text(opt, d)
+        if opt["material"] == "FUSED_SILICA":
+            nd, nf, nc = (float(materials.refractive_index("fused silica", wl)) for wl in (0.5876, 0.4861, 0.6563))
+            vd = (nd - 1) / (nf - nc)
+            zmx = zmx.replace("FUSED_SILICA 0 0 1.5168 64.17", f"___BLANK 1 0 {nd} {vd}")
+            seq = seq.replace("'FUSED_SILICA'", f"{nd}:{vd}")
+        (tmp_path / f"{name}.zmx").write_text(zmx)
+        (tmp_path / f"{name}.seq").write_text(seq)
         yield tmp_path / f"{name}.zmx"
         yield tmp_path / f"{name}.seq"
 

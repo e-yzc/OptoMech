@@ -37,6 +37,10 @@ import polar_reference as pref  # noqa: E402
 
 WL = 633.0
 N_BK7 = ref.index("N-BK7", WL)
+# Optiland 0.7.1 uses the catalog extinction coefficient in its complex
+# Fresnel amplitudes. This comparison is for lossless interfaces. Evaluate
+# the real index from Optiland's own glass data at the test wavelength.
+LOSSLESS_BK7 = ref.material(N_BK7)
 JONES = ["0.6", "0.48+0.64j"]  # elliptical, along the source's local x and y
 
 
@@ -150,7 +154,7 @@ def _skew(yaw, pitch):
 
 
 WINDOW_ANGLES = [(0, 0), (20, 0), (0, 35), (30, 25), (-45, 30), (50, -35), (10, 58)]
-WINDOW_FACES = [(17.0, np.inf, ref.material("N-BK7")), (23.0, np.inf, "air")]
+WINDOW_FACES = [(17.0, np.inf, LOSSLESS_BK7), (23.0, np.inf, "air")]
 
 
 def test_optiland_and_the_reference_agree_on_a_tilted_window(record):
@@ -187,5 +191,5 @@ def test_a_lens_polarizes_as_optiland(record):
     starts = [(0, 0, 0), (0, 5, 0), (0, 0, -6), (0, 4, 4), (0, -7, 3), (0, 8, -8)]
     dirs = [_skew(0, 0), _skew(5, 0), _skew(0, 8), _skew(-6, -4), _skew(10, 6), _skew(-3, 12)]
     lens = E.lens("L", 20, 40, -40, 8, "N-BK7", diameter=30)
-    faces = [(16.0, 40.0, ref.material("N-BK7")), (24.0, -40.0, "air")]
+    faces = [(16.0, 40.0, LOSSLESS_BK7), (24.0, -40.0, "air")]
     _compare(lens, faces, 60, starts, dirs, "biconvex N-BK7 lens, skew rays, elliptical input", record)

@@ -1,0 +1,107 @@
+"""Convert fixed sequential systems between OptoMech, Zemax, CODE V and Optiland."""
+
+from __future__ import annotations
+
+import json
+from copy import deepcopy
+from dataclasses import replace
+from pathlib import Path
+
+import yaml
+
+from ...scene.sequential import prescription_from_dict
+from ...scene.values import SceneError
+from ...scene.yaml_input import load_yaml
+from ..design import prescription_data
+from .model import Face, System
+from .optiland import from_optiland, to_optiland
+from .vendor import read_vendor, write_vendor
+
+__all__ = ["Face", "System", "convert", "read_system", "system_from_dict", "from_optiland", "to_optiland"]
+
+
+def system_from_dict(data: dict) -> System:
+    """Load surface-table YAML data without mutating or aliasing caller-owned values."""
+    try:
+        values = deepcopy(data)
+        if values.pop("kind", None) != "sequential-surfaces":
+            raise SceneError("expected kind: sequential-surfaces")
+        values["surfaces"] = [Face(**s) for s in values["surfaces"]]
+        return System(**values)
+    except (ValueError, TypeError, KeyError, AttributeError, ArithmeticError) as exc:
+        raise SceneError(f"invalid sequential system: {exc}") from None
+
+
+def read_system(path: Path, warnings: list[str]) -> System:
+    try:
+        suffix = path.suffix.lower()
+        if suffix in (".zmx", ".zar", ".seq"):
+            return read_vendor(path, warnings)
+        if suffix == ".json":
+            return from_optiland(json.loads(path.read_text(encoding="utf-8")))
+        if suffix not in (".yaml", ".yml"):
+            raise SceneError("expected .yaml, .zmx, .zar, .seq or Optiland .json")
+        data = load_yaml(path.read_text(encoding="utf-8"))
+        if data.get("kind") == "sequential-surfaces":
+            return system_from_dict(data)
+        spec = prescription_from_dict(data)
+        if isinstance(spec, System):
+            return spec
+        if spec.optimize:
+            warnings.append("exporting fixed geometry without the OptoMech optimization plan")
+        return System.from_native(spec)
+    except (
+        OSError,
+        ValueError,
+        TypeError,
+        KeyError,
+        AttributeError,
+        IndexError,
+        ArithmeticError,
+        yaml.YAMLError,
+    ) as exc:
+        raise SceneError(f"cannot read {path}: {exc}") from None
+
+
+def convert(source: str | Path, output: str | Path, *, native: bool = False, strict: bool = False) -> dict:
+    warnings: list[str] = []
+    system = read_system(Path(source), warnings)
+    path = Path(output)
+    suffix = path.suffix.lower()
+    if native and suffix not in (".yaml", ".yml"):
+        raise SceneError("--native requires YAML output")
+    if native or suffix not in (".yaml", ".yml"):
+        if system.optimize is not None:
+            warnings.append("exporting fixed geometry without the OptoMech optimization plan")
+        if system.aiming != "paraxial":
+            warnings.append("configure iterative aiming separately in the destination program")
+        system = replace(system, optimize=None, aiming="paraxial")
+    if suffix in (".yaml", ".yml"):
+        if native:
+            if any(face.comment for face in system.surfaces[2:-1:2]):
+                warnings.append("native YAML has no rear surface comments")
+            data = prescription_data(system.native())
+            prescription_from_dict(data)
+        else:
+            data = system.data()
+        text = yaml.safe_dump(data, sort_keys=False)
+    elif suffix == ".json":
+        text = json.dumps(to_optiland(system), indent=2) + "\n"
+    elif suffix in (".zmx", ".seq"):
+        text = write_vendor(system, suffix == ".zmx")
+    else:
+        raise SceneError("output must be .yaml, .zmx, .seq or Optiland .json")
+    if strict and warnings:
+        raise SceneError(" / ".join(warnings))
+    try:
+        with path.open("x", encoding="utf-8") as stream:
+            stream.write(text)
+    except OSError as exc:
+        raise SceneError(f"cannot write {path}: {exc}") from None
+    return dict(
+        saved=str(path),
+        surfaces=len(system.surfaces),
+        wavelengths_nm=system.wavelengths_nm,
+        fields_deg=system.fields_deg,
+        warnings=warnings,
+    )
