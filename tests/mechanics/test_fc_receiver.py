@@ -51,11 +51,13 @@ def test_connector_interface_required():
 
 @pytest.mark.parametrize("pn", ["SM1FC", "SM1FCA2"])
 @pytest.mark.parametrize("cached", [False, True])
-def test_plate_replaces_loose_ring(pn, cached):
+def test_plate_replaces_loose_ring(pn, cached, monkeypatch, tmp_path):
     pytest.importorskip("build123d")
     from optomech.mechanics import cad
 
-    if cached and not all(vendor.has_body(catalog.load_part(n)) for n in (pn, "LMR1/M")):
+    if not cached:
+        monkeypatch.setenv("OPTOMECH_CACHE", str(tmp_path))
+    elif not all(vendor.has_body(catalog.load_part(n)) for n in (pn, "LMR1/M")):
         pytest.skip("requires cached carrier and plate")
     scene = scene_from_dict(receiver(pn))
     parts = {b.role: b.solid for b in cad.build_bodies(scene, use_vendor=cached, table_holes=False)}

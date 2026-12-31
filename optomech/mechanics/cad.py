@@ -975,7 +975,8 @@ def _items(scene: Scene, table_holes: bool = True, use_vendor: bool = True, buil
                     local = _mount_model(dict(m, optic_diameter=m["thread_diameter"]))
                 return placed(s, yaw, local)
 
-            items.append(_Item(s.owner, s.role, s.part, s.role, source, _vendor_bounds(s, yaw), carrier))
+            bounds = _vendor_bounds(s, yaw) if source == "vendor" else mechanics.upright(s)
+            items.append(_Item(s.owner, s.role, s.part, s.role, source, bounds, carrier))
             continue
         # A model fits inside the shape mechanics laid out for it; a vendor body can stick out of it (knobs, screws).
         face = mech["assemblies"].get(s.owner, {}).get("ring_face_x_mm") if s.role == "mount" else None

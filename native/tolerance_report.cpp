@@ -39,7 +39,7 @@ string number(double x) {
     return s.str();
 }
 
-string field(const Value& v,const string& name) {
+string report_field(const Value& v,const string& name) {
     if (!v.has(name) || v.get(name).is_null()) return {};
     return v.get(name).scalar;
 }
@@ -96,20 +96,20 @@ public:
     void population(const string& label,const Value& p,const string& unit) {
         const auto& interval=p.get("wilson_95").list();
         double y=p.get("yield").number();
-        string context=field(p,"passed")+" passed · 95% Wilson "+number(100*interval.at(0).number())+
+        string context=report_field(p,"passed")+" passed · 95% Wilson "+number(100*interval.at(0).number())+
                        "% – "+number(100*interval.at(1).number())+"%";
-        row(label,field(p,"yield"),context,p.has("feasible") ? (field(p,"feasible")=="true" ? "pass" : "fail") : "",
+        row(label,report_field(p,"yield"),context,p.has("feasible") ? (report_field(p,"feasible")=="true" ? "pass" : "fail") : "",
             y,number(100*y)+"%");
         for (auto key:{"cost","cost_per_good","target_met","budget_met","invalid_geometry","first_failure","recovered"})
-            if (p.has(key)) row(key,field(p,key),p.has("cost") && string(key).find("cost")==0 ? unit : label);
+            if (p.has(key)) row(key,report_field(p,key),p.has("cost") && string(key).find("cost")==0 ? unit : label);
     }
     void measurements(const Value& data) {
         const auto& req=data.get("requirements").list();
         auto metric=[](const Value& r) {
-            string name=field(r,"at")+" · "+field(r,"measure");
+            string name=report_field(r,"at")+" · "+report_field(r,"measure");
             if (r.has("field_deg")) {
                 const auto& f=r.get("field_deg").list();
-                name+=" · "+field(r,"wavelength_nm")+" nm ("+f.at(0).scalar+", "+f.at(1).scalar+")°";
+                name+=" · "+report_field(r,"wavelength_nm")+" nm ("+f.at(0).scalar+", "+f.at(1).scalar+")°";
             }
             return name;
         };
@@ -121,19 +121,19 @@ public:
         section("Requirement failures");
         double n=data.get("samples").number(true);
         for (const auto& r:req) {
-            string bound=(r.has("max") ? "≤ "+field(r,"max") : "≥ "+field(r,"min"))+
-                         " · coverage ≥ "+field(r,"min_coverage");
+            string bound=(r.has("max") ? "≤ "+report_field(r,"max") : "≥ "+report_field(r,"min"))+
+                         " · coverage ≥ "+report_field(r,"min_coverage");
             for (auto key:{"failures","aligned_failures"}) if (r.has(key)) {
                 auto count=r.get(key).number();
-                row(metric(r),field(r,key),(string(key)=="failures" ? "As built " : "Adjusted ")+bound,
-                    count ? "fail" : "pass",count/n,field(r,key)+" / "+field(data,"samples"));
+                row(metric(r),report_field(r,key),(string(key)=="failures" ? "As built " : "Adjusted ")+bound,
+                    count ? "fail" : "pass",count/n,report_field(r,key)+" / "+report_field(data,"samples"));
             }
         }
         if (data.has("aligned")) {
             section("Adjuster travel");
             for (const auto& c:data.get("aligned").get("compensators").list())
-                row(field(c,"of")+" · "+field(c,"vary"),field(c,"max_abs_travel"),
-                    "Peak absolute · "+field(c,"at_limit")+" at limit");
+                row(report_field(c,"of")+" · "+report_field(c,"vary"),report_field(c,"max_abs_travel"),
+                    "Peak absolute · "+report_field(c,"at_limit")+" at limit");
         }
         const auto& errors=data.get("errors").list();
         auto show=[&](const Value& result,const string& label) {
@@ -143,30 +143,30 @@ public:
                 const auto& v=values.at(i);
                 double limit=r.num("max",1);
                 double ratio=limit>0 && !v.get("value").is_null() ? v.get("value").number()/limit : -1;
-                row(label,field(v,"value"),metric(r)+" · coverage "+field(v,"coverage"),
-                    field(v,"met")=="true" ? "pass" : "fail",ratio);
+                row(label,report_field(v,"value"),metric(r)+" · coverage "+report_field(v,"coverage"),
+                    report_field(v,"met")=="true" ? "pass" : "fail",ratio);
             }
         };
         section("Error scales");
         for (const auto& e:errors) {
             const string scale=e.has("sigma") ? "sigma" : "half_width";
-            row(field(e,"name"),field(e,scale),scale+" · "+field(e,"unit")+
-                (e.has("bias") ? " · bias "+field(e,"bias") : ""));
+            row(report_field(e,"name"),report_field(e,scale),scale+" · "+report_field(e,"unit")+
+                (e.has("bias") ? " · bias "+report_field(e,"bias") : ""));
         }
         section("Nominal");
         show(data.get("nominal"),"Reference");
-        bool sweep=field(data,"method")=="sensitivity";
+        bool sweep=report_field(data,"method")=="sensitivity";
         if (sweep) section("Sensitivity · bars show fraction of upper limit or full transmission");
         for (const auto& t:data.get("trials").list()) {
             const auto& offsets=t.get("offsets").list();
-            string label="Trial "+field(t,"index");
+            string label="Trial "+report_field(t,"index");
             if (sweep) {
-                size_t k=std::stoul(field(t,"index"))/2;
-                label=field(errors.at(k),"name")+" · "+number(offsets.at(k).number())+" "+field(errors.at(k),"unit");
+                size_t k=std::stoul(report_field(t,"index"))/2;
+                label=report_field(errors.at(k),"name")+" · "+number(offsets.at(k).number())+" "+report_field(errors.at(k),"unit");
             } else {
                 section(label);
                 for (size_t k=0;k<errors.size();++k)
-                    row(field(errors[k],"name"),offsets.at(k).scalar,field(errors[k],"unit"));
+                    row(report_field(errors[k],"name"),offsets.at(k).scalar,report_field(errors[k],"unit"));
             }
             show(t.get("result"),label);
             if (t.has("alignment")) {
@@ -176,8 +176,8 @@ public:
                 size_t k=0;
                 for (const auto& setting:a.get("settings").list()) {
                     const auto& c=controls.at(k++);
-                    row(field(c,"of")+" · "+field(c,"vary"),field(setting,"actual"),
-                        label+" · command "+field(setting,"command")+" · "+field(a,"search_status"));
+                    row(report_field(c,"of")+" · "+report_field(c,"vary"),report_field(setting,"actual"),
+                        label+" · command "+report_field(setting,"command")+" · "+report_field(a,"search_status"));
                 }
             }
         }
@@ -226,7 +226,7 @@ public:
         out << "</svg>";
     }
     void search(const Value& data) {
-        string unit=field(data,"cost_unit");
+        string unit=report_field(data,"cost_unit");
         group="Overview";
         if (data.has("selected")) {
             for (auto key:{"baseline","selected"}) {
@@ -235,38 +235,38 @@ public:
                 string label=string(key)=="baseline" ? "Baseline yield" : "Selected yield";
                 string note="Validation";
                 if (p.has("cost")) note+=" · "+number(p.get("cost").number())+" "+unit;
-                row(label,field(p,"yield"),note,p.has("feasible") ? (field(p,"feasible")=="true" ? "pass" : "fail") : "",
+                row(label,report_field(p,"yield"),note,p.has("feasible") ? (report_field(p,"feasible")=="true" ? "pass" : "fail") : "",
                     y,number(y*100)+"%");
             }
         } else {
-            row("Worst assembly",field(data,"passed"),"Within search bounds",field(data,"passed")=="true" ? "pass" : "fail");
+            row("Worst assembly",report_field(data,"passed"),"Within search bounds",report_field(data,"passed")=="true" ? "pass" : "fail");
         }
         section("Search · no global guarantee");
         for (auto key:{"status","evaluations","max_evaluations","compensated","normal_sigma","objective",
                        "target_yield","criterion","cost_budget","fixed_cost","invalid_geometry"})
-            if (data.has(key)) row(key,field(data,key),string(key)=="cost_budget" || string(key)=="fixed_cost" ? unit : "");
+            if (data.has(key)) row(key,report_field(data,key),string(key)=="cost_budget" || string(key)=="fixed_cost" ? unit : "");
         if (data.has("offsets")) {
             section("Worst assembly found");
             for (const auto& [name,x]:data.get("offsets").fields) row(name,x.scalar,"Offset");
             size_t i=0;
             for (const auto& v:data.get("measurements").list()) {
-                string label=field(v,"at")+" · "+field(v,"measure")+" · channel "+field(v,"channel");
+                string label=report_field(v,"at")+" · "+report_field(v,"measure")+" · channel "+report_field(v,"channel");
                 if (v.has("field_deg")) {
                     const auto& xy=v.get("field_deg").list();
-                    label+=" · "+field(v,"wavelength_nm")+" nm ("+xy.at(0).scalar+", "+xy.at(1).scalar+")°";
+                    label+=" · "+report_field(v,"wavelength_nm")+" nm ("+xy.at(0).scalar+", "+xy.at(1).scalar+")°";
                 }
                 string context=i++==data.get("limiting_requirement").number() ? "Limiting · " : "";
-                if (v.has("max")) context+="≤ "+field(v,"max")+" · ";
-                if (v.has("min")) context+="≥ "+field(v,"min")+" · ";
-                context+="coverage "+field(v,"coverage");
-                if (v.has("min_coverage")) context+=" ≥ "+field(v,"min_coverage");
-                row(label,field(v,"value"),context,field(v,"met")=="true" ? "pass" : "fail");
+                if (v.has("max")) context+="≤ "+report_field(v,"max")+" · ";
+                if (v.has("min")) context+="≥ "+report_field(v,"min")+" · ";
+                context+="coverage "+report_field(v,"coverage");
+                if (v.has("min_coverage")) context+=" ≥ "+report_field(v,"min_coverage");
+                row(label,report_field(v,"value"),context,report_field(v,"met")=="true" ? "pass" : "fail");
             }
             if (data.has("alignment")) {
                 const auto& a=data.get("alignment");
-                section("Adjustment · "+field(a,"search_status"));
+                section("Adjustment · "+report_field(a,"search_status"));
                 for (const auto& c:a.get("settings").list())
-                    row(field(c,"of")+" · "+field(c,"vary"),field(c,"actual"),"Actual · command "+field(c,"command"));
+                    row(report_field(c,"of")+" · "+report_field(c,"vary"),report_field(c,"actual"),"Actual · command "+report_field(c,"command"));
             }
             return;
         }
@@ -279,9 +279,9 @@ public:
             for (auto phase:{"training","validation"}) {
                 const auto& p=choice.get(phase);
                 population(phase,p,unit);
-                row("Samples",field(p,"samples"),string(phase)+" · first "+field(p,"first"));
-                row("Mean loss",field(p,"mean_loss"),phase);
-                row("Peak loss",field(p,"peak_loss"),phase);
+                row("Samples",report_field(p,"samples"),string(phase)+" · first "+report_field(p,"first"));
+                row("Mean loss",report_field(p,"mean_loss"),phase);
+                row("Peak loss",report_field(p,"peak_loss"),phase);
             }
         }
         if (data.has("training_frontier")) {
@@ -292,21 +292,21 @@ public:
                 for (const auto& [name,x]:point.get("scales").fields)
                     names+=(names.empty() ? "" : " · ")+name+" "+number(x.number());
                 double y=point.get("yield").number();
-                row(field(point,"cost")+" "+unit,field(point,"yield"),names,"",y,number(100*y)+"%");
+                row(report_field(point,"cost")+" "+unit,report_field(point,"yield"),names,"",y,number(100*y)+"%");
             }
         }
     }
     string render(const Value& data) {
-        auto name=field(data,"method");
+        auto name=report_field(data,"method");
         std::replace(name.begin(),name.end(),'_',' ');
-        if (!csv) out << html(name) << " <span> · Seed " << html(field(data,"seed"))
-                      << " · " << html(field(data,"rays_per_trial"))
-                      << (field(data,"rays_per_trial")=="1" ? " ray" : " rays") << " per trial</span></header>";
+        if (!csv) out << html(name) << " <span> · Seed " << html(report_field(data,"seed"))
+                      << " · " << html(report_field(data,"rays_per_trial"))
+                      << (report_field(data,"rays_per_trial")=="1" ? " ray" : " rays") << " per trial</span></header>";
         if (data.has("requirements")) measurements(data);
         else search(data);
         section("Study");
         for (auto key:{"method","kind","seed","rays_per_trial","first","samples","invalid_geometry"})
-            if (data.has(key)) row(key,field(data,key));
+            if (data.has(key)) row(key,report_field(data,key));
         if (!csv) out << "</body></html>\n";
         return out.str();
     }
