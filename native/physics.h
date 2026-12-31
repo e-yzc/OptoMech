@@ -226,6 +226,12 @@ inline std::tuple<double, double, double> local(I k, double x, double y, double 
                            x * sf(k, R0 + 2) + y * sf(k, R0 + 5) + z * sf(k, R0 + 8));
 }
 
+// Only the ordered tracer owns a private extra sag column. Bench tables
+// keep their existing width and polynomial coefficients starting at A4.
+inline double quadratic_sag(I k, View<const double, 2> sf) {
+    return sf.shape[1] == NF + 1 ? sf(k, NF) : 0.;
+}
+
 inline std::tuple<double, double> asphere_terms(I k, double u, View<const double, 2> sf, View<const I, 2> si,
                                                 View<const double, 2> sa) {
     double c, k1, root, z, dz, p, a;
@@ -235,6 +241,10 @@ inline std::tuple<double, double> asphere_terms(I k, double u, View<const double
     root = std::sqrt(larger(1.0 - k1 * c * c * u, 1e-12));
     z = c * u / (1.0 + root);
     dz = c / (2.0 * root);
+    if (const double a2 = quadratic_sag(k, sf)) {
+        z += a2 * u;
+        dz += a2;
+    }
     p = u;
     for (i = 0; i < si(k, I_NASPH); i += 1) {
         a = sa(k, i);

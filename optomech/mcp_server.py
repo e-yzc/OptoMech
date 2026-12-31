@@ -254,13 +254,25 @@ def _prescription(scene_yaml, scene_path):
 
 
 @_tool
+def convert_sequential(file_path: str, output_path: str, native: bool = False, strict: bool = False) -> dict[str, Any]:
+    """Convert a fixed sequential system between OptoMech YAML, Zemax ZMX, CODE V SEQ and Optiland JSON.
+    Use native for traceable singlet YAML. Strict rejects warnings. The output must be a new file."""
+    from .sequential.exchange import convert
+
+    return convert(_user_path(file_path), _user_path(output_path), native=native, strict=strict)
+
+
+@_tool
 def sequential_design(scene_yaml: str | None = None, scene_path: str | None = None, optimize: bool = False,
                       imaging: bool = False, export_only: bool = False, rays: int = 200,
                       batch_size: int = 65536, samples: int = 128, defocus_mm: list[float] | None = None,
                       weights: list[float] | None = None, field_deg: list[float] | None = None,
                       fields_deg: list[list[float]] | None = None, geometry_only: bool = False,
-                      strategy: str | None = None) -> dict[str, Any]:
-    """Trace a prescription in surface order and return bench_yaml. Use export_only to skip tracing.
+                      strategy: str | None = None, focus_gap_mm: list[float] | None = None,
+                      configurations: dict[str, Any] | None = None) -> dict[str, Any]:
+    """Trace a prescription in surface order. Air-spaced singlets also return bench_yaml.
+    For surface prescriptions, use optimize with focus_gap_mm=[lo, hi] for bounded sensor focus.
+    Use configurations to trace named alternatives with overrides keyed by surface number. Use export_only to skip tracing.
     Optimization defaults to the active-set solver. Set strategy="projected" to clip steps to the bounds.
     The experimental strategy="trust-region" reports stop="local" for an unconfirmed local stop.
     Set optimize for a solved prescription_yaml or imaging for PSF and MTF. Give relative incident
@@ -270,15 +282,17 @@ def sequential_design(scene_yaml: str | None = None, scene_path: str | None = No
     """
     from .sequential.bench import to_bench
     from .sequential.design import prescription_data, run_design
+    from .sequential.model import Prescription
 
     spec = _prescription(scene_yaml, scene_path)
     spec, report = run_design(spec, optimize=optimize, imaging=imaging, export_only=export_only,
                               rays=rays, batch_size=batch_size, samples=samples, defocus_mm=defocus_mm,
                               weights=weights, field_deg=field_deg, fields_deg=fields_deg, geometry_only=geometry_only,
-                              strategy=strategy)
+                              strategy=strategy, focus_gap_mm=focus_gap_mm, configurations=configurations)
     if optimize:
         report["prescription_yaml"] = yaml.safe_dump(prescription_data(spec), sort_keys=False)
-    report["bench_yaml"] = yaml.safe_dump(to_bench(spec), sort_keys=False)
+    if isinstance(spec, Prescription) and configurations is None:
+        report["bench_yaml"] = yaml.safe_dump(to_bench(spec), sort_keys=False)
     return report
 
 

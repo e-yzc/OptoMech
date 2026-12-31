@@ -252,3 +252,101 @@ is the midpoint between its vertices. The converter creates one collimated sourc
 in `wavelengths_nm`, each with diameter `entrance_pupil_mm` and an equal share of the power.
 Compare geometric spots at the fixed image plane under `detectors.image.by_source`.
 The lenses have no mounts or catalog part numbers.
+
+### Exchange a fixed optical system
+
+Use the full CLI (Tools or CAD), or run from source. Output filenames must be new.
+
+```sh
+uv run optomech sequential-convert examples/sequential/singlet.yaml -o lens.zmx
+uv run optomech sequential-convert lens.zmx -o lens.seq --strict
+uv run optomech sequential-convert lens.seq -o lens.json
+uv run optomech sequential-convert lens.json -o surfaces.yaml
+uv run optomech sequential-convert surfaces.yaml -o native.yaml --native
+uv run optomech sequential native.yaml
+```
+
+The extension selects the format. Zemax sequential text (.zmx), CODE V sequence
+text (.seq), Optiland 0.7.1 Optic JSON (.json) and YAML work in either direction.
+A .zar archive is input only and must contain a readable sequential text member.
+Optiland uses Infinity for flat radii and infinite conjugates. Its Python API can
+exchange dictionaries directly via `from_optiland(optic.to_dict())` and
+`Optic.from_dict(to_optiland(system))`. Import the adapters from
+`optomech.sequential.exchange`.
+
+YAML output defaults to `kind: sequential-surfaces`. The first row is the
+object and the last is the image. Each surface specifies the signed radius,
+distance to the next vertex (`thickness`), medium after refraction (`material`,
+null for air), optional circular semi-diameter, stop flag, conic constant and
+even asphere coefficients from A4 upward. The optional `a2` term can pass
+between Zemax, Optiland and surface YAML. Dimensions are mm. The primary
+wavelength index starts at one. Wavelengths are nm and fields are x,y angles
+in degrees. Both tables have relative weights. See
+[the doublet example](../../../examples/sequential/doublet.yaml).
+
+## Trace a surface table
+
+Use the full CLI (`dist/cli-cad`) or run from source. The same command reads
+surface YAML, ZMX, SEQ and Optiland JSON. Input that raises conversion warnings
+must be reviewed with `sequential-convert` before tracing. The native ordered
+kernel traces each interface directly, including the glass-to-glass boundary
+inside a cemented group. Use `--native` on conversion only when you need
+air-spaced singlet YAML for the bench, diffraction or lens-variable optimizer.
+
+```sh
+uv run optomech sequential examples/sequential/doublet.yaml --rays 1000
+uv run optomech sequential examples/sequential/doublet.yaml --focus-gap-mm 10 200 --optimize focused.yaml
+uv run optomech irradiance focused.yaml image --sequential --size-mm 16 16 --bins 128 128
+```
+
+Give one explicit stop and a pupil diameter. A first-face stop can supply the
+diameter from its clear aperture. Each wavelength uses the paraxial entrance
+pupil imaged through the surfaces before the stop. This does not correct pupil
+aberrations by iterative ray aiming. The first vertex is at z = 0. An object
+distance of infinity launches a plane wave with its phase referenced to the
+chief ray on the plane at `launch_z_mm`. A positive finite distance launches
+from a point whose chief ray aims at the pupil centre. Fields specify independent
+x and y slopes via the tangent of each angle. The object and image must be planes.
+
+The report includes a `by_source` table per field. Wavelength weights divide
+unit incident power. Field weights mix the fields for irradiance and focus.
+Use repeated `--trace-field-deg X Y` for an equally weighted override.
+In Python, call `PreparedPrescription(system).trace(detailed=True)` from
+`optomech.sequential.design`. Each ray gives local x, y, three direction
+cosines, power, optical path, physical row index and status (0 detected,
+1 clipped, 2 missed, 3 total internal reflection). Look up the row in
+`surface_numbers` to recover the file surface number, counting the object as 0.
+
+* Use signed gaps after a `mirror: true` surface. Reflection retains the
+  incident medium. Power uses unpolarized Fresnel transmission or perfect
+  reflection by default. `transmittance` or `reflectance` supplies a scalar
+  power fraction for the selected path. A named coating needs a coefficient.
+* A numeric material sets a constant index. Adding `abbe` specifies a d-line
+  index and Abbe number for the Buchdahl dispersion approximation. A polynomial
+  asphere needs a finite circular semi-diameter.
+* After the stop, `decenter_mm: [x, y]` and `tilt_deg: [rx, ry, rz]` transform
+  a single face. A `coordinate_break: true` row changes the frame for
+  subsequent surfaces. Rotations apply about x, then y, then z. CODE V
+  and Optiland export can fold these rows into physical surface placements.
+
+For a fixed set of alternatives pass `--configurations cases.yaml`. Each case
+starts from the original prescription. For example, this changes only the
+last gap of the doublet in the second case.
+
+```yaml
+nominal: {}
+extended: {4: {thickness: 50}}
+```
+
+The bounded focus solver minimizes the field-weighted mean of squared spot
+radii about each field's polychromatic centroid. It retraces at the selected
+gap. Bounds must contain the starting gap and keep its sign. This requires
+an axial system, an unrestricted sensor and all weighted rays reaching it.
+MCP `sequential_design` accepts `configurations` or `optimize=true` with
+`focus_gap_mm=[10, 200]`.
+
+Use `--strict` to reject conversion warnings. Vendor macros, solves,
+configuration tables, arbitrary coating stacks, noncircular apertures
+and non-sequential objects remain outside this exchange. CODE V export
+supports even terms from A4 through A20. Check glass names, apertures and
+ray results in the destination program before relying on a conversion.

@@ -121,6 +121,7 @@ returns the full result.
 | `lens-audit` | `audit_lens_file` | Compare a lens record with a Zemax or CODE V file |
 | `lens-import` | `import_lens_file` | Draft a lens record from a Zemax or CODE V file |
 | `stream` | none | Write geometric detector crossings in batches |
+| `sequential-convert` | `convert_sequential` | Exchange fixed optical systems through YAML, ZMX, SEQ and Optiland JSON |
 | `sequential` | `sequential_design` | Trace or optimize a prescription, calculate PSF and MTF or export a bench |
 | `physical` | `physical_optics` | Propagate scalar fields, combine paths and measure fibre overlap |
 | `diffraction` | `pupil_diffraction` | Propagate a sampled pupil field (`wave` extra) |
@@ -1046,9 +1047,29 @@ uv run optomech lens-import tests/data/lensfiles/la1131_synthetic.seq --part-num
 MCP: `import_lens_file(file_path, part_number, vendor, output_path, element, reverse, overwrite)`. `overwrite` is
 `--force`.
 
+## sequential-convert
+
+```
+optomech sequential-convert FILE -o OUTPUT [--native] [--strict]
+```
+
+Select the destination by extension. Use the full CLI for this command.
+See [system exchange](../optomech/scene/guide/sequential.md#exchange-a-fixed-optical-system)
+for supported geometry, units and limits. The default YAML output retains the
+ordered surface table. Use `--native` for traceable singlet YAML and `--strict`
+to reject conversion warnings. Existing files are protected.
+
+MCP uses `convert_sequential(file_path, output_path, native=False, strict=False)`.
+
 ## sequential
 
-Use `optomech sequential FILE --optimize solved.yaml` for a bounded active-set solve.
+For a [surface table](../optomech/scene/guide/sequential.md#trace-a-surface-table)
+use the full CLI or `uv run optomech sequential FILE`. Add `--configurations cases.yaml`
+for named surface overrides or `--focus-gap-mm LO HI --optimize solved.yaml` to
+focus a planar sensor. Use `irradiance FILE image --sequential --size-mm 16 16`
+for a geometric image. Bench export and diffraction require singlet geometry.
+
+For singlets use `optomech sequential FILE --optimize solved.yaml` for a bounded active-set solve.
 Add `--strategy projected` to compare with steps clipped to the permitted range.
 The experimental `--strategy trust-region` uses adaptive differences and checks
 the local model before stopping. A provisional `optimization.stop` of `local`
@@ -1255,7 +1276,7 @@ scene and pass `vendor_bodies=True`.
 ```bash
 uv sync --compile-bytecode                            # once
 uv run pytest -q                                      # fast tests; --slow adds the long ones, -n auto uses all cores
-uv run --with optiland==0.6.3 pytest -q tests/verification    # the engine against an independent ray tracer (Optiland)
+uv run --with optiland==0.7.1 pytest -q tests/verification    # the engine against an independent ray tracer (Optiland)
 uv run ruff check optomech tests
 uv run mypy
 ```

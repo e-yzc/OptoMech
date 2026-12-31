@@ -24,7 +24,7 @@ def detector_image(scene: Scene | PreparedPrescription, detector: str, *, png_pa
         if detector != scene.detector:
             raise SceneError(f"the prescription's image plane is '{scene.detector}'")
         report = scene.irradiance(**options)
-        report["diagnostics"] = ["Traced the fixed prescription without optimization."] if scene.spec.optimize else []
+        report["diagnostics"] = ["Traced the fixed prescription without optimization."] if getattr(scene.spec, "optimize", None) else []
     if target is not None:
         _save(report, target, image_png(report))
     return report

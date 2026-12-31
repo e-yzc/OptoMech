@@ -18,11 +18,23 @@ These results are for [8dfc55b](https://github.com/e-yzc/OptoMech/commit/8dfc55b
 | Waist diameter (µm) | 40.2980 | 40.3039 and 40.2977 | 0.03% relative |
 | Normalised Michelson port power | 1 | 0.9999998 | 0.000001 absolute |
 
+## Sequential surface tables
+
+The [cemented doublet comparison](../tests/verification/test_surface_trace_vs_optiland.py)
+constructs the reference system independently in Optiland 0.7.1. It traces
+73 matched pupil samples at each of two fields and three wavelengths, from
+a finite object through a separate stop, a cemented interface and an aspheric
+exit face. Across 438 rays the largest absolute differences were below
+3 × 10⁻¹⁵ mm in image coordinates, 1.4 × 10⁻¹⁵ in direction cosines and
+1.2 × 10⁻¹³ mm in optical path. Transmission uses Fresnel equations at
+the reference incidence angles. This test covers one prescription.
+Zemax and CODE V file round trips do not test their proprietary ray tracers.
+
 ## Tracing the same rays in Optiland
 
 For a thick lens with an aspheric surface, it's easier to send the same rays through a second implementation. The [Optiland comparison](../tests/verification/test_raytrace_vs_optiland.py) uses 13 lens systems. Each sees a collimated beam on axis, a tilted beam and rays from a point source, at 486.1, 587.6 and 656.3 nm.
 
-The table gives the largest absolute difference for each quantity across all 117 combinations.
+The table gives the largest absolute difference for each quantity across all 117 combinations. The comparison was repeated with Optiland 0.7.1 and reproduced the values below. The [polarization checks](../tests/verification/test_polarization_vs_optiland.py) use the real part of the Optiland glass index at 633 nm for both lossless interface models.
 
 | Quantity | Maximum difference | Test tolerance |
 | --- | ---: | ---: |
@@ -37,7 +49,7 @@ Both programs start from the same lens prescription. If a radius in the catalog 
 Run this from the repository root. The `--with` option installs Optiland for this comparison only. Leave out `OPTOMECH_VERIFY_REPORT=build-reference.json` if you only need the test results.
 
 ```sh
-OPTOMECH_VERIFY_REPORT=build-reference.json uv run --with optiland==0.6.3 pytest -q -rs \
+OPTOMECH_VERIFY_REPORT=build-reference.json uv run --with optiland==0.7.1 pytest -q -rs \
   tests/physics/test_blocking.py::test_mount_passes_only_its_clear_aperture \
   tests/physics/test_wave_gaussian.py::test_lens_focuses_a_gaussian_beam_to_its_closed_form_waist \
   tests/physics/test_interferometers.py::test_michelson_output_port_fringe_is_its_closed_form \

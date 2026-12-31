@@ -277,6 +277,7 @@ millimetres, wavelengths in nanometres and angles in degrees. The height above t
 | Centre a spot and correct defocus together | [Fibre-coupled confocal](examples/fiber_confocal_draft.yaml) |
 | See how laser linewidth affects fringe visibility | [Michelson with finite linewidth](examples/michelson_linewidth.yaml) |
 | Separate emission lines on a camera | [Confocal spectrometer](examples/showcase/confocal_spectrometer.yaml) |
+| Trace and exchange sequential surfaces with Zemax, CODE V or Optiland | [Cemented doublet](examples/sequential/doublet.yaml) · [Import and export](optomech/scene/guide/sequential.md#exchange-a-fixed-optical-system) |
 | Trace a lens prescription in surface order or convert it to a bench | [BK7 singlet](examples/sequential/singlet.yaml) · [Sequential tracing](optomech/scene/guide/sequential.md) |
 | Process detector hits in batches | [Streaming geometric rays](docs/commands.md#stream) |
 

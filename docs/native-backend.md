@@ -222,7 +222,7 @@ Calling `wave.field` directly still returns the full arrays requested.
 ## Checking changes
 
 Run `uv run pytest -q` for the standard suite, including the golden traces and
-closed-form physics checks. Use `uv run --with optiland==0.6.3 pytest -q tests/verification`
+closed-form physics checks. Use `uv run --with optiland==0.7.1 pytest -q tests/verification`
 for independent comparisons with Optiland. Only the comparison run installs this reference tracer.
 
 For a timing comparison, save the output of `uv run python benchmarks/convergence.py`

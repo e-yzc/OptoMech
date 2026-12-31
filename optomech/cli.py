@@ -33,6 +33,12 @@ def _load_scene(path: str, rays: int | None, allow_large: bool = False) -> Scene
     return scene
 
 
+def _cmd_convert(args) -> dict:
+    from .sequential.exchange import convert
+
+    return convert(args.source, args.output, native=args.native, strict=args.strict)
+
+
 def _cmd_sequential(args) -> dict:
     import yaml
 
@@ -50,11 +56,24 @@ def _cmd_sequential(args) -> dict:
     for path in paths:
         if path.exists() or not path.parent.is_dir():
             raise SceneError(f"'{path}' already exists or its directory is missing, choose a new writable path")
+    configurations = None
+    if args.configurations:
+        from .scene.yaml_input import load_yaml
+
+        if args.bench:
+            raise SceneError("a configuration set cannot be exported as one bench")
+        try:
+            configurations = load_yaml(Path(args.configurations).read_text(encoding="utf-8"))
+        except (OSError, UnicodeError, yaml.YAMLError) as exc:
+            raise SceneError(f"cannot read configurations: {exc}") from None
+        if not configurations:
+            raise SceneError("expected a nonempty configuration mapping")
     spec, report = run_design(load_prescription(args.scene), optimize=args.optimize is not None,
                               imaging=args.imaging or args.png is not None, export_only=args.export_only,
                               rays=args.rays, batch_size=args.batch_size, samples=args.samples,
                               defocus_mm=args.defocus_mm, weights=args.weights, field_deg=args.field_deg,
-                              fields_deg=args.trace_field_deg, geometry_only=args.geometry_only, strategy=args.strategy)
+                              fields_deg=args.trace_field_deg, geometry_only=args.geometry_only, strategy=args.strategy,
+                              focus_gap_mm=args.focus_gap_mm, configurations=configurations)
     outputs = {}
     if args.optimize:
         outputs["optimize"] = yaml.safe_dump(prescription_data(spec), sort_keys=False).encode()
@@ -449,6 +468,12 @@ def main(argv: list[str] | None = None) -> int:
 
         return geometric_main(arguments[1:])
 
+    conv = command("sequential-convert", _cmd_convert, help="convert a sequential system between YAML, ZMX, SEQ and Optiland JSON")
+    conv.add_argument("source")
+    conv.add_argument("-o", "--output", required=True)
+    conv.add_argument("--native", action="store_true", help="require air-spaced singlet YAML for bench export")
+    conv.add_argument("--strict", action="store_true", help="fail on conversion warnings")
+
     seq = command("sequential", _cmd_sequential, help="trace, optimize or image a lens prescription")
     seq.add_argument("scene")
     seq.add_argument("--rays", type=int, default=200, help="rays per wavelength (200)")
@@ -456,6 +481,9 @@ def main(argv: list[str] | None = None) -> int:
     seq.add_argument("--strategy", choices=("active-set", "trust-region", "projected", "classic", "v"),
                      metavar="{active-set,trust-region,projected}", help="solver for --optimize (default active-set)")
     seq.add_argument("--optimize", metavar="OUTPUT.yaml", help="optimize and write a new prescription")
+    seq.add_argument("--focus-gap-mm", type=float, nargs=2, metavar=("LO", "HI"),
+                     help="with --optimize, solve for the signed image gap within these bounds")
+    seq.add_argument("--configurations", metavar="CASES.yaml", help="trace named surface overrides")
     seq.add_argument("--imaging", action="store_true", help="compute the diffraction PSF and MTF")
     seq.add_argument("--samples", type=int, default=128, help="pupil samples per side for imaging")
     seq.add_argument("--geometry-only", action="store_true",

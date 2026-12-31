@@ -51,22 +51,70 @@ void bind_ordered(nb::module_& m) {
     using namespace om::ordered;
     using namespace nb::literals;
     using Table = om::Array<const double, -1, -1>;
-    auto table=[](Table data) {
+    using Mirrors=std::vector<bool>;
+    using Frames=std::vector<Pose>;
+    auto table=[](Table data, bool direct=false, const Column& a2={}, const Mirrors& mirror={},
+                  const Column& throughput={}, const Frames& frames={}) {
         om::check_rows(data.shape(0), data);
         std::vector<Face> faces;
         const auto width=data.shape(1);
         if (width!=5 && width<7) throw nb::value_error("Invalid ordered face columns");
+        for (auto n : {a2.size(),mirror.size(),throughput.size(),frames.size()})
+            if (n && n!=data.shape(0)) throw nb::value_error("Expected one setting per face including the image");
+        bool reverse=false;
         for (std::size_t i=0; i<data.shape(0); ++i) {
-            faces.push_back({data(i,0),data(i,1),physics::square(data(i,2)),data(i,3),data(i,3)/data(i,4)});
-            if (width==5) continue;
-            const auto count=data(i,6);
-            if (!(0<=count && count<=width-7 && std::floor(count)==count))
-                throw nb::value_error("Invalid ordered coefficient count");
-            const auto* terms=data.data()+i*width+7;
-            faces.back().shape({data(i,5),Column(terms,terms+std::size_t(count))});
+            const double quadratic=a2.empty() ? 0. : a2[i];
+            const double radius=data(i,2);
+            // At an exactly sampled pupil rim two subtractions and projection
+            // back to the surface can move a ray a few ulps beyond the edge.
+            const double opening=direct ? radius*(1.+64*std::numeric_limits<double>::epsilon()) : radius;
+            faces.push_back({data(i,0),data(i,1),physics::square(opening),data(i,3),data(i,3)/data(i,4)});
+            auto& f=faces.back();
+            if (direct) {
+                if (!(radius>0 && f.index>0 && f.ratio>0 && std::isfinite(f.index) &&
+                      std::isfinite(f.ratio) && std::isfinite(f.vertex) &&
+                      std::isfinite(f.curvature) && std::isfinite(quadratic)))
+                    throw nb::value_error("Invalid ordered surface geometry or refractive index");
+                f.direct=true;
+                f.reverse=reverse;
+                f.mirror=!mirror.empty() && mirror[i];
+                if (f.mirror) {
+                    if (f.ratio!=1. || i+1==data.shape(0)) throw nb::value_error("Invalid mirror medium or image");
+                    reverse=!reverse;
+                }
+                if (!throughput.empty()) {
+                    f.throughput=throughput[i];
+                    if (f.throughput!=-1. && !(0<=f.throughput && f.throughput<=1.))
+                        throw nb::value_error("Invalid ordered surface throughput");
+                    if (i+1==data.shape(0) && f.throughput!=-1.)
+                        throw nb::value_error("Cannot assign a coating to the image plane");
+                }
+                if (!frames.empty()) {
+                    const auto& p=frames[i];
+                    for (auto v:p) if (!std::isfinite(v)) throw nb::value_error("Invalid ordered frame");
+                    for (int j=3; j<12; j+=3) for (int k=j; k<12; k+=3) {
+                        const double dot=p[j]*p[k]+p[j+1]*p[k+1]+p[j+2]*p[k+2];
+                        if (!(std::abs(dot-(k==j))<1e-10)) throw nb::value_error("Expected orthonormal face axes");
+                    }
+                    f.pose=std::make_shared<const Pose>(p);
+                }
+            }
+            optomech::Profile profile;
+            if (width!=5) {
+                const auto count=data(i,6);
+                if (!(0<=count && count<=width-7 && std::floor(count)==count))
+                    throw nb::value_error("Invalid ordered coefficient count");
+                const auto* terms=data.data()+i*width+7;
+                profile={data(i,5),Column(terms,terms+std::size_t(count))};
+                if (!std::isfinite(profile.conic)) throw nb::value_error("Invalid ordered conic constant");
+            }
+            f.shape(profile,quadratic);
         }
         return faces;
     };
+    m.def("ordered_pupil_z", [table](Table data, std::size_t stop, const Column& a2,const Mirrors& mirror) {
+        return pupil_z(table(data,true,a2,mirror),stop);
+    }, "faces"_a.noconvert(), "stop_index"_a=0, "a2"_a=Column{}, "mirror"_a=Mirrors{});
     using Meridian=std::tuple<std::string,double,double,double,double,double,Column,double,double,double,bool>;
     m.def("radial_pupil", [](const std::vector<Meridian>& rows,double distance,std::size_t samples) {
         std::vector<om::radial::Face> faces;
@@ -202,10 +250,16 @@ void bind_ordered(nb::module_& m) {
     m.def("ordered_trace", [table](Table data, double launch, double pupil,
                               double power, double wavelength, std::size_t rays, std::size_t batch,
                               std::size_t workers, std::size_t offset, bool detailed,
-                              std::optional<nb::tuple> image, std::array<double,2> field_deg,bool geometry_only) {
+                              std::optional<nb::tuple> image, std::array<double,2> field_deg,bool geometry_only,
+                              std::optional<double> object_distance, std::size_t stop_index,
+                              const Column& a2,const Mirrors& mirror,const Column& throughput,const Frames& frames) {
         if (!rays || rays > 100000000 || (detailed && rays > 5000000))
             throw nb::value_error("Invalid sequential ray count");
-        auto faces=table(data);
+        if (!object_distance && (stop_index || !a2.empty() || !mirror.empty() || !throughput.empty() || !frames.empty()))
+            object_distance=physics::Infinity;
+        if (object_distance && !(*object_distance>0))
+            throw nb::value_error("Expected a positive object distance or infinity");
+        auto faces=table(data,object_distance.has_value(),a2,mirror,throughput,frames);
         auto pixels = image ? optomech::make_image(*image) : optomech::Image{};
         om::Owned<double> detail(detailed ? rays : 0, 9);
         Summary s;
@@ -213,7 +267,8 @@ void bind_ordered(nb::module_& m) {
             nb::gil_scoped_release release;
             auto run=geometry_only ? trace<true> : trace<false>;
             s = run(faces, launch, pupil, power, wavelength, rays, batch, workers,
-                      detailed ? detail.data() : nullptr, image ? &pixels : nullptr, offset, nullptr, nullptr, field_deg,nullptr,{});
+                      detailed ? detail.data() : nullptr, image ? &pixels : nullptr, offset, nullptr, nullptr,
+                      field_deg,nullptr,{},object_distance,stop_index);
         }
         const auto [w, x, y, rms, mean_opl] = s.metrics();
         return nb::make_tuple(s.counts[detected], s.counts[clipped], s.counts[missed], s.counts[tir],
@@ -221,5 +276,6 @@ void bind_ordered(nb::module_& m) {
                               detail.array());
     }, "faces"_a.noconvert(), "launch"_a, "pupil"_a, "power"_a, "wavelength"_a, "rays"_a,
        "batch"_a, "workers"_a, "offset"_a, "detailed"_a=false, "image"_a=nb::none(),
-       "field_deg"_a=std::array<double,2>{},"geometry_only"_a=false);
+       "field_deg"_a=std::array<double,2>{},"geometry_only"_a=false, "object_distance"_a=nb::none(),
+       "stop_index"_a=0,"a2"_a=Column{},"mirror"_a=Mirrors{},"throughput"_a=Column{},"frames"_a=Frames{});
 }
