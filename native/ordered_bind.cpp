@@ -1,5 +1,6 @@
 #include "aberrations.h"
 #include "ordered_design.h"
+#include "surface_derivatives.h"
 #include "ordered_variant.h"
 #include "ordered_tilt.h"
 #include <nanobind/stl/map.h>
@@ -281,7 +282,65 @@ void bind_ordered(nb::module_& m) {
             });
             return nb::make_tuple(x,report);
         },"dot"_a,"gradient"_a,"factor"_a,"callback"_a=nb::none());
-    m.def("ordered_trace", [table](Table data, double launch, double pupil,
+    auto open_stop=[](std::vector<Face>& faces, std::size_t stop_index, double radius) {
+        if (faces.size()<2 || stop_index>=faces.size()-1 || !std::isfinite(radius))
+            throw nb::value_error("Expected a finite optical surface as aperture stop");
+        // A converged solution on the rim can lie outside by the aiming tolerance.
+        auto& stop=faces[stop_index];
+        const double rim=radius+2e-12*std::max(1.,radius);
+        stop.radius_sq=physics::square(rim);
+        if (stop.profile) {
+            auto p=std::make_shared<Asphere>(*stop.profile);
+            p->f[physics::APRAD]=rim;
+            stop.profile=p;
+        }
+    };
+    using Change=std::tuple<std::size_t,int,double>;
+    m.def("surface_bundle", [table,open_stop](Table data,double launch,double distance,double pupil,
+              double power,Coordinates field,std::size_t stop,bool iterative,const Column& a2,
+              const Mirrors& mirrors,const Column& throughput,std::size_t count,std::size_t batch,
+              std::size_t workers,const std::vector<Change>& changes,std::optional<Matrix> points,
+              std::optional<Matrix> cached,bool save) -> nb::object {
+        if (!count || count>5000000 || !batch || !workers || changes.empty() || changes.size()>64 ||
+            count*changes.size()>4000000 || data.shape(0)<2 || stop>=data.shape(0)-1 ||
+            !(distance>0 && pupil>0 && power>0))
+            throw nb::value_error("Invalid surface bundle dimensions or launch");
+        auto faces=table(data,true,a2,mirrors,throughput);
+        const auto radius=iterative ? data(stop,2) : 0.;
+        if (iterative) open_stop(faces,stop,radius);
+        std::size_t first=faces.size();
+        std::vector<surface::Variable> vars;
+        for (auto [index,kind,scale]:changes) {
+            if (index>=faces.size() || kind<surface::gap || kind>49 || !std::isfinite(scale))
+                throw nb::value_error("Invalid surface derivative");
+            first=std::min(first,index);
+            vars.push_back({index,kind,scale});
+        }
+        if (((save || cached) && first<=stop) ||
+            (cached && (save || cached->shape(1)!=8)) || (points && points->shape(1)!=2))
+            throw nb::value_error("Inconsistent stop or prefix for surface derivatives");
+        if (cached) om::check_rows(count,*cached);
+        if (points) {
+            om::check_rows(count,*points);
+            for (std::size_t i=0;i<count;++i) {
+                const auto x=(*points)(i,0),y=(*points)(i,1);
+                if (!(x*x+y*y<=1.+1e-14)) throw nb::value_error("Expected points within unit pupil disk");
+            }
+        }
+        om::Owned<double> rays(count,9),columns(count*vars.size(),3),prefix(save ? count : 0,8);
+        bool ok;
+        {
+            nb::gil_scoped_release release;
+            ok=surface::bundle(faces,vars,launch,distance,pupil,power,field,stop,radius,
+                points ? points->data() : nullptr,count,std::min(count,batch),std::min(workers,std::size_t(256)),
+                first,cached ? cached->data() : nullptr,save ? prefix.data() : nullptr,rays.data(),columns.data());
+        }
+        if (!ok) return nb::none();
+        return nb::make_tuple(rays.array(),columns.array(),prefix.array());
+    },"data"_a.noconvert(),"launch"_a,"distance"_a,"pupil"_a,"power"_a,"field"_a,"stop"_a,
+      "iterative"_a,"a2"_a,"mirrors"_a,"throughput"_a,"count"_a,"batch"_a,"workers"_a,"changes"_a,
+      "points"_a=nb::none(),"cached"_a=nb::none(),"save"_a=false);
+    m.def("ordered_trace", [table,open_stop](Table data, double launch, double pupil,
                               double power, double wavelength, std::size_t rays, std::size_t batch,
                               std::size_t workers, std::size_t offset, bool detailed,
                               std::optional<nb::tuple> image, std::array<double,2> field_deg,bool geometry_only,
@@ -301,16 +360,7 @@ void bind_ordered(nb::module_& m) {
             if (faces.size()<2 || stop_index>=faces.size()-1)
                 throw nb::value_error("Expected an optical surface as aperture stop");
             radius=data(stop_index,2);
-            // A converged solution on the rim may lie outside by the
-            // solver tolerance. This allowance applies only to the stop.
-            auto& stop=faces[stop_index];
-            const double rim=radius+2e-12*std::max(1.,radius);
-            stop.radius_sq=physics::square(rim);
-            if (stop.profile) {
-                auto p=std::make_shared<Asphere>(*stop.profile);
-                p->f[physics::APRAD]=rim;
-                stop.profile=p;
-            }
+            open_stop(faces,stop_index,radius);
         }
         std::vector<Coordinates> points;
         if (samples) {

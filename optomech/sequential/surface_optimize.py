@@ -12,6 +12,7 @@ import numpy as np
 from ..scene.values import SceneError, _check_keys, _is_number
 from .design import PreparedPrescription, normalize_fields
 from .exchange.model import Face, System
+from .surface_derivatives import SurfaceDerivatives, spot_columns, variations
 from .surface_pupil import pupil_samples, validate_pupil
 from .surfaces import SurfaceTrace
 
@@ -76,7 +77,7 @@ def validate(system: System) -> None:
     _keys(
         plan,
         {"variables", "objectives", "max_iterations", "focal_constraint", "min_power_fraction",
-         "pupil", "min_ray_fraction", "vignetting_penalty_mm", "verification_rays", "min_clearance_mm"},
+         "pupil", "min_ray_fraction", "vignetting_penalty_mm", "verification_rays", "min_clearance_mm", "jacobian"},
         {"variables"},
         "optimize",
     )
@@ -88,6 +89,8 @@ def validate(system: System) -> None:
     margin = plan.get("min_clearance_mm", 0.0)
     if not _is_number(margin) or margin < 0:
         raise SceneError("min_clearance_mm must be finite and nonnegative")
+    if plan.get("jacobian", "auto") not in ("auto", "finite-difference"):
+        raise SceneError("jacobian must be auto or finite-difference")
     validate_pupil(plan)
     fraction = plan.get("min_ray_fraction", 1.0)
     if not _is_number(fraction) or not 0 < fraction <= 1:
@@ -343,6 +346,7 @@ class _Trial:
     clearance: dict
     throughput: list[dict]
     masks: tuple[bytes, ...]
+    columns: np.ndarray | None = None
 
     @property
     def merit(self):
@@ -355,8 +359,12 @@ class _Trial:
 class _Problem:
     def __init__(self, prepared, batch_size, fields_deg, *, verify=False):
         # Keep large custom point sets outside per-trial geometry copies.
-        self.plan = prepared.spec.optimize
-        self.spec = replace(prepared.spec, optimize=None)
+        if type(batch_size) is not int or batch_size < 1:
+            raise SceneError("batch_size must be a positive integer")
+        # The observer may still hold the prepared input. Snapshot anything
+        # that determines the fixed prefix before the first callback.
+        self.plan = deepcopy(prepared.spec.optimize)
+        self.spec = deepcopy(replace(prepared.spec, optimize=None))
         self.rays = prepared.rays
         self.batch = batch_size
         if verify:
@@ -390,12 +398,15 @@ class _Problem:
             raise SceneError("optimization Jacobian is too large, reduce ray count, variables or objectives")
 
         self.samples = pupil_samples(self.plan, self.rays, verify=verify)
+        self.derivatives = SurfaceDerivatives(self, count)
+        if verify:
+            self.derivatives.enabled = False
 
     def values(self, x):
         values = np.clip(self.lo + (self.hi - self.lo) * x, self.lo, self.hi)
         return np.where(x == 1, self.hi, np.where(x == 0, self.lo, values))
 
-    def evaluate(self, x):
+    def evaluate(self, x, *, derivatives=True):
         self.evaluations += 1
         spec = deepcopy(self.spec)
         for row, value in zip(self.variables, self.values(x), strict=True):
@@ -403,6 +414,8 @@ class _Problem:
         constraint = _constrain(spec, self.plan["focal_constraint"]) if "focal_constraint" in self.plan else None
         clearance = _check_glass(spec, self.plan.get("min_clearance_mm", 0.0))
         trace = SurfaceTrace(spec, self.rays)
+        changes = variations(spec, self.variables) if derivatives and self.derivatives.enabled else None
+        columns = []
         parts, scores, throughput, masks = [], [], [], []
         variance, transmission = 0.0, 1.0
         for j, (field, weight) in enumerate(zip(self.fields, self.weights, strict=True)):
@@ -410,13 +423,23 @@ class _Problem:
                 continue
             a = weight / sum(self.weights)
             bundles = {}
+            slopes = {}
             active = {}
             for i, power in enumerate(trace.powers):
                 if not power:
                     continue
-                block = trace.run(i, field, self.batch, detailed=True, samples=self.samples)
-                rays = block[-1]
-                hits, clipped, missed, tir = block[:4]
+                data = self.derivatives.bundle(trace, i, field, power, changes) if changes else None
+                if data is None:
+                    # Retry the ordinary trace for clipping, critical angles
+                    # and singular stop maps. It retains all failure reasons.
+                    changes = None
+                    block = trace.run(i, field, self.batch, detailed=True, samples=self.samples)
+                    rays = block[-1]
+                    hits, clipped, missed, tir, received = block[:5]
+                else:
+                    rays, slopes[i] = data
+                    hits, clipped, missed, tir = self.rays, 0, 0, 0
+                    received = float(rays[:, 5].sum())
                 if self.vignette:
                     if missed or tir or hits + clipped != self.rays:
                         raise SceneError("only aperture clipping is allowed during vignetted optimization")
@@ -434,11 +457,11 @@ class _Problem:
                     raise SceneError(
                         "optimization requires an unvignetted pupil with positive power on every weighted ray"
                     )
-                transmission = min(transmission, block[4] / power)
+                transmission = min(transmission, received / power)
                 if transmission + 1e-14 < self.plan.get("min_power_fraction", 0.0):
                     raise SceneError("transmission below optimize.min_power_fraction")
                 throughput.append(dict(field_index=j, wavelength_nm=spec.wavelengths_nm[i], hits=hits,
-                                       clipped=clipped, ray_fraction=hits / self.rays, power_fraction=block[4] / power))
+                                       clipped=clipped, ray_fraction=hits / self.rays, power_fraction=received / power))
                 bundles[i] = rays
             combined = np.concatenate(list(bundles.values()))
             mask_all = np.concatenate(list(active.values())) if active else None
@@ -473,6 +496,14 @@ class _Problem:
                         scale *= trace.powers[index]
                     error = signed if signed is not None and target == 0 else np.array([value - target])
                     parts.append(math.sqrt(scale) * error)
+                    if changes:
+                        source = combined if poly else bundles[index]
+                        tangent = np.concatenate(list(slopes.values()), axis=1) if poly else slopes[index]
+                        jac = spot_columns(source, tangent, name, value, signed, target)
+                        if jac is None or not np.isfinite(jac).all():
+                            changes = None
+                        else:
+                            columns.append(math.sqrt(scale) * jac)
                     row = dict(
                         measure=name,
                         field_deg=list(field),
@@ -488,17 +519,23 @@ class _Problem:
         residual = np.concatenate(parts)
         if not np.isfinite(residual).all() or not math.isfinite(float(residual @ residual)):
             raise SceneError("nonfinite merit in surface optimization")
-        return _Trial(spec, residual, scores, math.sqrt(variance), constraint, transmission, clearance, throughput, tuple(masks))
+        jacobian = (columns[0] if len(columns) == 1 else np.concatenate(columns)) if changes else None
+        return _Trial(spec, residual, scores, math.sqrt(variance), constraint, transmission, clearance,
+                      throughput, tuple(masks), jacobian)
 
-    def attempt(self, x):
+    def attempt(self, x, *, derivatives=True):
         try:
-            return self.evaluate(x)
+            return self.evaluate(x, derivatives=derivatives)
         except (SceneError, ArithmeticError) as exc:
             self.last_failure = str(exc)
             self.rejected += 1
             return None
 
     def jacobian(self, x, current):
+        if current.columns is not None:
+            self.derivatives.analytical += 1
+            return current.columns
+        self.derivatives.numerical += 1
         jac = np.empty((len(current.residual), len(x)))
         for j in range(len(x)):
             # Use symmetric differences in scaled coordinates, falling back to
@@ -508,7 +545,7 @@ class _Problem:
                 for sign in (-1, 1):
                     z = x.copy()
                     z[j] += sign * step
-                    trial = self.attempt(z) if 0 <= z[j] <= 1 else None
+                    trial = self.attempt(z, derivatives=False) if 0 <= z[j] <= 1 else None
                     # A mask change is discontinuous. Shrink or use the
                     # unchanged side rather than differentiating a lost ray.
                     if trial is not None and trial.masks != current.masks:
@@ -571,7 +608,8 @@ def solve(
     x = (problem.initial - problem.lo) / (problem.hi - problem.lo)
     if "verification_rays" in problem.plan and problem.plan["verification_rays"] <= problem.rays:
         raise SceneError("verification_rays must exceed the optimization ray count")
-    current = first = problem.evaluate(x)
+    current = problem.evaluate(x)
+    initial_merit, initial_rms = current.merit, current.rms_mm
     iterations = 0
     damping = 1e-4
     trust = strategy == "trust-region"
@@ -636,10 +674,12 @@ def solve(
         feasible=True,
         iterations=iterations,
         evaluations=problem.evaluations,
+        jacobians=dict(analytical=problem.derivatives.analytical, numerical=problem.derivatives.numerical),
+        cached_bundles=problem.derivatives.reuses,
         rejected=problem.rejected,
-        initial_merit=first.merit,
+        initial_merit=initial_merit,
         merit=current.merit,
-        initial_rms_mm=first.rms_mm,
+        initial_rms_mm=initial_rms,
         rms_mm=current.rms_mm,
         min_power_fraction=current.transmission,
         variables=variables,

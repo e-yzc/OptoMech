@@ -133,6 +133,36 @@ on a denser rotated sample. Read `optimization.verification` for its own
 merit, RMS, objective values and throughput. A failed power or clipping
 limit rejects verification. A missed tolerance clears `target_met`.
 
+## Surface Jacobians and ray reuse
+
+The default `jacobian: auto` differentiates a centered surface table in the
+same native pass that traces each field and wavelength. The supported goals
+are polychromatic and monochromatic RMS and x or y centroid. Supported
+variables are signed inter-surface thicknesses, radius or curvature, conic
+and even sag coefficients from A2 through A98. The derivatives include the
+surface intersection, changes in the unit normal, refraction or reflection,
+Fresnel power, the weighted centroid and normalization of ray weights.
+
+If a variable moves the pupil, the solver differentiates the paraxial
+entrance position or solves for the launch correction that holds the
+iteratively aimed stop coordinates fixed. When the launch and upstream
+optics are constant, the solver instead saves the ray positions, directions,
+power and optical path before the first affected face. It reuses this
+state only within that solve, separately for each active field and wavelength.
+The optional cache is limited to 96 MiB. Independent pupil verification
+always traces from the source.
+
+Set `jacobian: finite-difference` under `optimize` to force full retraces.
+The solver also uses numerical differences for changing materials, object
+distance, transformed surfaces, dependent focal constraints, paraxial focal
+or OPD goals and searches that allow clipping. Singular derivatives, more
+than 64 variables or more than four million ray-variable combinations
+across fields and wavelengths also trigger the numerical path. All paths
+retain clearance and throughput checks. The report counts
+`optimization.jacobians.analytical`, `optimization.jacobians.numerical`
+and `optimization.cached_bundles`. One cache reuse covers one field and
+wavelength in one evaluation.
+
 ## Observe a solve
 
 ```python
