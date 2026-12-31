@@ -146,6 +146,13 @@ public:
         const auto depth=last/step;
         data.reset(new (std::nothrow) Columns[blocks*depth]);
         if (!data) return;
+        if (!capture(data.get(),faces,launch,pupil,rays,workers,field,points,blocks,step,depth))
+            data.reset(); // Let the regular trace classify exceptional rays.
+    }
+
+    static bool capture(Columns* data, const std::vector<Face>& faces, double launch, double pupil,
+                        std::size_t rays, std::size_t workers, std::array<double,2> field,
+                        const Coordinates* points, std::size_t blocks, std::size_t step, std::size_t depth) {
         const Illumination beam(field,launch-faces.front().vertex);
         std::atomic<bool> invalid{false};
         parallel_for(blocks,rays<parallel_threshold ? 1 : workers,[&](auto begin,auto end) {
@@ -163,7 +170,7 @@ public:
                 }
             }
         });
-        if (invalid) data.reset(); // Let the regular trace classify exceptional rays.
+        return !invalid;
     }
 
     Resume get(std::size_t j) const {
@@ -181,9 +188,9 @@ inline void equations(const std::vector<std::vector<Face>>& tables, double launc
                       std::size_t rays, std::size_t batch, std::size_t workers,
                       const std::vector<Objective>& goals, std::size_t rows, const double* spans,
                       double* result, double* measured, std::array<double,2> field, std::size_t stride,
-                      const Coordinates* pupil_cache, bool forward=false) {
+                      const Coordinates* pupil_cache, bool forward=false, Resume fixed={}) {
     // With an accepted trial the caller already has the nominal residual.
-    if (measured) residuals(tables[0], launch, pupil, rays, batch, workers, goals, result, measured, field,pupil_cache);
+    if (measured) residuals(tables[0], launch, pupil, rays, batch, workers, goals, result, measured, field,pupil_cache,fixed);
     const auto variables = tables.size()/2;
     if (!variables) return;
     // Dispatching both signs of every variable to the ray pool is costly
@@ -197,13 +204,13 @@ inline void equations(const std::vector<std::vector<Face>>& tables, double launc
                        + ((size+strip-1)/strip)*sizeof(Summary);
     const auto jobs = size <= cutoff ? std::min({workers,variables,1048576/bytes}) : 1;
     const auto inner = jobs > 1 ? 1 : workers;
-    const PrefixBank bank(tables,launch,pupil,rays,size,workers,field,pupil_cache,forward,jobs);
+    const PrefixBank bank(tables,launch,pupil,rays,size,workers,field,fixed.columns ? nullptr : pupil_cache,forward,jobs);
     std::atomic<std::size_t> next{0};
     auto columns = [&](std::size_t& j) {
         std::vector<double> other(forward ? 0 : rows), scratch(goals.size());
         for (; j<variables; j=jobs>1 ? next.fetch_add(1,std::memory_order_relaxed) : j+1) {
             auto* column = result + (j+1)*stride;
-            const auto saved=bank.get(j);
+            const auto saved=fixed.columns ? fixed : bank.get(j);
             if (!forward) {
                 if (!(spans[j] > 0)) throw std::invalid_argument("Jacobian needs a positive trial interval");
                 residuals(tables[2*j+1],launch,pupil,rays,batch,inner,goals,other.data(),scratch.data(),field,pupil_cache,saved);

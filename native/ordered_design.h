@@ -22,6 +22,7 @@ struct Design {
         std::vector<std::size_t> targets;
         std::vector<Objective> goals;
         std::size_t rows=0;
+        std::shared_ptr<const Columns[]> exit_rays{};
     };
     optomech::Prescription spec;
     std::size_t rays,batch,workers,rows=0;
@@ -88,6 +89,31 @@ struct Design {
                 if (rows>32000000/(initial.size()+1))
                     throw std::invalid_argument("Reduce rays, variables or wavelengths to bound the sequential Jacobian");
             }
+        }
+        // A final air gap moves only the detector. Keep the exit rays for
+        // every trial and slope, with a single 16 MiB budget across channels.
+        const auto blocks=(rays+strip-1)/strip;
+        if (lenses.size()==1 && lenses.front()+1==spec.lenses.size() &&
+            std::get<1>(spec.variables.front())=="gap_after" && !spec.focal_constraint &&
+            batch>=rays && !pupil_cache.empty() && spectra.size()<=16*1024*1024/(blocks*sizeof(Columns))) {
+            auto faces=faces_of(spec);
+            for (auto& s:spectra) {
+                set_indices(faces,s.colour);
+                std::unique_ptr<Columns[]> data(new (std::nothrow) Columns[blocks]);
+                if (data && PrefixBank::capture(data.get(),faces,launch(),spec.pupil,rays,workers,s.field,
+                                                pupil_cache.data(),blocks,faces.size()-1,1))
+                    s.exit_rays=std::move(data);
+            }
+        }
+    }
+
+    double launch() const { return -std::max(1.,spec.lenses.front().diameter); }
+
+    void set_indices(std::vector<Face>& faces, std::size_t colour) const {
+        for (std::size_t i=0;i<faces.size();++i) {
+            const auto& f=indices[colour][i];
+            faces[i].index=f.index;
+            faces[i].ratio=f.ratio;
         }
     }
 
@@ -182,22 +208,19 @@ struct Design {
         const bool reuse=!prior.data.empty();
         auto& out=prior.data;
         out.resize(rows*(1+spans.size()));
-        const double launch=-std::max(1.,spec.lenses.front().diameter);
         std::size_t offset=0;
         for (const auto& s : spectra) {
-            for (auto& table : tables) for (std::size_t i=0;i<table.size();++i) {
-                const auto& f=indices[s.colour][i];
-                table[i].index=f.index;
-                table[i].ratio=f.ratio;
-            }
+            for (auto& table : tables) set_indices(table,s.colour);
+            Resume fixed;
+            if (s.exit_rays) fixed={s.exit_rays.get(),tables.front().size()-1};
             double* measurements=nullptr;
             if (!reuse) {
                 const auto n=prior.measured.size();
                 prior.measured.resize(n+s.goals.size());
                 measurements=prior.measured.data()+n;
             }
-            equations(tables,launch,spec.pupil,rays,batch,workers,s.goals,s.rows,spans.data(),
-                      out.data()+offset,measurements,s.field,rows,pupil_cache.empty()?nullptr:pupil_cache.data(),forward);
+            equations(tables,launch(),spec.pupil,rays,batch,workers,s.goals,s.rows,spans.data(),
+                      out.data()+offset,measurements,s.field,rows,pupil_cache.empty()?nullptr:pupil_cache.data(),forward,fixed);
             offset+=s.rows;
         }
         for (double v : out) if (!std::isfinite(v)) throw std::invalid_argument("Non-finite merit or slope at this prescription");

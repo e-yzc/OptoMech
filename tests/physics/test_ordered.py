@@ -303,3 +303,29 @@ def test_prefix_reuse_follows_dependent_radius_and_asphere(monkeypatch):
         return trials.evaluate(trials.initial, True)[1].tobytes()
 
     assert jacobian(p.rays) == jacobian(67)  # Multiple batches always retrace from launch.
+
+
+@pytest.mark.parametrize("strategy", ["active-set", "trust-region", "projected"])
+def test_detector_motion_matches_full_retrace(strategy):
+    from dataclasses import replace
+
+    from optomech.sequential.model import Objective, Optimization
+    from optomech.sequential.optimize import _Trials
+
+    pair = load_prescription("examples/sequential/pair.yaml")
+    lenses = (pair.lenses[0], replace(pair.lenses[1], conic1=-.2))
+    plan = Optimization((("rear", "gap_after", 38., 46.),), 10,
+                        (Objective("rms_radius_mm"), Objective("opd_rms_mm")))
+    p = PreparedPrescription(replace(pair, lenses=lenses, optimize=plan), rays=257)
+    fields = [(0., 0.), (2., -1.)]
+    # A partial batch disables reuse. Compare both slope and trial traces
+    # across colours, tilted fields and an incomplete final strip.
+    cached, full = (_Trials(p, batch, fields) for batch in (p.rays, 67))
+    for gap in (38., 43., 46.):
+        a, j, measured = cached.evaluate(np.array([gap]), True)
+        b, k, reference = full.evaluate(np.array([gap]), True)
+        np.testing.assert_array_equal(a, b)
+        np.testing.assert_array_equal(j, k)
+        assert measured == reference
+    assert p.optimize(fields_deg=fields, strategy=strategy) == p.optimize(
+        batch_size=67, fields_deg=fields, strategy=strategy)
