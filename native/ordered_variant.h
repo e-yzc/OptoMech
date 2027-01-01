@@ -1,5 +1,6 @@
 #pragma once
 #include "ordered_box.h"
+#include "ordered_tangent.h"
 #include "parallel.h"
 #include "reduction.h"
 #include <optional>
@@ -66,8 +67,13 @@ struct Model {
         // Pair long and short rows of the triangle to balance workers without
         // changing any dot product's reduction order.
         auto row=[&](std::size_t i) {
-            for (std::size_t j=0;j<=i;++j)
-                H[i*n+j]=H[j*n+i]=dot(jac(i),jac(j),rows);
+            std::size_t j=0;
+            if (rows>=128) for (;j<i;j+=2) {
+                const auto pair=dot_pair(jac(i),jac(j),jac(j+1),rows);
+                H[i*n+j]=H[j*n+i]=pair.x;
+                H[i*n+j+1]=H[(j+1)*n+i]=pair.y;
+            }
+            for (;j<=i;++j) H[i*n+j]=H[j*n+i]=dot(jac(i),jac(j),rows);
         };
         parallel_for((n+1)/2,n*n*rows<262144 ? 1 : workers,[&](std::size_t first,std::size_t end) {
             for (auto i=first;i<end;++i) {
@@ -78,7 +84,9 @@ struct Model {
         for (std::size_t i=0;i<n;++i) D[i]=std::max(checked(H[i*n+i]),1e-12);
     }
 
-    Column step(double damping,bool trust) const {return box_step(H,D,g,a,b,damping,trust);}
+    Column step(double damping,bool trust,bool limit_rank_work=false) const {
+        return box_step(H,D,g,a,b,damping,trust,limit_rank_work);
+    }
 
     Column point(const Column& x,const Column& p,double factor=1.) const {
         Column y(n);
@@ -302,19 +310,26 @@ std::pair<Column,std::string> solve_variant(const Design& design,Observer&& obse
         if (cycle==1) {
             try {
                 regular=model.step(ordinary,trust);
-                low=model.step(1e-10,trust);
-                s.gate=model.remainder(low)/std::max(1e-30,model.remainder(regular));
-                // Near a minimum both residual sums include the same irreducible
-                // blur. Compare the reducible part directly, without subtracting
-                // nearly equal sums. Require a meaningful gain and retain the
-                // ordinary step if the full trace disproves the prediction.
-                const double gain=model.prediction(low);
-                const bool local_gain=gain>1e-12*merit && gain<1e-3*merit &&
-                                      gain>1.05*model.prediction(regular);
-                if (s.gate<.5 || local_gain) {
-                    s.low=true;
-                    restore=ordinary;
-                    damping=1e-10;
+                // Keep the full comparison near stationarity and when the
+                // ordinary model predicts almost perfect focus. In either
+                // regime small differences can determine the next basin.
+                const double ordinary_gain=model.prediction(regular);
+                const bool limit_rank_work=ordinary_gain>1e-3*merit && ordinary_gain<(1.-1e-3)*merit;
+                low=model.step(1e-10,trust,limit_rank_work);
+                if (!low.empty()) {
+                    s.gate=model.remainder(low)/std::max(1e-30,model.remainder(regular));
+                    // Near a minimum both residual sums include the same irreducible
+                    // blur. Compare the reducible part directly, without subtracting
+                    // nearly equal sums. Require a meaningful gain and retain the
+                    // ordinary step if the full trace disproves the prediction.
+                    const double gain=model.prediction(low);
+                    const bool local_gain=gain>1e-12*merit && gain<1e-3*merit &&
+                                          gain>1.05*ordinary_gain;
+                    if (s.gate<.5 || local_gain) {
+                        s.low=true;
+                        restore=ordinary;
+                        damping=1e-10;
+                    }
                 }
             } catch (const std::invalid_argument&) {
                 if (regular.empty() && !restore) throw;

@@ -1,6 +1,7 @@
 // Included once per ISA translation unit. Only the scalar signature crosses
 // the dispatch boundary. Keep the entry points visible in the release object.
 #include "ordered.h"
+#include "ordered_tangent.h"
 
 namespace om::ordered {
 template<bool geometry_only>
