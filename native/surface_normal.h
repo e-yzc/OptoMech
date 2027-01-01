@@ -2,7 +2,9 @@
 
 #include "parallel.h"
 #include <algorithm>
+#include <array>
 #include <cmath>
+#include <tuple>
 #include <vector>
 
 namespace om::ordered::surface {
@@ -26,12 +28,14 @@ inline void moments(const double* rays,const double* slopes,std::size_t n,std::s
     });
 }
 
+// Define the fixed storage outside the generic lambda for MSVC.
+using NormalWeights = std::array<double, 128>;
+
 // Keep one strip of signed residual derivatives. The final column of the
 // Gram matrix contains J^T r. Scalar RMS targets only need this column.
 inline void normal(const double* rays,const double* slopes,std::size_t n,std::size_t m,
                    double cx,double cy,double power,const double* mean,bool gram,double* out,std::size_t workers) {
-    // Keep the array bound independent of lambda capture on MSVC.
-    static constexpr std::size_t block=128;
+    constexpr auto block=std::tuple_size_v<NormalWeights>;
     const auto stride=gram ? m+1 : 1;
     std::fill_n(out,m*stride,0.);
     const auto blocks=(n+block-1)/block;
@@ -46,12 +50,12 @@ inline void normal(const double* rays,const double* slopes,std::size_t n,std::si
         const auto count=std::min(window,blocks-base);
         parallel_for(jobs,jobs,[&](auto first,auto last) {
             auto* rows=buffer.data()+first*scratch;
+            NormalWeights weight;
             for (auto b=first*count/jobs;b<last*count/jobs;++b) {
                 const auto start=(base+b)*block;
                 auto* result=jobs==1 ? out : partial.data()+b*width;
                 if (jobs!=1) std::fill_n(result,width,0.);
                 const auto size=std::min(n-start,block);
-                double weight[block];
                 auto* residual=rows+m*block*2;
                 for (std::size_t i=0;i<size;++i) {
                     const auto* r=rays+9*(i+start);
