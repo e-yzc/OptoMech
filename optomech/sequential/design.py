@@ -34,6 +34,8 @@ def prescription_data(spec: Prescription | System) -> dict:
             if math.isinf(row[key]):
                 row[key] = ".inf"
     if spec.optimize:
+        if plan := data["optimize"].pop("thermal_json"):
+            data["optimize"]["thermal"] = json.loads(plan)
         if spec.optimize.focal_constraint is None:
             del data["optimize"]["focal_constraint"]
         else:
@@ -172,6 +174,20 @@ class PreparedPrescription:
             raise SceneError("callback must be callable")
         if type(history) is not bool:
             raise SceneError("history must be a boolean")
+        if isinstance(self.spec, Prescription) and self.spec.optimize and self.spec.optimize.thermal_json:
+            from .._native import native
+            from ..geometric import _material, _part
+            from ..scene.sequential import prescription_from_dict
+
+            if callback is not None or history or draft_rays is not None or strategy != "active-set":
+                raise SceneError("thermal design uses its own bounded search without callbacks, history or draft rays")
+            fields = [] if fields_deg is None else normalize_fields(fields_deg)
+            try:
+                solved_json, summary = native.design_barrel(
+                    json.dumps(prescription_data(self.spec)), _part, _material, self.rays, fields)
+            except ValueError as exc:
+                raise SceneError(str(exc)) from None
+            return prescription_from_dict(json.loads(solved_json)), json.loads(summary)
         events = []
 
         def observe(event):

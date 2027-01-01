@@ -121,6 +121,105 @@ gap compensator for factory refocus. Nominal optimization does not optimize
 yield across temperatures.
 
 
+## Co-design across temperatures
+
+The [co-design example](../examples/thermal/codesign.yaml) searches the optical
+prescription and installed barrel together. Run from the project root and choose
+a fresh output path for each solve.
+
+```sh
+uv run optomech sequential examples/thermal/codesign.yaml --optimize solved.yaml
+uv run optomech thermal solved.yaml
+uv run optomech tolerance solved.yaml --monte-carlo 1024 --seed 73 --compensate --report solved.html
+```
+
+Add `thermal` inside `optimize` to opt in. The top-level `thermal` block still
+defines the reference temperature, cases and custom material models. The
+ordinary sequential optimizer remains available when `optimize.thermal` is absent.
+
+```yaml
+optimize:
+  max_iterations: 64
+  variables:
+    - {of: front, vary: r1, bounds: [46, 54]}
+    - {of: rear, vary: gap_after, bounds: [40, 48]}
+  thermal:
+    min_radial_clearance_mm: 0.02
+    min_axial_clearance_mm: 0.1
+    variables:
+      - {of: barrel, vary: bore_mm, bounds: [12.02, 12.08]}
+      - {of: barrel, vary: material, choices: [aluminum_6061_t6, stainless_304, titanium_grade_5]}
+      - {of: spacer, after: front, vary: length_mm, bounds: [8.1, 8.45]}
+      - {of: spacer, after: front, vary: material, choices: [titanium_grade_5, aluminum_6061_t6]}
+```
+
+The outer variable list holds the usual optical variables. The inner list
+holds the mechanical choices. Either list can be empty. Include both lists
+and at least one variable overall. Dimensions use mm. Bounds must include
+the initial value. Each material list must include the installed material
+and at least one distinct alternative. All choices must have valid expansion
+models over the entire requested temperature range.
+
+| `of` | Bounded dimensions | Discrete variable |
+| --- | --- | --- |
+| `barrel` | `bore_mm`, `shoulder_id_mm` | `material` |
+| `spacer` with `after: <lens name>` | `id_mm`, `od_mm`, `length_mm` | `material` |
+| `retainer` | `id_mm`, `od_mm`, `thickness_mm`, `clearance_mm` | `material` |
+| `detector` | `flange_to_sensor_mm`, `flange_mm` | `material` |
+
+A physical spacer length sets the following vertex gap through the two
+contact sags. The shoulder-to-flange distance sets the final image gap
+through the stack and the detector offset. Omit the corresponding optical
+`gap_after` variable when using either dimension. The solved prescription
+stores the resulting vertex gaps. Reloading it recovers the physical dimensions.
+
+### Merit and acceptance
+
+Each candidate is one geometry assembled at the reference temperature.
+The solver minimizes the **largest geometric RMS spot radius in mm** over
+all operating temperatures, wavelengths and fields, without refocusing
+between cases. It checks the installation and every case for interference,
+full pupil coverage and both requested clearance floors. Radial clearance
+is per side across the lenses, spacers and retainer. Axial clearance is
+between the stack and the retainer. Both minima default to zero.
+
+The solver takes fields from `tolerancing.fields_deg`. Explicit trace fields
+supplement them. With neither, it evaluates on axis. The sequential ray
+count controls sampling during design. Use at least two rays per wavelength
+and verify the result with finer sampling. The separate thermal and tolerance
+commands use the saved study's fields and `rays_per_wavelength`.
+
+The solver enumerates up to 256 material combinations. Each gets its own
+bounded coordinate search from the original design, with joint midpoint
+trials when the starting geometry cannot be traced. An iteration polls both
+directions for each variable. An unsuccessful iteration halves the step,
+initially half the variable range. `converged` describes the selected local
+search reaching a fractional step of 1e-6 or a material-only search. A budget
+limit can leave a feasible solution unconverged. Failure to find a feasible
+candidate does not prove that no feasible geometry exists. Ordinary nominal
+objectives, focal constraints, draft rays, callbacks and solver variants
+are unavailable in this mode.
+
+Read `optimization.merit`, `limiting_case`, `field_deg`, `wavelength_nm`,
+`variables`, `materials`, `combinations` and the two clearance minima.
+The main sequential trace still describes the reference prescription.
+`initial_merit` can be reported for a fully illuminated input even when
+a clearance floor fails. Tolerancing requirements and manufacturing errors
+are retained for separate yield evaluation. A feasible optimization result
+alone does not establish that those requirements pass.
+
+### Example comparison
+
+The example starts with a tight cold bore and deliberate defocus. At 200
+rays per wavelength and field, the worst RMS radius falls from 17.90 µm
+to 11.16 µm when the original materials are held fixed and to 10.61 µm
+with material choices enabled. To reproduce the fixed-material comparison,
+remove only the two `vary: material` rows. The selected Grade 5 titanium
+barrel and aluminum 6061-T6 spacer have 34.38 µm minimum radial clearance
+and 149.11 µm minimum axial clearance across the factory and all three cases.
+These are illustrative geometric results for the stated model and tolerances.
+
+
 ## A folded beam at 77 K
 
 In the [housing example](../examples/thermal/housing.yaml), the beam travels along X,

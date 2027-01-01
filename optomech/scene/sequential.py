@@ -37,7 +37,11 @@ def _singlets(data: dict) -> Prescription:
     lenses = prescription_lenses(rows)
     wavelengths = tuple(waves)
     constraint = FocalConstraint(*focal) if focal else None
-    plan = Optimization(tuple(variables), iterations, tuple(Objective(*o) for o in objectives), constraint) if variables else None
+    thermal = data.get("optimize", {}).get("thermal")
+    plan = None
+    if variables or thermal is not None:
+        plan = Optimization(tuple(variables), iterations, tuple(Objective(*o) for o in objectives), constraint,
+                            json.dumps(thermal) if thermal is not None else None)
     scene_from_dict(json.loads(bench))  # Validate materials, apertures and edge thicknesses.
     inputs = None
     if "barrel" in data:

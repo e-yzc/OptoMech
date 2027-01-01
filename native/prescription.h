@@ -48,6 +48,7 @@ struct Prescription {
     std::string json() const;
 };
 
+void validate_barrel_design(const Value&,const Prescription&);
 struct Image;
 struct ImagingOptions {
     std::size_t samples=128;

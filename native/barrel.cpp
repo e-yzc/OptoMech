@@ -62,7 +62,7 @@ Contact contact(const Barrel& b,size_t i,const Singlet& l,const BarrelScale& sca
 }
 }
 
-Barrel Barrel::parse(const Value& root,const std::vector<Singlet>& lenses) {
+Barrel Barrel::parse(const Value& root,const std::vector<Singlet>& lenses,bool size) {
     const auto& v=root.get("barrel");
     v.keys({"material","bore_mm","shoulder_id_mm","spacers","retainer","detector"});
     Barrel b{};
@@ -102,8 +102,31 @@ Barrel Barrel::parse(const Value& root,const std::vector<Singlet>& lenses) {
         write_input(out,root.get(key));
     }
     b.inputs=out.str();
-    b.size_for(lenses);
+    if (root.has("optimize") && root.get("optimize").has("thermal")) {
+        out.str("");
+        write_input(out,root.get("optimize").get("thermal"));
+        b.thermal_plan=out.str();
+    }
+    if (size) b.size_for(lenses);
     return b;
+}
+
+void Barrel::set_dimensions(std::vector<Singlet>& lenses,const std::vector<double>& lengths_mm,
+                            double flange_mm) const {
+    double vertex=0, rear=0;
+    for (size_t i=0;i<lenses.size();++i) {
+        const auto& l=lenses[i];
+        auto seat=contact(*this,i,l,{},0);
+        if (!i) vertex=-seat.front;
+        else if (lengths_mm[i-1]>0) {
+            double target=rear+lengths_mm[i-1]-seat.front;
+            lenses[i-1].gap+=target-vertex;
+            vertex=target;
+        }
+        rear=vertex+seat.back;
+        vertex+=l.thickness+l.gap;
+    }
+    if (flange_mm>0) lenses.back().gap+=flange_mm+sensor_offset-vertex;
 }
 
 void Barrel::size_for(const std::vector<Singlet>& lenses) {
@@ -130,8 +153,9 @@ void Barrel::size_for(const std::vector<Singlet>& lenses) {
 }
 
 void Barrel::apply(std::vector<Singlet>& lenses,const BarrelScale& scale,const std::vector<double>& slopes,
-                   double focus,double bore_error,std::ostream* out) const {
+                   double focus,double bore_error,std::ostream* out,BarrelFit* margins) const {
     const double diameter=(bore+bore_error)*scale.housing;
+    if (margins) margins->radial=diameter/2;
     const double sensor_flange=(flange+(lenses.back().gap-gaps.back()))*scale.housing+focus;
     const double image=sensor_flange+sensor_offset*scale.detector;
     const double limit=stop*scale.housing;
@@ -147,6 +171,7 @@ void Barrel::apply(std::vector<Singlet>& lenses,const BarrelScale& scale,const s
         const double vertex=station-seat.front;
         vertices.push_back(vertex);
         const double radial=(diameter-l.diameter)/2;
+        if (margins) margins->radial=std::min(margins->radial,radial);
         require(radial>=-1e-10,l.name+" radial interference");
         if (i) lenses[i-1].gap=vertex-previous;
         previous=vertex+l.thickness;
@@ -163,6 +188,7 @@ void Barrel::apply(std::vector<Singlet>& lenses,const BarrelScale& scale,const s
             double length=(lengths[i]+(l.gap-gaps[i]))*s;
             double fit=(diameter-spacers[i].outer*s)/2;
             require(length>0,l.name+" nonpositive spacer length");
+            if (margins) margins->radial=std::min(margins->radial,fit);
             require(fit>=-1e-10,l.name+" spacer radial interference");
             if (out) *out<<R"(,"spacer_length_mm":)"<<length<<R"(,"spacer_radial_clearance_mm":)"<<fit;
             seats.push_back({spacers[i].inner*s/2,spacers[i].outer*s/2,station,station+length});
@@ -179,6 +205,10 @@ void Barrel::apply(std::vector<Singlet>& lenses,const BarrelScale& scale,const s
         *out<<R"(],"retainer_radial_clearance_mm":)"<<fit<<R"(,"axial_clearance_mm":)"<<clearance
             <<R"(,"retainer_stop_mm":)"<<limit<<R"(,"flange_mm":)"<<sensor_flange
             <<R"(,"image_mm":)"<<image<<'}';
+    }
+    if (margins) {
+        margins->radial=std::min(margins->radial,fit);
+        margins->axial=clearance;
     }
     require(fit>=-1e-10,"retainer radial interference");
     require(clearance>=-1e-10,"axial interference at retainer");

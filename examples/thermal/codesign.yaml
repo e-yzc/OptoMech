@@ -1,0 +1,56 @@
+# Start with an intentionally defocused image plane and a tight cold bore.
+kind: sequential
+name: Thermal co-design of an air-spaced pair
+entrance_pupil_mm: 4
+wavelengths_nm: [486.1, 587.6, 656.3]
+lenses:
+  - {name: front, r1: 46, r2: .inf, thickness: 3, diameter: 12, material: N-BK7, gap_after: 8}
+  - {name: rear, r1: 50, r2: .inf, thickness: 3, diameter: 12, material: N-BK7, gap_after: 41.6}
+tolerancing:
+  rays_per_wavelength: 200
+  fields_deg: [[0, 0], [1, 0]]
+  errors:
+    - {of: barrel, vary: bore_diameter, half_width_mm: 0.015}
+    - {of: front, vary: r1, half_width_mm: 0.15}
+    - {of: rear, vary: thickness, half_width_mm: 0.05}
+    - {of: front, vary: gap_after, sigma_mm: 0.05}
+    - {of: rear, vary: index, sigma_index: 0.0003}
+    - {of: rear, vary: gap_after, half_width_mm: 0.25}
+  requirements:
+    - {at: image, measure: rms_radius_mm, max: 0.015}
+    - {at: image, measure: throughput, min: 0.8}
+  compensators:
+    - {of: rear, vary: adjust_gap_mm, min: -0.3, max: 0.3, resolution: 0.005}
+  max_evaluations: 24
+
+thermal:
+  reference_k: 293.15
+  compensation: reference_only
+  cases:
+    - {name: cold, temperature_k: 253.15}
+    - {name: room, temperature_k: 293.15}
+    - {name: warm, temperature_k: 300}
+
+# Illustrative dimensions in mm. The first shoulder is the fixed datum.
+barrel:
+  material: aluminum_6061_t6
+  bore_mm: 12.04
+  shoulder_id_mm: 10
+  spacers:
+    front: {material: titanium_grade_5, id_mm: 10.5, od_mm: 12}
+  retainer: {material: stainless_304, id_mm: 10, od_mm: 12, thickness_mm: 2, clearance_mm: 0.15}
+  detector: {material: invar_36, flange_to_sensor_mm: 5}
+
+optimize:
+  max_iterations: 64
+  variables:
+    - {of: front, vary: r1, bounds: [46, 54]}
+    - {of: rear, vary: gap_after, bounds: [40, 48]}
+  thermal:
+    min_radial_clearance_mm: 0.02
+    min_axial_clearance_mm: 0.1
+    variables:
+      - {of: barrel, vary: bore_mm, bounds: [12.02, 12.08]}
+      - {of: barrel, vary: material, choices: [aluminum_6061_t6, stainless_304, titanium_grade_5]}
+      - {of: spacer, after: front, vary: length_mm, bounds: [8.1, 8.45]}
+      - {of: spacer, after: front, vary: material, choices: [titanium_grade_5, aluminum_6061_t6]}

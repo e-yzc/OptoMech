@@ -95,10 +95,10 @@ class Study {
     std::size_t rays=0, launches=0;
     void prepare_ordered(const Value&, const Value&, Records&);
     void add_manufacturing(Error&);
-    std::vector<Reading> trace_ordered(const Point&, const Point&, const Condition*) const;
+    std::vector<Reading> trace_ordered(const Point&, const Point&, const Condition*,BarrelFit* = nullptr) const;
     std::vector<Vec> manufacture(om::transport::Packed&, const Point&,const Condition*) const;
     void perturb(std::vector<Singlet>&, std::vector<Glass>&, const Point&,const Condition*, double focus=0,
-                 std::ostream* barrel_report=nullptr) const;
+                 std::ostream* barrel_report=nullptr,BarrelFit* fit=nullptr) const;
     std::vector<Reading> invalid_geometry() const;
     std::vector<Error> errors;
     std::vector<Requirement> requirements;
@@ -154,6 +154,8 @@ class Study {
     std::pair<double,bool> measurement(std::size_t, const Reading&) const;
     Alignment align(Workspace&, const Point&, const std::vector<Reading>&, std::uint64_t seed, std::size_t id) const;
 public:
+    static std::string design_barrel(Prescription&,Records&,std::size_t,
+                                     const std::vector<std::array<double,2>>&);
     Study(Value root, Records&,bool sweep=false);
     std::string sweep() const;
     std::string search(const std::string& method, std::uint64_t seed, std::size_t workers, bool compensate) const;

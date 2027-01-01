@@ -1,5 +1,7 @@
 # Bench and sequential tolerancing
 
+To optimize an installed prescription before assessing yield, see [co-design across temperatures](thermal.md#co-design-across-temperatures).
+
 For sequential barrels with annular spacers, retainers and detector flanges, see [barrel mechanics](thermal.md#sequential-lens-barrels).
 
 For housing contraction, glass expansion and yield across temperatures, see [thermal analysis](thermal.md).

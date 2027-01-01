@@ -115,7 +115,7 @@ void Study::add_manufacturing(Error& error) {
 }
 
 void Study::perturb(std::vector<Singlet>& lenses, std::vector<Glass>& glass, const Point& delta,
-                    const Condition* condition,double focus,std::ostream* barrel_report) const {
+                    const Condition* condition,double focus,std::ostream* barrel_report,BarrelFit* fit) const {
     const auto* barrel=ordered && ordered->barrel ? &*ordered->barrel : nullptr;
     double bore_error=0;
     for (size_t j=0;j<delta.size();++j) {
@@ -158,7 +158,7 @@ void Study::perturb(std::vector<Singlet>& lenses, std::vector<Glass>& glass, con
     if (barrel) {
         std::vector<double> slopes;
         for (const auto& g:glass) slopes.push_back(std::hypot(g.wedge_x,g.wedge_y));
-        barrel->apply(lenses,condition ? condition->barrel : BarrelScale{},slopes,focus,bore_error,barrel_report);
+        barrel->apply(lenses,condition ? condition->barrel : BarrelScale{},slopes,focus,bore_error,barrel_report,fit);
     }
     for (size_t i=0;i<lenses.size();++i) {
         const auto& g=glass[i];
@@ -240,11 +240,12 @@ std::vector<Vec> Study::manufacture(om::transport::Packed& packed, const Point& 
     return {};
 }
 
-std::vector<Study::Reading> Study::trace_ordered(const Point& delta,const Point& settings,const Condition* condition) const {
+std::vector<Study::Reading> Study::trace_ordered(const Point& delta,const Point& settings,const Condition* condition,
+                                                       BarrelFit* fit) const {
     auto p=*ordered;
     std::vector<Glass> glass(p.lenses.size());
     try {
-        perturb(p.lenses,glass,delta,condition,settings.empty() ? 0 : settings.front());
+        perturb(p.lenses,glass,delta,condition,settings.empty() ? 0 : settings.front(),nullptr,fit);
         p.check_clearance();
     } catch (const std::invalid_argument&) {
         return invalid_geometry();
@@ -282,6 +283,7 @@ std::vector<Study::Reading> Study::trace_ordered(const Point& delta,const Point&
             channels[f*colors+w]={x,y,rms,power,double(summary.counts[0])/rays};
         }
     }
+    if (fit) return channels; // Design scores every field and wavelength.
     std::vector<Reading> out;
     for (const auto& r:requirements) out.push_back(channels[r.channel]);
     return out;

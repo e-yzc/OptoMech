@@ -51,6 +51,7 @@ class Optimization:
     max_iterations: int
     objectives: tuple[Objective, ...] = ()
     focal_constraint: FocalConstraint | None = None
+    thermal_json: str | None = field(default=None, repr=False)
 
 
 @dataclass(frozen=True)

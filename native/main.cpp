@@ -394,7 +394,10 @@ std::optional<std::string> sequential(int argc, Char** argv, optomech::Records& 
                                                      strategy.value_or(Strategy::active_set),draft.value_or(0));
     }
     auto fixed=spec;
-    if (!solved.empty()) fixed.variables.clear();
+    if (!solved.empty()) {
+        fixed.variables.clear();
+        if (fixed.barrel) fixed.barrel->thermal_plan.clear();
+    }
     auto report = optomech::fixed_report(fixed,records,rays,batch,workers(),export_only,fields,geometry_only);
     if (imaging) {
         report.pop_back();

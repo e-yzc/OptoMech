@@ -200,6 +200,14 @@ void Study::prepare_thermal(const Value& cfg,const Value& root,Records& records)
         c.report=out.str();
         conditions.push_back(std::move(c));
     }
+    // Unselected alternatives are still declared users of custom models.
+    if (barrel && !barrel->thermal_plan.empty())
+        for (const auto& row:root.get("optimize").get("thermal").get("variables").list())
+            if (row.has("choices")) for (const auto& item:row.get("choices").list()) {
+                auto m=thermal::material(item.text(),custom,false);
+                for (const auto& c:conditions) m.scale(reference_k,c.kelvin);
+                used.insert(item.text());
+            }
     for (const auto& entry:custom.fields) require(used.count(entry.first),"unused material "+entry.first);
 }
 
