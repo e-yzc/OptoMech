@@ -33,6 +33,7 @@ struct Knob {
     size_t lens=0;
     double lo=0,hi=0,initial=0;
     std::vector<string> choices;
+    std::map<string,double> costs;
     string label() const { return of+(after.empty() ? "" : "["+after+"]")+"."+key; }
     template<class T> T& part(T& b) const {
         if (of=="barrel") return b;
@@ -40,13 +41,76 @@ struct Knob {
         return b.fields.at(of);
     }
 };
+// All prices are user inputs per attempted assembly in a single cost unit.
+// Scale the four losses before weighting to keep units out of the ranking.
+struct Manufacturing {
+    size_t samples,validation;
+    std::uint64_t seed;
+    bool compensate;
+    double fixed,cost_scale,rms_scale,radial_target,axial_target;
+    double yield_weight,thermal_weight,margin_weight,cost_weight;
+    string unit;
+    explicit Manufacturing(const Value& v) {
+        v.keys({"samples","validation_samples","seed","compensate","weights","fixed_cost","cost_unit",
+                "cost_scale","rms_scale_mm","radial_target_mm","axial_target_mm","processes"});
+        auto integer=[&](const string& key,double lo,double hi) {
+            double x=v.get(key).number();
+            require(x>=lo && x<=hi && x==std::floor(x),"invalid "+key);
+            return size_t(x);
+        };
+        samples=integer("samples",1,100000);
+        validation=integer("validation_samples",1,100000);
+        seed=integer("seed",0,4294967295.);
+        compensate=v.has("compensate") && v.get("compensate").boolean();
+        fixed=v.num("fixed_cost",0);
+        unit=v.get("cost_unit").text();
+        require(fixed>=0 && fixed<=1e15,"invalid fixed_cost");
+        cost_scale=v.get("cost_scale").number(true);
+        rms_scale=v.get("rms_scale_mm").number();
+        require(rms_scale>0,"rms_scale_mm must be positive");
+        radial_target=v.get("radial_target_mm").number(true);
+        axial_target=v.get("axial_target_mm").number(true);
+        const auto& w=v.get("weights");
+        w.keys({"yield","thermal","margins","cost"});
+        yield_weight=w.get("yield").number();
+        thermal_weight=w.get("thermal").number();
+        margin_weight=w.get("margins").number();
+        cost_weight=w.get("cost").number();
+        require(std::min({yield_weight,thermal_weight,margin_weight,cost_weight})>=0 &&
+                total()>0 && std::isfinite(total()),"weights must be nonnegative with a positive sum");
+    }
+    double total() const { return yield_weight+thermal_weight+margin_weight+cost_weight; }
+};
+struct ProductionScore {
+    double cost=0,margin=0,thermal=0,scrap=0,expense=0;
+    size_t passed=0,invalid=0;
+    double score(const Manufacturing& m,double rms,double radial,double axial) {
+        thermal=rms/m.rms_scale;
+        margin=.5*(std::max(0.,1-radial/m.radial_target)+std::max(0.,1-axial/m.axial_target));
+        scrap=1-double(passed)/m.samples;
+        expense=cost/m.cost_scale;
+        double merit=(m.yield_weight*scrap+m.thermal_weight*thermal+
+                      m.margin_weight*margin+m.cost_weight*expense)/m.total();
+        require(std::isfinite(merit),"nonfinite manufacturing merit");
+        return merit;
+    }
+};
+
+
 struct BarrelPlan {
+    std::optional<Manufacturing> production;
     std::vector<Knob> dimensions,materials;
     double radial,axial;
     size_t combinations=1;
     explicit BarrelPlan(const Value& root,const Prescription& p) {
         const auto& plan=root.get("optimize").get("thermal");
-        plan.keys({"variables","min_radial_clearance_mm","min_axial_clearance_mm"});
+        plan.keys({"variables","min_radial_clearance_mm","min_axial_clearance_mm","manufacturing"});
+        bool processes=false;
+        if (plan.has("manufacturing")) {
+            const auto& cfg=plan.get("manufacturing");
+            production.emplace(cfg);
+            processes=cfg.has("processes") && !cfg.get("processes").list().empty();
+        }
         radial=plan.num("min_radial_clearance_mm",0);
         axial=plan.num("min_axial_clearance_mm",0);
         require(radial>=0 && axial>=0,"clearance limits must be nonnegative");
@@ -64,7 +128,9 @@ struct BarrelPlan {
         const auto& b=root.get("barrel");
         std::set<string> used;
         for (const auto& row:plan.get("variables").list()) {
-            row.keys({"of","after","vary","bounds","choices"});
+            row.keys({"of","after","vary","bounds","choices","costs"});
+            require(!row.has("costs") || (production && row.str("vary")=="material"),
+                    "costs require a manufacturing objective and a material variable");
             Knob k{row.get("of").text(),row.str("after"),row.get("vary").text()};
             require(used.insert(k.label()).second,"duplicate "+k.label());
             require(row.has("after")==(k.of=="spacer"),"only spacers require after");
@@ -85,6 +151,15 @@ struct BarrelPlan {
                 }
                 require(unique.count(current) && unique.size()>=2,"include the installed material and an alternative");
                 require(unique.size()<=256/combinations,"at most 256 material combinations");
+                if (production) {
+                    const auto& prices=row.get("costs");
+                    require(prices.is_map() && prices.fields.size()==unique.size(),"price every choice for "+k.label());
+                    for (const auto& name:unique) {
+                        double price=prices.get(name).number();
+                        require(price>=0 && price<=1e15,"invalid cost for "+name);
+                        k.costs.emplace(name,price);
+                    }
+                }
                 combinations*=unique.size();
                 materials.push_back(k);
                 continue;
@@ -108,19 +183,25 @@ struct BarrelPlan {
             k.initial=std::clamp(k.initial,k.lo,k.hi);
             dimensions.push_back(k);
         }
-        require(!dimensions.empty() || !materials.empty(),"no variables");
+        require(!dimensions.empty() || !materials.empty() || processes,"no variables");
     }
 };
 struct Score {
     bool valid=false;
-    double deficit=0,loss=0,worst=0;
+    double deficit=0,loss=0,worst=0,merit=0;
+    ProductionScore production;
     double radial=1e100,axial=1e100;
     string limiting;
     size_t channel=0;
     Numbers cases;
     bool feasible() const { return valid && deficit==0 && loss==0; }
     bool better(const Score& other) const {
-        return valid && (!other.valid || std::tie(deficit,loss,worst)<std::tie(other.deficit,other.loss,other.worst));
+        // While restoring fit, both points use the same geometric tie-breaker.
+        // The initial merit can be available even when a clearance floor fails.
+        auto rank=[](const Score& s) {
+            return std::make_tuple(s.deficit,s.loss,s.feasible() ? s.merit : s.worst,s.worst);
+        };
+        return valid && (!other.valid || rank(*this)<rank(other));
     }
 };
 }
@@ -130,7 +211,7 @@ void validate_barrel_design(const Value& root,const Prescription& p) {
 }
 
 std::string tolerance::Study::design_barrel(Prescription& p,Records& records,size_t count,
-                                           const std::vector<std::array<double,2>>& angles) {
+                                           const std::vector<std::array<double,2>>& angles,size_t workers) {
     require(count>=2 && count<=1000000,"RMS search needs 2 to 1000000 rays per wavelength");
     const auto original=parse_yaml(p.json());
     require(original.has("thermal"),"a thermal block is required");
@@ -141,12 +222,52 @@ std::string tolerance::Study::design_barrel(Prescription& p,Records& records,siz
         bool errors=data.has("tolerancing") && data.get("tolerancing").has("errors");
         return Study(data,records,!errors);
     };
-    auto sampled=validate(original).fields;
+    auto reference_study=validate(original);
+    auto sampled=reference_study.fields;
+    auto production=plan.production ? &*plan.production : nullptr;
+    size_t combinations=plan.combinations;
+    std::vector<Variable> grades;
+    if (production) {
+        require(!reference_study.errors.empty(),"manufacturing requires tolerancing errors");
+        require(!production->compensate || !reference_study.controls.empty(),"missing compensator");
+        require(reference_study.rays>=2,"manufacturing requires at least two rays per wavelength");
+        const auto& cfg=original.get("optimize").get("thermal").get("manufacturing");
+        std::set<size_t> used;
+        if (cfg.has("processes")) for (const auto& row:cfg.get("processes").list()) {
+            const auto name=row.get("error").text();
+            const auto& errors=reference_study.errors;
+            size_t i=0;
+            while (i<errors.size() && errors[i].name!=name) ++i;
+            require(i<errors.size() && used.insert(i).second,"unknown or repeated process "+name);
+            require(row.has("grades"),"manufacturing processes require priced grades");
+            auto v=reference_study.price_variable(row,i);
+            require(v.scales.size()<=256/combinations,"at most 256 material and process combinations");
+            combinations*=v.scales.size();
+            // Always visit the installed grade first, including after reload.
+            auto current=std::find(v.scales.begin(),v.scales.end(),errors[i].scale)-v.scales.begin();
+            std::swap(v.scales[0],v.scales[current]);
+            std::swap(v.prices[0],v.prices[current]);
+            grades.push_back(std::move(v));
+        }
+    }
     if (!angles.empty() && !(original.has("tolerancing") && original.get("tolerancing").has("fields_deg")))
         sampled.clear();
     for (auto xy:angles)
         if (std::find(sampled.begin(),sampled.end(),xy)==sampled.end()) sampled.push_back(xy);
     const auto initial=p;
+    auto population=[&](std::ostream& out,size_t n,size_t passed,size_t invalid,std::uint64_t seed) {
+        auto [low,high]=wilson(passed,n);
+        out<<R"({"seed":)"<<seed<<R"(,"samples":)"<<n<<R"(,"passed":)"<<passed
+           <<R"(,"yield":)"<<double(passed)/n<<R"(,"invalid_geometry":)"<<invalid
+           <<R"(,"wilson_95":[)"<<low<<','<<high<<"]}";
+    };
+    auto metrics=[&](std::ostream& out,const Score& s) {
+        const auto& m=*production;
+        const auto& v=s.production;
+        out<<R"(,"cost":)"<<v.cost<<R"(,"losses":{"yield":)"<<v.scrap<<R"(,"thermal":)"<<v.thermal
+           <<R"(,"margins":)"<<v.margin<<R"(,"cost":)"<<v.expense<<R"(},"search":)";
+        population(out,m.samples,v.passed,v.invalid,m.seed);
+    };
     Numbers start;
     for (const auto& k:plan.dimensions) start.push_back(k.initial);
     Score best,baseline;
@@ -154,9 +275,10 @@ std::string tolerance::Study::design_barrel(Prescription& p,Records& records,siz
     size_t evaluations=0,iterations=0;
     bool converged=false;
     auto table=stream(),chosen=stream();
-    for (size_t combo=0;combo<plan.combinations;++combo) {
+    for (size_t combo=0;combo<combinations;++combo) {
         auto root=original;
         auto labels=stream();
+        double cost=production ? production->fixed : 0;
         labels<<'{';
         size_t code=combo;
         auto& barrel=root.fields.at("barrel");
@@ -166,10 +288,27 @@ std::string tolerance::Study::design_barrel(Prescription& p,Records& records,siz
             auto& v=k.part(barrel).fields.at("material");
             v.scalar=name;
             v.plain=false;
+            if (production) cost+=k.costs.at(name);
             if (&k!=&plan.materials.front()) labels<<',';
             labels<<quote(k.label())<<':'<<quote(name);
         }
         labels<<'}';
+        if (production) {
+            labels<<R"(,"process_scales":{)";
+            for (const auto& v:grades) {
+                const auto& e=reference_study.errors[v.row];
+                size_t index=code%v.scales.size();
+                code/=v.scales.size();
+                auto& error=root.fields.at("tolerancing").fields.at("errors").items.at(v.row);
+                for (auto& [key,value]:error.fields)
+                    if (key.rfind("sigma_",0)==0 || key.rfind("half_width_",0)==0)
+                        value=number(v.scales[index]);
+                cost+=v.prices[index];
+                if (&v!=&grades.front()) labels<<',';
+                labels<<quote(e.name)<<':'<<v.scales[index];
+            }
+            labels<<'}';
+        }
         // Reuse dispersion, pupil, field and temperature tables within a
         // material combination. Dimensions never change the glass identity.
         auto input=root;
@@ -187,6 +326,10 @@ std::string tolerance::Study::design_barrel(Prescription& p,Records& records,siz
                 rows.items.push_back(pair);
             }
         }
+        // Persist any additional fields used for yield so a saved design
+        // replays the exact manufacturing population in the ordinary CLI.
+        if (production && !angles.empty())
+            root.fields.at("tolerancing").fields["fields_deg"]=spec.get("fields_deg");
         Study study(std::move(input),records,true);
         auto candidate=[&](const Numbers& x) {
             Prescription trial=initial;
@@ -239,6 +382,22 @@ std::string tolerance::Study::design_barrel(Prescription& p,Records& records,siz
             for (const auto& c:study.conditions) if (!test(&c)) return Score{};
             s.deficit=std::max(0.,plan.radial-s.radial-1e-12)+std::max(0.,plan.axial-s.axial-1e-12);
             s.valid=true;
+            s.merit=s.worst;
+            if (production && s.loss==0 && (s.feasible() || evaluations==1)) {
+                // Rebuild the installed reference, tolerance scales and actuator
+                // limits for this candidate. Draw IDs never depend on search order.
+                auto trial=parse_yaml(study.ordered->json());
+                std::optional<Study> installed;
+                try { installed.emplace(std::move(trial),records); }
+                catch (const std::invalid_argument&) { return Score{}; }
+                auto results=installed->manufacturing_yield(production->samples,production->seed,0,
+                                                            workers,production->compensate);
+                auto& v=s.production;
+                v.cost=cost;
+                v.passed=results.passed;
+                v.invalid=results.invalid;
+                s.merit=v.score(*production,s.worst,s.radial,s.axial);
+            }
             return s;
         };
 
@@ -291,6 +450,10 @@ std::string tolerance::Study::design_barrel(Prescription& p,Records& records,siz
         if (combo) table<<',';
         table<<R"({"materials":)"<<labels.str()<<R"(,"feasible":)"<<score.feasible();
         if (score.feasible()) table<<R"(,"worst_rms_radius_mm":)"<<score.worst;
+        if (production && score.feasible()) {
+            table<<R"(,"merit":)"<<score.merit;
+            metrics(table,score);
+        }
         table<<'}';
         if (!score.feasible() || !score.better(best)) continue;
         best=score;
@@ -309,12 +472,24 @@ std::string tolerance::Study::design_barrel(Prescription& p,Records& records,siz
               <<R"(],"wavelength_nm":)"<<study.bench.sources[score.channel%study.bench.sources.size()].wavelength_nm;
     }
     require(best.feasible(),"no feasible design found with full pupil coverage and required clearances");
-    (void)validate(parse_yaml(p.json()));
+    auto final_study=validate(parse_yaml(p.json()));
     auto out=stream();
-    out<<R"({"strategy":"thermal","objective":"worst_rms_radius_mm","feasible":true,"converged":)"<<converged
-       <<R"(,"iterations":)"<<iterations<<R"(,"evaluations":)"<<evaluations<<R"(,"merit":)"<<best.worst
+    out<<R"({"strategy":"thermal","objective":)"<<quote(production ? "manufacturing" : "worst_rms_radius_mm")
+       <<R"(,"feasible":true,"converged":)"<<converged
+       <<R"(,"iterations":)"<<iterations<<R"(,"evaluations":)"<<evaluations<<R"(,"merit":)"<<best.merit
        <<R"(,"initial_feasible":)"<<baseline.feasible();
-    if (baseline.valid && baseline.loss==0) out<<R"(,"initial_merit":)"<<baseline.worst;
+    if (baseline.valid && baseline.loss==0) out<<R"(,"initial_merit":)"<<baseline.merit;
+    if (production) {
+        const auto& m=*production;
+        // Never use the independent seed to select or re-rank candidates.
+        const auto seed=m.seed+1;
+        auto check=final_study.manufacturing_yield(m.validation,seed,0,workers,m.compensate);
+        out<<R"(,"worst_rms_radius_mm":)"<<best.worst<<R"(,"cost_unit":)"<<quote(m.unit)
+           <<R"(,"compensated":)"<<m.compensate<<R"(,"manufacturing_rays_per_wavelength":)"<<final_study.rays;
+        metrics(out,best);
+        out<<R"(,"validation":)";
+        population(out,check.samples,check.passed,check.invalid,seed);
+    }
     out<<R"(,"rays_per_wavelength":)"<<count<<R"(,"fields_deg":[)";
     for (size_t i=0;i<sampled.size();++i)
         out<<(i ? "," : "")<<'['<<sampled[i][0]<<','<<sampled[i][1]<<']';

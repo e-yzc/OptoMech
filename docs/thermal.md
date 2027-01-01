@@ -204,7 +204,7 @@ Read `optimization.merit`, `limiting_case`, `field_deg`, `wavelength_nm`,
 `variables`, `materials`, `combinations` and the two clearance minima.
 The main sequential trace still describes the reference prescription.
 `initial_merit` can be reported for a fully illuminated input even when
-a clearance floor fails. Tolerancing requirements and manufacturing errors
+a clearance floor fails. By default tolerancing requirements and manufacturing errors
 are retained for separate yield evaluation. A feasible optimization result
 alone does not establish that those requirements pass.
 
@@ -218,6 +218,114 @@ remove only the two `vary: material` rows. The selected Grade 5 titanium
 barrel and aluminum 6061-T6 spacer have 34.38 µm minimum radial clearance
 and 149.11 µm minimum axial clearance across the factory and all three cases.
 These are illustrative geometric results for the stated model and tolerances.
+
+
+## Manufacturing yield and cost in the design objective
+
+Use the [manufacturing example](../examples/thermal/manufacturing.yaml) to
+choose lens geometry, barrel materials, spacer length and a process grade
+in the same search. The extra Monte Carlo work runs only when the thermal
+design plan has a `manufacturing` block. Ordinary sequential and bench
+optimization follow their existing solvers.
+
+```sh
+uv run optomech sequential examples/thermal/manufacturing.yaml --optimize production.yaml
+uv run optomech thermal production.yaml
+uv run optomech tolerance production.yaml --monte-carlo 1024 --seed 74 --compensate --report validation.html
+```
+
+The following fragment belongs inside `optimize.thermal`. Keep the ordinary
+`optimize.variables` list for optical design variables and the top-level
+`thermal`, `barrel` and `tolerancing` blocks for the installed assembly.
+The example uses illustrative cost units. Replace the prices and process
+capabilities with traceable manufacturing data before making a sourcing decision.
+
+```yaml
+min_radial_clearance_mm: 0.02
+min_axial_clearance_mm: 0.10
+manufacturing:
+  samples: 64
+  validation_samples: 1024
+  seed: 73
+  compensate: true
+  weights: {yield: 5, thermal: 1, margins: 1, cost: 1}
+  rms_scale_mm: 0.015
+  radial_target_mm: 0.03
+  axial_target_mm: 0.15
+  fixed_cost: 60
+  cost_scale: 100
+  cost_unit: example_units
+  processes:
+    - error: front.gap_after
+      grades:
+        - {scale: 0.025, cost: 9}
+        - {scale: 0.05, cost: 4}
+variables:
+  - {of: barrel, vary: bore_mm, bounds: [12.02, 12.08]}
+  - of: barrel
+    vary: material
+    choices: [aluminum_6061_t6, titanium_grade_5]
+    costs: {aluminum_6061_t6: 10, titanium_grade_5: 22}
+```
+
+### How candidates are ranked
+
+Nominal pupil coverage and clearance floors remain hard constraints at
+installation and in every operating case. Among feasible designs the solver
+minimizes the weighted mean of four dimensionless losses. Each weight must be
+nonnegative and at least one must be positive. Equal scores favor lower worst
+RMS. The targets describe preferred margins above the hard floors.
+
+| Loss | Calculation |
+| --- | --- |
+| `yield` | One minus the fraction of sampled assemblies passing every required field, wavelength and temperature |
+| `thermal` | Worst nominal RMS radius divided by `rms_scale_mm` |
+| `margins` | Mean fractional shortfall below the radial and axial targets, with zero penalty above each target |
+| `cost` | Cost per attempted assembly divided by `cost_scale` |
+
+A clearance shortfall is `max(0, 1 - minimum / target)`. The radial minimum
+covers the lenses, spacers and retainer per side. The axial minimum is the
+remaining clearance at the retainer. The targets use nominal geometry.
+For each manufactured draw the ordinary interference and optical checks
+determine acceptance. An assembly that cannot be installed fails the draw.
+
+Supply each selectable material's **part cost** once for each component.
+Include all constant items in `fixed_cost`. The solver adds one price per
+selected material and one per selected process grade. Use a common cost unit.
+The model does not infer prices from geometry or include unlisted scrap,
+assembly labor or rework charges. Yield already has a separate loss term.
+
+The optional `processes` list uses the same discrete grade rules as tolerance
+allocation. Reference an error by its name, which defaults to `of.vary`.
+A grade replaces its sigma or half-width in the error's original units and
+keeps its bias, distribution and correlations. List strictly increasing
+scales with positive, nonincreasing prices and include the starting scale.
+The selected widths are written to the solved prescription. The combined
+number of material and process combinations cannot exceed 256.
+
+### Search, validation and replay
+
+Each candidate uses the same draw IDs and search seed. A single physical
+assembly is evaluated at all operating temperatures. With `compensate: true`
+the selected compensator policy, travel, resolution and setting repeatability
+apply exactly as in `tolerance --compensate`. Otherwise the score uses as-built
+yield. Search and validation use `tolerancing.rays_per_wavelength`, while
+`sequential --rays` sets the nominal RMS sampling. Additional explicit trace
+fields are included in the exported study. Both counts must be at least two.
+
+After selecting the winner the solver evaluates it once with `seed + 1`
+and `validation_samples` fresh draws. Validation never changes the ranking.
+Use the saved prescription with this seed, count and compensation setting
+to reproduce the validation result. The model accepts a search seed from
+0 through 4294967295 and 1 through 100000 samples per population.
+
+Read `optimization.merit` as a dimensionless score. Inspect `losses`, `cost`,
+`worst_rms_radius_mm`, `process_scales`, the two clearance minima and
+`combinations` for the tradeoffs. The `search` and `validation` sections
+include pass and invalid counts, sample size, seed, yield and a 95% Wilson
+interval. Use validation to assess the chosen design. With small search
+samples, optimizing the empirical pass count can overstate production yield.
+The local solver can return a feasible incumbent before convergence.
 
 
 ## A folded beam at 77 K

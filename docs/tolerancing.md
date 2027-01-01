@@ -1,5 +1,7 @@
 # Bench and sequential tolerancing
 
+For a joint search over process grades, material prices and optical geometry, see [manufacturing yield and cost](thermal.md#manufacturing-yield-and-cost-in-the-design-objective).
+
 To optimize an installed prescription before assessing yield, see [co-design across temperatures](thermal.md#co-design-across-temperatures).
 
 For sequential barrels with annular spacers, retainers and detector flanges, see [barrel mechanics](thermal.md#sequential-lens-barrels).

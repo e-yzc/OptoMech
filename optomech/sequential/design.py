@@ -175,7 +175,7 @@ class PreparedPrescription:
         if type(history) is not bool:
             raise SceneError("history must be a boolean")
         if isinstance(self.spec, Prescription) and self.spec.optimize and self.spec.optimize.thermal_json:
-            from .._native import native
+            from .._native import native, workers
             from ..geometric import _material, _part
             from ..scene.sequential import prescription_from_dict
 
@@ -184,7 +184,7 @@ class PreparedPrescription:
             fields = [] if fields_deg is None else normalize_fields(fields_deg)
             try:
                 solved_json, summary = native.design_barrel(
-                    json.dumps(prescription_data(self.spec)), _part, _material, self.rays, fields)
+                    json.dumps(prescription_data(self.spec)), _part, _material, self.rays, fields, workers())
             except ValueError as exc:
                 raise SceneError(str(exc)) from None
             return prescription_from_dict(json.loads(solved_json)), json.loads(summary)

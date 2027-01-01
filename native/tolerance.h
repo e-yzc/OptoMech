@@ -153,9 +153,18 @@ class Study {
                                   const std::vector<Reading>* factory=nullptr) const;
     std::pair<double,bool> measurement(std::size_t, const Reading&) const;
     Alignment align(Workspace&, const Point&, const std::vector<Reading>&, std::uint64_t seed, std::size_t id) const;
+    struct Trial {
+        std::vector<double> delta;
+        std::vector<Reading> readings;
+        Alignment alignment;
+        bool factory_invalid=false;
+    };
+    std::vector<Trial> simulate(std::size_t,std::uint64_t,std::size_t,std::size_t,bool,bool) const;
+    struct Yield { std::size_t samples=0,passed=0,invalid=0; };
+    Yield manufacturing_yield(std::size_t,std::uint64_t,std::size_t,std::size_t,bool) const;
 public:
     static std::string design_barrel(Prescription&,Records&,std::size_t,
-                                     const std::vector<std::array<double,2>>&);
+                                     const std::vector<std::array<double,2>>&,std::size_t workers);
     Study(Value root, Records&,bool sweep=false);
     std::string sweep() const;
     std::string search(const std::string& method, std::uint64_t seed, std::size_t workers, bool compensate) const;

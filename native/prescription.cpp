@@ -174,7 +174,7 @@ Prescription prescription(const Value& root) {
     plan.keys({"variables","max_iterations","objectives","focal_constraint","thermal"});
     if (plan.has("thermal")) {
         check(p.barrel && !plan.has("objectives") && !plan.has("focal_constraint"),
-              "optimize.thermal requires a barrel and uses its own worst RMS objective");
+              "optimize.thermal requires a barrel and defines its own objective");
     }
     if (plan.has("max_iterations")) {
         auto& v = plan.get("max_iterations");
@@ -454,7 +454,7 @@ std::string optimize_prescription(Prescription& p, Records& records, std::size_t
     if (p.barrel && !p.barrel->thermal_plan.empty()) {
         check(!draft_rays && strategy==SequentialStrategy::active_set,
               "thermal barrel search uses its own bounded solver without draft rays");
-        return tolerance::Study::design_barrel(p,records,rays,fields);
+        return tolerance::Study::design_barrel(p,records,rays,fields,workers);
     }
     auto scene=build_scene(parse_yaml(p.bench()),records,LaunchMode::Batched);
     om::ordered::Tables tables;

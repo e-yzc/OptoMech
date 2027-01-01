@@ -308,6 +308,75 @@ std::pair<double,double> Study::wilson(size_t passed,size_t n) {
     return {passed ? center-half : 0., passed==n ? 1. : center+half};
 }
 
+// Search and standalone Monte Carlo share draw IDs, factory checks, alignment
+// commands and repeatability. Keep only one bounded batch of trials in memory.
+std::vector<Study::Trial> Study::simulate(size_t n,std::uint64_t seed,size_t first,size_t workers,
+                                          bool compensate,bool sensitivity) const {
+    std::vector<Trial> trials(n);
+    std::vector<std::exception_ptr> exceptions(trials.size());
+    om::parallel_for(trials.size(),workers,[&](size_t begin,size_t end) {
+        try {
+            Workspace work(bench);
+            for (size_t j=begin; j<end; ++j) {
+                auto& t = trials[j];
+                const auto id = first+j;
+                if (sensitivity) {
+                    for (const auto& e : errors) t.delta.push_back(e.bias);
+                    t.delta[id/2] += (id%2 ? 1 : -1)*errors[id/2].scale;
+                } else {
+                    t.delta=draw(seed,id);
+                    for (size_t k=0;k<errors.size();++k)
+                        t.delta[k]=errors[k].bias+errors[k].scale*t.delta[k];
+                }
+                // Assembly precedes cooling. An impossible installation
+                // cannot be repaired by scoring only the operating cases.
+                std::vector<Reading> factory;
+                if (!conditions.empty() && (sequential() || !parts.empty() || (compensate && !shared_alignment))) {
+                    factory=evaluate(work,t.delta);
+                    t.factory_invalid=factory.front().invalid;
+                }
+                t.readings=envelope(work,t.delta,{},factory.empty() ? nullptr : &factory);
+                if (!compensate) continue;
+                if (t.factory_invalid) {
+                    t.alignment={Point(controls.size()),Point(controls.size()),t.readings,"invalid_geometry"};
+                } else if (conditions.empty() || shared_alignment) {
+                    t.alignment=align(work,t.delta,t.readings,seed,id);
+                } else {
+                    auto& a=t.alignment;
+                    a=align(work,t.delta,factory,seed,id);
+                    a.readings=envelope(work,t.delta,a.actual,&a.readings);
+                }
+            }
+        } catch (...) {
+            exceptions[begin] = std::current_exception();
+        }
+    });
+    for (auto& error : exceptions) if (error) std::rethrow_exception(error);
+    return trials;
+}
+
+Study::Yield Study::manufacturing_yield(size_t n,std::uint64_t seed,size_t first,size_t workers,bool compensate) const {
+    check(!compensate || !controls.empty(),"compensation requires declared compensators");
+    Yield result{};
+    result.samples=n;
+    const size_t total=conditions.size()*requirements.size();
+    const size_t batch=std::min<size_t>(512,262144/total);
+    workers=std::min(workers,std::max<size_t>(1,2000000/rays));
+    for (size_t offset=0;offset<n;offset+=batch) {
+        for (const auto& trial:simulate(std::min(n-offset,batch),seed,first+offset,workers,compensate,false)) {
+            const auto& readings=compensate ? trial.alignment.readings : trial.readings;
+            bool passed=true,invalid=false;
+            for (size_t i=0;i<readings.size();++i) {
+                invalid|=readings[i].invalid;
+                passed&=measurement(i,readings[i]).second;
+            }
+            result.invalid+=invalid;
+            result.passed+=passed;
+        }
+    }
+    return result;
+}
+
 std::string Study::run(size_t samples, std::uint64_t seed, size_t first, bool details, size_t workers, bool compensate) const {
     check(!compensate || !controls.empty(), "compensation requires declared compensators");
     const bool sensitivity = samples==0;
@@ -320,12 +389,6 @@ std::string Study::run(size_t samples, std::uint64_t seed, size_t first, bool de
     workers = std::min(workers, std::max<size_t>(1, 2000000 / std::max<size_t>(1,sequential() ? rays : launches)));
     const size_t cases=std::max<size_t>(1,conditions.size()), width=requirements.size();
     const size_t total=cases*width;
-    struct Trial {
-        std::vector<double> delta;
-        std::vector<Reading> readings;
-        Alignment alignment;
-        bool factory_invalid=false;
-    };
     std::ostringstream out;
     out.imbue(std::locale::classic());
     out << std::setprecision(17) << std::boolalpha;
@@ -396,46 +459,7 @@ std::string Study::run(size_t samples, std::uint64_t seed, size_t first, bool de
     // reducing in trial order so worker scheduling never affects the report.
     const size_t batch = std::min<size_t>(512,262144/total);
     for (size_t offset=0; offset<count; offset+=batch) {
-        std::vector<Trial> trials(std::min(batch,count-offset));
-        std::vector<std::exception_ptr> exceptions(trials.size());
-        om::parallel_for(trials.size(),workers,[&](size_t begin,size_t end) {
-            try {
-                Workspace work(bench);
-                for (size_t j=begin; j<end; ++j) {
-                    auto& t = trials[j];
-                    const auto id = first+offset+j;
-                    if (sensitivity) {
-                        for (const auto& e : errors) t.delta.push_back(e.bias);
-                        t.delta[id/2] += (id%2 ? 1 : -1)*errors[id/2].scale;
-                    } else {
-                        t.delta=draw(seed,id);
-                        for (size_t k=0;k<errors.size();++k)
-                            t.delta[k]=errors[k].bias+errors[k].scale*t.delta[k];
-                    }
-                    // Assembly precedes cooling. An impossible installation
-                    // cannot be repaired by scoring only the operating cases.
-                    std::vector<Reading> factory;
-                    if (!conditions.empty() && (sequential() || !parts.empty() || (compensate && !shared_alignment))) {
-                        factory=evaluate(work,t.delta);
-                        t.factory_invalid=factory.front().invalid;
-                    }
-                    t.readings=envelope(work,t.delta,{},factory.empty() ? nullptr : &factory);
-                    if (!compensate) continue;
-                    if (t.factory_invalid) {
-                        t.alignment={Point(controls.size()),Point(controls.size()),t.readings,"invalid_geometry"};
-                    } else if (conditions.empty() || shared_alignment) {
-                        t.alignment=align(work,t.delta,t.readings,seed,id);
-                    } else {
-                        auto& a=t.alignment;
-                        a=align(work,t.delta,factory,seed,id);
-                        a.readings=envelope(work,t.delta,a.actual,&a.readings);
-                    }
-                }
-            } catch (...) {
-                exceptions[begin] = std::current_exception();
-            }
-        });
-        for (auto& error : exceptions) if (error) std::rethrow_exception(error);
+        auto trials=simulate(std::min(batch,count-offset),seed,first+offset,workers,compensate,sensitivity);
         for (size_t j=0; j<trials.size(); ++j) {
             const auto& t = trials[j];
             const bool write = sensitivity || details;
