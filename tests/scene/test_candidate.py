@@ -1,0 +1,305 @@
+from dataclasses import replace
+from pathlib import Path
+
+import pytest
+import yaml
+
+from optomech.scene import SceneError, load_prescription
+from optomech.sequential.design import PreparedPrescription, prescription_data
+from optomech.sequential.exchange import convert, read_system
+from optomech.sequential.model import FocalConstraint, Optimization
+
+PAIR = Path("examples/sequential/pair.yaml")
+
+
+def test_candidate(tmp_path):
+    pair = load_prescription(PAIR)
+    variables = (
+        ("front", "thickness", 2.0, 6.0),
+        ("rear", "thickness", 2.0, 6.0),
+        ("front", "gap_after", 3.0, 14.0),
+        ("rear", "gap_after", 36.0, 50.0),
+        ("front", "r1", 40.0, 65.0),
+    )
+    constraint = FocalConstraint("effective_focal_length_mm", 50.0, 587.6, "rear", "r1", (40.0, 65.0))
+    spec = replace(pair, optimize=Optimization(variables, 60, focal_constraint=constraint))
+    fields = [[x, y] for x in (0, 4, -4) for y in (0, 4, -4)]
+    solved, report = PreparedPrescription(spec, rays=512).optimize(fields_deg=fields)
+    assert report["converged"]
+    data = prescription_data(solved)
+    assert data["fields_deg"] == fields
+    path = tmp_path / "candidate.yaml"
+    path.write_text(yaml.safe_dump(data))
+    loaded = load_prescription(path)
+    assert loaded == solved
+    assert PreparedPrescription(loaded, rays=512).trace() == PreparedPrescription(solved, rays=512).trace_fields(fields)
+    assert solved.lenses[0].r1 == pytest.approx(48.24137052890972)
+    assert solved.lenses[1].r1 == pytest.approx(44.94228387042807)
+    assert [(lens.thickness, lens.gap_after) for lens in solved.lenses] == [(6, 14), (6, 36)]
+    again, repeated = PreparedPrescription(loaded, rays=512).optimize()
+    assert again.fields_deg == solved.fields_deg
+    assert repeated["initial_merit"] == pytest.approx(report["merit"])
+    for i, (grid, weights) in enumerate([(fields, [1] * 9), ([[1, -3], [-2, 1]], [0.25, 2])]):
+        data.update(fields_deg=grid, field_weights=weights)
+        path.write_text(yaml.safe_dump(data))
+        for suffix, keys in [("seq", ("XAN", "YAN", "WTF")), ("zmx", ("XFLN", "YFLN", "FWGN"))]:
+            out = tmp_path / f"out{i}.{suffix}"
+            result = convert(path, out)
+            assert "optimization plan" in result["warnings"][0]
+            rows = {k: list(map(float, v)) for k, *v in map(str.split, out.read_text().splitlines()) if k in keys}
+            assert [rows[k] for k in keys] == [list(x) for x in zip(*grid)] + [weights]
+            system = read_system(out, [])
+            assert system.primary == 1
+            assert system.fields_deg == grid and system.field_weights == weights
+            back = tmp_path / f"restored{i}{suffix}.yaml"
+            convert(out, back, native=True, strict=True)
+            restored = load_prescription(back)
+            assert restored.fields_deg == tuple(map(tuple, grid))
+            assert restored.field_weights == tuple(weights)
+
+
+@pytest.mark.parametrize("name", ["doublet", "prescription"])
+@pytest.mark.parametrize("suffix", ["seq", "zmx"])
+def test_study(tmp_path, name, suffix):
+    src = Path(f"examples/tolerancing/{name}.yaml")
+    out = tmp_path / f"out.{suffix}"
+    with pytest.raises(SceneError, match="tolerancing"):
+        convert(src, out, strict=True)
+    assert not out.exists()
+    result = convert(src, out)
+    assert "compensators" in result["warnings"][0]
+    assert any(d["property"] == "tolerancing" and d["disposition"] == "omitted" for d in result["diagnostics"])
+    before = out.read_bytes()
+    with pytest.raises(SceneError):
+        convert(src, out, strict=True)
+    assert out.read_bytes() == before
+    saved = tmp_path / "same.yaml"
+    convert(src, saved, native=name == "prescription", strict=True)
+    assert yaml.safe_load(saved.read_text())["tolerancing"] == yaml.safe_load(src.read_text())["tolerancing"]
+
+
+def test_cli_and_mcp_save(tmp_path, capsys):
+    from optomech import cli, mcp_server
+
+    fields = [[0, 0], [-1, 2]]
+    out = tmp_path / "grid.yaml"
+    assert (
+        cli.main(
+            [
+                "sequential",
+                str(PAIR),
+                "--optimize",
+                str(out),
+                "--rays",
+                "64",
+                "--trace-field-deg",
+                "0",
+                "0",
+                "--trace-field-deg",
+                "-1",
+                "2",
+            ]
+        )
+        == 0
+    )
+    capsys.readouterr()
+    saved = yaml.safe_load(out.read_text())
+    mcp = mcp_server.sequential_design(scene_yaml=PAIR.read_text(), optimize=True, rays=64, fields_deg=fields)
+    assert saved == yaml.safe_load(mcp["prescription_yaml"])
+    assert saved["fields_deg"] == fields
+
+
+def test_diagnostics(tmp_path):
+    from optomech.sequential.exchange import ConversionError
+
+    source = tmp_path / "input.yaml"
+    out = tmp_path / "output.seq"
+    data = yaml.safe_load(Path("examples/sequential/optimize_doublet.yaml").read_text())
+    data.pop("entrance_pupil_mm")
+    data["image_fno"] = 10
+    source.write_text(yaml.safe_dump(data))
+    with pytest.raises(ConversionError) as exc:
+        convert(source, out, strict=True)
+    assert not out.exists()
+    records = {d["property"]: d for d in exc.value.diagnostics}
+    assert records["aiming"]["disposition"] == records["optimize"]["disposition"] == "omitted"
+    assert records["image_fno"]["disposition"] == "frozen"
+    assert records["wavelengths_nm"]["exported_value"] == [656.3, 587.6, 486.1]
+    data.pop("optimize")
+    data.pop("image_fno")
+    data["entrance_pupil_mm"] = 4
+    data["surfaces"][2]["inner_radius"] = 1
+    source.write_text(yaml.safe_dump(data))
+    with pytest.raises(ConversionError) as exc:
+        convert(source, out)
+    assert exc.value.diagnostics[-1]["disposition"] == "unsupported"
+    for study in ([], {"errors": "wrong"}):
+        source.write_text(yaml.safe_dump(dict(yaml.safe_load(PAIR.read_text()), tolerancing=study)))
+        with pytest.raises(SceneError, match="tolerancing"):
+            convert(source, out)
+    with pytest.raises(SceneError, match="bench.*sequential prescription"):
+        convert("examples/fluorescence_branch.yaml", out)
+    assert not out.exists()
+
+
+def test_reference_packet(tmp_path):
+    from scripts.exchange_reference import compare, generate
+
+    data = yaml.safe_load(Path("examples/sequential/optimize_doublet.yaml").read_text())
+    data.pop("optimize")
+    data["surfaces"][1].pop("stop")
+    data["surfaces"][2].update(stop=True, semi_diameter=2)
+    data["surfaces"][4]["decenter_mm"] = [0.1, -0.2]
+    source = tmp_path / "input.yaml"
+
+    def packet(name, values):
+        source.write_text(yaml.safe_dump(values))
+        generate(source, tmp_path / name, 16)
+        return tmp_path / name
+
+    ref = packet("ref", data)
+    reordered = dict(data, wavelengths_nm=data["wavelengths_nm"][::-1])
+    assert not list(compare(ref, packet("reordered", reordered)))
+    for name, values, key in [
+        ("deleted", dict(data, fields_deg=[[0, 0]], field_weights=[1]), "fields/"),
+        ("swapped", dict(data, field_weights=[0.5, 1]), "fields/"),
+        ("aim", dict(data, aiming="paraxial"), "ray "),
+    ]:
+        assert any(key in line for line in compare(ref, packet(name, values)))
+    data["surfaces"][2]["material"] = "N-SF5"
+    data["surfaces"][4]["thickness"] += 0.1
+    changes = list(compare(ref, packet("geometry", data)))
+    assert any("S2/material" in line for line in changes)
+    assert any("S5/vertex_mm" in line for line in changes)
+
+
+def test_surface_override():
+    system = load_prescription("examples/sequential/optimize_doublet.yaml")
+    grid = [[0.5, 1.0], [-1.0, 0.5], [0.0, 0.0]]
+    solved, _ = PreparedPrescription(system, rays=64).optimize(fields_deg=grid)
+    assert solved.fields_deg == grid and solved.field_weights == [1, 1, 1]
+    assert system.field_weights == [1, 0.5]
+
+
+def test_clean_and_combined(tmp_path):
+    data = yaml.safe_load(PAIR.read_text())
+    plan = data.pop("optimize")
+    path = tmp_path / "input.yaml"
+    path.write_text(yaml.safe_dump(data))
+    report = convert(path, tmp_path / "clean.seq", strict=True)
+    assert not report["warnings"]
+    assert all(d["disposition"] == "preserved" for d in report["diagnostics"])
+    assert "fields_deg" not in prescription_data(load_prescription(path))
+    study = yaml.safe_load(Path("examples/tolerancing/prescription.yaml").read_text())["tolerancing"]
+    path.write_text(yaml.safe_dump(dict(data, tolerancing=study, optimize=plan)))
+    report = convert(path, tmp_path / "study.zmx")
+    assert {d["property"] for d in report["diagnostics"] if d["disposition"] == "omitted"} == {
+        "optimize",
+        "tolerancing",
+    }
+
+
+def test_packet_clipping(tmp_path):
+    import csv
+    import json
+
+    from scripts.exchange_reference import generate
+
+    data = yaml.safe_load(Path("examples/sequential/optimize_doublet.yaml").read_text())
+    data.pop("optimize")
+    data["surfaces"][4]["semi_diameter"] = 1
+    source = tmp_path / "clipped.yaml"
+    source.write_text(yaml.safe_dump(data))
+    folder = tmp_path / "packet"
+    generate(source, folder, 32)
+    manifest = json.loads((folder / "manifest.json").read_text())
+    with (folder / "rays.csv").open() as stream:
+        clipped = [row for row in csv.DictReader(stream) if row["status"] == "clipped"]
+    assert clipped and all(row["terminal"] == "4" and not row["image_x"] for row in clipped)
+    assert sum(spot["counts"].get("clipped", 0) for spot in manifest["model"]["spots"].values()) == len(clipped)
+
+
+def test_packet_integrity(tmp_path):
+    import json
+    from shutil import copytree
+
+    from scripts.exchange_reference import compare, generate
+
+    ref, candidate = tmp_path / "ref", tmp_path / "candidate"
+    generate(Path("examples/sequential/optimize_doublet.yaml"), ref, 16)
+    copytree(ref, candidate)
+    assert not list(compare(ref, candidate))
+    seq = candidate / "candidate.seq"
+    seq.write_text(seq.read_text().replace("WTF 1 0.5", "WTF 0.5 1"))
+    (candidate / "candidate.zmx").unlink()
+    manifest = candidate / "manifest.json"
+    data = json.loads(manifest.read_text())
+    data["last_surface"] += 1
+    data["rms"] = "chief ray"
+    manifest.write_text(json.dumps(data))
+    differences = list(compare(ref, candidate))
+    for key in ("candidate.seq SHA-256", "candidate.zmx missing", "last_surface", "rms"):
+        assert any(key in line for line in differences)
+
+
+def test_packet_matches_physical_rows(tmp_path):
+    from scripts.exchange_reference import compare, generate
+
+    data = yaml.safe_load(Path("examples/sequential/optimize_doublet.yaml").read_text())
+    data.pop("optimize")
+    data["aiming"] = "paraxial"
+    data["wavelengths_nm"][0] = 501.3
+    data["surfaces"][4]["decenter_mm"] = [0.1, -0.2]
+    source = tmp_path / "input.yaml"
+    source.write_text(yaml.safe_dump(data))
+    ref = tmp_path / "ref"
+    generate(source, ref, 16)
+    for ext in ("zmx", "seq"):
+        target = tmp_path / ext
+        generate(ref / f"candidate.{ext}", target, 16)
+        assert not list(compare(ref, target))
+
+
+@pytest.mark.parametrize("name", ["doublet", "prescription"])
+def test_optimized_study_remains_visible(name, tmp_path):
+    data = yaml.safe_load(Path(f"examples/tolerancing/{name}.yaml").read_text())
+    plan = "optimize_doublet" if name == "doublet" else "pair"
+    data["optimize"] = yaml.safe_load(Path(f"examples/sequential/{plan}.yaml").read_text())["optimize"]
+    src = tmp_path / "combined.yaml"
+    src.write_text(yaml.safe_dump(data))
+    solved, _ = PreparedPrescription(load_prescription(src), rays=64).optimize()
+    saved = tmp_path / "saved.yaml"
+    saved.write_text(yaml.safe_dump(prescription_data(solved)))
+    assert yaml.safe_load(saved.read_text())["tolerancing"] == data["tolerancing"]
+    with pytest.raises(SceneError, match="tolerancing"):
+        convert(saved, tmp_path / "candidate.zmx", strict=True)
+    result = convert(saved, tmp_path / "candidate.seq")
+    assert {d["property"] for d in result["diagnostics"] if d["disposition"] == "omitted"} == {
+        "tolerancing",
+        "optimize",
+    }
+
+
+def test_prior_warnings_and_aiming_metadata(tmp_path):
+    src = tmp_path / "input.yaml"
+    data = yaml.safe_load(Path("examples/sequential/optimize_doublet.yaml").read_text())
+    data.pop("optimize")
+    src.write_text(yaml.safe_dump(data))
+    out = tmp_path / "aim.json"
+    with pytest.raises(SceneError, match="configure iterative"):
+        convert(src, out, strict=True)
+    assert not out.exists()
+    report = convert(src, out)
+    assert report["warnings"] == ["configure iterative aiming separately in the destination program"]
+    aiming = next(row for row in report["diagnostics"] if row["property"] == "aiming")
+    assert aiming["disposition"] == "preserved"
+    assert aiming["exported_value"] == {"mode": "iterative", "reference": "stop"}
+    assert read_system(out, []).aiming == "iterative"
+    data.update(aiming="paraxial", import_warnings=["changed material"])
+    src.write_text(yaml.safe_dump(data))
+    for ext in ("seq", "zmx"):
+        with pytest.raises(SceneError, match="changed material"):
+            convert(src, tmp_path / f"out.{ext}", strict=True)
+    saved = tmp_path / "out.yaml"
+    convert(src, saved, strict=True)
+    assert read_system(saved, []).import_warnings == ["changed material"]

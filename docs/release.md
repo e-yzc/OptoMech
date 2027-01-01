@@ -16,6 +16,8 @@ Confirm that you can publish under the name `optomech` on PyPI. Set up [Trusted 
 
 ## Preparing a version
 
+For sequential exchange, include the [verification status](exchange-verification.md) in release notes. OpticStudio and CODE V imports are untested until an operator records the destination version, catalog, settings and ray comparisons. The new singlet field keys require updated readers.
+
 1. Update `pyproject.toml`, the lockfile, both version fields in [server.json](../server.json) and the tag in the [PyPI example link](pypi.md). Keep the `mcp-name` comment in the description. The [registry](https://modelcontextprotocol.io/registry/package-types) uses it to match the package to the server.
    Before tagging, set the `uvx` pins (including the CAD extra) in the [tutorials and agent guide](site/), [skill](../skills/optomech/SKILL.md) and [command reference](commands.md#mcp) to the target version.
 2. Rerun the [reference comparisons](validation.md). Check the tutorials, agent instructions and [model limits](known-limits.md) against any changes in the results.

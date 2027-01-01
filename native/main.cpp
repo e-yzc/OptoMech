@@ -382,7 +382,15 @@ std::optional<std::string> sequential(int argc, Char** argv, optomech::Records& 
     if (!in) throw std::invalid_argument("cannot read prescription '" + input.u8string() + "'");
     std::string data(std::istreambuf_iterator<char>(in), {});
     if (optomech::exchange_prescription(input,data)) return {};
-    auto spec = optomech::prescription(optomech::parse_scene_yaml(data));
+    auto root = optomech::parse_scene_yaml(data);
+    // The full driver can round-trip study metadata. Never silently drop it in a saved solution.
+    if (!solved.empty() && root.has("tolerancing"))
+        throw std::invalid_argument("saving a tolerancing study with a solution requires the full Python or CAD driver");
+    auto spec = optomech::prescription(root);
+    if (!fields.empty()) {
+        spec.fields=fields;
+        spec.field_weights.assign(fields.size(),1.);
+    } else if (!export_only) fields=spec.fields;
     std::string optimization;
     if (!solved.empty()) {
         if (export_only || (!bench.empty() && std::filesystem::absolute(bench).lexically_normal() ==

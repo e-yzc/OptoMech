@@ -207,7 +207,16 @@ Optimization requires an unvignetted pupil at every sampled field.
 In Python, use `pair.trace_fields([(0, 0), (2, 0)])` and
 `pair.optimize(fields_deg=[(0, 0), (2, 0)])`. For MCP, pass
 `fields_deg=[[0, 0], [2, 0]]`. The report gives the fields in request order.
-The bench export describes the axial setup.
+Saved singlet and surface solutions retain the evaluated `fields_deg` and
+`field_weights`. A fresh geometric trace or optimization uses that grid.
+Explicit runtime pairs replace the entire grid with equally weighted fields,
+even when the angles match. To optimize with unequal weights, put both lists
+in YAML and omit the runtime override. For example, use
+`fields_deg: [[1, -3], [-2, 1]]` and `field_weights: [0.25, 2]`. Objective
+weights are shared in proportion to these weights. All sampled fields
+still need to pass the pupil checks. Imaging uses its own single field.
+A legacy singlet file without a grid remains axial. Earlier readers may
+reject the new keys. Bench export describes only the axial setup.
 
 For each field, look under `by_source` for each colour's `aberrations`.
 
@@ -420,7 +429,19 @@ MCP `sequential_design` accepts `configurations` or `optimize=true` with
 Surface YAML and Optiland JSON support biconics, annuli and spiders for
 geometric tracing and irradiance. Singlet, ZMX and SEQ export, surface
 optimization, tolerancing and diffraction do not support these rows.
-Use `--strict` to reject conversion warnings. Vendor macros, solves,
+The Python and CAD drivers retain tolerancing studies when saving
+optimized prescriptions in the same schema. The standalone core CLI
+rejects a combined study and optimization save before creating output.
+Recheck study limits against the new nominal geometry.
+
+A tolerancing study survives YAML conversion within the same schema
+(use `--native` for a singlet input). Changing schemas can change the
+identifiers used by study variables. Cross-schema and vendor conversions
+warn about omitted studies. Recreate errors, compensators and requirements.
+Conversion reports include `diagnostics` with the property, disposition,
+source and exported values, reason and required action alongside `warnings`.
+Use `--strict` to reject conversion warnings before writing a file.
+See [reference packets](../../../docs/exchange-verification.md) for a repeatable comparison. Vendor macros, solves,
 configuration tables, arbitrary coating stacks, other noncircular apertures
 and non-sequential objects remain outside this exchange. CODE V export
 supports even terms from A4 through A20. Check glass names, apertures and

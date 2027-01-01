@@ -89,6 +89,7 @@ class System:
     image_fno: float | None = None
     aiming_reference: str = "stop"
     import_warnings: list[str] = field(default_factory=list, compare=False)
+    tolerancing: dict | None = None
 
     def __post_init__(self):
         if self.aiming_reference not in ("stop", "marginal"):
@@ -313,6 +314,8 @@ class System:
             del data["image_fno"]
         if self.aiming_reference == "stop":
             del data["aiming_reference"]
+        if self.tolerancing is None:
+            del data["tolerancing"]
         if not self.import_warnings:
             del data["import_warnings"]
         if self.optimize is None:
@@ -338,7 +341,9 @@ class System:
                     Face(lens.r2, lens.gap_after, None, lens.diameter / 2, False, lens.conic2, list(lens.asphere2)),
                 ]
             )
-        return cls(spec.name, spec.entrance_pupil_mm, list(spec.wavelengths_nm), [*surfaces, Face()])
+        return cls(spec.name, spec.entrance_pupil_mm, list(spec.wavelengths_nm), [*surfaces, Face()],
+                   fields_deg=[list(f) for f in spec.fields_deg] or [[0., 0.]],
+                   field_weights=list(spec.field_weights))
 
     def native(self) -> Prescription:
         """Convert to the restricted singlet YAML representation."""
@@ -350,8 +355,8 @@ class System:
         obj, *faces, image = self.surfaces
         if obj != Face(thickness=math.inf) or image != Face():
             raise SceneError("singlet YAML needs a plane object at infinity and a plain image plane")
-        if not self.entrance_pupil_mm or self.fields_deg != [[0.0, 0.0]] or self.field_weights != [1.0]:
-            raise SceneError("singlet YAML needs entrance pupil diameter and one unit-weight on-axis field")
+        if not self.entrance_pupil_mm:
+            raise SceneError("singlet YAML needs an entrance pupil diameter")
         if self.primary != 1 or any(w != 1 for w in self.wavelength_weights):
             raise SceneError("singlet YAML needs unit wavelength weights and first wavelength primary")
         if any(
@@ -389,4 +394,7 @@ class System:
                     tuple(b.asphere),
                 )
             )
-        return Prescription(self.name, tuple(lenses), tuple(self.wavelengths_nm), self.entrance_pupil_mm)
+        axial = self.fields_deg == [[0., 0.]] and self.field_weights == [1.]
+        return Prescription(self.name, tuple(lenses), tuple(self.wavelengths_nm), self.entrance_pupil_mm,
+                            fields_deg=() if axial else tuple((x, y) for x, y in self.fields_deg),
+                            field_weights=() if axial else tuple(self.field_weights))

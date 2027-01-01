@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import json
 import math
 from dataclasses import asdict, replace
 from typing import TYPE_CHECKING
@@ -18,7 +19,14 @@ def prescription_data(spec: Prescription | System) -> dict:
     if not isinstance(spec, Prescription):
         return spec.data()
     data = {"kind": "sequential", **asdict(spec)}
-    del data["_bench_json"]
+    del data["_bench_json"], data["_study_json"]
+    if spec._study_json is not None:
+        data["tolerancing"] = json.loads(spec._study_json)
+    if spec.fields_deg:
+        data["fields_deg"] = [list(pair) for pair in spec.fields_deg]
+        data["field_weights"] = list(spec.field_weights or (1.,) * len(spec.fields_deg))
+    else:
+        del data["fields_deg"], data["field_weights"]
     data["wavelengths_nm"] = list(spec.wavelengths_nm)
     data["lenses"] = list(data["lenses"])
     for row in data["lenses"]:
@@ -138,6 +146,10 @@ class PreparedPrescription:
             ) / total
         result.update(rms_mm=math.sqrt(variance / math.fsum(solved.field_weights)),
                       valid=True, feasible=True, converged=True)
+        if isinstance(self.spec, Prescription) and self.spec._study_json is not None:
+            # Focus changes only the image gap. Retain the original lens names used by study targets.
+            last = replace(self.spec.lenses[-1], gap_after=solved.surfaces[-2].thickness)
+            solved = replace(self.spec, lenses=(*self.spec.lenses[:-1], last))
         return solved, result
 
     @staticmethod
@@ -185,6 +197,9 @@ class PreparedPrescription:
 
             start, draft = warm_start(self, draft_rays, batch_size, fields_deg, strategy)
         solved, report = solver(start, batch_size, fields_deg, strategy, callback=listener)
+        if fields_deg is not None and not isinstance(solved, Prescription):
+            grid = normalize_fields(fields_deg)
+            solved = replace(solved, fields_deg=[list(f) for f in grid], field_weights=[1.] * len(grid))
         if draft_rays is not None:
             report["draft"] = draft
         if history:
@@ -252,6 +267,9 @@ class PreparedPrescription:
             raise SceneError("geometry_only must be a boolean and requires summary output")
         if detailed and self.rays * len(self.scene.sources) > 5_000_000:
             raise SceneError("Detailed sequential output supports at most 5000000 rays across all wavelengths")
+        if field_deg is None and self.spec.fields_deg:
+            return self.trace_fields(self.spec.fields_deg, batch_size=batch_size, detailed=detailed,
+                                     geometry_only=geometry_only)
         field = (0., 0.) if field_deg is None else normalize_fields([field_deg])[0]
         rows = {}
         for source in self.scene.sources:

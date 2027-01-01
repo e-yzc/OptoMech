@@ -179,6 +179,19 @@ optimize:
                           "--rays", "512", "--draft-rays", "64"))["optimization"]
     assert warm["draft"]["used"] and warm["draft"]["candidate_merit"] < warm["draft"]["original_merit"]
     assert warm["converged"]
+    run("sequential", EXAMPLES / "sequential/pair.yaml", "--optimize", "grid.yaml",
+        "--trace-field-deg", "0", "0", "--trace-field-deg", "-1", "2")
+    grid = json.loads(run("sequential", "grid.yaml"))
+    assert [row["field_deg"] for row in grid["fields"]] == [[0, 0], [-1, 2]]
+    combined = folder / "combined.yaml"
+    combined.write_text(prescription.read_text(encoding="utf-8") + """
+optimize:
+  variables:
+    - {of: rear, vary: gap_after, bounds: [40, 48]}
+""", encoding="utf-8")
+    solve = ("sequential", combined, "--optimize", "with-study.yaml", "--rays", "64")
+    assert "tolerancing study" in json.loads(run(*solve, status=2))["error"]
+    assert not (folder / "with-study.yaml").exists()
     chosen = json.loads(run("sequential", "pair-solved.yaml", "--geometry-only"))
     assert chosen["geometry_only"] and chosen["image_gap_mm"] == design["image_gap_mm"]
     image = json.loads(run("irradiance", scene, "cam_reflected", "--bins", "8", "8", "--batch-size", "17"))
@@ -232,6 +245,9 @@ elements:
         return
     assert "error" in json.loads(run("trace", scene, "--cad", status=2))
     (root / "offline").rename(runtime)
+    run(*solve)
+    assert "tolerancing:" in (folder / "with-study.yaml").read_text(encoding="utf-8")
+    assert json.loads(run("tolerance", "with-study.yaml"))["kind"] == "sequential"
     env["OPTOMECH_REQUIRE_NATIVE"] = "1"
     assert json.loads(run("trace", EXAMPLES / "michelson.yaml", "--no-cad"))["detectors"]["cam"]
     assert "native execution required" in json.loads(run("trace", scene, "--png", "plot.png", status=2))["error"]

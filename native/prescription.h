@@ -40,6 +40,8 @@ struct Prescription {
     std::vector<std::tuple<std::string,double,double,std::optional<double>,Tolerance>> objectives;
     int max_iterations = 40;
     std::optional<FocalConstraint> focal_constraint;
+    std::vector<std::array<double,2>> fields;
+    std::vector<double> field_weights;
     std::string bench() const;
     void check_clearance() const;
     std::string json() const;

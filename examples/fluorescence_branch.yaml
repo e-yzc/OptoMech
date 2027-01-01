@@ -1,0 +1,97 @@
+name: Selected camera branch
+sources:
+- name: NV- 637
+  type: point
+  position:
+  - 763.706
+  - 0
+  - 90
+  axis:
+  - -1
+  - 0
+  - 0
+  half_angle_deg: 8
+  wavelength_nm: 637
+  rays: 300
+  power: 0.2
+elements:
+- name: dichroic
+  type: beamsplitter
+  position:
+  - 110
+  - 0
+  - 90
+  yaw_deg: -45
+  diameter: 25.4
+  thickness: 3
+  reflectance:
+    edge_nm: 555
+    below: 0.025
+    above: 0.96
+    width_nm: 10
+  transmittance:
+    edge_nm: 555
+    below: 0.96
+    above: 0.025
+    width_nm: 10
+- name: longpass
+  part: FELH0550
+  position:
+  - 110
+  - -58
+  - 90
+  axis:
+  - 0
+  - -1
+  - 0
+- name: camera_lens
+  part: AC254-100-A
+  position:
+  - 110
+  - -125
+  - 90
+  axis:
+  - 0
+  - -1
+  - 0
+- name: camera
+  part: CS165MU/M
+  position:
+  - 110
+  - -225.4713
+  - 90
+  axis:
+  - 0
+  - -1
+  - 0
+- name: relay_1
+  part: AC254-150-A
+  position:
+  - 270
+  - 0
+  - 90
+  axis:
+  - 1
+  - 0
+  - 0
+- name: relay_2
+  part: AC254-150-A
+  position:
+  - 569.918
+  - 0
+  - 90
+  axis:
+  - 1
+  - 0
+  - 0
+  flip: true
+- name: objective
+  part: AC127-019-A
+  position:
+  - 745
+  - 0
+  - 90
+  axis:
+  - 1
+  - 0
+  - 0
