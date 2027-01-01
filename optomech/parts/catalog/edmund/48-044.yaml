@@ -1,0 +1,36 @@
+part_number: 48-044
+vendor: Edmund Optics
+description: 12mm Dia. x 45mm FL, UV-AR Coated, UV Double-Convex Lens
+kind: lens
+optical:
+  wavelength_range_nm:
+  - 250.0
+  - 425.0
+  coating: UV-AR (250-425nm)
+  r1: 40.79
+  r2: -40.79
+  thickness: 2.99
+  material: FUSED_SILICA
+  clear_aperture: 11.0
+mechanical:
+  diameter: 12.0
+  edge_thickness: 2.1
+nominal:
+  wavelength_nm: 587.6
+  efl: 45.0
+  bfl: 43.96
+commercial:
+  url: https://www.edmundoptics.eu/p/12mm-dia-x-45mm-fl-uv-ar-coated-uv-double-convex-lens/8245/
+  checked: '2027-01-01'
+source:
+  url: https://www.edmundoptics.eu/p/12mm-dia-x-45mm-fl-uv-ar-coated-uv-double-convex-lens/8245/
+  checked: '2027-01-01'
+  table_url: https://www.edmundoptics.eu/Catalog/productfamily/exportproductgridtoexcel?productFamilyID=12412&filterSelections=
+  table_sha256: 6a5f5be14385fa39172dd494dfedcdd62ef7deca621412ce786176cdd9c2ae77
+  note: Edmund family 12412, stock 48-044. Radii, apertures, thicknesses and reference focal lengths from export.
+    Coating is identified by band only. Per-surface AR losses are not specified in this model.
+lens_check:
+  tier: prescription
+  digest: b012bc9a2e2ec8ff51ddb704d4b5d425ad6f3b22364721c436aaec1685487888
+  bfl_error_mm: 0.007158
+  bfl_tolerance_mm: 0.4396

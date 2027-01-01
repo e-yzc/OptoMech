@@ -1,0 +1,35 @@
+part_number: 45-296
+vendor: Edmund Optics
+description: 25mm Dia. x 40mm FL Uncoated, Double-Convex Lens
+kind: lens
+optical:
+  wavelength_range_nm:
+  - 350.0
+  - 2200.0
+  coating: Uncoated
+  r1: 40.42
+  r2: -40.42
+  thickness: 5.3
+  material: N-BK7
+  clear_aperture: 24.0
+mechanical:
+  diameter: 25.0
+  edge_thickness: 1.34
+nominal:
+  wavelength_nm: 587.6
+  efl: 40.0
+  bfl: 38.21
+commercial:
+  url: https://www.edmundoptics.eu/p/25mm-dia-x-40mm-fl-uncoated-double-convex-lens/5780/
+  checked: '2027-01-01'
+source:
+  url: https://www.edmundoptics.eu/p/25mm-dia-x-40mm-fl-uncoated-double-convex-lens/5780/
+  checked: '2027-01-01'
+  table_url: https://www.edmundoptics.eu/Catalog/productfamily/exportproductgridtoexcel?productFamilyID=12004&filterSelections=
+  table_sha256: b2802a85fd91339c33f907ca49291d25494687b3a281f90d36d8c01e6444baff
+  note: Edmund family 12004, stock 45-296. Radii, apertures, thicknesses and reference focal lengths from export.
+lens_check:
+  tier: prescription
+  digest: 2bafe43a37528bd163a6cf5b47f3fd61058689dcb00bd05585458ab9c2fc54c3
+  bfl_error_mm: 0.002643
+  bfl_tolerance_mm: 0.3821

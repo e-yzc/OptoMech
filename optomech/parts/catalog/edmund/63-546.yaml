@@ -1,0 +1,35 @@
+part_number: 63-546
+vendor: Edmund Optics
+description: 15mm Dia. x 60mm FL, Uncoated, Double-Convex Lens
+kind: lens
+optical:
+  wavelength_range_nm:
+  - 350.0
+  - 2200.0
+  coating: Uncoated
+  r1: 61.5
+  r2: -61.5
+  thickness: 3.0
+  material: N-BK7
+  clear_aperture: 14.0
+mechanical:
+  diameter: 15.0
+  edge_thickness: 2.08
+nominal:
+  wavelength_nm: 587.6
+  efl: 60.0
+  bfl: 59.0
+commercial:
+  url: https://www.edmundoptics.eu/p/15mm-dia-x-60mm-fl-uncoated-double-convex-lens/18183/
+  checked: '2027-01-01'
+source:
+  url: https://www.edmundoptics.eu/p/15mm-dia-x-60mm-fl-uncoated-double-convex-lens/18183/
+  checked: '2027-01-01'
+  table_url: https://www.edmundoptics.eu/Catalog/productfamily/exportproductgridtoexcel?productFamilyID=12004&filterSelections=
+  table_sha256: b2802a85fd91339c33f907ca49291d25494687b3a281f90d36d8c01e6444baff
+  note: Edmund family 12004, stock 63-546. Radii, apertures, thicknesses and reference focal lengths from export.
+lens_check:
+  tier: prescription
+  digest: b39824c5704fc6f6be8a147a6866a50c79c8c9421e21507193cc7a6c389be7d5
+  bfl_error_mm: 0.002346
+  bfl_tolerance_mm: 0.59

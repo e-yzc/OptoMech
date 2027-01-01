@@ -1,0 +1,35 @@
+part_number: 89-414
+vendor: Edmund Optics
+description: 5mm Dia. x 25mm FL Uncoated, UV Plano-Convex Lens
+kind: lens
+optical:
+  wavelength_range_nm:
+  - 200.0
+  - 2200.0
+  coating: Uncoated
+  r1: 11.46
+  r2: .inf
+  thickness: 1.5
+  material: FUSED_SILICA
+  clear_aperture: 4.5
+mechanical:
+  diameter: 5.0
+  edge_thickness: 1.22
+nominal:
+  wavelength_nm: 587.6
+  efl: 25.0
+  bfl: 23.97
+commercial:
+  url: https://www.edmundoptics.eu/p/5mm-dia-x-25mm-fl-uncoated-uv-plano-convex-lens/31937/
+  checked: '2027-01-01'
+source:
+  url: https://www.edmundoptics.eu/p/5mm-dia-x-25mm-fl-uncoated-uv-plano-convex-lens/31937/
+  checked: '2027-01-01'
+  table_url: https://www.edmundoptics.eu/Catalog/productfamily/exportproductgridtoexcel?productFamilyID=12410&filterSelections=
+  table_sha256: 1fbe3b087b2a805694978ea7eecaef503628a3f87f509df80f8ce2d00dc96064
+  note: Edmund family 12410, stock 89-414. Radii, apertures, thicknesses and reference focal lengths from export.
+lens_check:
+  tier: prescription
+  digest: 1494299f74ea89bff8023698fd09228f6013beccb67ffb56f3c93222f9d9e9e1
+  bfl_error_mm: -0.001884
+  bfl_tolerance_mm: 0.2397

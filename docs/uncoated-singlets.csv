@@ -1,0 +1,47 @@
+Vendor,Part,Material,Diameter mm,Drawing EFL mm,Drawing BFL mm,Traced minus drawing BFL mm,Wavelength nm,Drawing,STEP
+Edmund Optics,32-016,N-BK7,9.0,13.5,12.56,-0.007124,587.6,https://www.edmundoptics.eu/document/download/373939,https://www.edmundoptics.eu/document/download/380529
+Edmund Optics,32-018,N-SF5,9.0,9.0,7.9,0.009298,587.6,https://www.edmundoptics.eu/document/download/373941,https://www.edmundoptics.eu/document/download/380531
+Edmund Optics,32-020,N-BK7,6.0,9.0,8.22,0.012854,587.6,https://www.edmundoptics.eu/document/download/373943,https://www.edmundoptics.eu/document/download/380533
+Edmund Optics,32-021,N-SF5,6.0,6.0,5.19,0.044394,587.6,https://www.edmundoptics.eu/document/download/373944,https://www.edmundoptics.eu/document/download/380534
+Edmund Optics,32-867,N-BK7,6.0,24.0,23.13,0.001708,587.6,https://www.edmundoptics.eu/document/download/374074,https://www.edmundoptics.eu/document/download/380678
+Edmund Optics,32-879,N-BK7,35.0,70.0,67.48,0.030773,587.6,https://www.edmundoptics.eu/document/download/374086,https://www.edmundoptics.eu/document/download/380690
+Edmund Optics,32-964,N-BK7,6.0,12.0,11.18,0.001037,587.6,https://www.edmundoptics.eu/document/download/374140,https://www.edmundoptics.eu/document/download/380744
+Edmund Optics,32-966,N-BK7,6.0,18.0,17.26,-0.002465,587.6,https://www.edmundoptics.eu/document/download/374142,https://www.edmundoptics.eu/document/download/380746
+Edmund Optics,32-968,N-BK7,9.0,18.0,17.12,0.000778,587.6,https://www.edmundoptics.eu/document/download/374144,https://www.edmundoptics.eu/document/download/380748
+Edmund Optics,33-412,N-BK7,40.0,200.0,197.35,-0.002241,587.6,https://www.edmundoptics.eu/document/download/397442,https://www.edmundoptics.eu/document/download/401799
+Edmund Optics,33-419,N-BK7,40.0,80.0,77.32,-0.00369,587.6,https://www.edmundoptics.eu/document/download/397452,https://www.edmundoptics.eu/document/download/401809
+Edmund Optics,45-133,N-BK7,6.0,30.0,29.23,0.001021,587.6,https://www.edmundoptics.eu/document/download/374301,https://www.edmundoptics.eu/document/download/380978
+Edmund Optics,45-155,N-BK7,9.0,27.0,26.08,-0.001038,587.6,https://www.edmundoptics.eu/document/download/374323,https://www.edmundoptics.eu/document/download/381000
+Edmund Optics,45-157,N-BK7,9.0,36.0,35.15,-0.000523,587.6,https://www.edmundoptics.eu/document/download/374325,https://www.edmundoptics.eu/document/download/381002
+Edmund Optics,45-167,N-BK7,40.0,60.0,57.1,0.004267,587.6,https://www.edmundoptics.eu/document/download/374335,https://www.edmundoptics.eu/document/download/381012
+Edmund Optics,45-290,N-BK7,6.0,36.0,35.33,0.008828,587.6,https://www.edmundoptics.eu/document/download/374430,https://www.edmundoptics.eu/document/download/381113
+Edmund Optics,45-292,N-BK7,9.0,45.0,44.17,-0.00372,587.6,https://www.edmundoptics.eu/document/download/374432,https://www.edmundoptics.eu/document/download/381115
+Edmund Optics,63-530,N-SF5,5.0,5.0,4.19,-0.003337,587.6,https://www.edmundoptics.eu/document/download/377232,https://www.edmundoptics.eu/document/download/384763
+Edmund Optics,63-531,N-BK7,5.0,10.0,9.31,0.004299,587.6,https://www.edmundoptics.eu/document/download/377233,https://www.edmundoptics.eu/document/download/384764
+Edmund Optics,63-532,N-BK7,5.0,15.0,14.33,-0.0,587.6,https://www.edmundoptics.eu/document/download/377234,https://www.edmundoptics.eu/document/download/384765
+Edmund Optics,63-533,N-BK7,5.0,20.0,19.5,-0.003794,587.6,https://www.edmundoptics.eu/document/download/377235,https://www.edmundoptics.eu/document/download/384766
+Edmund Optics,63-534,N-BK7,5.0,25.0,24.5,-0.001203,587.6,https://www.edmundoptics.eu/document/download/377236,https://www.edmundoptics.eu/document/download/384767
+Edmund Optics,63-560,N-SF11,40.0,40.0,37.54,0.003691,587.6,https://www.edmundoptics.eu/document/download/377260,https://www.edmundoptics.eu/document/download/384791
+Edmund Optics,63-561,N-BK7,40.0,120.0,117.67,0.002376,587.6,https://www.edmundoptics.eu/document/download/377261,https://www.edmundoptics.eu/document/download/384792
+Thorlabs,LA1050,N-BK7,50.8,99.7,93.3,-0.036453,587.6,https://media.thorlabs.com/globalassets/items/l/la/la1/la1050/3270-e0w.pdf,https://media.thorlabs.com/globalassets/items/l/la/la1/la1050/3270-e0w.step
+Thorlabs,LA1074,N-BK7,12.7,19.9,17.3,0.006449,587.6,https://media.thorlabs.com/globalassets/items/l/la/la1/la1074/3235-e0w.pdf,https://media.thorlabs.com/globalassets/items/l/la/la1/la1074/3235-e0w.step
+Thorlabs,LA1145,N-BK7,50.8,74.8,66.5,-0.005551,587.6,https://media.thorlabs.com/globalassets/items/l/la/la1/la1145/3269-e0w.pdf,https://media.thorlabs.com/globalassets/items/l/la/la1/la1145/3269-e0w.step
+Thorlabs,LA1207,N-BK7,12.7,99.7,98.2,0.008173,587.6,https://media.thorlabs.com/globalassets/items/l/la/la1/la1207/3240-e0w.pdf,https://media.thorlabs.com/globalassets/items/l/la/la1/la1207/3240-e0w.step
+Thorlabs,LA1213,N-BK7,12.7,49.8,48.1,0.018457,587.6,https://media.thorlabs.com/globalassets/items/l/la/la1/la1213/3239-e0w.pdf,https://media.thorlabs.com/globalassets/items/l/la/la1/la1213/3239-e0w.step
+Thorlabs,LA1256,N-BK7,50.8,299.0,295.6,0.032366,587.6,https://media.thorlabs.com/globalassets/items/l/la/la1/la1256/3276-e0w.pdf,https://media.thorlabs.com/globalassets/items/l/la/la1/la1256/3276-e0w.step
+Thorlabs,LA1301,N-BK7,50.8,249.2,245.5,0.029465,587.6,https://media.thorlabs.com/globalassets/items/l/la/la1/la1301/3275-e0w.pdf,https://media.thorlabs.com/globalassets/items/l/la/la1/la1301/3275-e0w.step
+Thorlabs,LA1304,N-BK7,12.7,39.9,38.0,0.014806,587.6,https://media.thorlabs.com/globalassets/items/l/la/la1/la1304/3238-e0w.pdf,https://media.thorlabs.com/globalassets/items/l/la/la1/la1304/3238-e0w.step
+Thorlabs,LA1384,N-BK7,50.8,124.6,119.2,-0.04463,587.6,https://media.thorlabs.com/globalassets/items/l/la/la1/la1384/3271-e0w.pdf,https://media.thorlabs.com/globalassets/items/l/la/la1/la1384/3271-e0w.step
+Thorlabs,LA1401,N-BK7,50.8,59.8,49.1,-0.048525,587.6,https://media.thorlabs.com/globalassets/items/l/la/la1/la1401/3268-e0w.pdf,https://media.thorlabs.com/globalassets/items/l/la/la1/la1401/3268-e0w.step
+Thorlabs,LA1417,N-BK7,50.8,149.5,144.7,-0.00882,587.6,https://media.thorlabs.com/globalassets/items/l/la/la1/la1417/3272-e0w.pdf,https://media.thorlabs.com/globalassets/items/l/la/la1/la1417/3272-e0w.step
+Thorlabs,LA1612,N-BK7,12.7,75.0,73.4,-0.047983,587.6,https://media.thorlabs.com/globalassets/items/l/la/la1/la1612/la1612-e0w.pdf,https://media.thorlabs.com/globalassets/items/l/la/la1/la1612/la1612-e0w.step
+Thorlabs,LA1614,N-BK7,12.7,150.0,148.6,-0.049971,587.6,https://media.thorlabs.com/globalassets/items/l/la/la1/la1614/la1614-e0w.pdf,https://media.thorlabs.com/globalassets/items/l/la/la1/la1614/la1614-e0w.step
+Thorlabs,LA1616,N-BK7,12.7,200.0,198.6,-0.049819,587.6,https://media.thorlabs.com/globalassets/items/l/la/la1/la1616/la1616-e0w.pdf,https://media.thorlabs.com/globalassets/items/l/la/la1/la1616/la1616-e0w.step
+Thorlabs,LA1725,N-BK7,50.8,398.7,395.7,-0.04686,587.6,https://media.thorlabs.com/globalassets/items/l/la/la1/la1725/3277-e0w.pdf,https://media.thorlabs.com/globalassets/items/l/la/la1/la1725/3277-e0w.step
+Thorlabs,LA1979,N-BK7,50.8,199.3,195.3,-0.051014,587.6,https://media.thorlabs.com/globalassets/items/l/la/la1/la1979/3274-e0w.pdf,https://media.thorlabs.com/globalassets/items/l/la/la1/la1979/3274-e0w.step
+Thorlabs,LC1054,N-BK7,12.7,-24.9,-26.9,0.038177,587.6,https://media.thorlabs.com/globalassets/items/l/lc/lc1/lc1054/3430-e0w.pdf,https://media.thorlabs.com/globalassets/items/l/lc/lc1/lc1054/3430-e0w.step
+Thorlabs,LC1060,N-BK7,12.7,-29.9,-31.8,-0.034749,587.6,https://media.thorlabs.com/globalassets/items/l/lc/lc1/lc1060/3431-e0w.pdf,https://media.thorlabs.com/globalassets/items/l/lc/lc1/lc1060/3431-e0w.step
+Thorlabs,LC1093,N-BK7,50.8,-99.6,-102.2,-0.011737,587.6,https://media.thorlabs.com/globalassets/items/l/lc/lc1/lc1093/3438-e0w.pdf,https://media.thorlabs.com/globalassets/items/l/lc/lc1/lc1093/3438-e0w.step
+Thorlabs,LC1315,N-BK7,50.8,-74.7,-77.0,0.021231,587.6,https://media.thorlabs.com/globalassets/items/l/lc/lc1/lc1315/3437-e0w.pdf,https://media.thorlabs.com/globalassets/items/l/lc/lc1/lc1315/3437-e0w.step
+Thorlabs,LC1439,N-BK7,12.7,-49.8,-52.1,0.005207,587.6,https://media.thorlabs.com/globalassets/items/l/lc/lc1/lc1439/3432-e0w.pdf,https://media.thorlabs.com/globalassets/items/l/lc/lc1/lc1439/3432-e0w.step
+Thorlabs,LC1611,N-BK7,50.8,-149.4,-152.0,0.00096,587.6,https://media.thorlabs.com/globalassets/items/l/lc/lc1/lc1611/3439-e0w.pdf,https://media.thorlabs.com/globalassets/items/l/lc/lc1/lc1611/3439-e0w.step

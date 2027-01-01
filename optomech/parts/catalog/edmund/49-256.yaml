@@ -1,0 +1,36 @@
+part_number: 49-256
+vendor: Edmund Optics
+description: 6mm Dia. x 12mm, UV-VIS Coated, UV Double-Convex Lens
+kind: lens
+optical:
+  wavelength_range_nm:
+  - 250.0
+  - 700.0
+  coating: UV-VIS (250-700nm)
+  r1: 10.65
+  r2: -10.65
+  thickness: 2.2
+  material: FUSED_SILICA
+  clear_aperture: 5.4
+mechanical:
+  diameter: 6.0
+  edge_thickness: 1.34
+nominal:
+  wavelength_nm: 587.6
+  efl: 12.0
+  bfl: 11.23
+commercial:
+  url: https://www.edmundoptics.eu/p/6mm-dia-x-12mm-uv-vis-coated-uv-double-convex-lens/9591/
+  checked: '2027-01-01'
+source:
+  url: https://www.edmundoptics.eu/p/6mm-dia-x-12mm-uv-vis-coated-uv-double-convex-lens/9591/
+  checked: '2027-01-01'
+  table_url: https://www.edmundoptics.eu/Catalog/productfamily/exportproductgridtoexcel?productFamilyID=12412&filterSelections=
+  table_sha256: 6a5f5be14385fa39172dd494dfedcdd62ef7deca621412ce786176cdd9c2ae77
+  note: Edmund family 12412, stock 49-256. Radii, apertures, thicknesses and reference focal lengths from export.
+    Coating is identified by band only. Per-surface AR losses are not specified in this model.
+lens_check:
+  tier: prescription
+  digest: f61a112e99325dd86a2dfe8e12f2dd5b203ca29e41355e8fff623f6e1e5d2112
+  bfl_error_mm: -0.004861
+  bfl_tolerance_mm: 0.11230000000000001

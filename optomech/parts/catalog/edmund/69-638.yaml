@@ -1,0 +1,35 @@
+part_number: 69-638
+vendor: Edmund Optics
+description: 25mm Dia. x 30mm FL, Uncoated, Ge Plano-Convex Lens
+kind: lens
+optical:
+  wavelength_range_nm:
+  - 2000.0
+  - 14000.0
+  coating: Uncoated
+  r1: 90.12
+  r2: .inf
+  thickness: 3.0
+  material: Ge
+  clear_aperture: 24.0
+mechanical:
+  diameter: 25.0
+  edge_thickness: 2.13
+nominal:
+  wavelength_nm: 10600.0
+  efl: 30.0
+  bfl: 29.25
+commercial:
+  url: https://www.edmundoptics.eu/p/25mm-dia-x-30mm-fl-uncoated-ge-plano-convex-lens/23919/
+  checked: '2027-01-01'
+source:
+  url: https://www.edmundoptics.eu/p/25mm-dia-x-30mm-fl-uncoated-ge-plano-convex-lens/23919/
+  checked: '2027-01-01'
+  table_url: https://www.edmundoptics.eu/Catalog/productfamily/exportproductgridtoexcel?productFamilyID=14233&filterSelections=
+  table_sha256: 356c31a115e4241dc40877b0d4f4da03fdb5076399fc2bb5b68e3f1e38854b67
+  note: Edmund family 14233, stock 69-638. Radii, apertures, thicknesses and reference focal lengths from export.
+lens_check:
+  tier: prescription
+  digest: 416515b6e72ee5da914a30eb5c3369a816af6fd07f673728334a9c840f97b564
+  bfl_error_mm: 0.005097
+  bfl_tolerance_mm: 0.2925

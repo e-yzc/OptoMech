@@ -1,0 +1,37 @@
+part_number: LC1060-C
+vendor: Thorlabs
+description: 'N-BK7 Plano-Concave Lens, Ø1/2", f = -30 mm, AR Coating: 1050-1700 nm'
+kind: lens
+optical:
+  material: N-BK7
+  r1: -15.43
+  r2: .inf
+  thickness: 3.0
+  clear_aperture: 11.43
+  coating: C broadband AR
+  wavelength_range_nm:
+  - 1050
+  - 1700
+mechanical:
+  diameter: 12.7
+nominal:
+  wavelength_nm: 587.6
+  efl: -29.9
+  bfl: -31.8
+commercial:
+  url: https://www.thorlabs.com/item/LC1060-C
+  checked: '2027-01-01'
+source:
+  url: https://www.thorlabs.com/item/LC1060-C
+  checked: '2027-01-01'
+  geometry_from:
+  - LC1060-A
+  - LC1060-B
+  note: Geometry and nominal EFL/BFL inferred from matching LC1060-A and LC1060-B prescriptions. The target listing
+    confirms shape, substrate, diameter, nominal focal length and coating band. Check the target drawing before
+    assembly. Per-surface coating losses are omitted.
+lens_check:
+  tier: prescription
+  digest: 1d99afdcb44ebf61555b413bea60037a9a8895e17dbfeb6fde984a7e8350ad19
+  bfl_error_mm: -0.034749
+  bfl_tolerance_mm: 0.318

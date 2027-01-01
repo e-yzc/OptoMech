@@ -1,0 +1,36 @@
+part_number: 48-852
+vendor: Edmund Optics
+description: 25mm Dia. x 500mm, UV-VIS Coated, UV Double-Convex Lens
+kind: lens
+optical:
+  wavelength_range_nm:
+  - 250.0
+  - 700.0
+  coating: UV-VIS (250-700nm)
+  r1: 457.93
+  r2: -457.93
+  thickness: 3.35
+  material: FUSED_SILICA
+  clear_aperture: 24.0
+mechanical:
+  diameter: 25.0
+  edge_thickness: 3.01
+nominal:
+  wavelength_nm: 587.6
+  efl: 500.0
+  bfl: 498.85
+commercial:
+  url: https://www.edmundoptics.eu/p/25mm-dia-x-500mm-uv-vis-coated-uv-double-convex-lens/9209/
+  checked: '2027-01-01'
+source:
+  url: https://www.edmundoptics.eu/p/25mm-dia-x-500mm-uv-vis-coated-uv-double-convex-lens/9209/
+  checked: '2027-01-01'
+  table_url: https://www.edmundoptics.eu/Catalog/productfamily/exportproductgridtoexcel?productFamilyID=12412&filterSelections=
+  table_sha256: 6a5f5be14385fa39172dd494dfedcdd62ef7deca621412ce786176cdd9c2ae77
+  note: Edmund family 12412, stock 48-852. Radii, apertures, thicknesses and reference focal lengths from export.
+    Coating is identified by band only. Per-surface AR losses are not specified in this model.
+lens_check:
+  tier: prescription
+  digest: 6d3d4ef02b505f1b66ec1b02267e379c7d4341e728982fcf174232ee97365411
+  bfl_error_mm: -0.00547
+  bfl_tolerance_mm: 4.9885

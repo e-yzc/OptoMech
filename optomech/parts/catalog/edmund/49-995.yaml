@@ -1,0 +1,36 @@
+part_number: 49-995
+vendor: Edmund Optics
+description: 6mm Dia. x 18mm FL, VIS 0° Coated, UV Double-Convex Lens
+kind: lens
+optical:
+  wavelength_range_nm:
+  - 425.0
+  - 675.0
+  coating: VIS 0° (425-675nm)
+  r1: 16.18
+  r2: -16.18
+  thickness: 2.0
+  material: FUSED_SILICA
+  clear_aperture: 5.4
+mechanical:
+  diameter: 6.0
+  edge_thickness: 1.44
+nominal:
+  wavelength_nm: 587.6
+  efl: 18.0
+  bfl: 17.3
+commercial:
+  url: https://www.edmundoptics.eu/p/6mm-dia-x-18mm-fl-vis-0deg-coated-uv-double-convex-lens/10522/
+  checked: '2027-01-01'
+source:
+  url: https://www.edmundoptics.eu/p/6mm-dia-x-18mm-fl-vis-0deg-coated-uv-double-convex-lens/10522/
+  checked: '2027-01-01'
+  table_url: https://www.edmundoptics.eu/Catalog/productfamily/exportproductgridtoexcel?productFamilyID=12412&filterSelections=
+  table_sha256: 6a5f5be14385fa39172dd494dfedcdd62ef7deca621412ce786176cdd9c2ae77
+  note: Edmund family 12412, stock 49-995. Radii, apertures, thicknesses and reference focal lengths from export.
+    Coating is identified by band only. Per-surface AR losses are not specified in this model.
+lens_check:
+  tier: prescription
+  digest: b061de6183e13e229a3dce628f1aabf51be0d8711a66e72be694ebf8b4fdd52a
+  bfl_error_mm: -0.003683
+  bfl_tolerance_mm: 0.17300000000000001

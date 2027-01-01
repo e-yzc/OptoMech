@@ -1,0 +1,36 @@
+part_number: 38-233
+vendor: Edmund Optics
+description: 12.5mm Dia. x 17.5mm FL, MgF2 Coated, Plano-Convex Lens
+kind: lens
+optical:
+  wavelength_range_nm:
+  - 400.0
+  - 700.0
+  coating: MgF2 (400-700nm)
+  r1: 9.05
+  r2: .inf
+  thickness: 3.8
+  material: N-BK7
+  clear_aperture: 11.5
+mechanical:
+  diameter: 12.5
+  edge_thickness: 1.29
+nominal:
+  wavelength_nm: 587.6
+  efl: 17.5
+  bfl: 15.0
+commercial:
+  url: https://www.edmundoptics.eu/p/38233/39180/
+  checked: '2027-01-01'
+source:
+  url: https://www.edmundoptics.eu/p/38233/39180/
+  checked: '2027-01-01'
+  table_url: https://www.edmundoptics.eu/Catalog/productfamily/exportproductgridtoexcel?productFamilyID=13462&filterSelections=
+  table_sha256: 252eccebe309b41b5c2c1506271ee3291e27428cd0a23b5ea5daa7d5580c3687
+  note: Edmund family 13462, stock 38-233. Radii, apertures, thicknesses and reference focal lengths from export.
+    Coating is identified by band only. Per-surface AR losses are not specified in this model.
+lens_check:
+  tier: prescription
+  digest: 71b14619fe520ac1babc882f0c8e5e65ae832bbf95879ff49350f4b2430e6cc9
+  bfl_error_mm: 0.006382
+  bfl_tolerance_mm: 0.15

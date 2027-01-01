@@ -30,6 +30,7 @@ from typing import Any
 from .._native import native
 from ..geometry import Frame
 from ..parts import catalog
+from . import cells, objectives
 from .articulation import installed, moving_body
 from .placement import _angle_deg as _angle_deg
 from .placement import _base_shape as _base_shape
@@ -195,6 +196,34 @@ def build(scene, *, frozen_bases: dict | None = None, assembly_hardware: bool = 
                                       anchor=(o["center"][0], o["center"][1], o["center"][2] - o["size"][2] / 2)))
     out["shapes"].extend(replace(s) for s in scene.extra_blockers)
     for el in scene.elements:
+        if el.type == "lens" and el.part and "lens_check" in catalog.load_part(el.part):
+            lens = catalog.load_part(el.part)
+            if cell := lens["mechanical"].get("cell"):
+                from .cells import shapes as cell_shapes
+
+                out["shapes"].extend(cell_shapes(el, cell))
+                if (el.mount or {}).get("cell_adapter"):
+                    out["shapes"].append(cells.adapter_shape(el, cell))
+                if note := lens["source"].get("cell_review"):
+                    out["diagnostics"].append(f"'{el.name}': {el.part} cell review: {note}.")
+                continue
+            if "published_bfl" in lens["source"]:
+                out["diagnostics"].append(f"'{el.name}': {el.part} published BFL conflicts with EFL. "
+                                          "Check focus using the traced prescription.")
+            lens_warning = ("models glass only. The threaded cell, its clipping and its clearances are omitted."
+                       if "cell_thread" in lens["mechanical"] else
+                       "has no verified STEP geometry. Check rim dimensions and retention before assembly.")
+            out["diagnostics"].append(f"'{el.name}': {el.part} {lens_warning}")
+            if "geometry_from" in lens["source"]:
+                out["diagnostics"].append(f"'{el.name}': prescription inferred from related SKUs. Check the target drawing.")
+        if el.type == "ideal_lens" and el.part:
+            out["diagnostics"].append(f"'{el.name}': ideal objective pupil. Position is the thin lens plane. "
+                                      "Aberrations and internal barrel clipping are omitted.")
+            if el.mount:
+                out["shapes"].append(objectives.adapter_shape(el))
+            for pn in [el.part, (el.mount or {}).get("objective_adapter"), (el.mount or {}).get("optic_mount")]:
+                if pn and (note := catalog.load_part(pn)["mechanical"].get("fit_note")):
+                    out["diagnostics"].append(f"'{el.name}': {note}")
         if el.fiber_port and el.fiber_port.cable:
             from .fiber import port_shapes
 
@@ -262,6 +291,11 @@ def build(scene, *, frozen_bases: dict | None = None, assembly_hardware: bool = 
         z_axis = el.position[2]
         body_off, post_off = _mount_offsets(el, mount)
         yaw, (x, y), (bx, by) = native.mount_pose(el.position, el.axis, body_off, post_off)
+        socket = mount.get("cell_socket") if el.type == "lens" and el.part and "cell" in catalog.load_part(el.part)["mechanical"] else None
+        if socket:
+            if not el.lens_flipped:
+                yaw = math.atan2(-el.axis[1], -el.axis[0])
+            mount = dict(mount, clear_aperture=socket["aperture"])
         # A cube's faces, and so its platform, sit at 45 deg to the normal of the splitting plane.
         mount_yaw = yaw + math.pi / 4 if platform and el.type == "beamsplitter" else yaw
         if el.type == "prism" and platform:  # the prism stands on the table, which sits under the middle of its outline
@@ -282,7 +316,7 @@ def build(scene, *, frozen_bases: dict | None = None, assembly_hardware: bool = 
         if warning := retention_warning(el, mount):
             out["diagnostics"].append(f"'{el.name}': {mount_pn}. {warning}")
         limit = mount.get("max_optic_thickness")
-        if "min_optic_thickness" in mount and contact_thickness(el) is None:
+        if not socket and not objectives.is_objective(el) and "min_optic_thickness" in mount and contact_thickness(el) is None:
             out["diagnostics"].append(f"'{el.name}': verify at least {mount['min_optic_thickness']:g} mm "
                                       f"of material at the contact points of {mount_pn}.")
         if limit is not None and el.type in HELD_FLAT and held_thickness(el, mount) is None:
@@ -390,11 +424,22 @@ def build(scene, *, frozen_bases: dict | None = None, assembly_hardware: bool = 
             "post_position_mm": [round(x, 3), round(y, 3)],
             "tilt_deg": round(tilt, 4), "adjust_range_deg": adjust,
         }
+        if objectives.is_objective(el):
+            out["assemblies"][el.name]["mount_offset_mm"] = body_off
+            out["diagnostics"].append(f"'{el.name}': remove the retaining ring and verify both threaded seats.")
         if el.type == "detector" and el.part and catalog.load_part(el.part)["kind"] == "fiber_mount":
             out["assemblies"][el.name]["mount_offset_mm"] = body_off
             out["diagnostics"].append(f"'{el.name}': remove the retaining ring for {el.part}. "
                                       "Verify thread engagement, connector key and fibre tip position.")
-        if el.type == "lens" and "shoulder_x" in mount:
+        if socket:
+            seat = cells.fit(el, mount)
+            out["assemblies"][el.name].update(mount_offset_mm=body_off, cell_fit=seat)
+            out["diagnostics"].append(f"'{el.name}': remove only the carrier retaining ring. Check thread engagement "
+                                      f"({seat['cell_turns']:g} nominal turns at the cell) and shoulder seating.")
+            c = catalog.load_part(el.part)["mechanical"]["cell"]
+            if abs(c["step_major"]-c["thread_diameter"]) > .001:
+                out["diagnostics"].append(f"'{el.name}': STEP major diameter conflicts with the SM1 drawing. Verify before use.")
+        elif el.type == "lens" and "shoulder_x" in mount:
             assembly = out["assemblies"][el.name]
             assembly["mount_offset_mm"] = body_off
             if "ring_thickness" in mount:
@@ -427,7 +472,7 @@ def build(scene, *, frozen_bases: dict | None = None, assembly_hardware: bool = 
 
 # ---------------------------------------------------------------- what follows from a stack out of reach
 
-_STACK_ROLES = ("base", "post_holder", "post", "adapter", "mount", "camera", "placeholder", "optic")
+_STACK_ROLES = ("base", "post_holder", "post", "adapter", "mount", "cell_adapter", "objective_adapter", "camera", "placeholder", "optic")
 
 
 def follows_from_reach(collision: dict, built: dict) -> bool:

@@ -1,0 +1,35 @@
+part_number: 48-296
+vendor: Edmund Optics
+description: 25mm Dia. x 75.6mm FL, Uncoated, UV Double-Convex Lens
+kind: lens
+optical:
+  wavelength_range_nm:
+  - 200.0
+  - 2200.0
+  coating: Uncoated
+  r1: 68.55
+  r2: -68.55
+  thickness: 4.87
+  material: FUSED_SILICA
+  clear_aperture: 24.0
+mechanical:
+  diameter: 25.0
+  edge_thickness: 2.57
+nominal:
+  wavelength_nm: 587.6
+  efl: 75.6
+  bfl: 73.91
+commercial:
+  url: https://www.edmundoptics.eu/p/25mm-dia-x-756mm-fl-uncoated-uv-double-convex-lens/8536/
+  checked: '2027-01-01'
+source:
+  url: https://www.edmundoptics.eu/p/25mm-dia-x-756mm-fl-uncoated-uv-double-convex-lens/8536/
+  checked: '2027-01-01'
+  table_url: https://www.edmundoptics.eu/Catalog/productfamily/exportproductgridtoexcel?productFamilyID=12412&filterSelections=
+  table_sha256: 6a5f5be14385fa39172dd494dfedcdd62ef7deca621412ce786176cdd9c2ae77
+  note: Edmund family 12412, stock 48-296. Radii, apertures, thicknesses and reference focal lengths from export.
+lens_check:
+  tier: prescription
+  digest: 089d685fbfe7bcd93947910156eef0657a7405f5cdf854302faed472ffa8fefe
+  bfl_error_mm: 0.006564
+  bfl_tolerance_mm: 0.7391

@@ -1,0 +1,37 @@
+part_number: 26-613
+vendor: Edmund Optics
+description: 40mm Dia. x 40mm FL, VIS 0° Coated, UV Double-Convex Lens
+kind: lens
+optical:
+  wavelength_range_nm:
+  - 425.0
+  - 675.0
+  coating: VIS 0° (425-675nm)
+  r1: 33.69
+  r2: -33.69
+  thickness: 17.44
+  material: FUSED_SILICA
+  clear_aperture: 39.0
+mechanical:
+  diameter: 40.0
+nominal:
+  wavelength_nm: 587.6
+  efl: 40.0
+  bfl: 33.49
+  edge_thickness: 1.74
+commercial:
+  url: https://www.edmundoptics.eu/p/40mm-dia-x-40mm-fl-vis-0-coated-uv-double-convex-lens/51770/
+  checked: '2027-01-01'
+source:
+  url: https://www.edmundoptics.eu/p/40mm-dia-x-40mm-fl-vis-0-coated-uv-double-convex-lens/51770/
+  checked: '2027-01-01'
+  table_url: https://www.edmundoptics.eu/Catalog/productfamily/exportproductgridtoexcel?productFamilyID=12412&filterSelections=
+  table_sha256: 6a5f5be14385fa39172dd494dfedcdd62ef7deca621412ce786176cdd9c2ae77
+  note: Edmund family 12412, stock 26-613. Radii, apertures, thicknesses and reference focal lengths from export.
+    Coating is identified by band only. Per-surface AR losses are not specified in this model. Published edge differs
+    from the prescription by 2.542 mm. Verify retention.
+lens_check:
+  tier: prescription
+  digest: 0cefa987778fdf151d84041ab49b15d25f7274f0e1cbb1726e7bcb5e15474b76
+  bfl_error_mm: -0.001838
+  bfl_tolerance_mm: 0.33490000000000003

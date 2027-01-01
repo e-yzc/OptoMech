@@ -1,0 +1,35 @@
+part_number: 48-294
+vendor: Edmund Optics
+description: 25mm Dia. x 50mm FL, Uncoated, UV Double-Convex Lens
+kind: lens
+optical:
+  wavelength_range_nm:
+  - 200.0
+  - 2200.0
+  coating: Uncoated
+  r1: 44.94
+  r2: -44.94
+  thickness: 5.66
+  material: FUSED_SILICA
+  clear_aperture: 24.0
+mechanical:
+  diameter: 25.0
+  edge_thickness: 2.11
+nominal:
+  wavelength_nm: 587.6
+  efl: 50.0
+  bfl: 48.02
+commercial:
+  url: https://www.edmundoptics.eu/p/25mm-dia-x-50mm-fl-uncoated-uv-double-convex-lens/8534/
+  checked: '2027-01-01'
+source:
+  url: https://www.edmundoptics.eu/p/25mm-dia-x-50mm-fl-uncoated-uv-double-convex-lens/8534/
+  checked: '2027-01-01'
+  table_url: https://www.edmundoptics.eu/Catalog/productfamily/exportproductgridtoexcel?productFamilyID=12412&filterSelections=
+  table_sha256: 6a5f5be14385fa39172dd494dfedcdd62ef7deca621412ce786176cdd9c2ae77
+  note: Edmund family 12412, stock 48-294. Radii, apertures, thicknesses and reference focal lengths from export.
+lens_check:
+  tier: prescription
+  digest: 4e048b580c20aa183a0b20d7bfb5ed8de89cfe5282204ed6ee5f84d5b635c0f2
+  bfl_error_mm: 0.001864
+  bfl_tolerance_mm: 0.4802

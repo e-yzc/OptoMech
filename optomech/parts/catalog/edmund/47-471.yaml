@@ -1,0 +1,36 @@
+part_number: 47-471
+vendor: Edmund Optics
+description: 9.0mm Dia. x 9.0mm FL, VIS 0° Coated, Plano-Convex Lens
+kind: lens
+optical:
+  wavelength_range_nm:
+  - 425.0
+  - 675.0
+  coating: VIS 0° (425-675nm)
+  r1: 7.06
+  r2: .inf
+  thickness: 3.0
+  material: N-SF11
+  clear_aperture: 8.1
+mechanical:
+  diameter: 9.0
+  edge_thickness: 1.38
+nominal:
+  wavelength_nm: 587.6
+  efl: 9.0
+  bfl: 7.32
+commercial:
+  url: https://www.edmundoptics.eu/p/90mm-dia-x-90mm-fl-vis-0deg-coated-plano-convex-lens/7533/
+  checked: '2027-01-01'
+source:
+  url: https://www.edmundoptics.eu/p/90mm-dia-x-90mm-fl-vis-0deg-coated-plano-convex-lens/7533/
+  checked: '2027-01-01'
+  table_url: https://www.edmundoptics.eu/Catalog/productfamily/exportproductgridtoexcel?productFamilyID=12964&filterSelections=
+  table_sha256: 588b327add844ffffeac16779bb34a840a2b473e7e27f1edbb0f94c7414157ab
+  note: Edmund family 12964, stock 47-471. Radii, apertures, thicknesses and reference focal lengths from export.
+    Coating is identified by band only. Per-surface AR losses are not specified in this model.
+lens_check:
+  tier: prescription
+  digest: 11d6f3ccff85aca2ba77baade43e80317f501dabb5e22e9950e79376271bfc79
+  bfl_error_mm: -0.004038
+  bfl_tolerance_mm: 0.0732

@@ -1,0 +1,37 @@
+part_number: LC1611-C
+vendor: Thorlabs
+description: 'N-BK7 Plano-Concave Lens, Ø2", f = -150 mm, AR Coating: 1050-1700 nm'
+kind: lens
+optical:
+  material: N-BK7
+  r1: -77.19
+  r2: .inf
+  thickness: 4.0
+  clear_aperture: 45.72
+  coating: C broadband AR
+  wavelength_range_nm:
+  - 1050
+  - 1700
+mechanical:
+  diameter: 50.8
+nominal:
+  wavelength_nm: 587.6
+  efl: -149.4
+  bfl: -152.0
+commercial:
+  url: https://www.thorlabs.com/item/LC1611-C
+  checked: '2027-01-01'
+source:
+  url: https://www.thorlabs.com/item/LC1611-C
+  checked: '2027-01-01'
+  geometry_from:
+  - LC1611-A
+  - LC1611-B
+  note: Geometry and nominal EFL/BFL inferred from matching LC1611-A and LC1611-B prescriptions. The target listing
+    confirms shape, substrate, diameter, nominal focal length and coating band. Check the target drawing before
+    assembly. Per-surface coating losses are omitted.
+lens_check:
+  tier: prescription
+  digest: c044f03d999b295e005f136fd16edccd16a1df1ed7a5dfcaeac6d2f8a8f17c4f
+  bfl_error_mm: 0.00096
+  bfl_tolerance_mm: 1.52

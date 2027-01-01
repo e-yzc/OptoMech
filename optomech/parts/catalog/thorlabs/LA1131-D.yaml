@@ -1,0 +1,37 @@
+part_number: LA1131-D
+vendor: Thorlabs
+description: 'N-BK7 Plano-Convex Lens, Ø1", f = 50 mm, ARC: 1.65-3.0 µm'
+kind: lens
+optical:
+  material: N-BK7
+  r1: 25.75
+  r2: .inf
+  thickness: 5.34
+  clear_aperture: 22.86
+  coating: D broadband AR
+  wavelength_range_nm:
+  - 1650
+  - 3000
+mechanical:
+  diameter: 25.4
+nominal:
+  wavelength_nm: 587.6
+  efl: 49.8
+  bfl: 46.3
+commercial:
+  url: https://www.thorlabs.com/item/LA1131-D
+  checked: '2027-01-01'
+source:
+  url: https://www.thorlabs.com/item/LA1131-D
+  checked: '2027-01-01'
+  geometry_from:
+  - LA1131-A
+  - LA1131-B
+  note: Geometry and nominal EFL/BFL inferred from matching LA1131-A and LA1131-B prescriptions. The target listing
+    confirms shape, substrate, diameter, nominal focal length and coating band. Check the target drawing before
+    assembly. Per-surface coating losses are omitted.
+lens_check:
+  tier: prescription
+  digest: ea4968618fdbe247bc6ad6033caf588d614f942ce8d0e2a4209e3138ed0c99f4
+  bfl_error_mm: 0.005427
+  bfl_tolerance_mm: 0.46299999999999997

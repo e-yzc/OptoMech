@@ -1,0 +1,36 @@
+part_number: 87-952
+vendor: Edmund Optics
+description: 50mm Dia. x 50mm FL, 3 - 12μm Coated, Ge Plano-Convex Lens
+kind: lens
+optical:
+  wavelength_range_nm:
+  - 3000.0
+  - 12000.0
+  coating: BBAR (3000-12000nm)
+  r1: 150.21
+  r2: .inf
+  thickness: 5.0
+  material: Ge
+  clear_aperture: 49.0
+mechanical:
+  diameter: 50.0
+  edge_thickness: 2.9
+nominal:
+  wavelength_nm: 10600.0
+  efl: 50.0
+  bfl: 48.76
+commercial:
+  url: https://www.edmundoptics.eu/p/50mm-dia-x-50mm-fl-3-12mum-coated-ge-plano-convex-lens/30227/
+  checked: '2027-01-01'
+source:
+  url: https://www.edmundoptics.eu/p/50mm-dia-x-50mm-fl-3-12mum-coated-ge-plano-convex-lens/30227/
+  checked: '2027-01-01'
+  table_url: https://www.edmundoptics.eu/Catalog/productfamily/exportproductgridtoexcel?productFamilyID=14233&filterSelections=
+  table_sha256: 356c31a115e4241dc40877b0d4f4da03fdb5076399fc2bb5b68e3f1e38854b67
+  note: Edmund family 14233, stock 87-952. Radii, apertures, thicknesses and reference focal lengths from export.
+    Coating is identified by band only. Per-surface AR losses are not specified in this model.
+lens_check:
+  tier: prescription
+  digest: aaa7b020028713ec11a384334239d1d96eb2843d96fc929267efaa9d399c41c5
+  bfl_error_mm: 0.001826
+  bfl_tolerance_mm: 0.4876

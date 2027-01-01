@@ -42,3 +42,7 @@ examples/sessions/*/*.png
 
 # macOS folder metadata
 .DS_Store
+
+# Local discovery snapshots, review queues and intermediate extracts
+/docs/discovery/*
+!/docs/discovery/*.md

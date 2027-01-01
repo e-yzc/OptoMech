@@ -1,0 +1,35 @@
+part_number: 63-535
+vendor: Edmund Optics
+description: 10mm Dia. x 10mm FL, Uncoated, Double-Convex Lens
+kind: lens
+optical:
+  wavelength_range_nm:
+  - 380.0
+  - 2500.0
+  coating: Uncoated
+  r1: 12.71
+  r2: -12.71
+  thickness: 3.5
+  material: N-SF5
+  clear_aperture: 9.0
+mechanical:
+  diameter: 10.0
+  edge_thickness: 1.45
+nominal:
+  wavelength_nm: 587.6
+  efl: 10.0
+  bfl: 8.89
+commercial:
+  url: https://www.edmundoptics.eu/p/10mm-dia-x-10mm-fl-uncoated-double-convex-lens/18172/
+  checked: '2027-01-01'
+source:
+  url: https://www.edmundoptics.eu/p/10mm-dia-x-10mm-fl-uncoated-double-convex-lens/18172/
+  checked: '2027-01-01'
+  table_url: https://www.edmundoptics.eu/Catalog/productfamily/exportproductgridtoexcel?productFamilyID=12004&filterSelections=
+  table_sha256: b2802a85fd91339c33f907ca49291d25494687b3a281f90d36d8c01e6444baff
+  note: Edmund family 12004, stock 63-535. Radii, apertures, thicknesses and reference focal lengths from export.
+lens_check:
+  tier: prescription
+  digest: 088bb7b7755899ecbc9f4064a2fcf9afed2bb1c33f1edad3a44e5e5e2b5f6a57
+  bfl_error_mm: 0.003186
+  bfl_tolerance_mm: 0.0889

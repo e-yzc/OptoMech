@@ -1,0 +1,36 @@
+part_number: 48-991
+vendor: Edmund Optics
+description: 25mm Dia. x 300mm FL, VIS 0° Coated, UV Double-Convex Lens
+kind: lens
+optical:
+  wavelength_range_nm:
+  - 425.0
+  - 675.0
+  coating: VIS 0° (425-675nm)
+  r1: 274.6
+  r2: -274.6
+  thickness: 3.09
+  material: FUSED_SILICA
+  clear_aperture: 24.0
+mechanical:
+  diameter: 25.0
+  edge_thickness: 2.52
+nominal:
+  wavelength_nm: 587.6
+  efl: 300.0
+  bfl: 298.94
+commercial:
+  url: https://www.edmundoptics.eu/p/25mm-dia-x-300mm-fl-vis-0deg-coated-uv-double-convex-lens/9351/
+  checked: '2027-01-01'
+source:
+  url: https://www.edmundoptics.eu/p/25mm-dia-x-300mm-fl-vis-0deg-coated-uv-double-convex-lens/9351/
+  checked: '2027-01-01'
+  table_url: https://www.edmundoptics.eu/Catalog/productfamily/exportproductgridtoexcel?productFamilyID=12412&filterSelections=
+  table_sha256: 6a5f5be14385fa39172dd494dfedcdd62ef7deca621412ce786176cdd9c2ae77
+  note: Edmund family 12412, stock 48-991. Radii, apertures, thicknesses and reference focal lengths from export.
+    Coating is identified by band only. Per-surface AR losses are not specified in this model.
+lens_check:
+  tier: prescription
+  digest: f44a77ff3daf9f5f3cfef79eaed5f7ead3b4f88c49b64a4d2823a612fae58b9d
+  bfl_error_mm: 0.008735
+  bfl_tolerance_mm: 2.9894

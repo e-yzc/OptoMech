@@ -1,0 +1,35 @@
+part_number: 28-952
+vendor: Edmund Optics
+description: 8.0mm Dia. x 8.0mm FL, Uncoated, Plano-Convex Lens
+kind: lens
+optical:
+  wavelength_range_nm:
+  - 400.0
+  - 2500.0
+  coating: Uncoated
+  r1: 6.28
+  r2: .inf
+  thickness: 2.9
+  material: N-SF11
+  clear_aperture: 7.2
+mechanical:
+  diameter: 8.0
+  edge_thickness: 1.46
+nominal:
+  wavelength_nm: 587.6
+  efl: 8.0
+  bfl: 6.4
+commercial:
+  url: https://www.edmundoptics.eu/p/80mm-dia-x-80mm-fl-uncoated-plano-convex-lens/52708/
+  checked: '2027-01-01'
+source:
+  url: https://www.edmundoptics.eu/p/80mm-dia-x-80mm-fl-uncoated-plano-convex-lens/52708/
+  checked: '2027-01-01'
+  table_url: https://www.edmundoptics.eu/Catalog/productfamily/exportproductgridtoexcel?productFamilyID=12002&filterSelections=
+  table_sha256: 35abe962ffee24f0c74ae4d2d91287c085a61b60bb5ee11aad55ba332dcfcd4f
+  note: Edmund family 12002, stock 28-952. Radii, apertures, thicknesses and reference focal lengths from export.
+lens_check:
+  tier: prescription
+  digest: 5339e5ffdffb24c5ed76d64c26bd1cf6c7c6f3a7e58e5e851885ee66eebcbd2a
+  bfl_error_mm: -0.022
+  bfl_tolerance_mm: 0.064

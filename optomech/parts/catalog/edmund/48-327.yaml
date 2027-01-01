@@ -1,0 +1,36 @@
+part_number: 48-327
+vendor: Edmund Optics
+description: 25mm Dia. x -50mm FL, Uncoated, UV DCV Lens
+kind: lens
+optical:
+  wavelength_range_nm:
+  - 200.0
+  - 2200.0
+  coating: Uncoated
+  r1: -46.23
+  r2: 46.23
+  thickness: 2.5
+  material: FUSED_SILICA
+  clear_aperture: 24.0
+mechanical:
+  diameter: 25.0
+nominal:
+  wavelength_nm: 587.6
+  efl: -50.0
+  bfl: -50.85
+  edge_thickness: 5.78
+commercial:
+  url: https://www.edmundoptics.eu/p/25mm-dia-x50mm-fl-uncoated-uv-dcv-lens/8567/
+  checked: '2027-01-01'
+source:
+  url: https://www.edmundoptics.eu/p/25mm-dia-x50mm-fl-uncoated-uv-dcv-lens/8567/
+  checked: '2027-01-01'
+  table_url: https://www.edmundoptics.eu/Catalog/productfamily/exportproductgridtoexcel?productFamilyID=12416&filterSelections=
+  table_sha256: a348859747988c286074cd7c48148e3ef0d0d4387074158bbdee94da3426f0a7
+  note: Edmund family 12416, stock 48-327. Radii, apertures, thicknesses and reference focal lengths from export.
+    Published edge differs from the prescription by 0.164 mm. Verify retention.
+lens_check:
+  tier: prescription
+  digest: b3a16780bead7f2e99b1f9e2052575c43c93aad7c461edc7b72e66c9a756b333
+  bfl_error_mm: 0.006545
+  bfl_tolerance_mm: 0.5085000000000001

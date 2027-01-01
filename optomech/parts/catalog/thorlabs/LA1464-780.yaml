@@ -1,0 +1,36 @@
+part_number: LA1464-780
+vendor: Thorlabs
+description: f = 1000 mm, Ø1", N-BK7 Plano-Convex Lens, 780 nm V-Coat
+kind: lens
+optical:
+  material: N-BK7
+  r1: 515.08
+  r2: .inf
+  thickness: 2.15
+  clear_aperture: 22.86
+  coating: 780 V-Coat
+  coating_lines_nm:
+  - 780
+mechanical:
+  diameter: 25.4
+nominal:
+  wavelength_nm: 587.6
+  efl: 996.7
+  bfl: 995.3
+commercial:
+  url: https://www.thorlabs.com/item/LA1464-780
+  checked: '2027-01-01'
+source:
+  url: https://www.thorlabs.com/item/LA1464-780
+  checked: '2027-01-01'
+  geometry_from:
+  - LA1464-A
+  - LA1464-B
+  note: Geometry and nominal EFL/BFL inferred from matching LA1464-A and LA1464-B prescriptions. The target listing
+    confirms shape, substrate, diameter, nominal focal length and coating lines. Check the target drawing before
+    assembly. Per-surface coating losses are omitted.
+lens_check:
+  tier: prescription
+  digest: 8ae54190f35f64a87c1515b5ce6bf6059749122fe4466168cd3204a0fed2183f
+  bfl_error_mm: -0.04262
+  bfl_tolerance_mm: 9.953

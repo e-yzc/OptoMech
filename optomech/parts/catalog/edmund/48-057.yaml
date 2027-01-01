@@ -1,0 +1,36 @@
+part_number: 48-057
+vendor: Edmund Optics
+description: 12mm Dia. x -45mm FL, Uncoated, UV DCV Lens
+kind: lens
+optical:
+  wavelength_range_nm:
+  - 200.0
+  - 2200.0
+  coating: Uncoated
+  r1: -41.57
+  r2: 41.57
+  thickness: 2.0
+  material: FUSED_SILICA
+  clear_aperture: 11.0
+mechanical:
+  diameter: 12.0
+nominal:
+  wavelength_nm: 587.6
+  efl: -45.0
+  bfl: -45.68
+  edge_thickness: 2.79
+commercial:
+  url: https://www.edmundoptics.eu/p/12mm-dia-x45mm-fl-uncoated-uv-dcv-lens/8258/
+  checked: '2027-01-01'
+source:
+  url: https://www.edmundoptics.eu/p/12mm-dia-x45mm-fl-uncoated-uv-dcv-lens/8258/
+  checked: '2027-01-01'
+  table_url: https://www.edmundoptics.eu/Catalog/productfamily/exportproductgridtoexcel?productFamilyID=12416&filterSelections=
+  table_sha256: a348859747988c286074cd7c48148e3ef0d0d4387074158bbdee94da3426f0a7
+  note: Edmund family 12416, stock 48-057. Radii, apertures, thicknesses and reference focal lengths from export.
+    Published edge differs from the prescription by 0.081 mm. Verify retention.
+lens_check:
+  tier: prescription
+  digest: ad719462b22f8234a4c208b04ca42118396e75d25b27259ee985c6d29728b752
+  bfl_error_mm: 0.003419
+  bfl_tolerance_mm: 0.4568

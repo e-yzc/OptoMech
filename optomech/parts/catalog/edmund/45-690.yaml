@@ -1,0 +1,35 @@
+part_number: 45-690
+vendor: Edmund Optics
+description: 6mm Dia. x 9mm FL Uncoated, UV Plano-Convex Lens
+kind: lens
+optical:
+  wavelength_range_nm:
+  - 200.0
+  - 2200.0
+  coating: Uncoated
+  r1: 4.13
+  r2: .inf
+  thickness: 2.5
+  material: FUSED_SILICA
+  clear_aperture: 5.4
+mechanical:
+  diameter: 6.0
+  edge_thickness: 1.21
+nominal:
+  wavelength_nm: 587.6
+  efl: 9.0
+  bfl: 7.29
+commercial:
+  url: https://www.edmundoptics.eu/p/6mm-dia-x-9mm-fl-uncoated-uv-plano-convex-lens/6153/
+  checked: '2027-01-01'
+source:
+  url: https://www.edmundoptics.eu/p/6mm-dia-x-9mm-fl-uncoated-uv-plano-convex-lens/6153/
+  checked: '2027-01-01'
+  table_url: https://www.edmundoptics.eu/Catalog/productfamily/exportproductgridtoexcel?productFamilyID=12410&filterSelections=
+  table_sha256: 1fbe3b087b2a805694978ea7eecaef503628a3f87f509df80f8ce2d00dc96064
+  note: Edmund family 12410, stock 45-690. Radii, apertures, thicknesses and reference focal lengths from export.
+lens_check:
+  tier: prescription
+  digest: 90958ab452272326c44605b025cab5f6de2d716e90f5c65e234fbfd3b7712b20
+  bfl_error_mm: 0.004229
+  bfl_tolerance_mm: 0.0729

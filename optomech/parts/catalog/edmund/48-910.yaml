@@ -1,0 +1,36 @@
+part_number: 48-910
+vendor: Edmund Optics
+description: 3.0mm Dia. x 7.5mm FL, MgF2 Coated, Plano-Convex Lens
+kind: lens
+optical:
+  wavelength_range_nm:
+  - 400.0
+  - 700.0
+  coating: MgF2 (400-700nm)
+  r1: 3.88
+  r2: .inf
+  thickness: 1.5
+  material: N-BK7
+  clear_aperture: 2.5
+mechanical:
+  diameter: 3.0
+  edge_thickness: 1.2
+nominal:
+  wavelength_nm: 587.6
+  efl: 7.5
+  bfl: 6.51
+commercial:
+  url: https://www.edmundoptics.eu/p/30mm-dia-x-75mm-fl-mgfsub2sub-coated-plano-convex-lens/9266/
+  checked: '2027-01-01'
+source:
+  url: https://www.edmundoptics.eu/p/30mm-dia-x-75mm-fl-mgfsub2sub-coated-plano-convex-lens/9266/
+  checked: '2027-01-01'
+  table_url: https://www.edmundoptics.eu/Catalog/productfamily/exportproductgridtoexcel?productFamilyID=13462&filterSelections=
+  table_sha256: 252eccebe309b41b5c2c1506271ee3291e27428cd0a23b5ea5daa7d5580c3687
+  note: Edmund family 13462, stock 48-910. Radii, apertures, thicknesses and reference focal lengths from export.
+    Coating is identified by band only. Per-surface AR losses are not specified in this model.
+lens_check:
+  tier: prescription
+  digest: b6e71b1188afc7306c6b650467941264aa9d644b801e4037ea4b0ae844fabb32
+  bfl_error_mm: 0.008828
+  bfl_tolerance_mm: 0.0651

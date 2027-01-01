@@ -1,0 +1,35 @@
+part_number: 37-777
+vendor: Edmund Optics
+description: 6.0mm Dia. x 25mm FL, Uncoated, Plano-Convex Lens
+kind: lens
+optical:
+  wavelength_range_nm:
+  - 350.0
+  - 2200.0
+  coating: Uncoated
+  r1: 12.92
+  r2: .inf
+  thickness: 1.45
+  material: N-BK7
+  clear_aperture: 5.4
+mechanical:
+  diameter: 6.0
+  edge_thickness: 1.1
+nominal:
+  wavelength_nm: 587.6
+  efl: 25.0
+  bfl: 24.04
+commercial:
+  url: https://www.edmundoptics.eu/p/60mm-dia-x-25mm-fl-uncoated-plano-convex-lens/38864/
+  checked: '2027-01-01'
+source:
+  url: https://www.edmundoptics.eu/p/60mm-dia-x-25mm-fl-uncoated-plano-convex-lens/38864/
+  checked: '2027-01-01'
+  table_url: https://www.edmundoptics.eu/Catalog/productfamily/exportproductgridtoexcel?productFamilyID=12002&filterSelections=
+  table_sha256: 35abe962ffee24f0c74ae4d2d91287c085a61b60bb5ee11aad55ba332dcfcd4f
+  note: Edmund family 12002, stock 37-777. Radii, apertures, thicknesses and reference focal lengths from export.
+lens_check:
+  tier: prescription
+  digest: 3614e64747dc942a83d6df5b79df32f9f8c7fc30dff84be4db6e9a6cf9388791
+  bfl_error_mm: 0.004112
+  bfl_tolerance_mm: 0.2404

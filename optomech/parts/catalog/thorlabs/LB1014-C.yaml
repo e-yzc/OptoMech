@@ -1,0 +1,37 @@
+part_number: LB1014-C
+vendor: Thorlabs
+description: 'N-BK7 Bi-Convex Lens, Ø1/2", f = 25.0 mm, ARC: 1050 - 1700 nm'
+kind: lens
+optical:
+  material: N-BK7
+  r1: 25.15
+  r2: -25.15
+  thickness: 3.43
+  clear_aperture: 11.43
+  coating: C broadband AR
+  wavelength_range_nm:
+  - 1050
+  - 1700
+mechanical:
+  diameter: 12.7
+nominal:
+  wavelength_nm: 632.8
+  efl: 25.0
+  bfl: 23.8
+commercial:
+  url: https://www.thorlabs.com/item/LB1014-C
+  checked: '2027-01-01'
+source:
+  url: https://www.thorlabs.com/item/LB1014-C
+  checked: '2027-01-01'
+  geometry_from:
+  - LB1014-A
+  - LB1014-B
+  note: Geometry and nominal EFL/BFL inferred from matching LB1014-A and LB1014-B prescriptions. The target listing
+    confirms shape, substrate, diameter, nominal focal length and coating band. Check the target drawing before
+    assembly. Per-surface coating losses are omitted.
+lens_check:
+  tier: prescription
+  digest: 07213bd6877a0dfa212bfdfac178e332f90798440cce3b1164d9cc2fab4c9387
+  bfl_error_mm: 0.033838
+  bfl_tolerance_mm: 0.23800000000000002

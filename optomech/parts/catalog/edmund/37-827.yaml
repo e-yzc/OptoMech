@@ -1,0 +1,35 @@
+part_number: 37-827
+vendor: Edmund Optics
+description: 35.0mm Dia. x 70.0mm FL, Uncoated, Plano-Convex Lens
+kind: lens
+optical:
+  wavelength_range_nm:
+  - 350.0
+  - 2200.0
+  coating: Uncoated
+  r1: 36.18
+  r2: .inf
+  thickness: 6.0
+  material: N-BK7
+  clear_aperture: 34.0
+mechanical:
+  diameter: 35.0
+  edge_thickness: 1.49
+nominal:
+  wavelength_nm: 587.6
+  efl: 70.0
+  bfl: 66.04
+commercial:
+  url: https://www.edmundoptics.eu/p/37827/38902/
+  checked: '2027-01-01'
+source:
+  url: https://www.edmundoptics.eu/p/37827/38902/
+  checked: '2027-01-01'
+  table_url: https://www.edmundoptics.eu/Catalog/productfamily/exportproductgridtoexcel?productFamilyID=12002&filterSelections=
+  table_sha256: 35abe962ffee24f0c74ae4d2d91287c085a61b60bb5ee11aad55ba332dcfcd4f
+  note: Edmund family 12002, stock 37-827. Radii, apertures, thicknesses and reference focal lengths from export.
+lens_check:
+  tier: prescription
+  digest: 84823ae7cf2959df8b496edc8d910f341ef1bb9d2600b04cc5cd033b4a56cb65
+  bfl_error_mm: 0.01225
+  bfl_tolerance_mm: 0.6604000000000001

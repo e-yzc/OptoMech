@@ -1,0 +1,36 @@
+part_number: 48-333
+vendor: Edmund Optics
+description: 6.0mm Dia. x -9 FL, Uncoated, Plano-Concave Lens
+kind: lens
+optical:
+  wavelength_range_nm:
+  - 400.0
+  - 2500.0
+  coating: Uncoated
+  r1: -7.06
+  r2: .inf
+  thickness: 1.5
+  material: N-SF11
+  clear_aperture: 5.4
+mechanical:
+  diameter: 6.0
+nominal:
+  wavelength_nm: 587.6
+  efl: -9.0
+  bfl: -9.84
+  edge_thickness: 2.04
+commercial:
+  url: https://www.edmundoptics.eu/p/60mm-dia-x9-fl-uncoated-plano-concave-lens/8573/
+  checked: '2027-01-01'
+source:
+  url: https://www.edmundoptics.eu/p/60mm-dia-x9-fl-uncoated-plano-concave-lens/8573/
+  checked: '2027-01-01'
+  table_url: https://www.edmundoptics.eu/Catalog/productfamily/exportproductgridtoexcel?productFamilyID=12263&filterSelections=
+  table_sha256: eb07719073e4a7044e84a7246dd1d6507e203aa558b6a8050b7a28c11fe4e49c
+  note: Edmund family 12263, stock 48-333. Radii, apertures, thicknesses and reference focal lengths from export.
+    Published edge differs from the prescription by 0.129 mm. Verify retention.
+lens_check:
+  tier: prescription
+  digest: e4f77bae25ef6e9457d38bedb892617eb63e760166b7aff81c232e41bc1435c0
+  bfl_error_mm: 0.002627
+  bfl_tolerance_mm: 0.0984

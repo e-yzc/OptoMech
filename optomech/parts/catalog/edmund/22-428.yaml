@@ -1,0 +1,35 @@
+part_number: 22-428
+vendor: Edmund Optics
+description: 50mm Dia. x 150mm FL, Uncoated, UV Double-Convex Lens
+kind: lens
+optical:
+  wavelength_range_nm:
+  - 200.0
+  - 2200.0
+  coating: Uncoated
+  r1: 136.62
+  r2: -136.62
+  thickness: 5.81
+  material: FUSED_SILICA
+  clear_aperture: 49.0
+mechanical:
+  diameter: 50.0
+  edge_thickness: 1.2
+nominal:
+  wavelength_nm: 587.6
+  efl: 150.0
+  bfl: 148.0
+commercial:
+  url: https://www.edmundoptics.eu/p/50mm-dia-x-150mm-fl-uncoated-uv-double-convex-lens/48735/
+  checked: '2027-01-01'
+source:
+  url: https://www.edmundoptics.eu/p/50mm-dia-x-150mm-fl-uncoated-uv-double-convex-lens/48735/
+  checked: '2027-01-01'
+  table_url: https://www.edmundoptics.eu/Catalog/productfamily/exportproductgridtoexcel?productFamilyID=12412&filterSelections=
+  table_sha256: 6a5f5be14385fa39172dd494dfedcdd62ef7deca621412ce786176cdd9c2ae77
+  note: Edmund family 12412, stock 22-428. Radii, apertures, thicknesses and reference focal lengths from export.
+lens_check:
+  tier: prescription
+  digest: 1fa70702342e7bc8d92123992e2d7bc7f8c85148dbd273be5d73aebb86a7e055
+  bfl_error_mm: -0.004553
+  bfl_tolerance_mm: 1.48

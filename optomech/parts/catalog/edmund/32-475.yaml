@@ -1,0 +1,35 @@
+part_number: 32-475
+vendor: Edmund Optics
+description: 20.0mm Dia. x 100.0mm FL Uncoated, Plano-Convex Lens
+kind: lens
+optical:
+  wavelength_range_nm:
+  - 350.0
+  - 2200.0
+  coating: Uncoated
+  r1: 51.68
+  r2: .inf
+  thickness: 4.3
+  material: N-BK7
+  clear_aperture: 19.0
+mechanical:
+  diameter: 20.0
+  edge_thickness: 3.32
+nominal:
+  wavelength_nm: 587.6
+  efl: 100.0
+  bfl: 97.13
+commercial:
+  url: https://www.edmundoptics.eu/p/200mm-dia-x-1000mm-fl-uncoated-plano-convex-lens/2360/
+  checked: '2027-01-01'
+source:
+  url: https://www.edmundoptics.eu/p/200mm-dia-x-1000mm-fl-uncoated-plano-convex-lens/2360/
+  checked: '2027-01-01'
+  table_url: https://www.edmundoptics.eu/Catalog/productfamily/exportproductgridtoexcel?productFamilyID=12002&filterSelections=
+  table_sha256: 35abe962ffee24f0c74ae4d2d91287c085a61b60bb5ee11aad55ba332dcfcd4f
+  note: Edmund family 12002, stock 32-475. Radii, apertures, thicknesses and reference focal lengths from export.
+lens_check:
+  tier: prescription
+  digest: f6194cf42438db10e8a64594683f80d4d5cd6ef101423fbdc01aea9d0a09d7eb
+  bfl_error_mm: 0.035383
+  bfl_tolerance_mm: 0.9712999999999999

@@ -1,26 +1,45 @@
 # Edmund Optics catalog checks
 
-Use `uv run optomech parts --vendor "Edmund Optics"` for the current inventory. Each [record](../optomech/parts/catalog/edmund/)
+Use `uv run optomech parts --vendor "Edmund Optics"` for the current inventory. Each STEP-verified [record](../optomech/parts/catalog/edmund/)
 links the drawing under `source.url` and the STEP download under `mechanical.step.url`.
 The stored audit includes the vendor file hash, part frame, measured dimensions and a digest of the model.
+For [Mitutoyo NIR objectives](objectives.md), 46-402 and 46-405 use Thorlabs STEP models
+of the same manufacturer part numbers. The 46-403 and 46-404 barrels use drawing dimensions.
+The audit table covers direct Edmund STEP downloads.
 Recheck the current vendor specifications before ordering. Drawing and CAD versions can change independently.
 
 The [audit table](edmund-audit.csv) lists the drawing and STEP hashes, checked dimensions and remaining checks.
-The [lens and mount table](edmund-mounts.csv) lists nominal candidates for all commercial round lenses
+The [lens and mount table](edmund-mounts.csv) lists nominal candidates for the mechanical review batch of commercial round lenses
 and mounts where at least one part is from Edmund. It flags aperture restrictions and hardware to inspect.
 Regenerate it with `uv run python scripts/check_edmund_mounts.py > docs/edmund-mounts.csv`.
+Add `--include-prescriptions` to screen newer prescription-only lenses separately. These additional pairings have no assembly verdict.
 The screen uses the unflipped catalog orientation and does not test the lens against a specific beam,
 post height or assembled CAD model. A counterbore requires a through screw and may require removing a stud.
 
-Of 1,268 candidates, 1,103 pair a Thorlabs lens with an Edmund mount and 60 pair an Edmund lens
-with a Thorlabs mount. The other 105 use Edmund parts throughout. Of the 1,163 mixed pairs,
-653 mounts reduce the lens clear aperture. For example, the 22 mm ring in 13-787 limits
+Of 1,380 candidates, 1,191 pair a Thorlabs lens with an Edmund mount and 72 pair an Edmund lens
+with a Thorlabs mount. The other 117 use Edmund parts throughout. Of the 1,263 mixed pairs,
+710 mounts reduce the lens clear aperture. For example, the 22 mm ring in 13-787 limits
 the 24 mm clear aperture of 32-477. Trace the intended beam to check clipping.
+
+## Uncoated singlets
+
+The [singlet table](uncoated-singlets.csv) compares traced and published back focal lengths
+at 587.6 nm. The 24 Edmund double-convex lenses use the drawing prescriptions. None of
+the 5, 6, 9, 35 or 40 mm diameters has a matching holder in this screen. For the 16 Thorlabs
+plano-convex and six plano-concave lenses, the STEP sphere resolves rounded drawing
+radii. For both vendors, STEP checks cover the diameter, centre and edge thickness,
+both surfaces and the axial extent of the cylindrical rim. Clear aperture comes from
+the drawing. The largest absolute back focal length difference is 0.051014 mm.
+
+All 76 pairs of these Thorlabs singlets with Edmund mounts passed the contact check.
+Of the 46 screw mounts, 32 cover the full tip and 12 cover only part of it with the
+centre still on the rim. For LA1401 in 17-712 or 17-713, the centre misses the rim by
+0.066 mm. The ring mount 17-716 seats LA1401 with no projecting ring.
 
 ## STEP contact checks
 
 The [contact table](edmund-step.csv) covers the same pairs. Every mount uses the audited vendor STEP.
-Both parts use vendor STEP in 1,238 of 1,268 pairs, including 1,133 of the 1,163 mixed pairs.
+Both parts use vendor STEP in 1,350 of 1,380 pairs, including 1,233 of the 1,263 mixed pairs.
 The remaining 30 pairings use prescriptions for four doublets with disputed edge dimensions
 and three V21 singlets without STEP files. See [Thorlabs evidence](catalog-ingestion.md#thorlabs-evidence).
 
@@ -29,8 +48,8 @@ Omit mount numbers for the full table. Verify the lens geometry column before co
 runs. Missing lenses fall back to the prescription, and a different STEP hash stops the check.
 
 The first pass intersects each unflipped lens with individual mount solids at the runtime
-prescription position. Each shoulder and each of 474 movable rings has its own check.
-At the 0.001 mm gap and 0.001 mm³ overlap limits, 1,085 were clear, 108 showed overlap,
+prescription position. Each shoulder and each of 513 movable rings has its own check.
+At the 0.001 mm gap and 0.001 mm³ overlap limits, 1,197 were clear, 108 showed overlap,
 73 had gaps and two had projecting rings. A catalog radius or thickness rounded to
 0.1 mm can shift a contact by several micrometres.
 
@@ -45,15 +64,20 @@ The second pass is a CAD check only. Scene placement continues to use the optica
 
 The [screw table](edmund-retention.csv) reports the separate retention screen at the
 prescription position. Run `uv run python scripts/check_retention.py > docs/edmund-retention.csv`
-with the same cache. Of 794 pairs, 774 use lens STEP and 20 use prescriptions.
+with the same cache. Of 858 pairs, 838 use lens STEP and 20 use prescriptions.
 The screw covers separate cylindrical lands on a doublet without counting a bevel gap
 as usable glass. The first and last X columns bound the full span. Tip overlap sums the
-actual contact intervals. Of the 794, 351 have full tip coverage, 387 partial coverage
-and 46 some overlap with the centre outside the rim. Ten have zero overlap.
+actual contact intervals. Of the 858, 390 have full tip coverage, 406 partial coverage
+and 52 some overlap with the centre outside the rim. Ten have zero overlap.
 Avoid LA1951 and its A, B and C variants and LA4021 in 58-851 and 58-854.
 Check screw travel, preload and alignment even with full coverage.
 The opposite gap estimates play at a centred position. It does not predict centring under load.
 
+- The 12 mm Edmund 33-388 passes the solid contact screen in KS05/M, KS05K/M and
+  KS05T/M. In the first two the tip centre sits 1.778 mm ahead of the shoulder.
+  Only 1.904 mm of the 2.381 mm tip overlaps the rim. Check centring and preload.
+  KS05T/M uses the rear ring as its shoulder and seats the front ring against the lens.
+  The 40 mm 33-406 has no compatible catalog holder in this screen.
 - On KS1 and KS1D, the screw tip is 2.38125 mm wide and centred 2.667 mm ahead of the seat.
   Of 44 pairs, 24 miss the rim at the screw centre and six more cover only part of the tip.
   The lens and mount table flags these cases. Check bevels and avoid loading a polished surface.
@@ -154,7 +178,10 @@ sources:
   The STEP thickness is 9.5 mm. The drawing rounds to 0.37 inches.
 - All 288 hole axes in the three board models match the drawing grids. The cylindrical surfaces do not verify thread pitch.
 - The initial review withheld 32-626, 32-865 and 32-877. The traced back focal lengths differed from their
-  published values by 0.253, 0.099 and 0.067 mm, above the 0.06 mm check.
+  published values by 0.253, 0.099 and 0.067 mm, above the former 0.06 mm check.
+  They now pass the [adaptive BFL screen](discovery/README.md), fresh STEP measurements and the
+  shoulder and retaining-ring contact checks in 13-787. The 21 additional mount pairs all passed
+  the solid contact screen. Check screw coverage separately.
 
 ## Rechecking a part
 

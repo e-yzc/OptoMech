@@ -1,0 +1,36 @@
+part_number: 32-470
+vendor: Edmund Optics
+description: 6.0mm Dia. x 9.0mm FL, MgF2 Coated, Plano-Convex Lens
+kind: lens
+optical:
+  wavelength_range_nm:
+  - 400.0
+  - 700.0
+  coating: MgF2 (400-700nm)
+  r1: 6.05
+  r2: .inf
+  thickness: 1.75
+  material: N-SF5
+  clear_aperture: 5.4
+mechanical:
+  diameter: 6.0
+  edge_thickness: 0.95
+nominal:
+  wavelength_nm: 587.6
+  efl: 9.0
+  bfl: 7.95
+commercial:
+  url: https://www.edmundoptics.eu/p/60mm-dia-x-90mm-fl-mgfsub2sub-coated-plano-convex-lens/2355/
+  checked: '2027-01-01'
+source:
+  url: https://www.edmundoptics.eu/p/60mm-dia-x-90mm-fl-mgfsub2sub-coated-plano-convex-lens/2355/
+  checked: '2027-01-01'
+  table_url: https://www.edmundoptics.eu/Catalog/productfamily/exportproductgridtoexcel?productFamilyID=13462&filterSelections=
+  table_sha256: 252eccebe309b41b5c2c1506271ee3291e27428cd0a23b5ea5daa7d5580c3687
+  note: Edmund family 13462, stock 32-470. Radii, apertures, thicknesses and reference focal lengths from export.
+    Coating is identified by band only. Per-surface AR losses are not specified in this model.
+lens_check:
+  tier: prescription
+  digest: 1ab48e4da434165b79de199c65289c4640a9d8dd51c88a9522e57208291a3480
+  bfl_error_mm: -0.002648
+  bfl_tolerance_mm: 0.0795

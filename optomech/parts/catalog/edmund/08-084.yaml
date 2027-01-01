@@ -1,0 +1,35 @@
+part_number: 08-084
+vendor: Edmund Optics
+description: 18mm Dia. x 40mm FL, Uncoated, UV Double-Convex Lens
+kind: lens
+optical:
+  wavelength_range_nm:
+  - 200.0
+  - 2200.0
+  coating: Uncoated
+  r1: 35.99
+  r2: -35.99
+  thickness: 4.29
+  material: FUSED_SILICA
+  clear_aperture: 17.0
+mechanical:
+  diameter: 18.0
+  edge_thickness: 2.0
+nominal:
+  wavelength_nm: 587.6
+  efl: 40.0
+  bfl: 38.5
+commercial:
+  url: https://www.edmundoptics.eu/p/18mm-dia-x-40mm-fl-uncoated-uv-double-convex-lens/197/
+  checked: '2027-01-01'
+source:
+  url: https://www.edmundoptics.eu/p/18mm-dia-x-40mm-fl-uncoated-uv-double-convex-lens/197/
+  checked: '2027-01-01'
+  table_url: https://www.edmundoptics.eu/Catalog/productfamily/exportproductgridtoexcel?productFamilyID=12412&filterSelections=
+  table_sha256: 6a5f5be14385fa39172dd494dfedcdd62ef7deca621412ce786176cdd9c2ae77
+  note: Edmund family 12412, stock 08-084. Radii, apertures, thicknesses and reference focal lengths from export.
+lens_check:
+  tier: prescription
+  digest: 3dd8af41acdbde5dc32f6aa19fccdbf358bf0bc986b41a439d9f4f95dcbade1b
+  bfl_error_mm: 0.001364
+  bfl_tolerance_mm: 0.385

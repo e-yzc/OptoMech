@@ -1,0 +1,35 @@
+part_number: 45-439
+vendor: Edmund Optics
+description: 20.0mm Dia. x 80.0mm FL, Uncoated, Plano-Convex Lens
+kind: lens
+optical:
+  wavelength_range_nm:
+  - 350.0
+  - 2200.0
+  coating: Uncoated
+  r1: 41.48
+  r2: .inf
+  thickness: 2.35
+  material: N-BK7
+  clear_aperture: 19.0
+mechanical:
+  diameter: 20.0
+  edge_thickness: 1.13
+nominal:
+  wavelength_nm: 587.6
+  efl: 80.0
+  bfl: 78.45
+commercial:
+  url: https://www.edmundoptics.eu/p/200mm-dia-x-800mm-fl-uncoated-plano-convex-lens/5903/
+  checked: '2027-01-01'
+source:
+  url: https://www.edmundoptics.eu/p/200mm-dia-x-800mm-fl-uncoated-plano-convex-lens/5903/
+  checked: '2027-01-01'
+  table_url: https://www.edmundoptics.eu/Catalog/productfamily/exportproductgridtoexcel?productFamilyID=12002&filterSelections=
+  table_sha256: 35abe962ffee24f0c74ae4d2d91287c085a61b60bb5ee11aad55ba332dcfcd4f
+  note: Edmund family 12002, stock 45-439. Radii, apertures, thicknesses and reference focal lengths from export.
+lens_check:
+  tier: prescription
+  digest: 1329a44e6b25ba05a7a7aaf54eeeb8f82b25ca58cbf4952921b07e96ef1337be
+  bfl_error_mm: 0.264084
+  bfl_tolerance_mm: 0.7845000000000001

@@ -83,7 +83,7 @@ double dimension(const Value& m, const std::string& key) { return m.get(key).num
 
 using Labels = std::vector<std::pair<std::string, std::string>>;
 
-void add_cages(Scene& scene, const std::optional<Table>& table, std::vector<Body>& fixed, Labels& labels) {
+void add_cages(Scene& scene, Records& records, const std::optional<Table>& table, std::vector<Body>& fixed, Labels& labels) {
     if (scene.cages.is_null()) return;
     if (!table || !scene.cages.is_map()) throw std::invalid_argument("cages require a table and a mapping");
     std::map<std::string, const Element*> elements;
@@ -106,6 +106,8 @@ void add_cages(Scene& scene, const std::optional<Table>& table, std::vector<Body
             const auto& e = *elements.at(member);
             const bool sensor = e.sensor_half_height > 0 && e.part.empty();
             const bool mirror = e.type == "mirror" && !e.curvature_front;
+            if (e.type == "lens" && !e.part.empty() && mechanical(records,e.part,"lens").has("cell_thread"))
+                throw std::invalid_argument(member + ": the lens is supplied in a cell");
             if (!e.mount.is_null() || !(sensor || ((mirror || e.type == "lens") && std::abs(e.diameter-25.4) <= 2e-7)))
                 throw std::invalid_argument(member + ": expected an unmounted cage optic or rectangular sensor");
             if (first) {
@@ -152,6 +154,7 @@ struct Stack {
     bool placeholder = false;
     std::optional<std::array<Body,3>> clamp;
     double ring_face = none;
+    CellFit fit{};
 };
 
 Stack resolve(const Element& e, Records& records, std::vector<Support>& supports, Scene& scene) {
@@ -159,7 +162,12 @@ Stack resolve(const Element& e, Records& records, std::vector<Support>& supports
     constexpr double rounding = .001 + 1e-9;
     constexpr double nominal = .1 + 1e-9;
     const auto& spec = e.mount;
-    spec.keys({"post", "post_holder", "base", "adapter", "optic_mount"});
+    spec.keys({"post", "post_holder", "base", "adapter", "optic_mount", "objective_adapter", "cell_adapter"});
+    const bool cell=e.type=="lens" && !e.part.empty() && mechanical(records,e.part,"lens").has("cell");
+    if (!cell && spec.has("cell_adapter"))
+        throw std::invalid_argument(e.name + ": cell_adapter requires a threaded lens cell");
+    if (!e.objective && spec.has("objective_adapter"))
+        throw std::invalid_argument(e.name + ": objective_adapter requires a catalog objective");
     auto part = spec.str("optic_mount", e.part);
     const bool direct = !spec.has("optic_mount");
     const bool placeholder = direct && e.type == "grating" && !part.empty();
@@ -197,7 +205,7 @@ Stack resolve(const Element& e, Records& records, std::vector<Support>& supports
     }
     std::set<std::string> vendors{records.part(board_name).str("vendor")};
     if (!e.part.empty()) vendors.insert(records.part(e.part).str("vendor"));
-    for (const auto* role : {"post","post_holder","optic_mount","base","adapter"})
+    for (const auto* role : {"post","post_holder","optic_mount","base","adapter","objective_adapter","cell_adapter"})
         if (spec.has(role)) vendors.insert(records.part(spec.str(role)).str("vendor"));
     if (vendors.size() > 1) {
         std::string names;
@@ -224,7 +232,7 @@ Stack resolve(const Element& e, Records& records, std::vector<Support>& supports
     double diameter = direct || clamp ? 0. : dimension(m, "optic_diameter");
     double aperture = m.num("clear_aperture", diameter);
     double front_contact = 0, rear_contact = 0;
-    if (e.type == "lens" && !clamp && !direct) {
+    if (e.type == "lens" && !clamp && !direct && !cell) {
         const double rim = e.part.empty() ? 0. : mechanical(records,e.part,"lens").num("flat_rim_width",0.);
         const double outer = e.diameter / 2 - rim;
         auto inner = [&](const char* field) {
@@ -264,11 +272,11 @@ Stack resolve(const Element& e, Records& records, std::vector<Support>& supports
         scene.support_notes.push_back("'" + e.name + "': remove the retaining ring for " + e.part +
             ". Verify thread engagement, connector key and fibre tip position.");
         const auto& plate = mechanical(records,e.part,"fiber_mount");
-        if (!m.has("thread_seat_x") || plate.str("external_thread") != m.str("internal_thread") ||
+        if (!m.has("thread_ring_thickness") || !m.has("thread_seat_x") || plate.str("external_thread") != m.str("internal_thread") ||
             dimension(plate,"plate_thickness") > dimension(m,"thickness")/2 - m.get("thread_seat_x").number() + rounding)
             throw std::invalid_argument(e.name + ": fibre adapter requires a matching verified thread and seat");
     }
-    if (!direct && !prism && !clamp && !fc) {
+    if (!direct && !prism && !clamp && !fc && !e.objective && !cell) {
         bool fits = std::abs(e.diameter - diameter) <= nominal;
         if (m.has("optic_diameter_range")) {
             auto [lo,hi] = pair(m.get("optic_diameter_range"));
@@ -322,12 +330,73 @@ Stack resolve(const Element& e, Records& records, std::vector<Support>& supports
     auto [body_off, post_off] = offsets(mount.size[0], m.num("seat_depth", none),
                                         m.num("post_offset", mount.size[0]/2), m.num("tap_offset", none),
                                         m.num("body_offset", 0), e.type == "lens" ? 0. : e.thickness);
+    if (e.objective) {
+        const auto& a = mechanical(records,spec.str("objective_adapter"),"objective_adapter");
+        const auto& barrel = records.part(e.part).get("mechanical");
+        if (m.has("fit_note")) scene.support_notes.push_back("'" + e.name + "': " + m.str("fit_note"));
+        const bool internal = a.str("carrier_seat") == "internal";
+        if (e.objective->thread_length > a.get("thread_depth").number() + rounding ||
+            a.str("internal_thread") != barrel.str("external_thread") ||
+            a.str("external_thread") != m.str("internal_thread") || !m.has("thread_seat_x") ||
+            !m.has("thread_front_x") || !m.has("thread_diameter") || std::abs(e.axis[2]) > 1e-12)
+            throw std::invalid_argument(e.name + ": incompatible objective thread or carrier orientation");
+        const double seat = m.get(internal ? "thread_seat_x" : "thread_front_x").number();
+        if (seat + a.get("body_front_z").number() < m.get("thread_seat_x").number() - rounding ||
+            (seat + a.get("shoulder_to_seat").number() < m.get("thread_front_x").number() &&
+             e.objective->diameter > m.get("thread_diameter").number() + rounding))
+            throw std::invalid_argument(e.name + ": objective cannot reach the carrier seat");
+        body_off = *e.objective->seat - seat;
+        post_off = body_off + mount.size[0]/2 - m.num("post_offset", mount.size[0]/2);
+    }
     if (fc) {
         body_off = mechanical(records,e.part,"fiber_mount").get("plate_front_x").number() - m.get("thread_seat_x").number();
         post_off = body_off + mount.size[0]/2 - m.num("post_offset", mount.size[0]/2);
     }
     double ring_face = none;
-    if (e.type == "lens" && m.has("shoulder_x")) {
+    CellFit fit;
+    if (cell) {
+        if (!m.has("cell_socket") || tilted)
+            throw std::invalid_argument(e.name + ": lens supplied in a cell needs a horizontal threaded carrier");
+        const auto& lens = mechanical(records,e.part,"lens");
+        const auto& c = lens.get("cell");
+        const auto& socket = m.get("cell_socket");
+        const double front = socket.num("front",0), stop = socket.num("seat",0);
+        const Value* tap = &socket;
+        auto thread = lens.str("cell_thread");
+        double depth = front-stop;
+        fit.seat = front;
+        mount.aperture = socket.get("aperture").number();
+        fit.aperture = std::min({mount.aperture,dimension(c,"ring_bore"),dimension(c,"exit_bore")});
+        if (spec.has("cell_adapter")) {
+            const auto& a = mechanical(records,spec.str("cell_adapter"),"cell_adapter");
+            const bool inner = a.str("carrier_seat")=="internal";
+            fit.seat = inner ? stop : front;
+            fit.offset = a.get("shoulder_to_seat").number();
+            const double z = a.get("body_front_z").number();
+            if (thread != a.str("internal_thread") || fit.seat+z < stop-rounding ||
+                (inner && fit.seat+fit.offset<front && dimension(c,"diameter") > dimension(socket,"tap_diameter")+rounding) ||
+                (a.num("recess_depth",0)>0 && dimension(c,"diameter") > dimension(a,"recess_diameter")+rounding))
+                throw std::invalid_argument(e.name + ": cell cannot seat in adapter");
+            const double base = inner ? stop+z : front, sign = inner ? 1 : -1;
+            const double x = base+sign*a.get("male_first").number(), y = base+sign*a.get("male_last").number();
+            fit.adapter = std::min(std::max(x,y),front-socket.num("tap_first",0)) -
+                          std::max(std::min(x,y),front-socket.num("tap_last",0));
+            if (fit.adapter<=0) throw std::invalid_argument(e.name + ": no adapter engagement");
+            fit.aperture = std::min(fit.aperture,dimension(a,"clear_aperture"));
+            tap = &a;
+            depth = dimension(a,"thread_depth");
+            thread = a.str("external_thread");
+        }
+        fit.engagement = std::min(c.num("male_last",0),tap->num("tap_last",0)) -
+                         std::max(c.num("male_first",0),tap->num("tap_first",0));
+        fit.margin = depth - (c.num("back",0)-c.num("thread_start",0));
+        if (thread!=socket.str("thread") || fit.margin < -rounding || fit.engagement<=0)
+            throw std::invalid_argument(e.name + ": incompatible cell thread or seating depth");
+        body_off = post_off = (e.lens_flipped ? -1 : 1)*(c.num("thread_start",0)+fit.offset+fit.seat);
+        scene.support_notes.push_back(e.name+": remove only the carrier retaining ring. Check thread engagement and seating.");
+        if (std::abs(c.num("step_major",0)-c.num("thread_diameter",0))>.001)
+            scene.support_notes.push_back(e.name+": STEP major diameter conflicts with the SM1 drawing. Verify before use.");
+    } else if (e.type == "lens" && m.has("shoulder_x")) {
         body_off = front_contact - m.get("shoulder_x").number();
         post_off = body_off + mount.size[0]/2 - m.num("post_offset", mount.size[0]/2);
         if (m.has("ring_thickness")) {
@@ -360,9 +429,9 @@ Stack resolve(const Element& e, Records& records, std::vector<Support>& supports
         throw std::invalid_argument(e.name + ": base_deg requires a base");
     }
     supports.push_back(s);
-    return {e, part, std::atan2(u[1], u[0]), body_off, dimension(post, "length"), dimension(post, "diameter"),
+    return {e, part, cell && !e.lens_flipped ? std::atan2(-u[1],-u[0]) : std::atan2(u[1], u[0]), body_off, dimension(post, "length"), dimension(post, "diameter"),
             dimension(holder, "bore_depth"), center, mount, pitch,
-            tilted ? dimension(m, "front_plate_thickness") : 0, placeholder,parts,ring_face};
+            tilted ? dimension(m, "front_plate_thickness") : 0, placeholder,parts,ring_face,fit};
 }
 } // namespace
 
@@ -386,18 +455,92 @@ std::vector<Assembly> pack_mechanics(Scene& scene, Records& records, om::transpo
         labels.emplace_back(name, "obstacle");
     }
     scene.support_notes.clear();
-    std::map<std::string,std::string> cables;
+    std::map<std::string,std::string> attachments;
     const auto bench = scene.bench_elements();
+    for (const auto* el : bench)
+        if (el->type == "lens" && !el->part.empty()) {
+            const auto& lens = records.part(el->part);
+            if (lens.get("mechanical").has("cell_thread")) {
+                if (!el->mount.is_null() && (!lens.get("mechanical").has("cell") || !el->mount.has("optic_mount")))
+                    throw std::invalid_argument(el->name + ": the lens is supplied in a cell");
+                const auto& m = lens.get("mechanical");
+                if (m.has("cell")) {
+                    const auto& c = m.get("cell");
+                    const auto& u = el->axis;
+                    auto section = [&](const char* lo, const char* hi, const char* od, const char* id) {
+                        double a = c.get(lo).number(), b = c.get(hi).number(), d = c.get(od).number();
+                        Body body{el->position, {b-a,d,d}, std::atan2(u[1],u[0])};
+                        for (int j=0;j<3;++j)
+                            body.center[j] += u[j]*(el->lens_flipped ? -.5 : .5)*(a+b);
+                        body.anchor = body.center;
+                        body.pitch = std::atan2(u[2],std::hypot(u[0],u[1]));
+                        body.bore = c.get(id).number()/2;
+                        fixed.push_back(body);
+                        labels.emplace_back(el->name,"lens_cell");
+                    };
+                    section("front","ring_front","diameter","thread_diameter");
+                    section("ring_front","ring_back","diameter","ring_bore");
+                    section("ring_back","seat","diameter","thread_diameter");
+                    section("seat","thread_start","diameter","exit_bore");
+                    section("thread_start","back","thread_diameter","exit_bore");
+                    if (el->mount.has("cell_adapter")) {
+                        auto pn=el->mount.str("cell_adapter");
+                        const auto& a=mechanical(records,pn,"cell_adapter");
+                        const double sign=el->lens_flipped ? -1 : 1;
+                        const double z=sign*(c.num("thread_start",0)+a.num("shoulder_to_seat",0));
+                        const double mid=z-sign*(a.num("body_front_z",0)+a.num("length",0)/2);
+                        const double d=dimension(a,"diameter");
+                        Body sleeve{el->position,{dimension(a,"length"),d,d},std::atan2(-sign*u[1],-sign*u[0])};
+                        for(int j=0;j<3;++j) sleeve.center[j]+=mid*u[j];
+                        sleeve.anchor=sleeve.center;
+                        sleeve.bore=dimension(a,"clear_aperture")/2;
+                        fixed.push_back(sleeve);
+                        labels.emplace_back(el->name,"cell_adapter");
+                        attachments[el->name]=pn;
+                    }
+                    if (lens.get("source").has("cell_review"))
+                        scene.support_notes.push_back(el->part + ": cell review: " + lens.get("source").str("cell_review"));
+                    continue;
+                }
+                scene.support_notes.push_back("'" + el->name + "': " + el->part +
+                    " models glass only. The threaded cell, its clipping and its clearances are omitted.");
+            } else if (lens.has("lens_check")) {
+                scene.support_notes.push_back("'" + el->name + "': " + el->part +
+                    " has no verified STEP geometry. Check rim dimensions and retention before assembly.");
+            }
+            if (lens.get("source").has("published_bfl"))
+                scene.support_notes.push_back(el->part + ": published BFL conflicts with EFL. Check focus using the traced prescription.");
+            if (lens.get("source").has("geometry_from"))
+                scene.support_notes.push_back("'" + el->name + "': prescription inferred from related SKUs. Check the target drawing.");
+        }
+    for (const auto* el : bench) if (el->objective) {
+        scene.support_notes.push_back("'" + el->name +
+            "': ideal objective pupil. Position is the thin lens plane. Aberrations and internal barrel clipping are omitted.");
+        const auto& barrel = records.part(el->part).get("mechanical");
+        if (barrel.has("fit_note")) scene.support_notes.push_back("'" + el->name + "': " + barrel.str("fit_note"));
+        if (!el->objective->seat) continue;
+        const auto pn = el->mount.str("objective_adapter");
+        const auto& a = mechanical(records,pn,"objective_adapter");
+        if (a.has("fit_note")) scene.support_notes.push_back("'" + el->name + "': " + a.str("fit_note"));
+        scene.support_notes.push_back("'" + el->name + "': remove the retaining ring and verify both threaded seats.");
+        const double seat = *el->objective->seat, start = seat + a.get("body_front_z").number();
+        auto b = axial_box(el->position,el->axis,a.get("diameter").number()/2,start,start+a.get("length").number());
+        for (int j=0;j<3;++j) b.anchor[j] = el->position[j]+seat*el->axis[j];
+        b.bore = a.get("clear_aperture").number()/2;
+        fixed.push_back(b);
+        labels.emplace_back(el->name,"objective_adapter");
+        attachments[el->name] = pn;
+    }
     for (const auto* el : bench) if (!el->cable.empty()) {
         const auto& m = mechanical(records,el->cable,"fiber_cable");
         if (m.has("fit_note")) scene.support_notes.push_back("'" + el->name + "': " + m.str("fit_note"));
-        cables[el->name] = el->cable;
+        attachments[el->name] = el->cable;
         for (size_t i=0; i<el->cable_bodies.size(); ++i) {
             fixed.push_back(el->cable_bodies[i]);
             labels.emplace_back(el->name,i ? "fiber_cable" : "fiber_plug");
         }
     }
-    add_cages(scene, t, fixed, labels);
+    add_cages(scene, records, t, fixed, labels);
     const size_t upfront = fixed.size();
     for (const auto& source : scene.sources) {
         if (source.body.is_null()) continue;
@@ -431,6 +574,7 @@ std::vector<Assembly> pack_mechanics(Scene& scene, Records& records, om::transpo
         auto offset = packed.bf.size();
         packed.bf.resize(offset + physics::NB);
         pack_body(packed.bf.data()+offset, body, frame(body.yaw, body.pitch));
+        if (role == "lens_cell") packed.bf[offset+physics::B_ROUND] = 2.;
         scene.hardware.push_back(body);
         packed.body_names.push_back(owner);
         packed.body_roles.push_back(role);
@@ -439,8 +583,8 @@ std::vector<Assembly> pack_mechanics(Scene& scene, Records& records, om::transpo
     packed.body_stride = physics::NB;
     for (size_t i = 0; i < upfront; ++i) {
         const auto& [name,role] = labels[i];
-        const bool cable = role=="fiber_plug" || role=="fiber_cable";
-        append(name,role,cable ? cables.at(name) : "",fixed[i]);
+        const bool cable = role=="cell_adapter" || role=="objective_adapter" || role=="fiber_plug" || role=="fiber_cable";
+        append(name,role,cable ? attachments.at(name) : "",fixed[i]);
     }
     std::vector<Assembly> out;
     if (t) {
@@ -461,7 +605,8 @@ std::vector<Assembly> pack_mechanics(Scene& scene, Records& records, om::transpo
             a.mount_bottom=bottom;
             a.base_thickness=bt;
             a.axis_height=m.axis_height;
-            if ((e.type=="lens" && !stack.part.empty() && records.part(stack.part).get("mechanical").has("shoulder_x"))
+            a.cell_fit = stack.fit;
+            if (stack.fit.engagement>0 || e.objective || (e.type=="lens" && !stack.part.empty() && records.part(stack.part).get("mechanical").has("shoulder_x"))
                 || (e.type=="detector" && !e.part.empty() && records.part(e.part).str("kind")=="fiber_mount"))
                 a.mount_offset=stack.offset;
             a.ring_face=stack.ring_face;

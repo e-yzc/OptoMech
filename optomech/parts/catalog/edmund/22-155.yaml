@@ -1,0 +1,36 @@
+part_number: 22-155
+vendor: Edmund Optics
+description: 6mm Dia. x 12mm FL, NIR I Coated, UV Double-Convex Lens
+kind: lens
+optical:
+  wavelength_range_nm:
+  - 600.0
+  - 1050.0
+  coating: NIR I (600-1050nm)
+  r1: 10.65
+  r2: -10.65
+  thickness: 2.2
+  material: FUSED_SILICA
+  clear_aperture: 5.4
+mechanical:
+  diameter: 6.0
+  edge_thickness: 1.34
+nominal:
+  wavelength_nm: 587.6
+  efl: 12.0
+  bfl: 11.23
+commercial:
+  url: https://www.edmundoptics.eu/p/6mm-dia-x-12mm-fl-nir-i-coated-uv-double-convex-lens/48186/
+  checked: '2027-01-01'
+source:
+  url: https://www.edmundoptics.eu/p/6mm-dia-x-12mm-fl-nir-i-coated-uv-double-convex-lens/48186/
+  checked: '2027-01-01'
+  table_url: https://www.edmundoptics.eu/Catalog/productfamily/exportproductgridtoexcel?productFamilyID=12412&filterSelections=
+  table_sha256: 6a5f5be14385fa39172dd494dfedcdd62ef7deca621412ce786176cdd9c2ae77
+  note: Edmund family 12412, stock 22-155. Radii, apertures, thicknesses and reference focal lengths from export.
+    Coating is identified by band only. Per-surface AR losses are not specified in this model.
+lens_check:
+  tier: prescription
+  digest: 7cfc82caae9172a8639e43db6d94054a11693e3d138a39cb8610fc5ad26c11c5
+  bfl_error_mm: -0.004861
+  bfl_tolerance_mm: 0.11230000000000001

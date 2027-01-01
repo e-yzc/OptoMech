@@ -1,0 +1,12 @@
+# Axis points to the specimen. Position is the equivalent thin lens plane.
+name: RMS10X with a recessed SM1 adapter
+table: {part: MB4560/M, corner: [-12.5, -12.5]}
+sources:
+  - {name: beam, type: collimated, diameter: 6, wavelength_nm: 550, position: [75, 50, 75], axis: [1, 0, 0], rays: 100}
+elements:
+  - name: objective
+    part: RMS10X
+    position: [175, 50, 75]
+    axis: [1, 0, 0]
+    mount: {optic_mount: LMR1/M, objective_adapter: SM1A3, post: TR30/M, post_holder: PH30/M, base: BA1S/M}
+  - {name: sample, type: monitor, diameter: 5, position: [193, 50, 75], axis: [1, 0, 0]}

@@ -1,0 +1,69 @@
+part_number: RMS10X
+vendor: Thorlabs
+description: Evident Plan Achromat 10X air objective, NA 0.25, ideal pupil model
+kind: objective
+optical:
+  focal_length: 18.0
+  magnification: 10
+  tube_lens_focal_length: 180
+  na: 0.25
+  pupil_diameter: 9.0
+  working_distance: 10.6
+  parfocal_length: 45.06
+  immersion: air
+mechanical:
+  diameter: 24
+  length: 38.77056
+  external_thread: RMS
+  step:
+    url: https://media.thorlabs.com/globalassets/items/r/rm/rms/rms10x/rms10x-e0w.step
+    origin:
+    - 0
+    - 0
+    - 14.88948
+    x:
+    - 1
+    - 0
+    - 0
+    z:
+    - 0
+    - 0
+    - 1
+    audit:
+      checked: 2027-01-01
+      status: agrees
+      decimals: 6
+      sha256: 666d2e54e6bd3491c38de8946048febb7786fc0522fe737b2f95625d079f1db1
+      bytes: 4990932
+      record: d406d459ccdb91fe
+      measured:
+        diameter: 24.003
+        length: 38.77056
+  thread_length: 4.4958
+  thread_diameter: 20.32
+  shoulder_to_nose: 34.27476
+  barrel_profile:
+  - - 0
+    - 23.00224
+  - - 0.50038
+    - 24.003
+  - - 28.77566
+    - 24.003
+  - - 32.77616
+    - 16.002
+  - - 32.77616
+    - 11.9888
+  - - 33.507172
+    - 11.9888
+  - - 34.27476
+    - 10.45362
+commercial:
+  checked: 2027-01-01
+  url: https://www.thorlabs.com/item/RMS10X
+source:
+  checked: 2027-01-01
+  url: https://media.thorlabs.com/globalassets/items/r/rm/rms/rms10x/rms10x-e0w.pdf
+  note: Drawing rev D. Air, WD, NA, parfocal length and barrel dimensions from drawing. Focal length from the Evident
+    180 mm tube lens convention. Pupil estimated as 2 f NA. STEP defines shoulder and nose positions. No internal
+    prescription.
+  drawing_sha256: 1d9cce03eac7cbf25aede94af08d41dacc505e4be4ee8097b710f5f783fc9060

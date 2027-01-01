@@ -1,0 +1,35 @@
+part_number: 63-554
+vendor: Edmund Optics
+description: 20mm Dia. x 80mm FL, Uncoated, Double-Convex Lens
+kind: lens
+optical:
+  wavelength_range_nm:
+  - 350.0
+  - 2200.0
+  coating: Uncoated
+  r1: 82.0
+  r2: -82.0
+  thickness: 4.0
+  material: N-BK7
+  clear_aperture: 19.0
+mechanical:
+  diameter: 20.0
+  edge_thickness: 2.78
+nominal:
+  wavelength_nm: 587.6
+  efl: 80.0
+  bfl: 78.67
+commercial:
+  url: https://www.edmundoptics.eu/p/20mm-dia-x-80mm-fl-uncoated-double-convex-lens/18189/
+  checked: '2027-01-01'
+source:
+  url: https://www.edmundoptics.eu/p/20mm-dia-x-80mm-fl-uncoated-double-convex-lens/18189/
+  checked: '2027-01-01'
+  table_url: https://www.edmundoptics.eu/Catalog/productfamily/exportproductgridtoexcel?productFamilyID=12004&filterSelections=
+  table_sha256: b2802a85fd91339c33f907ca49291d25494687b3a281f90d36d8c01e6444baff
+  note: Edmund family 12004, stock 63-554. Radii, apertures, thicknesses and reference focal lengths from export.
+lens_check:
+  tier: prescription
+  digest: 3c98d100f3e879bde55e25c56bcbbe752db564d1510e0ebf9d702e14b10c7f1f
+  bfl_error_mm: -0.000204
+  bfl_tolerance_mm: 0.7867000000000001

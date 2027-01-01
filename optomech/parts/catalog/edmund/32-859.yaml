@@ -1,0 +1,35 @@
+part_number: 32-859
+vendor: Edmund Optics
+description: 18.0mm Dia. x 72.0mm FL, Uncoated, Plano-Convex Lens
+kind: lens
+optical:
+  wavelength_range_nm:
+  - 350.0
+  - 2200.0
+  coating: Uncoated
+  r1: 37.22
+  r2: .inf
+  thickness: 3.0
+  material: N-BK7
+  clear_aperture: 17.0
+mechanical:
+  diameter: 18.0
+  edge_thickness: 1.9
+nominal:
+  wavelength_nm: 587.6
+  efl: 72.0
+  bfl: 70.05
+commercial:
+  url: https://www.edmundoptics.eu/p/180mm-dia-x-720mm-fl-uncoated-plano-convex-lens/2645/
+  checked: '2027-01-01'
+source:
+  url: https://www.edmundoptics.eu/p/180mm-dia-x-720mm-fl-uncoated-plano-convex-lens/2645/
+  checked: '2027-01-01'
+  table_url: https://www.edmundoptics.eu/Catalog/productfamily/exportproductgridtoexcel?productFamilyID=12002&filterSelections=
+  table_sha256: 35abe962ffee24f0c74ae4d2d91287c085a61b60bb5ee11aad55ba332dcfcd4f
+  note: Edmund family 12002, stock 32-859. Radii, apertures, thicknesses and reference focal lengths from export.
+lens_check:
+  tier: prescription
+  digest: bab229dec5c058cc68de6ad87fd4744a3ca7a4243c27c44f93b4126ce6b3921e
+  bfl_error_mm: -0.00751
+  bfl_tolerance_mm: 0.7005

@@ -1,0 +1,36 @@
+part_number: 48-681
+vendor: Edmund Optics
+description: 6mm Dia. x -12mm FL, Uncoated, Double-Concave Lens
+kind: lens
+optical:
+  wavelength_range_nm:
+  - 350.0
+  - 2200.0
+  coating: Uncoated
+  r1: -12.57
+  r2: 12.57
+  thickness: 1.0
+  material: N-BK7
+  clear_aperture: 5.4
+mechanical:
+  diameter: 6.0
+nominal:
+  wavelength_nm: 587.6
+  efl: -12.0
+  bfl: -12.33
+  edge_thickness: 1.59
+commercial:
+  url: https://www.edmundoptics.eu/p/6mm-dia-x12mm-fl-uncoated-double-concave-lens/8933/
+  checked: '2027-01-01'
+source:
+  url: https://www.edmundoptics.eu/p/6mm-dia-x12mm-fl-uncoated-double-concave-lens/8933/
+  checked: '2027-01-01'
+  table_url: https://www.edmundoptics.eu/Catalog/productfamily/exportproductgridtoexcel?productFamilyID=12020&filterSelections=
+  table_sha256: 69b129a4c47b0464d343b95c09b0124fb7cea53a82352c39f9252ee956011fd5
+  note: Edmund family 12020, stock 48-681. Radii, apertures, thicknesses and reference focal lengths from export.
+    Published edge differs from the prescription by 0.136 mm. Verify retention.
+lens_check:
+  tier: prescription
+  digest: 2840588b0e54d00a073196082d48510042f18514b9471fec62a9d11534f00d59
+  bfl_error_mm: 0.005978
+  bfl_tolerance_mm: 0.1233

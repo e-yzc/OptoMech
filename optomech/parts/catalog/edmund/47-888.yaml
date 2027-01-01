@@ -1,0 +1,36 @@
+part_number: 47-888
+vendor: Edmund Optics
+description: 20.0mm Dia. x 60.0mm FL, VIS 0° Coated, Plano-Convex Lens
+kind: lens
+optical:
+  wavelength_range_nm:
+  - 425.0
+  - 675.0
+  coating: VIS 0° (425-675nm)
+  r1: 31.01
+  r2: .inf
+  thickness: 4.5
+  material: N-BK7
+  clear_aperture: 19.0
+mechanical:
+  diameter: 20.0
+  edge_thickness: 2.84
+nominal:
+  wavelength_nm: 587.6
+  efl: 60.0
+  bfl: 57.03
+commercial:
+  url: https://www.edmundoptics.eu/p/200mm-dia-x-600mm-fl-vis-0deg-coated-plano-convex-lens/8069/
+  checked: '2027-01-01'
+source:
+  url: https://www.edmundoptics.eu/p/200mm-dia-x-600mm-fl-vis-0deg-coated-plano-convex-lens/8069/
+  checked: '2027-01-01'
+  table_url: https://www.edmundoptics.eu/Catalog/productfamily/exportproductgridtoexcel?productFamilyID=12964&filterSelections=
+  table_sha256: 588b327add844ffffeac16779bb34a840a2b473e7e27f1edbb0f94c7414157ab
+  note: Edmund family 12964, stock 47-888. Radii, apertures, thicknesses and reference focal lengths from export.
+    Coating is identified by band only. Per-surface AR losses are not specified in this model.
+lens_check:
+  tier: prescription
+  digest: 7aa80e2a9f14dcf353da76e39f2c5ae2adcfc5aefc28ce74721ad094548b0e80
+  bfl_error_mm: 0.007275
+  bfl_tolerance_mm: 0.5703

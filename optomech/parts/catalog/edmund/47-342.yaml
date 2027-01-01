@@ -1,0 +1,36 @@
+part_number: 47-342
+vendor: Edmund Optics
+description: 25.0mm Dia. x 25.0mm FL, VIS 0° Coated, Plano-Convex Lens
+kind: lens
+optical:
+  wavelength_range_nm:
+  - 425.0
+  - 675.0
+  coating: VIS 0° (425-675nm)
+  r1: 16.82
+  r2: .inf
+  thickness: 8.0
+  material: N-SF5
+  clear_aperture: 24.0
+mechanical:
+  diameter: 25.0
+  edge_thickness: 2.43
+nominal:
+  wavelength_nm: 587.6
+  efl: 25.0
+  bfl: 20.22
+commercial:
+  url: https://www.edmundoptics.eu/p/250mm-dia-x-250mm-fl-vis-0deg-coated-plano-convex-lens/7373/
+  checked: '2027-01-01'
+source:
+  url: https://www.edmundoptics.eu/p/250mm-dia-x-250mm-fl-vis-0deg-coated-plano-convex-lens/7373/
+  checked: '2027-01-01'
+  table_url: https://www.edmundoptics.eu/Catalog/productfamily/exportproductgridtoexcel?productFamilyID=12964&filterSelections=
+  table_sha256: 588b327add844ffffeac16779bb34a840a2b473e7e27f1edbb0f94c7414157ab
+  note: Edmund family 12964, stock 47-342. Radii, apertures, thicknesses and reference focal lengths from export.
+    Coating is identified by band only. Per-surface AR losses are not specified in this model.
+lens_check:
+  tier: prescription
+  digest: 72494722f04f03c75232d628939613b1ccbeee8013e79b5a6ac18c1dd438af53
+  bfl_error_mm: 0.000924
+  bfl_tolerance_mm: 0.2022

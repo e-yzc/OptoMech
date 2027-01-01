@@ -1,0 +1,37 @@
+part_number: LA1979-C
+vendor: Thorlabs
+description: 'N-BK7 Plano-Convex Lens, Ø2", f = 200 mm, AR Coating: 1050 - 1700 nm'
+kind: lens
+optical:
+  material: N-BK7
+  r1: 103.01
+  r2: .inf
+  thickness: 6.18
+  clear_aperture: 45.72
+  coating: C broadband AR
+  wavelength_range_nm:
+  - 1050
+  - 1700
+mechanical:
+  diameter: 50.8
+nominal:
+  wavelength_nm: 587.6
+  efl: 199.3
+  bfl: 195.3
+commercial:
+  url: https://www.thorlabs.com/item/LA1979-C
+  checked: '2027-01-01'
+source:
+  url: https://www.thorlabs.com/item/LA1979-C
+  checked: '2027-01-01'
+  geometry_from:
+  - LA1979-A
+  - LA1979-B
+  note: Geometry and nominal EFL/BFL inferred from matching LA1979-A and LA1979-B prescriptions. The target listing
+    confirms shape, substrate, diameter, nominal focal length and coating band. Check the target drawing before
+    assembly. Per-surface coating losses are omitted.
+lens_check:
+  tier: prescription
+  digest: ed15b778676e7371ad750575990f2fa0ec76a9d9dd7b5d9478c959fdc80257da
+  bfl_error_mm: -0.051014
+  bfl_tolerance_mm: 1.953

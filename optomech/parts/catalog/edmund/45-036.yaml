@@ -1,0 +1,36 @@
+part_number: 45-036
+vendor: Edmund Optics
+description: 50.0mm Dia. x -100 FL, Uncoated, Plano-Concave Lens
+kind: lens
+optical:
+  wavelength_range_nm:
+  - 350.0
+  - 2200.0
+  coating: Uncoated
+  r1: -51.68
+  r2: .inf
+  thickness: 5.0
+  material: N-BK7
+  clear_aperture: 49.0
+mechanical:
+  diameter: 50.0
+nominal:
+  wavelength_nm: 587.6
+  efl: -100.0
+  bfl: -103.3
+  edge_thickness: 11.23
+commercial:
+  url: https://www.edmundoptics.eu/p/500mm-dia-x100-fl-uncoated-plano-concave-lens/5544/
+  checked: '2027-01-01'
+source:
+  url: https://www.edmundoptics.eu/p/500mm-dia-x100-fl-uncoated-plano-concave-lens/5544/
+  checked: '2027-01-01'
+  table_url: https://www.edmundoptics.eu/Catalog/productfamily/exportproductgridtoexcel?productFamilyID=12263&filterSelections=
+  table_sha256: eb07719073e4a7044e84a7246dd1d6507e203aa558b6a8050b7a28c11fe4e49c
+  note: Edmund family 12263, stock 45-036. Radii, apertures, thicknesses and reference focal lengths from export.
+    Published edge differs from the prescription by 0.219 mm. Verify retention.
+lens_check:
+  tier: prescription
+  digest: 05c740be93e1a0adabb45e56c997d4adb56c94bcef43a09123ab4b57cb32fea3
+  bfl_error_mm: 0.003282
+  bfl_tolerance_mm: 1.033

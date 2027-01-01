@@ -1,0 +1,36 @@
+part_number: 32-010
+vendor: Edmund Optics
+description: 9.0mm Dia. x 13.5mm FL, MgF2 Coated, Plano-Convex Lens
+kind: lens
+optical:
+  wavelength_range_nm:
+  - 400.0
+  - 700.0
+  coating: MgF2 (400-700nm)
+  r1: 9.09
+  r2: .inf
+  thickness: 2.6
+  material: N-SF5
+  clear_aperture: 8.1
+mechanical:
+  diameter: 9.0
+  edge_thickness: 1.41
+nominal:
+  wavelength_nm: 587.6
+  efl: 13.5
+  bfl: 11.94
+commercial:
+  url: https://www.edmundoptics.eu/p/90mm-dia-x-135mm-fl-mgfsub2sub-coated-plano-convex-lens/2086/
+  checked: '2027-01-01'
+source:
+  url: https://www.edmundoptics.eu/p/90mm-dia-x-135mm-fl-mgfsub2sub-coated-plano-convex-lens/2086/
+  checked: '2027-01-01'
+  table_url: https://www.edmundoptics.eu/Catalog/productfamily/exportproductgridtoexcel?productFamilyID=13462&filterSelections=
+  table_sha256: 252eccebe309b41b5c2c1506271ee3291e27428cd0a23b5ea5daa7d5580c3687
+  note: Edmund family 13462, stock 32-010. Radii, apertures, thicknesses and reference focal lengths from export.
+    Coating is identified by band only. Per-surface AR losses are not specified in this model.
+lens_check:
+  tier: prescription
+  digest: 14622a9ffc6afed5206f3a855af2e16adbb5f704b99d643219d0f068d5ca5886
+  bfl_error_mm: 0.018276
+  bfl_tolerance_mm: 0.11939999999999999

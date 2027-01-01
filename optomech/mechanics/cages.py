@@ -14,6 +14,7 @@ def _bolt(table, xy):
 
 def validate_cages(scene, cages, names: set[str]) -> dict[str, list[str]]:
     from ..scene.values import SceneError
+    from .stacks import cell_lens
 
     table = table_geometry(scene)
     if not isinstance(cages, dict) or not table:
@@ -40,7 +41,7 @@ def validate_cages(scene, cages, names: set[str]) -> dict[str, list[str]]:
             if not isinstance(member, str) or member not in elements:
                 raise SceneError(f"{where}: name an existing element")
             el = elements[member]
-            if member in used or el.mount is not None:
+            if member in used or el.mount is not None or cell_lens(el):
                 raise SceneError(f"{where}: use just one cage and remove any individual mount")
             used.add(member)
             face = el.surfaces[0]

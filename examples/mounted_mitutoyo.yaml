@@ -1,0 +1,12 @@
+# Axis points to the specimen. Position is the equivalent thin lens plane.
+name: Edmund 46-402 on a flanged W26 adapter
+table: {part: MB4560/M, corner: [-12.5, -12.5]}
+sources:
+  - {name: beam, type: collimated, diameter: 6, wavelength_nm: 1064, position: [75, 50, 75], axis: [1, 0, 0], rays: 100}
+elements:
+  - name: objective
+    part: "46-402"
+    position: [175, 50, 75]
+    axis: [1, 0, 0]
+    mount: {optic_mount: "13-787", objective_adapter: SM1A27, post: TR30/M, post_holder: PH30/M, base: BA1S/M}
+  - {name: sample, type: monitor, diameter: 5, position: [215, 50, 75], axis: [1, 0, 0]}

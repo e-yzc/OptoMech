@@ -1,0 +1,36 @@
+part_number: 69-653
+vendor: Edmund Optics
+description: 25mm Dia. x 50mm FL, 3 - 5μm Coated, Ge Plano-Convex Lens
+kind: lens
+optical:
+  wavelength_range_nm:
+  - 3000.0
+  - 5000.0
+  coating: BBAR (3000-5000nm)
+  r1: 150.19
+  r2: .inf
+  thickness: 3.0
+  material: Ge
+  clear_aperture: 24.0
+mechanical:
+  diameter: 25.0
+  edge_thickness: 2.48
+nominal:
+  wavelength_nm: 10600.0
+  efl: 50.0
+  bfl: 49.25
+commercial:
+  url: https://www.edmundoptics.eu/p/25mm-dia-x-50mm-fl-3-5mum-coated-ge-plano-convex-lens/23934/
+  checked: '2027-01-01'
+source:
+  url: https://www.edmundoptics.eu/p/25mm-dia-x-50mm-fl-3-5mum-coated-ge-plano-convex-lens/23934/
+  checked: '2027-01-01'
+  table_url: https://www.edmundoptics.eu/Catalog/productfamily/exportproductgridtoexcel?productFamilyID=14233&filterSelections=
+  table_sha256: 356c31a115e4241dc40877b0d4f4da03fdb5076399fc2bb5b68e3f1e38854b67
+  note: Edmund family 14233, stock 69-653. Radii, apertures, thicknesses and reference focal lengths from export.
+    Coating is identified by band only. Per-surface AR losses are not specified in this model.
+lens_check:
+  tier: prescription
+  digest: 50e33bf91bf2f98d686b96a60682f484ac9073d4c2fa7dad6fa60e1312a4b146
+  bfl_error_mm: 0.004723
+  bfl_tolerance_mm: 0.4925

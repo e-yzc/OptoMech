@@ -1,0 +1,35 @@
+part_number: 37-801
+vendor: Edmund Optics
+description: 12.7mm Dia. x 20.0mm FL, Uncoated, Plano-Convex Lens
+kind: lens
+optical:
+  wavelength_range_nm:
+  - 350.0
+  - 2200.0
+  coating: Uncoated
+  r1: 10.34
+  r2: .inf
+  thickness: 3.8
+  material: N-BK7
+  clear_aperture: 12.0
+mechanical:
+  diameter: 12.7
+  edge_thickness: 1.62
+nominal:
+  wavelength_nm: 587.6
+  efl: 20.0
+  bfl: 17.49
+commercial:
+  url: https://www.edmundoptics.eu/p/127mm-dia-x-200mm-fl-uncoated-plano-convex-lens/38884/
+  checked: '2027-01-01'
+source:
+  url: https://www.edmundoptics.eu/p/127mm-dia-x-200mm-fl-uncoated-plano-convex-lens/38884/
+  checked: '2027-01-01'
+  table_url: https://www.edmundoptics.eu/Catalog/productfamily/exportproductgridtoexcel?productFamilyID=12002&filterSelections=
+  table_sha256: 35abe962ffee24f0c74ae4d2d91287c085a61b60bb5ee11aad55ba332dcfcd4f
+  note: Edmund family 12002, stock 37-801. Radii, apertures, thicknesses and reference focal lengths from export.
+lens_check:
+  tier: prescription
+  digest: 837bf28be6f58b2b915236ab352d51f1c14449de73a02785a03b13b8f78585ed
+  bfl_error_mm: 0.01252
+  bfl_tolerance_mm: 0.1749

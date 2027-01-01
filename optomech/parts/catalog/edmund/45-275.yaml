@@ -1,0 +1,36 @@
+part_number: 45-275
+vendor: Edmund Optics
+description: 12.0mm Dia. x 100.0mm FL, MgF2 Coated, Plano-Convex Lens
+kind: lens
+optical:
+  wavelength_range_nm:
+  - 400.0
+  - 700.0
+  coating: MgF2 (400-700nm)
+  r1: 51.68
+  r2: .inf
+  thickness: 2.5
+  material: N-BK7
+  clear_aperture: 11.0
+mechanical:
+  diameter: 12.0
+  edge_thickness: 2.15
+nominal:
+  wavelength_nm: 587.6
+  efl: 100.0
+  bfl: 98.35
+commercial:
+  url: https://www.edmundoptics.eu/p/120mm-dia-x-1000mm-fl-mgfsub2sub-coated-plano-convex-lens/5759/
+  checked: '2027-01-01'
+source:
+  url: https://www.edmundoptics.eu/p/120mm-dia-x-1000mm-fl-mgfsub2sub-coated-plano-convex-lens/5759/
+  checked: '2027-01-01'
+  table_url: https://www.edmundoptics.eu/Catalog/productfamily/exportproductgridtoexcel?productFamilyID=13462&filterSelections=
+  table_sha256: 252eccebe309b41b5c2c1506271ee3291e27428cd0a23b5ea5daa7d5580c3687
+  note: Edmund family 13462, stock 45-275. Radii, apertures, thicknesses and reference focal lengths from export.
+    Coating is identified by band only. Per-surface AR losses are not specified in this model.
+lens_check:
+  tier: prescription
+  digest: 8df9793d57a20b9ca654d439c4663f5bec05571b7359b8fe39946c19ca41ef33
+  bfl_error_mm: 0.002093
+  bfl_tolerance_mm: 0.9834999999999999

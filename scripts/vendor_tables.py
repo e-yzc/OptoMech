@@ -21,7 +21,14 @@ from urllib.parse import urlsplit
 _IDS = {"Edmund Optics": ("stock number", "stock #", "stock no", "sku"),
         "Thorlabs": ("item #", "item number", "item no", "item")}
 _LENGTHS = {
-    "diameter": "diameter|dia|outer diameter",
+    "diameter": "diameter|dia|outer diameter|maximum diameter",
+    "thread_length": "thread length|mounting projection",
+    "thread_diameter": "thread diameter",
+    "shoulder_to_nose": "shoulder to nose|length excluding threads",
+    "working_distance": "working distance|wd",
+    "tube_lens_focal_length": "tube lens focal length|compatible tube lens focal length",
+    "parfocal_length": "parfocal length|parfocal distance",
+    "focal_length": "focal length|focal length fl|efl|effective focal length",
     "thickness": "thickness|center thickness ct|center thickness|ct|t c",
     "edge_thickness": "edge thickness et|edge thickness|et|t e",
     "clear_aperture": "clear aperture ca|clear aperture|ca",
@@ -53,6 +60,7 @@ _LENGTHS = {
 }
 _REQUIRED = {
     "lens": "diameter thickness r1 r2",
+    "objective": "diameter working_distance tube_lens_focal_length parfocal_length",
     "mirror": "diameter thickness",
     "mount": "optic_diameter axis_height width thickness",
     "post": "diameter length",
@@ -192,7 +200,7 @@ def _row(data: dict[str, str], vendor: str, pn: str, path: Path, line: int) -> t
 
     optical: dict = {}
     nominal: dict = {}
-    if kind in ("lens", "mirror"):
+    if kind in ("lens", "mirror", "objective"):
         rec["optical"] = optical
         if coating := field("coating"):
             optical["coating"] = coating
@@ -219,7 +227,27 @@ def _row(data: dict[str, str], vendor: str, pn: str, path: Path, line: int) -> t
             else:
                 errors.append("invalid reflectance")
 
-    optional = {"lens": "clear_aperture edge_thickness efl bfl", "mirror": "clear_aperture",
+    if kind == "objective":
+        for key, labels in (("na", "na|numerical aperture|numerical aperture na"), ("magnification", "magnification")):
+            if (value := field(labels, required=True)) is None:
+                continue
+            try:
+                optical[key] = _number(value.lower().rstrip("x×").strip() if key == "magnification" else value)
+                if optical[key] <= 0 or (key == "na" and optical[key] >= 1):
+                    errors.append(f"invalid {key}")
+            except ValueError as exc:
+                errors.append(f"{key}: {exc}")
+        if field("immersion", str.lower, required=True) != "air":
+            errors.append("only air objectives are supported")
+        else:
+            optical["immersion"] = "air"
+        if field("conjugate", str.lower, required=True) != "infinity":
+            errors.append("only infinity objectives are supported")
+        if thread := field("external thread|mounting threads"):
+            mech["external_thread"] = thread
+
+    optional = {"objective": "length focal_length shoulder_to_nose thread_length thread_diameter",
+                "lens": "clear_aperture edge_thickness efl bfl", "mirror": "clear_aperture",
                 "mount": ("clear_aperture min_optic_thickness max_optic_thickness shoulder_x shoulder_aperture "
                           "ring_aperture ring_thickness screw_tip_diameter screw_from_shoulder post_offset seat_depth"),
                 "post_holder": "post_diameter bore_diameter"}
@@ -274,12 +302,29 @@ def _row(data: dict[str, str], vendor: str, pn: str, path: Path, line: int) -> t
             target = mech
             if key in ("efl", "bfl"):
                 target = nominal
+            if kind == "objective" and key in ("working_distance", "tube_lens_focal_length", "parfocal_length", "focal_length"):
+                target = optical
             if (key in ("r1", "r2") or (kind == "lens" and key == "thickness")
                     or (key == "clear_aperture" and kind in ("lens", "mirror"))):
                 target = optical
             target[key] = _length(raw.strip(), unit, offset or key in ("r1", "r2", "efl", "bfl"), allow_zero=offset)
         except ValueError as exc:
             errors.append(f"{key}: {exc}")
+    if kind == "objective" and not errors:
+        datums = {"shoulder_to_nose", "thread_length", "thread_diameter"}
+        if step or datums.intersection(mech):
+            missing = (datums | {"external_thread"}) - mech.keys()
+            if missing:
+                errors.append(f"missing objective barrel fields: {sorted(missing)}")
+            else:
+                length = mech["thread_length"] + mech["shoulder_to_nose"]
+                if not math.isclose(mech.setdefault("length", length), length, abs_tol=.001):
+                    errors.append("objective length disagrees with mounting projection and shoulder to nose")
+        f = optical["tube_lens_focal_length"] / optical["magnification"]
+        if not math.isclose(optical.setdefault("focal_length", f), f):
+            errors.append("objective focal length disagrees with magnification and tube lens")
+        optical["pupil_diameter"] = 2 * f * optical["na"]
+        source["note"] += " Ideal pupil estimated from twice the focal length times NA."
     if nominal:
         rec["nominal"] = nominal
     return rec, errors

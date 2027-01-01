@@ -1,0 +1,37 @@
+part_number: 26-622
+vendor: Edmund Optics
+description: 50mm Dia. x 150mm FL, VIS-NIR Coated, UV Double-Convex Lens
+kind: lens
+optical:
+  wavelength_range_nm:
+  - 400.0
+  - 1000.0
+  coating: VIS-NIR (400-1000nm)
+  r1: 136.62
+  r2: -136.62
+  thickness: 5.81
+  material: FUSED_SILICA
+  clear_aperture: 49.0
+mechanical:
+  diameter: 50.0
+nominal:
+  wavelength_nm: 587.6
+  efl: 150.0
+  bfl: 148.0
+  edge_thickness: 4.9
+commercial:
+  url: https://www.edmundoptics.eu/p/50mm-dia-x-150mm-fl-vis-nir-coated-uv-double-convex-lens/51779/
+  checked: '2027-01-01'
+source:
+  url: https://www.edmundoptics.eu/p/50mm-dia-x-150mm-fl-vis-nir-coated-uv-double-convex-lens/51779/
+  checked: '2027-01-01'
+  table_url: https://www.edmundoptics.eu/Catalog/productfamily/exportproductgridtoexcel?productFamilyID=12412&filterSelections=
+  table_sha256: 6a5f5be14385fa39172dd494dfedcdd62ef7deca621412ce786176cdd9c2ae77
+  note: Edmund family 12412, stock 26-622. Radii, apertures, thicknesses and reference focal lengths from export.
+    Coating is identified by band only. Per-surface AR losses are not specified in this model. Published edge differs
+    from the prescription by 3.704 mm. Verify retention.
+lens_check:
+  tier: prescription
+  digest: 572ae38dcc6bef32d0038c7905b7613c695759916b820fdfb89a51cc2d34d6ef
+  bfl_error_mm: -0.004553
+  bfl_tolerance_mm: 1.48

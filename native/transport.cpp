@@ -227,7 +227,7 @@ void SceneIndex::build(physics::View<const double, 2> sf, physics::View<const do
             if (k >= n) {
                 double half = 0;
                 for (I d = 0; d < 3; ++d) {
-                    const I h = d == 1 && bf(j, B_ROUND) ? 0 : d;
+                    const I h = d == 1 && bf(j, B_ROUND) == 1.0 ? 0 : d;
                     half += std::abs(bf(j, B_AX + 3 * d + a)) * bf(j, B_H + h);
                 }
                 if (half >= 0) extent[a] = std::min(radius, half);

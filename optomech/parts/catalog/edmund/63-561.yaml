@@ -1,0 +1,63 @@
+part_number: 63-561
+vendor: Edmund Optics
+description: N-BK7 double-convex lens, 40 mm diameter, f = 120 mm at 587.6 nm, uncoated
+kind: lens
+optical:
+  wavelength_range_nm:
+  - 350
+  - 2200
+  coating: uncoated
+  r1: 122.83
+  r2: -122.83
+  thickness: 7.0
+  material: N-BK7
+  clear_aperture: 39.0
+mechanical:
+  diameter: 40.0
+  edge_thickness: 3.72
+  step:
+    url: https://www.edmundoptics.eu/document/download/384792
+    origin:
+    - 0
+    - 0
+    - 3.5
+    x:
+    - 1
+    - 0
+    - 0
+    z:
+    - 0
+    - 0
+    - 1
+    audit:
+      checked: 2027-01-01
+      status: agrees
+      decimals: 6
+      sha256: 5e5439230bde3de394e92ce6d4309fca75212f425b013ab7d2c6249fc49b0b35
+      bytes: 9623
+      record: 36eeb74ab3bab2fa
+      measured:
+        diameter: 40.0
+        thickness: 7.0
+        r1: 122.83
+        r2: -122.83
+        edge_thickness: 3.721591
+        rim_lands:
+        - - -1.860796
+          - 1.860796
+  rim_lands:
+  - - -1.860796
+    - 1.860796
+nominal:
+  wavelength_nm: 587.6
+  efl: 120.0
+  bfl: 117.67
+commercial:
+  checked: 2027-01-01
+  url: https://www.edmundoptics.eu/p/40mm-dia-x-120mm-fl-uncoated-double-convex-lens/18196/
+source:
+  checked: 2027-01-01
+  url: https://www.edmundoptics.eu/document/download/377261
+  note: Uncoated singlet. Prescription, reference edge thickness and focal lengths from drawing at 587.6 nm.
+    Product page supplies the wavelength range.
+  drawing_sha256: e223ee000f60968e73d65b0ce9c971160be594d784b6e94d4582c3b4af8e4a6e

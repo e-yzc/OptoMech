@@ -1,0 +1,12 @@
+# The position is the glass vertex midpoint. Remove the carrier's loose retaining ring.
+name: SM05 lens cell on an Edmund SM1 carrier
+table: {part: MB4560/M, corner: [-12.5, -12.5]}
+sources:
+  - {name: beam, type: collimated, diameter: 6, wavelength_nm: 532, position: [75, 50, 75], axis: [1, 0, 0], rays: 100}
+elements:
+  - name: lens
+    part: LA1074-A-ML
+    position: [175, 50, 75]
+    axis: [1, 0, 0]
+    mount: {optic_mount: 13-787, cell_adapter: SM1A6FW, post: TR30/M, post_holder: PH30/M, base: BA1S/M}
+  - {name: sample, type: monitor, diameter: 5, position: [194, 50, 75], axis: [1, 0, 0]}

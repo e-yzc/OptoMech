@@ -1,0 +1,64 @@
+part_number: LA1050-ML
+vendor: Thorlabs
+description: Ø2" N-BK7 Plano-Convex Lens, SM2-Threaded Mount, f = 100 mm, Uncoated
+kind: lens
+optical:
+  material: N-BK7
+  r1: 51.5
+  r2: .inf
+  thickness: 9.69
+  clear_aperture: 45.72
+  coating: uncoated
+  wavelength_range_nm:
+  - 350
+  - 2000
+mechanical:
+  diameter: 50.8
+  cell_thread: SM2
+  cell:
+    front: -5.315
+    back: 8.655
+    diameter: 55.88
+    thread_start: 5.607
+    thread_diameter: 51.689
+    exit_bore: 48.26
+    seat: 4.845
+    ring_front: -1.14610913
+    ring_back: 1.39389087
+    ring_bore: 48.26
+    ring_land: 49.139882
+    ring_bevel: 0.254
+    ring_shift: 0.0
+    male_first: 0.254
+    male_last: 2.794
+    step_major: 51.689
+nominal:
+  wavelength_nm: 587.6
+  efl: 99.7
+  bfl: 93.3
+commercial:
+  url: https://www.thorlabs.com/item/LA1050-ML
+  checked: '2027-01-01'
+source:
+  url: https://www.thorlabs.com/item/LA1050-ML
+  checked: '2027-01-01'
+  note: Glass and cell measured from the mounted STEP. Ring seated against the curved face. Per-surface coating
+    losses omitted.
+  drawing_url: https://media.thorlabs.com/globalassets/items/l/la/la1/la1050-ml/ttn039484-e0w.pdf
+  drawing_sha256: 9f16cc482705f97922539cac83598bb13b4efb6d9d54b0b793305af8d7b1a62e
+  step_url: https://media.thorlabs.com/globalassets/items/l/la/la1/la1050-ml/ttn039484-e0w.step
+  step_sha256: 8af67c7975870be0309a811c9df2903eca1c892628e8f5ca7006654725e9f579
+  step_origin:
+  - 1.67
+  - 0.0
+  - 0.0
+  step_axis:
+  - -1
+  - 0
+  - 0
+  cell_review: exit
+lens_check:
+  tier: prescription
+  digest: 14db88e23aca14441af9cd0b51152800e9dfa1447b54cdb565aee575a95aab4d
+  bfl_error_mm: -0.036453
+  bfl_tolerance_mm: 0.9329999999999999

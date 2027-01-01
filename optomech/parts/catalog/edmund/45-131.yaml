@@ -1,0 +1,35 @@
+part_number: 45-131
+vendor: Edmund Optics
+description: 3mm Dia. x 9mm FL Uncoated, Double-Convex Lens
+kind: lens
+optical:
+  wavelength_range_nm:
+  - 350.0
+  - 2200.0
+  coating: Uncoated
+  r1: 9.02
+  r2: -9.02
+  thickness: 1.6
+  material: N-BK7
+  clear_aperture: 2.5
+mechanical:
+  diameter: 3.0
+  edge_thickness: 1.35
+nominal:
+  wavelength_nm: 587.6
+  efl: 9.0
+  bfl: 8.46
+commercial:
+  url: https://www.edmundoptics.eu/p/3mm-dia-x-9mm-fl-uncoated-double-convex-lens/5620/
+  checked: '2027-01-01'
+source:
+  url: https://www.edmundoptics.eu/p/3mm-dia-x-9mm-fl-uncoated-double-convex-lens/5620/
+  checked: '2027-01-01'
+  table_url: https://www.edmundoptics.eu/Catalog/productfamily/exportproductgridtoexcel?productFamilyID=12004&filterSelections=
+  table_sha256: b2802a85fd91339c33f907ca49291d25494687b3a281f90d36d8c01e6444baff
+  note: Edmund family 12004, stock 45-131. Radii, apertures, thicknesses and reference focal lengths from export.
+lens_check:
+  tier: prescription
+  digest: dce5205ed81ff756738e6895fa3199be0d76001dc081a1292017876154893a32
+  bfl_error_mm: -0.005135
+  bfl_tolerance_mm: 0.08460000000000001

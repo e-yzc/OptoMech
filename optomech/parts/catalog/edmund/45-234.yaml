@@ -1,0 +1,36 @@
+part_number: 45-234
+vendor: Edmund Optics
+description: 6.0mm Dia. x 48.0mm FL, MgF2 Coated, Plano-Convex Lens
+kind: lens
+optical:
+  wavelength_range_nm:
+  - 400.0
+  - 700.0
+  coating: MgF2 (400-700nm)
+  r1: 24.81
+  r2: .inf
+  thickness: 1.6
+  material: N-BK7
+  clear_aperture: 5.4
+mechanical:
+  diameter: 6.0
+  edge_thickness: 1.42
+nominal:
+  wavelength_nm: 587.6
+  efl: 48.0
+  bfl: 46.95
+commercial:
+  url: https://www.edmundoptics.eu/p/60mm-dia-x-480mm-fl-mgfsub2sub-coated-plano-convex-lens/5716/
+  checked: '2027-01-01'
+source:
+  url: https://www.edmundoptics.eu/p/60mm-dia-x-480mm-fl-mgfsub2sub-coated-plano-convex-lens/5716/
+  checked: '2027-01-01'
+  table_url: https://www.edmundoptics.eu/Catalog/productfamily/exportproductgridtoexcel?productFamilyID=13462&filterSelections=
+  table_sha256: 252eccebe309b41b5c2c1506271ee3291e27428cd0a23b5ea5daa7d5580c3687
+  note: Edmund family 13462, stock 45-234. Radii, apertures, thicknesses and reference focal lengths from export.
+    Coating is identified by band only. Per-surface AR losses are not specified in this model.
+lens_check:
+  tier: prescription
+  digest: 95dd53113a7bcd92119b59d83d9dd1c33af43f01660e5dbbd70f8420d95232f7
+  bfl_error_mm: 0.002256
+  bfl_tolerance_mm: 0.46950000000000003

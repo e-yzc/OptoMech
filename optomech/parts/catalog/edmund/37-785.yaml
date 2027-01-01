@@ -1,0 +1,35 @@
+part_number: 37-785
+vendor: Edmund Optics
+description: 12.5mm Dia. x 12.5mm FL, Uncoated, Plano-Convex Lens
+kind: lens
+optical:
+  wavelength_range_nm:
+  - 400.0
+  - 2500.0
+  coating: Uncoated
+  r1: 9.81
+  r2: .inf
+  thickness: 3.75
+  material: N-SF11
+  clear_aperture: 11.5
+mechanical:
+  diameter: 12.5
+  edge_thickness: 1.5
+nominal:
+  wavelength_nm: 587.6
+  efl: 12.5
+  bfl: 10.4
+commercial:
+  url: https://www.edmundoptics.eu/p/125mm-dia-x-125mm-fl-uncoated-plano-convex-lens/38872/
+  checked: '2027-01-01'
+source:
+  url: https://www.edmundoptics.eu/p/125mm-dia-x-125mm-fl-uncoated-plano-convex-lens/38872/
+  checked: '2027-01-01'
+  table_url: https://www.edmundoptics.eu/Catalog/productfamily/exportproductgridtoexcel?productFamilyID=12002&filterSelections=
+  table_sha256: 35abe962ffee24f0c74ae4d2d91287c085a61b60bb5ee11aad55ba332dcfcd4f
+  note: Edmund family 12002, stock 37-785. Radii, apertures, thicknesses and reference focal lengths from export.
+lens_check:
+  tier: prescription
+  digest: d1f1d5e43f74e84532a73a567155c59e9f1ad692ccdd66f705a070bad34e8c4c
+  bfl_error_mm: 0.000189
+  bfl_tolerance_mm: 0.10400000000000001

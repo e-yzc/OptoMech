@@ -1,0 +1,35 @@
+part_number: 37-818
+vendor: Edmund Optics
+description: 25.4mm Dia. x 125.0mm FL, Uncoated, Plano-Convex Lens
+kind: lens
+optical:
+  wavelength_range_nm:
+  - 350.0
+  - 2200.0
+  coating: Uncoated
+  r1: 64.6
+  r2: .inf
+  thickness: 3.0
+  material: N-BK7
+  clear_aperture: 24.4
+mechanical:
+  diameter: 25.4
+  edge_thickness: 1.74
+nominal:
+  wavelength_nm: 587.6
+  efl: 125.0
+  bfl: 123.02
+commercial:
+  url: https://www.edmundoptics.eu/p/37818/38898/
+  checked: '2027-01-01'
+source:
+  url: https://www.edmundoptics.eu/p/37818/38898/
+  checked: '2027-01-01'
+  table_url: https://www.edmundoptics.eu/Catalog/productfamily/exportproductgridtoexcel?productFamilyID=12002&filterSelections=
+  table_sha256: 35abe962ffee24f0c74ae4d2d91287c085a61b60bb5ee11aad55ba332dcfcd4f
+  note: Edmund family 12002, stock 37-818. Radii, apertures, thicknesses and reference focal lengths from export.
+lens_check:
+  tier: prescription
+  digest: 4016937ff2b47c23b3397e728fc20d19517885c6a76b3781647bcf288773105d
+  bfl_error_mm: 0.002527
+  bfl_tolerance_mm: 1.2302

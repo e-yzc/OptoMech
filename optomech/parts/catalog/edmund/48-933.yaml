@@ -1,0 +1,36 @@
+part_number: 48-933
+vendor: Edmund Optics
+description: 9mm Dia. x -12mm FL, Uncoated, Double-Concave Lens
+kind: lens
+optical:
+  wavelength_range_nm:
+  - 400.0
+  - 2500.0
+  coating: Uncoated
+  r1: -19.16
+  r2: 19.16
+  thickness: 1.5
+  material: N-SF11
+  clear_aperture: 8.1
+mechanical:
+  diameter: 9.0
+nominal:
+  wavelength_nm: 587.6
+  efl: -12.0
+  bfl: -12.41
+  edge_thickness: 2.43
+commercial:
+  url: https://www.edmundoptics.eu/p/9mm-dia-x12mm-fl-uncoated-double-concave-lens/9289/
+  checked: '2027-01-01'
+source:
+  url: https://www.edmundoptics.eu/p/9mm-dia-x12mm-fl-uncoated-double-concave-lens/9289/
+  checked: '2027-01-01'
+  table_url: https://www.edmundoptics.eu/Catalog/productfamily/exportproductgridtoexcel?productFamilyID=12020&filterSelections=
+  table_sha256: 69b129a4c47b0464d343b95c09b0124fb7cea53a82352c39f9252ee956011fd5
+  note: Edmund family 12020, stock 48-933. Radii, apertures, thicknesses and reference focal lengths from export.
+    Published edge differs from the prescription by 0.142 mm. Verify retention.
+lens_check:
+  tier: prescription
+  digest: 7400d3ecbd53ae045621d198f78379c2c6eed4e4a519131249b51592f3a09a1a
+  bfl_error_mm: -0.004824
+  bfl_tolerance_mm: 0.1241

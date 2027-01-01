@@ -1,0 +1,35 @@
+part_number: 48-319
+vendor: Edmund Optics
+description: 25.0mm Dia. x -200 FL, Uncoated, UV Plano-Concave Lens
+kind: lens
+optical:
+  wavelength_range_nm:
+  - 200.0
+  - 2200.0
+  coating: Uncoated
+  r1: -91.69
+  r2: .inf
+  thickness: 2.5
+  material: FUSED_SILICA
+  clear_aperture: 24.0
+mechanical:
+  diameter: 25.0
+  edge_thickness: 3.32
+nominal:
+  wavelength_nm: 587.6
+  efl: -200.0
+  bfl: -201.71
+commercial:
+  url: https://www.edmundoptics.eu/p/250mm-dia-x200-fl-uncoated-uv-plano-concave-lens/8559/
+  checked: '2027-01-01'
+source:
+  url: https://www.edmundoptics.eu/p/250mm-dia-x200-fl-uncoated-uv-plano-concave-lens/8559/
+  checked: '2027-01-01'
+  table_url: https://www.edmundoptics.eu/Catalog/productfamily/exportproductgridtoexcel?productFamilyID=12414&filterSelections=
+  table_sha256: 23c42358eaf08aadf05bec3113068846d484b81f0bd4ffd855b135f80edb8bea
+  note: Edmund family 12414, stock 48-319. Radii, apertures, thicknesses and reference focal lengths from export.
+lens_check:
+  tier: prescription
+  digest: 957cf6186b12fa25f28c13ed9087cffc66f731f077f129360dde7e99a698c49b
+  bfl_error_mm: 0.00125
+  bfl_tolerance_mm: 2.0171

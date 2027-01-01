@@ -1,0 +1,63 @@
+part_number: LA1145-C-ML
+vendor: Thorlabs
+description: 'Ø2" N-BK7 Plano-Convex Lens, SM2-Threaded Mount, f = 75 mm, ARC: 1050 - 1700 nm'
+kind: lens
+optical:
+  material: N-BK7
+  r1: 38.63
+  r2: .inf
+  thickness: 12.52
+  clear_aperture: 45.72
+  coating: C broadband AR
+  wavelength_range_nm:
+  - 1050
+  - 1700
+mechanical:
+  diameter: 50.8
+  cell_thread: SM2
+  cell:
+    front: -6.44
+    back: 10.07
+    diameter: 55.88
+    thread_start: 7.022
+    thread_diameter: 51.689
+    exit_bore: 48.26
+    seat: 6.26
+    ring_front: -0.08253775
+    ring_back: 2.45746225
+    ring_bore: 48.26
+    ring_land: 49.139882
+    ring_bevel: 0.254
+    ring_shift: 0.0
+    male_first: 0.762
+    male_last: 2.608059
+    step_major: 51.689
+nominal:
+  wavelength_nm: 587.6
+  efl: 74.8
+  bfl: 66.5
+commercial:
+  url: https://www.thorlabs.com/item/LA1145-C-ML
+  checked: '2027-01-01'
+source:
+  url: https://www.thorlabs.com/item/LA1145-C-ML
+  checked: '2027-01-01'
+  note: Glass and cell measured from the mounted STEP. Ring seated against the curved face. Per-surface coating
+    losses omitted.
+  drawing_url: https://media.thorlabs.com/globalassets/items/l/la/la1/la1145-c-ml/ttn039517-e0w.pdf
+  drawing_sha256: 134706d0efba01a86845ddb2b15667dd77c14c579a6d2121570ef979bd27e54f
+  step_url: https://media.thorlabs.com/globalassets/items/l/la/la1/la1145-c-ml/ttn039517-e0w.step
+  step_sha256: b4cefb0b7121d33cbca2382dcd7cf540226d1db7acbc98d855cd2c7309e8c366
+  step_origin:
+  - -0.0
+  - 0.0
+  - -1.815
+  step_axis:
+  - 0
+  - 0
+  - 1
+lens_check:
+  tier: prescription
+  digest: 8741b881f0301bfef78d4c0c71dcd805e6f192292b8c144c51e5b7afe0bc9fb9
+  bfl_error_mm: -0.005551
+  bfl_tolerance_mm: 0.665

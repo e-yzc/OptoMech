@@ -1,0 +1,36 @@
+part_number: 45-698
+vendor: Edmund Optics
+description: 6.0mm Dia. x -12 FL, Uncoated, UV Plano-Concave Lens
+kind: lens
+optical:
+  wavelength_range_nm:
+  - 200.0
+  - 2200.0
+  coating: Uncoated
+  r1: -5.5
+  r2: .inf
+  thickness: 2.0
+  material: FUSED_SILICA
+  clear_aperture: 5.4
+mechanical:
+  diameter: 6.0
+nominal:
+  wavelength_nm: 587.6
+  efl: -12.0
+  bfl: -13.38
+  edge_thickness: 2.71
+commercial:
+  url: https://www.edmundoptics.eu/p/60mm-dia-x12-fl-uncoated-uv-plano-concave-lens/6162/
+  checked: '2027-01-01'
+source:
+  url: https://www.edmundoptics.eu/p/60mm-dia-x12-fl-uncoated-uv-plano-concave-lens/6162/
+  checked: '2027-01-01'
+  table_url: https://www.edmundoptics.eu/Catalog/productfamily/exportproductgridtoexcel?productFamilyID=12414&filterSelections=
+  table_sha256: 23c42358eaf08aadf05bec3113068846d484b81f0bd4ffd855b135f80edb8bea
+  note: Edmund family 12414, stock 45-698. Radii, apertures, thicknesses and reference focal lengths from export.
+    Published edge differs from the prescription by 0.180 mm. Verify retention.
+lens_check:
+  tier: prescription
+  digest: bdc3288abcac3dd38a5c1ab70bf453aa273e5f8c53e8cf54d5181fe7b8dffddf
+  bfl_error_mm: 0.012077
+  bfl_tolerance_mm: 0.1338

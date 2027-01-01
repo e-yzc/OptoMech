@@ -1,0 +1,37 @@
+part_number: LB1811-C
+vendor: Thorlabs
+description: 'N-BK7 Bi-Convex Lens, Ø1", f = 35.0 mm, ARC: 1050 - 1700 nm'
+kind: lens
+optical:
+  material: N-BK7
+  r1: 34.86
+  r2: -34.86
+  thickness: 6.79
+  clear_aperture: 22.86
+  coating: C broadband AR
+  wavelength_range_nm:
+  - 1050
+  - 1700
+mechanical:
+  diameter: 25.4
+nominal:
+  wavelength_nm: 632.8
+  efl: 35.0
+  bfl: 32.7
+commercial:
+  url: https://www.thorlabs.com/item/LB1811-C
+  checked: '2027-01-01'
+source:
+  url: https://www.thorlabs.com/item/LB1811-C
+  checked: '2027-01-01'
+  geometry_from:
+  - LB1811-A
+  - LB1811-B
+  note: Geometry and nominal EFL/BFL inferred from matching LB1811-A and LB1811-B prescriptions. The target listing
+    confirms shape, substrate, diameter, nominal focal length and coating band. Check the target drawing before
+    assembly. Per-surface coating losses are omitted.
+lens_check:
+  tier: prescription
+  digest: 5cfc1bed8d70a728ef5b0a4fb258205795e836139955343f2ab0b8d8900573fd
+  bfl_error_mm: -0.019966
+  bfl_tolerance_mm: 0.327

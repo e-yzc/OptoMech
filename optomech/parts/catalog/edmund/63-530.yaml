@@ -1,0 +1,63 @@
+part_number: 63-530
+vendor: Edmund Optics
+description: N-SF5 double-convex lens, 5 mm diameter, f = 5 mm at 587.6 nm, uncoated
+kind: lens
+optical:
+  wavelength_range_nm:
+  - 380
+  - 2500
+  coating: uncoated
+  r1: 6.18
+  r2: -6.18
+  thickness: 2.5
+  material: N-SF5
+  clear_aperture: 4.5
+mechanical:
+  diameter: 5.0
+  edge_thickness: 1.44
+  step:
+    url: https://www.edmundoptics.eu/document/download/384763
+    origin:
+    - 0
+    - 0
+    - 1.25
+    x:
+    - 1
+    - 0
+    - 0
+    z:
+    - 0
+    - 0
+    - 1
+    audit:
+      checked: 2027-01-01
+      status: agrees
+      decimals: 6
+      sha256: 0618a6ddac3808ae8f878d4fe8f9f0c1acff2a691fd1396fa084c3fcef26e793
+      bytes: 9752
+      record: a8c230e9f936abbf
+      measured:
+        diameter: 5.0
+        thickness: 2.5
+        r1: 6.18
+        r2: -6.18
+        edge_thickness: 1.443521
+        rim_lands:
+        - - -0.721761
+          - 0.721761
+  rim_lands:
+  - - -0.721761
+    - 0.721761
+nominal:
+  wavelength_nm: 587.6
+  efl: 5.0
+  bfl: 4.19
+commercial:
+  checked: 2027-01-01
+  url: https://www.edmundoptics.eu/p/5mm-dia-x-5mm-fl-uncoated-double-convex-lens/18167/
+source:
+  checked: 2027-01-01
+  url: https://www.edmundoptics.eu/document/download/377232
+  note: Uncoated singlet. Prescription, reference edge thickness and focal lengths from drawing at 587.6 nm.
+    Product page supplies the wavelength range.
+  drawing_sha256: 1ea8e9d885c44c5eb98d0652f177cd4d8bca93cf7e7f02db043abe0d5dd86e6d

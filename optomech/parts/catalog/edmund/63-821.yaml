@@ -1,0 +1,36 @@
+part_number: 63-821
+vendor: Edmund Optics
+description: 6mm Dia. x 24mm FL, VIS-NIR Coated, UV Double-Convex Lens
+kind: lens
+optical:
+  wavelength_range_nm:
+  - 400.0
+  - 1000.0
+  coating: VIS-NIR (400-1000nm)
+  r1: 21.69
+  r2: -21.69
+  thickness: 2.0
+  material: FUSED_SILICA
+  clear_aperture: 5.4
+mechanical:
+  diameter: 6.0
+  edge_thickness: 1.58
+nominal:
+  wavelength_nm: 587.6
+  efl: 24.0
+  bfl: 23.31
+commercial:
+  url: https://www.edmundoptics.eu/p/6mm-dia-x-24mm-fl-vis-nir-coated-uv-double-convex-lens/18535/
+  checked: '2027-01-01'
+source:
+  url: https://www.edmundoptics.eu/p/6mm-dia-x-24mm-fl-vis-nir-coated-uv-double-convex-lens/18535/
+  checked: '2027-01-01'
+  table_url: https://www.edmundoptics.eu/Catalog/productfamily/exportproductgridtoexcel?productFamilyID=12412&filterSelections=
+  table_sha256: 6a5f5be14385fa39172dd494dfedcdd62ef7deca621412ce786176cdd9c2ae77
+  note: Edmund family 12412, stock 63-821. Radii, apertures, thicknesses and reference focal lengths from export.
+    Coating is identified by band only. Per-surface AR losses are not specified in this model.
+lens_check:
+  tier: prescription
+  digest: c4a3200ec222c668157e03ea7c618a8292cd83383380ee9f013be86fe05b8e75
+  bfl_error_mm: -0.002713
+  bfl_tolerance_mm: 0.2331

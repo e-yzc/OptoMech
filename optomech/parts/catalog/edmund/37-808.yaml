@@ -1,0 +1,35 @@
+part_number: 37-808
+vendor: Edmund Optics
+description: 15.0mm Dia. x 50.0mm FL, Uncoated, Plano-Convex Lens
+kind: lens
+optical:
+  wavelength_range_nm:
+  - 350.0
+  - 2200.0
+  coating: Uncoated
+  r1: 25.84
+  r2: .inf
+  thickness: 2.5
+  material: N-BK7
+  clear_aperture: 14.0
+mechanical:
+  diameter: 15.0
+  edge_thickness: 1.39
+nominal:
+  wavelength_nm: 587.6
+  efl: 50.0
+  bfl: 48.35
+commercial:
+  url: https://www.edmundoptics.eu/p/150mm-dia-x-500mm-fl-uncoated-plano-convex-lens/38889/
+  checked: '2027-01-01'
+source:
+  url: https://www.edmundoptics.eu/p/150mm-dia-x-500mm-fl-uncoated-plano-convex-lens/38889/
+  checked: '2027-01-01'
+  table_url: https://www.edmundoptics.eu/Catalog/productfamily/exportproductgridtoexcel?productFamilyID=12002&filterSelections=
+  table_sha256: 35abe962ffee24f0c74ae4d2d91287c085a61b60bb5ee11aad55ba332dcfcd4f
+  note: Edmund family 12002, stock 37-808. Radii, apertures, thicknesses and reference focal lengths from export.
+lens_check:
+  tier: prescription
+  digest: 94729a0ba00cdb6a9c53d6ce46fe44cec2d182d7e51c435031fa3a332af838d4
+  bfl_error_mm: 0.001941
+  bfl_tolerance_mm: 0.48350000000000004

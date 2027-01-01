@@ -1,0 +1,36 @@
+part_number: 38-267
+vendor: Edmund Optics
+description: 35.0mm Dia. x 35.0mm FL, MgF2 Coated, Plano-Convex Lens
+kind: lens
+optical:
+  wavelength_range_nm:
+  - 400.0
+  - 700.0
+  coating: MgF2 (400-700nm)
+  r1: 27.47
+  r2: .inf
+  thickness: 8.0
+  material: N-SF11
+  clear_aperture: 34.0
+mechanical:
+  diameter: 35.0
+  edge_thickness: 1.7
+nominal:
+  wavelength_nm: 587.6
+  efl: 35.0
+  bfl: 30.52
+commercial:
+  url: https://www.edmundoptics.eu/p/38267/39206/
+  checked: '2027-01-01'
+source:
+  url: https://www.edmundoptics.eu/p/38267/39206/
+  checked: '2027-01-01'
+  table_url: https://www.edmundoptics.eu/Catalog/productfamily/exportproductgridtoexcel?productFamilyID=13462&filterSelections=
+  table_sha256: 252eccebe309b41b5c2c1506271ee3291e27428cd0a23b5ea5daa7d5580c3687
+  note: Edmund family 13462, stock 38-267. Radii, apertures, thicknesses and reference focal lengths from export.
+    Coating is identified by band only. Per-surface AR losses are not specified in this model.
+lens_check:
+  tier: prescription
+  digest: d55518558abfe14856f555820a969fdfc1a56bea76b52e0f546b2d16f5a7fbe5
+  bfl_error_mm: 0.003868
+  bfl_tolerance_mm: 0.3052

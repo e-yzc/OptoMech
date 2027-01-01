@@ -1,0 +1,39 @@
+part_number: 26-617
+vendor: Edmund Optics
+description: 50mm Dia. x 200mm FL, VIS 0° Coated, UV Double-Convex Lens
+kind: lens
+optical:
+  wavelength_range_nm:
+  - 425.0
+  - 675.0
+  coating: VIS 0° (425-675nm)
+  r1: 182.65
+  r2: -182.65
+  thickness: 4.67
+  material: fused silica
+  clear_aperture: 49.0
+mechanical:
+  diameter: 50.0
+  edge_thickness: 1.23
+nominal:
+  wavelength_nm: 587.6
+  efl: 200.0
+  bfl: 198.39
+commercial:
+  url: https://www.edmundoptics.eu/p/50mm-dia-x-200mm-fl-vis-0-coated-uv-double-convex-lens/51774/
+  checked: '2027-01-01'
+source:
+  url: https://www.edmundoptics.eu/p/50mm-dia-x-200mm-fl-vis-0-coated-uv-double-convex-lens/51774/
+  checked: '2027-01-01'
+  table_url: https://www.edmundoptics.eu/Catalog/productfamily/exportproductgridtoexcel?productFamilyID=12412&filterSelections=
+  table_sha256: 6a5f5be14385fa39172dd494dfedcdd62ef7deca621412ce786176cdd9c2ae77
+  note: Drawing supersedes conflicting family export for both radii and edge thickness. Coating losses omitted.
+  drawing_url: https://www.edmundoptics.com/ViewDocument/prnt_26617.pdf
+  drawing_sha256: 39e78b4f0c2e8bb89bb808cef618096d95fd51c945512319ea1ff9ce0c3718c9
+  table_radius: 205.86
+  table_edge: 2.0
+lens_check:
+  tier: drawing
+  digest: 319796c1390b7d3f43de824117b33c83d08ac9cf1443a7d3f5749987b28e294c
+  bfl_error_mm: 0.004745
+  bfl_tolerance_mm: 1.9839

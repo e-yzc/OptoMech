@@ -1,0 +1,36 @@
+part_number: 46-290
+vendor: Edmund Optics
+description: 18mm Dia. x 20mm FL, UV-AR Coated, UV Double-Convex Lens
+kind: lens
+optical:
+  wavelength_range_nm:
+  - 250.0
+  - 425.0
+  coating: UV-AR (250-425nm)
+  r1: 17.05
+  r2: -17.05
+  thickness: 7.64
+  material: FUSED_SILICA
+  clear_aperture: 17.0
+mechanical:
+  diameter: 18.0
+  edge_thickness: 2.5
+nominal:
+  wavelength_nm: 587.6
+  efl: 20.0
+  bfl: 17.18
+commercial:
+  url: https://www.edmundoptics.eu/p/18mm-dia-x-20mm-fl-uv-ar-coated-uv-double-convex-lens/6735/
+  checked: '2027-01-01'
+source:
+  url: https://www.edmundoptics.eu/p/18mm-dia-x-20mm-fl-uv-ar-coated-uv-double-convex-lens/6735/
+  checked: '2027-01-01'
+  table_url: https://www.edmundoptics.eu/Catalog/productfamily/exportproductgridtoexcel?productFamilyID=12412&filterSelections=
+  table_sha256: 6a5f5be14385fa39172dd494dfedcdd62ef7deca621412ce786176cdd9c2ae77
+  note: Edmund family 12412, stock 46-290. Radii, apertures, thicknesses and reference focal lengths from export.
+    Coating is identified by band only. Per-surface AR losses are not specified in this model.
+lens_check:
+  tier: prescription
+  digest: 96bcf2697a4cf96168c8ced6ac229615b6857c4a36a6d61d5ef042f947acbe6d
+  bfl_error_mm: 0.005942
+  bfl_tolerance_mm: 0.1718

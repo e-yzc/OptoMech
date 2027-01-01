@@ -667,19 +667,26 @@ def light_reaches(scene: Scene) -> dict[str, set[str]]:
     return out
 
 
+def _outside_spec(optical: dict, wavelength: float) -> bool:
+    if lines := optical.get("coating_lines_nm"):
+        return wavelength not in lines
+    band = optical.get("wavelength_range_nm")
+    return band is not None and not band[0] <= wavelength <= band[1]
+
+
 def parts_to_check(scene: Scene) -> list:
     from ..parts import catalog
 
     # No diagnostic trace is needed when every source is in band.
-    return [el for el in scene.elements if el.part and (band := catalog.wavelength_range_nm(el.part)) is not None
-            and any(not band[0] <= src.wavelength_nm <= band[1] for src in scene.sources)]
+    return [el for el in scene.elements if el.part and (optical := catalog.load_part(el.part).get("optical"))
+            and any(_outside_spec(optical, src.wavelength_nm) for src in scene.sources)]
 
 
 def wavelength_mismatches(scene: Scene, reached: dict[str, set[str]] | None = None) -> list[dict]:
     """Catalog optics used outside the band their coating (or glass) is specified for: one entry per element and
     source wavelength outside the part's optical.wavelength_range_nm, for the sources whose light meets the element
     (light_reaches, else `reached`): a mirror that turns one laser is not judged against another laser's colour.
-    Parts without a range are not judged."""
+    Line coatings match only the listed wavelengths. Unspecified optics are not judged."""
     from ..parts import catalog
 
     judged = parts_to_check(scene)
@@ -690,16 +697,22 @@ def wavelength_mismatches(scene: Scene, reached: dict[str, set[str]] | None = No
     out = []
     for el in judged:
         assert el.part is not None
-        band = catalog.wavelength_range_nm(el.part)
-        assert band is not None
+        optical = catalog.load_part(el.part)["optical"]
+        if lines := optical.get("coating_lines_nm"):
+            spec = {"coating_lines_nm": lines}
+            label = "/".join(f"{x:g}" for x in lines)
+        else:
+            band = optical["wavelength_range_nm"]
+            spec = {"range_nm": band}
+            label = f"{band[0]:g}-{band[1]:g}"
         meets = reached.get(el.name, set())
         for src in scene.sources:
-            if src.name in meets and not band[0] <= src.wavelength_nm <= band[1]:
-                coating = (catalog.load_part(el.part).get("optical") or {}).get("coating")
+            if src.name in meets and _outside_spec(optical, src.wavelength_nm):
+                coating = optical.get("coating")
                 out.append({"element": el.name, "part": el.part, "source": src.name,
-                            "wavelength_nm": src.wavelength_nm, "range_nm": [band[0], band[1]],
+                            "wavelength_nm": src.wavelength_nm, **spec,
                             "message": f"'{el.name}' ({el.part}{f', {coating}' if coating else ''}) is specified for "
-                                       f"{band[0]:g}-{band[1]:g} nm, but the light of source '{src.name}' at "
+                                       f"{label} nm, but the light of source '{src.name}' at "
                                        f"{src.wavelength_nm:g} nm meets it. Use a part whose coating covers it."})
     return out
 
@@ -1119,4 +1132,9 @@ def summarize(scene: Scene, res: TraceResult, use_vendor: bool = False, collisio
                if src.fiber_port and src.spectral_parent in (None, src.name)})
     if fc:
         report["fiber_ports"] = fc
+    from ..mechanics import objectives
+
+    barrels = {el.name: objectives.report(el) for el in scene.elements if objectives.is_objective(el)}
+    if barrels:
+        report["objectives"] = barrels
     return report

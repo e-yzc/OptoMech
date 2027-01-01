@@ -8,6 +8,10 @@ inline Body optic_box(const Element& e, Records& records, const double* edge, bo
     using report_format::supported;
     const auto& u=e.axis;
     const double yaw=std::hypot(u[0],u[1])>1e-9 ? std::atan2(u[1],u[0]) : 0.;
+    if (e.objective) {
+        const auto& o = *e.objective;
+        return axial_box(e.position,u,o.diameter/2,o.shoulder-o.thread_length,o.nose);
+    }
     if (e.type=="prism") {
         supported(!e.prism_corners.empty());
         const auto axes=frame(yaw,0);

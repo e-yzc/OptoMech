@@ -1,0 +1,64 @@
+part_number: LC1060-ML
+vendor: Thorlabs
+description: Ø1/2" N-BK7 Plano-Concave Lens, SM05-Threaded Mount, f = -30.0 mm, Uncoated
+kind: lens
+optical:
+  material: N-BK7
+  r1: -15.43
+  r2: .inf
+  thickness: 3.0
+  clear_aperture: 11.43
+  coating: uncoated
+  wavelength_range_nm:
+  - 350
+  - 2000
+mechanical:
+  diameter: 12.7
+  cell_thread: SM05
+  cell:
+    front: -8.66
+    back: 4.294
+    diameter: 17.78
+    thread_start: 2.262
+    thread_diameter: 13.589
+    exit_bore: 11.43
+    seat: 1.5
+    ring_front: -4.45519202
+    ring_back: -2.80419202
+    ring_bore: 11.049
+    ring_land: 11.049
+    ring_bevel: 0.0
+    ring_shift: 0.0
+    male_first: 0.762
+    male_last: 1.592059
+    step_major: 13.589
+  flat_rim_width: 0.141421356
+nominal:
+  wavelength_nm: 587.6
+  efl: -29.9
+  bfl: -31.8
+commercial:
+  url: https://www.thorlabs.com/item/LC1060-ML
+  checked: '2027-01-01'
+source:
+  url: https://www.thorlabs.com/item/LC1060-ML
+  checked: '2027-01-01'
+  note: Glass and cell measured from the mounted STEP. Ring seated against the curved face. Per-surface coating
+    losses omitted. STEP bevel limits spherical contact to radius 6.208579 mm. Model rim flattened beyond contact.
+  drawing_url: https://media.thorlabs.com/globalassets/items/l/lc/lc1/lc1060-ml/ttn045245-e0w.pdf
+  drawing_sha256: 1e04b3c31b9c90cca396c7b003e8fc8f3351575e8c92e47963f6995e6612bc99
+  step_url: https://media.thorlabs.com/globalassets/items/l/lc/lc1/lc1060-ml/ttn045245-e0w.step
+  step_sha256: 1d06f5555939f5a7d0719f61c13f27d913942f65365efe964fecda64cf6ca972
+  step_origin:
+  - -2.183
+  - 0.0
+  - 0.0
+  step_axis:
+  - -1
+  - 0
+  - 0
+lens_check:
+  tier: prescription
+  digest: 8ca11113f72080aafd567c1f61c11b314359cd738bfe26fc449e36c60b205372
+  bfl_error_mm: -0.034749
+  bfl_tolerance_mm: 0.318

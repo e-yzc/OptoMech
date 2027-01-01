@@ -1,0 +1,35 @@
+part_number: 88-169
+vendor: Edmund Optics
+description: 50mm Dia. x 150mm FL Uncoated Calcium Fluoride PCX Lens
+kind: lens
+optical:
+  wavelength_range_nm:
+  - 200.0
+  - 7000.0
+  coating: Uncoated
+  r1: 69.31
+  r2: .inf
+  thickness: 7.0
+  material: CaF2
+  clear_aperture: 45.0
+mechanical:
+  diameter: 50.0
+  edge_thickness: 2.33
+nominal:
+  wavelength_nm: 266.0
+  efl: 150.0
+  bfl: 145.21
+commercial:
+  url: https://www.edmundoptics.eu/p/50mm-dia-x-150mm-fl-calcium-fluoride-pcx-lens/30446/
+  checked: '2027-01-01'
+source:
+  url: https://www.edmundoptics.eu/p/50mm-dia-x-150mm-fl-calcium-fluoride-pcx-lens/30446/
+  checked: '2027-01-01'
+  table_url: https://www.edmundoptics.eu/Catalog/productfamily/exportproductgridtoexcel?productFamilyID=14808&filterSelections=
+  table_sha256: 740d80bdec6b0c601ca9f6e60a6feae790c40730c88017e1bab3c6c13344e32c
+  note: Edmund family 14808, stock 88-169. Radii, apertures, thicknesses and reference focal lengths from export.
+lens_check:
+  tier: prescription
+  digest: 75dd78b64cc71925751a99788aa18a62528c606d97af4dd6665c270a90365f1f
+  bfl_error_mm: -0.006298
+  bfl_tolerance_mm: 1.4521000000000002

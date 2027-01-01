@@ -1,0 +1,36 @@
+part_number: 22-197
+vendor: Edmund Optics
+description: 9mm Dia. x 13.5mm FL, VIS-EXT Coated, UV Double-Convex Lens
+kind: lens
+optical:
+  wavelength_range_nm:
+  - 350.0
+  - 700.0
+  coating: VIS-EXT (350-700nm)
+  r1: 11.84
+  r2: -11.84
+  thickness: 3.3
+  material: FUSED_SILICA
+  clear_aperture: 8.1
+mechanical:
+  diameter: 9.0
+  edge_thickness: 1.52
+nominal:
+  wavelength_nm: 587.6
+  efl: 13.5
+  bfl: 12.32
+commercial:
+  url: https://www.edmundoptics.eu/p/9mm-dia-x-135mm-fl-vis-ext-coated-uv-double-convex-lens/48228/
+  checked: '2027-01-01'
+source:
+  url: https://www.edmundoptics.eu/p/9mm-dia-x-135mm-fl-vis-ext-coated-uv-double-convex-lens/48228/
+  checked: '2027-01-01'
+  table_url: https://www.edmundoptics.eu/Catalog/productfamily/exportproductgridtoexcel?productFamilyID=12412&filterSelections=
+  table_sha256: 6a5f5be14385fa39172dd494dfedcdd62ef7deca621412ce786176cdd9c2ae77
+  note: Edmund family 12412, stock 22-197. Radii, apertures, thicknesses and reference focal lengths from export.
+    Coating is identified by band only. Per-surface AR losses are not specified in this model.
+lens_check:
+  tier: prescription
+  digest: e4597f34a125cb90b1feae19cb5ea9786c79762d8dda5dbc1439071fcc76c5ed
+  bfl_error_mm: 0.001142
+  bfl_tolerance_mm: 0.1232

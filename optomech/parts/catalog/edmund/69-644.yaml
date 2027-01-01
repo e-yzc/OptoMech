@@ -1,0 +1,35 @@
+part_number: 69-644
+vendor: Edmund Optics
+description: 25mm Dia. x 150mm FL, Uncoated, Ge Plano-Convex Lens
+kind: lens
+optical:
+  wavelength_range_nm:
+  - 2000.0
+  - 14000.0
+  coating: Uncoated
+  r1: 450.58
+  r2: .inf
+  thickness: 3.0
+  material: Ge
+  clear_aperture: 24.0
+mechanical:
+  diameter: 25.0
+  edge_thickness: 2.83
+nominal:
+  wavelength_nm: 10600.0
+  efl: 150.0
+  bfl: 149.25
+commercial:
+  url: https://www.edmundoptics.eu/p/25mm-dia-x-150mm-fl-uncoated-ge-plano-convex-lens/23925/
+  checked: '2027-01-01'
+source:
+  url: https://www.edmundoptics.eu/p/25mm-dia-x-150mm-fl-uncoated-ge-plano-convex-lens/23925/
+  checked: '2027-01-01'
+  table_url: https://www.edmundoptics.eu/Catalog/productfamily/exportproductgridtoexcel?productFamilyID=14233&filterSelections=
+  table_sha256: 356c31a115e4241dc40877b0d4f4da03fdb5076399fc2bb5b68e3f1e38854b67
+  note: Edmund family 14233, stock 69-644. Radii, apertures, thicknesses and reference focal lengths from export.
+lens_check:
+  tier: prescription
+  digest: 04f243e28b8340e217981ac8c9ce10ad8ad35cf4bbef2dcef08649c3ab898514
+  bfl_error_mm: 0.016167
+  bfl_tolerance_mm: 1.4925

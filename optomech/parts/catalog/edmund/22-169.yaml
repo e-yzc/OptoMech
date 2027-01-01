@@ -1,0 +1,36 @@
+part_number: 22-169
+vendor: Edmund Optics
+description: 18mm Dia. x 40mm FL, NIR I Coated, UV Double-Convex Lens
+kind: lens
+optical:
+  wavelength_range_nm:
+  - 600.0
+  - 1050.0
+  coating: NIR I (600-1050nm)
+  r1: 35.99
+  r2: -35.99
+  thickness: 4.29
+  material: FUSED_SILICA
+  clear_aperture: 17.0
+mechanical:
+  diameter: 18.0
+  edge_thickness: 2.0
+nominal:
+  wavelength_nm: 587.6
+  efl: 40.0
+  bfl: 38.5
+commercial:
+  url: https://www.edmundoptics.eu/p/18mm-dia-x-40mm-fl-nir-i-coated-uv-double-convex-lens/48200/
+  checked: '2027-01-01'
+source:
+  url: https://www.edmundoptics.eu/p/18mm-dia-x-40mm-fl-nir-i-coated-uv-double-convex-lens/48200/
+  checked: '2027-01-01'
+  table_url: https://www.edmundoptics.eu/Catalog/productfamily/exportproductgridtoexcel?productFamilyID=12412&filterSelections=
+  table_sha256: 6a5f5be14385fa39172dd494dfedcdd62ef7deca621412ce786176cdd9c2ae77
+  note: Edmund family 12412, stock 22-169. Radii, apertures, thicknesses and reference focal lengths from export.
+    Coating is identified by band only. Per-surface AR losses are not specified in this model.
+lens_check:
+  tier: prescription
+  digest: 97fff1f455ba50b14890ac4e734364008a9edcbc2d418f604ddc58473f4c401f
+  bfl_error_mm: 0.001364
+  bfl_tolerance_mm: 0.385

@@ -1,0 +1,35 @@
+part_number: 22-426
+vendor: Edmund Optics
+description: 50mm Dia. x 50mm FL, Uncoated, UV Double-Convex Lens
+kind: lens
+optical:
+  wavelength_range_nm:
+  - 200.0
+  - 2200.0
+  coating: Uncoated
+  r1: 42.12
+  r2: -42.12
+  thickness: 21.8
+  material: FUSED_SILICA
+  clear_aperture: 49.0
+mechanical:
+  diameter: 50.0
+  edge_thickness: 5.36
+nominal:
+  wavelength_nm: 587.6
+  efl: 50.0
+  bfl: 41.87
+commercial:
+  url: https://www.edmundoptics.eu/p/50mm-dia-x-50mm-fl-uncoated-uv-double-convex-lens/48733/
+  checked: '2027-01-01'
+source:
+  url: https://www.edmundoptics.eu/p/50mm-dia-x-50mm-fl-uncoated-uv-double-convex-lens/48733/
+  checked: '2027-01-01'
+  table_url: https://www.edmundoptics.eu/Catalog/productfamily/exportproductgridtoexcel?productFamilyID=12412&filterSelections=
+  table_sha256: 6a5f5be14385fa39172dd494dfedcdd62ef7deca621412ce786176cdd9c2ae77
+  note: Edmund family 12412, stock 22-426. Radii, apertures, thicknesses and reference focal lengths from export.
+lens_check:
+  tier: prescription
+  digest: 8ea5d86723782f96036f3842ccc234feea19d4210330d33aefdf56965dbb9dc9
+  bfl_error_mm: -0.001553
+  bfl_tolerance_mm: 0.41869999999999996

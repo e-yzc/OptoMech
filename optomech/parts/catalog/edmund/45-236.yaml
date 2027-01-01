@@ -1,0 +1,36 @@
+part_number: 45-236
+vendor: Edmund Optics
+description: 9.0mm Dia. x 22mm FL, MgF2 Coated, Plano-Convex Lens
+kind: lens
+optical:
+  wavelength_range_nm:
+  - 400.0
+  - 700.0
+  coating: MgF2 (400-700nm)
+  r1: 11.37
+  r2: .inf
+  thickness: 1.93
+  material: N-BK7
+  clear_aperture: 8.1
+mechanical:
+  diameter: 9.0
+  edge_thickness: 1.0
+nominal:
+  wavelength_nm: 587.6
+  efl: 22.0
+  bfl: 20.73
+commercial:
+  url: https://www.edmundoptics.eu/p/90mm-dia-x-22mm-fl-mgfsub2sub-coated-plano-convex-lens/5718/
+  checked: '2027-01-01'
+source:
+  url: https://www.edmundoptics.eu/p/90mm-dia-x-22mm-fl-mgfsub2sub-coated-plano-convex-lens/5718/
+  checked: '2027-01-01'
+  table_url: https://www.edmundoptics.eu/Catalog/productfamily/exportproductgridtoexcel?productFamilyID=13462&filterSelections=
+  table_sha256: 252eccebe309b41b5c2c1506271ee3291e27428cd0a23b5ea5daa7d5580c3687
+  note: Edmund family 13462, stock 45-236. Radii, apertures, thicknesses and reference focal lengths from export.
+    Coating is identified by band only. Per-surface AR losses are not specified in this model.
+lens_check:
+  tier: prescription
+  digest: c6d1a8e44a8b54fd59ddb446a9f0d3e5b8e7a370ddc5d8852c7e512c5e236513
+  bfl_error_mm: -0.00158
+  bfl_tolerance_mm: 0.2073

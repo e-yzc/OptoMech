@@ -1,0 +1,35 @@
+part_number: 45-294
+vendor: Edmund Optics
+description: 20mm Dia. x 30mm FL Uncoated, Double-Convex Lens
+kind: lens
+optical:
+  wavelength_range_nm:
+  - 350.0
+  - 2200.0
+  coating: Uncoated
+  r1: 30.08
+  r2: -30.08
+  thickness: 5.3
+  material: N-BK7
+  clear_aperture: 19.0
+mechanical:
+  diameter: 20.0
+  edge_thickness: 1.88
+nominal:
+  wavelength_nm: 587.6
+  efl: 30.0
+  bfl: 28.2
+commercial:
+  url: https://www.edmundoptics.eu/p/20mm-dia-x-30mm-fl-uncoated-double-convex-lens/5778/
+  checked: '2027-01-01'
+source:
+  url: https://www.edmundoptics.eu/p/20mm-dia-x-30mm-fl-uncoated-double-convex-lens/5778/
+  checked: '2027-01-01'
+  table_url: https://www.edmundoptics.eu/Catalog/productfamily/exportproductgridtoexcel?productFamilyID=12004&filterSelections=
+  table_sha256: b2802a85fd91339c33f907ca49291d25494687b3a281f90d36d8c01e6444baff
+  note: Edmund family 12004, stock 45-294. Radii, apertures, thicknesses and reference focal lengths from export.
+lens_check:
+  tier: prescription
+  digest: c8a40d7d52d1b4866ff4c5063f142cbc5adead864b4b009ecdcdfafaf166eb16
+  bfl_error_mm: 0.001669
+  bfl_tolerance_mm: 0.282

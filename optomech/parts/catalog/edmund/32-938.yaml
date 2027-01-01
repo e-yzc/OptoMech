@@ -1,0 +1,35 @@
+part_number: 32-938
+vendor: Edmund Optics
+description: 15mm Dia. x 50mm FL Uncoated, Double-Convex Lens
+kind: lens
+optical:
+  wavelength_range_nm:
+  - 350.0
+  - 2200.0
+  coating: Uncoated
+  r1: 51.16
+  r2: -51.16
+  thickness: 3.0
+  material: N-BK7
+  clear_aperture: 14.0
+mechanical:
+  diameter: 15.0
+  edge_thickness: 1.9
+nominal:
+  wavelength_nm: 587.6
+  efl: 50.0
+  bfl: 49.0
+commercial:
+  url: https://www.edmundoptics.eu/p/15mm-dia-x-50mm-fl-uncoated-double-convex-lens/2707/
+  checked: '2027-01-01'
+source:
+  url: https://www.edmundoptics.eu/p/15mm-dia-x-50mm-fl-uncoated-double-convex-lens/2707/
+  checked: '2027-01-01'
+  table_url: https://www.edmundoptics.eu/Catalog/productfamily/exportproductgridtoexcel?productFamilyID=12004&filterSelections=
+  table_sha256: b2802a85fd91339c33f907ca49291d25494687b3a281f90d36d8c01e6444baff
+  note: Edmund family 12004, stock 32-938. Radii, apertures, thicknesses and reference focal lengths from export.
+lens_check:
+  tier: prescription
+  digest: e843806a3ad2bfdbaebd2c6da0b237bad383fc3d3554c3b41bc3444165e2fd66
+  bfl_error_mm: -0.0024
+  bfl_tolerance_mm: 0.49

@@ -1,0 +1,63 @@
+part_number: LC1315-B-ML
+vendor: Thorlabs
+description: 'Ø2" N-BK7 Plano-Concave Lens, SM2-Threaded Mount, f = -75 mm, ARC: 650-1050 nm'
+kind: lens
+optical:
+  material: N-BK7
+  r1: -38.59
+  r2: .inf
+  thickness: 3.5
+  clear_aperture: 45.72
+  coating: 'B: broadband AR 650-1050 nm'
+  wavelength_range_nm:
+  - 650
+  - 1050
+mechanical:
+  diameter: 50.8
+  cell_thread: SM2
+  cell:
+    front: -17.3
+    back: 5.56
+    diameter: 55.88
+    thread_start: 2.512
+    thread_diameter: 51.689
+    exit_bore: 48.26
+    seat: 1.75
+    ring_front: -13.82783829
+    ring_back: -11.28783829
+    ring_bore: 48.26
+    ring_land: 49.139882
+    ring_bevel: 0.254
+    ring_shift: 0.0
+    male_first: 0.762
+    male_last: 2.608059
+    step_major: 51.689
+nominal:
+  wavelength_nm: 587.6
+  efl: -74.7
+  bfl: -77.0
+commercial:
+  url: https://www.thorlabs.com/item/LC1315-B-ML
+  checked: '2027-01-01'
+source:
+  url: https://www.thorlabs.com/item/LC1315-B-ML
+  checked: '2027-01-01'
+  note: Glass and cell measured from the mounted STEP. Ring seated against the curved face. Per-surface coating
+    losses omitted.
+  drawing_url: https://media.thorlabs.com/globalassets/items/l/lc/lc1/lc1315-b-ml/ttn045326-e0w.pdf
+  drawing_sha256: 62a4db92e90abbf84ca947060b715881effd4b585fe3cb75ddd67d5112bc1811
+  step_url: https://media.thorlabs.com/globalassets/items/l/lc/lc1/lc1315-b-ml/ttn045326-e0w.step
+  step_sha256: a2995ee8ef31b2e7845fd2c31e9e16d169c0a298e8f32f70ae0e3152677f2090
+  step_origin:
+  - -5.87
+  - -0.0
+  - 0.0
+  step_axis:
+  - -1
+  - 0
+  - 0
+lens_check:
+  tier: prescription
+  digest: eb16a8cb3349eb8fad0c9fc063c813777854499e5695d8118738c76ea3a889d1
+  bfl_error_mm: 0.021231
+  bfl_tolerance_mm: 0.77

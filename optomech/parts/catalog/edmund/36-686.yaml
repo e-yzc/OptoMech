@@ -1,0 +1,35 @@
+part_number: 36-686
+vendor: Edmund Optics
+description: 18mm Dia x 27mm FL Uncoated, UV Plano-Convex Lens
+kind: lens
+optical:
+  wavelength_range_nm:
+  - 200.0
+  - 2200.0
+  coating: Uncoated
+  r1: 12.38
+  r2: .inf
+  thickness: 5.5
+  material: FUSED_SILICA
+  clear_aperture: 17.0
+mechanical:
+  diameter: 18.0
+  edge_thickness: 1.62
+nominal:
+  wavelength_nm: 587.6
+  efl: 27.0
+  bfl: 23.23
+commercial:
+  url: https://www.edmundoptics.eu/p/18mm-dia-x-27mm-fl-uncoated-uv-plano-convex-lens/37045/
+  checked: '2027-01-01'
+source:
+  url: https://www.edmundoptics.eu/p/18mm-dia-x-27mm-fl-uncoated-uv-plano-convex-lens/37045/
+  checked: '2027-01-01'
+  table_url: https://www.edmundoptics.eu/Catalog/productfamily/exportproductgridtoexcel?productFamilyID=12410&filterSelections=
+  table_sha256: 1fbe3b087b2a805694978ea7eecaef503628a3f87f509df80f8ce2d00dc96064
+  note: Edmund family 12410, stock 36-686. Radii, apertures, thicknesses and reference focal lengths from export.
+lens_check:
+  tier: prescription
+  digest: 1ff0a1865333cdb96c23520addc465277b135dfb49c7a6261ce9dcf056e6ffed
+  bfl_error_mm: 0.00221
+  bfl_tolerance_mm: 0.2323

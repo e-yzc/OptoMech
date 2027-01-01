@@ -1,0 +1,63 @@
+part_number: LA1631-B-ML
+vendor: Thorlabs
+description: 'Ø1" N-BK7 Plano-Convex Lens, SM1-Threaded Mount, f = 450 mm, ARC: 650 - 1050 nm'
+kind: lens
+optical:
+  material: N-BK7
+  r1: 232.559
+  r2: .inf
+  thickness: 2.4
+  clear_aperture: 22.86
+  coating: 'B: broadband AR 650-1050 nm'
+  wavelength_range_nm:
+  - 650
+  - 1050
+mechanical:
+  diameter: 25.4
+  cell_thread: SM1
+  cell:
+    front: -6.4199998
+    back: 5.0100002
+    diameter: 30.48
+    thread_start: 1.9620002
+    thread_diameter: 26.289
+    exit_bore: 24.003
+    seat: 1.2
+    ring_front: -2.93702742
+    ring_back: -0.90502742
+    ring_bore: 22.9108
+    ring_land: 23.4188
+    ring_bevel: 0.254
+    ring_shift: 0.0
+    male_first: 0.762
+    male_last: 3.048
+    step_major: 26.289
+nominal:
+  wavelength_nm: 587.6
+  efl: 450.0
+  bfl: 448.4
+commercial:
+  url: https://www.thorlabs.com/item/LA1631-B-ML
+  checked: '2027-01-01'
+source:
+  url: https://www.thorlabs.com/item/LA1631-B-ML
+  checked: '2027-01-01'
+  note: Glass and cell measured from the mounted STEP. Ring seated against the curved face. Per-surface coating
+    losses omitted.
+  drawing_url: https://media.thorlabs.com/globalassets/items/l/la/la1/la1631-b-ml/la1631-b-ml-e0w.pdf
+  drawing_sha256: af9a0c1ad904528c14cbc491063b606077b5230ef1745e1ce28eaa64432d0bf9
+  step_url: https://media.thorlabs.com/globalassets/items/l/la/la1/la1631-b-ml/la1631-b-ml-e0w.step
+  step_sha256: 02e83af90651d3f11ed952a6f15a681a16cc4e8ae1ee57c3c298a454a06dd086
+  step_origin:
+  - 550.75612635
+  - 946.40339163
+  - 1280.06557384
+  step_axis:
+  - 0
+  - 0
+  - 1
+lens_check:
+  tier: prescription
+  digest: 18774c7b06dd36cd1410f0ed90b9f3fb0675f4eaa8f7ed0adb08133a82ccf13e
+  bfl_error_mm: 0.017145
+  bfl_tolerance_mm: 4.484

@@ -1,0 +1,36 @@
+part_number: 45-380
+vendor: Edmund Optics
+description: 9.0mm Dia. x -9 FL, Uncoated, Plano-Concave Lens
+kind: lens
+optical:
+  wavelength_range_nm:
+  - 400.0
+  - 2500.0
+  coating: Uncoated
+  r1: -7.07
+  r2: .inf
+  thickness: 2.25
+  material: N-SF11
+  clear_aperture: 8.1
+mechanical:
+  diameter: 9.0
+nominal:
+  wavelength_nm: 587.6
+  efl: -9.0
+  bfl: -10.21
+  edge_thickness: 3.63
+commercial:
+  url: https://www.edmundoptics.eu/p/90mm-dia-x9-fl-uncoated-plano-concave-lens/5850/
+  checked: '2027-01-01'
+source:
+  url: https://www.edmundoptics.eu/p/90mm-dia-x9-fl-uncoated-plano-concave-lens/5850/
+  checked: '2027-01-01'
+  table_url: https://www.edmundoptics.eu/Catalog/productfamily/exportproductgridtoexcel?productFamilyID=12263&filterSelections=
+  table_sha256: eb07719073e4a7044e84a7246dd1d6507e203aa558b6a8050b7a28c11fe4e49c
+  note: Edmund family 12263, stock 45-380. Radii, apertures, thicknesses and reference focal lengths from export.
+    Published edge differs from the prescription by 0.237 mm. Verify retention.
+lens_check:
+  tier: prescription
+  digest: b2db6a804ac396a9c6f138e04f26fbae399333c527a601e6481a1d962dfff71d
+  bfl_error_mm: -0.060352
+  bfl_tolerance_mm: 0.10210000000000001

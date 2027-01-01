@@ -1,0 +1,37 @@
+part_number: LC1315-C
+vendor: Thorlabs
+description: 'N-BK7 Plano-Concave Lens, Ø2", f = -75 mm, AR Coating: 1050-1700 nm'
+kind: lens
+optical:
+  material: N-BK7
+  r1: -38.63
+  r2: .inf
+  thickness: 3.5
+  clear_aperture: 45.72
+  coating: C broadband AR
+  wavelength_range_nm:
+  - 1050
+  - 1700
+mechanical:
+  diameter: 50.8
+nominal:
+  wavelength_nm: 587.6
+  efl: -74.7
+  bfl: -77.0
+commercial:
+  url: https://www.thorlabs.com/item/LC1315-C
+  checked: '2027-01-01'
+source:
+  url: https://www.thorlabs.com/item/LC1315-C
+  checked: '2027-01-01'
+  geometry_from:
+  - LC1315-A
+  - LC1315-B
+  note: Geometry and nominal EFL/BFL inferred from matching LC1315-A and LC1315-B prescriptions. The target listing
+    confirms shape, substrate, diameter, nominal focal length and coating band. Check the target drawing before
+    assembly. Per-surface coating losses are omitted.
+lens_check:
+  tier: prescription
+  digest: 659275b8e6b9d1af438eac7a113fa76a97ed55e7a8d7e76145d50f2b65817444
+  bfl_error_mm: -0.056169
+  bfl_tolerance_mm: 0.77

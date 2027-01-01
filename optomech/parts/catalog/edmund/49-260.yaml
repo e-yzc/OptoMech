@@ -1,0 +1,36 @@
+part_number: 49-260
+vendor: Edmund Optics
+description: 12mm Dia. x 15mm, UV-VIS Coated, UV Double-Convex Lens
+kind: lens
+optical:
+  wavelength_range_nm:
+  - 250.0
+  - 700.0
+  coating: UV-VIS (250-700nm)
+  r1: 13.01
+  r2: -13.01
+  thickness: 4.5
+  material: FUSED_SILICA
+  clear_aperture: 11.0
+mechanical:
+  diameter: 12.0
+  edge_thickness: 1.57
+nominal:
+  wavelength_nm: 587.6
+  efl: 15.0
+  bfl: 13.37
+commercial:
+  url: https://www.edmundoptics.eu/p/12mm-dia-x-15mm-uv-vis-coated-uv-double-convex-lens/9595/
+  checked: '2027-01-01'
+source:
+  url: https://www.edmundoptics.eu/p/12mm-dia-x-15mm-uv-vis-coated-uv-double-convex-lens/9595/
+  checked: '2027-01-01'
+  table_url: https://www.edmundoptics.eu/Catalog/productfamily/exportproductgridtoexcel?productFamilyID=12412&filterSelections=
+  table_sha256: 6a5f5be14385fa39172dd494dfedcdd62ef7deca621412ce786176cdd9c2ae77
+  note: Edmund family 12412, stock 49-260. Radii, apertures, thicknesses and reference focal lengths from export.
+    Coating is identified by band only. Per-surface AR losses are not specified in this model.
+lens_check:
+  tier: prescription
+  digest: c678f0c6ca42147d8560503bd7d3a49a09c37471a5ef148d6ae13d8385ca7607
+  bfl_error_mm: 0.003021
+  bfl_tolerance_mm: 0.13369999999999999

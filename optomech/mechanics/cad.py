@@ -21,6 +21,7 @@ from .._native import native
 from ..geometry import Frame
 from ..parts import catalog, vendor
 from ..scene import Element, Scene, SceneError, Surface, _build_element, sag, surface_sag
+from . import objectives
 from .fiber import Bend
 from .primitives import _MIRROR_THICKNESS, _THIN
 from .primitives import _checked as _checked
@@ -418,6 +419,30 @@ def _turned_profile(section):
     return _wrap(TopoDS.Solid(BRepPrimAPI_MakeRevol(face, axis).Shape()))
 
 
+def cell_body(el, record, use_vendor):
+    """Place a complete cell about the glass midpoint, including a flipped singlet."""
+    import build123d as bd
+
+    c = record["mechanical"]["cell"]
+    axis = tuple(-v if el.lens_flipped else v for v in el.axis)
+    location = bd.Plane(origin=el.position, x_dir=el.surfaces[0].frame[0], z_dir=axis).location
+    if use_vendor:
+        local = vendor.load_body(record)
+        pieces = list(local.solids())
+        glass, = [s for s in pieces if any(f.geom_type == bd.GeomType.SPHERE for f in s.faces())]
+        ring, housing = sorted((s for s in pieces if s is not glass), key=lambda s: s.bounding_box().size.Z)
+        return location * bd.Compound(children=[glass, housing, ring.translate((0, 0, c["ring_shift"]))])
+    outer, thread, exit_radius = c["diameter"]/2, c["thread_diameter"]/2, c["exit_bore"]/2
+    front, rear, seat, start = (c[k] for k in ("front", "back", "seat", "thread_start"))
+    shell = _turned_profile([(thread, front), (outer, front), (outer, start), (thread, start),
+                             (thread, rear), (exit_radius, rear), (exit_radius, seat), (thread, seat)])
+    a, b, bore = c["ring_front"], c["ring_back"], c["ring_bore"]/2
+    profile = [(bore, a), (thread, a), (thread, b), (c["ring_land"]/2, b)]
+    if c["ring_bevel"]:
+        profile.append((bore, b-c["ring_bevel"]))
+    return bd.Compound(children=[optic_solid(el), location * shell, location * _turned_profile(profile)])
+
+
 def _holder(m: dict):
     height, outer = m["height"], m["diameter"]/2
     bore, floor = m.get("bore_diameter", 12.8)/2, height - m["bore_depth"]
@@ -513,6 +538,19 @@ def model_body(record: dict, table_holes: bool = True):
     kind, m = record["kind"], record["mechanical"]
     if kind == "detector" and "axis_height" in m:  # a camera body: x along the light, z up, origin at the sensor
         return bd.Pos(m.get("body_offset", 0.0), 0, m["height"] / 2 - m["axis_height"]) * bd.Box(m["thickness"], m["width"], m["height"])
+    if kind == "cell_adapter":
+        bore, outer = m["thread_diameter"]/2, m["diameter"]/2
+        z = m["body_front_z"]
+        end = z + m["length"]
+        if m["recess_depth"]:
+            shank, cavity = m["shank_diameter"]/2, m["recess_diameter"]/2
+            return _turned_profile([(bore, z), (shank, z), (shank, 0), (outer, 0),
+                                    (outer, end), (cavity, end), (cavity, 0), (bore, 0)])
+        return _turned_profile([(bore,z), (outer,z), (outer,end), (bore,end)])
+    if kind in ("objective", "objective_adapter"):
+        from .objective_cad import model_body as housing_body
+
+        return housing_body(record)
     if kind == "fiber_cable":
         # Catalog preview shows both terminations and the nominal straight cord.
         plug = _plug(record, False)
@@ -551,7 +589,8 @@ def model_body(record: dict, table_holes: bool = True):
 
 def part_body(record: dict, use_vendor: bool = True, table_holes: bool = True) -> tuple[object, str]:
     """(body in the part frame, 'vendor' or 'model')."""
-    housing = record["kind"] not in catalog.OPTIC_KINDS or "axis_height" in record["mechanical"]  # hardware, or a camera body
+    record = vendor.barrel_record(record)
+    housing = record["kind"] == "objective" or record["kind"] not in catalog.OPTIC_KINDS or "axis_height" in record["mechanical"]  # hardware, or a camera body
     if use_vendor and housing and vendor.has_body(record):
         return vendor.load_body(record), "vendor"
     return model_body(record, table_holes), "model"
@@ -910,6 +949,18 @@ def _items(scene: Scene, table_holes: bool = True, use_vendor: bool = True, buil
     items = []
     threaded = set()
 
+    def axial_body(record, source, origin, x, z):
+        import build123d as bd
+
+        return bd.Plane(origin=origin, x_dir=x, z_dir=z).location * part_body(record, source == "vendor")[0]
+
+    def barrel(el, record, source):
+        from ..scene.values import _offset
+
+        m = record["mechanical"]
+        center = objectives.shoulder(el) + (m["shoulder_to_nose"] - m["thread_length"])/2
+        return axial_body(record, source, _offset(el.position, el.axis, center), el.surfaces[0].frame[0], el.axis)
+
     def fc_body(el, record, source):
         import build123d as bd
 
@@ -917,6 +968,37 @@ def _items(scene: Scene, table_holes: bool = True, use_vendor: bool = True, buil
         return plane.location * part_body(record, source == "vendor")[0]
 
     for el in scene.elements:
+        if el.type == "lens" and el.part and "cell_thread" in catalog.load_part(el.part)["mechanical"]:
+            record = catalog.load_part(el.part)
+            if "cell" not in record["mechanical"]:
+                raise SceneError(f"{el.part}: CAD requires the mounted cell geometry. This part models glass only.")
+            from ..parts import audit
+
+            if audit.lens_tier(record) != "cell":
+                raise SceneError(f"{el.part}: stale cell evidence")
+            if el.mount:
+                threaded.add(el.name)
+            assembly = vendor.cell_record(record)
+            source = "vendor" if use_vendor and vendor.has_body(assembly) else "model"
+            path = vendor.step_path(assembly)
+            if source == "vendor" and path and vendor.file_sha256(path) != record["source"]["step_sha256"]:
+                raise SceneError(f"{el.part}: cell STEP revision changed")
+            bounds = mechanics.optic_envelope(el)
+            assert bounds is not None
+            items.append(_Item(el.name, "optic", el.part, "lens", source, bounds,
+                               lambda el=el, rec=assembly, src=source: cell_body(el, rec, src == "vendor")))
+            continue
+        if objectives.is_objective(el):
+            assert el.part is not None
+            record = vendor.barrel_record(catalog.load_part(el.part))
+            source = "vendor" if use_vendor and vendor.has_body(record) else "model"
+            if el.mount:
+                threaded.add(el.name)
+            bounds = mechanics.optic_envelope(el)
+            assert bounds is not None
+            items.append(_Item(el.name, "optic", el.part, "objective", source, bounds,
+                               lambda el=el, rec=record, src=source: barrel(el, rec, src)))
+            continue
         if el.type == "detector" and el.part and catalog.load_part(el.part)["kind"] == "fiber_mount":
             record = catalog.load_part(el.part)
             source = "vendor" if use_vendor and vendor.has_body(record) else "model"
@@ -930,6 +1012,8 @@ def _items(scene: Scene, table_holes: bool = True, use_vendor: bool = True, buil
         items.append(_Item(el.name, "optic", el.part, el.type, "model", bounds,
                            lambda el=el: optic_solid(el, raw=raw_convex), optic=el))
     for s in mech["shapes"]:
+        if s.role == "lens_cell":  # already included with the glass
+            continue
         if s.part is None:  # generic placeholder, such as a laser box: the shape is the body (turned with its source
             # where it is pitched: the first pass takes the upright box around it)
             items.append(_Item(s.owner, s.role, None, s.role, "model", mechanics.upright(s), lambda s=s: box(s), s.piece,
@@ -947,6 +1031,12 @@ def _items(scene: Scene, table_holes: bool = True, use_vendor: bool = True, buil
         yaw = s.yaw if s.role not in ("post", "adapter") else 0.0
         housing = record["kind"] not in catalog.OPTIC_KINDS or "axis_height" in record["mechanical"]  # hardware, or a camera body
         source = "vendor" if use_vendor and housing and vendor.has_body(record) else "model"
+        if s.role in ("objective_adapter", "cell_adapter"):
+            axis, transverse, _ = mechanics.frame(s)
+            items.append(_Item(s.owner, s.role, s.part, s.role, source, mechanics.upright(s),
+                               lambda rec=record, src=source, origin=s.anchor, x=transverse, z=axis:
+                               axial_body(rec, src, origin, x, z)))
+            continue
         if s.role == "fiber_plug":
             def plug_body(s=s, yaw=yaw, rec=record, src=source):
                 key = rec["part_number"], src
@@ -964,7 +1054,8 @@ def _items(scene: Scene, table_holes: bool = True, use_vendor: bool = True, buil
             continue
         if s.role == "mount" and s.owner in threaded:
             # The threaded adapter replaces the loose retaining ring.
-            def carrier(s=s, yaw=yaw, rec=record, src=source):
+            cell_mount = "cell_fit" in mech["assemblies"].get(s.owner, {})
+            def carrier(s=s, yaw=yaw, rec=record, src=source, mounted_cell=cell_mount):
                 if src == "vendor":
                     solids = vendor.load_body(rec).solids()
                     if len(solids) != 2:
@@ -972,7 +1063,18 @@ def _items(scene: Scene, table_holes: bool = True, use_vendor: bool = True, buil
                     local = max(solids, key=lambda solid: solid.volume)
                 else:
                     m = rec["mechanical"]
-                    local = _mount_model(dict(m, optic_diameter=m["thread_diameter"]))
+                    if mounted_cell:
+                        import build123d as bd
+
+                        socket = m["cell_socket"]
+                        radius = {"SM05": 13.589, "SM1": 26.289, "SM2": 51.689}[socket["thread"]]/2
+                        front, stop = socket["front"], socket["seat"]
+                        local = _mount_model(dict(m, thickness=2*front, optic_diameter=radius*2))
+                        aperture = socket["aperture"]/2
+                        lip = _turned_profile([(aperture,-front), (radius,-front), (radius,stop), (aperture,stop)])
+                        local += bd.Rot(0,90,0)*lip
+                    else:
+                        local = _mount_model(dict(m, optic_diameter=m["thread_diameter"]))
                 return placed(s, yaw, local)
 
             bounds = _vendor_bounds(s, yaw) if source == "vendor" else mechanics.upright(s)
@@ -1135,9 +1237,9 @@ def missing_vendor_bodies(scene: Scene, built: dict | None = None) -> list[str]:
     from ..scene.fiber_ports import hardware_scene
 
     for el in hardware_scene(scene).elements:
-        if el.part and el.type == "detector":
-            record = catalog.load_part(el.part)
-            if record["kind"] == "fiber_mount" and not vendor.has_body(record):
+        if el.part and el.type in ("detector", "ideal_lens"):
+            record = vendor.barrel_record(catalog.load_part(el.part))
+            if record["kind"] in ("fiber_mount", "objective") and not vendor.has_body(record):
                 out.add(el.part)
     for s in mech["shapes"]:
         if s.part is None or s.role in _ADJUSTABLE:  # an adjustable mount's pieces are their boxes
@@ -1193,7 +1295,7 @@ def scene_collisions(scene: Scene, use_vendor: bool = True, items: list[_Item] |
                     found.append(hit)
     found += _table_collisions(scene, items, solid, schedule)
     hardware = [i for i in items if i.part and i.role != "fiber_cable"
-                and (i.role != "optic" or catalog.load_part(i.part)["kind"] == "fiber_mount")]
+                and (i.role != "optic" or catalog.load_part(i.part)["kind"] in ("fiber_mount", "objective"))]
     return {"collisions": found,
             "bodies": {"vendor": sum(i.source == "vendor" for i in hardware), "modelled": sum(i.source == "model" for i in hardware),
                        "modelled_parts": sorted({i.part for i in hardware if i.source == "model"})}}
@@ -1262,7 +1364,7 @@ def export_step(scene: Scene, path: str | Path, table_holes: bool = True, use_ve
         raise RuntimeError(f"could not write the STEP file to {path}")
     hits = scene_collisions(scene, use_vendor, items, {mechanics.instance(b): b.solid for b in bodies})["collisions"]
     missing = sorted({b.part for b in bodies if b.source == "model" and b.part and b.role != "fiber_cable"
-                      and (b.role != "optic" or catalog.load_part(b.part)["kind"] == "fiber_mount")})
+                      and (b.role != "optic" or catalog.load_part(b.part)["kind"] in ("fiber_mount", "objective"))})
     return {
         "step": str(path),
         "bodies": rows,

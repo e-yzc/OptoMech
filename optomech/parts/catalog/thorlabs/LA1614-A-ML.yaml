@@ -1,0 +1,63 @@
+part_number: LA1614-A-ML
+vendor: Thorlabs
+description: 'Ø1/2" N-BK7 Plano-Convex Lens, SM05-Threaded Mount, f = 150 mm, ARC: 350 - 700 nm'
+kind: lens
+optical:
+  material: N-BK7
+  r1: 77.52
+  r2: .inf
+  thickness: 2.2
+  clear_aperture: 11.43
+  coating: 'A: broadband AR 350-700 nm'
+  wavelength_range_nm:
+  - 350
+  - 700
+mechanical:
+  diameter: 12.7
+  cell_thread: SM05
+  cell:
+    front: -6.5200001
+    back: 3.8939999
+    diameter: 17.78
+    thread_start: 1.8619999
+    thread_diameter: 13.589
+    exit_bore: 11.43
+    seat: 1.1
+    ring_front: -2.55389635
+    ring_back: -0.90289635
+    ring_bore: 11.049
+    ring_land: 11.049
+    ring_bevel: 0.0
+    ring_shift: 0.0
+    male_first: 0.762
+    male_last: 1.778
+    step_major: 13.589
+nominal:
+  wavelength_nm: 587.6
+  efl: 150.0
+  bfl: 148.6
+commercial:
+  url: https://www.thorlabs.com/item/LA1614-A-ML
+  checked: '2027-01-01'
+source:
+  url: https://www.thorlabs.com/item/LA1614-A-ML
+  checked: '2027-01-01'
+  note: Glass and cell measured from the mounted STEP. Ring seated against the curved face. Per-surface coating
+    losses omitted.
+  drawing_url: https://media.thorlabs.com/globalassets/items/l/la/la1/la1614-a-ml/la1614-a-ml-e0w.pdf
+  drawing_sha256: 64eebe2484f61d2b1c6b2c0704f5170321b82f0ec29ba745e96aee2c4435bd96
+  step_url: https://media.thorlabs.com/globalassets/items/l/la/la1/la1614-a-ml/la1614-a-ml-e0w.step
+  step_sha256: 6c326cc9e82a0c3f1691ea49cb7f5ff60d8983fa98fc53b586db2895d22016bb
+  step_origin:
+  - 528.33868153
+  - 960.88411513
+  - 1272.84414813
+  step_axis:
+  - 0
+  - 0
+  - 1
+lens_check:
+  tier: prescription
+  digest: c797ff497b49d49857dcafd047751379eadb5d1510eeb0808ddf1ae8549cf77c
+  bfl_error_mm: -0.049971
+  bfl_tolerance_mm: 1.486

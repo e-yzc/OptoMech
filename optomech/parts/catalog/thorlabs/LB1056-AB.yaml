@@ -1,0 +1,37 @@
+part_number: LB1056-AB
+vendor: Thorlabs
+description: 'N-BK7 Bi-Convex Lens, Ø1", f = 250 mm, AR Coated: 400 - 1100 nm'
+kind: lens
+optical:
+  material: N-BK7
+  r1: 257.09
+  r2: -257.09
+  thickness: 2.63
+  clear_aperture: 22.86
+  coating: AB broadband AR
+  wavelength_range_nm:
+  - 400
+  - 1100
+mechanical:
+  diameter: 25.4
+nominal:
+  wavelength_nm: 632.8
+  efl: 250.0
+  bfl: 249.1
+commercial:
+  url: https://www.thorlabs.com/item/LB1056-AB
+  checked: '2027-01-01'
+source:
+  url: https://www.thorlabs.com/item/LB1056-AB
+  checked: '2027-01-01'
+  geometry_from:
+  - LB1056-A
+  - LB1056-B
+  note: Geometry and nominal EFL/BFL inferred from matching LB1056-A and LB1056-B prescriptions. The target listing
+    confirms shape, substrate, diameter, nominal focal length and coating band. Check the target drawing before
+    assembly. Per-surface coating losses are omitted.
+lens_check:
+  tier: prescription
+  digest: 8626850f2dc24d222aec994fbdbe2ba92437341f9df5cdd3a732bc9700083d35
+  bfl_error_mm: 0.023994
+  bfl_tolerance_mm: 2.491

@@ -1,0 +1,35 @@
+part_number: 45-097
+vendor: Edmund Optics
+description: 25.0mm Dia. x 25.0mm FL, Uncoated, Plano-Convex Lens
+kind: lens
+optical:
+  wavelength_range_nm:
+  - 380.0
+  - 2500.0
+  coating: Uncoated
+  r1: 16.82
+  r2: .inf
+  thickness: 8.0
+  material: N-SF5
+  clear_aperture: 24.0
+mechanical:
+  diameter: 25.0
+  edge_thickness: 2.43
+nominal:
+  wavelength_nm: 587.6
+  efl: 25.0
+  bfl: 20.22
+commercial:
+  url: https://www.edmundoptics.eu/p/250mm-dia-x-250mm-fl-uncoated-plano-convex-lens/5589/
+  checked: '2027-01-01'
+source:
+  url: https://www.edmundoptics.eu/p/250mm-dia-x-250mm-fl-uncoated-plano-convex-lens/5589/
+  checked: '2027-01-01'
+  table_url: https://www.edmundoptics.eu/Catalog/productfamily/exportproductgridtoexcel?productFamilyID=12002&filterSelections=
+  table_sha256: 35abe962ffee24f0c74ae4d2d91287c085a61b60bb5ee11aad55ba332dcfcd4f
+  note: Edmund family 12002, stock 45-097. Radii, apertures, thicknesses and reference focal lengths from export.
+lens_check:
+  tier: prescription
+  digest: 1737ba80784a2b90dd4d9ce74147e894ebde677896d1ef6e3ca0d5948ec7bea6
+  bfl_error_mm: 0.000924
+  bfl_tolerance_mm: 0.2022

@@ -1,0 +1,35 @@
+part_number: 32-848
+vendor: Edmund Optics
+description: 6.0mm Dia. x 36.0mm FL Uncoated, Plano-Convex Lens
+kind: lens
+optical:
+  wavelength_range_nm:
+  - 350.0
+  - 2200.0
+  coating: Uncoated
+  r1: 18.61
+  r2: .inf
+  thickness: 1.6
+  material: N-BK7
+  clear_aperture: 5.4
+mechanical:
+  diameter: 6.0
+  edge_thickness: 1.36
+nominal:
+  wavelength_nm: 587.6
+  efl: 36.0
+  bfl: 34.95
+commercial:
+  url: https://www.edmundoptics.eu/p/60mm-dia-x-360mm-fl-uncoated-plano-convex-lens/2635/
+  checked: '2027-01-01'
+source:
+  url: https://www.edmundoptics.eu/p/60mm-dia-x-360mm-fl-uncoated-plano-convex-lens/2635/
+  checked: '2027-01-01'
+  table_url: https://www.edmundoptics.eu/Catalog/productfamily/exportproductgridtoexcel?productFamilyID=12002&filterSelections=
+  table_sha256: 35abe962ffee24f0c74ae4d2d91287c085a61b60bb5ee11aad55ba332dcfcd4f
+  note: Edmund family 12002, stock 32-848. Radii, apertures, thicknesses and reference focal lengths from export.
+lens_check:
+  tier: prescription
+  digest: 2b8740c616ecafdb811e85dc168850314e648a64e51e19306f08a3e7fe77bf88
+  bfl_error_mm: 0.005315
+  bfl_tolerance_mm: 0.34950000000000003

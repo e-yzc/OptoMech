@@ -1,0 +1,36 @@
+part_number: 71-335
+vendor: Edmund Optics
+description: 50.8mm Dia. x 50.8mm FL, MgF2 Coated, Plano-Convex Lens
+kind: lens
+optical:
+  wavelength_range_nm:
+  - 400.0
+  - 700.0
+  coating: MgF2 (400-700nm)
+  r1: 39.87
+  r2: .inf
+  thickness: 12.0
+  material: N-SF11
+  clear_aperture: 49.3
+mechanical:
+  diameter: 50.8
+  edge_thickness: 2.86
+nominal:
+  wavelength_nm: 587.6
+  efl: 50.81
+  bfl: 44.08
+commercial:
+  url: https://www.edmundoptics.eu/p/508mm-dia-x-508mm-fl-mgf2-coated-plano-convex-lens/53912/
+  checked: '2027-01-01'
+source:
+  url: https://www.edmundoptics.eu/p/508mm-dia-x-508mm-fl-mgf2-coated-plano-convex-lens/53912/
+  checked: '2027-01-01'
+  table_url: https://www.edmundoptics.eu/Catalog/productfamily/exportproductgridtoexcel?productFamilyID=13462&filterSelections=
+  table_sha256: 252eccebe309b41b5c2c1506271ee3291e27428cd0a23b5ea5daa7d5580c3687
+  note: Edmund family 13462, stock 71-335. Radii, apertures, thicknesses and reference focal lengths from export.
+    Coating is identified by band only. Per-surface AR losses are not specified in this model.
+lens_check:
+  tier: prescription
+  digest: 1f287ce8287de2053f12834459f38fa8a8f6f0b5d31bab5034b57bf95b5777bf
+  bfl_error_mm: 0.004547
+  bfl_tolerance_mm: 0.44079999999999997

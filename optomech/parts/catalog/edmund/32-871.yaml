@@ -1,0 +1,35 @@
+part_number: 32-871
+vendor: Edmund Optics
+description: 12mm Dia. x 72mm FL Uncoated, Double-Convex Lens
+kind: lens
+optical:
+  wavelength_range_nm:
+  - 350.0
+  - 2200.0
+  coating: Uncoated
+  r1: 73.97
+  r2: -73.97
+  thickness: 2.8
+  material: N-BK7
+  clear_aperture: 11.0
+mechanical:
+  diameter: 12.0
+  edge_thickness: 2.31
+nominal:
+  wavelength_nm: 587.6
+  efl: 72.0
+  bfl: 71.07
+commercial:
+  url: https://www.edmundoptics.eu/p/12mm-dia-x-72mm-fl-uncoated-double-convex-lens/2657/
+  checked: '2027-01-01'
+source:
+  url: https://www.edmundoptics.eu/p/12mm-dia-x-72mm-fl-uncoated-double-convex-lens/2657/
+  checked: '2027-01-01'
+  table_url: https://www.edmundoptics.eu/Catalog/productfamily/exportproductgridtoexcel?productFamilyID=12004&filterSelections=
+  table_sha256: b2802a85fd91339c33f907ca49291d25494687b3a281f90d36d8c01e6444baff
+  note: Edmund family 12004, stock 32-871. Radii, apertures, thicknesses and reference focal lengths from export.
+lens_check:
+  tier: prescription
+  digest: 1cd91823ee345769744b864404553319ed7ee4024bdeb3aa68554b865e0d401d
+  bfl_error_mm: 0.031124
+  bfl_tolerance_mm: 0.7107

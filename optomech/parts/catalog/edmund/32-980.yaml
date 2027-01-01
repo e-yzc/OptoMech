@@ -1,0 +1,35 @@
+part_number: 32-980
+vendor: Edmund Optics
+description: 50mm Dia. x 100mm FL Uncoated, Double-Convex Lens
+kind: lens
+optical:
+  wavelength_range_nm:
+  - 350.0
+  - 2200.0
+  coating: Uncoated
+  r1: 101.63
+  r2: -101.63
+  thickness: 10.0
+  material: N-BK7
+  clear_aperture: 49.0
+mechanical:
+  diameter: 50.0
+  edge_thickness: 3.76
+nominal:
+  wavelength_nm: 587.6
+  efl: 100.0
+  bfl: 96.65
+commercial:
+  url: https://www.edmundoptics.eu/p/50mm-dia-x-100mm-fl-uncoated-double-convex-lens/2747/
+  checked: '2027-01-01'
+source:
+  url: https://www.edmundoptics.eu/p/50mm-dia-x-100mm-fl-uncoated-double-convex-lens/2747/
+  checked: '2027-01-01'
+  table_url: https://www.edmundoptics.eu/Catalog/productfamily/exportproductgridtoexcel?productFamilyID=12004&filterSelections=
+  table_sha256: b2802a85fd91339c33f907ca49291d25494687b3a281f90d36d8c01e6444baff
+  note: Edmund family 12004, stock 32-980. Radii, apertures, thicknesses and reference focal lengths from export.
+lens_check:
+  tier: prescription
+  digest: 2029a4d7d5ce35d21544772fff89733523b0ba00952c13c3b2131cdb83adf007
+  bfl_error_mm: 0.000227
+  bfl_tolerance_mm: 0.9665

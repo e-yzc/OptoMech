@@ -1,0 +1,35 @@
+part_number: 89-413
+vendor: Edmund Optics
+description: 5mm Dia. x 20mm FL Uncoated, UV Plano-Convex Lens
+kind: lens
+optical:
+  wavelength_range_nm:
+  - 200.0
+  - 2200.0
+  coating: Uncoated
+  r1: 9.17
+  r2: .inf
+  thickness: 1.5
+  material: FUSED_SILICA
+  clear_aperture: 4.5
+mechanical:
+  diameter: 5.0
+  edge_thickness: 1.15
+nominal:
+  wavelength_nm: 587.6
+  efl: 20.0
+  bfl: 18.97
+commercial:
+  url: https://www.edmundoptics.eu/p/5mm-dia-x-20mm-fl-uncoated-uv-plano-convex-lens/31936/
+  checked: '2027-01-01'
+source:
+  url: https://www.edmundoptics.eu/p/5mm-dia-x-20mm-fl-uncoated-uv-plano-convex-lens/31936/
+  checked: '2027-01-01'
+  table_url: https://www.edmundoptics.eu/Catalog/productfamily/exportproductgridtoexcel?productFamilyID=12410&filterSelections=
+  table_sha256: 1fbe3b087b2a805694978ea7eecaef503628a3f87f509df80f8ce2d00dc96064
+  note: Edmund family 12410, stock 89-413. Radii, apertures, thicknesses and reference focal lengths from export.
+lens_check:
+  tier: prescription
+  digest: 2777153be47a28e251e3d0e13a7a3bea96086f22a19c59ef9959fc501ce81916
+  bfl_error_mm: 0.003158
+  bfl_tolerance_mm: 0.18969999999999998

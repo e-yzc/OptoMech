@@ -1,0 +1,35 @@
+part_number: 63-555
+vendor: Edmund Optics
+description: 25mm Dia. x 30mm FL, Uncoated, Double-Convex Lens
+kind: lens
+optical:
+  wavelength_range_nm:
+  - 380.0
+  - 2500.0
+  coating: Uncoated
+  r1: 39.22
+  r2: -39.22
+  thickness: 5.5
+  material: N-SF5
+  clear_aperture: 24.0
+mechanical:
+  diameter: 25.0
+  edge_thickness: 1.41
+nominal:
+  wavelength_nm: 587.6
+  efl: 30.0
+  bfl: 28.31
+commercial:
+  url: https://www.edmundoptics.eu/p/25mm-dia-x-30mm-fl-uncoated-double-convex-lens/18190/
+  checked: '2027-01-01'
+source:
+  url: https://www.edmundoptics.eu/p/25mm-dia-x-30mm-fl-uncoated-double-convex-lens/18190/
+  checked: '2027-01-01'
+  table_url: https://www.edmundoptics.eu/Catalog/productfamily/exportproductgridtoexcel?productFamilyID=12004&filterSelections=
+  table_sha256: b2802a85fd91339c33f907ca49291d25494687b3a281f90d36d8c01e6444baff
+  note: Edmund family 12004, stock 63-555. Radii, apertures, thicknesses and reference focal lengths from export.
+lens_check:
+  tier: prescription
+  digest: 0238a8c58cbe90f7bc1ab74f2b43da73947b9daf1410f933db23e74f594db9f6
+  bfl_error_mm: -0.004827
+  bfl_tolerance_mm: 0.2831

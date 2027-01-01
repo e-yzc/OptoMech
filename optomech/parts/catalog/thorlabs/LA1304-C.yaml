@@ -1,0 +1,37 @@
+part_number: LA1304-C
+vendor: Thorlabs
+description: 'N-BK7 Plano-Convex Lens, Ø1/2", f = 40 mm, AR Coating: 1050 - 1700 nm'
+kind: lens
+optical:
+  material: N-BK7
+  r1: 20.6
+  r2: .inf
+  thickness: 2.8
+  clear_aperture: 11.43
+  coating: C broadband AR
+  wavelength_range_nm:
+  - 1050
+  - 1700
+mechanical:
+  diameter: 12.7
+nominal:
+  wavelength_nm: 587.6
+  efl: 39.9
+  bfl: 38.0
+commercial:
+  url: https://www.thorlabs.com/item/LA1304-C
+  checked: '2027-01-01'
+source:
+  url: https://www.thorlabs.com/item/LA1304-C
+  checked: '2027-01-01'
+  geometry_from:
+  - LA1304-A
+  - LA1304-B
+  note: Geometry and nominal EFL/BFL inferred from matching LA1304-A and LA1304-B prescriptions. The target listing
+    confirms shape, substrate, diameter, nominal focal length and coating band. Check the target drawing before
+    assembly. Per-surface coating losses are omitted.
+lens_check:
+  tier: prescription
+  digest: 69b6657d9729f5bbc2aea95c1ac341353356c8c6a350b14d4262481e9bf435d4
+  bfl_error_mm: 0.014806
+  bfl_tolerance_mm: 0.38

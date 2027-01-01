@@ -1,0 +1,35 @@
+part_number: 49-244
+vendor: Edmund Optics
+description: 12mm Dia. x 15mm FL, Uncoated, UV Double-Convex Lens
+kind: lens
+optical:
+  wavelength_range_nm:
+  - 200.0
+  - 2200.0
+  coating: Uncoated
+  r1: 13.01
+  r2: -13.01
+  thickness: 4.5
+  material: FUSED_SILICA
+  clear_aperture: 11.0
+mechanical:
+  diameter: 12.0
+  edge_thickness: 1.57
+nominal:
+  wavelength_nm: 587.6
+  efl: 15.0
+  bfl: 13.37
+commercial:
+  url: https://www.edmundoptics.eu/p/12mm-dia-x-15mm-fl-uncoated-uv-double-convex-lens/9579/
+  checked: '2027-01-01'
+source:
+  url: https://www.edmundoptics.eu/p/12mm-dia-x-15mm-fl-uncoated-uv-double-convex-lens/9579/
+  checked: '2027-01-01'
+  table_url: https://www.edmundoptics.eu/Catalog/productfamily/exportproductgridtoexcel?productFamilyID=12412&filterSelections=
+  table_sha256: 6a5f5be14385fa39172dd494dfedcdd62ef7deca621412ce786176cdd9c2ae77
+  note: Edmund family 12412, stock 49-244. Radii, apertures, thicknesses and reference focal lengths from export.
+lens_check:
+  tier: prescription
+  digest: df1cd8505185472c43ce6fcd140f8a382e89fe82ce24517b327a6ea52657affe
+  bfl_error_mm: 0.003021
+  bfl_tolerance_mm: 0.13369999999999999

@@ -1,0 +1,36 @@
+part_number: 32-963
+vendor: Edmund Optics
+description: 20.0mm Dia. x 60.0mm FL, MgF2 Coated, Plano-Convex Lens
+kind: lens
+optical:
+  wavelength_range_nm:
+  - 400.0
+  - 700.0
+  coating: MgF2 (400-700nm)
+  r1: 31.01
+  r2: .inf
+  thickness: 4.5
+  material: N-BK7
+  clear_aperture: 19.0
+mechanical:
+  diameter: 20.0
+  edge_thickness: 2.84
+nominal:
+  wavelength_nm: 587.6
+  efl: 60.0
+  bfl: 57.03
+commercial:
+  url: https://www.edmundoptics.eu/p/200mm-dia-x-600mm-fl-mgfsubsub2-coated-plano-convex-lens/2732/
+  checked: '2027-01-01'
+source:
+  url: https://www.edmundoptics.eu/p/200mm-dia-x-600mm-fl-mgfsubsub2-coated-plano-convex-lens/2732/
+  checked: '2027-01-01'
+  table_url: https://www.edmundoptics.eu/Catalog/productfamily/exportproductgridtoexcel?productFamilyID=13462&filterSelections=
+  table_sha256: 252eccebe309b41b5c2c1506271ee3291e27428cd0a23b5ea5daa7d5580c3687
+  note: Edmund family 13462, stock 32-963. Radii, apertures, thicknesses and reference focal lengths from export.
+    Coating is identified by band only. Per-surface AR losses are not specified in this model.
+lens_check:
+  tier: prescription
+  digest: 63a2efd4568d465970383f93f89695045bcd6b6c992f68b74c570325ece77828
+  bfl_error_mm: 0.007275
+  bfl_tolerance_mm: 0.5703

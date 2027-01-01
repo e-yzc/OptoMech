@@ -14,9 +14,16 @@ mechanical:
   min_optic_thickness: 1.0
   max_optic_thickness: 8.0
   shoulder_x: -5
+  # Section A-A, 1.035-40 UNS. STEP tap representation spans -4 to +6 mm.
+  internal_thread: SM1
+  thread_seat_x: -5
+  thread_front_x: 6
+  thread_diameter: 26.035
+  fit_note: The SM1 tap in STEP overlaps the adapter thread envelope. Verify engagement and shoulder contact.
   shoulder_aperture: 23
   ring_aperture: 22
   ring_thickness: 3
+  cell_socket: {aperture: 23.0, front: 6.0, seat: -5.0, tap_diameter: 26.035, tap_first: 0.0, tap_last: 10.0, thread: SM1}
   step:
     url: https://www.edmundoptics.eu/document/download/488624
     origin: [0, 0, -6.0]
@@ -28,7 +35,7 @@ mechanical:
       decimals: 6
       sha256: 3c33a626e1ab006b241c2701b272c100f9f90d10978aa9df68b1b11978561696
       bytes: 129470
-      record: fa478ce3bbe2007f
+      record: dfc8df9b9c1a35b2
       measured:
         axis_height: 25.4
         width: 30.0

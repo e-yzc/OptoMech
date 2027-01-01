@@ -1,0 +1,36 @@
+part_number: 22-177
+vendor: Edmund Optics
+description: 9mm Dia. x 13.5mm FL, NIR II Coated, UV Double-Convex Lens
+kind: lens
+optical:
+  wavelength_range_nm:
+  - 750.0
+  - 1550.0
+  coating: NIR II (750-1550nm)
+  r1: 11.84
+  r2: -11.84
+  thickness: 3.3
+  material: FUSED_SILICA
+  clear_aperture: 8.1
+mechanical:
+  diameter: 9.0
+  edge_thickness: 1.52
+nominal:
+  wavelength_nm: 587.6
+  efl: 13.5
+  bfl: 12.32
+commercial:
+  url: https://www.edmundoptics.eu/p/9mm-dia-x-135mm-fl-nir-ii-coated-uv-double-convex-lens/48208/
+  checked: '2027-01-01'
+source:
+  url: https://www.edmundoptics.eu/p/9mm-dia-x-135mm-fl-nir-ii-coated-uv-double-convex-lens/48208/
+  checked: '2027-01-01'
+  table_url: https://www.edmundoptics.eu/Catalog/productfamily/exportproductgridtoexcel?productFamilyID=12412&filterSelections=
+  table_sha256: 6a5f5be14385fa39172dd494dfedcdd62ef7deca621412ce786176cdd9c2ae77
+  note: Edmund family 12412, stock 22-177. Radii, apertures, thicknesses and reference focal lengths from export.
+    Coating is identified by band only. Per-surface AR losses are not specified in this model.
+lens_check:
+  tier: prescription
+  digest: e4a58cf027e57cec110297d185b26573b0e6d8c5260ffa4cdf9eba4d727293e7
+  bfl_error_mm: 0.001142
+  bfl_tolerance_mm: 0.1232

@@ -1,0 +1,36 @@
+part_number: 48-679
+vendor: Edmund Optics
+description: 12.0mm Dia. x -15 FL, Uncoated, Plano-Concave Lens
+kind: lens
+optical:
+  wavelength_range_nm:
+  - 400.0
+  - 2500.0
+  coating: Uncoated
+  r1: -11.77
+  r2: .inf
+  thickness: 3.0
+  material: N-SF11
+  clear_aperture: 11.0
+mechanical:
+  diameter: 12.0
+nominal:
+  wavelength_nm: 587.6
+  efl: -15.0
+  bfl: -16.68
+  edge_thickness: 4.47
+commercial:
+  url: https://www.edmundoptics.eu/p/120mm-dia-x15-fl-uncoated-plano-concave-lens/8931/
+  checked: '2027-01-01'
+source:
+  url: https://www.edmundoptics.eu/p/120mm-dia-x15-fl-uncoated-plano-concave-lens/8931/
+  checked: '2027-01-01'
+  table_url: https://www.edmundoptics.eu/Catalog/productfamily/exportproductgridtoexcel?productFamilyID=12263&filterSelections=
+  table_sha256: eb07719073e4a7044e84a7246dd1d6507e203aa558b6a8050b7a28c11fe4e49c
+  note: Edmund family 12263, stock 48-679. Radii, apertures, thicknesses and reference focal lengths from export.
+    Published edge differs from the prescription by 0.174 mm. Verify retention.
+lens_check:
+  tier: prescription
+  digest: e03cb274dc0347ffb7bf8f745cbc883d501a62b9224ffde04651495266e5d8da
+  bfl_error_mm: -3.2e-05
+  bfl_tolerance_mm: 0.1668

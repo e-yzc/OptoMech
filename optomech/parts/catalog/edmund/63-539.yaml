@@ -1,0 +1,35 @@
+part_number: 63-539
+vendor: Edmund Optics
+description: 10mm Dia. x 30mm FL, Uncoated, Double-Convex Lens
+kind: lens
+optical:
+  wavelength_range_nm:
+  - 350.0
+  - 2200.0
+  coating: Uncoated
+  r1: 30.58
+  r2: -30.58
+  thickness: 2.5
+  material: N-BK7
+  clear_aperture: 9.0
+mechanical:
+  diameter: 10.0
+  edge_thickness: 1.68
+nominal:
+  wavelength_nm: 587.6
+  efl: 30.0
+  bfl: 29.17
+commercial:
+  url: https://www.edmundoptics.eu/p/10mm-dia-x-30mm-fl-uncoated-double-convex-lens/18176/
+  checked: '2027-01-01'
+source:
+  url: https://www.edmundoptics.eu/p/10mm-dia-x-30mm-fl-uncoated-double-convex-lens/18176/
+  checked: '2027-01-01'
+  table_url: https://www.edmundoptics.eu/Catalog/productfamily/exportproductgridtoexcel?productFamilyID=12004&filterSelections=
+  table_sha256: b2802a85fd91339c33f907ca49291d25494687b3a281f90d36d8c01e6444baff
+  note: Edmund family 12004, stock 63-539. Radii, apertures, thicknesses and reference focal lengths from export.
+lens_check:
+  tier: prescription
+  digest: 142f072a8c3a37431e1179b6f298a7cc3cdcdcb715a15f5be66274a509566373
+  bfl_error_mm: -0.001873
+  bfl_tolerance_mm: 0.2917

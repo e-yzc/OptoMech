@@ -1,0 +1,40 @@
+part_number: 22-530
+vendor: Edmund Optics
+description: 25mm Dia. x 75mm FL NIR II Coated Calcium Fluoride PCX Lens
+kind: lens
+optical:
+  wavelength_range_nm:
+  - 200.0
+  - 7000.0
+  coating: NIR II (750-1550nm)
+  r1: 34.66
+  r2: .inf
+  thickness: 4.0
+  material: CaF2
+  clear_aperture: 24.0
+mechanical:
+  diameter: 25.0
+  edge_thickness: 1.67
+nominal:
+  wavelength_nm: 266.0
+  efl: 75.0
+  bfl: 72.26419645
+commercial:
+  url: https://www.edmundoptics.eu/p/25mm-dia-x-75mm-fl-nir-ii-coated-calcium-fluoride-pcx-lens/48993/
+  checked: '2027-01-01'
+source:
+  url: https://www.edmundoptics.eu/p/25mm-dia-x-75mm-fl-nir-ii-coated-calcium-fluoride-pcx-lens/48993/
+  checked: '2027-01-01'
+  table_url: https://www.edmundoptics.eu/Catalog/productfamily/exportproductgridtoexcel?productFamilyID=14808&filterSelections=
+  table_sha256: 740d80bdec6b0c601ca9f6e60a6feae790c40730c88017e1bab3c6c13344e32c
+  note: Published BFL conflicts with the plano-convex prescription. Nominal BFL derived from the published EFL and
+    thickness. Confirm focus independently. Coating losses omitted.
+  drawing_url: https://www.edmundoptics.com/ViewDocument/prnt_22530.pdf
+  drawing_sha256: f0ed1ed2b69b120f67904d34e1ce972134b0032550106bfc9d7d01ef392b9e98
+  published_bfl: 73.63
+  bfl_basis: EFL minus CT/n at the reference wavelength
+lens_check:
+  tier: drawing
+  digest: e26be424d60a35793101f7a5f58f8ee9659752ad7ffe447e95cf8e55ee59352f
+  bfl_error_mm: 0.006499
+  bfl_tolerance_mm: 0.7226419645000001

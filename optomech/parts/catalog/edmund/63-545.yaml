@@ -1,0 +1,35 @@
+part_number: 63-545
+vendor: Edmund Optics
+description: 15mm Dia. x 45mm FL, Uncoated, Double-Convex Lens
+kind: lens
+optical:
+  wavelength_range_nm:
+  - 350.0
+  - 2200.0
+  coating: Uncoated
+  r1: 45.99
+  r2: -45.99
+  thickness: 3.0
+  material: N-BK7
+  clear_aperture: 14.0
+mechanical:
+  diameter: 15.0
+  edge_thickness: 1.77
+nominal:
+  wavelength_nm: 587.6
+  efl: 45.0
+  bfl: 44.0
+commercial:
+  url: https://www.edmundoptics.eu/p/15mm-dia-x-45mm-fl-uncoated-double-convex-lens/18182/
+  checked: '2027-01-01'
+source:
+  url: https://www.edmundoptics.eu/p/15mm-dia-x-45mm-fl-uncoated-double-convex-lens/18182/
+  checked: '2027-01-01'
+  table_url: https://www.edmundoptics.eu/Catalog/productfamily/exportproductgridtoexcel?productFamilyID=12004&filterSelections=
+  table_sha256: b2802a85fd91339c33f907ca49291d25494687b3a281f90d36d8c01e6444baff
+  note: Edmund family 12004, stock 63-545. Radii, apertures, thicknesses and reference focal lengths from export.
+lens_check:
+  tier: prescription
+  digest: 49c70e722eee7a05dad1805a38033cd771b504b7bbc07cc5e08081732c6b1a0e
+  bfl_error_mm: -0.004918
+  bfl_tolerance_mm: 0.44

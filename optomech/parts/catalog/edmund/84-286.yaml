@@ -1,0 +1,35 @@
+part_number: 84-286
+vendor: Edmund Optics
+description: 30mm Dia. x 150mm FL Uncoated, UV Plano-Convex Lens
+kind: lens
+optical:
+  wavelength_range_nm:
+  - 200.0
+  - 2200.0
+  coating: Uncoated
+  r1: 68.77
+  r2: .inf
+  thickness: 5.0
+  material: FUSED_SILICA
+  clear_aperture: 29.0
+mechanical:
+  diameter: 30.0
+  edge_thickness: 3.34
+nominal:
+  wavelength_nm: 587.6
+  efl: 150.0
+  bfl: 146.57
+commercial:
+  url: https://www.edmundoptics.eu/p/30mm-dia-x-150mm-fl-uncoated-uv-plano-convex-lens/27393/
+  checked: '2027-01-01'
+source:
+  url: https://www.edmundoptics.eu/p/30mm-dia-x-150mm-fl-uncoated-uv-plano-convex-lens/27393/
+  checked: '2027-01-01'
+  table_url: https://www.edmundoptics.eu/Catalog/productfamily/exportproductgridtoexcel?productFamilyID=12410&filterSelections=
+  table_sha256: 1fbe3b087b2a805694978ea7eecaef503628a3f87f509df80f8ce2d00dc96064
+  note: Edmund family 12410, stock 84-286. Radii, apertures, thicknesses and reference focal lengths from export.
+lens_check:
+  tier: prescription
+  digest: 9e099f9205bb8f3b3d7931cd7d5e06f0da90384d82d80c5dc5b5158f8d0d3b84
+  bfl_error_mm: 0.003146
+  bfl_tolerance_mm: 1.4657

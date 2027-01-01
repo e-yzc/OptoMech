@@ -119,6 +119,8 @@ auto pack(nb::list bodies, size_t width) {
         auto axes = nb::hasattr(obj, "axes") ? nb::cast<Axes>(obj.attr("axes"))
                                              : frame(b.yaw, nb::cast<double>(obj.attr("pitch")));
         pack_body(result.data()+j*width, b, axes);
+        if (nb::hasattr(obj, "role") && nb::cast<std::string>(obj.attr("role")) == "lens_cell")
+            result.data()[j*width+physics::B_ROUND] = 2.;
         ++j;
     }
     return result.array();

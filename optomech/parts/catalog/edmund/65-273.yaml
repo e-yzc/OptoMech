@@ -1,0 +1,36 @@
+part_number: 65-273
+vendor: Edmund Optics
+description: 1.0mm Dia. x 0.6mm FL, VIS 0° Coated, Plano-Convex Lens
+kind: lens
+optical:
+  wavelength_range_nm:
+  - 425.0
+  - 675.0
+  coating: VIS 0° (425-675nm)
+  r1: 0.51
+  r2: .inf
+  thickness: 0.8
+  material: N-LASF9
+  clear_aperture: 0.5
+mechanical:
+  diameter: 1.0
+  edge_thickness: 0.39
+nominal:
+  wavelength_nm: 587.6
+  efl: 0.6
+  bfl: 0.17
+commercial:
+  url: https://www.edmundoptics.eu/p/10mm-dia-x-06mm-fl-vis-0deg-coated-plano-convex-lens/19915/
+  checked: '2027-01-01'
+source:
+  url: https://www.edmundoptics.eu/p/10mm-dia-x-06mm-fl-vis-0deg-coated-plano-convex-lens/19915/
+  checked: '2027-01-01'
+  table_url: https://www.edmundoptics.eu/Catalog/productfamily/exportproductgridtoexcel?productFamilyID=12964&filterSelections=
+  table_sha256: 588b327add844ffffeac16779bb34a840a2b473e7e27f1edbb0f94c7414157ab
+  note: Edmund family 12964, stock 65-273. Radii, apertures, thicknesses and reference focal lengths from export.
+    Coating is identified by band only. Per-surface AR losses are not specified in this model.
+lens_check:
+  tier: prescription
+  digest: 6b6583bac470531788f3a89ea89f9de8e0fad3ae842b103017a8deff49f9224d
+  bfl_error_mm: -0.002581
+  bfl_tolerance_mm: 0.06

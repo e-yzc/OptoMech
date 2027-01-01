@@ -1,0 +1,35 @@
+part_number: 45-231
+vendor: Edmund Optics
+description: 6.0mm Dia. x 21.0mm FL, Uncoated, Plano-Convex Lens
+kind: lens
+optical:
+  wavelength_range_nm:
+  - 350.0
+  - 2200.0
+  coating: Uncoated
+  r1: 10.85
+  r2: .inf
+  thickness: 1.42
+  material: N-BK7
+  clear_aperture: 5.4
+mechanical:
+  diameter: 6.0
+  edge_thickness: 1.0
+nominal:
+  wavelength_nm: 587.6
+  efl: 21.0
+  bfl: 20.06
+commercial:
+  url: https://www.edmundoptics.eu/p/60mm-dia-x-210mm-fl-uncoated-plano-convex-lens/5713/
+  checked: '2027-01-01'
+source:
+  url: https://www.edmundoptics.eu/p/60mm-dia-x-210mm-fl-uncoated-plano-convex-lens/5713/
+  checked: '2027-01-01'
+  table_url: https://www.edmundoptics.eu/Catalog/productfamily/exportproductgridtoexcel?productFamilyID=12002&filterSelections=
+  table_sha256: 35abe962ffee24f0c74ae4d2d91287c085a61b60bb5ee11aad55ba332dcfcd4f
+  note: Edmund family 12002, stock 45-231. Radii, apertures, thicknesses and reference focal lengths from export.
+lens_check:
+  tier: prescription
+  digest: 00999cfa587d7f54658f5f0e6377ec0c0c5b93ac28a115b3a621717384473de9
+  bfl_error_mm: -0.00154
+  bfl_tolerance_mm: 0.2006

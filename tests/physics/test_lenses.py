@@ -7,6 +7,7 @@ import pytest
 from physics_bench import CHIEF_ONLY, _asphere_at_origin, culled_surface_rays, det, ideal, run
 
 from optomech import SceneError, scene_from_dict, summarize, trace
+from optomech.parts.audit import bfl_tolerance_mm
 from optomech.parts.catalog import list_parts
 
 
@@ -25,7 +26,7 @@ def test_point_source_is_collimated_by_lens_at_its_focus():
     assert out["detectors"]["det"]["divergence_rms_mrad"] == pytest.approx(0, abs=1e-5)
 
 
-# How far the computed back focal length may sit from the quoted one, in mm (0.06 for a part not listed). The vendor
+# How far the computed back focal length may sit from the quoted one, in mm (1% with a 0.06 mm floor). The vendor
 # rounds: these singlets' radii are quoted to 0.1 mm; AC254-100-A's table rounds a paraxial 97.16 mm to 97.1; the
 # AC254-030-A table's 22.9 mm is best focus over the full aperture, 0.67 mm past the paraxial 22.23 mm; LA4545's
 # table goes with its printed 10.7 mm centre thickness, where the vendor's body and Zemax entry have 10.64 mm.
@@ -48,10 +49,14 @@ def test_catalog_lens_matches_vendor_focal_length(part):
     t = o["thickness"] if "thickness" in o else sum(o["thicknesses"])  # a cemented lens: vertex to vertex
     src = {"name": "src", "type": "collimated", "position": [0, 0, 0], "axis": [1, 0, 0],
            "diameter": 0.02, "wavelength_nm": part["nominal"]["wavelength_nm"], "rays": 50}
-    out = run([{"name": "L", "part": part["part_number"], "position": [20, 0, 0], "axis": [1, 0, 0]}, det(60)], source=src)
+    scene = scene_from_dict({"sources": [src], "elements": [
+        {"name": "L", "part": part["part_number"], "position": [20, 0, 0], "axis": [1, 0, 0]}, det(60)]})
+    out = summarize(scene, trace(scene))
     bfl = 60 + out["detectors"]["det"]["best_focus_shift_mm"] - (20 + t / 2)
-    # Radii come from the vendor STEP bodies; the quoted focal lengths are rounded to 0.1 mm.
-    assert bfl == pytest.approx(part["nominal"]["bfl"], abs=_BFL_TOLERANCE_MM.get(part["part_number"], 0.06))
+    # Compare at the design wavelength using the precision of the published prescription.
+    target = part["nominal"]["bfl"]
+    tolerance = max(bfl_tolerance_mm(target), _BFL_TOLERANCE_MM.get(part["part_number"], 0.))
+    assert bfl == pytest.approx(target, abs=tolerance)
 
 
 def test_ideal_lens_focuses_a_wide_beam_to_a_point():
@@ -245,3 +250,16 @@ def test_lens_faces_must_not_cross_between_centre_and_rim():
     assert 1 - sag(10) > 0 and min(1 - sag(r / 10) for r in range(101)) < 0
     with pytest.raises(SceneError, match="faces cross"):
         scene_from_dict({"sources": [CHIEF_ONLY], "elements": [lens, det(100)]})
+
+def test_edmund_pcx_conflicts_use_independent_effective_focal_length():
+    from optomech.parts.materials import refractive_index
+
+    parts = [p for p in list_parts() if "published_bfl" in p["source"]]
+    assert len(parts) == 8
+    for part in parts:
+        o, n = part["optical"], part["nominal"]
+        index = float(refractive_index(o["material"], n["wavelength_nm"]/1000))
+        assert math.isinf(o["r2"])
+        assert o["r1"]/(index-1) == pytest.approx(n["efl"], abs=.01)
+        assert n["efl"] - o["thickness"]/index == pytest.approx(n["bfl"])
+        assert abs(n["bfl"] - part["source"]["published_bfl"]) > bfl_tolerance_mm(n["bfl"])

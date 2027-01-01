@@ -1,0 +1,37 @@
+part_number: LB1630-C
+vendor: Thorlabs
+description: 'N-BK7 Bi-Convex Lens, Ø2", f = 100.0 mm, ARC: 1050 - 1700 nm'
+kind: lens
+optical:
+  material: N-BK7
+  r1: 101.38
+  r2: -101.38
+  thickness: 9.47
+  clear_aperture: 45.72
+  coating: C broadband AR
+  wavelength_range_nm:
+  - 1050
+  - 1700
+mechanical:
+  diameter: 50.8
+nominal:
+  wavelength_nm: 632.8
+  efl: 100.0
+  bfl: 96.8
+commercial:
+  url: https://www.thorlabs.com/item/LB1630-C
+  checked: '2027-01-01'
+source:
+  url: https://www.thorlabs.com/item/LB1630-C
+  checked: '2027-01-01'
+  geometry_from:
+  - LB1630-A
+  - LB1630-B
+  note: Geometry and nominal EFL/BFL inferred from matching LB1630-A and LB1630-B prescriptions. The target listing
+    confirms shape, substrate, diameter, nominal focal length and coating band. Check the target drawing before
+    assembly. Per-surface coating losses are omitted.
+lens_check:
+  tier: prescription
+  digest: be2fe8d2fff002c1f7fe081d9a38bb48baf7679d226b46d3a314f59d2fe4d428
+  bfl_error_mm: 0.022312
+  bfl_tolerance_mm: 0.968

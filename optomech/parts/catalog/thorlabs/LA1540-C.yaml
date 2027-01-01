@@ -1,0 +1,37 @@
+part_number: LA1540-C
+vendor: Thorlabs
+description: 'N-BK7 Plano-Convex Lens, Ø1/2", f = 15 mm, AR Coating: 1050 - 1700 nm'
+kind: lens
+optical:
+  material: N-BK7
+  r1: 7.72
+  r2: .inf
+  thickness: 5.12
+  clear_aperture: 11.43
+  coating: C broadband AR
+  wavelength_range_nm:
+  - 1050
+  - 1700
+mechanical:
+  diameter: 12.7
+nominal:
+  wavelength_nm: 587.6
+  efl: 14.9
+  bfl: 11.6
+commercial:
+  url: https://www.thorlabs.com/item/LA1540-C
+  checked: '2027-01-01'
+source:
+  url: https://www.thorlabs.com/item/LA1540-C
+  checked: '2027-01-01'
+  geometry_from:
+  - LA1540-A
+  - LA1540-B
+  note: Geometry and nominal EFL/BFL inferred from matching LA1540-A and LA1540-B prescriptions. The target listing
+    confirms shape, substrate, diameter, nominal focal length and coating band. Check the target drawing before
+    assembly. Per-surface coating losses are omitted.
+lens_check:
+  tier: prescription
+  digest: 21666ade817560dbb8723acd8fef5c30e416bd6a55f7775f635e792783871938
+  bfl_error_mm: -0.03741
+  bfl_tolerance_mm: 0.11599999999999999

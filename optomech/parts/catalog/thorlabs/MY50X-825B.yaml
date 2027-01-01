@@ -1,0 +1,74 @@
+part_number: MY50X-825B
+vendor: Thorlabs
+description: Mitutoyo Plan Apo NIR 50X air objective, NA 0.42, ideal pupil model
+kind: objective
+optical:
+  focal_length: 4.0
+  magnification: 50
+  tube_lens_focal_length: 200
+  na: 0.42
+  pupil_diameter: 3.36
+  working_distance: 17
+  parfocal_length: 95
+  immersion: air
+  wavelength_range_nm:
+  - 480
+  - 1800
+mechanical:
+  diameter: 34
+  length_excluding_threads: 78
+  length: 83
+  external_thread: M26 x 36 TPI
+  thread_length: 5
+  thread_diameter: 26
+  shoulder_to_nose: 78
+  barrel_profile:
+  - - 0
+    - 30.2
+  - - 1
+    - 32.2
+  - - 23
+    - 32.2
+  - - 23.9
+    - 34
+  - - 37
+    - 34
+  - - 38
+    - 32.2
+  - - 76
+    - 32.2
+  - - 78
+    - 28.2
+  step:
+    url: https://media.thorlabs.com/globalassets/items/m/my/my5/my50x-825b/my50x-825b-e0w.step
+    origin:
+    - 31.946858034879
+    - 46.020962
+    - 0
+    x:
+    - 0
+    - 1
+    - 0
+    z:
+    - 1
+    - 0
+    - 0
+    audit:
+      checked: 2027-01-01
+      status: agrees
+      decimals: 6
+      sha256: decc24b44b696643c35bced11dd0c4075505bbcf6bacf97c84498be2064eb469
+      bytes: 545538
+      record: 93b5fd7874575fd4
+      measured:
+        diameter: 34.0
+        length: 83.0
+commercial:
+  checked: 2027-01-01
+  url: https://www.thorlabs.com/item/MY50X-825B
+source:
+  checked: 2027-01-01
+  url: https://media.thorlabs.com/globalassets/items/m/my/my5/my50x-825b/my50x-825b-e0w.pdf
+  drawing_sha256: d1260d1f796deda27fd25da73cf122a096df80af013f99c2f2a97dc05ea48385
+  note: Thorlabs drawing and STEP for barrel and W26 x 0.706 thread. Mitutoyo E14020 p. 30 for M Plan Apo NIR optical
+    data and M26 x 36 TPI designation. Entrance pupil estimated as 2 f NA. No internal prescription.

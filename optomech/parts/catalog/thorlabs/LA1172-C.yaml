@@ -1,0 +1,37 @@
+part_number: LA1172-C
+vendor: Thorlabs
+description: 'N-BK7 Plano-Convex Lens, Ø1", f = 400 mm, AR Coating: 1050 - 1700 nm'
+kind: lens
+optical:
+  material: N-BK7
+  r1: 206.03
+  r2: .inf
+  thickness: 2.39
+  clear_aperture: 22.86
+  coating: C broadband AR
+  wavelength_range_nm:
+  - 1050
+  - 1700
+mechanical:
+  diameter: 25.4
+nominal:
+  wavelength_nm: 587.6
+  efl: 398.7
+  bfl: 397.1
+commercial:
+  url: https://www.thorlabs.com/item/LA1172-C
+  checked: '2027-01-01'
+source:
+  url: https://www.thorlabs.com/item/LA1172-C
+  checked: '2027-01-01'
+  geometry_from:
+  - LA1172-A
+  - LA1172-B
+  note: Geometry and nominal EFL/BFL inferred from matching LA1172-A and LA1172-B prescriptions. The target listing
+    confirms shape, substrate, diameter, nominal focal length and coating band. Check the target drawing before
+    assembly. Per-surface coating losses are omitted.
+lens_check:
+  tier: prescription
+  digest: 9b5db4b6f5629c94fb2fc119fb12edd8cf0fe7300f3118b9c5fb0ad4847ad3cd
+  bfl_error_mm: -0.009622
+  bfl_tolerance_mm: 3.9710000000000005

@@ -1,0 +1,63 @@
+part_number: LC1120-B-ML
+vendor: Thorlabs
+description: 'Ø1" N-BK7 Plano-Concave Lens, SM1-Threaded Mount, f = -100 mm, ARC: 650-1050 nm'
+kind: lens
+optical:
+  material: N-BK7
+  r1: -51.46
+  r2: .inf
+  thickness: 4.0
+  clear_aperture: 22.86
+  coating: 'B: broadband AR 650-1050 nm'
+  wavelength_range_nm:
+  - 650
+  - 1050
+mechanical:
+  diameter: 25.4
+  cell_thread: SM1
+  cell:
+    front: -8.922
+    back: 5.81
+    diameter: 30.48
+    thread_start: 2.762
+    thread_diameter: 26.289
+    exit_bore: 24.003
+    seat: 2.0
+    ring_front: -5.6237576
+    ring_back: -3.5917576
+    ring_bore: 22.9108
+    ring_land: 23.4188
+    ring_bevel: 0.254
+    ring_shift: 0.0
+    male_first: 0.762
+    male_last: 2.608059
+    step_major: 26.289
+nominal:
+  wavelength_nm: 587.6
+  efl: -99.6
+  bfl: -102.2
+commercial:
+  url: https://www.thorlabs.com/item/LC1120-B-ML
+  checked: '2027-01-01'
+source:
+  url: https://www.thorlabs.com/item/LC1120-B-ML
+  checked: '2027-01-01'
+  note: Glass and cell measured from the mounted STEP. Ring seated against the curved face. Per-surface coating
+    losses omitted.
+  drawing_url: https://media.thorlabs.com/globalassets/items/l/lc/lc1/lc1120-b-ml/ttn045316-e0w.pdf
+  drawing_sha256: 9ce595ee526039829210c4fe90f0494882a1d543866e461c0ffbd7a35a21dd07
+  step_url: https://media.thorlabs.com/globalassets/items/l/lc/lc1/lc1120-b-ml/ttn045316-e0w.step
+  step_sha256: b6e91a0d7909c215655d18dfc1069c2eac35b9670893164782f1c77ba41da135
+  step_origin:
+  - -1.556
+  - -0.0
+  - 0.0
+  step_axis:
+  - -1
+  - 0
+  - 0
+lens_check:
+  tier: prescription
+  digest: 890dc57c6fce8c7efe4fd591aa33aaded2273bf7fafb7c08cd76a029a4b8414f
+  bfl_error_mm: -0.011737
+  bfl_tolerance_mm: 1.022

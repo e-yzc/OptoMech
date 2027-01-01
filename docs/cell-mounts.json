@@ -1,0 +1,132 @@
+[
+  {
+    "part": "13-787",
+    "drawing_sha256": "c32908e69263d34f0c4557b7baffd3d988a0d4e55b81f0829c179135e22da9d5",
+    "step_sha256": "3c33a626e1ab006b241c2701b272c100f9f90d10978aa9df68b1b11978561696",
+    "carrier_land": [
+      13.0175,
+      14.5
+    ],
+    "cell_or_stop_land": [
+      11.5,
+      13.25
+    ]
+  },
+  {
+    "part": "13-788",
+    "drawing_sha256": "7bc18364ff179f0f45385209b432911b5ebe21ef6aa99f16d0f2b674a5c1f70b",
+    "step_sha256": "359991065ff231c2f4cec645541b68eb8863a678a6e9f88aa41e9615e3368c39",
+    "carrier_land": [
+      13.0175,
+      14.5
+    ],
+    "cell_or_stop_land": [
+      11.5,
+      13.25
+    ]
+  },
+  {
+    "part": "13-789",
+    "drawing_sha256": "af7007c4fa78835be73bfb04cac776f9cff46918da8e7dc2b50ddb3401beb401",
+    "step_sha256": "417cb014a0916dd2c83924ff59b492bde6d668dd000a116cd3d243cd1b12356a",
+    "carrier_land": [
+      6.6675,
+      8.5
+    ],
+    "cell_or_stop_land": [
+      5.25,
+      6.9
+    ]
+  },
+  {
+    "part": "13-790",
+    "drawing_sha256": "f3e86bd992fe1b4826d2ab14eac5c78ef4244b3efbb31c36e8a97768ab828470",
+    "step_sha256": "72194de76821303922e35f5f48b3f4120e83f73cb933b62c9c5dbcd16a044839",
+    "carrier_land": [
+      6.6675,
+      8.5
+    ],
+    "cell_or_stop_land": [
+      5.25,
+      6.9
+    ]
+  },
+  {
+    "part": "17-716",
+    "drawing_sha256": "ef4f70030e88ebf2d41307f310e076dc7b46afc757410bae2f07d0489a44b6c1",
+    "step_sha256": "59495a605f5292a65feeff940a121e8bf33ba2dad32a8e67a863e2a100513297",
+    "carrier_land": [
+      26.03,
+      27.5
+    ],
+    "cell_or_stop_land": [
+      24.0,
+      25.9
+    ]
+  },
+  {
+    "part": "LMR05/M",
+    "drawing_sha256": "4a955af5d3ce7fc422192fcd91c8e363dc4e30c1e2be61eb7f8b823fead29ec7",
+    "step_sha256": "2482fa9550ac74e44d254cc04b6637254db7d35f1801c2fca97182deea562a9a",
+    "carrier_land": [
+      6.7056,
+      8.89
+    ],
+    "cell_or_stop_land": [
+      5.715,
+      6.4516
+    ]
+  },
+  {
+    "part": "LMR1/M",
+    "drawing_sha256": "799f5f4dd9d7a6c5e0b60c652f7e0486bbb3de8fe5f6afda2f72541ce88c924c",
+    "step_sha256": "cf779637f670686cc4b315f554d23d065e3a7ea55fdc3d188ffb21050cea832b",
+    "carrier_land": [
+      13.3985,
+      14.478
+    ],
+    "cell_or_stop_land": [
+      11.8745,
+      12.954
+    ]
+  },
+  {
+    "part": "LMR2/M",
+    "drawing_sha256": "6bc14ad5149f7c48c47165c24cd4bf6ee03249eda956050294e7072894825d88",
+    "step_sha256": "c06415de7dcbd761f9645bde5fccafa4139975719d8fd4651145922524124b4e",
+    "carrier_land": [
+      26.28444,
+      27.9396
+    ],
+    "cell_or_stop_land": [
+      24.13,
+      25.8445
+    ]
+  },
+  {
+    "part": "SM1A6FW",
+    "drawing_sha256": "4a85de561ec46475dd7d6e81136f07a51d9bc2c5c8a70afd60f1db81afc1d9ea",
+    "step_sha256": "e58857bfdddbf357e1f0205dd1ceed292ebc2df00caceac351285d91719e9e98",
+    "carrier_land": [
+      12.446,
+      15.24
+    ],
+    "cell_or_stop_land": [
+      6.35,
+      10.922
+    ]
+  },
+  {
+    "part": "SM2A6",
+    "drawing_sha256": "d84a7e7227cc1697f3752d66dc0b83727ff8212d714760b89503e425b9a41622",
+    "step_sha256": "e8d0cd7db24e08ef4ba1c6ee4d32eb95c2467a92e33ad4edcef2a50f02021cc5",
+    "carrier_land": [
+      13.3985,
+      25.40456
+    ],
+    "cell_or_stop_land": [
+      13.58444,
+      25.5905
+    ]
+  }
+]

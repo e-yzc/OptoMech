@@ -1,0 +1,37 @@
+part_number: 48-059
+vendor: Edmund Optics
+description: 12mm Dia. x -30mm FL, UV-AR Coated, UV DCV Lens
+kind: lens
+optical:
+  wavelength_range_nm:
+  - 250.0
+  - 425.0
+  coating: UV-AR (250-425nm)
+  r1: -27.81
+  r2: 27.81
+  thickness: 2.0
+  material: FUSED_SILICA
+  clear_aperture: 11.0
+mechanical:
+  diameter: 12.0
+nominal:
+  wavelength_nm: 587.6
+  efl: -30.0
+  bfl: -30.68
+  edge_thickness: 3.18
+commercial:
+  url: https://www.edmundoptics.eu/p/12mm-dia-x30mm-fl-uv-ar-coated-uv-dcv-lens/8260/
+  checked: '2027-01-01'
+source:
+  url: https://www.edmundoptics.eu/p/12mm-dia-x30mm-fl-uv-ar-coated-uv-dcv-lens/8260/
+  checked: '2027-01-01'
+  table_url: https://www.edmundoptics.eu/Catalog/productfamily/exportproductgridtoexcel?productFamilyID=12416&filterSelections=
+  table_sha256: a348859747988c286074cd7c48148e3ef0d0d4387074158bbdee94da3426f0a7
+  note: Edmund family 12416, stock 48-059. Radii, apertures, thicknesses and reference focal lengths from export.
+    Coating is identified by band only. Per-surface AR losses are not specified in this model. Published edge differs
+    from the prescription by 0.130 mm. Verify retention.
+lens_check:
+  tier: prescription
+  digest: 099b01a36b517d6677fee29fee2085f77e5639c9b6e2c1a7162bd87420deb5b6
+  bfl_error_mm: 0.011364
+  bfl_tolerance_mm: 0.3068

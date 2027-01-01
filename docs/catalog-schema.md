@@ -344,7 +344,23 @@ The importer preserves curated names and aliases and excludes ambiguous normaliz
 It checks glass indices at the d, F and C lines and tests dispersion across each published interval.
 These records describe the real refractive index only. Verify current glass availability separately.
 
-## Connector plates and measured lens rims
+## Objective barrels, connector plates and measured lens rims
+
+An [infinity objective](objectives.md) stores its air NA, magnification, tube lens
+focal length, effective focal length, estimated pupil diameter, working distance
+and parfocal length under `optical`. The physical outside diameter belongs under
+`mechanical.diameter`. A catalog objective traces as `ideal_lens`.
+Its mechanical frame has +Z toward the specimen. Supply `external_thread`,
+`thread_diameter`, `thread_length`, `shoulder_to_nose` and the total `length`.
+See [barrel profiles and exact OEM matches](objective-barrels.md).
+
+A separate `objective_adapter` provides `internal_thread`, `external_thread`,
+`thread_depth`, `thread_diameter`, `shank_diameter`, `diameter`, `length` and
+`clear_aperture`. Its positive Z axis points toward the specimen. Relative to
+the seating face, `body_front_z` is the rear limit and `shoulder_to_seat` is
+the objective bearing face. Set `carrier_seat` to `internal` for a stop at
+`thread_seat_x` or `front` for a flange at `thread_front_x`. See the
+[carrier measurements](objective-hardware.md).
 
 A `fiber_mount` takes the part slot of a detector or Gaussian source with a separate `fiber` field.
 A `fiber_cable` names a matching optical fibre, operating band and polish angle.
@@ -363,3 +379,19 @@ in mm relative to the vertex midpoint, in order along the unflipped lens axis.
 Flip reverses and negates the intervals. The screw centre margin is the maximum of
 the signed margins to each interval, so a bevel between cemented elements remains
 a gap. The measured interval endpoints are compared to STEP within 0.001 mm.
+
+## Lens verification and line coatings
+
+The [discovery workflow](discovery/README.md) records a `lens_check` for lenses admitted
+through an optical prescription check. Its `tier`, `bfl_error_mm`, `bfl_tolerance_mm` and `digest` describe
+the admission check. The digest covers the SKU, supplier, source, nominal data and
+optical and mechanical parameters. `source.geometry_from` identifies related SKUs used
+for an inferred prescription. On a lens with `mechanical.cell_thread`, the diameter and
+profile describe only the glass. For a [measured assembly](discovery/mounted-lenses.md),
+`mechanical.cell` supplies the housing, thread shoulder and ring offsets for blocking and CAD.
+A cell without measured geometry is limited to optical simulation. Neither accepts a bare holder.
+
+`optical.coating_lines_nm` lists individual wavelengths in strictly increasing order,
+for example `[532, 1064]`. A laser-line model has no continuous `wavelength_range_nm`
+or scalar `ar_reflectance`. The wavelength diagnostic flags other wavelengths, including
+those between two specified lines.

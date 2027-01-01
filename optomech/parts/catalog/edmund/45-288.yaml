@@ -1,0 +1,35 @@
+part_number: 45-288
+vendor: Edmund Optics
+description: 50.0mm Dia. x 500.0mm FL, Uncoated, Plano-Convex Lens
+kind: lens
+optical:
+  wavelength_range_nm:
+  - 350.0
+  - 2200.0
+  coating: Uncoated
+  r1: 258.4
+  r2: .inf
+  thickness: 5.0
+  material: N-BK7
+  clear_aperture: 49.0
+mechanical:
+  diameter: 50.0
+  edge_thickness: 3.79
+nominal:
+  wavelength_nm: 587.6
+  efl: 500.0
+  bfl: 496.7
+commercial:
+  url: https://www.edmundoptics.eu/p/500mm-dia-x-5000mm-fl-uncoated-plano-convex-lens/5772/
+  checked: '2027-01-01'
+source:
+  url: https://www.edmundoptics.eu/p/500mm-dia-x-5000mm-fl-uncoated-plano-convex-lens/5772/
+  checked: '2027-01-01'
+  table_url: https://www.edmundoptics.eu/Catalog/productfamily/exportproductgridtoexcel?productFamilyID=12002&filterSelections=
+  table_sha256: 35abe962ffee24f0c74ae4d2d91287c085a61b60bb5ee11aad55ba332dcfcd4f
+  note: Edmund family 12002, stock 45-288. Radii, apertures, thicknesses and reference focal lengths from export.
+lens_check:
+  tier: prescription
+  digest: 59b7a13257acc791845ce6db22c64833eaa9f9ba326f04e0367208c0d34fcb6b
+  bfl_error_mm: 0.005094
+  bfl_tolerance_mm: 4.967

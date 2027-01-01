@@ -1,0 +1,56 @@
+part_number: 33-388
+vendor: Edmund Optics
+description: N-BK7 double-convex lens, 12 mm diameter, f = 24 mm at 587.6 nm, uncoated
+kind: lens
+optical:
+  wavelength_range_nm:
+  - 330
+  - 2500
+  coating: uncoated
+  r1: 24.11
+  r2: -24.11
+  thickness: 4
+  material: N-BK7
+  clear_aperture: 11
+mechanical:
+  diameter: 12
+  edge_thickness: 2.48
+  step:
+    url: https://www.edmundoptics.eu/document/download/401769
+    origin:
+    - 0
+    - 0
+    - 2.0
+    x:
+    - 1
+    - 0
+    - 0
+    z:
+    - 0
+    - 0
+    - 1
+    audit:
+      checked: 2027-01-01
+      status: agrees
+      decimals: 6
+      sha256: dfbc1a970c517da6568087562d9a44ece21fdb126b21b218d11a9f72aa09382b
+      bytes: 9577
+      record: ea2219f645a9e85d
+      measured:
+        diameter: 12.0
+        thickness: 4.0
+        r1: 24.108
+        r2: -24.11
+        edge_thickness: 2.482916
+commercial:
+  checked: 2027-01-01
+  url: https://www.edmundoptics.eu/p/12mm-dia-x-24mm-fl-uncoated-double-convex-lens/3072/
+source:
+  checked: 2027-01-01
+  url: https://www.edmundoptics.eu/document/download/397412
+  note: Nominal focal lengths from drawing at 587.6 nm. Uncoated wavelength range from product page.
+  drawing_sha256: 4ff88f29037ff020451707e3c3b5a3c4d413f240d3ce0a51f21f2a46372f009a
+nominal:
+  wavelength_nm: 587.6
+  efl: 24
+  bfl: 22.65

@@ -1,0 +1,35 @@
+part_number: 70-953
+vendor: Edmund Optics
+description: 100.0mm Dia. x 300.0mm FL, Uncoated, Plano-Convex Lens
+kind: lens
+optical:
+  wavelength_range_nm:
+  - 350.0
+  - 2200.0
+  coating: Uncoated
+  r1: 155.04
+  r2: .inf
+  thickness: 10.0
+  material: N-BK7
+  clear_aperture: 90.0
+mechanical:
+  diameter: 100.0
+  edge_thickness: 1.72
+nominal:
+  wavelength_nm: 587.6
+  efl: 300.0
+  bfl: 293.41
+commercial:
+  url: https://www.edmundoptics.eu/p/1000mm-dia-x-3000mm-fl-uncoated-plano-convex-lens/53872/
+  checked: '2027-01-01'
+source:
+  url: https://www.edmundoptics.eu/p/1000mm-dia-x-3000mm-fl-uncoated-plano-convex-lens/53872/
+  checked: '2027-01-01'
+  table_url: https://www.edmundoptics.eu/Catalog/productfamily/exportproductgridtoexcel?productFamilyID=12002&filterSelections=
+  table_sha256: 35abe962ffee24f0c74ae4d2d91287c085a61b60bb5ee11aad55ba332dcfcd4f
+  note: Edmund family 12002, stock 70-953. Radii, apertures, thicknesses and reference focal lengths from export.
+lens_check:
+  tier: prescription
+  digest: aaf62eb3e36bee214f18eaf4204a3229ed8e8475949531dc129c417de3d85684
+  bfl_error_mm: -0.001927
+  bfl_tolerance_mm: 2.9341000000000004

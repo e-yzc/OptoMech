@@ -160,3 +160,13 @@ def test_index_bounds_rotated_cylinder_and_falls_back_for_unbounded_objects():
     assert all(len(a) == 0 for a in K.pack_index(sf, bf, min_objects=1))
     with pytest.raises(ValueError, match="spatial index"):
         K.pack_index(sf, bf, min_objects=1, leaf=0)
+
+
+def test_index_keeps_both_radial_extents_of_a_short_lens_cell():
+    bf = np.zeros((1, K.NB))
+    bf[0, K.B_AX:K.B_AX + 9] = np.eye(3).ravel()
+    bf[0, K.B_H:K.B_H + 3] = [1, 8, 8]
+    bf[0, K.B_ROUND] = 2  # local x is the bore axis
+    bf[0, K.B_BR2] = 129
+    bounds, _, _ = K.pack_index(np.empty((0, K.NF)), bf, min_objects=1)
+    np.testing.assert_allclose(bounds[0], [-1, -8, -8, 1, 8, 8], atol=2e-6)

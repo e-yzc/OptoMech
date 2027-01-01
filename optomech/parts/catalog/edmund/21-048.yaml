@@ -1,0 +1,37 @@
+part_number: 21-048
+vendor: Edmund Optics
+description: 9.0mm Dia. x -27 FL, VIS-NIR, UV Plano-Concave Lens
+kind: lens
+optical:
+  wavelength_range_nm:
+  - 400.0
+  - 1000.0
+  coating: VIS-NIR (400-1000nm)
+  r1: -12.4
+  r2: .inf
+  thickness: 2.0
+  material: FUSED_SILICA
+  clear_aperture: 8.1
+mechanical:
+  diameter: 9.0
+nominal:
+  wavelength_nm: 587.6
+  efl: -27.0
+  bfl: -28.42
+  edge_thickness: 2.73
+commercial:
+  url: https://www.edmundoptics.eu/p/90mm-dia-x--27-fl-vis-nir-uv-plano-concave-lens/47651/
+  checked: '2027-01-01'
+source:
+  url: https://www.edmundoptics.eu/p/90mm-dia-x--27-fl-vis-nir-uv-plano-concave-lens/47651/
+  checked: '2027-01-01'
+  table_url: https://www.edmundoptics.eu/Catalog/productfamily/exportproductgridtoexcel?productFamilyID=12414&filterSelections=
+  table_sha256: 23c42358eaf08aadf05bec3113068846d484b81f0bd4ffd855b135f80edb8bea
+  note: Edmund family 12414, stock 21-048. Radii, apertures, thicknesses and reference focal lengths from export.
+    Coating is identified by band only. Per-surface AR losses are not specified in this model. Published edge differs
+    from the prescription by 0.115 mm. Verify retention.
+lens_check:
+  tier: prescription
+  digest: 1caee40909ed27bfadb7aea649b1b88769a0e2c2faadf3fc240e62267e56a34d
+  bfl_error_mm: 0.001764
+  bfl_tolerance_mm: 0.2842

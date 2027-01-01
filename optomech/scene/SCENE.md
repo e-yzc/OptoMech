@@ -264,6 +264,24 @@ See [seating and routing](../../docs/fiber-end.md) and the
 
 ## Elements
 
+For a mounted singlet such as `LA1074-A-ML`, place the glass vertex midpoint.
+Use a horizontal axis and a matching threaded carrier. Add `cell_adapter` only
+when stepping up one thread size. For example, use
+`mount: {optic_mount: 13-787, cell_adapter: SM1A6FW, post: TR30/M, post_holder: PH30/M, base: BA1S/M}`.
+Remove the carrier ring and leave the lens ring installed. Check `cell_fit`
+under the assembly for thread engagement and seating. See the
+[fit matrix and exceptions](../../docs/cell-mounts.md).
+
+A catalog `objective` part uses an ideal thin lens at the specified position.
+The axis points toward the specimen. The focus is one focal length along that
+axis. The shoulder sits one parfocal length behind the focus. Read the report's
+`objectives` entry for world coordinates, working distance and nose clearance.
+Use `mount: {optic_mount: LMR1/M, objective_adapter: SM1A3, post: TR30/M, post_holder: PH30/M, base: BA1S/M}`
+for RMS with a table. Use 19-398 for a front flange or SM1A27 for W26.
+The pupil diameter is twice focal length times NA. Cover glass and aberrations
+are omitted. See the [mounted example](../../examples/mounted_objective.yaml)
+and [scope](../../docs/objectives.md).
+
 Use a catalog part wherever one exists: the part supplies the optical prescription and its size.
 Thorlabs and Edmund Optics records describe commercial parts. Check availability and fit before ordering. Generic parts (numbers starting with G,
 such as GPX25-099 or GKM-25) are generated: they trace, mount and cost like any other, but no

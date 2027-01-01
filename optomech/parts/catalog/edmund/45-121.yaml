@@ -1,0 +1,35 @@
+part_number: 45-121
+vendor: Edmund Optics
+description: 9.0mm Dia. x 36.0mm FL, Uncoated, Plano-Convex Lens
+kind: lens
+optical:
+  wavelength_range_nm:
+  - 350.0
+  - 2200.0
+  coating: Uncoated
+  r1: 18.61
+  r2: .inf
+  thickness: 2.3
+  material: N-BK7
+  clear_aperture: 8.1
+mechanical:
+  diameter: 9.0
+  edge_thickness: 1.75
+nominal:
+  wavelength_nm: 587.6
+  efl: 36.0
+  bfl: 34.48
+commercial:
+  url: https://www.edmundoptics.eu/p/90mm-dia-x-360mm-fl-uncoated-plano-convex-lens/5610/
+  checked: '2027-01-01'
+source:
+  url: https://www.edmundoptics.eu/p/90mm-dia-x-360mm-fl-uncoated-plano-convex-lens/5610/
+  checked: '2027-01-01'
+  table_url: https://www.edmundoptics.eu/Catalog/productfamily/exportproductgridtoexcel?productFamilyID=12002&filterSelections=
+  table_sha256: 35abe962ffee24f0c74ae4d2d91287c085a61b60bb5ee11aad55ba332dcfcd4f
+  note: Edmund family 12002, stock 45-121. Radii, apertures, thicknesses and reference focal lengths from export.
+lens_check:
+  tier: prescription
+  digest: 1d0a3a707f5035725a48af0dcbe1a6317a1f5b89ac317a604abdb19b7b4d0f23
+  bfl_error_mm: 0.013817
+  bfl_tolerance_mm: 0.3448

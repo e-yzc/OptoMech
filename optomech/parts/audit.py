@@ -12,6 +12,7 @@ while the record is unchanged, and says when the cached file is not the one that
 from __future__ import annotations
 
 import datetime
+import hashlib
 import json
 import math
 import threading
@@ -28,6 +29,9 @@ _PAGE = Path(__file__).parents[1] / "view" / "static" / "catalog.html"
 
 # Where the part frame sits, by kind.
 FRAMES = {
+    "cell_adapter": "Origin on the carrier seat, +z toward the mounted lens.",
+    "objective_adapter": "Origin at the carrier seating face, +z toward the specimen.",
+    "objective": "Standalone barrel centred on the axial envelope. +z points toward the specimen.",
     "fiber_cable": "Origin at the first facet core, x along the plug into the boot. Only the seated end is used.",
     "fiber_mount": "x along the adapter axis into the connector, z toward the top. See the drawing datum in source.note.",
     "lens": "Origin midway between the two vertices. z is the optical axis, from the r1 surface to the r2 surface.",
@@ -101,6 +105,40 @@ def verdict(rows: list[dict]) -> str:
     return status + (f"; {NOT_MEASURED}: {', '.join(unread)}" if unread else "")
 
 
+def bfl_tolerance_mm(bfl: float) -> float:
+    """Catalog consistency screen, independent of the mechanical tolerances."""
+    if isinstance(bfl, bool) or not math.isfinite(bfl):
+        raise ValueError("Expected a finite nominal back focal length")
+    return max(.06, abs(bfl) * .01)
+
+
+def prescription_digest(record: dict) -> str:
+    """Bind the focal check to this part, its prescription, published values and source."""
+    fields = {k: record.get(k) for k in ("vendor", "part_number", "source", "nominal")}
+    fields["geometry"] = vendor.record_digest(record)
+    return hashlib.sha256(json.dumps(fields, sort_keys=True, default=str).encode()).hexdigest()
+
+
+def lens_tier(record: dict) -> str:
+    """Highest recorded lens evidence. Assembly checks belong to individual pairs."""
+    stored = recorded(record)
+    if stored:
+        if stored["stale"]:
+            return "stale"
+        return "step" if stored["status"] == "agrees" else "review"
+    evidence = record.get("lens_check")
+    if not evidence:
+        return "unverified"
+    if evidence.get("digest") != prescription_digest(record):
+        return "stale"
+    if "cell" in record["mechanical"]:
+        return "cell"
+    tier = evidence.get("tier")
+    if tier not in ("prescription", "drawing"):
+        return "review"
+    return str(tier)
+
+
 def checks(record: dict) -> dict:
     """What has been checked of a record, as `parts` and `get_part` show it: `body_audit`, the stored machine check
     of the record's outer dimensions and part frame against the vendor STEP body (`audit PART --record`):
@@ -116,10 +154,23 @@ def checks(record: dict) -> dict:
         body = "none"
     else:
         body = f"{stored.get('status')} ({stored.get('checked')})" + (", stale" if stored["stale"] else "")
-    return {"body_audit": body}
+    result = {"body_audit": body}
+    if record["kind"] == "lens" and not src.get("synthetic"):
+        result["lens_verification"] = lens_tier(record)
+        if src.get("geometry_from"):
+            result["prescription_basis"] = "inferred from " + ", ".join(src["geometry_from"])
+        if cell := record["mechanical"].get("cell_thread"):
+            result["cell"] = f"{cell}, glass only"
+            if "cell" in record["mechanical"]:
+                result["cell"] = f"{cell}, seated"
+                result["body_audit"] = "mounted STEP and drawing checked"
+                if src.get("cell_review"):
+                    result["cell_review"] = src["cell_review"]
+    return result
 
 
 _DIMENSIONS = frozenset("""
+    body_front_z shoulder_to_seat shoulder_to_nose thread_length
     plug_length plug_front_x plug_diameter jacket_diameter
     diameter edge_thickness thickness width axis_height clear_aperture optic_diameter size cube_side
     min_optic_thickness max_optic_thickness optic_diameter_range post_diameter height seat_depth post_offset front_plate_thickness pitch hole_inset length
@@ -292,6 +343,8 @@ def part_audit(part_number: str, meshes: bool = False) -> dict:
                               else "engine model (the traced geometry)",
         "checks": [], "status": "no vendor body",
     }
+    if record["kind"] == "objective":
+        out["used_in_assemblies"] = "ideal pupil with barrel placed from the parfocal shoulder"
     if record["source"].get("synthetic"):  # a generated part: the record is the part, there is nothing to hold it to
         out["status"], out["used_in_assemblies"] = "synthetic", "engine model (the record is the part)"
         out["hint"] = "A generated part (optomech.parts.generic): no vendor body exists. tests/parts/test_generic.py holds the generator."

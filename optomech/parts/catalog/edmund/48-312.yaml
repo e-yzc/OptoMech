@@ -1,0 +1,36 @@
+part_number: 48-312
+vendor: Edmund Optics
+description: 25mm Dia. x 250mm FL, UV-AR Coated, UV Double-Convex Lens
+kind: lens
+optical:
+  wavelength_range_nm:
+  - 250.0
+  - 425.0
+  coating: UV-AR (250-425nm)
+  r1: 228.73
+  r2: -228.73
+  thickness: 3.21
+  material: FUSED_SILICA
+  clear_aperture: 24.0
+mechanical:
+  diameter: 25.0
+  edge_thickness: 2.53
+nominal:
+  wavelength_nm: 587.6
+  efl: 250.0
+  bfl: 248.9
+commercial:
+  url: https://www.edmundoptics.eu/p/25mm-dia-x-250mm-fl-uv-ar-coated-uv-double-convex-lens/8552/
+  checked: '2027-01-01'
+source:
+  url: https://www.edmundoptics.eu/p/25mm-dia-x-250mm-fl-uv-ar-coated-uv-double-convex-lens/8552/
+  checked: '2027-01-01'
+  table_url: https://www.edmundoptics.eu/Catalog/productfamily/exportproductgridtoexcel?productFamilyID=12412&filterSelections=
+  table_sha256: 6a5f5be14385fa39172dd494dfedcdd62ef7deca621412ce786176cdd9c2ae77
+  note: Edmund family 12412, stock 48-312. Radii, apertures, thicknesses and reference focal lengths from export.
+    Coating is identified by band only. Per-surface AR losses are not specified in this model.
+lens_check:
+  tier: prescription
+  digest: 506adf3cdff46b9f687056ef7b8b05d9591305413b4361114a1bafab8f6e6147
+  bfl_error_mm: 0.001968
+  bfl_tolerance_mm: 2.4890000000000003

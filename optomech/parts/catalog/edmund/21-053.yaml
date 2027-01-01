@@ -1,0 +1,36 @@
+part_number: 21-053
+vendor: Edmund Optics
+description: 12.0mm Dia. x -100 FL, VIS-NIR, UV Plano-Concave Lens
+kind: lens
+optical:
+  wavelength_range_nm:
+  - 400.0
+  - 1000.0
+  coating: VIS-NIR (400-1000nm)
+  r1: -45.85
+  r2: .inf
+  thickness: 2.0
+  material: FUSED_SILICA
+  clear_aperture: 11.0
+mechanical:
+  diameter: 12.0
+  edge_thickness: 2.36
+nominal:
+  wavelength_nm: 587.6
+  efl: -100.0
+  bfl: -101.37
+commercial:
+  url: https://www.edmundoptics.eu/p/120mm-dia-x--100-fl-vis-nir-uv-plano-concave-lens/47656/
+  checked: '2027-01-01'
+source:
+  url: https://www.edmundoptics.eu/p/120mm-dia-x--100-fl-vis-nir-uv-plano-concave-lens/47656/
+  checked: '2027-01-01'
+  table_url: https://www.edmundoptics.eu/Catalog/productfamily/exportproductgridtoexcel?productFamilyID=12414&filterSelections=
+  table_sha256: 23c42358eaf08aadf05bec3113068846d484b81f0bd4ffd855b135f80edb8bea
+  note: Edmund family 12414, stock 21-053. Radii, apertures, thicknesses and reference focal lengths from export.
+    Coating is identified by band only. Per-surface AR losses are not specified in this model.
+lens_check:
+  tier: prescription
+  digest: c381294d929a07100729be477ca8042c80a9112ef610f76ed535353b44494884
+  bfl_error_mm: -0.00952
+  bfl_tolerance_mm: 1.0137

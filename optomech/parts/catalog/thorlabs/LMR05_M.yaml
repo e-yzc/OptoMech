@@ -19,6 +19,7 @@ mechanical:
   shoulder_aperture: 11.43
   ring_aperture: 11.049
   ring_thickness: 1.651
+  cell_socket: {aperture: 11.43, front: 3.81, seat: -3.175, tap_diameter: 12.9032, tap_first: 0.439941, tap_last: 6.985, thread: SM05}
   step:
     url: https://media.thorlabs.com/globalassets/items/l/lm/lmr/lmr05_m/2607-e0w.step
     origin: [0, 3.556, 0]
@@ -30,7 +31,7 @@ mechanical:
       decimals: 6
       sha256: 2482fa9550ac74e44d254cc04b6637254db7d35f1801c2fca97182deea562a9a
       bytes: 1372610
-      record: a9059d6e0a3fe6ab
+      record: 0ab0d3863b19e05d
       measured:
         axis_height: 16.002
         width: 17.78

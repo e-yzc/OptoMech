@@ -1,0 +1,35 @@
+part_number: 08-083
+vendor: Edmund Optics
+description: 18mm Dia. x 20mm FL, Uncoated, UV Double-Convex Lens
+kind: lens
+optical:
+  wavelength_range_nm:
+  - 200.0
+  - 2200.0
+  coating: Uncoated
+  r1: 17.05
+  r2: -17.05
+  thickness: 7.64
+  material: FUSED_SILICA
+  clear_aperture: 17.0
+mechanical:
+  diameter: 18.0
+  edge_thickness: 2.5
+nominal:
+  wavelength_nm: 587.6
+  efl: 20.0
+  bfl: 17.18
+commercial:
+  url: https://www.edmundoptics.eu/p/18mm-dia-x-20mm-fl-uncoated-uv-double-convex-lens/196/
+  checked: '2027-01-01'
+source:
+  url: https://www.edmundoptics.eu/p/18mm-dia-x-20mm-fl-uncoated-uv-double-convex-lens/196/
+  checked: '2027-01-01'
+  table_url: https://www.edmundoptics.eu/Catalog/productfamily/exportproductgridtoexcel?productFamilyID=12412&filterSelections=
+  table_sha256: 6a5f5be14385fa39172dd494dfedcdd62ef7deca621412ce786176cdd9c2ae77
+  note: Edmund family 12412, stock 08-083. Radii, apertures, thicknesses and reference focal lengths from export.
+lens_check:
+  tier: prescription
+  digest: d68a8fac593ab3d2929e0c383e2f2e7b7428222222f1816ca65b69a831049569
+  bfl_error_mm: 0.005942
+  bfl_tolerance_mm: 0.1718

@@ -9,11 +9,13 @@ from optomech.parts.interfaces import carrier_thread
 from optomech.scene import _build_element
 
 
-def rows():
+def rows(*, include_prescriptions=False):
     """Enumerate nominal fits involving Edmund optics or hardware, independent of beam height."""
     for lens in catalog.list_parts("lens"):
         if lens["vendor"] not in {"Edmund Optics", "Thorlabs"} or "diameter" not in lens["mechanical"]:
             continue
+        if "lens_check" in lens and not include_prescriptions:
+            continue  # Keep the published STEP comparison matrix reproducible.
         pn = lens["part_number"]
         element = _build_element(dict(part=pn, name="L", position=[0, 0, 75], axis=[1, 0, 0]))
         for number in holders(element):
@@ -46,7 +48,12 @@ def rows():
 
 
 if __name__ == "__main__":
+    import argparse
+
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("--include-prescriptions", action="store_true", help="also screen glass with optical evidence only")
+    args = parser.parse_args()
     writer = csv.writer(sys.stdout, lineterminator="\n")
     writer.writerow(["Lens vendor", "Lens", "Diameter mm", "Clear aperture mm", "Mount vendor", "Mount",
                      "Post interface", "Mount aperture mm", "Held span mm", "Maximum mm", "Review"])
-    writer.writerows(rows())
+    writer.writerows(rows(include_prescriptions=args.include_prescriptions))

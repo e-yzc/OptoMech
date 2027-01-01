@@ -1,0 +1,37 @@
+part_number: LA1725-AB
+vendor: Thorlabs
+description: 'N-BK7 Plano-Convex Lens, Ø2", f = 400 mm, AR Coating: 400 - 1100 nm'
+kind: lens
+optical:
+  material: N-BK7
+  r1: 206.03
+  r2: .inf
+  thickness: 4.57
+  clear_aperture: 45.72
+  coating: AB broadband AR
+  wavelength_range_nm:
+  - 400
+  - 1100
+mechanical:
+  diameter: 50.8
+nominal:
+  wavelength_nm: 587.6
+  efl: 398.7
+  bfl: 395.7
+commercial:
+  url: https://www.thorlabs.com/item/LA1725-AB
+  checked: '2027-01-01'
+source:
+  url: https://www.thorlabs.com/item/LA1725-AB
+  checked: '2027-01-01'
+  geometry_from:
+  - LA1725-A
+  - LA1725-B
+  note: Geometry and nominal EFL/BFL inferred from matching LA1725-A and LA1725-B prescriptions. The target listing
+    confirms shape, substrate, diameter, nominal focal length and coating band. Check the target drawing before
+    assembly. Per-surface coating losses are omitted.
+lens_check:
+  tier: prescription
+  digest: 663e3b4fba570cde7c83a76a9feede6b945b6944b9bff170353bcecf31057c4e
+  bfl_error_mm: -0.04686
+  bfl_tolerance_mm: 3.957

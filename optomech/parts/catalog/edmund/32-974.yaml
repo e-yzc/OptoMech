@@ -1,0 +1,35 @@
+part_number: 32-974
+vendor: Edmund Optics
+description: 50.0mm Dia. x 150.0mm FL, Uncoated, Plano-Convex Lens
+kind: lens
+optical:
+  wavelength_range_nm:
+  - 350.0
+  - 2200.0
+  coating: Uncoated
+  r1: 77.52
+  r2: .inf
+  thickness: 9.0
+  material: N-BK7
+  clear_aperture: 49.0
+mechanical:
+  diameter: 50.0
+  edge_thickness: 4.86
+nominal:
+  wavelength_nm: 587.6
+  efl: 150.0
+  bfl: 144.07
+commercial:
+  url: https://www.edmundoptics.eu/p/500mm-dia-x-1500mm-fl-uncoated-plano-convex-lens/2743/
+  checked: '2027-01-01'
+source:
+  url: https://www.edmundoptics.eu/p/500mm-dia-x-1500mm-fl-uncoated-plano-convex-lens/2743/
+  checked: '2027-01-01'
+  table_url: https://www.edmundoptics.eu/Catalog/productfamily/exportproductgridtoexcel?productFamilyID=12002&filterSelections=
+  table_sha256: 35abe962ffee24f0c74ae4d2d91287c085a61b60bb5ee11aad55ba332dcfcd4f
+  note: Edmund family 12002, stock 32-974. Radii, apertures, thicknesses and reference focal lengths from export.
+lens_check:
+  tier: prescription
+  digest: 5d2d16834d85cedd80e0e07400791e93ed4f469e792c998aaf25d06b5522f6eb
+  bfl_error_mm: -0.003098
+  bfl_tolerance_mm: 1.4406999999999999

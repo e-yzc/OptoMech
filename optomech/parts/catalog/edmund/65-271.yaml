@@ -1,0 +1,36 @@
+part_number: 65-271
+vendor: Edmund Optics
+description: 2.5mm Dia. x 4.0mm FL, MgF2 Coated, Plano-Convex Lens
+kind: lens
+optical:
+  wavelength_range_nm:
+  - 400.0
+  - 700.0
+  coating: MgF2 (400-700nm)
+  r1: 3.4
+  r2: .inf
+  thickness: 0.8
+  material: N-LASF9
+  clear_aperture: 2.0
+mechanical:
+  diameter: 2.5
+  edge_thickness: 0.56
+nominal:
+  wavelength_nm: 587.6
+  efl: 4.0
+  bfl: 3.57
+commercial:
+  url: https://www.edmundoptics.eu/p/25mm-dia-x-40mm-fl-mgfsub2sub-coated-plano-convex-lens/19913/
+  checked: '2027-01-01'
+source:
+  url: https://www.edmundoptics.eu/p/25mm-dia-x-40mm-fl-mgfsub2sub-coated-plano-convex-lens/19913/
+  checked: '2027-01-01'
+  table_url: https://www.edmundoptics.eu/Catalog/productfamily/exportproductgridtoexcel?productFamilyID=13462&filterSelections=
+  table_sha256: 252eccebe309b41b5c2c1506271ee3291e27428cd0a23b5ea5daa7d5580c3687
+  note: Edmund family 13462, stock 65-271. Radii, apertures, thicknesses and reference focal lengths from export.
+    Coating is identified by band only. Per-surface AR losses are not specified in this model.
+lens_check:
+  tier: prescription
+  digest: 782f16a23e54f110b84742b207268a9285e4afb2832834da8be19b8671d02b77
+  bfl_error_mm: -0.003533
+  bfl_tolerance_mm: 0.06

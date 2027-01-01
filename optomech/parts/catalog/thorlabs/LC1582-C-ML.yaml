@@ -1,0 +1,63 @@
+part_number: LC1582-C-ML
+vendor: Thorlabs
+description: 'Ø1" N-BK7 Plano-Concave Lens, SM1-Threaded Mount, f = -75 mm, ARC: 1050-1700 nm'
+kind: lens
+optical:
+  material: N-BK7
+  r1: -38.59
+  r2: .inf
+  thickness: 3.5
+  clear_aperture: 22.86
+  coating: 'C: broadband AR 1050-1700 nm'
+  wavelength_range_nm:
+  - 1050
+  - 1700
+mechanical:
+  diameter: 25.4
+  cell_thread: SM1
+  cell:
+    front: -9.172
+    back: 5.56
+    diameter: 30.48
+    thread_start: 2.512
+    thread_diameter: 26.289
+    exit_bore: 24.003
+    seat: 1.75
+    ring_front: -5.93166383
+    ring_back: -3.89966383
+    ring_bore: 22.9108
+    ring_land: 23.4188
+    ring_bevel: 0.254
+    ring_shift: 0.0
+    male_first: 0.762
+    male_last: 2.608059
+    step_major: 26.289
+nominal:
+  wavelength_nm: 587.6
+  efl: -74.7
+  bfl: -77.0
+commercial:
+  url: https://www.thorlabs.com/item/LC1582-C-ML
+  checked: '2027-01-01'
+source:
+  url: https://www.thorlabs.com/item/LC1582-C-ML
+  checked: '2027-01-01'
+  note: Glass and cell measured from the mounted STEP. Ring seated against the curved face. Per-surface coating
+    losses omitted.
+  drawing_url: https://media.thorlabs.com/globalassets/items/l/lc/lc1/lc1582-c-ml/ttn045307-e0w.pdf
+  drawing_sha256: 6a0d74b8e878caafb797e1b33540125dc58b106143618e573b6f95ec8afb9a62
+  step_url: https://media.thorlabs.com/globalassets/items/l/lc/lc1/lc1582-c-ml/ttn045307-e0w.step
+  step_sha256: 72a1879377ad7f6978cce981bc8856fb88fe9c20c6815d37e1c340af9c9405eb
+  step_origin:
+  - -1.806
+  - -0.0
+  - 0.0
+  step_axis:
+  - -1
+  - 0
+  - 0
+lens_check:
+  tier: prescription
+  digest: 2a13c864f744864963f7bcd29e6b16763f732d775c473b7c19cd44b7d4d70f31
+  bfl_error_mm: 0.021231
+  bfl_tolerance_mm: 0.77

@@ -1,0 +1,36 @@
+part_number: 32-988
+vendor: Edmund Optics
+description: 12mm Dia. x -12mm FL, Uncoated, Double-Concave Lens
+kind: lens
+optical:
+  wavelength_range_nm:
+  - 400.0
+  - 2500.0
+  coating: Uncoated
+  r1: -19.47
+  r2: 19.47
+  thickness: 3.0
+  material: N-SF11
+  clear_aperture: 11.0
+mechanical:
+  diameter: 12.0
+nominal:
+  wavelength_nm: 587.6
+  efl: -12.0
+  bfl: -12.81
+  edge_thickness: 4.71
+commercial:
+  url: https://www.edmundoptics.eu/p/12mm-dia-x12mm-fl-uncoated-double-concave-lens/2753/
+  checked: '2027-01-01'
+source:
+  url: https://www.edmundoptics.eu/p/12mm-dia-x12mm-fl-uncoated-double-concave-lens/2753/
+  checked: '2027-01-01'
+  table_url: https://www.edmundoptics.eu/Catalog/productfamily/exportproductgridtoexcel?productFamilyID=12020&filterSelections=
+  table_sha256: 69b129a4c47b0464d343b95c09b0124fb7cea53a82352c39f9252ee956011fd5
+  note: Edmund family 12020, stock 32-988. Radii, apertures, thicknesses and reference focal lengths from export.
+    Published edge differs from the prescription by 0.185 mm. Verify retention.
+lens_check:
+  tier: prescription
+  digest: 370bb90a6dd8bb79432974d1aaf7ade4f615ed9a8fe970790e963843cdb6e606
+  bfl_error_mm: -0.002252
+  bfl_tolerance_mm: 0.12810000000000002

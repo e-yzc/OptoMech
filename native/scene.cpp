@@ -494,7 +494,28 @@ void element(Scene& scene, Records& records, const Value& spec, std::vector<Surf
         e.part = spec.get("part").text();
         const auto& part = records.part(e.part);
         e.type = part.get("kind").text();
-        if (e.type == "fiber_mount") {
+        const bool objective = e.type == "objective";
+        if (objective) {
+            require(!spec.has("fiber") && !spec.has("fiber_end") && !spec.has("cable"), "invalid objective fields");
+            e.type = "ideal_lens";
+            const auto& optical = part.get("optical");
+            params.kind = Value::Mapping;
+            const auto& barrel = part.get("mechanical");
+            const double f = optical.get("focal_length").number();
+            const double s = f - optical.get("parfocal_length").number();
+            e.objective = Objective{s, s + barrel.get("shoulder_to_nose").number(),
+                barrel.get("thread_length").number(), barrel.get("diameter").number(),
+                f, optical.get("working_distance").number(), {}};
+            if (spec.has("mount")) {
+                require(e.mount.has("objective_adapter") && e.mount.has("optic_mount"),
+                        "objective thread requires objective_adapter and optic_mount");
+                const auto& a = records.part(e.mount.str("objective_adapter"));
+                require(a.str("kind") == "objective_adapter", "expected objective adapter");
+                e.objective->seat = s - a.get("mechanical").get("shoulder_to_seat").number();
+            }
+            params.fields["focal_length"] = optical.get("focal_length");
+            params.fields["housing_diameter"] = part.get("mechanical").get("diameter");
+        } else if (e.type == "fiber_mount") {
             require(spec.has("fiber"), "a fibre mount needs a catalog fiber");
             fiber_adapter(e,spec,records);
             e.type = "detector";
@@ -526,7 +547,9 @@ void element(Scene& scene, Records& records, const Value& spec, std::vector<Surf
         const auto& mech = part.get("mechanical");
         for (const char* key : {"diameter", "cube_side"})
             if (mech.has(key)) params.fields[key] = mech.get(key);
+        if (objective) params.fields["diameter"] = part.get("optical").get("pupil_diameter");
         params.fields.erase("coating");
+        params.fields.erase("coating_lines_nm");
         if ((e.type == "lens" || e.type == "prism") && params.has("ar_reflectance") &&
             params.has("wavelength_range_nm"))
             params.fields["ar_band_nm"] = params.get("wavelength_range_nm");

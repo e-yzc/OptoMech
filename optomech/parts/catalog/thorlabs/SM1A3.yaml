@@ -1,0 +1,51 @@
+part_number: SM1A3
+vendor: Thorlabs
+description: External SM1 to internal RMS microscope objective adapter
+kind: objective_adapter
+mechanical:
+  external_thread: SM1
+  internal_thread: RMS
+  carrier_seat: internal
+  diameter: 26.289
+  length: 5.08
+  clear_aperture: 20.32
+  body_front_z: 0.0
+  shoulder_to_seat: 5.08
+  thread_depth: 5.08
+  thread_diameter: 20.32
+  shank_diameter: 26.289
+  step:
+    url: https://media.thorlabs.com/globalassets/items/s/sm/sm1/sm1a3/0165-e0w.step
+    origin:
+    - 0
+    - 0
+    - -5.08
+    x:
+    - 1
+    - 0
+    - 0
+    z:
+    - 0
+    - 0
+    - 1
+    audit:
+      checked: 2027-01-01
+      status: agrees
+      decimals: 6
+      sha256: 9ee98562c40dd0002c0e26a1520dd801d6174eb3c316bee054e0d9c4452ef86e
+      bytes: 85062
+      record: 0f3a399f94741c1c
+      measured:
+        diameter: 26.289
+        length: 5.08
+        body_front_z: -0.0
+commercial:
+  checked: '2027-01-01'
+  url: https://www.thorlabs.com/item/SM1A3
+source:
+  checked: '2027-01-01'
+  url: https://media.thorlabs.com/globalassets/items/s/sm/sm1/sm1a3/0165-e0w.pdf
+  note: Drawing 0165-E0W. The plain back rests on the internal SM1 shoulder with the
+    spanner slots facing the objective. The STEP RMS bore is a nominal 20.32 mm cylinder.
+    Check thread clearance separately.
+  drawing_sha256: 603a955c5a80ef83e68b98c5a4eaebbabf789058152a13cb07e24c78865a9409

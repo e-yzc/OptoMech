@@ -1,0 +1,37 @@
+part_number: 26-614
+vendor: Edmund Optics
+description: 50mm Dia. x 50mm FL, VIS 0° Coated, UV Double-Convex Lens
+kind: lens
+optical:
+  wavelength_range_nm:
+  - 425.0
+  - 675.0
+  coating: VIS 0° (425-675nm)
+  r1: 42.12
+  r2: -42.12
+  thickness: 21.8
+  material: FUSED_SILICA
+  clear_aperture: 49.0
+mechanical:
+  diameter: 50.0
+nominal:
+  wavelength_nm: 587.6
+  efl: 50.0
+  bfl: 41.87
+  edge_thickness: 7.39
+commercial:
+  url: https://www.edmundoptics.eu/p/50mm-dia-x-50mm-fl-vis-0-coated-uv-double-convex-lens/51771/
+  checked: '2027-01-01'
+source:
+  url: https://www.edmundoptics.eu/p/50mm-dia-x-50mm-fl-vis-0-coated-uv-double-convex-lens/51771/
+  checked: '2027-01-01'
+  table_url: https://www.edmundoptics.eu/Catalog/productfamily/exportproductgridtoexcel?productFamilyID=12412&filterSelections=
+  table_sha256: 6a5f5be14385fa39172dd494dfedcdd62ef7deca621412ce786176cdd9c2ae77
+  note: Edmund family 12412, stock 26-614. Radii, apertures, thicknesses and reference focal lengths from export.
+    Coating is identified by band only. Per-surface AR losses are not specified in this model. Published edge differs
+    from the prescription by 2.033 mm. Verify retention.
+lens_check:
+  tier: prescription
+  digest: 1427895ed54c97a368aeb3fe11fed43697fd9da5e2e441d762b71a54caface7a
+  bfl_error_mm: -0.001553
+  bfl_tolerance_mm: 0.41869999999999996

@@ -1,0 +1,36 @@
+part_number: 45-700
+vendor: Edmund Optics
+description: 9.0mm Dia. x -13.5 FL, Uncoated, UV Plano-Concave Lens
+kind: lens
+optical:
+  wavelength_range_nm:
+  - 200.0
+  - 2200.0
+  coating: Uncoated
+  r1: -6.2
+  r2: .inf
+  thickness: 2.0
+  material: FUSED_SILICA
+  clear_aperture: 8.1
+mechanical:
+  diameter: 9.0
+nominal:
+  wavelength_nm: 587.6
+  efl: -13.5
+  bfl: -14.89
+  edge_thickness: 3.64
+commercial:
+  url: https://www.edmundoptics.eu/p/90mm-dia-x135-fl-uncoated-uv-plano-concave-lens/6164/
+  checked: '2027-01-01'
+source:
+  url: https://www.edmundoptics.eu/p/90mm-dia-x135-fl-uncoated-uv-plano-concave-lens/6164/
+  checked: '2027-01-01'
+  table_url: https://www.edmundoptics.eu/Catalog/productfamily/exportproductgridtoexcel?productFamilyID=12414&filterSelections=
+  table_sha256: 23c42358eaf08aadf05bec3113068846d484b81f0bd4ffd855b135f80edb8bea
+  note: Edmund family 12414, stock 45-700. Radii, apertures, thicknesses and reference focal lengths from export.
+    Published edge differs from the prescription by 0.295 mm. Verify retention.
+lens_check:
+  tier: prescription
+  digest: 2f2a4358c1637e73510d264e45365ceb74923dd13611350b957dde891aa652b8
+  bfl_error_mm: -0.004766
+  bfl_tolerance_mm: 0.1489

@@ -1,0 +1,63 @@
+part_number: 63-560
+vendor: Edmund Optics
+description: N-SF11 double-convex lens, 40 mm diameter, f = 40 mm at 587.6 nm, uncoated
+kind: lens
+optical:
+  wavelength_range_nm:
+  - 400
+  - 2500
+  coating: uncoated
+  r1: 60.85
+  r2: -60.85
+  thickness: 8.5
+  material: N-SF11
+  clear_aperture: 39.0
+mechanical:
+  diameter: 40.0
+  edge_thickness: 1.74
+  step:
+    url: https://www.edmundoptics.eu/document/download/384791
+    origin:
+    - 0
+    - 0
+    - 4.25
+    x:
+    - 1
+    - 0
+    - 0
+    z:
+    - 0
+    - 0
+    - 1
+    audit:
+      checked: 2027-01-01
+      status: agrees
+      decimals: 6
+      sha256: 0e8a18549124a04f28b5cb4e4d70b3d10f30b9d8024dee4ba964c97e195b4940
+      bytes: 9662
+      record: 19dec9d7a2ddb022
+      measured:
+        diameter: 40.0
+        thickness: 8.5
+        r1: 60.85
+        r2: -60.85
+        edge_thickness: 1.738636
+        rim_lands:
+        - - -0.869318
+          - 0.869318
+  rim_lands:
+  - - -0.869318
+    - 0.869318
+nominal:
+  wavelength_nm: 587.6
+  efl: 40.0
+  bfl: 37.54
+commercial:
+  checked: 2027-01-01
+  url: https://www.edmundoptics.eu/p/40mm-dia-x-40mm-fl-uncoated-double-convex-lens/18195/
+source:
+  checked: 2027-01-01
+  url: https://www.edmundoptics.eu/document/download/377260
+  note: Uncoated singlet. Prescription, reference edge thickness and focal lengths from drawing at 587.6 nm.
+    Product page supplies the wavelength range.
+  drawing_sha256: d1de0d234e2d7684e0cdcf298198064b0ef6d63d3648f5e50629ea1a320f7447

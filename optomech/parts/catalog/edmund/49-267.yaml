@@ -1,0 +1,36 @@
+part_number: 49-267
+vendor: Edmund Optics
+description: 9mm Dia. x 18mm FL, VIS 0° Coated, UV Double-Convex Lens
+kind: lens
+optical:
+  wavelength_range_nm:
+  - 425.0
+  - 675.0
+  coating: VIS 0° (425-675nm)
+  r1: 16.09
+  r2: -16.09
+  thickness: 2.6
+  material: FUSED_SILICA
+  clear_aperture: 8.1
+mechanical:
+  diameter: 9.0
+  edge_thickness: 1.32
+nominal:
+  wavelength_nm: 587.6
+  efl: 18.0
+  bfl: 17.09
+commercial:
+  url: https://www.edmundoptics.eu/p/9mm-dia-x-18mm-fl-vis-0deg-coated-uv-double-convex-lens/9602/
+  checked: '2027-01-01'
+source:
+  url: https://www.edmundoptics.eu/p/9mm-dia-x-18mm-fl-vis-0deg-coated-uv-double-convex-lens/9602/
+  checked: '2027-01-01'
+  table_url: https://www.edmundoptics.eu/Catalog/productfamily/exportproductgridtoexcel?productFamilyID=12412&filterSelections=
+  table_sha256: 6a5f5be14385fa39172dd494dfedcdd62ef7deca621412ce786176cdd9c2ae77
+  note: Edmund family 12412, stock 49-267. Radii, apertures, thicknesses and reference focal lengths from export.
+    Coating is identified by band only. Per-surface AR losses are not specified in this model.
+lens_check:
+  tier: prescription
+  digest: 927b52714a6178ea5ad592d0e6fecd03dd9d14f91323066f2e0f51c26af8c271
+  bfl_error_mm: 0.000493
+  bfl_tolerance_mm: 0.1709

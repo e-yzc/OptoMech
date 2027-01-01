@@ -1,0 +1,63 @@
+part_number: LC1439-ML
+vendor: Thorlabs
+description: Ø1/2" N-BK7 Plano-Concave Lens, SM05-Threaded Mount, f = -50.0 mm, Uncoated
+kind: lens
+optical:
+  material: N-BK7
+  r1: -25.73
+  r2: .inf
+  thickness: 3.5
+  clear_aperture: 11.43
+  coating: uncoated
+  wavelength_range_nm:
+  - 350
+  - 2000
+mechanical:
+  diameter: 12.7
+  cell_thread: SM05
+  cell:
+    front: -7.394
+    back: 4.544
+    diameter: 17.78
+    thread_start: 2.512
+    thread_diameter: 13.589
+    exit_bore: 11.43
+    seat: 1.75
+    ring_front: -4.1968788
+    ring_back: -2.5458788
+    ring_bore: 11.049
+    ring_land: 11.049
+    ring_bevel: 0.0
+    ring_shift: 0.0
+    male_first: 0.762
+    male_last: 1.592059
+    step_major: 13.589
+nominal:
+  wavelength_nm: 587.6
+  efl: -49.8
+  bfl: -52.1
+commercial:
+  url: https://www.thorlabs.com/item/LC1439-ML
+  checked: '2027-01-01'
+source:
+  url: https://www.thorlabs.com/item/LC1439-ML
+  checked: '2027-01-01'
+  note: Glass and cell measured from the mounted STEP. Ring seated against the curved face. Per-surface coating
+    losses omitted.
+  drawing_url: https://media.thorlabs.com/globalassets/items/l/lc/lc1/lc1439-ml/ttn045257-e0w.pdf
+  drawing_sha256: 9f6ad43a38043e62623a126034ac4b64813681b46efd7895ec71df76592efcd5
+  step_url: https://media.thorlabs.com/globalassets/items/l/lc/lc1/lc1439-ml/ttn045257-e0w.step
+  step_sha256: e1d02b71bea794877d1f28e683dfc932510c7ef12ea76e49b6e219b6b64faf26
+  step_origin:
+  - -1.425
+  - 0.0
+  - -0.0
+  step_axis:
+  - -1
+  - 0
+  - 0
+lens_check:
+  tier: prescription
+  digest: bcdb7d8479237718b2889b3563d49cb839dc23826804e6aa33c83f2c000d61ea
+  bfl_error_mm: 0.005207
+  bfl_tolerance_mm: 0.521

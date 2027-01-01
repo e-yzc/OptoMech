@@ -1,0 +1,36 @@
+part_number: 63-503
+vendor: Edmund Optics
+description: 10.0mm Dia. x 50.0mm FL, VIS 0° Coated, Plano-Convex Lens
+kind: lens
+optical:
+  wavelength_range_nm:
+  - 425.0
+  - 675.0
+  coating: VIS 0° (425-675nm)
+  r1: 25.84
+  r2: .inf
+  thickness: 3.0
+  material: N-BK7
+  clear_aperture: 9.0
+mechanical:
+  diameter: 10.0
+  edge_thickness: 2.51
+nominal:
+  wavelength_nm: 587.6
+  efl: 50.0
+  bfl: 48.02
+commercial:
+  url: https://www.edmundoptics.eu/p/100mm-dia-x-500mm-fl-vis-0deg-coated-plano-convex-lens/18119/
+  checked: '2027-01-01'
+source:
+  url: https://www.edmundoptics.eu/p/100mm-dia-x-500mm-fl-vis-0deg-coated-plano-convex-lens/18119/
+  checked: '2027-01-01'
+  table_url: https://www.edmundoptics.eu/Catalog/productfamily/exportproductgridtoexcel?productFamilyID=12964&filterSelections=
+  table_sha256: 588b327add844ffffeac16779bb34a840a2b473e7e27f1edbb0f94c7414157ab
+  note: Edmund family 12964, stock 63-503. Radii, apertures, thicknesses and reference focal lengths from export.
+    Coating is identified by band only. Per-surface AR losses are not specified in this model.
+lens_check:
+  tier: prescription
+  digest: 8b3084423514dc2bd051741cf7f3b7d4efe3b63c3bc5a5cf59140a1b862f7dca
+  bfl_error_mm: 0.0023
+  bfl_tolerance_mm: 0.4802

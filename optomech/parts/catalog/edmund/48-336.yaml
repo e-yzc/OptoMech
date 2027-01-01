@@ -1,0 +1,36 @@
+part_number: 48-336
+vendor: Edmund Optics
+description: 9mm Dia. x -9mm FL, Uncoated, Double-Concave Lens
+kind: lens
+optical:
+  wavelength_range_nm:
+  - 400.0
+  - 2500.0
+  coating: Uncoated
+  r1: -14.6
+  r2: 14.6
+  thickness: 2.25
+  material: N-SF11
+  clear_aperture: 8.1
+mechanical:
+  diameter: 9.0
+nominal:
+  wavelength_nm: 587.6
+  efl: -9.0
+  bfl: -9.61
+  edge_thickness: 3.48
+commercial:
+  url: https://www.edmundoptics.eu/p/9mm-dia-x9mm-fl-uncoated-double-concave-lens/8576/
+  checked: '2027-01-01'
+source:
+  url: https://www.edmundoptics.eu/p/9mm-dia-x9mm-fl-uncoated-double-concave-lens/8576/
+  checked: '2027-01-01'
+  table_url: https://www.edmundoptics.eu/Catalog/productfamily/exportproductgridtoexcel?productFamilyID=12020&filterSelections=
+  table_sha256: 69b129a4c47b0464d343b95c09b0124fb7cea53a82352c39f9252ee956011fd5
+  note: Edmund family 12020, stock 48-336. Radii, apertures, thicknesses and reference focal lengths from export.
+    Published edge differs from the prescription by 0.192 mm. Verify retention.
+lens_check:
+  tier: prescription
+  digest: 28a08be389441710c7067ad34392615875bfd8db933f5f9aebaf5ec4fd0b68b6
+  bfl_error_mm: 0.00241
+  bfl_tolerance_mm: 0.09609999999999999

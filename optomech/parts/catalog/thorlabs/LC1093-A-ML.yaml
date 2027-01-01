@@ -1,0 +1,63 @@
+part_number: LC1093-A-ML
+vendor: Thorlabs
+description: 'Ø2" N-BK7 Plano-Concave Lens, SM2-Threaded Mount, f = -100 mm, ARC: 350-700 nm'
+kind: lens
+optical:
+  material: N-BK7
+  r1: -51.46
+  r2: .inf
+  thickness: 4.0
+  clear_aperture: 45.72
+  coating: 'A: broadband AR 350-700 nm'
+  wavelength_range_nm:
+  - 350
+  - 700
+mechanical:
+  diameter: 50.8
+  cell_thread: SM2
+  cell:
+    front: -14.764
+    back: 5.81
+    diameter: 55.88
+    thread_start: 2.762
+    thread_diameter: 51.689
+    exit_bore: 48.26
+    seat: 2.0
+    ring_front: -11.24542928
+    ring_back: -8.70542928
+    ring_bore: 48.26
+    ring_land: 49.139882
+    ring_bevel: 0.254
+    ring_shift: 0.0
+    male_first: 0.762
+    male_last: 2.608059
+    step_major: 51.689
+nominal:
+  wavelength_nm: 587.6
+  efl: -99.6
+  bfl: -102.2
+commercial:
+  url: https://www.thorlabs.com/item/LC1093-A-ML
+  checked: '2027-01-01'
+source:
+  url: https://www.thorlabs.com/item/LC1093-A-ML
+  checked: '2027-01-01'
+  note: Glass and cell measured from the mounted STEP. Ring seated against the curved face. Per-surface coating
+    losses omitted.
+  drawing_url: https://media.thorlabs.com/globalassets/items/l/lc/lc1/lc1093-a-ml/ttn045352-e0w.pdf
+  drawing_sha256: e023a7726c3b97b28c8e3ab34a0621650bced0b5ec552e28dd328bc0dbefff8f
+  step_url: https://media.thorlabs.com/globalassets/items/l/lc/lc1/lc1093-a-ml/ttn045352-e0w.step
+  step_sha256: 5b6a320977241f2915dc03395342f904775fd603bfa1269aef730820272c567f
+  step_origin:
+  - -4.477
+  - -0.0
+  - 0.0
+  step_axis:
+  - -1
+  - 0
+  - 0
+lens_check:
+  tier: prescription
+  digest: a5d00ce65b7d782b6aa4a795845e3ae992ac7f3f2c3d973201f226362c8b3625
+  bfl_error_mm: -0.011737
+  bfl_tolerance_mm: 1.022

@@ -1,0 +1,35 @@
+part_number: 45-272
+vendor: Edmund Optics
+description: 3.0mm Dia. x 12.0mm FL, Uncoated, Plano-Convex Lens
+kind: lens
+optical:
+  wavelength_range_nm:
+  - 350.0
+  - 2200.0
+  coating: Uncoated
+  r1: 6.2
+  r2: .inf
+  thickness: 1.08
+  material: N-BK7
+  clear_aperture: 2.5
+mechanical:
+  diameter: 3.0
+  edge_thickness: 0.9
+nominal:
+  wavelength_nm: 587.6
+  efl: 12.0
+  bfl: 11.29
+commercial:
+  url: https://www.edmundoptics.eu/p/30mm-dia-x-120mm-fl-uncoated-plano-convex-lens/5756/
+  checked: '2027-01-01'
+source:
+  url: https://www.edmundoptics.eu/p/30mm-dia-x-120mm-fl-uncoated-plano-convex-lens/5756/
+  checked: '2027-01-01'
+  table_url: https://www.edmundoptics.eu/Catalog/productfamily/exportproductgridtoexcel?productFamilyID=12002&filterSelections=
+  table_sha256: 35abe962ffee24f0c74ae4d2d91287c085a61b60bb5ee11aad55ba332dcfcd4f
+  note: Edmund family 12002, stock 45-272. Radii, apertures, thicknesses and reference focal lengths from export.
+lens_check:
+  tier: prescription
+  digest: 5b6963367750905e01e6cfa5795033c223a56673446a008541853c08a3f467a5
+  bfl_error_mm: -0.005092
+  bfl_tolerance_mm: 0.1129

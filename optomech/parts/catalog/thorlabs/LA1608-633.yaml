@@ -1,0 +1,36 @@
+part_number: LA1608-633
+vendor: Thorlabs
+description: f = 75.0 mm, Ø1", N-BK7 Plano-Convex Lens, 633 nm V-Coat
+kind: lens
+optical:
+  material: N-BK7
+  r1: 38.63
+  r2: .inf
+  thickness: 4.14
+  clear_aperture: 22.86
+  coating: 633 V-Coat
+  coating_lines_nm:
+  - 633
+mechanical:
+  diameter: 25.4
+nominal:
+  wavelength_nm: 587.6
+  efl: 74.8
+  bfl: 72.0
+commercial:
+  url: https://www.thorlabs.com/item/LA1608-633
+  checked: '2027-01-01'
+source:
+  url: https://www.thorlabs.com/item/LA1608-633
+  checked: '2027-01-01'
+  geometry_from:
+  - LA1608-A
+  - LA1608-B
+  note: Geometry and nominal EFL/BFL inferred from matching LA1608-A and LA1608-B prescriptions. The target listing
+    confirms shape, substrate, diameter, nominal focal length and coating lines. Check the target drawing before
+    assembly. Per-surface coating losses are omitted.
+lens_check:
+  tier: prescription
+  digest: d3fd13a552b3a5bafb9d09a3aea97529843ff43d4e4b6d0149a8c9bf73bb51e5
+  bfl_error_mm: 0.019244
+  bfl_tolerance_mm: 0.72

@@ -1,0 +1,53 @@
+part_number: 46-405
+vendor: Edmund Optics
+description: Mitutoyo Plan Apo NIR 50X air objective, NA 0.42, ideal pupil model
+kind: objective
+optical:
+  focal_length: 4.0
+  magnification: 50
+  tube_lens_focal_length: 200
+  na: 0.42
+  pupil_diameter: 3.36
+  working_distance: 17.0
+  parfocal_length: 95
+  immersion: air
+  wavelength_range_nm:
+  - 480
+  - 1800
+mechanical:
+  diameter: 34.0
+  length_excluding_threads: 78.0
+  external_thread: M26 x 36 TPI
+  length: 83.0
+  thread_length: 5
+  thread_diameter: 26
+  shoulder_to_nose: 78.0
+  step_equivalent: MY50X-825B
+  barrel_profile:
+  - - 0
+    - 30.2
+  - - 1
+    - 32.2
+  - - 23
+    - 32.2
+  - - 23.9
+    - 34
+  - - 37
+    - 34
+  - - 38
+    - 32.2
+  - - 76
+    - 32.2
+  - - 78
+    - 28.2
+commercial:
+  checked: 2027-01-01
+  url: https://www.edmundoptics.eu/p/50x-mitutoyo-plan-apo-nir-infinity-corrected-objective/6836/
+source:
+  checked: 2027-01-01
+  url: https://www.edmundoptics.eu/p/50x-mitutoyo-plan-apo-nir-infinity-corrected-objective/6836/
+  note: Edmund specifications. Mitutoyo E14020 p. 30 supplies the 5 mm mounting projection. Entrance pupil estimated
+    as 2 f NA. No internal prescription. STEP and profile from the same OEM part sold as Thorlabs MY50X-825B.
+  manufacturer_part_number: 378-825-17
+  drawing_url: https://www2.mitutoyo.co.jp/eng/support/service/catalog/04/E14020.pdf#page=16
+  drawing_sha256: 52809eda5ae160735d173f87a40b5ff01e717cda6464a80cea48301f4b69ff81

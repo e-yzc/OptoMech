@@ -1,0 +1,37 @@
+part_number: 21-044
+vendor: Edmund Optics
+description: 6.0mm Dia. x -12 FL, VIS-NIR, UV Plano-Concave Lens
+kind: lens
+optical:
+  wavelength_range_nm:
+  - 400.0
+  - 1000.0
+  coating: VIS-NIR (400-1000nm)
+  r1: -5.5
+  r2: .inf
+  thickness: 2.0
+  material: FUSED_SILICA
+  clear_aperture: 5.4
+mechanical:
+  diameter: 6.0
+nominal:
+  wavelength_nm: 587.6
+  efl: -12.0
+  bfl: -13.38
+  edge_thickness: 2.71
+commercial:
+  url: https://www.edmundoptics.eu/p/60mm-dia-x--12-fl-vis-nir-uv-plano-concave-lens/47647/
+  checked: '2027-01-01'
+source:
+  url: https://www.edmundoptics.eu/p/60mm-dia-x--12-fl-vis-nir-uv-plano-concave-lens/47647/
+  checked: '2027-01-01'
+  table_url: https://www.edmundoptics.eu/Catalog/productfamily/exportproductgridtoexcel?productFamilyID=12414&filterSelections=
+  table_sha256: 23c42358eaf08aadf05bec3113068846d484b81f0bd4ffd855b135f80edb8bea
+  note: Edmund family 12414, stock 21-044. Radii, apertures, thicknesses and reference focal lengths from export.
+    Coating is identified by band only. Per-surface AR losses are not specified in this model. Published edge differs
+    from the prescription by 0.180 mm. Verify retention.
+lens_check:
+  tier: prescription
+  digest: a05872ebd4800fd587609056b685c1e2e04be086e47ae78fc5b020a6bacfe5d6
+  bfl_error_mm: 0.012077
+  bfl_tolerance_mm: 0.1338

@@ -1,0 +1,63 @@
+part_number: LA1979-AB-ML
+vendor: Thorlabs
+description: 'Ø2" N-BK7 Plano-Convex Lens, SM2-Threaded Mount, f = 200 mm, ARC: 400-1100 nm'
+kind: lens
+optical:
+  material: N-BK7
+  r1: 103.01
+  r2: .inf
+  thickness: 6.18
+  clear_aperture: 45.72
+  coating: AB broadband AR
+  wavelength_range_nm:
+  - 400
+  - 1100
+mechanical:
+  diameter: 50.8
+  cell_thread: SM2
+  cell:
+    front: -6.054
+    back: 6.9
+    diameter: 55.88
+    thread_start: 3.852
+    thread_diameter: 51.689
+    exit_bore: 48.26
+    seat: 3.09
+    ring_front: -2.65688369
+    ring_back: -0.11688369
+    ring_bore: 48.26
+    ring_land: 49.139882
+    ring_bevel: 0.254
+    ring_shift: 0.0
+    male_first: 0.254
+    male_last: 2.794
+    step_major: 51.689
+nominal:
+  wavelength_nm: 587.6
+  efl: 199.3
+  bfl: 195.3
+commercial:
+  url: https://www.thorlabs.com/item/LA1979-AB-ML
+  checked: '2027-01-01'
+source:
+  url: https://www.thorlabs.com/item/LA1979-AB-ML
+  checked: '2027-01-01'
+  note: Glass and cell measured from the mounted STEP. Ring seated against the curved face. Per-surface coating
+    losses omitted.
+  drawing_url: https://media.thorlabs.com/globalassets/items/l/la/la1/la1979-ab-ml/ttn320100-e0w.pdf
+  drawing_sha256: 75612f6c789498b2afe3bf812892ed9c0727b6b23a1f2792dd73d19d458e12be
+  step_url: https://media.thorlabs.com/globalassets/items/l/la/la1/la1979-ab-ml/ttn320100-e0w.step
+  step_sha256: fe6cbe14dafd4afb3002b443628acca97293d64878a418c1923e786959f04ed3
+  step_origin:
+  - 0.423
+  - 0.0
+  - 0.0
+  step_axis:
+  - -1
+  - 0
+  - 0
+lens_check:
+  tier: prescription
+  digest: d35edd180ea87a3fa55766cde32056894adc2f9c4823b508e21ae755d301fdbc
+  bfl_error_mm: -0.051014
+  bfl_tolerance_mm: 1.953

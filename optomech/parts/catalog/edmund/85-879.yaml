@@ -1,0 +1,35 @@
+part_number: 85-879
+vendor: Edmund Optics
+description: 12.0mm Dia. x -100 FL, Uncoated, UV Plano-Concave Lens
+kind: lens
+optical:
+  wavelength_range_nm:
+  - 200.0
+  - 2200.0
+  coating: Uncoated
+  r1: -45.85
+  r2: .inf
+  thickness: 2.0
+  material: FUSED_SILICA
+  clear_aperture: 11.0
+mechanical:
+  diameter: 12.0
+  edge_thickness: 2.36
+nominal:
+  wavelength_nm: 587.6
+  efl: -100.0
+  bfl: -101.37
+commercial:
+  url: https://www.edmundoptics.eu/p/120mm-dia-x100-fl-uncoated-uv-plano-concave-lens/28481/
+  checked: '2027-01-01'
+source:
+  url: https://www.edmundoptics.eu/p/120mm-dia-x100-fl-uncoated-uv-plano-concave-lens/28481/
+  checked: '2027-01-01'
+  table_url: https://www.edmundoptics.eu/Catalog/productfamily/exportproductgridtoexcel?productFamilyID=12414&filterSelections=
+  table_sha256: 23c42358eaf08aadf05bec3113068846d484b81f0bd4ffd855b135f80edb8bea
+  note: Edmund family 12414, stock 85-879. Radii, apertures, thicknesses and reference focal lengths from export.
+lens_check:
+  tier: prescription
+  digest: 1b309a5cdff60e7c5882d31a5d3c1d2dac7729f866f0419a518a909f529a2263
+  bfl_error_mm: -0.00952
+  bfl_tolerance_mm: 1.0137

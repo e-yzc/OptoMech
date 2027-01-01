@@ -1,0 +1,70 @@
+part_number: RMS40X
+vendor: Thorlabs
+description: Evident Plan Achromat 40X air objective, NA 0.65, ideal pupil model
+kind: objective
+optical:
+  focal_length: 4.5
+  magnification: 40
+  tube_lens_focal_length: 180
+  na: 0.65
+  pupil_diameter: 5.85
+  working_distance: 0.6
+  parfocal_length: 45.06
+  immersion: air
+  coverglass_thickness: 0.17
+mechanical:
+  diameter: 24
+  length: 48.768
+  external_thread: RMS
+  step:
+    url: https://media.thorlabs.com/globalassets/items/r/rm/rms/rms40x/rms40x-e0w.step
+    origin:
+    - 0
+    - 24.384
+    - 0
+    x:
+    - 1
+    - 0
+    - 0
+    z:
+    - 0
+    - 1
+    - 0
+    audit:
+      checked: 2027-01-01
+      status: agrees
+      decimals: 6
+      sha256: 18ce2268d6333252b80c8e6f0d630fdfceb230ef9c1a712ef90c4c939f9550a7
+      bytes: 1487023
+      record: d2ef27b4e87860d7
+      measured:
+        diameter: 24.003
+        length: 48.768
+  thread_length: 4.5
+  thread_diameter: 20.32
+  shoulder_to_nose: 44.268
+  barrel_profile:
+  - - 0
+    - 22.479
+  - - 0.762
+    - 24.003
+  - - 37.084
+    - 24.003
+  - - 41.002962
+    - 16.16508
+  - - 41.002962
+    - 12.79153
+  - - 41.725864
+    - 12.79153
+  - - 44.268
+    - 7.70726
+commercial:
+  checked: 2027-01-01
+  url: https://www.thorlabs.com/item/RMS40X
+source:
+  checked: 2027-01-01
+  url: https://media.thorlabs.com/globalassets/items/r/rm/rms/rms40x/rms40x-e0w.pdf
+  note: Drawing rev D. Air, WD, NA, parfocal length and barrel dimensions from drawing. Focal length from the Evident
+    180 mm tube lens convention. Pupil estimated as 2 f NA. STEP defines shoulder and nose positions. No internal
+    prescription.
+  drawing_sha256: c86a9c5e02a5340eceeb330692226a22ae537607c5e8ed793c15dae0a4a22160

@@ -1,0 +1,36 @@
+part_number: LA1074-780
+vendor: Thorlabs
+description: f = 20 mm, Ø1/2", N-BK7 Plano-Convex Lens, 780 nm V-Coat
+kind: lens
+optical:
+  material: N-BK7
+  r1: 10.3
+  r2: .inf
+  thickness: 3.98
+  clear_aperture: 11.43
+  coating: 780 V-Coat
+  coating_lines_nm:
+  - 780
+mechanical:
+  diameter: 12.7
+nominal:
+  wavelength_nm: 587.6
+  efl: 19.9
+  bfl: 17.3
+commercial:
+  url: https://www.thorlabs.com/item/LA1074-780
+  checked: '2027-01-01'
+source:
+  url: https://www.thorlabs.com/item/LA1074-780
+  checked: '2027-01-01'
+  geometry_from:
+  - LA1074-A
+  - LA1074-B
+  note: Geometry and nominal EFL/BFL inferred from matching LA1074-A and LA1074-B prescriptions. The target listing
+    confirms shape, substrate, diameter, nominal focal length and coating lines. Check the target drawing before
+    assembly. Per-surface coating losses are omitted.
+lens_check:
+  tier: prescription
+  digest: 77e0450751294aae021cc857364a2a8f6eb35279f9f3b48b0c1d4d9d62edacd2
+  bfl_error_mm: 0.006449
+  bfl_tolerance_mm: 0.17300000000000001

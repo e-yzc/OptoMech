@@ -16,8 +16,10 @@ mechanical:
   # STEP thread envelope and stop for SM1 adapter plates, in the mount frame.
   internal_thread: SM1
   thread_diameter: 26.289
+  thread_front_x: 5.08
   thread_seat_x: -4.064
   thread_ring_thickness: 2.032
+  cell_socket: {aperture: 23.749, front: 5.08, seat: -4.064, tap_diameter: 26.289, tap_first: 0.439941, tap_last: 8.763, thread: SM1}
   step:
     url: https://media.thorlabs.com/globalassets/items/l/lm/lmr/lmr1_m/0002-e0w.step
     origin: [-9.5155567745, 8.2285681963, 1.7604739234]
@@ -29,7 +31,7 @@ mechanical:
       decimals: 6
       sha256: cf779637f670686cc4b315f554d23d065e3a7ea55fdc3d188ffb21050cea832b
       bytes: 1378363
-      record: a7235650dfbb3e5b
+      record: 794f57d99f93ef0b
       measured:
         axis_height: 22.098
         width: 30.48

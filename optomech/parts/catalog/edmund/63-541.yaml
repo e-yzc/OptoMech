@@ -1,0 +1,35 @@
+part_number: 63-541
+vendor: Edmund Optics
+description: 10mm Dia. x 50mm FL, Uncoated, Double-Convex Lens
+kind: lens
+optical:
+  wavelength_range_nm:
+  - 350.0
+  - 2200.0
+  coating: Uncoated
+  r1: 51.25
+  r2: -51.25
+  thickness: 2.5
+  material: N-BK7
+  clear_aperture: 9.0
+mechanical:
+  diameter: 10.0
+  edge_thickness: 2.01
+nominal:
+  wavelength_nm: 587.6
+  efl: 50.0
+  bfl: 49.17
+commercial:
+  url: https://www.edmundoptics.eu/p/10mm-dia-x-50mm-fl-uncoated-double-convex-lens/18178/
+  checked: '2027-01-01'
+source:
+  url: https://www.edmundoptics.eu/p/10mm-dia-x-50mm-fl-uncoated-double-convex-lens/18178/
+  checked: '2027-01-01'
+  table_url: https://www.edmundoptics.eu/Catalog/productfamily/exportproductgridtoexcel?productFamilyID=12004&filterSelections=
+  table_sha256: b2802a85fd91339c33f907ca49291d25494687b3a281f90d36d8c01e6444baff
+  note: Edmund family 12004, stock 63-541. Radii, apertures, thicknesses and reference focal lengths from export.
+lens_check:
+  tier: prescription
+  digest: 114d3418d085805b3c7edd19838924fa338b1c280e0454747946d6960a143649
+  bfl_error_mm: -0.001379
+  bfl_tolerance_mm: 0.4917

@@ -1,0 +1,36 @@
+part_number: LA1978-633
+vendor: Thorlabs
+description: f = 750.0 mm, Ø1", N-BK7 Plano-Convex Lens, 633 nm V-Coat
+kind: lens
+optical:
+  material: N-BK7
+  r1: 386.31
+  r2: .inf
+  thickness: 2.2
+  clear_aperture: 22.86
+  coating: 633 V-Coat
+  coating_lines_nm:
+  - 633
+mechanical:
+  diameter: 25.4
+nominal:
+  wavelength_nm: 587.6
+  efl: 747.5
+  bfl: 746.1
+commercial:
+  url: https://www.thorlabs.com/item/LA1978-633
+  checked: '2027-01-01'
+source:
+  url: https://www.thorlabs.com/item/LA1978-633
+  checked: '2027-01-01'
+  geometry_from:
+  - LA1978-A
+  - LA1978-B
+  note: Geometry and nominal EFL/BFL inferred from matching LA1978-A and LA1978-B prescriptions. The target listing
+    confirms shape, substrate, diameter, nominal focal length and coating lines. Check the target drawing before
+    assembly. Per-surface coating losses are omitted.
+lens_check:
+  tier: prescription
+  digest: e0391ec34b561aec6c0a5b519bad4198b2acf8f4121dd800f6aa17b8adcef47e
+  bfl_error_mm: -0.044294
+  bfl_tolerance_mm: 7.461

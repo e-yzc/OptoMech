@@ -1,0 +1,35 @@
+part_number: 69-647
+vendor: Edmund Optics
+description: 50mm Dia. x 75mm FL, Uncoated, Ge Plano-Convex Lens
+kind: lens
+optical:
+  wavelength_range_nm:
+  - 2000.0
+  - 14000.0
+  coating: Uncoated
+  r1: 225.29
+  r2: .inf
+  thickness: 4.0
+  material: Ge
+  clear_aperture: 49.0
+mechanical:
+  diameter: 50.0
+  edge_thickness: 2.61
+nominal:
+  wavelength_nm: 10600.0
+  efl: 75.0
+  bfl: 74.0
+commercial:
+  url: https://www.edmundoptics.eu/p/50mm-dia-x-75mm-fl-uncoated-ge-plano-convex-lens/23928/
+  checked: '2027-01-01'
+source:
+  url: https://www.edmundoptics.eu/p/50mm-dia-x-75mm-fl-uncoated-ge-plano-convex-lens/23928/
+  checked: '2027-01-01'
+  table_url: https://www.edmundoptics.eu/Catalog/productfamily/exportproductgridtoexcel?productFamilyID=14233&filterSelections=
+  table_sha256: 356c31a115e4241dc40877b0d4f4da03fdb5076399fc2bb5b68e3f1e38854b67
+  note: Edmund family 14233, stock 69-647. Radii, apertures, thicknesses and reference focal lengths from export.
+lens_check:
+  tier: prescription
+  digest: 72be32936d705de6710848162193e815cc8a8114c6ec3cefd702b97a5f6ed9ca
+  bfl_error_mm: 0.008638
+  bfl_tolerance_mm: 0.74

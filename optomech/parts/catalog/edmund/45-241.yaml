@@ -1,0 +1,35 @@
+part_number: 45-241
+vendor: Edmund Optics
+description: 30.0mm Dia. x 60.0mm FL, Uncoated, Plano-Convex Lens
+kind: lens
+optical:
+  wavelength_range_nm:
+  - 350.0
+  - 2200.0
+  coating: Uncoated
+  r1: 31.01
+  r2: .inf
+  thickness: 6.0
+  material: N-BK7
+  clear_aperture: 29.0
+mechanical:
+  diameter: 30.0
+  edge_thickness: 2.13
+nominal:
+  wavelength_nm: 587.6
+  efl: 60.0
+  bfl: 56.03
+commercial:
+  url: https://www.edmundoptics.eu/p/300mm-dia-x-600mm-fl-uncoated-plano-convex-lens/5723/
+  checked: '2027-01-01'
+source:
+  url: https://www.edmundoptics.eu/p/300mm-dia-x-600mm-fl-uncoated-plano-convex-lens/5723/
+  checked: '2027-01-01'
+  table_url: https://www.edmundoptics.eu/Catalog/productfamily/exportproductgridtoexcel?productFamilyID=12002&filterSelections=
+  table_sha256: 35abe962ffee24f0c74ae4d2d91287c085a61b60bb5ee11aad55ba332dcfcd4f
+  note: Edmund family 12002, stock 45-241. Radii, apertures, thicknesses and reference focal lengths from export.
+lens_check:
+  tier: prescription
+  digest: 5552092a827cca479f8d85cda5abbf13ef317d891f2fe35b06770ba28a013b68
+  bfl_error_mm: 0.01835
+  bfl_tolerance_mm: 0.5603

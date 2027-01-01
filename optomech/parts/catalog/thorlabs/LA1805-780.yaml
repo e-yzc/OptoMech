@@ -1,0 +1,36 @@
+part_number: LA1805-780
+vendor: Thorlabs
+description: f = 30 mm, Ø1", N-BK7 Plano-Convex Lens, 780 nm V-Coat
+kind: lens
+optical:
+  material: N-BK7
+  r1: 15.45
+  r2: .inf
+  thickness: 8.64
+  clear_aperture: 22.86
+  coating: 780 V-Coat
+  coating_lines_nm:
+  - 780
+mechanical:
+  diameter: 25.4
+nominal:
+  wavelength_nm: 587.6
+  efl: 29.9
+  bfl: 24.2
+commercial:
+  url: https://www.thorlabs.com/item/LA1805-780
+  checked: '2027-01-01'
+source:
+  url: https://www.thorlabs.com/item/LA1805-780
+  checked: '2027-01-01'
+  geometry_from:
+  - LA1805-A
+  - LA1805-B
+  note: Geometry and nominal EFL/BFL inferred from matching LA1805-A and LA1805-B prescriptions. The target listing
+    confirms shape, substrate, diameter, nominal focal length and coating lines. Check the target drawing before
+    assembly. Per-surface coating losses are omitted.
+lens_check:
+  tier: prescription
+  digest: 7354f53e950e266717521e8fbca2bb46884c82d1cee908c546db8a72086d2c81
+  bfl_error_mm: -0.00061
+  bfl_tolerance_mm: 0.242

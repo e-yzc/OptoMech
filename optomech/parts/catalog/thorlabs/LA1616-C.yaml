@@ -1,0 +1,37 @@
+part_number: LA1616-C
+vendor: Thorlabs
+description: 'N-BK7 Plano-Convex Lens, Ø1/2", f = 200 mm, AR Coating: 1050 - 1700 nm'
+kind: lens
+optical:
+  material: N-BK7
+  r1: 103.359688
+  r2: .inf
+  thickness: 2.2
+  clear_aperture: 11.43
+  coating: C broadband AR
+  wavelength_range_nm:
+  - 1050
+  - 1700
+mechanical:
+  diameter: 12.7
+nominal:
+  wavelength_nm: 587.6
+  efl: 200.0
+  bfl: 198.6
+commercial:
+  url: https://www.thorlabs.com/item/LA1616-C
+  checked: '2027-01-01'
+source:
+  url: https://www.thorlabs.com/item/LA1616-C
+  checked: '2027-01-01'
+  geometry_from:
+  - LA1616-A
+  - LA1616-B
+  note: Geometry and nominal EFL/BFL inferred from matching LA1616-A and LA1616-B prescriptions. The target listing
+    confirms shape, substrate, diameter, nominal focal length and coating band. Check the target drawing before
+    assembly. Per-surface coating losses are omitted.
+lens_check:
+  tier: prescription
+  digest: c7d9f65613791af30bd37227d23593e67a726d0cc1a104d0e1aafde5720d6e74
+  bfl_error_mm: -0.050423
+  bfl_tolerance_mm: 1.986

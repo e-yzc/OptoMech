@@ -1,0 +1,36 @@
+part_number: 48-683
+vendor: Edmund Optics
+description: 12mm Dia. x -24mm FL, Uncoated, Double-Concave Lens
+kind: lens
+optical:
+  wavelength_range_nm:
+  - 350.0
+  - 2200.0
+  coating: Uncoated
+  r1: -25.14
+  r2: 25.14
+  thickness: 2.0
+  material: N-BK7
+  clear_aperture: 11.0
+mechanical:
+  diameter: 12.0
+nominal:
+  wavelength_nm: 587.6
+  efl: -24.0
+  bfl: -24.65
+  edge_thickness: 3.31
+commercial:
+  url: https://www.edmundoptics.eu/p/12mm-dia-x24mm-fl-uncoated-double-concave-lens/8935/
+  checked: '2027-01-01'
+source:
+  url: https://www.edmundoptics.eu/p/12mm-dia-x24mm-fl-uncoated-double-concave-lens/8935/
+  checked: '2027-01-01'
+  table_url: https://www.edmundoptics.eu/Catalog/productfamily/exportproductgridtoexcel?productFamilyID=12020&filterSelections=
+  table_sha256: 69b129a4c47b0464d343b95c09b0124fb7cea53a82352c39f9252ee956011fd5
+  note: Edmund family 12020, stock 48-683. Radii, apertures, thicknesses and reference focal lengths from export.
+    Published edge differs from the prescription by 0.143 mm. Verify retention.
+lens_check:
+  tier: prescription
+  digest: a3c201e43428678dfeb18212a824850e51502a6f91d8b60abac2150b774a2972
+  bfl_error_mm: 0.001942
+  bfl_tolerance_mm: 0.2465

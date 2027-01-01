@@ -1,0 +1,35 @@
+part_number: 49-843
+vendor: Edmund Optics
+description: 12.7mm Dia. x 31.8mm FL, Uncoated, Plano-Convex Lens
+kind: lens
+optical:
+  wavelength_range_nm:
+  - 350.0
+  - 2200.0
+  coating: Uncoated
+  r1: 16.43
+  r2: .inf
+  thickness: 3.0
+  material: N-BK7
+  clear_aperture: 11.7
+mechanical:
+  diameter: 12.7
+  edge_thickness: 1.72
+nominal:
+  wavelength_nm: 587.6
+  efl: 31.8
+  bfl: 29.81
+commercial:
+  url: https://www.edmundoptics.eu/p/127mm-dia-x-318mm-fl-uncoated-plano-convex-lens/10315/
+  checked: '2027-01-01'
+source:
+  url: https://www.edmundoptics.eu/p/127mm-dia-x-318mm-fl-uncoated-plano-convex-lens/10315/
+  checked: '2027-01-01'
+  table_url: https://www.edmundoptics.eu/Catalog/productfamily/exportproductgridtoexcel?productFamilyID=12002&filterSelections=
+  table_sha256: 35abe962ffee24f0c74ae4d2d91287c085a61b60bb5ee11aad55ba332dcfcd4f
+  note: Edmund family 12002, stock 49-843. Radii, apertures, thicknesses and reference focal lengths from export.
+lens_check:
+  tier: prescription
+  digest: d1a69eaa9c5bd7720e4e9dcda783e967c3cf43ec71f10815c1be4e53447744f5
+  bfl_error_mm: 0.004039
+  bfl_tolerance_mm: 0.2981

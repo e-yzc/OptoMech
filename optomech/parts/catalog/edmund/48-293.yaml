@@ -1,0 +1,35 @@
+part_number: 48-293
+vendor: Edmund Optics
+description: 25mm Dia. x 25mm FL, Uncoated, UV Double-Convex Lens
+kind: lens
+optical:
+  wavelength_range_nm:
+  - 200.0
+  - 2200.0
+  coating: Uncoated
+  r1: 21.06
+  r2: -21.06
+  thickness: 10.9
+  material: FUSED_SILICA
+  clear_aperture: 24.0
+mechanical:
+  diameter: 25.0
+  edge_thickness: 2.68
+nominal:
+  wavelength_nm: 587.6
+  efl: 25.0
+  bfl: 20.93
+commercial:
+  url: https://www.edmundoptics.eu/p/25mm-dia-x-25mm-fl-uncoated-uv-double-convex-lens/8533/
+  checked: '2027-01-01'
+source:
+  url: https://www.edmundoptics.eu/p/25mm-dia-x-25mm-fl-uncoated-uv-double-convex-lens/8533/
+  checked: '2027-01-01'
+  table_url: https://www.edmundoptics.eu/Catalog/productfamily/exportproductgridtoexcel?productFamilyID=12412&filterSelections=
+  table_sha256: 6a5f5be14385fa39172dd494dfedcdd62ef7deca621412ce786176cdd9c2ae77
+  note: Edmund family 12412, stock 48-293. Radii, apertures, thicknesses and reference focal lengths from export.
+lens_check:
+  tier: prescription
+  digest: ca1e0260fd79db0409601d03766c4b6fc43e575f2e927bbff38560c1af87771c
+  bfl_error_mm: 0.004221
+  bfl_tolerance_mm: 0.2093

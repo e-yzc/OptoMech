@@ -1,0 +1,36 @@
+part_number: 22-206
+vendor: Edmund Optics
+description: 12mm Dia. x 24mm FL, VIS-EXT Coated, UV Double-Convex Lens
+kind: lens
+optical:
+  wavelength_range_nm:
+  - 350.0
+  - 700.0
+  coating: VIS-EXT (350-700nm)
+  r1: 21.51
+  r2: -21.51
+  thickness: 3.1
+  material: FUSED_SILICA
+  clear_aperture: 11.0
+mechanical:
+  diameter: 12.0
+  edge_thickness: 1.39
+nominal:
+  wavelength_nm: 587.6
+  efl: 24.0
+  bfl: 22.92
+commercial:
+  url: https://www.edmundoptics.eu/p/12mm-dia-x-24mm-fl-vis-ext-coated-uv-double-convex-lens/48237/
+  checked: '2027-01-01'
+source:
+  url: https://www.edmundoptics.eu/p/12mm-dia-x-24mm-fl-vis-ext-coated-uv-double-convex-lens/48237/
+  checked: '2027-01-01'
+  table_url: https://www.edmundoptics.eu/Catalog/productfamily/exportproductgridtoexcel?productFamilyID=12412&filterSelections=
+  table_sha256: 6a5f5be14385fa39172dd494dfedcdd62ef7deca621412ce786176cdd9c2ae77
+  note: Edmund family 12412, stock 22-206. Radii, apertures, thicknesses and reference focal lengths from export.
+    Coating is identified by band only. Per-surface AR losses are not specified in this model.
+lens_check:
+  tier: prescription
+  digest: 950ea05a9bfe29497fd22f20b86d0aa59b20834ec86c59c9a5e33350c1f8e55e
+  bfl_error_mm: -0.00485
+  bfl_tolerance_mm: 0.22920000000000001

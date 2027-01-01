@@ -1,0 +1,53 @@
+part_number: SM1A27
+vendor: Thorlabs
+description: External SM1 to internal W26 x 0.706 (Mitutoyo) microscope objective
+  adapter
+kind: objective_adapter
+mechanical:
+  external_thread: SM1
+  internal_thread: M26 x 36 TPI
+  carrier_seat: front
+  diameter: 30.48
+  length: 9.017
+  clear_aperture: 24.13
+  body_front_z: -3.048
+  shoulder_to_seat: 5.969
+  thread_depth: 5.334
+  thread_diameter: 26.0
+  shank_diameter: 26.289
+  step:
+    url: https://media.thorlabs.com/globalassets/items/s/sm/sm1/sm1a27/21771-e0w.step
+    origin:
+    - 0
+    - 0
+    - -1.4605
+    x:
+    - 1
+    - 0
+    - 0
+    z:
+    - 0
+    - 0
+    - 1
+    audit:
+      checked: 2027-01-01
+      status: agrees
+      decimals: 6
+      sha256: 0c36decd7714e46a6858628ba5e6fc099f32c994730e451ad03dcee86d44742a
+      bytes: 89631
+      record: 133a8a179de8056e
+      measured:
+        diameter: 30.48
+        length: 9.017
+        body_front_z: -3.048
+commercial:
+  checked: '2027-01-01'
+  url: https://www.thorlabs.com/item/SM1A27
+source:
+  checked: '2027-01-01'
+  url: https://media.thorlabs.com/globalassets/items/s/sm/sm1/sm1a27/21771-e0w.pdf
+  note: Drawing 21771-E0W specifies W26 x 0.706 (BSW) internally. Mitutoyo W26 is
+    labelled M26 x 36 TPI in Edmund listings. Match only this interface, never M26
+    x 0.75. The flange sits on the front of the carrier. The STEP internal stop is
+    5.334 mm behind the objective seat.
+  drawing_sha256: 0fceb748d1a0ab0fc0328f7e8e5ed34501ff41a8434ff7dfdc2bd823b8db3f09

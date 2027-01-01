@@ -1,0 +1,36 @@
+part_number: 45-006
+vendor: Edmund Optics
+description: 6.0mm Dia. x -6 FL, Uncoated, Plano-Concave Lens
+kind: lens
+optical:
+  wavelength_range_nm:
+  - 400.0
+  - 2500.0
+  coating: Uncoated
+  r1: -4.71
+  r2: .inf
+  thickness: 1.5
+  material: N-SF11
+  clear_aperture: 5.4
+mechanical:
+  diameter: 6.0
+nominal:
+  wavelength_nm: 587.6
+  efl: -6.0
+  bfl: -6.84
+  edge_thickness: 2.22
+commercial:
+  url: https://www.edmundoptics.eu/p/60mm-dia-x6-fl-uncoated-plano-concave-lens/5520/
+  checked: '2027-01-01'
+source:
+  url: https://www.edmundoptics.eu/p/60mm-dia-x6-fl-uncoated-plano-concave-lens/5520/
+  checked: '2027-01-01'
+  table_url: https://www.edmundoptics.eu/Catalog/productfamily/exportproductgridtoexcel?productFamilyID=12263&filterSelections=
+  table_sha256: eb07719073e4a7044e84a7246dd1d6507e203aa558b6a8050b7a28c11fe4e49c
+  note: Edmund family 12263, stock 45-006. Radii, apertures, thicknesses and reference focal lengths from export.
+    Published edge differs from the prescription by 0.359 mm. Verify retention.
+lens_check:
+  tier: prescription
+  digest: a6545fec90a78a639cefd3ac87415de4c440f1243b8da9341e7d0dda866b012b
+  bfl_error_mm: -0.002649
+  bfl_tolerance_mm: 0.0684

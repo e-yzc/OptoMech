@@ -1,0 +1,35 @@
+part_number: 48-038
+vendor: Edmund Optics
+description: 12mm Dia. x 45mm FL, Uncoated, UV Double-Convex Lens
+kind: lens
+optical:
+  wavelength_range_nm:
+  - 200.0
+  - 2200.0
+  coating: Uncoated
+  r1: 40.79
+  r2: -40.79
+  thickness: 2.99
+  material: FUSED_SILICA
+  clear_aperture: 11.0
+mechanical:
+  diameter: 12.0
+  edge_thickness: 2.1
+nominal:
+  wavelength_nm: 587.6
+  efl: 45.0
+  bfl: 43.96
+commercial:
+  url: https://www.edmundoptics.eu/p/12mm-dia-x-45mm-fl-uncoated-uv-double-convex-lens/8239/
+  checked: '2027-01-01'
+source:
+  url: https://www.edmundoptics.eu/p/12mm-dia-x-45mm-fl-uncoated-uv-double-convex-lens/8239/
+  checked: '2027-01-01'
+  table_url: https://www.edmundoptics.eu/Catalog/productfamily/exportproductgridtoexcel?productFamilyID=12412&filterSelections=
+  table_sha256: 6a5f5be14385fa39172dd494dfedcdd62ef7deca621412ce786176cdd9c2ae77
+  note: Edmund family 12412, stock 48-038. Radii, apertures, thicknesses and reference focal lengths from export.
+lens_check:
+  tier: prescription
+  digest: 33f61ad1bb55f94f4dad444453ae281ea171755dde455664114ae0f76c4b5345
+  bfl_error_mm: 0.007158
+  bfl_tolerance_mm: 0.4396

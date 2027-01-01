@@ -384,7 +384,12 @@ float block(thread const Geo& g, int j, float3 p, float3 d, float eps) {
     float x = r.x, y = r.y, z = r.z, ux = u.x, uy = u.y, uz = u.z;
     float2 sz = span(z, uz, BF(j, B_H + 2));
     float enter, leave;
-    if (BF(j, B_ROUND) != 0.0f) {
+    if (BF(j, B_ROUND) == 2.0f) {
+        float2 sx = span(x, ux, BF(j, B_H));
+        float2 sr = disc_span(y, z, uy, uz, BF(j, B_H + 1));
+        enter = max(sr.x, sx.x);
+        leave = min(sr.y, sx.y);
+    } else if (BF(j, B_ROUND) != 0.0f) {
         float2 sr = disc_span(x, y, ux, uy, BF(j, B_H));
         enter = max(sr.x, sz.x);
         leave = min(sr.y, sz.y);

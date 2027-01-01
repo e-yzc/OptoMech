@@ -1,0 +1,36 @@
+part_number: 46-291
+vendor: Edmund Optics
+description: 18mm Dia. x 40mm FL, UV-AR Coated, UV Double-Convex Lens
+kind: lens
+optical:
+  wavelength_range_nm:
+  - 250.0
+  - 425.0
+  coating: UV-AR (250-425nm)
+  r1: 35.99
+  r2: -35.99
+  thickness: 4.29
+  material: FUSED_SILICA
+  clear_aperture: 17.0
+mechanical:
+  diameter: 18.0
+  edge_thickness: 2.0
+nominal:
+  wavelength_nm: 587.6
+  efl: 40.0
+  bfl: 38.5
+commercial:
+  url: https://www.edmundoptics.eu/p/18mm-dia-x-40mm-fl-uv-ar-coated-uv-double-convex-lens/6736/
+  checked: '2027-01-01'
+source:
+  url: https://www.edmundoptics.eu/p/18mm-dia-x-40mm-fl-uv-ar-coated-uv-double-convex-lens/6736/
+  checked: '2027-01-01'
+  table_url: https://www.edmundoptics.eu/Catalog/productfamily/exportproductgridtoexcel?productFamilyID=12412&filterSelections=
+  table_sha256: 6a5f5be14385fa39172dd494dfedcdd62ef7deca621412ce786176cdd9c2ae77
+  note: Edmund family 12412, stock 46-291. Radii, apertures, thicknesses and reference focal lengths from export.
+    Coating is identified by band only. Per-surface AR losses are not specified in this model.
+lens_check:
+  tier: prescription
+  digest: 2df98843379cac589ff06e2851b86be13ae413d9b84035f2e2eae8145523d3b7
+  bfl_error_mm: 0.001364
+  bfl_tolerance_mm: 0.385

@@ -1,0 +1,36 @@
+part_number: 38-300
+vendor: Edmund Optics
+description: 12.7mm Dia. x 30.0mm FL, VIS 0° Coated, Plano-Convex Lens
+kind: lens
+optical:
+  wavelength_range_nm:
+  - 425.0
+  - 675.0
+  coating: VIS 0° (425-675nm)
+  r1: 15.51
+  r2: .inf
+  thickness: 2.7
+  material: N-BK7
+  clear_aperture: 11.7
+mechanical:
+  diameter: 12.7
+  edge_thickness: 1.34
+nominal:
+  wavelength_nm: 587.6
+  efl: 30.0
+  bfl: 28.22
+commercial:
+  url: https://www.edmundoptics.eu/p/127mm-dia-x-300mm-fl-vis-0-coated-plano-convex-lens/39053/
+  checked: '2027-01-01'
+source:
+  url: https://www.edmundoptics.eu/p/127mm-dia-x-300mm-fl-vis-0-coated-plano-convex-lens/39053/
+  checked: '2027-01-01'
+  table_url: https://www.edmundoptics.eu/Catalog/productfamily/exportproductgridtoexcel?productFamilyID=12964&filterSelections=
+  table_sha256: 588b327add844ffffeac16779bb34a840a2b473e7e27f1edbb0f94c7414157ab
+  note: Edmund family 12964, stock 38-300. Radii, apertures, thicknesses and reference focal lengths from export.
+    Coating is identified by band only. Per-surface AR losses are not specified in this model.
+lens_check:
+  tier: prescription
+  digest: d355c7de99a5f5854af716e03d5cc05fed4fb7131e2d537f7294e2d9c9b418d6
+  bfl_error_mm: 0.011633
+  bfl_tolerance_mm: 0.2822

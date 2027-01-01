@@ -1,0 +1,35 @@
+part_number: 49-878
+vendor: Edmund Optics
+description: 15.0mm Dia. x 18.0mm FL, Uncoated, Plano-Convex Lens
+kind: lens
+optical:
+  wavelength_range_nm:
+  - 380.0
+  - 2500.0
+  coating: Uncoated
+  r1: 12.11
+  r2: .inf
+  thickness: 4.0
+  material: N-SF5
+  clear_aperture: 14.0
+mechanical:
+  diameter: 15.0
+  edge_thickness: 1.4
+nominal:
+  wavelength_nm: 587.6
+  efl: 18.0
+  bfl: 15.61
+commercial:
+  url: https://www.edmundoptics.eu/p/150mm-dia-x-180mm-fl-uncoated-plano-convex-lens/10350/
+  checked: '2027-01-01'
+source:
+  url: https://www.edmundoptics.eu/p/150mm-dia-x-180mm-fl-uncoated-plano-convex-lens/10350/
+  checked: '2027-01-01'
+  table_url: https://www.edmundoptics.eu/Catalog/productfamily/exportproductgridtoexcel?productFamilyID=12002&filterSelections=
+  table_sha256: 35abe962ffee24f0c74ae4d2d91287c085a61b60bb5ee11aad55ba332dcfcd4f
+  note: Edmund family 12002, stock 49-878. Radii, apertures, thicknesses and reference focal lengths from export.
+lens_check:
+  tier: prescription
+  digest: ead70729cd05830f4cfe69014161a98b9da0a64d3b1a73f7bdd87d871ee040ac
+  bfl_error_mm: 0.000659
+  bfl_tolerance_mm: 0.1561

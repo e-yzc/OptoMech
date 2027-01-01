@@ -1,0 +1,36 @@
+part_number: 86-907
+vendor: Edmund Optics
+description: 75.0mm Dia. x 75.0mm FL, VIS 0° Coated, Plano-Convex Lens
+kind: lens
+optical:
+  wavelength_range_nm:
+  - 425.0
+  - 675.0
+  coating: VIS 0° (425-675nm)
+  r1: 38.76
+  r2: .inf
+  thickness: 32.62
+  material: N-BK7
+  clear_aperture: 73.5
+mechanical:
+  diameter: 75.0
+  edge_thickness: 3.66
+nominal:
+  wavelength_nm: 587.6
+  efl: 75.0
+  bfl: 53.49
+commercial:
+  url: https://www.edmundoptics.eu/p/750mm-dia-x-750mm-fl-vis-0deg-coated-plano-convex-lens/29330/
+  checked: '2027-01-01'
+source:
+  url: https://www.edmundoptics.eu/p/750mm-dia-x-750mm-fl-vis-0deg-coated-plano-convex-lens/29330/
+  checked: '2027-01-01'
+  table_url: https://www.edmundoptics.eu/Catalog/productfamily/exportproductgridtoexcel?productFamilyID=12964&filterSelections=
+  table_sha256: 588b327add844ffffeac16779bb34a840a2b473e7e27f1edbb0f94c7414157ab
+  note: Edmund family 12964, stock 86-907. Radii, apertures, thicknesses and reference focal lengths from export.
+    Coating is identified by band only. Per-surface AR losses are not specified in this model.
+lens_check:
+  tier: prescription
+  digest: 0d9ce4fc4fa86bb8a4e039d0a1d31dba99bce27b5eea32bced3fb744583d2d7a
+  bfl_error_mm: 0.004402
+  bfl_tolerance_mm: 0.5349

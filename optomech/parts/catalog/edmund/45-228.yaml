@@ -1,0 +1,36 @@
+part_number: 45-228
+vendor: Edmund Optics
+description: 5.0mm Dia. x 5.0mm FL, MgF2 Coated, Plano-Convex Lens
+kind: lens
+optical:
+  wavelength_range_nm:
+  - 400.0
+  - 700.0
+  coating: MgF2 (400-700nm)
+  r1: 4.02
+  r2: .inf
+  thickness: 1.87
+  material: N-LASF44
+  clear_aperture: 4.5
+mechanical:
+  diameter: 5.0
+  edge_thickness: 1.0
+nominal:
+  wavelength_nm: 587.6
+  efl: 5.0
+  bfl: 3.96
+commercial:
+  url: https://www.edmundoptics.eu/p/50mm-dia-x-50mm-fl-mgfsub2sub-coated-plano-convex-lens/5710/
+  checked: '2027-01-01'
+source:
+  url: https://www.edmundoptics.eu/p/50mm-dia-x-50mm-fl-mgfsub2sub-coated-plano-convex-lens/5710/
+  checked: '2027-01-01'
+  table_url: https://www.edmundoptics.eu/Catalog/productfamily/exportproductgridtoexcel?productFamilyID=13462&filterSelections=
+  table_sha256: 252eccebe309b41b5c2c1506271ee3291e27428cd0a23b5ea5daa7d5580c3687
+  note: Edmund family 13462, stock 45-228. Radii, apertures, thicknesses and reference focal lengths from export.
+    Coating is identified by band only. Per-surface AR losses are not specified in this model.
+lens_check:
+  tier: prescription
+  digest: 879dd1bb21be363b1e2666c770de1204a0847980228cca9de285cd1e9b532ef3
+  bfl_error_mm: 0.002299
+  bfl_tolerance_mm: 0.06

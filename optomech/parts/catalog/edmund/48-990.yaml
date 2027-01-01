@@ -1,0 +1,36 @@
+part_number: 48-990
+vendor: Edmund Optics
+description: 25mm Dia. x 250mm FL, VIS 0° Coated, UV Double-Convex Lens
+kind: lens
+optical:
+  wavelength_range_nm:
+  - 425.0
+  - 675.0
+  coating: VIS 0° (425-675nm)
+  r1: 228.73
+  r2: -228.73
+  thickness: 3.21
+  material: FUSED_SILICA
+  clear_aperture: 24.0
+mechanical:
+  diameter: 25.0
+  edge_thickness: 2.53
+nominal:
+  wavelength_nm: 587.6
+  efl: 250.0
+  bfl: 248.9
+commercial:
+  url: https://www.edmundoptics.eu/p/25mm-dia-x-250mm-fl-vis-0deg-coated-uv-double-convex-lens/9350/
+  checked: '2027-01-01'
+source:
+  url: https://www.edmundoptics.eu/p/25mm-dia-x-250mm-fl-vis-0deg-coated-uv-double-convex-lens/9350/
+  checked: '2027-01-01'
+  table_url: https://www.edmundoptics.eu/Catalog/productfamily/exportproductgridtoexcel?productFamilyID=12412&filterSelections=
+  table_sha256: 6a5f5be14385fa39172dd494dfedcdd62ef7deca621412ce786176cdd9c2ae77
+  note: Edmund family 12412, stock 48-990. Radii, apertures, thicknesses and reference focal lengths from export.
+    Coating is identified by band only. Per-surface AR losses are not specified in this model.
+lens_check:
+  tier: prescription
+  digest: 44cfe3ca5a799037483b1b4d0cba44b4cbb9ffa1927aa19ef7799d858bd3789f
+  bfl_error_mm: 0.001968
+  bfl_tolerance_mm: 2.4890000000000003

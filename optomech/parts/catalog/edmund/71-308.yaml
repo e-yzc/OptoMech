@@ -1,0 +1,36 @@
+part_number: 71-308
+vendor: Edmund Optics
+description: 7.0mm Dia. x 12.0mm FL, VIS 0° Coated, Plano-Convex Lens
+kind: lens
+optical:
+  wavelength_range_nm:
+  - 425.0
+  - 675.0
+  coating: VIS 0° (425-675nm)
+  r1: 6.2
+  r2: .inf
+  thickness: 2.6
+  material: N-BK7
+  clear_aperture: 6.3
+mechanical:
+  diameter: 7.0
+  edge_thickness: 1.52
+nominal:
+  wavelength_nm: 587.6
+  efl: 12.0
+  bfl: 10.3
+commercial:
+  url: https://www.edmundoptics.eu/p/70mm-dia-x-120mm-fl-vis-0-coated-plano-convex-lens/53916/
+  checked: '2027-01-01'
+source:
+  url: https://www.edmundoptics.eu/p/70mm-dia-x-120mm-fl-vis-0-coated-plano-convex-lens/53916/
+  checked: '2027-01-01'
+  table_url: https://www.edmundoptics.eu/Catalog/productfamily/exportproductgridtoexcel?productFamilyID=12964&filterSelections=
+  table_sha256: 588b327add844ffffeac16779bb34a840a2b473e7e27f1edbb0f94c7414157ab
+  note: Edmund family 12964, stock 71-308. Radii, apertures, thicknesses and reference focal lengths from export.
+    Coating is identified by band only. Per-surface AR losses are not specified in this model.
+lens_check:
+  tier: prescription
+  digest: 74b05a4c8b1fdff99eb1b5ac391a08b012a19891c77144dee42dcac301cf4ebd
+  bfl_error_mm: -0.017202
+  bfl_tolerance_mm: 0.10300000000000001

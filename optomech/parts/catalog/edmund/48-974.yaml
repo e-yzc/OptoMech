@@ -1,0 +1,36 @@
+part_number: 48-974
+vendor: Edmund Optics
+description: 12mm Dia. x 12mm FL, VIS 0° Coated, UV Double-Convex Lens
+kind: lens
+optical:
+  wavelength_range_nm:
+  - 425.0
+  - 675.0
+  coating: VIS 0° (425-675nm)
+  r1: 9.74
+  r2: -9.74
+  thickness: 7.09
+  material: FUSED_SILICA
+  clear_aperture: 11.0
+mechanical:
+  diameter: 12.0
+  edge_thickness: 2.96
+nominal:
+  wavelength_nm: 587.6
+  efl: 12.0
+  bfl: 9.25
+commercial:
+  url: https://www.edmundoptics.eu/p/12mm-dia-x-12mm-fl-vis-0deg-coated-uv-double-convex-lens/9334/
+  checked: '2027-01-01'
+source:
+  url: https://www.edmundoptics.eu/p/12mm-dia-x-12mm-fl-vis-0deg-coated-uv-double-convex-lens/9334/
+  checked: '2027-01-01'
+  table_url: https://www.edmundoptics.eu/Catalog/productfamily/exportproductgridtoexcel?productFamilyID=12412&filterSelections=
+  table_sha256: 6a5f5be14385fa39172dd494dfedcdd62ef7deca621412ce786176cdd9c2ae77
+  note: Edmund family 12412, stock 48-974. Radii, apertures, thicknesses and reference focal lengths from export.
+    Coating is identified by band only. Per-surface AR losses are not specified in this model.
+lens_check:
+  tier: prescription
+  digest: 1c0141a54ad3e0098073fbdbf437bee7ac35dab4903923c9ad3c5e176602e083
+  bfl_error_mm: 0.000127
+  bfl_tolerance_mm: 0.0925

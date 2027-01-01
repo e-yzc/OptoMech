@@ -1,0 +1,36 @@
+part_number: 49-993
+vendor: Edmund Optics
+description: 9mm Dia. x 27mm, UV-VIS Coated, UV Double-Convex Lens
+kind: lens
+optical:
+  wavelength_range_nm:
+  - 250.0
+  - 700.0
+  coating: UV-VIS (250-700nm)
+  r1: 24.36
+  r2: -24.36
+  thickness: 2.5
+  material: FUSED_SILICA
+  clear_aperture: 8.1
+mechanical:
+  diameter: 9.0
+  edge_thickness: 1.66
+nominal:
+  wavelength_nm: 587.6
+  efl: 27.0
+  bfl: 26.13
+commercial:
+  url: https://www.edmundoptics.eu/p/9mm-dia-x-27mm-uv-vis-coated-uv-double-convex-lens/10520/
+  checked: '2027-01-01'
+source:
+  url: https://www.edmundoptics.eu/p/9mm-dia-x-27mm-uv-vis-coated-uv-double-convex-lens/10520/
+  checked: '2027-01-01'
+  table_url: https://www.edmundoptics.eu/Catalog/productfamily/exportproductgridtoexcel?productFamilyID=12412&filterSelections=
+  table_sha256: 6a5f5be14385fa39172dd494dfedcdd62ef7deca621412ce786176cdd9c2ae77
+  note: Edmund family 12412, stock 49-993. Radii, apertures, thicknesses and reference focal lengths from export.
+    Coating is identified by band only. Per-surface AR losses are not specified in this model.
+lens_check:
+  tier: prescription
+  digest: 7db94ed37a4caab0fb304344c37be8ba809d2c1d328a74678301780e9b70ebbd
+  bfl_error_mm: 0.001504
+  bfl_tolerance_mm: 0.2613

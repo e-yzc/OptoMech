@@ -1,0 +1,36 @@
+part_number: 49-265
+vendor: Edmund Optics
+description: 9mm Dia. x 9mm FL, VIS 0° Coated, UV Double-Convex Lens
+kind: lens
+optical:
+  wavelength_range_nm:
+  - 425.0
+  - 675.0
+  coating: VIS 0° (425-675nm)
+  r1: 7.39
+  r2: -7.39
+  thickness: 4.9
+  material: FUSED_SILICA
+  clear_aperture: 8.1
+mechanical:
+  diameter: 9.0
+  edge_thickness: 1.84
+nominal:
+  wavelength_nm: 587.6
+  efl: 9.0
+  bfl: 7.12
+commercial:
+  url: https://www.edmundoptics.eu/p/9mm-dia-x-9mm-fl-vis-0deg-coated-uv-double-convex-lens/9600/
+  checked: '2027-01-01'
+source:
+  url: https://www.edmundoptics.eu/p/9mm-dia-x-9mm-fl-vis-0deg-coated-uv-double-convex-lens/9600/
+  checked: '2027-01-01'
+  table_url: https://www.edmundoptics.eu/Catalog/productfamily/exportproductgridtoexcel?productFamilyID=12412&filterSelections=
+  table_sha256: 6a5f5be14385fa39172dd494dfedcdd62ef7deca621412ce786176cdd9c2ae77
+  note: Edmund family 12412, stock 49-265. Radii, apertures, thicknesses and reference focal lengths from export.
+    Coating is identified by band only. Per-surface AR losses are not specified in this model.
+lens_check:
+  tier: prescription
+  digest: 8f8b8c65ec385204f329905b906db74d2fae653bba4d5871e9689db32d6d2238
+  bfl_error_mm: 0.001898
+  bfl_tolerance_mm: 0.0712

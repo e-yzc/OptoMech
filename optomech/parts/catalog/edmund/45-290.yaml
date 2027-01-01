@@ -1,0 +1,63 @@
+part_number: 45-290
+vendor: Edmund Optics
+description: N-BK7 double-convex lens, 6 mm diameter, f = 36 mm at 587.6 nm, uncoated
+kind: lens
+optical:
+  wavelength_range_nm:
+  - 350
+  - 2200
+  coating: uncoated
+  r1: 36.87
+  r2: -36.87
+  thickness: 2.0
+  material: N-BK7
+  clear_aperture: 5.4
+mechanical:
+  diameter: 6.0
+  edge_thickness: 1.76
+  step:
+    url: https://www.edmundoptics.eu/document/download/381113
+    origin:
+    - 0
+    - 0
+    - 1.0
+    x:
+    - 1
+    - 0
+    - 0
+    z:
+    - 0
+    - 0
+    - 1
+    audit:
+      checked: 2027-01-01
+      status: agrees
+      decimals: 6
+      sha256: 70ced2dcefaa5dd2787a60bf111b54b1dd94c3b661827379fd41a6988e92c857
+      bytes: 9544
+      record: e83343f0b1d3da6f
+      measured:
+        diameter: 6.0
+        thickness: 2.0
+        r1: 36.87
+        r2: -36.87
+        edge_thickness: 1.755494
+        rim_lands:
+        - - -0.877747
+          - 0.877747
+  rim_lands:
+  - - -0.877747
+    - 0.877747
+nominal:
+  wavelength_nm: 587.6
+  efl: 36.0
+  bfl: 35.33
+commercial:
+  checked: 2027-01-01
+  url: https://www.edmundoptics.eu/p/6mm-dia-x-36mm-fl-uncoated-double-convex-lens/5774/
+source:
+  checked: 2027-01-01
+  url: https://www.edmundoptics.eu/document/download/374430
+  note: Uncoated singlet. Prescription, reference edge thickness and focal lengths from drawing at 587.6 nm.
+    Product page supplies the wavelength range.
+  drawing_sha256: 9c0089f84a5ccadae153f1ea0ab6b4f4a1814603e3ab761efdd909b1bb664cd1

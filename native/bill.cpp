@@ -38,9 +38,9 @@ string strings(const Names& names) {
 
 void Bill::add(const string& part, const string& kind, std::size_t quantity, std::optional<double> price,
                bool orderable, const string& fibre_users) {
-    static constexpr std::string_view order[]={"breadboard","lens","prism","mirror","beamsplitter","filter",
+    static constexpr std::string_view order[]={"breadboard","lens","objective","prism","mirror","beamsplitter","filter",
         "grating","phase_plate","polarizer","waveplate","faraday_rotator","aom","detector","fiber","block",
-        "mount","fiber_mount","fiber_cable","adapter","post","post_holder","base"};
+        "mount","cell_adapter","objective_adapter","fiber_mount","fiber_cable","adapter","post","post_holder","base"};
     const auto rank=std::find(std::begin(order),std::end(order),kind);
     if (rank==std::end(order)) throw std::invalid_argument("unknown parts kind "+kind);
     Line line{lines.size(),std::size_t(rank-order),part,{}, {},orderable};

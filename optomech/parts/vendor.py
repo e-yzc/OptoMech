@@ -28,6 +28,14 @@ def cache_dir() -> Path:
     return Path(os.environ.get("OPTOMECH_CACHE", Path.home() / ".cache" / "optomech"))
 
 
+def cell_record(record: dict) -> dict:
+    """Use an assembly frame without submitting a barrel to the bare-glass STEP audit."""
+    s = record["source"]
+    z = s["step_axis"]
+    step = dict(url=s["step_url"], origin=s["step_origin"], z=z, x=[0, 1, 0] if z[0] else [1, 0, 0])
+    return dict(record, mechanical=dict(record["mechanical"], step=step))
+
+
 def step_path(record: dict) -> Path | None:
     """Where this part's vendor STEP file lives in the cache, or None if the record names no file."""
     step = record["mechanical"].get("step")
@@ -114,6 +122,12 @@ def _download(url: str) -> bytes:
         return r.read()
 
 
+def barrel_record(record: dict) -> dict:
+    """An identical manufacturer's part may have CAD distributed by another supplier."""
+    equivalent = record["mechanical"].get("step_equivalent")
+    return catalog.load_part(equivalent, "objective") if equivalent else record
+
+
 def fetch(part_numbers: list[str], force: bool = False, delay_s: float = DELAY_S, progress=None,
           local: dict[str, str | Path] | None = None) -> list[dict]:
     """Download the STEP files of the named parts, one at a time with a pause between downloads.
@@ -129,8 +143,15 @@ def fetch(part_numbers: list[str], force: bool = False, delay_s: float = DELAY_S
     given = {catalog.load_part(pn)["part_number"]: Path(f) for pn, f in (local or {}).items()}
     out, downloaded = [], 0
     for record in [catalog.load_part(pn) for pn in dict.fromkeys([*part_numbers, *given])]:
+        requested = record["part_number"]
+        if requested not in given:
+            record = barrel_record(record)
+        if "cell" in record["mechanical"]:
+            record = cell_record(record)
         path = step_path(record)
-        row = {"part_number": record["part_number"], "path": str(path) if path else None}
+        row = {"part_number": requested, "path": str(path) if path else None}
+        if requested != record["part_number"]:
+            row["step_equivalent"] = record["part_number"]
         if record["source"].get("synthetic"):
             row["status"] = "synthetic part: there is no vendor file, its model is its body"
         elif path is None:
@@ -365,6 +386,11 @@ def _measure_body(record: dict, body) -> dict[str, Any]:
         return {"axis_height": -lo[2], "width": size[1], "thickness": size[0], "height": size[2]}
     if kind == "detector":  # a camera body, in the hardware frame: x along the light, z up
         return {"axis_height": -lo[2], "width": size[1], "thickness": size[0], "height": size[2], "body_offset": (lo[0] + hi[0]) / 2}
+    if kind in ("cell_adapter", "objective_adapter"):
+        lo, hi = _extent(body, main_only=False)
+        return {"diameter": max(hi[i] - lo[i] for i in (0, 1)), "length": hi[2] - lo[2], "body_front_z": lo[2]}
+    if kind == "objective":
+        return {"diameter": max(size[:2]), "length": size[2]}
     if kind == "fiber_cable":
         # Isolate the seated end. The coiled STEP layout is not a cable length datum.
         boxes = [s.bounding_box() for s in body.solids() if s.bounding_box().max.X < 80]

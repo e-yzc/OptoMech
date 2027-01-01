@@ -1,0 +1,35 @@
+part_number: 63-482
+vendor: Edmund Optics
+description: 75.0mm Dia. x 250.0mm FL, Uncoated, Plano-Convex Lens
+kind: lens
+optical:
+  wavelength_range_nm:
+  - 350.0
+  - 2200.0
+  coating: Uncoated
+  r1: 129.2
+  r2: .inf
+  thickness: 8.0
+  material: N-BK7
+  clear_aperture: 73.5
+mechanical:
+  diameter: 75.0
+  edge_thickness: 2.44
+nominal:
+  wavelength_nm: 587.6
+  efl: 250.0
+  bfl: 244.73
+commercial:
+  url: https://www.edmundoptics.eu/p/750mm-dia-x-2500mm-fl-uncoated-plano-convex-lens/18093/
+  checked: '2027-01-01'
+source:
+  url: https://www.edmundoptics.eu/p/750mm-dia-x-2500mm-fl-uncoated-plano-convex-lens/18093/
+  checked: '2027-01-01'
+  table_url: https://www.edmundoptics.eu/Catalog/productfamily/exportproductgridtoexcel?productFamilyID=12002&filterSelections=
+  table_sha256: 35abe962ffee24f0c74ae4d2d91287c085a61b60bb5ee11aad55ba332dcfcd4f
+  note: Edmund family 12002, stock 63-482. Radii, apertures, thicknesses and reference focal lengths from export.
+lens_check:
+  tier: prescription
+  digest: dc6a8fad5aa52614c228c1e490a8528fc47b101488f82923ad1dd7f01a6868d2
+  bfl_error_mm: -0.003512
+  bfl_tolerance_mm: 2.4473

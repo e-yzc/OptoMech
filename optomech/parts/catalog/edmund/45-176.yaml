@@ -1,0 +1,35 @@
+part_number: 45-176
+vendor: Edmund Optics
+description: 4.5mm Dia. x 4.5mm FL Uncoated, Double-Convex Lens
+kind: lens
+optical:
+  wavelength_range_nm:
+  - 350.0
+  - 2300.0
+  coating: Uncoated
+  r1: 6.58
+  r2: -6.58
+  thickness: 2.6
+  material: N-LASF44
+  clear_aperture: 4.05
+mechanical:
+  diameter: 4.5
+  edge_thickness: 1.8
+nominal:
+  wavelength_nm: 587.6
+  efl: 4.5
+  bfl: 3.7
+commercial:
+  url: https://www.edmundoptics.eu/p/45mm-dia-x-45mm-fl-uncoated-double-convex-lens/5666/
+  checked: '2027-01-01'
+source:
+  url: https://www.edmundoptics.eu/p/45mm-dia-x-45mm-fl-uncoated-double-convex-lens/5666/
+  checked: '2027-01-01'
+  table_url: https://www.edmundoptics.eu/Catalog/productfamily/exportproductgridtoexcel?productFamilyID=12004&filterSelections=
+  table_sha256: b2802a85fd91339c33f907ca49291d25494687b3a281f90d36d8c01e6444baff
+  note: Edmund family 12004, stock 45-176. Radii, apertures, thicknesses and reference focal lengths from export.
+lens_check:
+  tier: prescription
+  digest: 2b63aa4893b8af3c44edb1bd3438e7f7f304fbf35de1449b35c20934f73b221e
+  bfl_error_mm: -0.004035
+  bfl_tolerance_mm: 0.06

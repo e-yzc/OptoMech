@@ -1,0 +1,36 @@
+part_number: 32-472
+vendor: Edmund Optics
+description: 6.0mm Dia. x 12.0mm FL, MgF2 Coated, Plano-Convex Lens
+kind: lens
+optical:
+  wavelength_range_nm:
+  - 400.0
+  - 700.0
+  coating: MgF2 (400-700nm)
+  r1: 6.2
+  r2: .inf
+  thickness: 1.6
+  material: N-BK7
+  clear_aperture: 5.4
+mechanical:
+  diameter: 6.0
+  edge_thickness: 0.83
+nominal:
+  wavelength_nm: 587.6
+  efl: 12.0
+  bfl: 10.94
+commercial:
+  url: https://www.edmundoptics.eu/p/60mm-dia-x-120mm-fl-mgfsub2sub-coated-plano-convex-lens/2357/
+  checked: '2027-01-01'
+source:
+  url: https://www.edmundoptics.eu/p/60mm-dia-x-120mm-fl-mgfsub2sub-coated-plano-convex-lens/2357/
+  checked: '2027-01-01'
+  table_url: https://www.edmundoptics.eu/Catalog/productfamily/exportproductgridtoexcel?productFamilyID=13462&filterSelections=
+  table_sha256: 252eccebe309b41b5c2c1506271ee3291e27428cd0a23b5ea5daa7d5580c3687
+  note: Edmund family 13462, stock 32-472. Radii, apertures, thicknesses and reference focal lengths from export.
+    Coating is identified by band only. Per-surface AR losses are not specified in this model.
+lens_check:
+  tier: prescription
+  digest: c7297f5ec652e02886d5f812f4602d6f25c0a7f6f27b4b08daef86d184337dd6
+  bfl_error_mm: 0.002081
+  bfl_tolerance_mm: 0.1094

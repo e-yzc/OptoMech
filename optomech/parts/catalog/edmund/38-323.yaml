@@ -1,0 +1,36 @@
+part_number: 38-323
+vendor: Edmund Optics
+description: 25.4mm Dia. x 150.0mm FL, VIS 0° Coated, Plano-Convex Lens
+kind: lens
+optical:
+  wavelength_range_nm:
+  - 425.0
+  - 675.0
+  coating: VIS 0° (425-675nm)
+  r1: 77.52
+  r2: .inf
+  thickness: 3.0
+  material: N-BK7
+  clear_aperture: 24.4
+mechanical:
+  diameter: 25.4
+  edge_thickness: 1.95
+nominal:
+  wavelength_nm: 587.6
+  efl: 150.0
+  bfl: 148.02
+commercial:
+  url: https://www.edmundoptics.eu/p/38323/39067/
+  checked: '2027-01-01'
+source:
+  url: https://www.edmundoptics.eu/p/38323/39067/
+  checked: '2027-01-01'
+  table_url: https://www.edmundoptics.eu/Catalog/productfamily/exportproductgridtoexcel?productFamilyID=12964&filterSelections=
+  table_sha256: 588b327add844ffffeac16779bb34a840a2b473e7e27f1edbb0f94c7414157ab
+  note: Edmund family 12964, stock 38-323. Radii, apertures, thicknesses and reference focal lengths from export.
+    Coating is identified by band only. Per-surface AR losses are not specified in this model.
+lens_check:
+  tier: prescription
+  digest: ce91e6586c3b5a45ae32e30935029f7086cd7be048e198485f2fc9c83d69bf10
+  bfl_error_mm: 0.002603
+  bfl_tolerance_mm: 1.4802000000000002

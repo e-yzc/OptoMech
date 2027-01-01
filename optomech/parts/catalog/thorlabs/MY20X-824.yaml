@@ -1,0 +1,74 @@
+part_number: MY20X-824
+vendor: Thorlabs
+description: Mitutoyo Plan Apo NIR 20X air objective, NA 0.4, ideal pupil model
+kind: objective
+optical:
+  focal_length: 10.0
+  magnification: 20
+  tube_lens_focal_length: 200
+  na: 0.4
+  pupil_diameter: 8.0
+  working_distance: 20
+  parfocal_length: 95
+  immersion: air
+  wavelength_range_nm:
+  - 480
+  - 1800
+mechanical:
+  diameter: 34
+  length_excluding_threads: 75
+  length: 80
+  external_thread: M26 x 36 TPI
+  thread_length: 5
+  thread_diameter: 26
+  shoulder_to_nose: 75
+  barrel_profile:
+  - - 0
+    - 30.6
+  - - 0.8
+    - 32.2
+  - - 23
+    - 32.2
+  - - 23.9
+    - 34
+  - - 37
+    - 34
+  - - 38.1
+    - 32.2
+  - - 73
+    - 32.2
+  - - 75
+    - 28.2
+  step:
+    url: https://media.thorlabs.com/globalassets/items/m/my/my2/my20x-824/ttn189223-e0w.step
+    origin:
+    - 240
+    - -370
+    - 0
+    x:
+    - 1
+    - 0
+    - 0
+    z:
+    - 0
+    - -1
+    - 0
+    audit:
+      checked: 2027-01-01
+      status: agrees
+      decimals: 6
+      sha256: 1cb4d1ee48491f7970764cdf3f95d6f4e1f6c736eec71642459e7b98d8327d31
+      bytes: 392480
+      record: 5ff0688e30acb1df
+      measured:
+        diameter: 34.0
+        length: 80.000009
+commercial:
+  checked: 2027-01-01
+  url: https://www.thorlabs.com/item/MY20X-824
+source:
+  checked: 2027-01-01
+  url: https://media.thorlabs.com/globalassets/items/m/my/my2/my20x-824/ttn189223-e0w.pdf
+  drawing_sha256: f0271ddee913372f5659f0898e31d0da9f191942419bdd4817575cc30005b96f
+  note: Thorlabs drawing and STEP for barrel and W26 x 0.706 thread. Mitutoyo E14020 p. 30 for M Plan Apo NIR optical
+    data and M26 x 36 TPI designation. Entrance pupil estimated as 2 f NA. No internal prescription.

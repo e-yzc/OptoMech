@@ -1,0 +1,36 @@
+part_number: 63-832
+vendor: Edmund Optics
+description: 12mm Dia. x 35mm FL, VIS-NIR Coated, UV Double-Convex Lens
+kind: lens
+optical:
+  wavelength_range_nm:
+  - 400.0
+  - 1000.0
+  coating: VIS-NIR (400-1000nm)
+  r1: 31.57
+  r2: -31.57
+  thickness: 3.29
+  material: FUSED_SILICA
+  clear_aperture: 11.0
+mechanical:
+  diameter: 12.0
+  edge_thickness: 2.14
+nominal:
+  wavelength_nm: 587.6
+  efl: 35.0
+  bfl: 33.85
+commercial:
+  url: https://www.edmundoptics.eu/p/12mm-dia-x-35mm-fl-vis-nir-coated-uv-double-convex-lens/18546/
+  checked: '2027-01-01'
+source:
+  url: https://www.edmundoptics.eu/p/12mm-dia-x-35mm-fl-vis-nir-coated-uv-double-convex-lens/18546/
+  checked: '2027-01-01'
+  table_url: https://www.edmundoptics.eu/Catalog/productfamily/exportproductgridtoexcel?productFamilyID=12412&filterSelections=
+  table_sha256: 6a5f5be14385fa39172dd494dfedcdd62ef7deca621412ce786176cdd9c2ae77
+  note: Edmund family 12412, stock 63-832. Radii, apertures, thicknesses and reference focal lengths from export.
+    Coating is identified by band only. Per-surface AR losses are not specified in this model.
+lens_check:
+  tier: prescription
+  digest: 63e33b9003e5b0615499b889cae9b92a187e4ac78804859742c941ff163b0a29
+  bfl_error_mm: 0.006964
+  bfl_tolerance_mm: 0.3385

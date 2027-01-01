@@ -1,0 +1,36 @@
+part_number: 22-181
+vendor: Edmund Optics
+description: 12mm Dia. x 30mm FL, NIR II Coated, UV Double-Convex Lens
+kind: lens
+optical:
+  wavelength_range_nm:
+  - 750.0
+  - 1550.0
+  coating: NIR II (750-1550nm)
+  r1: 26.94
+  r2: -26.94
+  thickness: 3.52
+  material: FUSED_SILICA
+  clear_aperture: 11.0
+mechanical:
+  diameter: 12.0
+  edge_thickness: 2.17
+nominal:
+  wavelength_nm: 587.6
+  efl: 30.0
+  bfl: 28.77
+commercial:
+  url: https://www.edmundoptics.eu/p/12mm-dia-x-30mm-fl-nir-ii-coated-uv-double-convex-lens/48212/
+  checked: '2027-01-01'
+source:
+  url: https://www.edmundoptics.eu/p/12mm-dia-x-30mm-fl-nir-ii-coated-uv-double-convex-lens/48212/
+  checked: '2027-01-01'
+  table_url: https://www.edmundoptics.eu/Catalog/productfamily/exportproductgridtoexcel?productFamilyID=12412&filterSelections=
+  table_sha256: 6a5f5be14385fa39172dd494dfedcdd62ef7deca621412ce786176cdd9c2ae77
+  note: Edmund family 12412, stock 22-181. Radii, apertures, thicknesses and reference focal lengths from export.
+    Coating is identified by band only. Per-surface AR losses are not specified in this model.
+lens_check:
+  tier: prescription
+  digest: ed63012aa4f599bd3d1276ca2b7c59e7462d6307760fbcd5ec8910e8663a3034
+  bfl_error_mm: -0.005209
+  bfl_tolerance_mm: 0.2877

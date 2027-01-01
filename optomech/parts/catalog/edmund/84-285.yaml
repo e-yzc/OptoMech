@@ -1,0 +1,35 @@
+part_number: 84-285
+vendor: Edmund Optics
+description: 30mm Dia. x 120mm FL Uncoated, UV Plano-Convex Lens
+kind: lens
+optical:
+  wavelength_range_nm:
+  - 200.0
+  - 2200.0
+  coating: Uncoated
+  r1: 55.02
+  r2: .inf
+  thickness: 5.0
+  material: FUSED_SILICA
+  clear_aperture: 29.0
+mechanical:
+  diameter: 30.0
+  edge_thickness: 2.92
+nominal:
+  wavelength_nm: 587.6
+  efl: 120.0
+  bfl: 116.57
+commercial:
+  url: https://www.edmundoptics.eu/p/30mm-dia-x-120mm-fl-uncoated-uv-plano-convex-lens-/27392/
+  checked: '2027-01-01'
+source:
+  url: https://www.edmundoptics.eu/p/30mm-dia-x-120mm-fl-uncoated-uv-plano-convex-lens-/27392/
+  checked: '2027-01-01'
+  table_url: https://www.edmundoptics.eu/Catalog/productfamily/exportproductgridtoexcel?productFamilyID=12410&filterSelections=
+  table_sha256: 1fbe3b087b2a805694978ea7eecaef503628a3f87f509df80f8ce2d00dc96064
+  note: Edmund family 12410, stock 84-285. Radii, apertures, thicknesses and reference focal lengths from export.
+lens_check:
+  tier: prescription
+  digest: 9f2d1805784f59804a5231e842fbdf9acc53c21592da5ea4a42834f151e61e1e
+  bfl_error_mm: 0.011588
+  bfl_tolerance_mm: 1.1657

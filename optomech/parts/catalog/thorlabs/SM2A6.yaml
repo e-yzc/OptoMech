@@ -1,0 +1,56 @@
+part_number: SM2A6
+vendor: Thorlabs
+description: External SM2 to internal SM1 threaded lens cell adapter
+kind: cell_adapter
+mechanical:
+  external_thread: SM2
+  internal_thread: SM1
+  carrier_seat: internal
+  diameter: 51.689
+  length: 5.08
+  body_front_z: 0.0
+  shoulder_to_seat: 5.08
+  clear_aperture: 26.289
+  thread_depth: 5.08
+  thread_diameter: 26.289
+  shank_diameter: 51.689
+  male_first: 0.254
+  male_last: 4.640059
+  tap_first: 0.254
+  tap_last: 4.640059
+  recess_depth: 0.0
+  recess_diameter: 0.0
+  step:
+    url: https://media.thorlabs.com/globalassets/items/s/sm/sm2/sm2a6/13267-e0w.step
+    origin:
+    - 0
+    - 0
+    - -5.08
+    x:
+    - 1
+    - 0
+    - 0
+    z:
+    - 0
+    - 0
+    - 1
+    audit:
+      checked: 2027-01-01
+      status: agrees
+      decimals: 6
+      sha256: e8d0cd7db24e08ef4ba1c6ee4d32eb95c2467a92e33ad4edcef2a50f02021cc5
+      bytes: 2378319
+      record: fd8a64f801a2c578
+      measured:
+        diameter: 51.689
+        length: 5.08
+        body_front_z: -0.0
+commercial:
+  url: https://www.thorlabs.com/item/SM2A6
+  checked: '2027-01-01'
+source:
+  url: https://media.thorlabs.com/globalassets/items/s/sm/sm2/sm2a6/13267-e0w.pdf
+  checked: '2027-01-01'
+  drawing_sha256: d84a7e7227cc1697f3752d66dc0b83727ff8212d714760b89503e425b9a41622
+  note: Remove carrier retaining ring. Seat against carrier internal stop with internal thread lead-in toward
+    the lens.

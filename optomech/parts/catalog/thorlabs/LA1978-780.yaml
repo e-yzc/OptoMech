@@ -1,0 +1,36 @@
+part_number: LA1978-780
+vendor: Thorlabs
+description: f = 750 mm, Ø1", N-BK7 Plano-Convex Lens, 780 nm V-Coat
+kind: lens
+optical:
+  material: N-BK7
+  r1: 386.31
+  r2: .inf
+  thickness: 2.2
+  clear_aperture: 22.86
+  coating: 780 V-Coat
+  coating_lines_nm:
+  - 780
+mechanical:
+  diameter: 25.4
+nominal:
+  wavelength_nm: 587.6
+  efl: 747.5
+  bfl: 746.1
+commercial:
+  url: https://www.thorlabs.com/item/LA1978-780
+  checked: '2027-01-01'
+source:
+  url: https://www.thorlabs.com/item/LA1978-780
+  checked: '2027-01-01'
+  geometry_from:
+  - LA1978-A
+  - LA1978-B
+  note: Geometry and nominal EFL/BFL inferred from matching LA1978-A and LA1978-B prescriptions. The target listing
+    confirms shape, substrate, diameter, nominal focal length and coating lines. Check the target drawing before
+    assembly. Per-surface coating losses are omitted.
+lens_check:
+  tier: prescription
+  digest: 30cce02b1470526f634ced6691172c60d14e30cb12bf939d8721edf43d66c688
+  bfl_error_mm: -0.044294
+  bfl_tolerance_mm: 7.461

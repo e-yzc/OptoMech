@@ -1,0 +1,36 @@
+part_number: 45-122
+vendor: Edmund Optics
+description: 9.0mm Dia. x 36.0mm FL, MgF2 Coated, Plano-Convex Lens
+kind: lens
+optical:
+  wavelength_range_nm:
+  - 400.0
+  - 700.0
+  coating: MgF2 (400-700nm)
+  r1: 18.61
+  r2: .inf
+  thickness: 2.3
+  material: N-BK7
+  clear_aperture: 8.1
+mechanical:
+  diameter: 9.0
+  edge_thickness: 1.75
+nominal:
+  wavelength_nm: 587.6
+  efl: 36.0
+  bfl: 34.48
+commercial:
+  url: https://www.edmundoptics.eu/p/90mm-dia-x-360mm-fl-mgfsub2sub-coated-plano-convex-lens/5611/
+  checked: '2027-01-01'
+source:
+  url: https://www.edmundoptics.eu/p/90mm-dia-x-360mm-fl-mgfsub2sub-coated-plano-convex-lens/5611/
+  checked: '2027-01-01'
+  table_url: https://www.edmundoptics.eu/Catalog/productfamily/exportproductgridtoexcel?productFamilyID=13462&filterSelections=
+  table_sha256: 252eccebe309b41b5c2c1506271ee3291e27428cd0a23b5ea5daa7d5580c3687
+  note: Edmund family 13462, stock 45-122. Radii, apertures, thicknesses and reference focal lengths from export.
+    Coating is identified by band only. Per-surface AR losses are not specified in this model.
+lens_check:
+  tier: prescription
+  digest: c4f95e23b6320decb02a38245f9f9b1aeda8a99a6f9ceabadf59bdb7ed1d30c9
+  bfl_error_mm: 0.013817
+  bfl_tolerance_mm: 0.3448

@@ -26,19 +26,25 @@ mechanical:
   front_plate_thickness: 7.11
   # vendor: "Clear Aperture Ø0.44" (Ø11.2 mm)" (body: 11.05)
   clear_aperture: 11.2
+  # Measured STEP contact planes for a seated lens, in the mount frame.
+  shoulder_x: 3.682898
+  shoulder_aperture: 11.049
+  ring_aperture: 11.049
+  ring_thickness: 1.651
   step:
     url: https://media.thorlabs.com/globalassets/items/k/ks/ks0/ks05t_m/ks05t_m-e0w.step
     origin: [-11.437, -8.213, 15.552]
     x: [0, 0, 1]
     z: [0, 1, 0]
     audit:
-      checked: 2026-12-15
+      checked: 2027-01-01
       status: agrees
+      decimals: 6
       sha256: e8667b788cc6faa4c5fd55c9f812779042856fe96d92530a82d046263f9bd662
       bytes: 7240441
-      record: c1d04caaea7285dd
+      record: 6475662ccea7139f
       measured:
-        axis_height: 14.732
+        axis_height: 14.731829
         width: 29.464
         thickness: 18.288
 commercial:

@@ -1,0 +1,36 @@
+part_number: 21-334
+vendor: Edmund Optics
+description: 20.0mm Dia. x -100 FL, Uncoated, Plano-Concave Lens
+kind: lens
+optical:
+  wavelength_range_nm:
+  - 350.0
+  - 2200.0
+  coating: Uncoated
+  r1: -51.68
+  r2: .inf
+  thickness: 3.5
+  material: N-BK7
+  clear_aperture: 19.0
+mechanical:
+  diameter: 20.0
+nominal:
+  wavelength_nm: 587.6
+  efl: -100.0
+  bfl: -102.88
+  edge_thickness: 4.42
+commercial:
+  url: https://www.edmundoptics.eu/p/200mm-dia-x--100-fl-uncoated-plano-concave-lens/48805/
+  checked: '2027-01-01'
+source:
+  url: https://www.edmundoptics.eu/p/200mm-dia-x--100-fl-uncoated-plano-concave-lens/48805/
+  checked: '2027-01-01'
+  table_url: https://www.edmundoptics.eu/Catalog/productfamily/exportproductgridtoexcel?productFamilyID=12263&filterSelections=
+  table_sha256: eb07719073e4a7044e84a7246dd1d6507e203aa558b6a8050b7a28c11fe4e49c
+  note: Edmund family 12263, stock 21-334. Radii, apertures, thicknesses and reference focal lengths from export.
+    Published edge differs from the prescription by 0.057 mm. Verify retention.
+lens_check:
+  tier: prescription
+  digest: 5ee575ea0719963142c70387dbbb1c5a4da67610722d4a1814fe92131750fd6c
+  bfl_error_mm: 0.572207
+  bfl_tolerance_mm: 1.0288

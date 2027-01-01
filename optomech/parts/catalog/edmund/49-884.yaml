@@ -1,0 +1,36 @@
+part_number: 49-884
+vendor: Edmund Optics
+description: 6.0mm Dia. x 7.5mm FL, MgF2 Coated, Plano-Convex Lens
+kind: lens
+optical:
+  wavelength_range_nm:
+  - 400.0
+  - 700.0
+  coating: MgF2 (400-700nm)
+  r1: 5.89
+  r2: .inf
+  thickness: 2.5
+  material: N-SF11
+  clear_aperture: 5.4
+mechanical:
+  diameter: 6.0
+  edge_thickness: 1.68
+nominal:
+  wavelength_nm: 587.6
+  efl: 7.5
+  bfl: 6.1
+commercial:
+  url: https://www.edmundoptics.eu/p/60mm-dia-x-75mm-fl-mgfsub2sub-coated-plano-convex-lens/10356/
+  checked: '2027-01-01'
+source:
+  url: https://www.edmundoptics.eu/p/60mm-dia-x-75mm-fl-mgfsub2sub-coated-plano-convex-lens/10356/
+  checked: '2027-01-01'
+  table_url: https://www.edmundoptics.eu/Catalog/productfamily/exportproductgridtoexcel?productFamilyID=13462&filterSelections=
+  table_sha256: 252eccebe309b41b5c2c1506271ee3291e27428cd0a23b5ea5daa7d5580c3687
+  note: Edmund family 13462, stock 49-884. Radii, apertures, thicknesses and reference focal lengths from export.
+    Coating is identified by band only. Per-surface AR losses are not specified in this model.
+lens_check:
+  tier: prescription
+  digest: 3a1da5ca95bf59090d788c2ef5e4804b06cfdb9f45c3e1c0b37cb4da482f3385
+  bfl_error_mm: 0.005129
+  bfl_tolerance_mm: 0.061

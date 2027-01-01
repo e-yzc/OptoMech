@@ -28,6 +28,8 @@ def check(record):
             evidence = "Excluded from CAD"
     else:
         evidence = "No solid model" if record["kind"] == "fiber" else "Prescription only"
+    if "cell" in record["mechanical"]:
+        evidence = "Mounted assembly (see mounted-lenses.csv)"
     result = audit._dimensions(record, .05)
     compared = sorted(c["field"] for c in result["checks"])
     return [number, record["kind"], evidence, result["status"], " | ".join(compared),

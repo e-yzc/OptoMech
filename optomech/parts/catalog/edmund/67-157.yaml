@@ -1,0 +1,36 @@
+part_number: 67-157
+vendor: Edmund Optics
+description: 9.0mm Dia. x 90.0mm FL, MgF2 Coated, Plano-Convex Lens
+kind: lens
+optical:
+  wavelength_range_nm:
+  - 400.0
+  - 700.0
+  coating: MgF2 (400-700nm)
+  r1: 46.51
+  r2: .inf
+  thickness: 2.0
+  material: N-BK7
+  clear_aperture: 8.1
+mechanical:
+  diameter: 9.0
+  edge_thickness: 1.78
+nominal:
+  wavelength_nm: 587.6
+  efl: 90.0
+  bfl: 88.68
+commercial:
+  url: https://www.edmundoptics.eu/p/90mm-dia-x-900mm-fl-mgfsub2sub-coated-plano-convex-lens/21684/
+  checked: '2027-01-01'
+source:
+  url: https://www.edmundoptics.eu/p/90mm-dia-x-900mm-fl-mgfsub2sub-coated-plano-convex-lens/21684/
+  checked: '2027-01-01'
+  table_url: https://www.edmundoptics.eu/Catalog/productfamily/exportproductgridtoexcel?productFamilyID=13462&filterSelections=
+  table_sha256: 252eccebe309b41b5c2c1506271ee3291e27428cd0a23b5ea5daa7d5580c3687
+  note: Edmund family 13462, stock 67-157. Radii, apertures, thicknesses and reference focal lengths from export.
+    Coating is identified by band only. Per-surface AR losses are not specified in this model.
+lens_check:
+  tier: prescription
+  digest: fb3eb947c146f498318a5890f0d68467b02fcaa4febf9688a95e9dda499aba0a
+  bfl_error_mm: -0.002166
+  bfl_tolerance_mm: 0.8868

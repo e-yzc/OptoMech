@@ -1,0 +1,36 @@
+part_number: 48-314
+vendor: Edmund Optics
+description: 25mm Dia. x 500mm FL, UV-AR Coated, UV Double-Convex Lens
+kind: lens
+optical:
+  wavelength_range_nm:
+  - 250.0
+  - 425.0
+  coating: UV-AR (250-425nm)
+  r1: 457.93
+  r2: -457.93
+  thickness: 3.35
+  material: FUSED_SILICA
+  clear_aperture: 24.0
+mechanical:
+  diameter: 25.0
+  edge_thickness: 3.01
+nominal:
+  wavelength_nm: 587.6
+  efl: 500.0
+  bfl: 498.85
+commercial:
+  url: https://www.edmundoptics.eu/p/25mm-dia-x-500mm-fl-uv-ar-coated-uv-double-convex-lens/8554/
+  checked: '2027-01-01'
+source:
+  url: https://www.edmundoptics.eu/p/25mm-dia-x-500mm-fl-uv-ar-coated-uv-double-convex-lens/8554/
+  checked: '2027-01-01'
+  table_url: https://www.edmundoptics.eu/Catalog/productfamily/exportproductgridtoexcel?productFamilyID=12412&filterSelections=
+  table_sha256: 6a5f5be14385fa39172dd494dfedcdd62ef7deca621412ce786176cdd9c2ae77
+  note: Edmund family 12412, stock 48-314. Radii, apertures, thicknesses and reference focal lengths from export.
+    Coating is identified by band only. Per-surface AR losses are not specified in this model.
+lens_check:
+  tier: prescription
+  digest: 19dc600b16e046ed5b8746547805cd855b3826a8fe0be1539b5adf1fad8d8a43
+  bfl_error_mm: -0.00547
+  bfl_tolerance_mm: 4.9885

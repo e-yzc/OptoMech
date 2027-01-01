@@ -1,0 +1,39 @@
+part_number: 26-600
+vendor: Edmund Optics
+description: 30mm Dia. x 30mm FL, UV-AR Coated, UV Double-Convex Lens
+kind: lens
+optical:
+  wavelength_range_nm:
+  - 250.0
+  - 425.0
+  coating: UV-AR (250-425nm)
+  r1: 25.27
+  r2: -25.27
+  thickness: 13.08
+  material: fused silica
+  clear_aperture: 29.0
+mechanical:
+  diameter: 30.0
+  edge_thickness: 3.21
+nominal:
+  wavelength_nm: 587.6
+  efl: 30.0
+  bfl: 25.12
+commercial:
+  url: https://www.edmundoptics.eu/p/30mm-dia-x-30mm-fl-uv-ar-coated-uv-double-convex-lens/51757/
+  checked: '2027-01-01'
+source:
+  url: https://www.edmundoptics.eu/p/30mm-dia-x-30mm-fl-uv-ar-coated-uv-double-convex-lens/51757/
+  checked: '2027-01-01'
+  table_url: https://www.edmundoptics.eu/Catalog/productfamily/exportproductgridtoexcel?productFamilyID=12412&filterSelections=
+  table_sha256: 6a5f5be14385fa39172dd494dfedcdd62ef7deca621412ce786176cdd9c2ae77
+  note: Drawing supersedes conflicting family export for both radii and edge thickness. Coating losses omitted.
+  drawing_url: https://www.edmundoptics.com/ViewDocument/prnt_26600.pdf
+  drawing_sha256: fb520e2625d238ba959cd3d3310a7f7560050b91f873cfbd052eec062e30998d
+  table_radius: 45.61
+  table_edge: 1.43
+lens_check:
+  tier: drawing
+  digest: e21c6abf8ba4c713202f896233e28f47e8eda58e7d63aafc0b93a7e037632c6b
+  bfl_error_mm: -0.001132
+  bfl_tolerance_mm: 0.25120000000000003

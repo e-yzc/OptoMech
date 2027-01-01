@@ -1,0 +1,35 @@
+part_number: 45-371
+vendor: Edmund Optics
+description: 75.0mm Dia. x 200.0mm FL, Uncoated, Plano-Convex Lens
+kind: lens
+optical:
+  wavelength_range_nm:
+  - 350.0
+  - 2200.0
+  coating: Uncoated
+  r1: 103.36
+  r2: .inf
+  thickness: 8.74
+  material: N-BK7
+  clear_aperture: 73.5
+mechanical:
+  diameter: 75.0
+  edge_thickness: 1.7
+nominal:
+  wavelength_nm: 587.6
+  efl: 200.0
+  bfl: 194.24
+commercial:
+  url: https://www.edmundoptics.eu/p/750mm-dia-x-2000mm-fl-uncoated-plano-convex-lens/5841/
+  checked: '2027-01-01'
+source:
+  url: https://www.edmundoptics.eu/p/750mm-dia-x-2000mm-fl-uncoated-plano-convex-lens/5841/
+  checked: '2027-01-01'
+  table_url: https://www.edmundoptics.eu/Catalog/productfamily/exportproductgridtoexcel?productFamilyID=12002&filterSelections=
+  table_sha256: 35abe962ffee24f0c74ae4d2d91287c085a61b60bb5ee11aad55ba332dcfcd4f
+  note: Edmund family 12002, stock 45-371. Radii, apertures, thicknesses and reference focal lengths from export.
+lens_check:
+  tier: prescription
+  digest: 5becaae6597120660b85127f22c2d974b47ab0a8033a84ed02a73027e94ef81f
+  bfl_error_mm: -0.001533
+  bfl_tolerance_mm: 1.9424000000000001

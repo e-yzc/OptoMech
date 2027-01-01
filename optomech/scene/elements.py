@@ -433,7 +433,10 @@ def _build_element(spec: dict) -> Element:
         outline_key = "'diameter'" if ap is None else "'size'"
         outline = f"diameter {2 * radius}" if ap is None else f"size {2 * ap.size[0]:g} x {2 * ap.size[1]:g}"
         for c, k, cy in zip(cs, ks, cys):
-            if c and cy is None and (1 + k) * c * c * reach * reach >= 1:
+            # A hemispherical blank may end at the equator behind a smaller optical stop.
+            equator = (k == 0 and abs(c)*reach == 1 and not cylinder and ap is None
+                       and el.clear_aperture and el.clear_aperture < 2*reach)
+            if c and cy is None and (1 + k) * c * c * reach * reach >= 1 and not equator:
                 raise SceneError(f"{who}: {outline} mm is larger than the surface allows "
                                  f"(R = {1 / c:.3f} mm, conic {k:g}); reduce {outline_key}")
         if toroid:

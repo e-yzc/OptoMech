@@ -1,0 +1,35 @@
+part_number: 32-970
+vendor: Edmund Optics
+description: 50.0mm Dia. x 50.0mm FL, Uncoated, Plano-Convex Lens
+kind: lens
+optical:
+  wavelength_range_nm:
+  - 400.0
+  - 2500.0
+  coating: Uncoated
+  r1: 39.24
+  r2: .inf
+  thickness: 12.0
+  material: N-SF11
+  clear_aperture: 49.0
+mechanical:
+  diameter: 50.0
+  edge_thickness: 3.0
+nominal:
+  wavelength_nm: 587.6
+  efl: 50.0
+  bfl: 43.28
+commercial:
+  url: https://www.edmundoptics.eu/p/500mm-dia-x-500mm-fl-uncoated-plano-convex-lens/2739/
+  checked: '2027-01-01'
+source:
+  url: https://www.edmundoptics.eu/p/500mm-dia-x-500mm-fl-uncoated-plano-convex-lens/2739/
+  checked: '2027-01-01'
+  table_url: https://www.edmundoptics.eu/Catalog/productfamily/exportproductgridtoexcel?productFamilyID=12002&filterSelections=
+  table_sha256: 35abe962ffee24f0c74ae4d2d91287c085a61b60bb5ee11aad55ba332dcfcd4f
+  note: Edmund family 12002, stock 32-970. Radii, apertures, thicknesses and reference focal lengths from export.
+lens_check:
+  tier: prescription
+  digest: 0433f1a9599b336856cd6ddf61492571857656b07b6f85c784edc8cac667e40d
+  bfl_error_mm: 0.001706
+  bfl_tolerance_mm: 0.4328

@@ -1,0 +1,35 @@
+part_number: 48-667
+vendor: Edmund Optics
+description: 9mm Dia. x 36mm FL Uncoated, UV Plano-Convex Lens
+kind: lens
+optical:
+  wavelength_range_nm:
+  - 200.0
+  - 2200.0
+  coating: Uncoated
+  r1: 16.51
+  r2: .inf
+  thickness: 2.0
+  material: FUSED_SILICA
+  clear_aperture: 8.1
+mechanical:
+  diameter: 9.0
+  edge_thickness: 1.38
+nominal:
+  wavelength_nm: 587.6
+  efl: 36.0
+  bfl: 34.63
+commercial:
+  url: https://www.edmundoptics.eu/p/9mm-dia-x-36mm-fl-uncoated-uv-plano-convex-lens/8919/
+  checked: '2027-01-01'
+source:
+  url: https://www.edmundoptics.eu/p/9mm-dia-x-36mm-fl-uncoated-uv-plano-convex-lens/8919/
+  checked: '2027-01-01'
+  table_url: https://www.edmundoptics.eu/Catalog/productfamily/exportproductgridtoexcel?productFamilyID=12410&filterSelections=
+  table_sha256: 1fbe3b087b2a805694978ea7eecaef503628a3f87f509df80f8ce2d00dc96064
+  note: Edmund family 12410, stock 48-667. Radii, apertures, thicknesses and reference focal lengths from export.
+lens_check:
+  tier: prescription
+  digest: 9dae12d71a9c84f969ae1a3af0ec0635bdc5ddc4c87ee9fed31d1ae54332c7e2
+  bfl_error_mm: 0.010372
+  bfl_tolerance_mm: 0.34630000000000005

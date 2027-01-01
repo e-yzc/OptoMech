@@ -1,0 +1,36 @@
+part_number: 14-384
+vendor: Edmund Optics
+description: 15.0mm Dia. x 250.0mm FL, VIS 0° Coated, Plano-Convex Lens
+kind: lens
+optical:
+  wavelength_range_nm:
+  - 425.0
+  - 675.0
+  coating: VIS 0° (425-675nm)
+  r1: 129.2
+  r2: .inf
+  thickness: 3.0
+  material: N-BK7
+  clear_aperture: 14.0
+mechanical:
+  diameter: 15.0
+  edge_thickness: 2.78
+nominal:
+  wavelength_nm: 587.6
+  efl: 250.0
+  bfl: 248.02
+commercial:
+  url: https://www.edmundoptics.eu/p/150mm-dia-x-2500mm-fl-vis-0-coated-plano-convex-lens/42627/
+  checked: '2027-01-01'
+source:
+  url: https://www.edmundoptics.eu/p/150mm-dia-x-2500mm-fl-vis-0-coated-plano-convex-lens/42627/
+  checked: '2027-01-01'
+  table_url: https://www.edmundoptics.eu/Catalog/productfamily/exportproductgridtoexcel?productFamilyID=12964&filterSelections=
+  table_sha256: 588b327add844ffffeac16779bb34a840a2b473e7e27f1edbb0f94c7414157ab
+  note: Edmund family 12964, stock 14-384. Radii, apertures, thicknesses and reference focal lengths from export.
+    Coating is identified by band only. Per-surface AR losses are not specified in this model.
+lens_check:
+  tier: prescription
+  digest: 99c4dfc45d018383c0dcfac81182fdc05d2cff51dd51de628c07f3bc798aebd1
+  bfl_error_mm: 0.002905
+  bfl_tolerance_mm: 2.4802

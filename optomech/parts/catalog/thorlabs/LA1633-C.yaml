@@ -1,0 +1,37 @@
+part_number: LA1633-C
+vendor: Thorlabs
+description: 'N-BK7 Plano-Convex Lens, Ø1", f = 850 mm, AR Coating: 1050 - 1700 nm'
+kind: lens
+optical:
+  material: N-BK7
+  r1: 439.278672
+  r2: .inf
+  thickness: 2.2
+  clear_aperture: 22.86
+  coating: C broadband AR
+  wavelength_range_nm:
+  - 1050
+  - 1700
+mechanical:
+  diameter: 25.4
+nominal:
+  wavelength_nm: 587.6
+  efl: 850.0
+  bfl: 848.6
+commercial:
+  url: https://www.thorlabs.com/item/LA1633-C
+  checked: '2027-01-01'
+source:
+  url: https://www.thorlabs.com/item/LA1633-C
+  checked: '2027-01-01'
+  geometry_from:
+  - LA1633-A
+  - LA1633-B
+  note: Geometry and nominal EFL/BFL inferred from matching LA1633-A and LA1633-B prescriptions. The target listing
+    confirms shape, substrate, diameter, nominal focal length and coating band. Check the target drawing before
+    assembly. Per-surface coating losses are omitted.
+lens_check:
+  tier: prescription
+  digest: fcf9f7c03f2a2471008646bba70310d4025c1aeb219d48004a4ddb871a221bf1
+  bfl_error_mm: -0.050424
+  bfl_tolerance_mm: 8.486

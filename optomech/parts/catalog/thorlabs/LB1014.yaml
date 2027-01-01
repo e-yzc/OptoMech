@@ -1,0 +1,57 @@
+part_number: LB1014
+vendor: Thorlabs
+description: N-BK7 double-convex lens, 12.7 mm diameter, f = 24.9 mm at 587.6 nm, uncoated
+kind: lens
+optical:
+  wavelength_range_nm:
+  - 350
+  - 2000
+  coating: uncoated
+  r1: 25.15
+  r2: -25.15
+  thickness: 3.43
+  material: N-BK7
+  clear_aperture: 11.43
+mechanical:
+  diameter: 12.7
+  edge_thickness: 1.8
+  step:
+    url: https://media.thorlabs.com/globalassets/items/l/lb/lb1/lb1014/3352-e0w.step
+    origin:
+    - 0
+    - 0
+    - 0
+    x:
+    - 1
+    - 0
+    - 0
+    z:
+    - 0
+    - 0
+    - 1
+    audit:
+      checked: 2027-01-01
+      status: agrees
+      decimals: 6
+      sha256: 5eb1e017fdcef4395227068c9924fab1491d95312f000a8b27085753bef92d29
+      bytes: 24461
+      record: f0bfb935804b71a1
+      measured:
+        diameter: 12.7
+        thickness: 3.43
+        r2: -25.15
+        r1: 25.15
+        edge_thickness: 1.800319
+commercial:
+  checked: 2027-01-01
+  url: https://www.thorlabs.com/item/LB1014
+source:
+  checked: 2027-01-01
+  url: https://media.thorlabs.com/globalassets/items/l/lb/lb1/lb1014/3352-e0w.pdf
+  note: Nominal focal lengths from drawing at 587.6 nm. Radii and centre thickness use STEP precision. Clear aperture
+    rounded down to 90%. Band from the Thorlabs uncoated N-BK7 bi-convex family.
+  drawing_sha256: 5b0d3f692b98c872faf68c48d0367fe0d7765e1333cabce05b8d6bd01f64a065
+nominal:
+  wavelength_nm: 587.6
+  efl: 24.9
+  bfl: 23.8

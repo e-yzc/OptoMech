@@ -1,0 +1,35 @@
+part_number: 45-237
+vendor: Edmund Optics
+description: 20.0mm Dia. x 20.0mm FL, Uncoated, Plano-Convex Lens
+kind: lens
+optical:
+  wavelength_range_nm:
+  - 400.0
+  - 2500.0
+  coating: Uncoated
+  r1: 15.7
+  r2: .inf
+  thickness: 4.6
+  material: N-SF11
+  clear_aperture: 19.0
+mechanical:
+  diameter: 20.0
+  edge_thickness: 1.0
+nominal:
+  wavelength_nm: 587.6
+  efl: 20.0
+  bfl: 17.42
+commercial:
+  url: https://www.edmundoptics.eu/p/200mm-dia-x-200mm-fl-uncoated-plano-convex-lens/5719/
+  checked: '2027-01-01'
+source:
+  url: https://www.edmundoptics.eu/p/200mm-dia-x-200mm-fl-uncoated-plano-convex-lens/5719/
+  checked: '2027-01-01'
+  table_url: https://www.edmundoptics.eu/Catalog/productfamily/exportproductgridtoexcel?productFamilyID=12002&filterSelections=
+  table_sha256: 35abe962ffee24f0c74ae4d2d91287c085a61b60bb5ee11aad55ba332dcfcd4f
+  note: Edmund family 12002, stock 45-237. Radii, apertures, thicknesses and reference focal lengths from export.
+lens_check:
+  tier: prescription
+  digest: 18ceb953a5549a60d684f260c69376fa700f47fc666ae08789ce9f84283ed7fa
+  bfl_error_mm: 0.009841
+  bfl_tolerance_mm: 0.17420000000000002

@@ -1,0 +1,35 @@
+part_number: 32-711
+vendor: Edmund Optics
+description: 20mm Dia. x 40mm FL Uncoated, Double-Convex Lens
+kind: lens
+optical:
+  wavelength_range_nm:
+  - 350.0
+  - 2200.0
+  coating: Uncoated
+  r1: 40.67
+  r2: -40.67
+  thickness: 5.3
+  material: N-BK7
+  clear_aperture: 19.0
+mechanical:
+  diameter: 20.0
+  edge_thickness: 2.8
+nominal:
+  wavelength_nm: 587.6
+  efl: 40.0
+  bfl: 38.44
+commercial:
+  url: https://www.edmundoptics.eu/p/20mm-dia-x-40mm-fl-uncoated-double-convex-lens/2547/
+  checked: '2027-01-01'
+source:
+  url: https://www.edmundoptics.eu/p/20mm-dia-x-40mm-fl-uncoated-double-convex-lens/2547/
+  checked: '2027-01-01'
+  table_url: https://www.edmundoptics.eu/Catalog/productfamily/exportproductgridtoexcel?productFamilyID=12004&filterSelections=
+  table_sha256: b2802a85fd91339c33f907ca49291d25494687b3a281f90d36d8c01e6444baff
+  note: Edmund family 12004, stock 32-711. Radii, apertures, thicknesses and reference focal lengths from export.
+lens_check:
+  tier: prescription
+  digest: ecc6a5e3294df3bbd43617fe1f483a1ecea196ee4ecbb860b31a4ee59a1e5c1b
+  bfl_error_mm: 0.014642
+  bfl_tolerance_mm: 0.38439999999999996

@@ -1,0 +1,63 @@
+part_number: 45-155
+vendor: Edmund Optics
+description: N-BK7 double-convex lens, 9 mm diameter, f = 27 mm at 587.6 nm, uncoated
+kind: lens
+optical:
+  wavelength_range_nm:
+  - 350
+  - 2200
+  coating: uncoated
+  r1: 27.43
+  r2: -27.43
+  thickness: 2.74
+  material: N-BK7
+  clear_aperture: 8.1
+mechanical:
+  diameter: 9.0
+  edge_thickness: 2.0
+  step:
+    url: https://www.edmundoptics.eu/document/download/381000
+    origin:
+    - 0
+    - 0
+    - 1.37
+    x:
+    - 1
+    - 0
+    - 0
+    z:
+    - 0
+    - 0
+    - 1
+    audit:
+      checked: 2027-01-01
+      status: agrees
+      decimals: 6
+      sha256: 86f113054f5407bada792e475491924fd1e7ff6dfae4ceaa5603c112499bb2fa
+      bytes: 9696
+      record: 854fddb8335da477
+      measured:
+        diameter: 9.0
+        thickness: 2.74
+        r1: 27.43
+        r2: -27.43
+        edge_thickness: 1.996722
+        rim_lands:
+        - - -0.998361
+          - 0.998361
+  rim_lands:
+  - - -0.998361
+    - 0.998361
+nominal:
+  wavelength_nm: 587.6
+  efl: 27.0
+  bfl: 26.08
+commercial:
+  checked: 2027-01-01
+  url: https://www.edmundoptics.eu/p/9mm-dia-x-27mm-fl-uncoated-double-convex-lens/5645/
+source:
+  checked: 2027-01-01
+  url: https://www.edmundoptics.eu/document/download/374323
+  note: Uncoated singlet. Prescription, reference edge thickness and focal lengths from drawing at 587.6 nm.
+    Product page supplies the wavelength range.
+  drawing_sha256: b79e8f1eca3c98f0c4a6906bf2bd501d0c5692a5e95e151559ab5cd8faed10aa

@@ -1,0 +1,36 @@
+part_number: 45-010
+vendor: Edmund Optics
+description: 6.0mm Dia. x -18 FL, Uncoated, Plano-Concave Lens
+kind: lens
+optical:
+  wavelength_range_nm:
+  - 350.0
+  - 2200.0
+  coating: Uncoated
+  r1: -9.3
+  r2: .inf
+  thickness: 2.0
+  material: N-BK7
+  clear_aperture: 5.4
+mechanical:
+  diameter: 6.0
+nominal:
+  wavelength_nm: 587.6
+  efl: -18.0
+  bfl: -19.32
+  edge_thickness: 2.4
+commercial:
+  url: https://www.edmundoptics.eu/p/60mm-dia-x18-fl-uncoated-plano-concave-lens/5524/
+  checked: '2027-01-01'
+source:
+  url: https://www.edmundoptics.eu/p/60mm-dia-x18-fl-uncoated-plano-concave-lens/5524/
+  checked: '2027-01-01'
+  table_url: https://www.edmundoptics.eu/Catalog/productfamily/exportproductgridtoexcel?productFamilyID=12263&filterSelections=
+  table_sha256: eb07719073e4a7044e84a7246dd1d6507e203aa558b6a8050b7a28c11fe4e49c
+  note: Edmund family 12263, stock 45-010. Radii, apertures, thicknesses and reference focal lengths from export.
+    Published edge differs from the prescription by 0.097 mm. Verify retention.
+lens_check:
+  tier: prescription
+  digest: 1c004a08159c5881175cf505d4a5dc0860b88f60345150aae70251735410de2c
+  bfl_error_mm: 0.006027
+  bfl_tolerance_mm: 0.1932

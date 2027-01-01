@@ -1,0 +1,63 @@
+part_number: LA1074
+vendor: Thorlabs
+description: N-BK7 plano-convex lens, 12.7 mm diameter, f = 19.9 mm at 587.6 nm, uncoated
+kind: lens
+optical:
+  wavelength_range_nm:
+  - 350
+  - 2000
+  coating: uncoated
+  r1: 10.3
+  r2: .inf
+  thickness: 3.98
+  material: N-BK7
+  clear_aperture: 11.43
+mechanical:
+  diameter: 12.7
+  edge_thickness: 1.8
+  step:
+    url: https://media.thorlabs.com/globalassets/items/l/la/la1/la1074/3235-e0w.step
+    origin:
+    - 0.0
+    - 0.0
+    - 0.0
+    x:
+    - 1
+    - 0
+    - 0
+    z:
+    - 0
+    - 0
+    - -1
+    audit:
+      checked: 2027-01-01
+      status: agrees
+      decimals: 6
+      sha256: 1570ed7e2b532f45ec9b59b5ef5adffdddae1f6996b0463c515c3ced52cda70b
+      bytes: 19708
+      record: ec5524ff1a08cdad
+      measured:
+        diameter: 12.7
+        thickness: 3.98
+        r1: 10.3
+        edge_thickness: 1.789716
+        r2: .inf
+        rim_lands:
+        - - 0.200284
+          - 1.99
+  rim_lands:
+  - - 0.200284
+    - 1.99
+nominal:
+  wavelength_nm: 587.6
+  efl: 19.9
+  bfl: 17.3
+commercial:
+  checked: 2027-01-01
+  url: https://www.thorlabs.com/item/LA1074
+source:
+  checked: 2027-01-01
+  url: https://media.thorlabs.com/globalassets/items/l/la/la1/la1074/3235-e0w.pdf
+  note: Uncoated N-BK7 family band. Drawing gives the aperture limit, reference edge thickness, focal lengths
+    and design wavelength. STEP resolves curvature and the vertex midpoint. Clear aperture uses the lower bound.
+  drawing_sha256: 377aea073515f8878f24ce82f9b1d6252f752db797da957dd85b2a3a6854c9fc

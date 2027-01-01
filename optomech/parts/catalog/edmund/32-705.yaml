@@ -1,0 +1,35 @@
+part_number: 32-705
+vendor: Edmund Optics
+description: 15mm Dia. x 30mm FL Uncoated, Double-Convex Lens
+kind: lens
+optical:
+  wavelength_range_nm:
+  - 350.0
+  - 2200.0
+  coating: Uncoated
+  r1: 30.5
+  r2: -30.5
+  thickness: 4.0
+  material: N-BK7
+  clear_aperture: 14.0
+mechanical:
+  diameter: 15.0
+  edge_thickness: 2.13
+nominal:
+  wavelength_nm: 587.6
+  efl: 30.0
+  bfl: 28.82
+commercial:
+  url: https://www.edmundoptics.eu/p/15mm-dia-x-30mm-fl-uncoated-double-convex-lens/2541/
+  checked: '2027-01-01'
+source:
+  url: https://www.edmundoptics.eu/p/15mm-dia-x-30mm-fl-uncoated-double-convex-lens/2541/
+  checked: '2027-01-01'
+  table_url: https://www.edmundoptics.eu/Catalog/productfamily/exportproductgridtoexcel?productFamilyID=12004&filterSelections=
+  table_sha256: b2802a85fd91339c33f907ca49291d25494687b3a281f90d36d8c01e6444baff
+  note: Edmund family 12004, stock 32-705. Radii, apertures, thicknesses and reference focal lengths from export.
+lens_check:
+  tier: prescription
+  digest: 62a94ea916cfac653e091fb74c7ffdc586a70c6478e1841bff9fc25fa669c200
+  bfl_error_mm: 0.01425
+  bfl_tolerance_mm: 0.2882

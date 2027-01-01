@@ -1,0 +1,63 @@
+part_number: LC1439-B-ML
+vendor: Thorlabs
+description: 'Ø1/2" N-BK7 Plano-Concave Lens, SM05-Threaded Mount, f = -50.0 mm, ARC: 650-1050 nm'
+kind: lens
+optical:
+  material: N-BK7
+  r1: -25.73
+  r2: .inf
+  thickness: 3.5
+  clear_aperture: 11.43
+  coating: 'B: broadband AR 650-1050 nm'
+  wavelength_range_nm:
+  - 650
+  - 1050
+mechanical:
+  diameter: 12.7
+  cell_thread: SM05
+  cell:
+    front: -7.394
+    back: 4.544
+    diameter: 17.78
+    thread_start: 2.512
+    thread_diameter: 13.589
+    exit_bore: 11.43
+    seat: 1.75
+    ring_front: -4.1968788
+    ring_back: -2.5458788
+    ring_bore: 11.049
+    ring_land: 11.049
+    ring_bevel: 0.0
+    ring_shift: 0.0
+    male_first: 0.762
+    male_last: 1.592059
+    step_major: 13.589
+nominal:
+  wavelength_nm: 587.6
+  efl: -49.8
+  bfl: -52.1
+commercial:
+  url: https://www.thorlabs.com/item/LC1439-B-ML
+  checked: '2027-01-01'
+source:
+  url: https://www.thorlabs.com/item/LC1439-B-ML
+  checked: '2027-01-01'
+  note: Glass and cell measured from the mounted STEP. Ring seated against the curved face. Per-surface coating
+    losses omitted.
+  drawing_url: https://media.thorlabs.com/globalassets/items/l/lc/lc1/lc1439-b-ml/ttn045265-e0w.pdf
+  drawing_sha256: 2d2289784fd96510cec261299c0fe50f087b5207aad02904cae33da1c2629c93
+  step_url: https://media.thorlabs.com/globalassets/items/l/lc/lc1/lc1439-b-ml/ttn045265-e0w.step
+  step_sha256: 3ccbc3ebabaf61510e63f1367e7c955eabc0d38b60d0849d21047e7dd39e12c6
+  step_origin:
+  - -1.425
+  - 0.0
+  - 0.0
+  step_axis:
+  - -1
+  - 0
+  - 0
+lens_check:
+  tier: prescription
+  digest: b8bb33d7926a9fdf278b36b923fde82fd8bbb7776b7fa63b2690f8002a55852e
+  bfl_error_mm: 0.005207
+  bfl_tolerance_mm: 0.521

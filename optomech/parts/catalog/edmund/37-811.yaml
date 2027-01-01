@@ -1,0 +1,35 @@
+part_number: 37-811
+vendor: Edmund Optics
+description: 18.0mm Dia. x 25.0mm FL, Uncoated, Plano-Convex Lens
+kind: lens
+optical:
+  wavelength_range_nm:
+  - 350.0
+  - 2200.0
+  coating: Uncoated
+  r1: 12.92
+  r2: .inf
+  thickness: 5.3
+  material: N-BK7
+  clear_aperture: 17.0
+mechanical:
+  diameter: 18.0
+  edge_thickness: 1.65
+nominal:
+  wavelength_nm: 587.6
+  efl: 25.0
+  bfl: 21.51
+commercial:
+  url: https://www.edmundoptics.eu/p/37811/38891/
+  checked: '2027-01-01'
+source:
+  url: https://www.edmundoptics.eu/p/37811/38891/
+  checked: '2027-01-01'
+  table_url: https://www.edmundoptics.eu/Catalog/productfamily/exportproductgridtoexcel?productFamilyID=12002&filterSelections=
+  table_sha256: 35abe962ffee24f0c74ae4d2d91287c085a61b60bb5ee11aad55ba332dcfcd4f
+  note: Edmund family 12002, stock 37-811. Radii, apertures, thicknesses and reference focal lengths from export.
+lens_check:
+  tier: prescription
+  digest: 893f928283b7e23f9cf697f7f43e2a59830f6accae6878902f1fb411434937db
+  bfl_error_mm: -0.004129
+  bfl_tolerance_mm: 0.2151

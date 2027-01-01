@@ -1,0 +1,37 @@
+part_number: LA1978-YAG
+vendor: Thorlabs
+description: f = 750 mm, Ø1", N-BK7 Plano-Convex Lens, 532/1064 nm V-Coat
+kind: lens
+optical:
+  material: N-BK7
+  r1: 386.31
+  r2: .inf
+  thickness: 2.2
+  clear_aperture: 22.86
+  coating: YAG V-Coat
+  coating_lines_nm:
+  - 532
+  - 1064
+mechanical:
+  diameter: 25.4
+nominal:
+  wavelength_nm: 587.6
+  efl: 747.5
+  bfl: 746.1
+commercial:
+  url: https://www.thorlabs.com/item/LA1978-YAG
+  checked: '2027-01-01'
+source:
+  url: https://www.thorlabs.com/item/LA1978-YAG
+  checked: '2027-01-01'
+  geometry_from:
+  - LA1978-A
+  - LA1978-B
+  note: Geometry and nominal EFL/BFL inferred from matching LA1978-A and LA1978-B prescriptions. The target listing
+    confirms shape, substrate, diameter, nominal focal length and coating lines. Check the target drawing before
+    assembly. Per-surface coating losses are omitted.
+lens_check:
+  tier: prescription
+  digest: ff1b3a27eb7bfa6180a06aaf100fcb8221fde8ab1eec420917459d1f360221c5
+  bfl_error_mm: -0.044294
+  bfl_tolerance_mm: 7.461

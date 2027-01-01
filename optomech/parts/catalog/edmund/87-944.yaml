@@ -1,0 +1,36 @@
+part_number: 87-944
+vendor: Edmund Optics
+description: 25mm Dia. x 30mm FL, 3 - 12μm Coated, Ge Plano-Convex Lens
+kind: lens
+optical:
+  wavelength_range_nm:
+  - 3000.0
+  - 12000.0
+  coating: BBAR (3000-12000nm)
+  r1: 90.12
+  r2: .inf
+  thickness: 3.0
+  material: Ge
+  clear_aperture: 24.0
+mechanical:
+  diameter: 25.0
+  edge_thickness: 2.13
+nominal:
+  wavelength_nm: 10600.0
+  efl: 30.0
+  bfl: 29.25
+commercial:
+  url: https://www.edmundoptics.eu/p/25mm-dia-x-30mm-fl-3-12mum-coated-ge-plano-convex-lens/30219/
+  checked: '2027-01-01'
+source:
+  url: https://www.edmundoptics.eu/p/25mm-dia-x-30mm-fl-3-12mum-coated-ge-plano-convex-lens/30219/
+  checked: '2027-01-01'
+  table_url: https://www.edmundoptics.eu/Catalog/productfamily/exportproductgridtoexcel?productFamilyID=14233&filterSelections=
+  table_sha256: 356c31a115e4241dc40877b0d4f4da03fdb5076399fc2bb5b68e3f1e38854b67
+  note: Edmund family 14233, stock 87-944. Radii, apertures, thicknesses and reference focal lengths from export.
+    Coating is identified by band only. Per-surface AR losses are not specified in this model.
+lens_check:
+  tier: prescription
+  digest: 72e80fd536b445c8bec284938bd15601eabca49f5ba1b27ba7fc5cd8788acdc0
+  bfl_error_mm: 0.005097
+  bfl_tolerance_mm: 0.2925

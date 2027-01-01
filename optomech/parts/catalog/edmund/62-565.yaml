@@ -1,0 +1,36 @@
+part_number: 62-565
+vendor: Edmund Optics
+description: 12.7mm Dia. x 31.8mm FL, VIS 0° Coated, Plano-Convex Lens
+kind: lens
+optical:
+  wavelength_range_nm:
+  - 425.0
+  - 675.0
+  coating: VIS 0° (425-675nm)
+  r1: 16.43
+  r2: .inf
+  thickness: 3.0
+  material: N-BK7
+  clear_aperture: 11.7
+mechanical:
+  diameter: 12.7
+  edge_thickness: 1.72
+nominal:
+  wavelength_nm: 587.6
+  efl: 31.8
+  bfl: 29.81
+commercial:
+  url: https://www.edmundoptics.eu/p/127mm-dia-x-318mm-fl-vis-0deg-coated-plano-convex-lens/17173/
+  checked: '2027-01-01'
+source:
+  url: https://www.edmundoptics.eu/p/127mm-dia-x-318mm-fl-vis-0deg-coated-plano-convex-lens/17173/
+  checked: '2027-01-01'
+  table_url: https://www.edmundoptics.eu/Catalog/productfamily/exportproductgridtoexcel?productFamilyID=12964&filterSelections=
+  table_sha256: 588b327add844ffffeac16779bb34a840a2b473e7e27f1edbb0f94c7414157ab
+  note: Edmund family 12964, stock 62-565. Radii, apertures, thicknesses and reference focal lengths from export.
+    Coating is identified by band only. Per-surface AR losses are not specified in this model.
+lens_check:
+  tier: prescription
+  digest: 265af12b0e7301743caa44a2944fb0397565d4fd2377f4a2a31ad0f7ce4d56e9
+  bfl_error_mm: 0.004039
+  bfl_tolerance_mm: 0.2981

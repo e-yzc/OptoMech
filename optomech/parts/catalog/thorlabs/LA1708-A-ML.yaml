@@ -1,0 +1,63 @@
+part_number: LA1708-A-ML
+vendor: Thorlabs
+description: 'Ø1" N-BK7 Plano-Convex Lens, SM1-Threaded Mount, f = 200 mm, ARC: 350 - 700 nm'
+kind: lens
+optical:
+  material: N-BK7
+  r1: 103.01
+  r2: .inf
+  thickness: 2.78
+  clear_aperture: 22.86
+  coating: 'A: broadband AR 350-700 nm'
+  wavelength_range_nm:
+  - 350
+  - 700
+mechanical:
+  diameter: 25.4
+  cell_thread: SM1
+  cell:
+    front: -6.23
+    back: 5.2
+    diameter: 30.48
+    thread_start: 2.152
+    thread_diameter: 26.289
+    exit_bore: 24.003
+    seat: 1.39
+    ring_front: -2.75431799
+    ring_back: -0.72231799
+    ring_bore: 22.9108
+    ring_land: 23.4188
+    ring_bevel: 0.254
+    ring_shift: 0.0
+    male_first: 0.762
+    male_last: 2.608059
+    step_major: 26.289
+nominal:
+  wavelength_nm: 587.6
+  efl: 199.3
+  bfl: 197.5
+commercial:
+  url: https://www.thorlabs.com/item/LA1708-A-ML
+  checked: '2027-01-01'
+source:
+  url: https://www.thorlabs.com/item/LA1708-A-ML
+  checked: '2027-01-01'
+  note: Glass and cell measured from the mounted STEP. Ring seated against the curved face. Per-surface coating
+    losses omitted.
+  drawing_url: https://media.thorlabs.com/globalassets/items/l/la/la1/la1708-a-ml/24439-e0w.pdf
+  drawing_sha256: d7cd47cbde61365c1a40fcf17efe1b4eece33e33844b2134f3d92ad9f52e4fd7
+  step_url: https://media.thorlabs.com/globalassets/items/l/la/la1/la1708-a-ml/24439-e0w.step
+  step_sha256: 84c50ca1a98980fae8dbab11a4da8ea6b1d88f2a957b3a2d5eccba2e4d47f7d1
+  step_origin:
+  - -6.23
+  - 0.0
+  - 0.0
+  step_axis:
+  - -1
+  - 0
+  - 0
+lens_check:
+  tier: prescription
+  digest: 1dbc9029ea927efea4495bd511ee66e5eebdce71d5eefcf0a5f982ac4352b557
+  bfl_error_mm: -0.00945
+  bfl_tolerance_mm: 1.975

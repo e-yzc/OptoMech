@@ -1,0 +1,64 @@
+part_number: LA1401-AB-ML
+vendor: Thorlabs
+description: 'Ø2" N-BK7 Plano-Convex Lens, SM2-Threaded Mount, f = 60 mm, ARC: 400-1100 nm'
+kind: lens
+optical:
+  material: N-BK7
+  r1: 30.9
+  r2: .inf
+  thickness: 16.29
+  clear_aperture: 45.72
+  coating: AB broadband AR
+  wavelength_range_nm:
+  - 400
+  - 1100
+mechanical:
+  diameter: 50.8
+  cell_thread: SM2
+  cell:
+    front: -8.6189998
+    back: 11.9550002
+    diameter: 55.88
+    thread_start: 8.9070002
+    thread_diameter: 51.689
+    exit_bore: 48.26
+    seat: 8.145
+    ring_front: 1.16736535
+    ring_back: 3.70736535
+    ring_bore: 48.26
+    ring_land: 49.139882
+    ring_bevel: 0.254
+    ring_shift: -0.30922485
+    male_first: 0.254
+    male_last: 2.794
+    step_major: 51.689
+nominal:
+  wavelength_nm: 587.6
+  efl: 59.8
+  bfl: 49.1
+commercial:
+  url: https://www.thorlabs.com/item/LA1401-AB-ML
+  checked: '2027-01-01'
+source:
+  url: https://www.thorlabs.com/item/LA1401-AB-ML
+  checked: '2027-01-01'
+  note: Glass and cell measured from the mounted STEP. Ring seated against the curved face. Per-surface coating
+    losses omitted.
+  drawing_url: https://media.thorlabs.com/globalassets/items/l/la/la1/la1401-ab-ml/ttn320102-e0w.pdf
+  drawing_sha256: 1b074eab0cc5231c1fa12cc448672072e6f74bdb3500b21fd604a35bb350a9f1
+  step_url: https://media.thorlabs.com/globalassets/items/l/la/la1/la1401-ab-ml/ttn320102-e0w.step
+  step_sha256: 591682d00178164a5fa685b9b57ee2ea516f5399c9111aaf4a7829b69995a266
+  step_origin:
+  - 13.83131021
+  - -0.35954912
+  - 1.03321525
+  step_axis:
+  - -1
+  - 0
+  - 0
+  cell_review: drawing SKU, ring reset
+lens_check:
+  tier: prescription
+  digest: afff0f32d37d2b3cfeaaee599e6183366cee3dc2ee1d97fcd765bae9c5ad7e89
+  bfl_error_mm: -0.048525
+  bfl_tolerance_mm: 0.49100000000000005

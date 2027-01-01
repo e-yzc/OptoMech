@@ -1,0 +1,36 @@
+part_number: 48-315
+vendor: Edmund Optics
+description: 25.0mm Dia. x -50 FL, Uncoated, UV Plano-Concave Lens
+kind: lens
+optical:
+  wavelength_range_nm:
+  - 200.0
+  - 2200.0
+  coating: Uncoated
+  r1: -22.92
+  r2: .inf
+  thickness: 2.0
+  material: FUSED_SILICA
+  clear_aperture: 24.0
+mechanical:
+  diameter: 25.0
+nominal:
+  wavelength_nm: 587.6
+  efl: -50.0
+  bfl: -51.37
+  edge_thickness: 5.52
+commercial:
+  url: https://www.edmundoptics.eu/p/250mm-dia-x50-fl-uncoated-uv-plano-concave-lens/8555/
+  checked: '2027-01-01'
+source:
+  url: https://www.edmundoptics.eu/p/250mm-dia-x50-fl-uncoated-uv-plano-concave-lens/8555/
+  checked: '2027-01-01'
+  table_url: https://www.edmundoptics.eu/Catalog/productfamily/exportproductgridtoexcel?productFamilyID=12414&filterSelections=
+  table_sha256: 23c42358eaf08aadf05bec3113068846d484b81f0bd4ffd855b135f80edb8bea
+  note: Edmund family 12414, stock 48-315. Radii, apertures, thicknesses and reference focal lengths from export.
+    Published edge differs from the prescription by 0.189 mm. Verify retention.
+lens_check:
+  tier: prescription
+  digest: 9918fd696e38c7f9c2bf131b7559d93dad781e0e5c1feb39ede53ea3404b23e6
+  bfl_error_mm: 0.005494
+  bfl_tolerance_mm: 0.5136999999999999

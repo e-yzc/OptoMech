@@ -1,0 +1,36 @@
+part_number: 48-328
+vendor: Edmund Optics
+description: 25mm Dia. x -100mm FL, Uncoated, UV DCV Lens
+kind: lens
+optical:
+  wavelength_range_nm:
+  - 200.0
+  - 2200.0
+  coating: Uncoated
+  r1: -92.08
+  r2: 92.08
+  thickness: 2.5
+  material: FUSED_SILICA
+  clear_aperture: 24.0
+mechanical:
+  diameter: 25.0
+nominal:
+  wavelength_nm: 587.6
+  efl: -100.0
+  bfl: -100.85
+  edge_thickness: 4.12
+commercial:
+  url: https://www.edmundoptics.eu/p/25mm-dia-x100mm-fl-uncoated-uv-dcv-lens/8568/
+  checked: '2027-01-01'
+source:
+  url: https://www.edmundoptics.eu/p/25mm-dia-x100mm-fl-uncoated-uv-dcv-lens/8568/
+  checked: '2027-01-01'
+  table_url: https://www.edmundoptics.eu/Catalog/productfamily/exportproductgridtoexcel?productFamilyID=12416&filterSelections=
+  table_sha256: a348859747988c286074cd7c48148e3ef0d0d4387074158bbdee94da3426f0a7
+  note: Edmund family 12416, stock 48-328. Radii, apertures, thicknesses and reference focal lengths from export.
+    Published edge differs from the prescription by 0.085 mm. Verify retention.
+lens_check:
+  tier: prescription
+  digest: d9b9365501c7c7bdd2895a82d5d4a21e41f6d3b6ecb52ded1429d0f3d8841e03
+  bfl_error_mm: 0.000646
+  bfl_tolerance_mm: 1.0085

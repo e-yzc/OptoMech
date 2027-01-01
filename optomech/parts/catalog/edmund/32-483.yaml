@@ -1,0 +1,35 @@
+part_number: 32-483
+vendor: Edmund Optics
+description: 30.0mm Dia. x 50.0mm FL Uncoated, Plano-Convex Lens
+kind: lens
+optical:
+  wavelength_range_nm:
+  - 380.0
+  - 2500.0
+  coating: Uncoated
+  r1: 33.63
+  r2: .inf
+  thickness: 6.35
+  material: N-SF5
+  clear_aperture: 29.0
+mechanical:
+  diameter: 30.0
+  edge_thickness: 2.82
+nominal:
+  wavelength_nm: 587.6
+  efl: 50.0
+  bfl: 46.17
+commercial:
+  url: https://www.edmundoptics.eu/p/300mm-dia-x-500mm-fl-uncoated-plano-convex-lens/2368/
+  checked: '2027-01-01'
+source:
+  url: https://www.edmundoptics.eu/p/300mm-dia-x-500mm-fl-uncoated-plano-convex-lens/2368/
+  checked: '2027-01-01'
+  table_url: https://www.edmundoptics.eu/Catalog/productfamily/exportproductgridtoexcel?productFamilyID=12002&filterSelections=
+  table_sha256: 35abe962ffee24f0c74ae4d2d91287c085a61b60bb5ee11aad55ba332dcfcd4f
+  note: Edmund family 12002, stock 32-483. Radii, apertures, thicknesses and reference focal lengths from export.
+lens_check:
+  tier: prescription
+  digest: e56100f07b7814e2ec1c93fe8e49b2b180b559ee6d3b9409c61c4d587591ce18
+  bfl_error_mm: 0.026091
+  bfl_tolerance_mm: 0.4617

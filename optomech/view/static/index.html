@@ -1561,6 +1561,10 @@ function drawHardware(data, shapes, box, body, layout) {
       }
       mesh = new THREE.Mesh(body(s), m);
       mesh.position.set(...s.anchor); orient(mesh);
+      if (s.role === 'objective_adapter' || s.role === 'cell_adapter') {  // STEP local +Z points along the beam axis
+        mesh.rotateZ(Math.PI / 2);
+        mesh.rotateX(Math.PI / 2);
+      }
     } else {
       if (s.role === 'mount' && ringOwners.has(s.owner)) continue;  // a simplified bore mount is the ring drawn with its element
       if (s.round) { mesh = new THREE.Mesh(new THREE.CylinderGeometry(lx / 2, lx / 2, lz, 40), mat); mesh.rotation.x = Math.PI / 2; }

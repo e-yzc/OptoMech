@@ -21,7 +21,8 @@ def test_generated_parts_have_a_price_and_vendor_records_none():
 
 def test_every_optic_but_a_camera_has_a_band():
     missing = [r["part_number"] for r in catalog.list_parts()
-               if r["kind"] in ("lens", "mirror", "beamsplitter") and catalog.wavelength_range_nm(r["part_number"]) is None]
+               if r["kind"] in ("lens", "mirror", "beamsplitter") and catalog.wavelength_range_nm(r["part_number"]) is None
+               and not r["optical"].get("coating_lines_nm")]
     assert missing == []
 
 

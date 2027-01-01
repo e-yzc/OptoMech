@@ -1,0 +1,35 @@
+part_number: 36-679
+vendor: Edmund Optics
+description: 6mm Dia x 21mm FL Uncoated, UV Plano-Convex Lens
+kind: lens
+optical:
+  wavelength_range_nm:
+  - 200.0
+  - 2200.0
+  coating: Uncoated
+  r1: 9.63
+  r2: .inf
+  thickness: 2.0
+  material: FUSED_SILICA
+  clear_aperture: 5.4
+mechanical:
+  diameter: 6.0
+  edge_thickness: 1.52
+nominal:
+  wavelength_nm: 587.6
+  efl: 21.0
+  bfl: 19.63
+commercial:
+  url: https://www.edmundoptics.eu/p/6mm-dia-x-21mm-fl-uncoated-uv-plano-convex-lens/37038/
+  checked: '2027-01-01'
+source:
+  url: https://www.edmundoptics.eu/p/6mm-dia-x-21mm-fl-uncoated-uv-plano-convex-lens/37038/
+  checked: '2027-01-01'
+  table_url: https://www.edmundoptics.eu/Catalog/productfamily/exportproductgridtoexcel?productFamilyID=12410&filterSelections=
+  table_sha256: 1fbe3b087b2a805694978ea7eecaef503628a3f87f509df80f8ce2d00dc96064
+  note: Edmund family 12410, stock 36-679. Radii, apertures, thicknesses and reference focal lengths from export.
+lens_check:
+  tier: prescription
+  digest: a6c3638ef5390464208b3f2f5b66dd80432f68c45cda060924c01e0e6ea057d8
+  bfl_error_mm: 0.003685
+  bfl_tolerance_mm: 0.1963

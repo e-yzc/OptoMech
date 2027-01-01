@@ -1,0 +1,36 @@
+part_number: 38-283
+vendor: Edmund Optics
+description: 12.5mm Dia. x 12.5mm FL, VIS 0° Coated, Plano-Convex Lens
+kind: lens
+optical:
+  wavelength_range_nm:
+  - 425.0
+  - 675.0
+  coating: VIS 0° (425-675nm)
+  r1: 9.81
+  r2: .inf
+  thickness: 3.75
+  material: N-SF11
+  clear_aperture: 11.5
+mechanical:
+  diameter: 12.5
+  edge_thickness: 1.5
+nominal:
+  wavelength_nm: 587.6
+  efl: 12.5
+  bfl: 10.4
+commercial:
+  url: https://www.edmundoptics.eu/p/125mm-dia-x-125mm-fl-vis-0-coated-plano-convex-lens/39040/
+  checked: '2027-01-01'
+source:
+  url: https://www.edmundoptics.eu/p/125mm-dia-x-125mm-fl-vis-0-coated-plano-convex-lens/39040/
+  checked: '2027-01-01'
+  table_url: https://www.edmundoptics.eu/Catalog/productfamily/exportproductgridtoexcel?productFamilyID=12964&filterSelections=
+  table_sha256: 588b327add844ffffeac16779bb34a840a2b473e7e27f1edbb0f94c7414157ab
+  note: Edmund family 12964, stock 38-283. Radii, apertures, thicknesses and reference focal lengths from export.
+    Coating is identified by band only. Per-surface AR losses are not specified in this model.
+lens_check:
+  tier: prescription
+  digest: 7d0d5f6ce52392aefeaff83e72028d724880ff2b6668d264d72ddeb3cc498b34
+  bfl_error_mm: 0.000189
+  bfl_tolerance_mm: 0.10400000000000001
