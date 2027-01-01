@@ -1,7 +1,8 @@
-"""Resolve Optiland database selectors to reproducible local dispersion records."""
+"""Resolve optical database selectors to reproducible local dispersion records."""
 
 from __future__ import annotations
 
+from functools import cache
 from typing import TYPE_CHECKING
 
 from ...parts import materials
@@ -21,6 +22,48 @@ def _selector(name: str) -> tuple[str, str | None, str | None]:
     if record and "data-nk/main/CaF2/" in record.source:
         return "CaF2", "CaF2", record.source.split("/")[-1].removesuffix(".yml")
     return name, None, None
+
+
+def glass_catalog(name: str) -> str | None:
+    """Only direct glass/<catalog>/<glass>.yml entries identify a vendor catalog."""
+    record = materials.record(name) if materials.is_known(name) else None
+    if record:
+        path = record.source.partition("data-nk/glass/")[2].split("/")
+        if len(path) == 2:
+            return path[0]
+    return None
+
+
+def vendor_glass(name: str) -> str:
+    """Use the canonical glass token, stripping a local catalog prefix exactly once."""
+    catalog = glass_catalog(name)
+    return materials.resolve(name).removeprefix(catalog.upper() + "-") if catalog else name
+
+
+@cache
+def _glass_catalogs() -> dict[str, dict[str, str]]:
+    """Map a vendor glass name to the local record for each supported catalog."""
+    result: dict[str, dict[str, str]] = {}
+    for name in materials.known_materials():
+        catalog = glass_catalog(name)
+        if catalog:
+            result.setdefault(vendor_glass(name).upper(), {})[catalog.upper()] = name
+    return result
+
+
+def zemax_glass(name: str, catalogs: list[str]) -> str:
+    """A global GCAT list cannot disambiguate two models with the same GLAS token."""
+    base = vendor_glass(name)
+    choices = _glass_catalogs().get(base.upper())
+    if not choices:
+        return name
+    matches = {model for key, model in choices.items() if not catalogs or key in catalogs}
+    if base.upper() != name.upper():
+        matches.intersection_update({materials.resolve(name)})
+    if len(matches) != 1:
+        problem = "ambiguous" if matches else "unavailable"
+        raise SceneError(f"{problem} glass {name} in Zemax catalogs {catalogs}")
+    return matches.pop()
 
 
 def export_material(name: str) -> dict:

@@ -253,6 +253,9 @@ elements:
     loss = run("sequential", prescription, "--optimize", "lost.yaml", "--focus-gap-mm", "39", "45",
                "--aiming", "iterative", "--rays", "32", status=2)
     assert "tolerancing" in json.loads(loss)["error"] and not (folder / "lost.yaml").exists()
+    conflict = run("sequential", EXAMPLES / "sequential/pair.yaml", "--optimize", "conflict.yaml",
+                   "--focus-gap-mm", "39", "45", "--rays", "32", status=2)
+    assert "optimize plan" in json.loads(conflict)["error"] and not (folder / "conflict.yaml").exists()
     run(*solve)
     assert "tolerancing:" in (folder / "with-study.yaml").read_text(encoding="utf-8")
     assert json.loads(run("tolerance", "with-study.yaml"))["kind"] == "sequential"

@@ -452,6 +452,11 @@ and non-sequential objects remain outside this exchange. CODE V export
 supports even terms from A4 through A20. Check glass names, apertures and
 ray results in the destination program before relying on a conversion.
 
+Zemax import checks named catalog glasses against `GCAT`. If multiple
+catalogs match a glass such as SF4, narrow the list to the intended catalog.
+Zemax export also rejects ambiguous glass names. CODE V qualifies each
+catalog glass separately, for example `SF4_HIKARI` and `SF4_SCHOTT`.
+
 ## Aim at the physical stop
 
 Set `aiming: iterative` on the surface table or pass `--aiming iterative`
@@ -461,6 +466,9 @@ stop disk uniformly in area. With `aiming_reference: stop` the physical
 the on-axis primary ray at the positive y edge of the entrance pupil
 sets `aiming_radius_mm` at the stop for every wavelength. Optiland imports
 use this reference for implicit stops and explicit iterative imports.
+Surface YAML and Optiland metadata keep the reference even with paraxial
+aiming. Singlet YAML, ZMX and SEQ omit a marginal reference with a warning.
+Use strict conversion to reject that loss.
 This calculation leaves physical clipping apertures unchanged.
 Native tolerancing requires a fixed pupil and physical stop reference.
 The native solver starts at the paraxial pupil, traces to the stop in its
@@ -512,7 +520,9 @@ With an `optimize` block, `--optimize` applies the
 Inspect the stop reason, convergence, selected values and active bounds.
 Keep the saved YAML to retain the plan and aiming choice. Conversion to
 vendor formats exports fixed geometry and warns about omitted settings.
-To vary just the image gap on a table without a plan, use `--focus-gap-mm`.
+Use `--focus-gap-mm` only on a prescription without an optimization plan.
+For either singlets or surface tables, make a separate copy without the
+`optimize` block before running a focus-only sweep.
 
 Imaging uses a scalar reference sphere and an FFT of the complex pupil.
 The PSF is computed before sensor cropping. The first field supplies the

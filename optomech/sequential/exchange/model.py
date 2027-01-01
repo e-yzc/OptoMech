@@ -12,6 +12,7 @@ from ...parts.lensfile.lenses import glass_name
 from ...scene.values import SceneError
 from ..model import Lens, Prescription
 from .dispersion import buchdahl_index
+from .materials import glass_catalog
 
 
 @dataclass
@@ -67,11 +68,7 @@ class Face:
 
     @property
     def catalog(self) -> str | None:
-        if isinstance(self.material, str) and materials.is_known(self.material):
-            record = materials.record(self.material)
-            if record and "data-nk/glass/" in record.source:
-                return record.source.split("/")[-2]
-        return None
+        return glass_catalog(self.material) if isinstance(self.material, str) else None
 
 
 @dataclass
@@ -350,7 +347,7 @@ class System:
         self.require_basic_faces("singlet YAML")
         if self.image_fno is not None:
             raise SceneError("singlet YAML cannot preserve imageFNO")
-        if self.aiming != "paraxial" or self.optimize is not None:
+        if self.aiming != "paraxial" or self.aiming_reference != "stop" or self.optimize is not None:
             raise SceneError("singlet YAML cannot represent surface aiming or optimization settings")
         obj, *faces, image = self.surfaces
         if obj != Face(thickness=math.inf) or image != Face():

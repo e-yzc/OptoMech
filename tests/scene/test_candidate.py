@@ -387,3 +387,89 @@ def test_packet_channel_matching_boundaries(tmp_path):
     ambiguous = packet("ambiguous", 587.6 + 1e-11)
     with pytest.raises(SceneError, match="Ambiguous"):
         list(compare(original, ambiguous))
+
+
+def _fixed_pair():
+    system = read_system(PAIR, [])
+    return system.data()
+
+
+def test_marginal_reference_survives_aiming_override(tmp_path):
+    data = _fixed_pair()
+    data["aiming_reference"] = "marginal"
+    source = tmp_path / "source.yaml"
+    source.write_text(yaml.safe_dump(data))
+    loaded = load_prescription(source)
+    _, actual = run_design(loaded, aiming="iterative", rays=32)
+    _, expected = run_design(read_system(source, []), aiming="iterative", rays=32)
+    assert actual["by_source"]["source_1"]["rms_radius_mm"] == pytest.approx(
+        expected["by_source"]["source_1"]["rms_radius_mm"], abs=1e-12
+    )
+    with pytest.raises(SceneError, match="aiming"):
+        loaded.native()
+    for suffix in ("yaml", "json"):
+        out = tmp_path / f"keep.{suffix}"
+        convert(source, out, strict=True)
+        assert read_system(out, []).aiming_reference == "marginal"
+    for suffix in ("seq", "zmx", "yaml"):
+        out = tmp_path / f"omit.{suffix}"
+        with pytest.raises(SceneError, match="marginal"):
+            convert(source, out, strict=True, native=suffix == "yaml")
+        assert not out.exists()
+        result = convert(source, out, native=suffix == "yaml")
+        assert result["aiming_reference"] == "marginal"
+        assert any(d["property"] == "aiming_reference" and d["disposition"] == "omitted" for d in result["diagnostics"])
+
+
+def test_focus_rejects_existing_singlet_plan(tmp_path, capsys):
+    target = tmp_path / "focus.yaml"
+    args = ["sequential", str(PAIR), "--optimize", str(target), "--focus-gap-mm", "39", "45", "--rays", "32"]
+    assert cli.main(args) == 2
+    assert "optimize plan" in json.loads(capsys.readouterr().out)["error"]
+    assert not target.exists()
+    with pytest.raises(SceneError, match="optimize plan"):
+        PreparedPrescription(load_prescription(PAIR), rays=32).focus([39, 45])
+
+
+@pytest.mark.parametrize("name", ["HIKARI-SF4", "SF4_HIKARI", "SF4_SCHOTT"])
+def test_vendor_catalog_names(tmp_path, name):
+    data = _fixed_pair()
+    for i in (1, 3):
+        data["surfaces"][i]["material"] = name
+    source = tmp_path / "source.yaml"
+    source.write_text(yaml.safe_dump(data))
+    catalog = "SCHOTT" if "SCHOTT" in name else "HIKARI"
+    for suffix in ("seq", "zmx"):
+        out = tmp_path / f"glass.{suffix}"
+        convert(source, out, strict=True)
+        if suffix == "seq":
+            assert f" SF4_{catalog}\n" in out.read_text()
+        else:
+            assert f"GCAT {catalog}\n" in out.read_text()
+            assert out.read_text().count(" GLAS SF4 ") == 2
+        assert read_system(out, []).surfaces[1].index(587.6) == read_system(source, []).surfaces[1].index(587.6)
+
+
+def test_zemax_catalog_selection(tmp_path):
+    source = tmp_path / "source.yaml"
+    source.write_text(yaml.safe_dump(_fixed_pair()))
+    vendor = tmp_path / "input.zmx"
+    convert(source, vendor, strict=True)
+    raw = vendor.read_text().replace("N-BK7", "SF4").replace("GCAT SCHOTT", "GCAT HIKARI")
+    vendor.write_text(raw)
+    out = tmp_path / "import.yaml"
+    convert(vendor, out, strict=True)
+    face = read_system(out, []).surfaces[1]
+    assert face.material == "HIKARI-SF4"
+    assert face.index(587.6) == pytest.approx(1.7551948985383992, abs=1e-13)
+    for catalogs in ("HIKARI SCHOTT", "SCHOTT HIKARI", "UNKNOWN"):
+        vendor.write_text(raw.replace("GCAT HIKARI", "GCAT " + catalogs))
+        with pytest.raises(SceneError, match="catalog"):
+            convert(vendor, tmp_path / "bad.yaml", strict=True)
+        assert not (tmp_path / "bad.yaml").exists()
+    data = _fixed_pair()
+    data["surfaces"][1]["material"] = "HIKARI-SF4"
+    source.write_text(yaml.safe_dump(data))
+    with pytest.raises(SceneError, match="catalog"):
+        convert(source, tmp_path / "ambiguous.zmx")
+    assert not (tmp_path / "ambiguous.zmx").exists()

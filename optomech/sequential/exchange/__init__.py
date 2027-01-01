@@ -130,6 +130,7 @@ def convert(
     dispersion = dispersion_report(system)
     image_fno = system.image_fno
     mode = system.aiming
+    reference = system.aiming_reference
     path = Path(output)
     suffix = path.suffix.lower()
     order = list(range(len(system.wavelengths_nm)))
@@ -184,7 +185,10 @@ def convert(
                 record("image_fno", "frozen", image_fno, system.entrance_pupil_mm,
                        "exporting imageFNO as a fixed entrance pupil at the primary wavelength",
                        "Restore image f-number if the prescription changes")
-            system = replace(system, aiming="paraxial", image_fno=None)
+            if reference != "stop":
+                record("aiming_reference", "omitted", reference, None,
+                       f"omitting {reference} aiming reference", "Restore the source reference before iterative aiming")
+            system = replace(system, aiming="paraxial", aiming_reference="stop", image_fno=None)
     if suffix in (".yaml", ".yml"):
         if same_schema and (native or (study is not None and aiming is None)):
             # Preserve the study's original identifiers and syntax, including implicit defaults.
@@ -225,7 +229,7 @@ def convert(
         entrance_pupil_mm=system.entrance_pupil_mm,
         image_fno=image_fno,
         aiming=mode,
-        aiming_reference=system.aiming_reference,
+        aiming_reference=reference,
         dispersion=dispersion,
         material_overrides=material_overrides or {},
         warnings=warnings,

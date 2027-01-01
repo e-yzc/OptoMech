@@ -122,6 +122,8 @@ class PreparedPrescription:
         from .exchange import System
         from .surfaces import SurfaceTrace
 
+        if self.spec.optimize is not None:
+            raise SceneError("choose either an optimize plan or focus_gap_mm")
         trace = self.surface_trace
         if isinstance(self.spec, Prescription):
             trace = SurfaceTrace(System.from_native(self.spec), self.rays)
@@ -346,8 +348,6 @@ def run_design(spec: Prescription | System, *, optimize: bool = False, imaging: 
         return spec, trace_configurations(spec, configurations, rays=rays, batch_size=batch_size,
                                           geometry_only=geometry_only, fields_deg=fields_deg)
     if focus_gap_mm is not None:
-        if not isinstance(spec, Prescription) and spec.optimize is not None:
-            raise SceneError("choose either a surface optimize plan or focus_gap_mm")
         if not optimize or strategy or fields_deg is not None:
             raise SceneError("focus_gap_mm needs optimization with the prescription fields and no strategy")
     if export_only:
