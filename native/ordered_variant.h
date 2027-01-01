@@ -304,7 +304,14 @@ std::pair<Column,std::string> solve_variant(const Design& design,Observer&& obse
                 regular=model.step(ordinary,trust);
                 low=model.step(1e-10,trust);
                 s.gate=model.remainder(low)/std::max(1e-30,model.remainder(regular));
-                if (s.gate<.5) {
+                // Near a minimum both residual sums include the same irreducible
+                // blur. Compare the reducible part directly, without subtracting
+                // nearly equal sums. Require a meaningful gain and retain the
+                // ordinary step if the full trace disproves the prediction.
+                const double gain=model.prediction(low);
+                const bool local_gain=gain>1e-12*merit && gain<1e-3*merit &&
+                                      gain>1.05*model.prediction(regular);
+                if (s.gate<.5 || local_gain) {
                     s.low=true;
                     restore=ordinary;
                     damping=1e-10;

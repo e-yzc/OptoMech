@@ -310,6 +310,7 @@ std::optional<std::string> sequential(int argc, Char** argv, optomech::Records& 
     Path input, bench, solved;
     using Strategy=optomech::SequentialStrategy;
     std::optional<Strategy> strategy;
+    std::optional<std::size_t> draft;
     std::vector<std::array<double,2>> fields;
     for (int i=2; i<argc; ++i) {
         auto arg = Path(argv[i]).u8string();
@@ -336,6 +337,13 @@ std::optional<std::string> sequential(int argc, Char** argv, optomech::Records& 
                 imaging=true;
             }
         }
+        else if (arg == "--draft-rays" && i+1<argc) {
+            const auto value=Path(argv[++i]).u8string();
+            auto end=value.data()+value.size();
+            auto parsed=std::from_chars(value.data(),end,draft.emplace());
+            if (parsed.ec!=std::errc{} || parsed.ptr!=end || *draft<2)
+                throw std::invalid_argument("--draft-rays requires an integer of at least 2");
+        }
         else if (arg == "--strategy" && i+1<argc) {
             const auto name=Path(argv[++i]).u8string();
             if (name=="active-set" || name=="v") strategy=Strategy::active_set;
@@ -360,6 +368,7 @@ std::optional<std::string> sequential(int argc, Char** argv, optomech::Records& 
         else input = argv[i];
     }
     if (input.empty() || (export_only && imaging)) return {};
+    if (draft && solved.empty()) throw std::invalid_argument("--draft-rays requires --optimize");
     if (strategy && solved.empty()) throw std::invalid_argument("--strategy requires --optimize");
     if (geometry_only && (export_only || imaging || !solved.empty()))
         throw std::invalid_argument("Geometry-only tracing cannot be combined with imaging, export-only or optimization");
@@ -379,7 +388,7 @@ std::optional<std::string> sequential(int argc, Char** argv, optomech::Records& 
         if (export_only || (!bench.empty() && std::filesystem::absolute(bench).lexically_normal() ==
                                               std::filesystem::absolute(solved).lexically_normal())) return {};
         optimization=optomech::optimize_prescription(spec,records,rays,batch,workers(),fields,
-                                                     strategy.value_or(Strategy::active_set));
+                                                     strategy.value_or(Strategy::active_set),draft.value_or(0));
     }
     auto fixed=spec;
     if (!solved.empty()) fixed.variables.clear();
@@ -425,7 +434,7 @@ int main(int argc, char** argv) {
                 "  detectors FILE [--hits] [--no-field] [--ghosts N]          Detector readings\n"
                 "  optimize FILE [-o NEW.yaml] [--collisions | --cad]         Adjust a bench\n"
                 "  tolerance FILE [--sensitivity | --monte-carlo N | --replay INDEX | --worst-case | --robust-design | --allocate] [--seed N] [--details] [--compensate] [--report FILE.html|FILE.csv]\n"
-                "  sequential FILE [--optimize NEW.yaml [--strategy active-set|trust-region|projected]]\n"
+                "  sequential FILE [--optimize NEW.yaml [--draft-rays N] [--strategy active-set|trust-region|projected]]\n"
                 "  view FILE [--no-open]                                    Inspect a bench\n"
                 "  parts [--vendor NAME] | bom FILE | audit-dimensions [PART ...]\n"
                 "  stream FILE -o FILE | irradiance FILE DETECTOR | physical FILE DETECTOR --source NAME\n"

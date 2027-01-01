@@ -433,14 +433,56 @@ std::string image_prescription(const Prescription& p,Records& records,std::size_
 }
 
 std::string optimize_prescription(Prescription& p, Records& records, std::size_t rays, std::size_t batch,
-                                  std::size_t workers, const std::vector<std::array<double,2>>& fields, SequentialStrategy strategy) {
+                                  std::size_t workers, const std::vector<std::array<double,2>>& fields, SequentialStrategy strategy,
+                                  std::size_t draft_rays) {
     auto scene=build_scene(parse_yaml(p.bench()),records,LaunchMode::Batched);
     om::ordered::Tables tables;
     for (std::size_t i=0;i<scene.sources.size();++i) tables.push_back(colour_faces(scene,i));
     om::ordered::Design problem(p,std::move(tables),rays,batch,workers,fields);
     om::ordered::NativeAlgebra math;
-    auto [x,report]=strategy==SequentialStrategy::projected ? problem.solve(math)
-        : problem.solve_v(strategy==SequentialStrategy::trust_region);
+    auto solve=[&](auto& design) {
+        return strategy==SequentialStrategy::projected ? design.solve(math)
+            : design.solve_v(strategy==SequentialStrategy::trust_region);
+    };
+    auto draft=json_stream();
+    if (draft_rays) {
+        check(draft_rays>=2 && draft_rays<rays,"--draft-rays must be at least 2 and smaller than --rays");
+        draft << R"(,"draft":{"rays":)" << draft_rays;
+        bool used=false;
+        try {
+            om::ordered::Design coarse(p,problem.indices,draft_rays,batch,workers,fields);
+            auto [seed,summary]=solve(coarse);
+            const auto result=parse_yaml(summary);
+            const bool converged=result.get("converged").boolean();
+            const auto iterations=result.get("iterations").number();
+            draft << R"(,"iterations":)" << iterations << R"(,"merit":)" << result.get("merit").number()
+                  << R"(,"converged":)" << (converged?"true":"false");
+            if (result.has("stop")) draft << R"(,"stop":)" << quote(result.str("stop"));
+            if (converged || (result.has("target_met") && result.get("target_met").boolean()) ||
+                result.str("stop")=="budget" || (!result.has("stop") && iterations==p.max_iterations)) {
+                // Only the variables change. Reuse the full problem's immutable
+                // launch, material and fixed-prefix tables for both scores.
+                auto score=[&](const auto& values) {
+                    const auto trial=problem.evaluate(values,false);
+                    return math.norm(trial.data.data(),problem.rows);
+                };
+                const auto candidate=score(seed),original=score(problem.initial);
+                draft << R"(,"original_merit":)" << original << R"(,"candidate_merit":)" << candidate;
+                if (candidate<original) {
+                    problem.initial=std::move(seed);
+                    used=true;
+                } else draft << R"(,"reason":"no_improvement")";
+            } else draft << R"(,"reason":"draft_not_converged")";
+        } catch (const std::invalid_argument& error) {
+            draft << R"(,"reason":"invalid_draft","detail":)" << quote(error.what());
+        }
+        draft << R"(,"used":)" << (used?"true":"false") << '}';
+    }
+    auto [x,report]=solve(problem);
+    if (draft_rays) {
+        report.pop_back();
+        report+=draft.str()+"}";
+    }
     auto objectives=std::move(p.objectives);
     p=problem.prescription_at(x);
     p.objectives=std::move(objectives);

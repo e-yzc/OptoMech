@@ -145,8 +145,13 @@ class PreparedPrescription:
         return [(f.origin[0], f.curvature, f.aperture_radius) for f in scene.surfaces]
 
     def optimize(self, *, batch_size: int = 65536, fields_deg=None,
-                 strategy: str = "active-set", callback=None, history: bool = False) -> tuple[Prescription | System, dict]:
-        """Solve a copy. Optional callback(event) receives snapshots in solver order."""
+                 strategy: str = "active-set", callback=None, history: bool = False,
+                 draft_rays: int | None = None) -> tuple[Prescription | System, dict]:
+        """Solve a copy, optionally seeding from a smaller generated pupil.
+
+        The callback and history describe the final solve only. With draft_rays,
+        report["draft"] records the seed decision and any fallback reason.
+        """
         from copy import deepcopy
 
         from .optimize import solve
@@ -174,7 +179,14 @@ class PreparedPrescription:
 
         listener = observe if history or callback is not None else None
         solver = solve_surfaces if self.surface_trace is not None else solve
-        solved, report = solver(self, batch_size, fields_deg, strategy, callback=listener)
+        start = self
+        if draft_rays is not None:
+            from .warm_start import warm_start
+
+            start, draft = warm_start(self, draft_rays, batch_size, fields_deg, strategy)
+        solved, report = solver(start, batch_size, fields_deg, strategy, callback=listener)
+        if draft_rays is not None:
+            report["draft"] = draft
         if history:
             report["history"] = events
         return solved, report
@@ -288,7 +300,7 @@ def run_design(spec: Prescription | System, *, optimize: bool = False, imaging: 
                export_only: bool = False, rays: int = 200, batch_size: int = 65536, geometry_only: bool = False,
                samples: int = 128, defocus_mm=None, weights=None, field_deg=None, fields_deg=None,
                strategy: str | None = None, focus_gap_mm=None, configurations=None,
-               aiming: str | None = None) -> tuple[Prescription | System, dict]:
+               aiming: str | None = None, draft_rays: int | None = None) -> tuple[Prescription | System, dict]:
     """Optimize when requested, then evaluate the chosen prescription."""
     if aiming is not None:
         if isinstance(spec, Prescription):
@@ -300,6 +312,8 @@ def run_design(spec: Prescription | System, *, optimize: bool = False, imaging: 
                 spec = replace(System.from_native(spec), aiming=aiming)
         else:
             spec = replace(spec, aiming=aiming)
+    if draft_rays is not None and (not optimize or focus_gap_mm is not None):
+        raise SceneError("draft_rays requires optimization with a variable plan")
     if strategy is not None and not optimize:
         raise SceneError("Selecting a sequential strategy requires optimization")
     requested_image = imaging or defocus_mm is not None or weights is not None or field_deg is not None
@@ -330,7 +344,7 @@ def run_design(spec: Prescription | System, *, optimize: bool = False, imaging: 
             spec, solution = prepared.focus(focus_gap_mm, batch_size=batch_size)
         else:
             spec, solution = prepared.optimize(batch_size=batch_size, fields_deg=fields_deg,
-                                               strategy="active-set" if strategy is None else strategy)
+                                               strategy="active-set" if strategy is None else strategy, draft_rays=draft_rays)
         prepared = PreparedPrescription(spec, rays=rays)
     report = (prepared.trace(batch_size=batch_size, geometry_only=geometry_only) if fields_deg is None
               else prepared.trace_fields(fields_deg, batch_size=batch_size, geometry_only=geometry_only))

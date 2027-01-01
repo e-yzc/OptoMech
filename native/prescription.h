@@ -55,7 +55,8 @@ std::string image_prescription(const Prescription& p,Records& records,std::size_
 enum class SequentialStrategy { active_set, projected, trust_region };
 std::string optimize_prescription(Prescription& p, Records& records, std::size_t rays,
                                   std::size_t batch, std::size_t workers,
-                                  const std::vector<std::array<double,2>>& fields, SequentialStrategy strategy);
+                                  const std::vector<std::array<double,2>>& fields, SequentialStrategy strategy,
+                                  std::size_t draft_rays=0);
 struct Scene;
 void ordered_image(const Scene& scene, double pupil, const std::string& source, Image& image,
                    std::size_t rays, std::size_t batch, std::size_t workers);

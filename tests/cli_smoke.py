@@ -175,6 +175,10 @@ optimize:
                             "--imaging", "--samples", "64", "--defocus-mm", "-0.05", "0.05"))
     assert design["optimization"]["merit"] < design["optimization"]["initial_merit"]
     assert len(design["imaging"]["through_focus"]) == 2 and design["imaging"]["mtf"][0] == 1
+    warm = json.loads(run("sequential", EXAMPLES / "sequential/pair.yaml", "--optimize", "warm.yaml",
+                          "--rays", "512", "--draft-rays", "64"))["optimization"]
+    assert warm["draft"]["used"] and warm["draft"]["candidate_merit"] < warm["draft"]["original_merit"]
+    assert warm["converged"]
     chosen = json.loads(run("sequential", "pair-solved.yaml", "--geometry-only"))
     assert chosen["geometry_only"] and chosen["image_gap_mm"] == design["image_gap_mm"]
     image = json.loads(run("irradiance", scene, "cam_reflected", "--bins", "8", "8", "--batch-size", "17"))

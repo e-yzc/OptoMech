@@ -96,7 +96,8 @@ def _cmd_sequential(args) -> dict:
                               rays=args.rays, batch_size=args.batch_size, samples=args.samples,
                               defocus_mm=args.defocus_mm, weights=args.weights, field_deg=args.field_deg,
                               fields_deg=args.trace_field_deg, geometry_only=args.geometry_only, strategy=args.strategy,
-                              focus_gap_mm=args.focus_gap_mm, configurations=configurations, aiming=args.aiming)
+                              focus_gap_mm=args.focus_gap_mm, configurations=configurations, aiming=args.aiming,
+                              draft_rays=args.draft_rays)
     outputs = {}
     if args.optimize:
         outputs["optimize"] = yaml.safe_dump(prescription_data(spec), sort_keys=False).encode()
@@ -524,6 +525,7 @@ def main(argv: list[str] | None = None) -> int:
     seq.add_argument("--batch-size", type=int, default=65536, help="maximum rays per batch (65536)")
     seq.add_argument("--strategy", choices=("active-set", "trust-region", "projected", "classic", "v"),
                      metavar="{active-set,trust-region,projected}", help="solver for --optimize (default active-set)")
+    seq.add_argument("--draft-rays", type=int, help="optimize a smaller pupil sample to seed the full solve")
     seq.add_argument("--optimize", metavar="OUTPUT.yaml", help="optimize and write a new prescription")
     seq.add_argument("--focus-gap-mm", type=float, nargs=2, metavar=("LO", "HI"),
                      help="with --optimize, solve for the signed image gap within these bounds")

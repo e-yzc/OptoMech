@@ -52,6 +52,26 @@ step to the bounds, use `--strategy projected` with `--optimize`,
 `pair.optimize(strategy="projected")` in Python or `strategy="projected"`
 with `optimize=true` in MCP.
 
+For a large generated pupil, try a smaller solve first with
+`--rays 32768 --draft-rays 512 --optimize solved.yaml` or
+`prepared.optimize(draft_rays=512)`. MCP accepts `draft_rays` with
+`optimize=true`. Choose at least two rays and fewer than the final count.
+The option requires a variable plan. It cannot resample explicit pupil
+points or seed a separate focus-gap sweep.
+
+The draft uses the same fields, pupil shape, bounds and loss limits.
+A draft that reaches its iteration limit can still supply a seed. The solver
+scores its proposed design and the original on the full pupil, then starts
+from the proposal only if valid and strictly better. Inspect
+`optimization.draft.used`, the two full-grid merits when available, and
+`reason` on fallback. The final solve retains its full iteration budget.
+Its initial merit describes the chosen start. History, callbacks and
+optional pupil verification apply to this final solve.
+
+The extra traces can cost more than they save on easy problems. A lower
+starting merit can also lead to a different local minimum. Compare final
+merits and check transmission and convergence on the requested pupil.
+
 For spherical lens lists, the solver differentiates radii, thicknesses
 and air gaps for zero-target RMS spots, effective focal length and back
 focus. These objectives can be combined. Native forward-mode derivatives
