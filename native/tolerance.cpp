@@ -165,7 +165,7 @@ Study::Study(Value root, Records& records,bool sweep) {
         }
     }
     check(!requirements.empty(), "expected at least one requirement");
-    if (cfg) prepare_thermal(cfg.mapped(),root);
+    if (cfg) prepare_thermal(cfg.mapped(),root,records);
     if (!sweep) {
         configure_alignment(spec,records);
         configure_search(spec);
@@ -185,9 +185,10 @@ std::vector<Study::Reading> Study::evaluate(Workspace& work, const Point& delta,
     if (ordered) return trace_ordered(delta,settings,condition);
     work.packed.sf = bench.packed.sf;
     if (!condition && !conditions.empty()) work.packed.sa=bench.packed.sa;
-    if (!parts.empty()) {
+    std::vector<Vec> moves;
+    if (!parts.empty() || (!conditions.empty() && !conditions.front().paths.empty())) {
         try {
-            manufacture(work.packed,delta,condition);
+            moves=manufacture(work.packed,delta,condition);
         } catch (const std::invalid_argument&) {
             return invalid_geometry();
         }
@@ -230,11 +231,26 @@ std::vector<Study::Reading> Study::evaluate(Workspace& work, const Point& delta,
     }
     if (!controls.empty() || !conditions.empty()) work.packed.bf=bench.packed.bf;
     if (!settings.empty()) actuate(work.packed,settings);
+    // Pose errors use room-temperature pivots. Translate the entire local
+    // frame afterwards so roll cannot rotate the seat displacement.
+    for (size_t i=0;i<moves.size();++i)
+        for (auto row:conditions.front().paths[i].rows) for (size_t k=0;k<3;++k)
+            work.packed.sf[row*physics::NF+physics::O+k]+=moves[i][k];
     if (condition) for (const auto& motion:condition->motions) {
         for (auto row:motion.rows) for (size_t k=0;k<3;++k)
             work.packed.sf[row*physics::NF+physics::O+k]+=motion.offset[k];
-        for (auto body:motion.bodies) for (size_t k=0;k<3;++k)
-            work.packed.bf[body*work.packed.body_stride+physics::B_C+k]+=motion.offset[k];
+        for (auto body:motion.bodies) {
+            using namespace physics;
+            auto* b=work.packed.bf.data()+body*work.packed.body_stride;
+            for (size_t k=0;k<3;++k) {
+                b[B_C+k]+=motion.offset[k];
+                b[B_H+k]*=motion.body_scale;
+            }
+            b[B_BORE]*=motion.body_scale;
+            b[B_BOREZ]*=motion.body_scale;
+            b[B_BOREEND]*=motion.body_scale;
+            b[B_BR2]*=motion.body_scale*motion.body_scale;
+        }
     }
     om::transport::Params params;
     params.min_child_power = bench.min_child_power;

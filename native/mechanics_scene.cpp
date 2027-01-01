@@ -152,6 +152,7 @@ struct Stack {
     bool placeholder = false;
     std::optional<std::array<Body,3>> clamp;
     double ring_face = none;
+    std::optional<Shoulder> shoulder;
 };
 
 Stack resolve(const Element& e, Records& records, std::vector<Support>& supports, Scene& scene) {
@@ -223,6 +224,7 @@ Stack resolve(const Element& e, Records& records, std::vector<Support>& supports
         throw std::invalid_argument(e.name + ": the platform must carry a cube or prism");
     double diameter = direct || clamp ? 0. : dimension(m, "optic_diameter");
     double aperture = m.num("clear_aperture", diameter);
+    std::optional<Shoulder> shoulder;
     double front_contact = 0, rear_contact = 0;
     if (e.type == "lens" && !clamp && !direct) {
         const double rim = e.part.empty() ? 0. : mechanical(records,e.part,"lens").num("flat_rim_width",0.);
@@ -231,6 +233,8 @@ Stack resolve(const Element& e, Records& records, std::vector<Support>& supports
             return e.cylinder ? 0. : std::min(outer, m.num(field, aperture) / 2);
         };
         front_contact = e.front.span(e.curvature_front, inner("shoulder_aperture"), outer)[0] - e.thickness / 2;
+        if (m.has("shoulder_x")) shoulder=Shoulder{front_contact,inner("shoulder_aperture"),outer,
+            inner("ring_aperture"),m.num("max_optic_thickness",std::numeric_limits<double>::infinity())};
         rear_contact = e.back.span(e.curvature_back, inner("ring_aperture"), outer)[1] + e.thickness / 2;
         if (m.has("screw_tip_diameter")) {
             const double r = e.cylinder ? 0. : outer;
@@ -362,7 +366,7 @@ Stack resolve(const Element& e, Records& records, std::vector<Support>& supports
     supports.push_back(s);
     return {e, part, std::atan2(u[1], u[0]), body_off, dimension(post, "length"), dimension(post, "diameter"),
             dimension(holder, "bore_depth"), center, mount, pitch,
-            tilted ? dimension(m, "front_plate_thickness") : 0, placeholder,parts,ring_face};
+            tilted ? dimension(m, "front_plate_thickness") : 0, placeholder,parts,ring_face,shoulder};
 }
 } // namespace
 
@@ -465,6 +469,7 @@ std::vector<Assembly> pack_mechanics(Scene& scene, Records& records, om::transpo
                 || (e.type=="detector" && !e.part.empty() && records.part(e.part).str("kind")=="fiber_mount"))
                 a.mount_offset=stack.offset;
             a.ring_face=stack.ring_face;
+            a.shoulder=stack.shoulder;
             a.placement_clear=!bases[i].depth;
             if (s.base) {
                 double angle = bases[i].angle;

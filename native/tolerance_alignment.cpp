@@ -81,6 +81,8 @@ void Study::configure_alignment(const Value& spec, Records& records) {
             high = range-offset;
         } else throw std::invalid_argument(name+": unavailable adjuster "+key);
         add_control(row,name,key,low,high);
+        if (!conditions.empty() && !conditions.front().paths.empty())
+            require(key=="adjust_height_mm","assembly paths support height compensation only");
         auto& drive = drives[name];
         drive.axis[key] = controls.size()-1;
         if (drive.axis.size()>1) continue;
@@ -88,6 +90,9 @@ void Study::configure_alignment(const Value& spec, Records& records) {
         drive.post = {seat->post[0],seat->post[1],0};
         drive.transverse = frame_from_axis(el->axis)[0];
         drive.surfaces=surfaces_of(*el);
+        if (!conditions.empty()) for (const auto& p:conditions.front().paths)
+            if (p.parent && p.root==name)
+                drive.surfaces.insert(drive.surfaces.end(),p.rows.begin(),p.rows.end());
         require(!drive.surfaces.empty(), name+": missing surfaces");
         for (size_t j=0; j<bench.hardware.size(); ++j) {
             if (bench.packed.body_names[j]!=name) continue;

@@ -75,6 +75,83 @@ for arm in ("invar_36", "aluminum_6061_t6"):
     print(arm, [c["yield"] for c in result["thermal_cases"]], result["yield"])
 ```
 
+## Expansion from the installed hardware
+
+Run `uv run optomech thermal examples/thermal/assembly.yaml` for two independent
+post stacks or `uv run optomech thermal examples/thermal/spacer.yaml` for a
+camera located from the lens. Both work with `tolerance` and the same case list.
+Use the following block inside `thermal` in place of manual `supports`.
+
+```yaml
+  assembly:
+    datum_mm: [0, 0, 0]
+    materials:
+      MB4560/M: aluminum_6061_t6
+      BA1S/M: aluminum_6061_t6
+      PH30/M: aluminum_6061_t6
+      TR30/M: stainless_304
+      LMR05/M: aluminum_6061_t6
+      CS165MU/M: aluminum_6061_t6
+```
+
+These are illustrative material assignments. Verify each construction and
+temperature range before using a result. Each part number maps to one expansion
+model across the scene. Use `fixed` for a deliberate zero expansion assumption.
+Missing and unused assignments are errors. Glass still uses the optical models
+below. The table datum defaults to the world origin and must lie on the table top.
+Sources stay fixed in world coordinates.
+
+The tracer follows the bolt selected by mechanical placement, including any
+lateral offset through the base, to the holder top. It assumes the post is
+clamped there. Only the exposed length contributes to the height above the
+holder. The next segment runs from the tapped mounting position to the seat.
+A flush thread insert adds no length. For a camera this includes the signed
+offset to the sensor and its axis height. A mirror is located by its back face
+with constant substrate thickness.
+
+For a singlet, placement supplies the shoulder contact annulus. Each draw
+recomputes the contact from the perturbed surface and thickness with the
+mount aperture and glass radius scaled independently. The optic midpoint
+follows that contact. The rear contact includes wedge when checking the
+mount thickness limit. Automatic paths also scale the dimensions and bores
+of the associated hardware blockers. Detector active area stays fixed.
+
+### Connecting a spacer
+
+Remove the downstream element's mount and add this list under `assembly`.
+
+```yaml
+    spacers:
+      - {from: lens, to: camera, material: titanium_grade_5}
+```
+
+The placement graph has no spacer connectivity. Declare each link once.
+The solver infers the signed axial length from the upstream rear vertex
+to the next lens front vertex, the axial station of the camera tap or an
+inline detector plane. It adds the camera's tap-to-sensor distance with
+the camera material. These are ideal axial constraints. No spacer solid,
+aperture or annular end contact is inferred. Only forward coaxial chains
+with one mounted root are accepted. Lens thickness changes propagate to
+downstream seats. The profile check includes
+relative axial placement errors and wedge. It does not resolve collisions
+introduced by decenter or tilt.
+
+In these examples, cooling from 293.15 K to 253.15 K reduces the lens
+midpoint to sensor distance by about 46.17 µm on separate posts and
+18.04 µm on the titanium link. This is mechanical travel. Use the optical
+measurements to assess focus. Each case's `models` lists the segment
+vectors, materials, sources and displacements. `assembly_paths` gives
+the nominal total XYZ translation in mm, including the contact correction.
+The reported shoulder `contact_mm` is relative to the reference midpoint.
+
+Placement errors describe local deviations about a moving seat. A root
+height compensator carries its spacer chain. Other compensators, tilted
+mounts, unverified shoulders, cages, fibre assemblies and launch plates
+require a different support model. Check radial fits, bevels, preload,
+retention and collisions separately. The model assumes unconstrained
+isotropic strain within each part and a single mounting path per optic.
+
+
 ## Axial dimensions
 
 The [air-spaced pair](../examples/thermal/pair.yaml) uses two N-BK7 singlets.
@@ -96,7 +173,7 @@ The reported `delta_mm` is the change in the constrained length before manufactu
 errors. It describes the pitch for a front seat. Use `material: fixed` for a deliberately
 invariant length. The entrance pupil is fixed. Radii, thickness and diameter expand
 together. Conic constants stay fixed and each aspheric coefficient of degree p scales
-by s raised to 1−p. Bench singlets expand about their midpoint.
+by s raised to 1−p. Without assembly paths, bench singlets expand about their midpoint.
 
 For `sequential-surfaces`, use S0, S1, … as targets. A glass row controls its outgoing
 index, thickness, aperture and radius. Its air exit face inherits the glass scale
@@ -214,8 +291,8 @@ targets. Temperature drift alone does not increment this count. For `shared` the
 targets span all operating cases.
 
 The model covers scalar geometric benches with circular singlets, mirrors and
-detectors, and sequential prescriptions. Support motion translates rigid blockers.
-It does not solve thermal gradients, contact, stress, mount distortion, changes in
+detectors, and sequential prescriptions. Manual supports translate rigid blockers.
+It does not solve thermal gradients, contact forces, stress, mount distortion, changes in
 actuator travel or CAD clearances. Recheck fits separately. Active per-temperature
 refocus, thermal robust search, cost allocation, ghosts, polarization and wave optics
 are outside this implementation.

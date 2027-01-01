@@ -18,6 +18,8 @@ The mirror is 100 mm from the camera. A rotation of 0.05° moves the spot by
 For a uniform error from −0.05° to +0.05°, the expected yield is
 atan(0.1 / 100) in degrees divided by 0.1°, or 57.30%.
 
+For automatic motion from table bolts, mount shoulders, spacers and sensor seats, see [installed hardware](thermal.md#expansion-from-the-installed-hardware).
+
 ## Reports and visualization
 
 Generate an offline HTML report for review or a CSV table for analysis.

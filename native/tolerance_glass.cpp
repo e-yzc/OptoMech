@@ -168,7 +168,7 @@ std::vector<Study::Reading> Study::invalid_geometry() const {
     return std::vector<Reading>(requirements.size(),Reading{0,0,0,0,0,true});
 }
 
-void Study::manufacture(om::transport::Packed& packed, const Point& delta,const Condition* condition) const {
+std::vector<Vec> Study::manufacture(om::transport::Packed& packed, const Point& delta,const Condition* condition) const {
     using namespace physics;
     std::vector<Singlet> lenses;
     for (const auto& part:parts) lenses.push_back(part.nominal);
@@ -223,6 +223,9 @@ void Study::manufacture(om::transport::Packed& packed, const Point& delta,const 
         double h=std::max(std::abs(edge[EDGE0]),std::abs(edge[EDGE1]))+r*std::hypot(g.wedge_x,g.wedge_y);
         edge[BR2]=square(std::hypot(r,h)*(1+1e-9)+1e-6);
     }
+    if (!conditions.empty() && !conditions.front().paths.empty())
+        return path_offsets(condition,lenses,glass,delta);
+    return {};
 }
 
 std::vector<Study::Reading> Study::trace_ordered(const Point& delta,const Point& settings,const Condition* condition) const {

@@ -128,9 +128,19 @@ public:
                 if (c.has("aligned") && c.has("yield")) population(label+" adjusted",c.get("aligned"),"");
                 for (const auto& m:c.get("models").list())
                     row(label+" · "+report_field(m,"of"),report_field(m,"material"),
-                        report_field(m,"role")+" · "+report_field(m,"expansion")+" · "+report_field(m,"source")+
+                        report_field(m,"role")+(m.has("part") ? " · "+report_field(m,"part") : "")+
+                        " · "+report_field(m,"expansion")+" · "+report_field(m,"source")+
                         (m.has("index_model") ? " · "+report_field(m,"index_model") : "")+
                         (m.has("dispersion") ? " · dispersion "+report_field(m,"dispersion") : ""));
+                if (c.has("assembly_error"))
+                    row(label,"Invalid nominal geometry",report_field(c,"assembly_error"));
+                if (c.has("assembly_paths")) for (const auto& path:c.get("assembly_paths").list()) {
+                    auto v=path.get("translation_mm").vec();
+                    string from=path.has("from") ? " from "+report_field(path,"from") : " from table";
+                    row(label+" · "+report_field(path,"of"),
+                        number(v[0]*1000)+", "+number(v[1]*1000)+", "+number(v[2]*1000)+" µm",
+                        report_field(path,"seat")+from+" · nominal XYZ displacement");
+                }
             }
         }
         section("Requirement failures");

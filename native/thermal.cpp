@@ -19,8 +19,10 @@ const Value& mapping(const Value& parent,const string& key) {
 }
 }
 
-void Study::prepare_thermal(const Value& cfg,const Value& root) {
-    cfg.keys({"reference_k","cases","materials","optics","gaps","supports","compensation"});
+void Study::prepare_thermal(const Value& cfg,const Value& root,Records& records) {
+    cfg.keys({"reference_k","cases","materials","optics","gaps","supports","compensation","assembly"});
+    require(!cfg.has("assembly") || (!sequential() && !cfg.has("supports")),
+            "assembly needs a bench without manual supports");
     const auto& custom=mapping(cfg,"materials");
     require(!custom.has("fixed"),"fixed is a reserved assumption");
     const auto& optics=mapping(cfg,"optics");
@@ -146,6 +148,19 @@ void Study::prepare_thermal(const Value& cfg,const Value& root) {
             } else require(!ordered,"declare gap material or fixed for "+target);
         }
         require(ng==gaps.fields.size() && no==optics.fields.size(),"unknown optic or gap target");
+        if (cfg.has("assembly")) {
+            auto segment=[&](const string& target,const string& role,const string& part,
+                             const string& material,Vec v) {
+                auto m=model(target,role,material);
+                double scale=m.scale(reference_k,c.kelvin);
+                if (!part.empty()) out << ",\"part\":" << quote(part);
+                out << ",\"vector_mm\":[" << v[0] << ',' << v[1] << ',' << v[2] << ']';
+                out << ",\"translation_mm\":[" << v[0]*(scale-1) << ',' << v[1]*(scale-1)
+                    << ',' << v[2]*(scale-1) << "]}";
+                return scale;
+            };
+            prepare_paths(cfg.get("assembly"),records,c,segment);
+        }
         if (cfg.has("supports")) for (const auto& s:cfg.get("supports").list()) {
             s.keys({"of","material","vector_mm"});
             auto target=s.get("of").text();
@@ -164,7 +179,9 @@ void Study::prepare_thermal(const Value& cfg,const Value& root) {
             out << ",\"translation_mm\":[" << v[0] << ',' << v[1] << ',' << v[2] << "]}";
         }
         require(comma,"no thermal components");
-        out << "]}";
+        out << ']';
+        if (!c.paths.empty()) report_paths(out,c);
+        out << '}';
         c.report=out.str();
         conditions.push_back(std::move(c));
     }

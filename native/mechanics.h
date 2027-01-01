@@ -12,6 +12,10 @@ namespace om::transport { struct Packed; }
 namespace optomech {
 struct Scene;
 class Records;
+// Contact coordinates resolved by the same placement used for blockers.
+struct Shoulder {
+    double contact, inner, outer, ring_inner, max_thickness;
+};
 struct Assembly {
     std::string name;
     std::array<double, 2> post;
@@ -22,6 +26,7 @@ struct Assembly {
     double holder_top = 0, mount_bottom = 0;
     bool placement_clear = true;
     double base_thickness = 0, axis_height = 0;
+    std::optional<Shoulder> shoulder;
     double mount_offset = std::numeric_limits<double>::quiet_NaN(), ring_face = std::numeric_limits<double>::quiet_NaN();
 };
 std::vector<Assembly> pack_mechanics(Scene&, Records&, om::transport::Packed&);

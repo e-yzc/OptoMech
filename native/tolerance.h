@@ -12,8 +12,14 @@ class Study {
     std::vector<Condition> conditions;
     double reference_k=0;
     bool shared_alignment=false, unconstrained=false;
-    void prepare_thermal(const Value&,const Value&);
+    void prepare_thermal(const Value&,const Value&,Records&);
+    using SegmentModel=std::function<double(const std::string&,const std::string&,const std::string&,
+                                             const std::string&,Vec)>;
+    void prepare_paths(const Value&,Records&,Condition&,const SegmentModel&) const;
     using Point = std::vector<double>;
+    struct Glass;
+    std::vector<Vec> path_offsets(const Condition*,const std::vector<Singlet>&,const std::vector<Glass>&,const Point&) const;
+    void report_paths(std::ostream&,const Condition&) const;
     struct Error {
         std::string name, target, axis;
         Vec pivot, direction;
@@ -89,7 +95,7 @@ class Study {
     void prepare_ordered(const Value&, const Value&, Records&);
     void add_manufacturing(Error&);
     std::vector<Reading> trace_ordered(const Point&, const Point&, const Condition*) const;
-    void manufacture(om::transport::Packed&, const Point&,const Condition*) const;
+    std::vector<Vec> manufacture(om::transport::Packed&, const Point&,const Condition*) const;
     void perturb(std::vector<Singlet>&, std::vector<Glass>&, const Point&,const Condition*, double focus=0) const;
     std::vector<Reading> invalid_geometry() const;
     std::vector<Error> errors;
