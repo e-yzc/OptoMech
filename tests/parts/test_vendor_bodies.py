@@ -136,5 +136,6 @@ def test_vendor_bodies_catch_what_the_models_miss():
     def mounts(use_vendor):
         return [c for c in scene_collisions(scene, use_vendor)["collisions"] if (c["a"]["role"], c["b"]["role"]) == ("mount", "mount")]
 
-    assert mounts(True) and mounts(True)[0]["overlap_mm3"] > 100
+    vendor_mounts = mounts(True)
+    assert vendor_mounts and vendor_mounts[0]["overlap_mm3"] > 100
     assert mounts(False) == []

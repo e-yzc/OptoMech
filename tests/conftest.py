@@ -1,8 +1,8 @@
 """Progress of a test run, kept in a file while it runs, with a time left from earlier runs.
 
-After every test, and when one starts, `.cache/pytest/d/progress/progress.json` (or the path in
-OPTOMECH_TEST_PROGRESS) is rewritten whole: tests done of the total, passed, failed, skipped, the test running now and
-since when, seconds elapsed and an estimate of the seconds left, and the slowest tests so far. Read it from another
+During a run, `.cache/pytest/d/progress/progress.json` (or the path in OPTOMECH_TEST_PROGRESS)
+is refreshed periodically and at session end. It shows counts, the latest running test and its start time,
+elapsed and estimated remaining seconds, and the slowest tests so far. Read it from another
 shell while a long run goes on:
 
     Get-Content .cache/pytest/d/progress/progress.json
@@ -25,6 +25,7 @@ import pytest
 sys.path[:0] = [str(d) for d in sorted(Path(__file__).parent.iterdir()) if d.is_dir() and d.name.isidentifier()]
 
 SLOW_S = 30.0  # a test that takes longer is named in the terminal as it ends
+REFRESH_S = 0.25
 _KEY = "optomech/durations"
 
 
@@ -43,32 +44,38 @@ class _Progress:
         self.taken: dict[str, float] = {}  # nodeid -> setup + call + teardown seconds, this run
         self.outcome = {"passed": 0, "failed": 0, "skipped": 0, "error": 0}
         self.failed: list[str] = []
-        self.current: str | None = None
-        self.current_since = 0.0
-        self.t0 = time.time()
+        self.running: dict[str, float] = {}
+        self.slowest: list[tuple[str, float]] = []
+        self.done = 0
+        self.t0 = time.monotonic()
+        self.next_write = 0.0
+        self.mean = sum(self.known.values()) / len(self.known) if self.known else 0.0
+        self.remaining: float | None = None
 
-    def expected(self, nodeids) -> float | None:
-        if not self.known:
-            return None
-        mean = sum(self.known.values()) / len(self.known)
-        return sum(self.known.get(n, mean) for n in nodeids)
+    def collect(self, ids):
+        self.items = list(ids)
+        if self.known:
+            self.remaining = sum(self.known.get(n, self.mean) for n in self.items)
+        self.write()
 
     def write(self):
-        done = len(self.taken)
-        now = time.time()
-        left = self.expected(n for n in self.items if n not in self.taken and n != self.current)
-        if left is not None and self.current is not None:
-            left += max(self.known.get(self.current, 0.0) - (now - self.current_since), 0.0)
-        slowest = sorted(self.taken.items(), key=lambda kv: -kv[1])[:5]
+        now = time.monotonic()
+        self.next_write = now + REFRESH_S
+        current = next(reversed(self.running), None)
+        left = self.remaining
+        if left is not None:
+            for name, start in self.running.items():
+                left -= min(self.known.get(name, self.mean), now - start)
+            left = max(0.0, left)
         state = {
-            "done": done, "total": len(self.items),
+            "done": self.done, "total": len(self.items),
             **self.outcome,
-            "running": self.current,
-            "running_s": round(now - self.current_since, 1) if self.current else None,
+            "running": current,
+            "running_s": round(now - self.running[current], 1) if current else None,
             "elapsed_s": round(now - self.t0, 1),
             "left_s_estimate": None if left is None else round(left, 1),
             "failed_tests": self.failed,
-            "slowest": [{"test": n, "s": round(s, 2)} for n, s in slowest],
+            "slowest": [{"test": n, "s": round(s, 2)} for n, s in self.slowest],
             "updated": time.strftime("%Y-%m-%d %H:%M:%S"),
         }
         # Never fail a run over this file: a reader or a second run may hold it open (WinError 32 on Windows).
@@ -92,28 +99,29 @@ class _Progress:
 
     @pytest.hookimpl(trylast=True)
     def pytest_collection_finish(self, session):
-        self.items = [item.nodeid for item in session.items]
-        self.t0 = time.time()
-        if not self.items:
+        if not session.items:
             return
-        expected = self.expected(self.items)
+        self.t0 = time.monotonic()
+        self.collect(item.nodeid for item in session.items)
+        expected = self.remaining
         tr = self.config.pluginmanager.get_plugin("terminalreporter")
         if tr is not None:
             eta = "no earlier timings" if expected is None else f"about {expected:.0f} s from the last runs"
             tr.write_line(f"progress: {len(self.items)} tests, {eta}; live in {self.path}")
-        self.write()
 
     @pytest.hookimpl(optionalhook=True)
     def pytest_xdist_node_collection_finished(self, node, ids):
         """Under pytest-xdist (-n) the controller, which writes the file, collects nothing itself: the tests are the
         ones each worker collected (all the same). 'running' is then the test a worker started last."""
         if not self.items:
-            self.items = list(ids)
-            self.write()
+            self.collect(ids)
 
     def pytest_runtest_logstart(self, nodeid, location):
-        self.current, self.current_since = nodeid, time.time()
-        self.write()
+        now = time.monotonic()
+        self.running[nodeid] = now
+        # Publish long tests immediately even when they follow a burst of short ones.
+        if not self.done or now >= self.next_write or self.known.get(nodeid, 0) >= 1:
+            self.write()
 
     def pytest_runtest_logreport(self, report):
         n = report.nodeid
@@ -127,12 +135,18 @@ class _Progress:
             self.outcome["error"] += 1
             self.failed.append(n)
         if report.when == "teardown":
-            self.current = None
+            self.running.pop(n, None)
+            self.done += 1
+            if self.remaining is not None:
+                self.remaining -= self.known.get(n, self.mean)
             s = self.taken[n]
+            if len(self.slowest) < 5 or s > self.slowest[-1][1]:
+                self.slowest.append((n, s))
+                self.slowest.sort(key=lambda pair: -pair[1])
+                del self.slowest[5:]
             tr = self.config.pluginmanager.get_plugin("terminalreporter")
             if tr is not None and s >= SLOW_S:
-                tr.write_line(f"\nslow: {n} took {s:.0f} s ({len(self.taken)}/{len(self.items)} done)")
-            self.write()
+                tr.write_line(f"\nslow: {n} took {s:.0f} s ({self.done}/{len(self.items)} done)")
 
     def pytest_sessionfinish(self, session, exitstatus):
         try:
@@ -141,7 +155,7 @@ class _Progress:
             self.config.cache.set(_KEY, known)
         except (OSError, TypeError, ValueError):
             pass  # the durations are only for the next estimate
-        self.current = None
+        self.running.clear()
         self.write()
 
 
@@ -164,7 +178,7 @@ def pytest_addoption(parser):
 
 
 def pytest_collection_modifyitems(config, items):
-    """Tests marked `slow` are skipped unless asked for: --slow, OPTOMECH_SLOW=1, or a -m expression naming slow."""
+    """Deselect slow cases unless requested by --slow, OPTOMECH_SLOW or a marker expression."""
     if config.getoption("--slow") or os.environ.get("OPTOMECH_SLOW") or "slow" in (config.option.markexpr or ""):
         if hasattr(config, "workerinput"):
             # Start multi-minute cases while the other workers still have a queue.
@@ -175,10 +189,16 @@ def pytest_collection_modifyitems(config, items):
 
             items.sort(key=start_first, reverse=True)
         return
-    skip = pytest.mark.skip(reason="slow: pass --slow or set OPTOMECH_SLOW=1")
+    selected = []
+    slow = []
     for item in items:
         if item.get_closest_marker("slow"):
-            item.add_marker(skip)
+            slow.append(item)
+        else:
+            selected.append(item)
+    if slow:
+        config.hook.pytest_deselected(items=slow)
+        items[:] = selected
 
 
 @pytest.fixture

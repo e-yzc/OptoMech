@@ -25,9 +25,11 @@ uv sync --locked
 uv run optomech trace examples/beam_expander.yaml
 ```
 
-The first sync builds the extension. Changes to C++ sources, headers or CMake settings
-trigger a rebuild on the next sync. After switching branches, use
-`uv sync --locked --reinstall-package optomech` if Python reports an incompatible extension.
+The first sync builds the extension. Editable installs keep object files under
+`build/editable/` by wheel tag and build type. Changes to C++ sources, headers or CMake
+settings trigger an incremental build on the next sync. Release wheels use a fresh build
+directory. For a clean local rebuild, remove `build/editable/` and run
+`uv sync --locked --reinstall-package optomech`.
 
 Set `OPTOMECH_NUM_THREADS` to a positive integer to limit parallel work.
 The engine uses system dispatch queues on macOS, the Windows thread pool on Windows
