@@ -9,6 +9,7 @@ from dataclasses import dataclass, replace
 
 import numpy as np
 
+from .._native import native
 from ..scene.values import SceneError, _check_keys, _is_number
 from .design import PreparedPrescription, normalize_fields
 from .exchange.model import Face, System
@@ -381,9 +382,26 @@ class _Problem:
         count = self.rays * len(self.fields) * len(self.spec.wavelengths_nm)
         if self.rays < 2 or count > 5_000_000:
             raise SceneError("optimization needs at least two rays per pupil and at most 5000000 in total")
-        self.can_linearize = count * len(self.goals) * len(self.variables) <= 32_000_000
-        if count * len(self.goals) > 32_000_000 or (not verify and not self.can_linearize):
-            raise SceneError("optimization Jacobian is too large, reduce ray count, variables or objectives")
+        try:
+            self.workspace_bytes, model_bytes = native.ordered_memory()
+        except ValueError as exc:
+            raise SceneError(str(exc)) from None
+        # Budget for the dense fallback even when the normal equations can
+        # usually be streamed. Zero-target spots have two rows per launch.
+        colors = len(self.spec.wavelengths_nm)
+        rows = len(self.fields) * colors if self.vignette else 0
+        for goal in self.goals:
+            fields = 1 if "field_index" in goal else len(self.fields)
+            waves = 1 if "wavelength_nm" in goal else colors
+            measure = goal["measure"]
+            if measure in _SPOT and not goal.get("target", 0):
+                rows += fields * waves * self.rays * (1 if measure == "opd_rms_mm" else 2)
+            else:
+                rows += fields * (1 if measure == "polychromatic_rms_mm" else waves)
+        self.can_linearize = rows * (len(self.variables) + 1) * 8 <= model_bytes
+        if rows * 8 > model_bytes or (not verify and not self.can_linearize):
+            raise SceneError("optimization Jacobian is too large, reduce ray count, variables or objectives "
+                             "or increase OPTOMECH_JACOBIAN_MIB")
 
         self.samples = pupil_samples(self.plan, self.rays)
         self.derivatives = SurfaceDerivatives(self, count)

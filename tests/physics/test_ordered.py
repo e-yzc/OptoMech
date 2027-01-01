@@ -137,6 +137,71 @@ def test_jacobian_bitwise_across_ray_and_column_schedules(monkeypatch, with_opd)
     assert evaluate(1, p.rays) == evaluate(4, 61)
 
 
+def test_tiled_spot_columns_match_unrestricted_jacobian(monkeypatch):
+    from dataclasses import replace
+
+    from optomech.sequential.model import Optimization
+    from optomech.sequential.optimize import _Trials
+
+    pair = load_prescription("examples/sequential/pair.yaml")
+    variables = (("front", "r1", 46., 54.), ("front", "thickness", 2., 6.),
+                 ("front", "gap_after", 3., 14.), ("rear", "r1", 46., 54.),
+                 ("rear", "thickness", 2., 6.), ("rear", "gap_after", 40., 48.))
+    spec = replace(pair, wavelengths_nm=(587.6,), optimize=Optimization(variables, 1))
+    prepared = PreparedPrescription(spec, rays=131071)
+    monkeypatch.setenv("OPTOMECH_NUM_THREADS", "4")
+
+    def evaluate(workspace):
+        monkeypatch.setenv("OPTOMECH_WORKSPACE_MIB", str(workspace))
+        trial = _Trials(prepared, 4096)
+        return trial.engine.evaluate(trial.initial, True)
+
+    # Under 8 MiB the final two columns require a second analytical pass.
+    exact, goals = evaluate(64)
+    tiled, measured = evaluate(8)
+    assert measured == goals
+    np.testing.assert_array_equal(tiled, exact)
+
+
+def test_large_ordered_model_admission(monkeypatch):
+    from optomech.scene import SceneError
+    from optomech.sequential.model import Lens, Optimization, Prescription
+    from optomech.sequential.optimize import _Trials
+
+    lenses = tuple(Lens(f"L{i}", 800., -800., 3., 20., 1.5, 3.) for i in range(25))
+    variables = tuple((lens.name, key, value - 1., value + 1.)
+                      for lens in lenses for key in ("r1", "r2", "thickness", "gap_after")
+                      for value in (getattr(lens, key),))
+    spec = Prescription("train", lenses, (486.1, 587.6, 656.3), 6., Optimization(variables, 1))
+    prepared = PreparedPrescription(spec, rays=32768)
+    fields = [(0, 0), (0, 1), (0, 2)]
+    # Check admission without allocating the 454.5 MiB matrix in CI.
+    monkeypatch.setenv("OPTOMECH_JACOBIAN_MIB", "454")
+    with pytest.raises(SceneError, match="OPTOMECH_JACOBIAN_MIB"):
+        _Trials(prepared, 4096, fields)
+    monkeypatch.setenv("OPTOMECH_JACOBIAN_MIB", "455")
+    assert len(_Trials(prepared, 4096, fields).initial) == 100
+
+
+def test_ordered_memory_limits(monkeypatch):
+    from optomech._native import native
+    from optomech.scene import SceneError
+    from optomech.sequential.optimize import _Trials
+
+    pair = load_prescription("examples/sequential/pair.yaml")
+    prepared = PreparedPrescription(pair, rays=4096)
+    monkeypatch.setenv("OPTOMECH_WORKSPACE_MIB", "8")
+    monkeypatch.setenv("OPTOMECH_JACOBIAN_MIB", "1")
+    assert native.ordered_memory() == (8 << 20, 1 << 20)
+    _Trials(prepared, 4096)
+    with pytest.raises(SceneError, match="OPTOMECH_JACOBIAN_MIB"):
+        _Trials(prepared, 4096, fields_deg=[(0, 0), (0, 1)])
+    for invalid in ("", "-1", "7", "16MB", "8193", "999999999999999999999"):
+        monkeypatch.setenv("OPTOMECH_WORKSPACE_MIB", invalid)
+        with pytest.raises(SceneError, match="OPTOMECH_WORKSPACE_MIB"):
+            _Trials(prepared, 4096)
+
+
 @pytest.mark.parametrize("strategy", ["active-set", "trust-region", "projected"])
 def test_spot_jacobian_matches_retrace_at_bound(strategy):
     from dataclasses import replace

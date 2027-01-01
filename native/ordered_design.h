@@ -1,5 +1,6 @@
 #pragma once
 #include "ordered_derivatives.h"
+#include "ordered_memory.h"
 #include "ordered_solve.h"
 #include "damped_search.h"
 #include "prescription.h"
@@ -28,6 +29,7 @@ struct Design {
     };
     optomech::Prescription spec;
     std::size_t rays,batch,workers,rows=0;
+    MemoryBudget memory=ordered_memory();
     Tables indices;
     std::vector<Coordinates> pupil_cache;
     bool explicit_fields;
@@ -88,8 +90,8 @@ struct Design {
                 }
                 spectra.push_back(spectrum);
                 rows+=spectrum.rows;
-                if (rows>32000000/(initial.size()+1))
-                    throw std::invalid_argument("Reduce rays, variables or wavelengths to bound the sequential Jacobian");
+                if (rows>memory.jacobian/sizeof(double)/(initial.size()+1))
+                    throw std::invalid_argument("Sequential Jacobian exceeds memory budget. Reduce rays, variables or wavelengths or increase OPTOMECH_JACOBIAN_MIB");
             }
         }
         // A final air gap moves only the detector. Keep the exit rays for
@@ -209,13 +211,9 @@ struct Design {
         out.data.resize(rows*(1+vars.size()));
         // Small pupils may have only one or two strips. Spread heavy
         // Jacobians across independent spectra without nesting thread pools.
-        std::size_t jobs=1;
-        if (derivatives && workers>1 && spectra.size()>1 &&
-            double(rays)*vars.size()*faces.size()*spectra.size()>=200000) {
-            const auto bytes=rays*(sizeof(MeritSample)+vars.size()*sizeof(double))
-                +((rays+strip-1)/strip)*sizeof(Summary)+vars.size()*sizeof(Tangent);
-            jobs=std::max<std::size_t>(1,std::min({workers,spectra.size(),16*1024*1024/bytes}));
-        }
+        const bool heavy=double(rays)*vars.size()*faces.size()*spectra.size()>=200000;
+        const auto work=spot_work(memory.workspace,rays,vars.size(),workers,heavy ? spectra.size() : 1);
+        const auto jobs=work.spectra;
         const auto inner=jobs==1 ? workers : 1;
         auto evaluate=[&](const Spectrum& s,std::vector<Face>& faces,
                           std::size_t offset,double* measured) {
@@ -225,8 +223,22 @@ struct Design {
                 auto* row=out.data.data()+offset;
                 if (g.measure==spot_radius) {
                     double rms;
-                    if (!evaluate_spot<derivatives>(faces,vars,launch(),spec.pupil,rays,batch,inner,s.field,
-                                       pupil_cache.data(),s.exit_rays.get(),g.weight,rows,row,rms)) return false;
+                    auto trace_columns=[&](const std::vector<Variation>& columns,std::size_t first) {
+                        return evaluate_spot<derivatives>(faces,columns,launch(),spec.pupil,rays,batch,
+                            work.strips,s.field,pupil_cache.data(),s.exit_rays.get(),g.weight,rows,row,rms,first);
+                    };
+                    if (work.columns==vars.size()) {
+                        if (!trace_columns(vars,0)) return false;
+                    } else {
+                        // Replay the same rays for each column tile. The residual
+                        // is identical, and each tile writes disjoint slopes.
+                        std::vector<Variation> tile;
+                        tile.reserve(work.columns);
+                        for (std::size_t j=0;j<vars.size();j+=work.columns) {
+                            tile.assign(vars.begin()+j,vars.begin()+std::min(j+work.columns,vars.size()));
+                            if (!trace_columns(tile,j)) return false;
+                        }
+                    }
                     *measured++=rms;
                     traced=true;
                 } else {

@@ -1,6 +1,6 @@
 // Exercise internal solver decisions without timing thresholds or Python bindings.
 #include "ordered_box.h"
-#include "ordered_tangent.h"
+#include "ordered_derivatives.h"
 #include <stdexcept>
 
 using namespace om::ordered;
@@ -10,6 +10,18 @@ static void check(bool ok,const char* message) {
 }
 
 int main() {
+    // A larger team must not turn an analytical model into differences.
+    constexpr std::size_t mib=1024*1024;
+    const auto tight=spot_work(16*mib,17000,100,10,9);
+    check(tight.spectra==1 && tight.strips==8 && tight.columns==100,"scratch team limit");
+    const auto tiled=spot_work(8*mib,32768,100,10,9);
+    check(tiled.spectra==1 && tiled.strips==10 && tiled.columns>0 && tiled.columns<100,
+          "expected analytical column tiles");
+    const auto desktop=spot_work(512*mib,32768,100,10,9);
+    check(desktop.spectra==9 && desktop.strips==1 && desktop.columns==100,"desktop budget");
+    const auto limited=spot_work(16*mib,8192,100,10,9);
+    check(limited.spectra==1 && limited.strips==10,"memory starved strip pool");
+
     // Cover the scalar tail and both sides of the pairwise split.
     Column left(2051),right(2051),other(2051);
     for (std::size_t i=0;i<left.size();++i) {

@@ -212,6 +212,20 @@ def test_streamed_normal_equations_match_dense(monkeypatch, window, custom):
     assert streamed.derivatives.reuses == (0 if window else 6)
 
 
+def test_surface_memory_budget_counts_signed_spot_rows(monkeypatch):
+    from optomech.scene import SceneError
+
+    spec = load_prescription("examples/sequential/optimize_doublet.yaml")
+    prepared = PreparedPrescription(spec, rays=8192)
+    monkeypatch.setenv("OPTOMECH_JACOBIAN_MIB", "1")
+    with pytest.raises(SceneError, match="OPTOMECH_JACOBIAN_MIB"):
+        _Problem(prepared, 8192, None, stream=True)
+    monkeypatch.setenv("OPTOMECH_JACOBIAN_MIB", "64")
+    monkeypatch.setenv("OPTOMECH_WORKSPACE_MIB", "8")
+    p = _Problem(prepared, 8192, None, stream=True)
+    assert p.derivatives.capacity() == (8 << 20) // 24
+
+
 def test_large_asphere_retains_analytical_equations():
     spec = load_prescription("examples/sequential/optimize_doublet.yaml")
     spec.optimize["variables"] += [var(4, "conic", -1, 1)] + [

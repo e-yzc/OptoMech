@@ -98,6 +98,7 @@ class SurfaceDerivatives:
         self.reuses = 0
         self.analytical = 0
         self.numerical = 0
+        self.workspace_bytes = problem.workspace_bytes
         self.variables = problem.variables
         self.samples = problem.samples
         self.batch = problem.batch
@@ -183,7 +184,9 @@ class SurfaceDerivatives:
         return trace.rays * len(trace.powers) * len(self.variables) > self.capacity()
 
     def capacity(self):
-        return _MAX_TANGENTS * 3 // 7 if self.full else _MAX_TANGENTS
+        # The native per-call dimension guard is independent of the solve budget.
+        width = 7 if self.full else 3
+        return min(_MAX_TANGENTS * 3, self.workspace_bytes // 8) // width
 
     def blocks(self, trace, field, changes, bundles, slopes, index):
         """Replay oversized fields in ray windows, preserving global launch IDs."""

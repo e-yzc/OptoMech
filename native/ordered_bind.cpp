@@ -52,6 +52,10 @@ struct PythonAlgebra {
 }
 
 void bind_ordered(nb::module_& m) {
+    m.def("ordered_memory",[] {
+        const auto budget=om::ordered::ordered_memory();
+        return nb::make_tuple(budget.workspace,budget.jacobian);
+    });
     using namespace om::ordered;
     using namespace nb::literals;
     m.def("profile_clearance", [](double gap, double radius, double c, double conic,
