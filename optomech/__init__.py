@@ -9,8 +9,11 @@ from ._prefetch import main
 if TYPE_CHECKING:
     from ._api import physical_optics, trace_report
     from .analysis.convergence import check_convergence
+    from .analysis.extinction import extinction
     from .analysis.field_quality import Preview as Preview
     from .analysis.field_quality import check_field_quality as check_field_quality
+    from .analysis.jones import JonesPupil, jones_pupil
+    from .analysis.reciprocal import reciprocal_coupling, reciprocal_overlap
     from .analysis.report import summarize
     from .design import (
         CaseEvaluation,
@@ -35,6 +38,7 @@ if TYPE_CHECKING:
     from .tolerancing import ToleranceStudy, prepare_tolerance
 
 __all__ = [
+    "JonesPupil", "jones_pupil", "reciprocal_overlap", "reciprocal_coupling", "extinction",
     "ToleranceStudy", "prepare_tolerance",
     "TraceBatch", "trace_batches", "trace_coherent",
     "CaseEvaluation", "DesignCase", "GroupEvaluation", "GroupMeasure", "PreparedDesignGroup",
@@ -48,6 +52,9 @@ _EXPORTS = {
     "._api": ("physical_optics", "trace_report"),
     ".analysis.convergence": ("check_convergence",),
     ".analysis.field_quality": ("Preview", "check_field_quality"),
+    ".analysis.extinction": ("extinction",),
+    ".analysis.jones": ("JonesPupil", "jones_pupil"),
+    ".analysis.reciprocal": ("reciprocal_coupling", "reciprocal_overlap"),
     ".analysis.report": ("summarize",),
     ".design": ("CaseEvaluation", "DesignCase", "Evaluation", "GroupEvaluation", "PreparedDesign",
                 "PreparedDesignGroup", "prepare_scene"),

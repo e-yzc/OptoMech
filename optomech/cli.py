@@ -216,6 +216,14 @@ def _cmd_converge(args) -> dict:
                              max_rays=args.max_rays, atol=args.atol, allow_large=args.allow_large)
 
 
+def _cmd_extinction(args) -> dict:
+    from .analysis.extinction import extinction
+
+    return extinction(_load_scene(args.scene, args.rays, args.allow_large), args.source, args.analyzer,
+                      args.monitor, args.detector, width_mm=args.width_mm, samples=args.samples,
+                      refine=args.refine, allow_large=args.allow_large)
+
+
 def _cmd_fiber_scan(args) -> dict:
     from .analysis.axisymmetric import fiber_scan
 
@@ -606,6 +614,18 @@ def main(argv: list[str] | None = None) -> int:
     c.add_argument("--max-rays", type=int, default=32000, help="last samples per source (32000)")
     c.add_argument("--atol", type=float, default=0.001, help="absolute span of three readings (0.001)")
     c.add_argument("--allow-large", action="store_true", help=_ALLOW_LARGE)
+
+    er = command("extinction", _cmd_extinction, help="compare orthogonal analyzer settings before and after SMF coupling")
+    er.add_argument("scene")
+    er.add_argument("detector")
+    er.add_argument("--source", required=True)
+    er.add_argument("--analyzer", required=True, help="linear polarizer in the return arm")
+    er.add_argument("--monitor", required=True, help="collimated pupil after the analyzer, facing the fibre")
+    er.add_argument("--width-mm", required=True, type=float, help="side of the pupil integration square")
+    er.add_argument("--samples", type=int, default=128, help="grid samples per axis")
+    er.add_argument("--rays", type=int)
+    er.add_argument("--refine", action="store_true", help="check 1x, 2x, 4x rays and double the grid at 4x")
+    er.add_argument("--allow-large", action="store_true", help=_ALLOW_LARGE)
 
     scan = command("fiber-scan", _cmd_fiber_scan, help="experimental axial overlap scan of a centred round lens")
     scan.add_argument("scene")

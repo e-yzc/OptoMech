@@ -458,7 +458,9 @@ def _jones(source):
 def _polarize_launch(sources, rays: list[np.ndarray], selective: bool = False, *, offset: int = 0) -> list[np.ndarray]:
     """The launched rays of these sources (pos, direc, wl, power, ray_id, opl, in launch order, as _launch gives them)
     with each ray's field E (n, 3) complex and its copy index (n,) int8 added. A polarized source's E is its Jones
-    vector along its local x and y, both made square to the ray (for a ray off the source axis: x projected across it,
+    vector along its local x and y, both made square to the ray. An LP01 launch rotates both axes by the
+    shortest rotation from z to the ray, reversing detector_jones. Other sources use the projected basis
+    (for a ray off the source axis: x projected across it,
     y = d x x). A ray within 1e-6 rad of local x or -x, where x has no direction across it, takes its basis
     from local y instead: y projected across the ray, x = y x d (a ray along +x: x' = -z, y' = y). The two are the same
     for a ray leaving x or -x towards the axis +z without a local y component (a fan in the x-z plane); elsewhere the
@@ -482,7 +484,7 @@ def _polarize_launch(sources, rays: list[np.ndarray], selective: bool = False, *
             out[6].append(np.zeros((len(d), 3), dtype=np.complex128))
             out[7].append(np.zeros(len(d), dtype=np.int8))
             continue
-        e1, e2 = native.launch_basis(np.ascontiguousarray(d, dtype=np.float64), src.frame)
+        e1, e2 = native.launch_basis(np.ascontiguousarray(d, dtype=np.float64), src.frame, src.reciprocal_basis)
         jones = _jones(src)
         if jones is None:
             copies = [(e1.astype(np.complex128), power[sl] * 0.5, 0), (e2.astype(np.complex128), power[sl] * 0.5, 1)]

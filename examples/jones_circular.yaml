@@ -1,0 +1,19 @@
+# Ideal reflection at 780 nm. Use the extinction command with --width-mm 10.
+# The polarizer's finite rejection gives a known floor for this measurement.
+name: Circular confocal polarization extinction
+coupling: {model: field}
+sources:
+  - {name: input, type: gaussian, waist_diameter: 0.005, position: [0, 0, 0], axis: [1, 0, 0],
+     wavelength_nm: 780, polarization_basis: lp01, polarization: {circular: right}, rays: 1000}
+elements:
+  - {name: collimator, type: ideal_lens, position: [10, 0, 0], axis: [1, 0, 0], focal_length: 10, diameter: 10}
+  - {name: BS, type: beamsplitter, position: [30, 0, 0], yaw_deg: 45, diameter: 20, reflectance: 0.5}
+  - {name: objective, type: ideal_lens, position: [50, 0, 0], axis: [1, 0, 0], focal_length: 10, diameter: 10}
+  - {name: sample, type: mirror, position: [60, 0, 0], axis: [-1, 0, 0], diameter: 5}
+  - {name: return, type: monitor, position: [30, 10, 0], axis: [0, 1, 0], diameter: 10}
+  - {name: QWP, type: waveplate, position: [30, 12, 0], axis: [0, 1, 0], diameter: 10, retardance: quarter, fast_axis_deg: 45}
+  - {name: analyzer, type: polarizer, position: [30, 15, 0], axis: [0, 1, 0], diameter: 10,
+     transmission_axis_deg: 90, extinction_ratio: 1000000}
+  - {name: pupil, type: monitor, position: [30, 20, 0], axis: [0, 1, 0], diameter: 10}
+  - {name: collector, type: ideal_lens, position: [30, 30, 0], axis: [0, 1, 0], focal_length: 10, diameter: 10}
+  - {name: output, type: detector, position: [30, 40, 0], axis: [0, 1, 0], diameter: 2, mode_field_diameter: 0.005}

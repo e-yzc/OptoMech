@@ -33,7 +33,7 @@ MAX_RELATIVE_LINEWIDTH = 0.05
 
 # Per type: the keys that size the beam (required first), and the default ray count.
 _SOURCE_TYPES = {"collimated": (("diameter",), ("diffraction",), 200), "point": (("half_angle_deg",), (), 200),
-                 "gaussian": (("waist_diameter",), ("waist_position",), 1000), "rays": (("launch",), ("aim",), 0)}
+                 "gaussian": (("waist_diameter",), ("waist_position", "polarization_basis"), 1000), "rays": (("launch",), ("aim",), 0)}
 # A scene's own material (_scene_materials): its index is sampled at this many wavelengths evenly over its range_nm,
 # both ends included, and must be finite and at least MATERIAL_INDEX_MIN at each. The tracer takes every medium for a
 # transparent dielectric (no absorption, no plasma): at least the vacuum's 1. The built-in materials all hold this
@@ -81,6 +81,15 @@ def _linewidth(spec: dict, who: str, wavelength_nm: float, wave: bool) -> tuple[
     return mhz, shape
 
 
+def check_gaussian_divergence(wavelength: float, diameter: float, who: str) -> None:
+    # The far-field 1/e^2 half-angle; the beamlets and rays are paraxial about the axis.
+    divergence = wavelength * 1e-6 / (math.pi * diameter / 2)
+    if divergence > 0.25:
+        raise SceneError(f"{who}: a waist of {diameter:g} mm at {wavelength:g} nm diverges at "
+                         f"{divergence:.2f} rad, beyond what a paraxial Gaussian beam describes; use a waist of at "
+                         f"least {4 * wavelength * 1e-6 / math.pi * 2:.4g} mm")
+
+
 def _build_source(spec: dict, defaults: dict | None = None) -> Source:
     if isinstance(spec, dict) and "fiber_end" in spec:
         from .fiber_ports import fiber_source
@@ -120,15 +129,13 @@ def _build_source(spec: dict, defaults: dict | None = None) -> Source:
     diffraction = spec.get("diffraction", False)
     if not isinstance(diffraction, bool):
         raise SceneError(f"{who}: 'diffraction' must be true or false, got {diffraction!r}")
+    basis = spec.get("polarization_basis", "projected_x")
+    if basis not in ("projected_x", "lp01"):
+        raise SceneError(f"{who}: 'polarization_basis' must be projected_x or lp01")
     waist_position = _number(spec, "waist_position", who, 0.0)
     wavelength = _positive(spec, "wavelength_nm", who)
     if kind == "gaussian":
-        # The far-field 1/e^2 half-angle; the beamlets and rays are paraxial about the axis.
-        divergence = wavelength * 1e-6 / (math.pi * sizes["waist_diameter"] / 2)
-        if divergence > 0.25:
-            raise SceneError(f"{who}: a waist of {sizes['waist_diameter']:g} mm at {wavelength:g} nm diverges at "
-                             f"{divergence:.2f} rad, beyond what a paraxial Gaussian beam describes; use a waist of at "
-                             f"least {4 * wavelength * 1e-6 / math.pi * 2:.4g} mm")
+        check_gaussian_divergence(wavelength, sizes["waist_diameter"], who)
     if (kind == "gaussian" or diffraction) and rays < WAVE_MIN_RAYS:
         raise SceneError(f"{who}: a source whose field is traced needs at least {WAVE_MIN_RAYS} rays so its beamlets "
                          f"overlap into a smooth field; got {rays}")
@@ -153,6 +160,7 @@ def _build_source(spec: dict, defaults: dict | None = None) -> Source:
         diffraction=diffraction,
         polarization=_source_polarization(spec, who),
         polarization_given="polarization" in spec,
+        reciprocal_basis=basis == "lp01",
         linewidth_mhz=linewidth,
         line_shape=line_shape,
         medium=_medium(spec, who, kind == "gaussian" or diffraction),

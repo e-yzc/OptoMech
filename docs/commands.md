@@ -120,6 +120,7 @@ returns the full result.
 |---|---|---|
 | `trace` | `trace_scene` | Trace a scene and return the full report |
 | `detectors` | | Trace rays and beamlets, report detector spots, port power and obstructions |
+| [`extinction`](jones.md) | | Compare orthogonal analyzer settings before and after single-mode fibre coupling |
 | `converge` | `check_convergence` | Check a detector reading at increasing ray counts |
 | `beam` | `beam_profile` | The traced field at one detector: beam size, waist, M², fibre coupling |
 | `irradiance` | `detector_irradiance` | Geometric power per mm² on a detector or monitor |

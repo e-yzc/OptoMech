@@ -83,14 +83,14 @@ void bind_scene(nb::module_& m) {
         auto p = pbs_shares(et, er);
         return nb::make_tuple(p[0], p[1], p[2], p[3]);
     });
-    m.def("launch_basis", [](Vectors d, const Frame& frame) {
+    m.def("launch_basis", [](Vectors d, const Frame& frame, bool reciprocal) {
         const auto n = d.shape(0);
         om::check_rows(n, d);
         om::Owned<double> x(n,3), y(n,3);
         {
             nb::gil_scoped_release release;
             for (std::size_t i = 0; i < n; ++i) {
-                auto basis = launch_basis({d(i,0), d(i,1), d(i,2)}, frame);
+                auto basis = launch_basis({d(i,0), d(i,1), d(i,2)}, frame, reciprocal);
                 for (int j = 0; j < 3; ++j) {
                     x[3*i+j] = basis.first[j];
                     y[3*i+j] = basis.second[j];
@@ -98,7 +98,7 @@ void bind_scene(nb::module_& m) {
             }
         }
         return nb::make_tuple(x.array(), y.array());
-    });
+    }, nb::arg("directions"), nb::arg("frame"), nb::arg("reciprocal") = false);
     m.def("detector_jones", [](om::Array<const Complex, -1, 3> f, Vectors d) {
         const auto n = d.shape(0);
         om::check_rows(n, d, f);

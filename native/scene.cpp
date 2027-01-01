@@ -157,7 +157,11 @@ void launch(Scene& scene, Records& records, const Value& spec, I wi, LaunchMode 
         const bool gaussian = source.type == "gaussian", point = source.type == "point";
         if (gaussian) {
             if (!fiber) spec.keys({"name", "type", "position", "axis", "yaw_deg", "pitch_deg", "wavelength_nm",
-                       "waist_diameter", "waist_position", "linewidth_nm", "linewidth_mhz", "line_shape", "rays", "power", "body", "polarization"});
+                       "waist_diameter", "waist_position", "linewidth_nm", "linewidth_mhz", "line_shape", "rays", "power", "body",
+                       "polarization", "polarization_basis"});
+            const auto basis = spec.str("polarization_basis", "projected_x");
+            require(basis == "projected_x" || basis == "lp01", "polarization_basis must be projected_x or lp01");
+            source.reciprocal_basis = fiber || basis == "lp01";
             source.waist_position = dimension(spec.num("waist_position", 0));
         } else if (point) {
             spec.keys({"name","type","position","axis","yaw_deg","pitch_deg","wavelength_nm",

@@ -154,6 +154,7 @@ field, not only its rays, so the report gives its real beam size, waist and M^2 
 ```yaml
 - name: fiber_in                  # a 780HP fibre tip
   type: gaussian
+  polarization_basis: lp01        # reciprocal to the single-mode receiver
   waist_diameter: 0.005           # 1/e^2 intensity diameter at the waist; for a fibre, its mode field diameter
   waist_position: 0               # optional: where the waist is along the axis from `position` (negative: behind)
   position: [0, 0, 75]
@@ -237,12 +238,21 @@ polarization: {jones: ["0.6", "0.8j"]} # a Jones vector [Ex, Ey] along local x a
 A Jones vector is normalized to unit length (the source's `power` is its power); its phases are for a field
 exp(i (k z - omega t)), so right circular is [1, -i] / sqrt(2).
 
+For a Gaussian source, `polarization_basis` sets how a transverse Jones vector
+follows diverging rays. The default `projected_x` projects local x perpendicular
+to each ray. Use `lp01` for the Gaussian approximation to a single-mode fibre.
+It rotates both axes by the shortest rotation from the source axis to the ray,
+the inverse of the receiver convention. The two choices coincide on axis and
+can give different cross-polarized fields away from it. This is a transverse
+mode convention, not a vector waveguide solution. The basis does not specify
+an incident state. Set `polarization` separately.
+
 ## FC launch and reception
 
 Use `part: SM1FC` for PC or `part: SM1FCA2` for APC on a Gaussian source or
 receiver element. Give `fiber: 780HP` and `fiber_end: {fiber_index: 1.45}`
 for PC or `fiber_end: {fiber_index: 1.45, angle_deg: 8, clock_deg: -90}` for
-APC. The index here is illustrative. Omit the Gaussian waist. Position the
+APC. The index here is illustrative. FC sources use `lp01` automatically. Omit the Gaussian waist and basis. Position the
 adapter stop and point the plate axis along nominal propagation. Add
 `cable: {part: P1-780A-FC-1, length_mm: 100}` for the PC plug or use P3-780A-FC-1
 for APC. The jacket starts at the boot exit. A world-space `route_mm` list

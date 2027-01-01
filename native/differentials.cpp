@@ -18,11 +18,7 @@ Key key(I id, I path) { return id * modulus + path; }
 Key optical_key(const Hit& h) { return key(2*h.id+h.copy,h.optical_path); }
 I id_of(const Ray& r, std::size_t i) { return r.id < 0 ? I(i) : r.id; }
 
-struct LaunchRow {
-    const Source* source = nullptr;
-    const Ray* ray = nullptr;
-    bool polarized = false;
-};
+} // namespace
 
 // The same scene tables are borrowed by all four traces. Reconstruct launch
 // polarization from the perturbed direction, including the automatic copies.
@@ -40,6 +36,7 @@ std::vector<Ray> neighbours(const Scene& scene, const std::vector<LaunchRow>& ro
         s.count = src.count;
         s.axis = src.axis;
         s.polarization = src.polarization;
+        s.reciprocal_basis = src.reciprocal_basis;
         selected[s.first_ray] = rows[s.first_ray].polarized;
         if (!src.wave && !src.polarization && selected[s.first_ray])
             for (auto j = s.first_ray; j < s.first_ray+s.count; ++j)
@@ -49,6 +46,7 @@ std::vector<Ray> neighbours(const Scene& scene, const std::vector<LaunchRow>& ro
     return std::move(local.rays);
 }
 
+namespace {
 struct Offsets {
     std::array<Vec,4> pos, dir;
     unsigned mask = 0;
