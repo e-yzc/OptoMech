@@ -164,18 +164,21 @@ Study::Alignment Study::align(Workspace& work, const Point& delta, const std::ve
                               std::uint64_t seed, size_t id) const {
     const auto n=controls.size();
     Alignment result{Point(n),Point(n),initial,"already_passed"};
-    if (initial.front().invalid) {
+    // The caller checked factory feasibility. A cold image-plane
+    // collision may still be cleared by a shared focus adjustment.
+    const bool invalid=std::any_of(initial.begin(),initial.end(),[](auto& v){return v.invalid;});
+    if (invalid && !(shared_alignment && sequential())) {
         result.status="invalid_geometry";
         return result;
     }
     // Missing light can never improve a blur score. Rank the remaining
     // candidates by normalized requirement violations, then centering.
     auto rank = [&](const std::vector<Reading>& values) {
-        if (values.front().invalid) return optimization::Rank{2.,0.,0.,0.};
+        if (std::any_of(values.begin(),values.end(),[](auto& v){return v.invalid;})) return optimization::Rank{2.,0.,0.,0.};
         double missing=0, violation=0, center=0;
         bool passed=true;
         for (size_t i=0;i<values.size();++i) {
-            const auto& r=requirements[i];
+            const auto& r=requirements[i%requirements.size()];
             const auto& v=values[i];
             auto [value,met]=measurement(i,v);
             passed &= met;
@@ -196,7 +199,7 @@ Study::Alignment Study::align(Workspace& work, const Point& delta, const std::ve
     auto test = [&](const Point& command, std::vector<Reading>* readings=nullptr) {
         auto found=visited.find(command);
         if (found!=visited.end()) return found->second;
-        auto v=evaluate(work,delta,command);
+        auto v=shared_alignment ? envelope(work,delta,command) : evaluate(work,delta,command);
         ++result.evaluations;
         auto value=rank(v);
         visited.emplace(command,value);
@@ -212,12 +215,13 @@ Study::Alignment Study::align(Workspace& work, const Point& delta, const std::ve
     // Work in fractions of travel so angular and linear actuators can mix.
     auto centroid=[&](const std::vector<Reading>& readings) {
         Point xy;
-        for (size_t i=0;i<requirements.size();++i) {
+        for (size_t j=0;j<readings.size();++j) {
+            size_t i=j%requirements.size();
             if (requirements[i].measure!="centroid_displacement_mm") continue;
-            if (!readings[i].throughput) return Point{};
+            if (!readings[j].throughput) return Point{};
             const double norm=std::max(requirements[i].limit,1e-12);
-            xy.push_back((readings[i].x-reference[i].x)/norm);
-            xy.push_back((readings[i].y-reference[i].y)/norm);
+            xy.push_back((readings[j].x-reference[i].x)/norm);
+            xy.push_back((readings[j].y-reference[i].y)/norm);
         }
         return xy;
     };
@@ -280,6 +284,13 @@ Study::Alignment Study::align(Workspace& work, const Point& delta, const std::ve
         }
         test(command);
     }
+    // On a continuous or large grid the poll can stall on a flat
+    // invalid region. Probe maximum clearance to seed a feasible point.
+    if (invalid && !combinations && available()) {
+        const auto& c=controls.front();
+        const bool reverse=system && system->rows[system->rows.size()-2].gap<0;
+        test({reverse ? c.lo : c.hi});
+    }
     // Mixed grids can also include coarse axes.
     for (size_t i=0;!combinations && i<n && best.front();++i) {
         const auto& c=controls[i];
@@ -333,8 +344,11 @@ Study::Alignment Study::align(Workspace& work, const Point& delta, const std::ve
         }
         result.actual[i]=std::clamp(value,c.lo,c.hi);
     }
-    result.readings=evaluate(work,delta,result.actual);
+    result.readings=shared_alignment ? envelope(work,delta,result.actual) : evaluate(work,delta,result.actual);
     ++result.evaluations;
+    // Compare commanded and achieved performance on the same targets,
+    // before reference-only alignment is scored at operating temperatures.
+    result.lost_after_setting=result.status=="target_met" && rank(result.readings).front()!=0;
     return result;
 }
 } // namespace optomech::tolerance

@@ -33,6 +33,15 @@ def _load_scene(path: str, rays: int | None, allow_large: bool = False) -> Scene
     return scene
 
 
+def _cmd_thermal(args) -> dict:
+    from .tolerancing import thermal
+
+    try:
+        return thermal(args.scene)
+    except (OSError, ValueError) as exc:
+        raise SceneError(str(exc)) from exc
+
+
 def _cmd_tolerance(args) -> dict:
     from .tolerancing import prepare_tolerance, tolerance_report
 
@@ -513,6 +522,7 @@ def main(argv: list[str] | None = None) -> int:
 
         return geometric_main(arguments[1:])
 
+    command("thermal", _cmd_thermal, help="trace declared thermal cases").add_argument("scene")
     tol = command("tolerance", _cmd_tolerance, help="study placement and manufacturing errors on benches and prescriptions")
     tol.add_argument("scene")
     method = tol.add_mutually_exclusive_group()

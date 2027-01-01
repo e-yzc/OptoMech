@@ -1,0 +1,27 @@
+# A fold mirror 100 mm from the camera. Bounds are illustrative.
+name: Fold mirror pointing
+sources:
+  - name: beam
+    type: rays
+    position: [0, 0, 0]
+    axis: [1, 0, 0]
+    wavelength_nm: 633
+    launch: [{direction: [0, 0, 1]}]
+elements:
+  - {name: fold, type: mirror, position: [50, 0, 0], yaw_deg: 135, diameter: 25}
+  - {name: camera, type: detector, position: [50, 100, 0], axis: [0, 1, 0], diameter: 10}
+tolerancing:
+  errors:
+    - {of: fold, vary: tilt_y_deg, half_width_deg: 0.05}
+  requirements:
+    - {at: camera, measure: centroid_displacement_mm, max: 0.1}
+
+thermal:
+  reference_k: 293.15
+  cases:
+    - {name: room, temperature_k: 293.15}
+    - {name: nitrogen, temperature_k: 77}
+  supports:
+    - {of: fold, material: aluminum_6061_t6, vector_mm: [50, 0, 0]}
+    - {of: camera, material: invar_36, vector_mm: [50, 0, 0]}
+    - {of: camera, material: stainless_304, vector_mm: [0, 100, 0]}

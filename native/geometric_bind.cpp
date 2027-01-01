@@ -31,6 +31,13 @@ void bind_geometric(nb::module_& m) {
                         [&](const std::string& key){return nb::cast<std::string>(material(key));});
         return Study(parse_scene_yaml(text), records);
     });
+    m.def("thermal", [](const std::string& text, nb::callable part, nb::callable material) {
+        Records records([&](const std::string& key){return nb::cast<std::string>(part(key));},
+                        [&](const std::string& key){return nb::cast<std::string>(material(key));});
+        Study study(parse_scene_yaml(text),records,true);
+        nb::gil_scoped_release release;
+        return study.sweep();
+    });
     bind_damped_search(m);
     m.def("default_depths", &default_depths);
     using namespace nb::literals;

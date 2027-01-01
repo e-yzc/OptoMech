@@ -48,7 +48,7 @@ struct FiberFacet {
 };
 
 struct Element {
-    std::string name, type, part, fiber, cable;
+    std::string name, type, part, fiber, cable, glass;
     std::optional<FiberFacet> facet;
     std::vector<mech::Body> cable_bodies;
     Vec position, axis;

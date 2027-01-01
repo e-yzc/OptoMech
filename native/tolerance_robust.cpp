@@ -199,6 +199,7 @@ void minimize(Point start,size_t budget,bool corners,Score score,std::ostringstr
 }
 
 std::string Study::search(const string& method,std::uint64_t seed,size_t workers,bool compensate) const {
+    require(conditions.empty(),"thermal cases require sensitivity or Monte Carlo");
     const bool adversary=method=="worst_case", allocate=method=="allocation";
     require(adversary || allocate || method=="robust_design","unknown search method");
     const Plan& plan=adversary ? worst : allocate ? allocation : design;

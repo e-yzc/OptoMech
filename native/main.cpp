@@ -222,7 +222,10 @@ std::string tolerance_command(int argc, Char** argv, optomech::Records& records)
     std::ifstream in(Path(argv[2]),std::ios::binary);
     if (!in) throw std::invalid_argument("cannot open tolerance study");
     auto root=optomech::parse_scene_yaml(std::string(std::istreambuf_iterator<char>(in), {}));
-    optomech::tolerance::Study study(std::move(root),records);
+    bool thermal=Path(argv[1])=="thermal";
+    if (thermal && argc!=3) throw std::invalid_argument("expected thermal FILE");
+    optomech::tolerance::Study study(std::move(root),records,thermal);
+    if (thermal) return study.sweep();
     auto result=search.empty() ? study.run(samples,samples ? seed : 0,first,details,workers(),compensate)
                                : study.search(search,seed,workers(),compensate);
     if (!output.empty()) {
@@ -433,6 +436,7 @@ int main(int argc, char** argv) {
                 "  trace FILE [--collisions | --cad] [--rays N] [--ghosts N]  Optical report\n"
                 "  detectors FILE [--hits] [--no-field] [--ghosts N]          Detector readings\n"
                 "  optimize FILE [-o NEW.yaml] [--collisions | --cad]         Adjust a bench\n"
+                "  thermal FILE\n"
                 "  tolerance FILE [--sensitivity | --monte-carlo N | --replay INDEX | --worst-case | --robust-design | --allocate] [--seed N] [--details] [--compensate] [--report FILE.html|FILE.csv]\n"
                 "  sequential FILE [--optimize NEW.yaml [--draft-rays N] [--strategy active-set|trust-region|projected]]\n"
                 "  view FILE [--no-open]                                    Inspect a bench\n"
@@ -469,7 +473,7 @@ int main(int argc, char** argv) {
         const bool optimize = command=="optimize" && argc>=3 && argv[2][0]!='-';
         const bool stream = command=="stream";
         const bool fixed = command=="sequential";
-        const bool tolerance = command=="tolerance" && argc>=3 && argv[2][0]!='-';
+        const bool tolerance = (command=="tolerance" || command=="thermal") && argc>=3 && argv[2][0]!='-';
         const bool bill = command=="bom" && argc==3 && argv[2][0]!='-';
         if (tolerance || report || optimize || stream || fixed || bill || command=="irradiance" || command=="physical") {
             if (!listing_current(true) || ((tolerance || stream || bill || command=="physical" || command=="irradiance") && !listing_current()))

@@ -55,8 +55,11 @@ std::vector<size_t> Study::surfaces_of(const Element& element) const {
     return rows;
 }
 
-Study::Study(Value root, Records& records) {
-    auto spec = root.get("tolerancing");
+Study::Study(Value root, Records& records,bool sweep) {
+    auto cfg=root.fields.extract("thermal");
+    check(!sweep || cfg,"thermal command requires a thermal block");
+    auto spec = sweep && !root.has("tolerancing") ? parse_yaml("{}") : root.get("tolerancing");
+    if (sweep) spec.fields["errors"]=parse_yaml("[]");
 
     root.fields.erase("tolerancing");
     if (root.str("kind")=="sequential" || root.str("kind")=="sequential-surfaces") {
@@ -72,7 +75,7 @@ Study::Study(Value root, Records& records) {
     for (const auto& source : bench.sources) emitted += source.power;
     check(std::isfinite(emitted) && emitted > 0, "invalid emitted power");
     const auto& input = spec.get("errors").list();
-    check(!input.empty() && input.size() <= 256, "expected 1 to 256 errors");
+    check((sweep || !input.empty()) && input.size() <= 256, "expected 1 to 256 errors");
     std::set<string> names;
     for (const auto& row : input) {
         const auto target = row.get("of").text(), axis = row.get("vary").text();
@@ -126,6 +129,17 @@ Study::Study(Value root, Records& records) {
         } else e.direction[axis.front()-'x'] = 1;
         errors.push_back(std::move(e));
     }
+    if (sweep && !spec.has("requirements")) {
+        unconstrained=true;
+        auto& rows=spec.fields["requirements"];
+        rows.kind=Value::Sequence;
+        auto add=[&](const string& name) {
+            for (auto metric:{"throughput, min: 0","rms_radius_mm, max: 1e30","centroid_displacement_mm, max: 1e30"})
+                rows.items.push_back(parse_yaml("{at: "+quote(name)+", measure: "+metric+"}"));
+        };
+        if (sequential()) add("image");
+        else for (const auto& e:bench.elements) if (e.type=="detector") add(e.name);
+    }
     check(spec.get("requirements").list().size()<=256, "expected at most 256 requirements");
     for (const auto& r : spec.get("requirements").list()) {
         const auto at = r.get("at").text(), metric = r.get("measure").text();
@@ -151,25 +165,29 @@ Study::Study(Value root, Records& records) {
         }
     }
     check(!requirements.empty(), "expected at least one requirement");
-    configure_alignment(spec,records);
-    configure_search(spec);
+    if (cfg) prepare_thermal(cfg.mapped(),root);
+    if (!sweep) {
+        configure_alignment(spec,records);
+        configure_search(spec);
+    }
     Workspace work(bench);
     reference = evaluate(work, {});
     check(!reference.front().invalid,"invalid nominal lens geometry");
     for (size_t i=0; i<requirements.size(); ++i)
-        check(requirements[i].measure!="centroid_displacement_mm" || reference[i].throughput>0,
+        check(unconstrained || requirements[i].measure!="centroid_displacement_mm" || reference[i].throughput>0,
               "no nominal centroid at " + requirements[i].detector);
 }
 
-std::vector<Study::Reading> Study::evaluate(Workspace& work, const Point& delta, const Point& settings) const {
+std::vector<Study::Reading> Study::evaluate(Workspace& work, const Point& delta, const Point& settings,const Condition* condition) const {
     // Recreate every pose from nominal, including the fixed seat before actuation.
     // Neither optical errors nor the preceding candidate can change the stops.
-    if (system) return trace_surfaces(delta,settings);
-    if (ordered) return trace_ordered(delta,settings);
+    if (system) return trace_surfaces(delta,settings,condition);
+    if (ordered) return trace_ordered(delta,settings,condition);
     work.packed.sf = bench.packed.sf;
+    if (!condition && !conditions.empty()) work.packed.sa=bench.packed.sa;
     if (!parts.empty()) {
         try {
-            manufacture(work.packed,delta);
+            manufacture(work.packed,delta,condition);
         } catch (const std::invalid_argument&) {
             return invalid_geometry();
         }
@@ -210,8 +228,14 @@ std::vector<Study::Reading> Study::evaluate(Workspace& work, const Point& delta,
             }
         }
     }
-    if (!controls.empty()) work.packed.bf=bench.packed.bf;
+    if (!controls.empty() || !conditions.empty()) work.packed.bf=bench.packed.bf;
     if (!settings.empty()) actuate(work.packed,settings);
+    if (condition) for (const auto& motion:condition->motions) {
+        for (auto row:motion.rows) for (size_t k=0;k<3;++k)
+            work.packed.sf[row*physics::NF+physics::O+k]+=motion.offset[k];
+        for (auto body:motion.bodies) for (size_t k=0;k<3;++k)
+            work.packed.bf[body*work.packed.body_stride+physics::B_C+k]+=motion.offset[k];
+    }
     om::transport::Params params;
     params.min_child_power = bench.min_child_power;
     const auto result = om::transport::trace(sourceMoved ? work.rays : bench.rays, work.packed, params);
@@ -248,6 +272,7 @@ void Study::describe_requirement(std::ostream& out,const Requirement& r) const {
 }
 
 std::pair<double,bool> Study::measurement(size_t i, const Reading& v) const {
+    if (i>=requirements.size()) i%=requirements.size();
     const auto& r=requirements[i];
     const double value = r.measure=="throughput" ? v.throughput : r.measure=="coverage" ? v.coverage :
                          r.measure=="rms_radius_mm" ? v.rms : std::hypot(v.x-reference[i].x,v.y-reference[i].y);
@@ -272,17 +297,20 @@ std::string Study::run(size_t samples, std::uint64_t seed, size_t first, bool de
     // Limit simultaneous launch storage on large benches. The transport
     // kernel also allocates space for active branches and detector arrivals.
     workers = std::min(workers, std::max<size_t>(1, 2000000 / std::max<size_t>(1,sequential() ? rays : launches)));
+    const size_t cases=std::max<size_t>(1,conditions.size()), width=requirements.size();
+    const size_t total=cases*width;
     struct Trial {
         std::vector<double> delta;
         std::vector<Reading> readings;
         Alignment alignment;
+        bool factory_invalid=false;
     };
     std::ostringstream out;
     out.imbue(std::locale::classic());
     out << std::setprecision(17) << std::boolalpha;
     out << "{\"method\":\"" << (sensitivity ? "sensitivity" : "monte_carlo")
         << "\",\"seed\":" << seed << ",\"first\":" << first << ",\"samples\":" << count
-        << ",\"rays_per_trial\":" << launches;
+        << ",\"rays_per_trial\":" << launches*cases;
     if (sequential()) out << ",\"kind\":\"" << (system ? "sequential-surfaces" : "sequential")
                           << "\",\"rays_per_wavelength\":" << rays;
     out << ",\"errors\":[";
@@ -295,13 +323,21 @@ std::string Study::run(size_t samples, std::uint64_t seed, size_t first, bool de
         if (e.bias) out << ",\"bias\":" << e.bias;
         out << '}';
     }
-    std::vector<size_t> failures(requirements.size()), aligned_failures(requirements.size());
+    std::vector<size_t> failures(total), aligned_failures(total);
+    std::vector<size_t> successes(cases), adjusted(cases);
+    auto case_counts=[&](const std::vector<Reading>& readings,std::vector<size_t>& counts) {
+        for (size_t k=0;k<conditions.size();++k) {
+            bool ok=true;
+            for (size_t i=0;i<width;++i) ok &= measurement(i,readings[k*width+i]).second;
+            counts[k]+=ok;
+        }
+    };
     std::optional<size_t> first_failure, first_unrecovered;
     auto score = [&](const std::vector<Reading>& readings, bool write, std::vector<size_t>* misses) {
         bool passed = true;
         if (write) out << "{\"measurements\":[";
-        for (size_t i=0; i<requirements.size(); ++i) {
-            const auto& r = requirements[i];
+        for (size_t i=0; i<total; ++i) {
+            const auto& r = requirements[i%width];
             const auto& v = readings[i];
             auto [value,met]=measurement(i,v);
             if (misses && !met) ++(*misses)[i];
@@ -316,21 +352,27 @@ std::string Study::run(size_t samples, std::uint64_t seed, size_t first, bool de
         }
         if (write) {
             out << "],\"passed\":" << passed;
-            if (readings.front().invalid) out << ",\"invalid_geometry\":true";
+            if (std::any_of(readings.begin(),readings.end(),[](auto& v){return v.invalid;})) out << ",\"invalid_geometry\":true";
             out << '}';
         }
         return passed;
     };
     out << "],\"nominal\":";
-    score(reference,true,nullptr);
+    if (conditions.empty()) score(reference,true,nullptr);
+    else {
+        Workspace work(bench);
+        score(envelope(work,{}),true,nullptr);
+        out << ",\"reference_k\":" << reference_k << ",\"compensation\":"
+            << quote(compensate ? (shared_alignment ? "shared" : "reference_only") : "none");
+    }
     out << ",\"trials\":[";
-    size_t invalid=0, passed=0, aligned=0, evaluations=0, lost_after_setting=0;
+    size_t factory_invalid=0, recovered=0, invalid=0, passed=0, aligned=0, evaluations=0, lost_after_setting=0;
     std::map<std::string,size_t> statuses;
     Point peak(controls.size()), travel(controls.size());
     std::vector<size_t> limits(controls.size());
     // Bound temporary storage independently of population size. Join before
     // reducing in trial order so worker scheduling never affects the report.
-    constexpr size_t batch = 512;
+    const size_t batch = std::min<size_t>(512,262144/total);
     for (size_t offset=0; offset<count; offset+=batch) {
         std::vector<Trial> trials(std::min(batch,count-offset));
         std::vector<std::exception_ptr> exceptions(trials.size());
@@ -348,8 +390,24 @@ std::string Study::run(size_t samples, std::uint64_t seed, size_t first, bool de
                         for (size_t k=0;k<errors.size();++k)
                             t.delta[k]=errors[k].bias+errors[k].scale*t.delta[k];
                     }
-                    t.readings = evaluate(work,t.delta);
-                    if (compensate) t.alignment=align(work,t.delta,t.readings,seed,id);
+                    // Assembly precedes cooling. An impossible installation
+                    // cannot be repaired by scoring only the operating cases.
+                    std::vector<Reading> factory;
+                    if (!conditions.empty() && (sequential() || !parts.empty() || (compensate && !shared_alignment))) {
+                        factory=evaluate(work,t.delta);
+                        t.factory_invalid=factory.front().invalid;
+                    }
+                    t.readings=envelope(work,t.delta,{},factory.empty() ? nullptr : &factory);
+                    if (!compensate) continue;
+                    if (t.factory_invalid) {
+                        t.alignment={Point(controls.size()),Point(controls.size()),t.readings,"invalid_geometry"};
+                    } else if (conditions.empty() || shared_alignment) {
+                        t.alignment=align(work,t.delta,t.readings,seed,id);
+                    } else {
+                        auto& a=t.alignment;
+                        a=align(work,t.delta,factory,seed,id);
+                        a.readings=envelope(work,t.delta,a.actual,&a.readings);
+                    }
                 }
             } catch (...) {
                 exceptions[begin] = std::current_exception();
@@ -368,12 +426,16 @@ std::string Study::run(size_t samples, std::uint64_t seed, size_t first, bool de
                 }
                 out << "],\"result\":";
             }
-            invalid+=t.readings.front().invalid;
-            if (score(t.readings,write,&failures)) ++passed;
+            factory_invalid+=t.factory_invalid;
+            invalid+=std::any_of(t.readings.begin(),t.readings.end(),[](auto& v){return v.invalid;});
+            case_counts(t.readings,successes);
+            const bool as_built=score(t.readings,write,&failures);
+            if (as_built) ++passed;
             else if (!first_failure) first_failure = first+offset+j;
             if (compensate) {
                 const auto& a=t.alignment;
                 evaluations+=a.evaluations;
+                lost_after_setting+=a.lost_after_setting;
                 ++statuses[a.status];
                 if (write) out << ",\"alignment\":{\"search_status\":" << quote(a.status)
                                << ",\"evaluations\":" << a.evaluations << ",\"settings\":[";
@@ -391,9 +453,12 @@ std::string Study::run(size_t samples, std::uint64_t seed, size_t first, bool de
                     }
                 }
                 if (write) out << "],\"result\":";
-                if (score(a.readings,write,&aligned_failures)) ++aligned;
+                case_counts(a.readings,adjusted);
+                if (score(a.readings,write,&aligned_failures)) {
+                    ++aligned;
+                    recovered+=!as_built;
+                }
                 else {
-                    if (a.status=="target_met") ++lost_after_setting;
                     if (!first_unrecovered) first_unrecovered=first+offset+j;
                 }
                 if (write) out << '}';
@@ -402,17 +467,19 @@ std::string Study::run(size_t samples, std::uint64_t seed, size_t first, bool de
         }
     }
     out << "],\"requirements\":[";
-    for (size_t i=0; i<requirements.size(); ++i) {
-        const auto& r = requirements[i];
+    for (size_t i=0; i<total; ++i) {
+        const auto& r = requirements[i%width];
         if (i) out << ',';
         out << '{';
         describe_requirement(out,r);
+        if (!conditions.empty()) out << ",\"case\":" << quote(conditions[i/width].name);
         out << ",\"failures\":" << failures[i];
         if (compensate) out << ",\"aligned_failures\":" << aligned_failures[i];
         out << '}';
     }
     out << "],\"passed\":" << passed;
     if (sequential() || !parts.empty()) out << ",\"invalid_geometry\":" << invalid;
+    if (!conditions.empty()) out << ",\"factory_invalid_geometry\":" << factory_invalid;
     auto yield_report=[&](size_t successes,std::optional<size_t> failure) {
         if (sensitivity) return;
         out << ",\"first_failure\":" << (failure ? std::to_string(*failure) : "null");
@@ -420,8 +487,29 @@ std::string Study::run(size_t samples, std::uint64_t seed, size_t first, bool de
         out << ",\"yield\":" << double(successes)/count << ",\"wilson_95\":[" << lo << ',' << hi << ']';
     };
     yield_report(passed,first_failure);
+    if (!conditions.empty()) {
+        out << ",\"thermal_cases\":[";
+        for (size_t k=0;k<cases;++k) {
+            if (k) out << ',';
+            auto& report=conditions[k].report;
+            out << report.substr(0,report.size()-1) << ",\"passed\":" << successes[k];
+            auto rates=[&](size_t n) {
+                if (sensitivity) return;
+                auto [lo,hi]=wilson(n,count);
+                out << ",\"yield\":" << double(n)/count << ",\"wilson_95\":[" << lo << ',' << hi << ']';
+            };
+            rates(successes[k]);
+            if (compensate) {
+                out << ",\"aligned\":{\"passed\":" << adjusted[k];
+                rates(adjusted[k]);
+                out << '}';
+            }
+            out << '}';
+        }
+        out << ']';
+    }
     if (compensate) {
-        out << ",\"aligned\":{\"passed\":" << aligned << ",\"recovered\":" << aligned-passed
+        out << ",\"aligned\":{\"passed\":" << aligned << ",\"recovered\":" << recovered
             << ",\"lost_after_setting\":" << lost_after_setting
             << ",\"evaluations\":" << evaluations << ",\"max_evaluations\":" << max_evaluations;
         yield_report(aligned,first_unrecovered);

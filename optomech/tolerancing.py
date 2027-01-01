@@ -54,6 +54,11 @@ class ToleranceStudy:
         return self.monte_carlo(1, seed=seed, first=index, details=True, compensate=compensate)["trials"][0]
 
 
+def thermal(path: str | Path) -> dict:
+    """Trace the nominal assembly in each declared thermal condition."""
+    return json.loads(native.thermal(Path(path).read_text(encoding="utf-8-sig"), _part, _material))
+
+
 def prepare_tolerance(path: str | Path) -> ToleranceStudy:
     """Read a native bench or sequential prescription with a tolerancing block."""
     return ToleranceStudy(Path(path).read_text(encoding="utf-8-sig"))

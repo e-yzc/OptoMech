@@ -1,5 +1,7 @@
 # Bench and sequential tolerancing
 
+For housing contraction, glass expansion and yield across temperatures, see [thermal analysis](thermal.md).
+
 Use a two-sided sweep to see which single placement errors can violate a requirement.
 Use Monte Carlo to estimate the fraction of assemblies that meet every requirement
 before adjustment. Start with the [fold mirror](../examples/tolerancing/fold.yaml).

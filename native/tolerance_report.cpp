@@ -100,13 +100,14 @@ public:
                        "% – "+number(100*interval.at(1).number())+"%";
         row(label,report_field(p,"yield"),context,p.has("feasible") ? (report_field(p,"feasible")=="true" ? "pass" : "fail") : "",
             y,number(100*y)+"%");
-        for (auto key:{"cost","cost_per_good","target_met","budget_met","invalid_geometry","first_failure","recovered"})
+        for (auto key:{"cost","cost_per_good","target_met","budget_met","invalid_geometry","first_failure","recovered","lost_after_setting"})
             if (p.has(key)) row(key,report_field(p,key),p.has("cost") && string(key).find("cost")==0 ? unit : label);
     }
     void measurements(const Value& data) {
         const auto& req=data.get("requirements").list();
         auto metric=[](const Value& r) {
             string name=report_field(r,"at")+" · "+report_field(r,"measure");
+            if (r.has("case")) name=report_field(r,"case")+" · "+name;
             if (r.has("field_deg")) {
                 const auto& f=r.get("field_deg").list();
                 name+=" · "+report_field(r,"wavelength_nm")+" nm ("+f.at(0).scalar+", "+f.at(1).scalar+")°";
@@ -117,6 +118,20 @@ public:
             section("Assembly yield");
             population("As built",data,"");
             if (data.has("aligned")) population("After adjustment",data.get("aligned"),"");
+        }
+        if (data.has("thermal_cases")) {
+            section("Operating conditions");
+            row("Compensation",report_field(data,"compensation"),report_field(data,"reference_k")+" K reference");
+            for (const auto& c:data.get("thermal_cases").list()) {
+                string label=report_field(c,"name")+" · "+report_field(c,"temperature_k")+" K";
+                if (c.has("yield")) population(label,c,"");
+                if (c.has("aligned") && c.has("yield")) population(label+" adjusted",c.get("aligned"),"");
+                for (const auto& m:c.get("models").list())
+                    row(label+" · "+report_field(m,"of"),report_field(m,"material"),
+                        report_field(m,"role")+" · "+report_field(m,"expansion")+" · "+report_field(m,"source")+
+                        (m.has("index_model") ? " · "+report_field(m,"index_model") : "")+
+                        (m.has("dispersion") ? " · dispersion "+report_field(m,"dispersion") : ""));
+            }
         }
         section("Requirement failures");
         double n=data.get("samples").number(true);
@@ -305,7 +320,7 @@ public:
         if (data.has("requirements")) measurements(data);
         else search(data);
         section("Study");
-        for (auto key:{"method","kind","seed","rays_per_trial","first","samples","invalid_geometry"})
+        for (auto key:{"method","kind","seed","rays_per_trial","first","samples","invalid_geometry","factory_invalid_geometry"})
             if (data.has(key)) row(key,report_field(data,key));
         if (!csv) out << "</body></html>\n";
         return out.str();

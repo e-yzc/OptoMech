@@ -51,8 +51,9 @@ for specific defects and workarounds and [the report guide](../optomech/scene/gu
 - **Ideal lens.** A perfect thin lens. Its optical path is exact only between its focus and infinity.
 - **Splitters, filters and plates.** Ideal planes, with no glass, unless the scene gives an inline cube or round
   plate a `substrate` ([SCENE.md](../optomech/scene/SCENE.md)).
-- **Materials.** Indices are isotropic and at catalog temperature: no birefringence, no dn/dT. A source outside a
-  material's data band is refused; a formula is never extrapolated.
+- **Materials.** Ordinary traces use isotropic indices at catalog temperature. The
+  [thermal study](thermal.md) supports uniform expansion and temperature-dependent indices
+  for specified materials. Sources must be within the material's wavelength band.
 
 ## The field, beams and fibres
 
