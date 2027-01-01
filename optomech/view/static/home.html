@@ -19,8 +19,20 @@ nav {border-bottom:1px solid var(--line);padding:0 10px;gap:0;min-height:36px;ba
 #brand {gap:9px;margin-right:18px}
 nav button {border:0;background:transparent;border-radius:0;color:var(--muted);height:35px;padding:0 12px;white-space:nowrap;font-size:12px}
 #tabs {overflow-x:auto;overflow-y:hidden;scrollbar-width:none}
+#switches:not([hidden]) {display:flex;margin:0 10px;flex:none;border:1px solid var(--line)}
+#switches button {height:25px;font-size:12px;padding:0 10px}
+#switches [aria-pressed=true] {background:var(--active);color:var(--accent)}
+#switches button + button {border-left:1px solid var(--line)}
+@media(max-width:800px) {
+ nav {flex-wrap:wrap}
+ #tabs {order:1;max-width:100%}
+ #switches {margin:0 3px}
+ #switches button {padding:0 6px}
+}
 .tab {border-right:1px solid var(--line);flex:none}
-.tab button:first-child {max-width:210px;text-overflow:ellipsis;overflow:hidden}
+.tab button:first-child {max-width:230px;text-overflow:ellipsis;overflow:hidden}
+.tab button:first-child::before {content:attr(data-editor);color:var(--muted);font:10px var(--mono);margin-right:8px}
+.tab.lens button:first-child::before,.tag.lens {color:var(--accent)}
 .tab button:last-child {font-size:17px;padding:0 9px}
 .active {background:var(--active);box-shadow:inset 0 -2px var(--sel)}
 .active button,button.active {color:var(--sel)}
@@ -32,14 +44,19 @@ iframe[inert] {visibility:hidden}
 main {width:min(990px,92%);margin:clamp(24px,6vh,80px) auto 60px}
 h1 {font:600 26px var(--mono);letter-spacing:-.025em;margin:0}
 .intro {display:flex;align-items:center;justify-content:space-between;gap:12px;margin-bottom:22px}
-#browse {color:var(--accent)}
+#starters {display:flex;align-items:end;gap:8px;flex-wrap:wrap}
+#starters[hidden],#benchTemplates[hidden] {display:none}
+#benchTemplates {margin:0}
+#start {display:block;margin-top:6px;font:inherit;padding:8px;border:1px solid var(--line);background:var(--bg);color:inherit}
+#starters button {padding:8px;color:var(--accent)}
 #gallery {width:min(530px,94vw)}
 #examples button {display:flex;align-items:center;text-align:left;width:100%;gap:14px;padding:12px;border-color:transparent;border-top-color:var(--line)}
 #examples small {display:block;margin-top:4px;line-height:1.4}
 #gallery p {color:var(--muted)}
 #home.dropping::after {content:"Drop a YAML file to import a copy";position:fixed;inset:56px 12px 12px;display:grid;place-items:center;pointer-events:none;background:color-mix(in srgb,var(--canvas) 94%,transparent);border:2px dashed var(--accent);font-size:20px;color:var(--accent)}
 h2 {font:600 17px var(--mono);margin:0}
-#choices {display:grid;grid-template-columns:repeat(3,1fr);gap:16px}
+#choices {display:grid;grid-template-columns:repeat(2,1fr);gap:16px}
+
 #choices button {padding:0;overflow:hidden;text-align:left;border-radius:1px}
 #choices svg {display:block;width:100%;height:108px;background-color:var(--canvas);background-image:radial-gradient(var(--hardware) .8px,transparent .8px);background-size:15px 15px;border-bottom:1px solid var(--line)}
 #choices button:hover svg {background-color:var(--panel2)}
@@ -66,7 +83,7 @@ input {background:var(--bg);min-width:0}
 #manage {position:fixed;inset:auto;margin:0;padding:4px;background:var(--panel);border:1px solid var(--line);border-radius:1px;box-shadow:0 5px 22px #0006}
 #manage button {display:block;color:var(--text);border:0;text-align:left;width:158px}
 #manage [data-operation=delete] {color:#ff998d}
-.dirty::before {content:"";display:inline-block;width:7px;height:7px;margin-right:7px;background:#ffb368;border-radius:50%}
+.tag.dirty::before,.tab button.dirty::after {content:"";display:inline-block;width:7px;height:7px;margin-inline:6px;background:#ffb368;border-radius:50%}
 .tag.dirty {color:#ffb368}
 .tag {color:var(--accent);font-size:12px}
 #message {text-align:center;padding:32px 10px;border:1px dashed var(--line);border-top:0;line-height:1.65}
@@ -110,37 +127,41 @@ button:disabled {opacity:.6;cursor:wait}
 <path d="M1 6h11l15 6-15 6H1M1 12h26"/><path stroke="var(--accent)" d="M12 1Q4 12 12 23Q20 12 12 1Z"/>
 </svg><span>OptoMech</span></div>
 <button id="library" class="instrument-label active"><svg aria-hidden="true" width="15" height="15" viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-linejoin="round" stroke-width="1.6" style="vertical-align:-3px;margin-right:6px"><path d="M2 9l8-7 8 7v9h-6v-6H8v6H2z"/></svg>Home</button>
+<div id="switches" hidden role="group" aria-label="Workspace">
+  <button id="benchBuilder" aria-pressed="false">Bench Builder</button>
+  <button id="lensDesign" aria-pressed="false">Lens Design</button>
+</div>
 <div id="tabs"></div>
-<button id="plus" aria-label="New design" title="New design">+</button>
+<button id="plus" hidden aria-label="New design" title="New design">+</button>
 <small id="update" hidden role="status" style="margin-left:auto;color:#99e6ba;white-space:nowrap">Update ready Quit and reopen to apply</small>
 <button id="quit" hidden style="margin-left:auto" title="Stop the local workspace server">Quit OptoMech</button>
 </nav>
 <div id="surface">
 <div id="home">
 <main>
-<div class="intro"><h1>Start a design</h1><button id="browse" class="instrument-label">Browse examples</button></div>
+<div class="intro"><h1>Start a design</h1></div>
 <div id="choices">
-<button id="blank">
+<button id="blank" aria-label="Bench Builder">
 <svg viewBox="0 0 300 110" fill="none" stroke-width="1.6">
-<path stroke="#ff895a" d="M65 48H249M65 55H249M65 62H249"/>
-<rect x="34" y="41" width="44" height="28" rx="4" fill="#382a27" stroke="#ff895a"/>
-<path stroke="#ff895a" d="M83 44V66M243 51l7 4-7 4"/>
-<circle cx="161" cy="55" r="19" stroke="var(--accent)" fill="var(--panel)"/><path stroke="var(--accent)" d="M152 55h18m-9-9v18"/>
-</svg>
-<strong>Blank bench</strong><small>One laser, no optics</small></button>
-<button id="focus">
-<svg viewBox="0 0 300 110" fill="none" stroke-width="1.6">
-<path stroke="#ff895a" d="M42 34H134L244 55M42 55H244M42 76H134L244 55"/>
-<path stroke="var(--glass)" fill="color-mix(in srgb,var(--glass) 20%,transparent)" d="M134 12Q105 55 134 98Q163 55 134 12Z"/>
+<rect x="30" y="41" width="44" height="28" rx="4" fill="#382a27" stroke="#ff895a"/>
+<path stroke="#ff895a" d="M74 43H145L244 55M74 55H244M74 67H145L244 55"/>
+<path stroke="var(--glass)" fill="color-mix(in srgb,var(--glass) 20%,transparent)" d="M145 25Q125 55 145 85Q165 55 145 25Z"/>
 <path stroke="var(--ok)" stroke-width="5" d="M245 31V79"/>
+<path stroke="var(--hardware)" d="M52 69V91M32 91H72M145 85V91M125 91H165M245 79V91M225 91H265"/>
 </svg>
-<strong>Focusing lens</strong><small>Laser, catalog lens and camera</small></button>
-<button id="import">
-<svg viewBox="0 0 300 110" fill="none" stroke-width="1.6" stroke="var(--glass)" stroke-linejoin="round">
-<path fill="var(--hardware)" d="M122 19h38l18 18v54h-56Z"/><path d="M160 19v18h18M135 49h29m-29 10h21m-21 10h29"/>
-<path stroke="var(--ok)" d="M76 55h35l-9-9m9 9-9 9"/>
+<strong>Bench Builder</strong><small>Arrange components and trace beams in 3D</small></button>
+<button id="lens" aria-label="Lens Design">
+<svg viewBox="0 0 300 110" fill="none" stroke-width="1.6">
+<path stroke="var(--hardware)" stroke-dasharray="5 4" d="M18 55H282"/>
+<g stroke="var(--glass)" fill="color-mix(in srgb,var(--glass) 20%,transparent)">
+<path d="M95 13Q65 55 95 97H124Q96 55 124 13Z"/>
+<path d="M124 13Q96 55 124 97H142Q156 55 142 13Z" fill="color-mix(in srgb,var(--ok) 20%,transparent)"/>
+</g>
+<path stroke="#ffca70" d="M25 22H90L115 26L145 31L255 55L145 79L115 84L90 88H25"/>
+<path stroke="var(--accent)" d="M25 40L90 30L146 32L255 43L147 74L90 80L25 90"/>
+<path stroke="var(--ok)" d="M255 20V90"/>
 </svg>
-<strong>Import YAML</strong><small>Choose or drop a file to open a copy</small></button>
+<strong>Lens Design</strong><small>Define surfaces, analyze and optimize a prescription</small></button>
 </div>
 <div class="bar"><div style="min-width:0;flex:1"><h2>Designs</h2>
 <div class="folderLine"><button id="setHome" hidden>Set home…</button><div id="folder"></div></div></div>
@@ -181,7 +202,14 @@ button:disabled {opacity:.6;cursor:wait}
 <form id="create">
 <h2 id="heading"></h2>
 <p id="description"></p>
-<div id="upload"><label for="file">Scene file</label><input type="file" id="file" accept=".yaml,.yml"></div>
+<div id="starters">
+  <label id="benchTemplates">Start with
+    <select id="start"><option value="blank">Blank bench</option><option value="focus">Focusing lens and camera</option></select>
+  </label>
+  <button type="button" id="browse">Browse examples</button>
+  <button type="button" id="import">Import YAML</button>
+</div>
+<div id="upload"><label for="file">Bench or lens YAML</label><input type="file" id="file" accept=".yaml,.yml"></div>
 <div id="naming"><label for="name">Design name</label><input id="name" required maxlength="100" placeholder="Untitled bench" autocomplete="off"></div>
 <div id="laser"><label for="wavelength">Laser wavelengths (nm)</label>
 <input type="text" id="wavelength" value="633" placeholder="488, 532, 640" required></div>
@@ -199,7 +227,24 @@ function element(tag, cls, text) {
   node.textContent = text;
   return node;
 }
+const switches = {bench:$('benchBuilder'),lens:$('lensDesign')};
+let visit = 0;
+for (const [type,button] of Object.entries(switches)) {
+  button.onclick = () => {
+    const last = [...opened.values()].filter(item => item.type === type)
+      .sort((a,b) => b.visit - a.visit)[0];
+    if (last) show(last.frame.title);
+    else begin(type === 'lens' ? 'lens' : 'blank');
+  };
+}
 function show(file) {
+  const current = opened.get(file);
+  $('switches').hidden = !current;
+  $('plus').hidden = !current;
+  if (current) current.visit = ++visit;
+  for (const [type,button] of Object.entries(switches)) {
+    button.setAttribute('aria-pressed', String(type === current?.type));
+  }
   $('library').classList.toggle('active', !file);
   $('home').hidden = !!file;
   document.title = (file || 'Designs') + ' OptoMech';
@@ -261,10 +306,13 @@ function updateRecovery(request, result) {
     if (draft) alert('The design was renamed, but the browser could not store its unsaved edits.');
   }
 }
-function openDesign(file) {
+function openDesign(file, type = designs.find(d => d.file === file)?.editor) {
   if (!opened.has(file)) {
     const tab = element('div','tab','');
     const name = element('button','',file);
+    const lens = type === 'lens';
+    name.dataset.editor = lens ? 'Lens' : 'Bench';
+    tab.classList.toggle('lens',lens);
     const close = element('button','','×');
     close.title = 'Close ' + file;
     close.setAttribute('aria-label',close.title);
@@ -275,7 +323,13 @@ function openDesign(file) {
     frame.dataset.lockKey = lockKey(file);
     frame.dataset.groupKey = groupKey(file);
     frame.dataset.measureKey = measureKey(file);
-    if (window.bench) {
+    if (lens) {
+      frame.dataset.file = file;
+      if (window.bench) {
+        fetch('/lens.html').then(response => response.text()).then(html => frame.srcdoc = html)
+          .catch(error => alert(error.message));
+      } else frame.src = '/lens.html';
+    } else if (window.bench) {
       frame.dataset.base = base;
       frame.srcdoc = window.bench.editor;
     } else {
@@ -330,7 +384,7 @@ function openDesign(file) {
     tab.append(name,close);
     $('tabs').append(tab);
     $('surface').append(frame);
-    opened.set(file,{frame,tab});
+    opened.set(file,{frame,tab,type:lens?'lens':'bench'});
   }
   show(file);
 }
@@ -441,7 +495,11 @@ function render() {
     const {file,modified,points} = design;
     if (!file.toLowerCase().includes(query)) continue;
     const row = element('button','design','');
-    row.append(preview(points),element('span','name',file));
+    if (design.editor === 'lens') {
+      const icon = $('lens').querySelector('svg').cloneNode(true);
+      icon.classList.add('preview');
+      row.append(icon,element('span','name',file),element('span','tag lens','Lens'));
+    } else row.append(preview(points),element('span','name',file));
     const item = opened.get(file);
     if (item) {
       item.tag = element('span','tag','Open');
@@ -469,7 +527,7 @@ function render() {
   }
   updateTabs();
   $('message').textContent = $('list').childElementCount ? '' : query ? 'No matching designs.' :
-    'Your workspace is empty. Create a bench above or import a YAML file.';
+    'Choose an editor above or drop a YAML file here.';
 }
 setInterval(() => {
   for (const date of document.querySelectorAll('.date')) date.textContent = relativeTime(Date.parse(date.dateTime)/1000);
@@ -487,7 +545,7 @@ function examples(items) {
     $('examples').append(button);
   }
 }
-$('browse').onclick = () => $('gallery').showModal();
+$('browse').onclick = () => { $('dialog').close(); $('gallery').showModal(); };
 $('closeGallery').onclick = () => $('gallery').close();
 async function refresh() {
   const id = ++generation;
@@ -509,12 +567,19 @@ async function refresh() {
   } catch (error) { $('message').textContent = 'Could not load workspace. ' + error.message; }
 }
 $('filter').oninput = render;
-for (const id of ['blank','focus','import']) $(id).onclick = () => begin(id);
+for (const id of ['blank','lens','import']) $(id).onclick = () => begin(id);
+$('start').onchange = () => {
+  template = $('start').value;
+  $('description').textContent = template === 'focus' ? 'Start with a laser, a catalog lens and a camera.' :
+    'Start with a 2 mm collimated beam along +X, 75 mm above the table plane.';
+};
 function begin(id, design) {
   template = id;
   target = design;
   const importing = id === 'import';
-  const laser = id === 'blank' || id === 'focus';
+  const laser = id === 'blank';
+  $('starters').hidden = !laser && id !== 'lens';
+  $('benchTemplates').hidden = $('browse').hidden = !laser;
   const deleting = id === 'delete';
   $('create').reset();
   $('error').textContent = '';
@@ -524,8 +589,9 @@ function begin(id, design) {
     duplicate:['Duplicate design','Copy '+file+' with its saved notes, groups and measurements.','Create copy',stem+' copy'],
     delete:['Delete design?','Permanently delete '+file+' and its saved notes. This cannot be undone.','Delete'],
     example:[design?.title,design?.hint,'Create copy',design?.id],
+    lens:['Lens Design','Start with a blank prescription and add surfaces, singlets or cemented groups.','Create lens'],
     import:['Import YAML','A copy will be saved in your workspace. The original stays unchanged.','Import copy']
-  }[id] || [$(id).querySelector('strong').textContent,
+  }[id] || ['Bench Builder',
     'Start with a 2 mm collimated beam along +X, 75 mm above the table plane.','Create design'];
   $('heading').textContent = operation[0];
   $('description').textContent = operation[1];
@@ -534,10 +600,11 @@ function begin(id, design) {
   $('submit').classList.toggle('delete',deleting);
   $('naming').hidden = $('name').disabled = deleting;
   $('name').value = operation[3] || '';
+  $('name').placeholder = id === 'lens' ? 'Untitled lens' : 'Design name';
   $('upload').hidden = !importing;
   $('file').required = importing;
   $('laser').hidden = $('wavelength').disabled = !laser;
-  $('dialog').showModal();
+  if (!$('dialog').open) $('dialog').showModal();
   if (deleting) $('cancel').focus();
   else if (importing) $('file').focus();
   else { $('name').focus(); $('name').select(); }
@@ -583,7 +650,7 @@ $('home').ondrop = event => {
   $('name').focus();
 };
 $('file').onchange = () => { $('name').value = $('file').files[0]?.name.replace(/\.ya?ml$/i,'') || ''; };
-$('plus').onclick = () => $('blank').click();
+$('plus').onclick = () => { show(); $('home').scrollTop = 0; $('blank').focus(); };
 $('cancel').onclick = () => $('dialog').close();
 $('create').onsubmit = async event => {
   event.preventDefault();
@@ -596,7 +663,7 @@ $('create').onsubmit = async event => {
       Object.assign(request,{action:template,file:target.file,version:target.version});
     } else if (template === 'example') request.example = target.id;
     else if (template === 'import') request.yaml = await $('file').files[0].text();
-    else {
+    else if (template === 'blank' || template === 'focus') {
       const value = $('wavelength').value.trim();
       const lines = (value.startsWith('[') && value.endsWith(']') ? value.slice(1,-1) : value).split(',').map(Number);
       if (lines.some(v => !Number.isFinite(v) || v <= 0) || new Set(lines).size !== lines.length)
@@ -614,15 +681,16 @@ $('create').onsubmit = async event => {
       if (item) {
         item.tab.remove(); item.frame.remove(); opened.delete(target.file);
       }
-      if (item && template === 'rename') openDesign(result.file);
+      if (item && template === 'rename') openDesign(result.file, target.editor);
       else refresh();
-    } else openDesign(result.file);
+    } else openDesign(result.file, result.editor || target?.editor);
   } catch (error) { $('error').textContent = error.message; }
   finally { $('submit').disabled = $('cancel').disabled = false; }
 };
 $('dialog').oncancel = e => { if ($('submit').disabled) e.preventDefault(); };
 window.workspaceAction = key => {
-  if (key === 'n') $('blank').click();
+  if (key === 'n') $('plus').click();
+  else if (key === 'lens') $('lens').click();
   else if (key === 'l') $('import').click();
   else if (key === 'o') { show(); $('filter').focus(); $('filter').select(); }
 };

@@ -38,7 +38,7 @@ class Request(_handler_type):
         parsed = urlparse(url)
         if method == "POST":
             self.do_POST()
-            if self.response["status"] < 300 and parsed.path.endswith(("/edit", "/notes", "/designs")):
+            if self.response["status"] < 300 and parsed.path.endswith(("/edit", "/notes", "/designs", "/lens/save")):
                 self.response["files"] = {p.name: p.read_text(encoding="utf-8") for p in _workspace.root.iterdir()
                                           if p.suffix.lower() in (".yaml", ".yml")}
         elif parsed.path.endswith(("/api/beam", "/api/model", "/api/mesh")):

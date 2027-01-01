@@ -63,6 +63,9 @@ def project():
         for path in Path(yaml.__file__).parent.glob("*.py"):
             archive.write(path, "yaml/" + path.name)
         archive.write(HERE / "backend.py", "backend.py")
+        lens = styled_page("lens.html").replace('<script src="./lens.js"></script>',
+                                               "<script>" + (STATIC / "lens.js").read_text(encoding="utf8") + "</script>")
+        archive.writestr("optomech/view/static/lens.html", lens)
     return encoded(stream.getvalue())
 
 

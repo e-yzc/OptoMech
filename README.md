@@ -116,15 +116,27 @@ on macOS. From a terminal in the repository, run
 uv run optomech gui
 ```
 
-The workspace opens in your browser. Start a **Blank bench** with a laser, try **Focusing lens**,
-or open an editable copy from **Browse examples**. Drop a YAML file on Home or choose **Import YAML**
-to work on a copy. Each design’s **⋯** menu lets you rename, duplicate, export or delete it.
-Use **+ Add → Component** to place a catalog optic and **+ Add → Source** to add a beam.
+The workspace opens in your browser. Home has two starting points.
+
+- **Bench Builder** starts with a laser. Choose **Focusing lens and camera** or **Browse examples** for a working setup.
+- **Lens Design** opens a blank sequential prescription. Add a singlet, a cemented doublet or individual surfaces.
+  Use **Fields & λ** for the field angles and wavelengths, then choose **Analysis**, **Optimize** or **Tolerance**.
+
+Switch editors in the top bar to return to the last open design of that type. If none is open,
+the switch starts a new design. Use the tabs for individual files and **Home** to open another.
+An open tab keeps its edits, view and undo history. Switching editors does not convert a bench into a prescription.
+Save writes the prescription to YAML. Solver settings and unaccepted trials live in the open tab.
+
+Drop YAML on Home or choose **Import YAML** in either creation dialog to work on a copy.
+The lens editor accepts its own centered, collimated `sequential-surfaces` files with one explicit stop.
+Empty prescriptions use `lens-draft` until the first surface is saved.
+Each design’s **⋯** menu lets you rename, duplicate, export or delete it.
+
+In **Bench Builder**, use **+ Add → Component** to place a catalog optic and **+ Add → Source** to add a beam.
 Select an optic and choose **Mount & posts** to add its hardware. Drag or rotate a part to see
 the beam follow it in the schematic and 3D. The trace refines when you pause. Open **Analysis → Beam profile**
 on a monitor or detector to watch throughput and the beam change as you drag parts.
-Press Ctrl/Cmd+S to save and trace. Press **?** for more commands. Click **Home**
-to open another design alongside the first. Each tab keeps its own view, selection and draft edits.
+Press Ctrl/Cmd+S to save and trace. Press **?** for more commands.
 
 Designs live in `~/OptoMech` as ordinary YAML files. To edit existing files directly, use
 `uv run optomech gui --workspace PATH` with the folder containing them. Leave the launcher running

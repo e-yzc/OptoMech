@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import hashlib
 import math
 import os
 import sys
@@ -33,16 +34,27 @@ EXAMPLES = {
 }
 
 
+def _lens(data: dict) -> bool:
+    return data.get("kind") in ("sequential-surfaces", "lens-draft")
+
+
 @lru_cache(maxsize=512)
-def _preview(path: Path, version: int) -> list:
+def _preview(path: Path, version: int) -> list | None:
     """XY layout only. Don't trace or resolve parts while browsing a directory."""
     points = []
     try:
         if path.stat().st_size > 128_000:
+            # Avoid parsing a large bench just to recognise a long surface table.
+            with path.open(encoding="utf-8-sig") as stream:
+                for line in stream.read(128_000).splitlines():
+                    if line.startswith("kind:") and _lens({"kind": line[5:].strip()}):
+                        return None
             return []
         data = load_yaml(path.read_text(encoding="utf-8"))
         if not isinstance(data, dict):
             return []
+        if _lens(data):
+            return None
         for key in ("sources", "elements"):
             items = data.get(key)
             if not isinstance(items, list):
@@ -127,14 +139,43 @@ class Workspace:
                 path = self._path(file.name)
                 if path.is_file():
                     stat = path.stat()
+                    points = _preview(path, stat.st_mtime_ns)
                     files.append({"file": file.name, "modified": stat.st_mtime, "version": _version(path),
-                                  "points": _preview(path, stat.st_mtime_ns)})
+                                  "editor": "lens" if points is None else "bench", "points": points or []})
             except (SceneError, OSError):
                 continue
         return {"folder": str(self.root), "designs": sorted(files, key=lambda f: f["modified"], reverse=True),
                 "examples": [{"id": key, "title": title, "hint": hint,
                               "points": _preview(STATIC / "examples" / f"{key}.yaml", 0)}
                              for key, (title, hint) in EXAMPLES.items()]}
+
+    def lens_document(self, request: dict, *, save: bool) -> dict:
+        """Read a prescription or replace the version this tab actually opened."""
+        from . import lens
+
+        with self.lock:
+            path = self._path(request["file"])
+            original = path.read_bytes()
+            version = hashlib.sha256(os.fsencode(path) + b"\0" + original).hexdigest()
+            text = original.decode("utf-8-sig")
+            data = load_yaml(text)
+            if not isinstance(data, dict) or not _lens(data):
+                raise SceneError("Open a lens prescription from Home.")
+            if save:
+                if request.get("version") != version:
+                    raise SceneError("This file changed on disk. Download your edits before reopening it.")
+                text = lens.export(request["p"])["text"]
+                if len(text.encode()) > 1_000_000:
+                    raise SceneError("The prescription exceeds the workspace file limit.")
+                lens.load(text, 2)
+                with tempfile.NamedTemporaryFile(dir=self.root, delete_on_close=False) as tmp:
+                    tmp.write(text.encode())
+                    tmp.close()
+                    if path.is_symlink() or path.read_bytes() != original:
+                        raise SceneError("The prescription changed during save.")
+                    os.replace(tmp.name, path)
+                return {"version": hashlib.sha256(os.fsencode(path) + b"\0" + text.encode()).hexdigest()}
+        return {"version": version, "design": lens.load(text, request["preview"])}
 
     def document(self, filename: str) -> _SceneDoc:
         with self.lock:
@@ -217,7 +258,9 @@ class Workspace:
     def create(self, request: dict) -> dict:
         destination = self._destination(request.get("name", ""))
         name = destination.stem
-        if request.get("template") == "example":
+        if request.get("template") == "lens":
+            text = yaml.safe_dump(dict(kind="lens-draft", name=name, entrance_pupil_mm=4))
+        elif request.get("template") == "example":
             key = request.get("example")
             if key not in EXAMPLES:
                 raise SceneError("Choose a workspace example.")
@@ -241,14 +284,19 @@ class Workspace:
             raise SceneError(f"Invalid YAML: {exc}") from None
         if not isinstance(data, dict):
             raise SceneError("Expected a scene with sources and elements.")
-        scene = scene_from_dict(data)
-        if self.rays is not None:
-            set_rays(scene, self.rays)
-        check_rays(scene, self.allow_large)
+        if _lens(data):
+            from . import lens
+
+            lens.load(text, 2)
+        else:
+            scene = scene_from_dict(data)
+            if self.rays is not None:
+                set_rays(scene, self.rays)
+            check_rays(scene, self.allow_large)
         with self.lock:
             if destination.parent != self.root:
                 raise SceneError("The Designs folder changed. Refresh Home before trying again.")
             path = self._destination(name)
             with path.open("x", encoding="utf-8") as stream:
                 stream.write(text)
-        return {"file": path.name}
+        return {"file": path.name, "editor": "lens" if _lens(data) else "bench"}

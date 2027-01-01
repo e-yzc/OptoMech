@@ -66,6 +66,14 @@ def check(executable, home=None, *, expect_update=False, with_cad=True, cli=Fals
                 folder.mkdir()
                 assert json.loads(request("/api/home", {"folder": str(folder)}))["folder"] == str(folder)
                 assert json.loads(request("/api/designs"))["folder"] == str(folder)
+            assert b"Lens Design" in request("/lens.html")
+            lens = json.loads(request("/api/designs", {"name": "Lens", "template": "lens"}))
+            opened = json.loads(request("/api/lens/open", {"file": lens["file"], "preview": 32}))
+            prescription = opened["design"]["p"]
+            assert prescription["N"] == 0
+            prescription.update(N=2, R1=50, T1=3, M1="N-BK7", D1=10, K1=0, R2=-50, T2=47, M2="Air", D2=10, K2=0)
+            traced = json.loads(request("/api/lens/trace", {"p": prescription, "verify": True}))
+            assert traced["pupil"]["ok"] and traced["rows"][0]["hits"] == 32
             file = json.loads(request("/api/designs", {"name": "Focus", "template": "focus"}))["file"]
             api = f"/design/{file}/api/"
             scene = json.loads(request(api + "scene?defer_collisions=1"))

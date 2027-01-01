@@ -41,6 +41,7 @@ from typing import cast
 from urllib.parse import parse_qs, unquote, urlparse
 
 import numpy as np
+import yaml
 
 from ..parts import catalog
 from ..scene import SceneError
@@ -286,6 +287,13 @@ def _handler(library: Workspace | None, single: _SceneDoc | _SessionDoc | None,
             version = arg("version") or None  # the version the page draws: what it asks about is answered from it
             try:
                 if library is not None:
+                    if url.path == "/lens.html":
+                        self._send(_PAGE.with_name("lens.html").read_bytes(), "text/html; charset=utf-8")
+                        return
+                    if url.path in ("/lens.css", "/lens.js"):
+                        mime = "text/css" if url.path.endswith(".css") else "text/javascript"
+                        self._send(_PAGE.with_name(url.path[1:]).read_bytes(), mime + "; charset=utf-8")
+                        return
                     if url.path == "/instrument.css":
                         self._send(_PAGE.with_name("instrument.css").read_bytes(), "text/css; charset=utf-8")
                         return
@@ -415,6 +423,19 @@ def _handler(library: Workspace | None, single: _SceneDoc | _SessionDoc | None,
                 version = q.get("version", [None])[0] or None
                 if not isinstance(request, dict):
                     raise SceneError("Expected an object.")
+                if library is not None and url.path.startswith("/api/lens/"):
+                    from . import lens
+
+                    action = url.path.removeprefix("/api/lens/")
+                    try:
+                        if action in ("open", "save"):
+                            result = library.lens_document(request, save=action == "save")
+                        else:
+                            result = lens.calculate(action, request)
+                        self._send(json.dumps(result, allow_nan=False).encode(), "application/json")
+                    except (ArithmeticError, AttributeError, IndexError, SyntaxError, yaml.YAMLError) as exc:
+                        self._json({"error": str(exc)}, 400)
+                    return
                 if library is not None and url.path == "/api/quit" and getattr(sys, "frozen", False):
                     self._json({"stopped": True})
                     self.server.shutdown()
@@ -560,7 +581,7 @@ def _handler(library: Workspace | None, single: _SceneDoc | _SessionDoc | None,
                 self._json({"error": str(e), "stale": True}, 409)
             except notes.StaleNote as e:
                 self._json({"error": str(e)}, 409)
-            except (SceneError, notes.NoteError, ValueError, TypeError, KeyError, OSError, RuntimeError,
+            except (SceneError, notes.NoteError, ValueError, TypeError, KeyError, OSError, RuntimeError, IndexError,
                     catalog.CatalogError, OverflowError) as e:
                 self._json({"error": str(e)}, 400)
 
