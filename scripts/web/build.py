@@ -33,7 +33,7 @@ def add_engine(archive):
         # package and catalog go into the worker archive separately below.
         src = Path(build) / "src"
         (src / "docs").mkdir(parents=True)
-        for name in ("pyproject.toml", "LICENSE", "docs/pypi.md"):
+        for name in ("pyproject.toml", "LICENSE", "THIRD_PARTY_NOTICES.md", "docs/pypi.md"):
             shutil.copy(ROOT / name, src / name)
         shutil.copytree(ROOT / "native", src / "native")
         # The two uv invocations can resolve to different temporary interpreters.
@@ -94,7 +94,8 @@ def editor():
 
 
 def build():
-    licenses = [notices(), (ROOT / "LICENSE").read_text(encoding="utf8"),
+    licenses = [(ROOT / "THIRD_PARTY_NOTICES.md").read_text(encoding="utf8"),
+                (ROOT / "native/LICENSE.buchdahl").read_text(encoding="utf8"), notices(), (ROOT / "LICENSE").read_text(encoding="utf8"),
                 (ROOT / "native/LICENSE.nanobind").read_text(encoding="utf8"),
                 (ROOT / "native/LICENSE.pocketfft").read_text(encoding="utf8"),
                 (ROOT / "native/vendor/yaml/License").read_text(encoding="utf8"),

@@ -59,6 +59,13 @@ def check(executable, home=None, *, expect_update=False, with_cad=True, cli=Fals
             else:
                 raise TimeoutError("Viewer did not start")
             assert b"Quit OptoMech" in document
+            assert b'/licenses.txt' in document
+            licenses = request("/licenses.txt")
+            assert b"Kramer Harrison" in licenses and b"Three.js" in licenses
+            if with_cad:
+                for name in (b"OCCT_LGPL_EXCEPTION.txt", b"LICENSE_LGPL_21.txt", b"BUILD-MANIFEST.txt",
+                             b"CORRESPONDING-SOURCE.txt", b"THIRD-PARTY-NOTICES.txt"):
+                    assert b"/" + name + b" ---" in licenses, name
             listing = json.loads(request("/api/designs"))
             assert listing["examples"] and listing["designs"] == []
             if home is not None:  # Only change preferences in an isolated profile.

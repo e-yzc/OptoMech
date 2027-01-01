@@ -90,6 +90,7 @@ checkout = Path(__file__).resolve().parents[1]
 manifest = json.loads((checkout / "server.json").read_text())
 package, = manifest["packages"]
 installed = metadata("optomech")
+assert {"native/LICENSE.buchdahl", "THIRD_PARTY_NOTICES.md"} <= set(installed.get_all("License-File", []))
 assert installed["Version"] == manifest["version"] == package["version"]
 description = installed["Description"] or installed.get_payload()
 # The tagged skill and tutorials should launch the version being tested.

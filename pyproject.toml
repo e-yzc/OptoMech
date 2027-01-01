@@ -13,7 +13,7 @@ authors = [
     { name = "F. Emre Yazici", email = "eyazici@phys.ethz.ch" }
 ]
 license = "MIT"
-license-files = ["LICENSE", "native/LICENSE.nanobind", "native/LICENSE.pocketfft", "native/vendor/yaml/License"]
+license-files = ["LICENSE", "THIRD_PARTY_NOTICES.md", "native/LICENSE.buchdahl", "native/LICENSE.nanobind", "native/LICENSE.pocketfft", "native/vendor/yaml/License"]
 requires-python = ">=3.12"
 dependencies = [
     "matplotlib>=3.11.2",
@@ -54,7 +54,7 @@ wheel.packages = ["optomech"]
 wheel.py-api = "cp312"
 sdist.inclusion-mode = "explicit"
 sdist.include = [
-    "/pyproject.toml", "/LICENSE", "/docs/pypi.md",
+    "/pyproject.toml", "/LICENSE", "/THIRD_PARTY_NOTICES.md", "/native/LICENSE.buchdahl", "/docs/pypi.md",
     "/native/LICENSE.nanobind", "/native/LICENSE.pocketfft", "/native/vendor/pocketfft/*.h", "/native/CMakeLists.txt", "/native/*.cpp", "/native/*.h", "/native/bundle.py", "/native/vendor/yaml/*",
     "/optomech/**/*.py", "/optomech/**/*.yaml", "/optomech/**/*.md", "/optomech/view/static/",
 ]

@@ -17,6 +17,7 @@ from pathlib import Path
 
 from build_geometric import ROOT, build
 from cli_cad import trim_cad
+from package_notices import write_notices
 
 WORK = ROOT / "build/cli"
 DIST = ROOT / "dist/cli"
@@ -105,6 +106,7 @@ def runtime(stage: Path, prefix: Path, *, cad: bool = True) -> None:
     for metadata in ("direct_url.json", "uv_cache.json"):
         for path in site.glob(f"*.dist-info/{metadata}"):
             path.unlink()
+    write_notices(site / "optomech/view/static/licenses.txt", cad=cad, site=site)
     trim_runtime(home, site, cad=cad)
     python = home / ("python.exe" if os.name == "nt" else "bin/python3")
     # The launcher disables bytecode writes for read-only installations. Include

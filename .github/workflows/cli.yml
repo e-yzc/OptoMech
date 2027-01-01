@@ -17,6 +17,9 @@ on:
       - 'optomech/view/static/three/**'
       - 'scripts/build_cli.py'
       - 'scripts/cli_cad.py'
+      - 'scripts/cad_sources.py'
+      - 'scripts/package_notices.py'
+      - 'THIRD_PARTY_NOTICES.md'
       - 'scripts/build_portable.py'
       - 'scripts/check_portable.py'
       - 'uv.lock'
@@ -44,10 +47,14 @@ jobs:
       - run: uv run --no-project --python 3.12 tests/cli_smoke.py
       - run: uv run scripts/build_cli.py --with-tools ${{ inputs.split_runtime && '--split-runtime' || '' }}
       - run: uv run --no-project --python 3.12 tests/cli_smoke.py --with-tools ${{ inputs.split_runtime && '--split-runtime' || '' }}
+      - if: github.event_name != 'pull_request'
+        run: uv run --locked --python 3.12 scripts/cad_sources.py dist/cli-sources
       - uses: actions/upload-artifact@v7
         if: github.event_name != 'pull_request'
         with:
           name: OptoMech-CLI-${{ matrix.os }}
-          path: dist/cli*/OptoMech-CLI-*
+          path: |
+            dist/cli*/OptoMech-CLI-*
+            dist/cli-sources/OptoMech-CAD-sources-*.zip
           compression-level: 0
           if-no-files-found: error

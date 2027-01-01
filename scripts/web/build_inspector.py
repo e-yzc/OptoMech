@@ -11,6 +11,8 @@ import subprocess
 import sys
 from pathlib import Path
 
+from runtime import notices
+
 HERE = Path(__file__).resolve().parent
 ROOT = HERE.parents[1]
 STATIC = ROOT / "optomech/view/static"
@@ -36,9 +38,12 @@ def build():
         url = "data:text/javascript;base64,"+encode((STATIC / file).read_bytes())
         page = page.replace("./"+name, url)
         ui = ui.replace("./"+name, url)
-    for file in (ROOT / "LICENSE", ROOT / "native/LICENSE.pocketfft", ROOT / "native/vendor/yaml/License",
-                 STATIC / "three/LICENSE"):
-        page += "\n<!-- " + file.read_text(encoding="utf8").replace("--", "- -") + " -->"
+    files = (ROOT / "THIRD_PARTY_NOTICES.md", ROOT / "LICENSE", ROOT / "native/LICENSE.buchdahl",
+             ROOT / "native/LICENSE.pocketfft", ROOT / "native/vendor/yaml/License", STATIC / "three/LICENSE")
+    emscripten = notices().split("emscripten-core — ", 1)[1].split("NumPy — ", 1)[0]
+    text = "\n".join(file.read_text(encoding="utf8") for file in files) + "\nemscripten-core — " + emscripten
+    link = f'<a download="OptoMech-licenses.txt" style="color:inherit" href="data:text/plain;charset=utf-8;base64,{encode(text.encode())}">Licenses</a>'
+    page = page.replace("</header>", link + "</header>")
     script = (HERE / "inspect_offline.js").read_text(encoding="utf8")
     data_json = json.dumps(data).replace("<", r"\u003c")
     page = page.replace('<script type="module" src="./inspect.js"></script>',

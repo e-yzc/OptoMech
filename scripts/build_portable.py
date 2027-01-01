@@ -11,6 +11,8 @@ import sys
 import tempfile
 from pathlib import Path
 
+from package_notices import write_notices
+
 ROOT = Path(__file__).resolve().parents[1]
 DIST = ROOT / "dist"
 
@@ -51,6 +53,7 @@ def narrow_cad(package: Path) -> None:
             if lines.count(line) != 1:
                 raise RuntimeError(f"build123d entry point changed. Review portable CAD imports for {line.strip()}")
             lines.remove(line)
+    lines.insert(0, "# Modified by OptoMech to omit unused CAD import and export features.")
     entry.write_text("\n".join(lines) + "\n", encoding="utf-8")
 
 
@@ -96,6 +99,9 @@ def build(*, with_cad=True):
     for module in EXCLUDED:
         args.extend(["--exclude-module", module])
     with tempfile.TemporaryDirectory(prefix="viewer-cad-") as stage:
+        notices = Path(stage) / "licenses.txt"
+        write_notices(notices, cad=with_cad)
+        args.extend(["--add-data", f"{notices}:optomech/view/static"])
         snapshot = Path(stage) / "snapshot.json"
         subprocess.run([sys.executable, str(ROOT / "optomech/parts/catalog.py"), str(snapshot)], check=True)
         args.extend(["--add-data", f"{snapshot}:optomech/parts/catalog"])

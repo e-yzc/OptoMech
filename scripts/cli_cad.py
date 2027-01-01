@@ -30,7 +30,7 @@ def trim_cad(site: Path) -> None:
     if text.count(source) != 1:
         raise RuntimeError("Review build123d's IPython imports before packaging")
     shutil.copyfile(site / "IPython/lib/pretty.py", package / "_ipython_pretty.py")
-    replacement = "from build123d._ipython_pretty import RepresentationPrinter, pretty"
+    replacement = "# Modified by OptoMech to load only the pretty printer.\nfrom build123d._ipython_pretty import RepresentationPrinter, pretty"
     core.write_text(text.replace(source, replacement), encoding="utf-8")
     for name in UNUSED:
         path = site / name

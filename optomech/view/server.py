@@ -297,8 +297,15 @@ def _handler(library: Workspace | None, single: _SceneDoc | _SessionDoc | None,
                     if url.path == "/instrument.css":
                         self._send(_PAGE.with_name("instrument.css").read_bytes(), "text/css; charset=utf-8")
                         return
+                    notices = _PAGE.with_name("licenses.txt")
+                    if url.path == "/licenses.txt" and notices.is_file():
+                        self._send(notices.read_bytes(), "text/plain; charset=utf-8")
+                        return
                     if url.path == "/":
                         home = _PAGE.with_name("home.html").read_bytes()
+                        if notices.is_file():
+                            link = b'<a href="/licenses.txt" target="_blank" rel="noopener" style="color:inherit">Licenses</a>'
+                            home = home.replace(b"</nav>", link + b"</nav>", 1)
                         if getattr(sys, "frozen", False):
                             home = home.replace(b'id="quit" hidden', b'id="quit"')
                         self._send(home, "text/html; charset=utf-8")

@@ -22,6 +22,8 @@ def check(folder: Path, *, cad: bool = True, native: bool = False, split: bool =
     archive, = packages.glob("OptoMech-CLI-*" + ("-Core" if split else "") + suffix)
     shutil.unpack_archive(archive, folder, **({} if os.name == "nt" else {"filter": "data"}))
     root = folder / "OptoMech"
+    assert "Kramer Harrison" in (root / "share/optomech/LICENSE.buchdahl").read_text(encoding="utf8")
+    assert (root / "share/optomech/THIRD_PARTY_NOTICES.md").is_file()
     program = "optomech"
     exe = root / "bin" / (program + (".exe" if os.name == "nt" else ""))
     env = dict(os.environ, PATH="", PYTHONHOME=str(folder), PYTHONPATH=str(folder),

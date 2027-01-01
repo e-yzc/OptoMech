@@ -43,6 +43,7 @@ jobs:
         env:
           OPTOMECH_UPDATE_KEY: ${{ secrets.OPTOMECH_UPDATE_KEY }}
         run: uv run --locked scripts/build_bootstrap.py --release
+      - run: uv run --locked scripts/cad_sources.py dist/release
       - uses: actions/upload-artifact@v6
         with:
           name: OptoMech-${{ runner.os }}-${{ runner.arch }}
@@ -70,6 +71,10 @@ jobs:
         run: |
           set -eu
           gh release view viewer || gh release create viewer --target "$GITHUB_SHA" --title "OptoMech native viewer" --notes "Open the launcher for your platform. The first launch downloads the native engine and CAD runtime." --latest=false
+          gh release upload viewer OptoMech-CAD-sources-*.zip --clobber
           gh release upload viewer runtime-*.bin --clobber
-          gh release upload viewer OptoMech-* --clobber
+          for launcher in OptoMech-*; do
+            case "$launcher" in OptoMech-CAD-sources-*) continue ;; esac
+            gh release upload viewer "$launcher" --clobber
+          done
           gh release upload viewer update-*.json --clobber
