@@ -156,7 +156,7 @@ def test_tiled_spot_columns_match_unrestricted_jacobian(monkeypatch):
         trial = _Trials(prepared, 4096)
         return trial.engine.evaluate(trial.initial, True)
 
-    # Under 8 MiB the final two columns require a second analytical pass.
+    # Under 8 MiB the remaining columns require a second analytical pass.
     exact, goals = evaluate(64)
     tiled, measured = evaluate(8)
     assert measured == goals
@@ -176,11 +176,63 @@ def test_large_ordered_model_admission(monkeypatch):
     prepared = PreparedPrescription(spec, rays=32768)
     fields = [(0, 0), (0, 1), (0, 2)]
     # Check admission without allocating the 454.5 MiB matrix in CI.
-    monkeypatch.setenv("OPTOMECH_JACOBIAN_MIB", "454")
+    monkeypatch.setenv("OPTOMECH_JACOBIAN_MIB", "50")
     with pytest.raises(SceneError, match="OPTOMECH_JACOBIAN_MIB"):
         _Trials(prepared, 4096, fields)
+    # One spectrum occupies 50.5 MiB. The dense API still needs all nine.
+    monkeypatch.setenv("OPTOMECH_JACOBIAN_MIB", "51")
+    trial = _Trials(prepared, 4096, fields)
+    with pytest.raises(ValueError, match="OPTOMECH_JACOBIAN_MIB"):
+        trial.engine.evaluate(trial.initial, True)
     monkeypatch.setenv("OPTOMECH_JACOBIAN_MIB", "455")
     assert len(_Trials(prepared, 4096, fields).initial) == 100
+
+
+@pytest.mark.parametrize("coupled", [False, True])
+def test_reverse_spot_and_streamed_steps(monkeypatch, coupled):
+    from dataclasses import replace
+
+    from optomech.sequential.model import FocalConstraint, Lens, Optimization, Prescription
+    from optomech.sequential.optimize import _Trials
+
+    lenses = tuple(Lens(f"L{i}", 800., -800., 3., 20., 1.5, 3. if i < 6 else 80.)
+                   for i in range(7))
+    variables = tuple((lens.name, key, value - 1., value + 1.)
+                      for lens in lenses for key in ("r1", "r2", "thickness", "gap_after")
+                      for value in (getattr(lens, key),))
+    constraint = None
+    if coupled:
+        constraint = FocalConstraint("effective_focal_length_mm", 120., 587.6, "L0", "r1", (650., 950.))
+        variables = variables[1:]
+    plan = Optimization(variables, 2, focal_constraint=constraint)
+    spec = Prescription("train", lenses, (486.1, 587.6, 656.3), 6., plan)
+    prepared = PreparedPrescription(spec, rays=1025)
+    fields = [(0, 0), (0.5, 1)]
+    monkeypatch.setenv("OPTOMECH_NUM_THREADS", "1")
+    monkeypatch.setenv("OPTOMECH_JACOBIAN_MIB", "8")
+    trial = _Trials(prepared, 4096, fields)
+    x = np.array(trial.initial)
+    matrix, _ = trial.engine.evaluate(x, True)
+    # Use the same prescription below the reverse-mode threshold.
+    subset = replace(spec, optimize=replace(plan, variables=variables[:23]))
+    forward = _Trials(PreparedPrescription(subset, rays=1025), 4096, fields)
+    reference = forward.engine.evaluate(forward.initial, True)[0]
+    np.testing.assert_allclose(matrix[:24], reference, rtol=1e-10, atol=1e-14)
+    for j in range(len(x)):
+        step = np.zeros_like(x)
+        step[j] = 1e-5 * max(1., abs(x[j]))
+        high = trial.engine.evaluate(x + step, False)[0][0]
+        low = trial.engine.evaluate(x - step, False)[0][0]
+        np.testing.assert_allclose(matrix[j + 1], (high - low) / (2 * step[j]),
+                                   rtol=2e-6, atol=2e-11)
+    monkeypatch.setenv("OPTOMECH_NUM_THREADS", "4")
+    parallel = _Trials(prepared, 4096, fields)
+    np.testing.assert_array_equal(parallel.engine.evaluate(x, True)[0], matrix)
+    _, dense = prepared.optimize(fields_deg=fields, history=True)
+    monkeypatch.setenv("OPTOMECH_JACOBIAN_MIB", "1")
+    _, streamed = prepared.optimize(fields_deg=fields, history=True)
+    assert dense["history"]
+    assert streamed["history"] == dense["history"]
 
 
 def test_ordered_memory_limits(monkeypatch):

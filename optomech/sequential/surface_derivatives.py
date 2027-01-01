@@ -216,7 +216,7 @@ class SurfaceDerivatives:
         for block in self.blocks(trace, field, changes, bundles, slopes, index):
             if block is None:
                 return None
-            mean += native.surface_reduce(*block, center, power, None, False)
+            mean += native.surface_reduce(*block, center, power, None, False, workers())
             del block
         mean /= power
         if name.startswith("centroid"):
@@ -229,7 +229,7 @@ class SurfaceDerivatives:
             for block in self.blocks(trace, field, changes, bundles, slopes, index):
                 if block is None:
                     return None
-                total += native.surface_reduce(*block, center, power, mean, gram)
+                total += native.surface_reduce(*block, center, power, mean, gram, workers())
                 del block
             if gram:
                 return total[:, :-1], total[:, -1]

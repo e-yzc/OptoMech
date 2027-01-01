@@ -162,8 +162,23 @@ per-call limit.
 The second budget bounds one dense residual and Jacobian, including space
 for a possible numerical fallback. A lens list with R residual rows and V
 variables needs 8 × R × (V + 1) bytes. Each zero-target spot contributes
-two rows per ray. The solver rejects models above the limit. Other arrays,
-cached rays, solver copies and concurrent solves require additional memory.
+two rows per ray. For example, 100 variables, three fields, three wavelengths
+and 32,768 rays need 454.5 MiB for the dense model.
+
+For spherical lens lists with 24–256 variables and a cached pupil (up to
+131,072 rays), the active-set solver can split an oversized analytical model
+into groups of fields and wavelengths. Each field and wavelength pair must
+fit individually, and the complete residual must fit. The solver combines
+the groups in the usual summation order and can retrace them during step
+correction. Lowering the budget can therefore increase runtime. Numerical
+differences, explicit Jacobian requests and the projected and trust-region
+solvers still require the dense model to fit. Other arrays, cached rays,
+solver copies and concurrent solves require additional memory.
+
+Workers share strips of rays across fields and wavelengths. For at least
+24 variables, when workspace permits, the analytical spot calculation
+propagates sensitivities of detector coordinates and transmitted power
+backwards through the lens train. Smaller models use forward derivatives.
 
 WebAssembly and 32-bit builds keep fixed limits of 16 MiB and 32 million
 double values. These are also the defaults if RAM detection fails.

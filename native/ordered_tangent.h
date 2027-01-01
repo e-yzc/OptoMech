@@ -23,33 +23,45 @@ struct Tangent {
 };
 
 template<unsigned width>
-bool differentiate_kernel(const Face& face, std::size_t k, std::size_t n,
-                               const Columns& a, const Columns& b,
-                               const std::vector<Variation>& vars, Tangent* tangent) {
-    const double c=face.curvature, mu=face.ratio;
+struct FaceFactors {
     // Factors shared by all active columns. The spherical surface normal
     // m = c*(x,y,h) - ez has unit length on the surface, including a plane.
     double travel[strip], sx[strip], sy[strip], tx[strip], ty[strip], inv_z[strip];
     double hit[strip], g[strip], dg[strip], dlog[strip];
-    for (std::size_t i=0;i<n;++i) {
-        const double mx=c*b.x[i], my=c*b.y[i], mz=c*(b.z[i]-face.vertex)-1.;
-        const double u=-(mx*a.dx[i]+my*a.dy[i]+mz*a.dz[i]);
-        const double v=-(mx*b.dx[i]+my*b.dy[i]+mz*b.dz[i]);
-        if (!(u>1e-8 && v>1e-8 && a.dz[i]>1e-8 && b.dz[i]>1e-8)) return false;
-        inv_z[i]=1./a.dz[i];
-        travel[i]=(b.z[i]-a.z[i])*inv_z[i];
-        sx[i]=a.dx[i]*inv_z[i]; sy[i]=a.dy[i]*inv_z[i];
-        tx[i]=b.dx[i]/b.dz[i]; ty[i]=b.dy[i]/b.dz[i];
-        hit[i]=a.dz[i]/u;
-        g[i]=mu*u-v;
-        dg[i]=mu-mu*mu*u/v;
-        // v^2=1-mu^2*(1-u^2). Differentiate both Fresnel amplitudes
-        // with respect to u before averaging the reflected powers.
-        const double ds=mu*u+v, dp=u+mu*v;
-        const double rs=g[i]/ds, rp=(u-mu*v)/dp;
-        const double factor=2*mu*(1-mu*mu)/v;
-        dlog[i]=-factor*(rs/(ds*ds)+rp/(dp*dp))/(1-.5*(rs*rs+rp*rp));
+
+    bool compute(const Face& face,std::size_t n,const Columns& a,const Columns& b) {
+        const double c=face.curvature, mu=face.ratio;
+        for (std::size_t i=0;i<n;++i) {
+            const double mx=c*b.x[i], my=c*b.y[i], mz=c*(b.z[i]-face.vertex)-1.;
+            const double u=-(mx*a.dx[i]+my*a.dy[i]+mz*a.dz[i]);
+            const double v=-(mx*b.dx[i]+my*b.dy[i]+mz*b.dz[i]);
+            if (!(u>1e-8 && v>1e-8 && a.dz[i]>1e-8 && b.dz[i]>1e-8)) return false;
+            inv_z[i]=1./a.dz[i];
+            travel[i]=(b.z[i]-a.z[i])*inv_z[i];
+            sx[i]=a.dx[i]*inv_z[i]; sy[i]=a.dy[i]*inv_z[i];
+            tx[i]=b.dx[i]/b.dz[i]; ty[i]=b.dy[i]/b.dz[i];
+            hit[i]=a.dz[i]/u;
+            g[i]=mu*u-v;
+            dg[i]=mu-mu*mu*u/v;
+            // v^2=1-mu^2*(1-u^2). Differentiate both Fresnel amplitudes
+            // with respect to u before averaging the reflected powers.
+            const double ds=mu*u+v, dp=u+mu*v;
+            const double rs=g[i]/ds, rp=(u-mu*v)/dp;
+            const double factor=2*mu*(1-mu*mu)/v;
+            dlog[i]=-factor*(rs/(ds*ds)+rp/(dp*dp))/(1-.5*(rs*rs+rp*rp));
+        }
+        return true;
     }
+};
+
+template<unsigned width>
+bool differentiate_kernel(const Face& face, std::size_t k, std::size_t n,
+                               const Columns& a, const Columns& b,
+                               const std::vector<Variation>& vars, Tangent* tangent) {
+    const double c=face.curvature, mu=face.ratio;
+    FaceFactors<width> factors;
+    if (!factors.compute(face,n,a,b)) return false;
+    const auto& [travel,sx,sy,tx,ty,inv_z,hit,g,dg,dlog]=factors;
     for (std::size_t j=0;j<vars.size();++j) {
         if (vars[j].face>k && vars[j].dependent>k) continue;
         const double dc=vars[j].dc(k);

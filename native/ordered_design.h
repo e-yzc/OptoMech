@@ -1,11 +1,11 @@
 #pragma once
 #include "ordered_derivatives.h"
 #include "ordered_memory.h"
+#include "ordered_normal.h"
 #include "ordered_solve.h"
 #include "damped_search.h"
 #include "prescription.h"
 #include <memory>
-#include <exception>
 
 namespace om::ordered {
 using Column = std::vector<double>;
@@ -16,6 +16,8 @@ struct Evaluation {
     Column data; // residuals followed by contiguous Jacobian columns
     Column measured;
     bool constant_jacobian=false;
+    Column normal; // scaled gradient followed by its symmetric Gram matrix
+    Replay replay;
 };
 
 struct Design {
@@ -90,8 +92,9 @@ struct Design {
                 }
                 spectra.push_back(spectrum);
                 rows+=spectrum.rows;
-                if (rows>memory.jacobian/sizeof(double)/(initial.size()+1))
-                    throw std::invalid_argument("Sequential Jacobian exceeds memory budget. Reduce rays, variables or wavelengths or increase OPTOMECH_JACOBIAN_MIB");
+                if (rows>memory.jacobian/sizeof(double) ||
+                    (streamable() ? spectrum.rows : rows)>panel_limit())
+                    throw std::invalid_argument(model_limit);
             }
         }
         // A final air gap moves only the detector. Keep the exit rays for
@@ -109,6 +112,17 @@ struct Design {
                     s.exit_rays=std::move(data);
             }
         }
+    }
+
+    static constexpr auto model_limit="Sequential Jacobian exceeds memory budget. Reduce rays, "
+                                      "variables or wavelengths or increase OPTOMECH_JACOBIAN_MIB";
+
+    bool streamable() const {
+        return initial.size()>=24 && initial.size()<=256 && !pupil_cache.empty();
+    }
+
+    std::size_t panel_limit() const {
+        return memory.jacobian/sizeof(double)/(initial.size()+1);
     }
 
     double launch() const { return -std::max(1.,spec.lenses.front().diameter); }
@@ -178,10 +192,11 @@ struct Design {
     // Combine signed spherical spots with paraxial goals. Retain the
     // numerical path for OPD, nonzero spot targets and singular rays.
     template<bool derivatives>
-    bool spot_evaluation(std::vector<Face>& faces, Evaluation& out) const {
+    bool spot_evaluation(std::vector<Face>& faces, Evaluation& out,
+                         std::size_t begin,std::size_t end,std::size_t stride) const {
         if (pupil_cache.empty()) return false;
         for (const auto& f:faces) if (f.profile) return false;
-        for (const auto& s:spectra) for (const auto& g:s.goals)
+        for (auto i=begin;i<end;++i) for (const auto& g:spectra[i].goals)
             if (g.measure==opd_rms || (g.measure==spot_radius && g.target!=0)) return false;
         std::vector<Variation> vars;
         if constexpr (derivatives) for (std::size_t j=0;j<lenses.size();++j) {
@@ -208,38 +223,48 @@ struct Design {
                 v.dependent=k;
             }
         }
-        out.data.resize(rows*(1+vars.size()));
+        out.data.resize(stride*(1+vars.size()));
         // Small pupils may have only one or two strips. Spread heavy
         // Jacobians across independent spectra without nesting thread pools.
-        const bool heavy=double(rays)*vars.size()*faces.size()*spectra.size()>=200000;
-        const auto work=spot_work(memory.workspace,rays,vars.size(),workers,heavy ? spectra.size() : 1);
-        const auto jobs=work.spectra;
-        const auto inner=jobs==1 ? workers : 1;
-        auto evaluate=[&](const Spectrum& s,std::vector<Face>& faces,
-                          std::size_t offset,double* measured) {
+        const bool heavy=double(rays)*vars.size()*faces.size()*(end-begin)>=200000;
+        const auto work=spot_work(memory.workspace,rays,vars.size(),workers,heavy ? (end-begin) : 1,faces.size());
+        std::size_t goals=0;
+        for (auto i=begin;i<end;++i) goals+=spectra[i].goals.size();
+        out.measured.resize(goals);
+        std::vector<SpotTask> tasks;
+        tasks.reserve(work.spectra);
+        auto flush=[&](const std::vector<Variation>& columns,std::size_t first) {
+            const bool valid=evaluate_window<derivatives>(tasks,columns,launch(),spec.pupil,rays,batch,
+                                                        work.strips,pupil_cache.data(),stride,first,work.reverse);
+            tasks.clear();
+            return valid;
+        };
+        std::size_t offset=0;
+        auto* measured=out.measured.data();
+        for (auto index=begin;index<end;++index) {
+            const auto& s=spectra[index];
             set_indices(faces,s.colour);
             bool traced=false;
             for (const auto& g:s.goals) {
                 auto* row=out.data.data()+offset;
                 if (g.measure==spot_radius) {
-                    double rms;
-                    auto trace_columns=[&](const std::vector<Variation>& columns,std::size_t first) {
-                        return evaluate_spot<derivatives>(faces,columns,launch(),spec.pupil,rays,batch,
-                            work.strips,s.field,pupil_cache.data(),s.exit_rays.get(),g.weight,rows,row,rms,first);
+                    auto enqueue=[&](std::size_t columns) {
+                        tasks.emplace_back(faces,s.field,launch(),s.exit_rays.get(),g.weight,
+                                           row,*measured,rays,columns);
                     };
                     if (work.columns==vars.size()) {
-                        if (!trace_columns(vars,0)) return false;
+                        enqueue(vars.size());
+                        if (tasks.size()==work.spectra && !flush(vars,0)) return false;
                     } else {
-                        // Replay the same rays for each column tile. The residual
-                        // is identical, and each tile writes disjoint slopes.
                         std::vector<Variation> tile;
                         tile.reserve(work.columns);
                         for (std::size_t j=0;j<vars.size();j+=work.columns) {
                             tile.assign(vars.begin()+j,vars.begin()+std::min(j+work.columns,vars.size()));
-                            if (!trace_columns(tile,j)) return false;
+                            enqueue(tile.size());
+                            if (!flush(tile,j)) return false;
                         }
                     }
-                    *measured++=rms;
+                    ++measured;
                     traced=true;
                 } else {
                     const auto [bfl,efl]=focal_lengths(faces);
@@ -248,44 +273,18 @@ struct Design {
                     *measured++=value;
                     row[0]=std::sqrt(g.weight)*(value-g.target);
                     for (std::size_t j=0;j<vars.size();++j)
-                        row[(j+1)*rows]=std::sqrt(g.weight)*focal_slope(faces,vars[j],back);
+                        row[(j+1)*stride]=std::sqrt(g.weight)*focal_slope(faces,vars[j],back);
                 }
                 offset+=g.rows(rays);
             }
             // A focal-only objective still requires every active ray to arrive.
             if (!traced) {
-                const auto check=trace(faces,launch(),spec.pupil,1.,0.,rays,batch,inner,
+                const auto check=trace(faces,launch(),spec.pupil,1.,0.,rays,batch,workers,
                                        nullptr,nullptr,0,nullptr,nullptr,s.field,pupil_cache.data());
                 if (check.counts[detected]!=rays || !(std::get<0>(check.metrics())>0)) return false;
             }
-            return true;
-        };
-        struct Range { std::size_t row,goal; };
-        std::vector<Range> ranges;
-        std::size_t row=0,goal=0;
-        for (const auto& s:spectra) {
-            ranges.push_back({row,goal});
-            for (const auto& g:s.goals) row+=g.rows(rays);
-            goal+=s.goals.size();
         }
-        out.measured.resize(goal);
-        std::vector<std::exception_ptr> errors(jobs);
-        std::atomic<bool> failed{false};
-        parallel_for(jobs,jobs,[&](auto first,auto last) {
-            try {
-                auto local=jobs==1 ? std::vector<Face>{} : faces;
-                for (auto i=first*spectra.size()/jobs;i<last*spectra.size()/jobs;++i) {
-                    if (failed) return;
-                    if (!evaluate(spectra[i],jobs==1 ? faces : local,ranges[i].row,
-                                  out.measured.data()+ranges[i].goal)) {
-                        failed=true;
-                        return;
-                    }
-                }
-            } catch (...) { errors[first]=std::current_exception(); }
-        });
-        for (const auto& error:errors) if (error) std::rethrow_exception(error);
-        if (failed) return false;
+        if (!flush(vars,0)) return false;
         for (double v:out.data) if (!std::isfinite(v)) return false;
         // A detector translation leaves every transmitted direction and
         // power unchanged. Subtracting the weighted centroid is linear too.
@@ -293,14 +292,57 @@ struct Design {
         return true;
     }
 
+    // Stream complete spectra, retaining all wavelengths and fields in
+    // their original order. A trial correction can replay the same panels
+    // for Jp and J^T e without keeping the full Jacobian alive.
+    bool panels(const Column& point,const PanelConsumer& consume,Column* measured) const {
+        auto faces=faces_of(prescription_at(point));
+        std::size_t offset=0;
+        for (std::size_t begin=0;begin<spectra.size();) {
+            auto end=begin;
+            std::size_t count=0;
+            while (end<spectra.size() && spectra[end].rows<=panel_limit()-count)
+                count+=spectra[end++].rows;
+            Evaluation part;
+            if (end==begin || !spot_evaluation<true>(faces,part,begin,end,count)) return false;
+            if (measured) measured->insert(measured->end(),part.measured.begin(),part.measured.end());
+            for (std::size_t j=0;j<scale.size();++j) {
+                auto* column=part.data.data()+(j+1)*count;
+                for (std::size_t i=0;i<count;++i) column[i]*=scale[j];
+            }
+            consume(offset,count,part.data.data());
+            offset+=count;
+            begin=end;
+        }
+        return true;
+    }
+
+    Evaluation linearize(const Column& point,Evaluation prior={}) const {
+        if (rows<=panel_limit()) return evaluate(point,true,std::move(prior));
+        if (!streamable()) throw std::invalid_argument(model_limit);
+        Evaluation block;
+        block.data.resize(rows);
+        NormalTree tree(rows,scale.size(),workers,true);
+        if (!panels(point,[&](auto offset,auto count,const double* data) {
+            std::copy_n(data,count,block.data.data()+offset);
+            tree.add(data,count);
+        },&block.measured)) throw std::invalid_argument(model_limit);
+        block.normal=tree.finish();
+        block.replay=[this,point](const PanelConsumer& consume) {
+            if (!panels(point,consume,nullptr)) throw std::invalid_argument(model_limit);
+        };
+        return block;
+    }
+
     Evaluation evaluate(Column x, bool derivatives, Evaluation prior={}, bool forward=false) const {
+        if (derivatives && rows>panel_limit()) throw std::invalid_argument(model_limit);
         Tables tables{faces_of(prescription_at(x))};
         // Trial points only need residuals. Use the same strip projection
         // as the Jacobian, without propagating or storing any tangents.
         {
             Evaluation exact;
-            if (derivatives ? spot_evaluation<true>(tables.front(),exact)
-                            : spot_evaluation<false>(tables.front(),exact)) return exact;
+            if (derivatives ? spot_evaluation<true>(tables.front(),exact,0,spectra.size(),rows)
+                            : spot_evaluation<false>(tables.front(),exact,0,spectra.size(),rows)) return exact;
         }
         Column spans;
         if (derivatives) tables.reserve(1+2*x.size());
@@ -367,11 +409,13 @@ struct Design {
         return true;
     }
 
-    Evaluation start_search() const {
-        if (limits.empty()) return evaluate(initial,true);
-        auto first=evaluate(initial,false);
-        if (target_met(first.measured)) return first;
-        return evaluate(initial,true,std::move(first));
+    Evaluation start_search(bool stream=false) const {
+        Evaluation first;
+        if (!limits.empty()) {
+            first=evaluate(initial,false);
+            if (target_met(first.measured)) return first;
+        }
+        return stream ? linearize(initial,std::move(first)) : evaluate(initial,true,std::move(first));
     }
 
     std::string objectives_json(const Column& measured) const;

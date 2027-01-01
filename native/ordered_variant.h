@@ -1,6 +1,6 @@
 #pragma once
 #include "ordered_box.h"
-#include "ordered_tangent.h"
+#include "ordered_normal.h"
 #include "parallel.h"
 #include "reduction.h"
 #include <optional>
@@ -41,29 +41,51 @@ struct Model {
     const double* r;
     std::size_t n,rows,workers;
     Column g,a,b,H,D;
+    Replay replay;
     double gradient=0;
 
     const double* jac(std::size_t i) const {return r+(i+1)*rows;}
 
-    template<class Design>
-    Model(const Design& design, const Column& x, Column& data):
-        lo(design.lo),hi(design.hi),scale(design.scale),r(data.data()),
-        n(x.size()),rows(design.rows),workers(design.workers),g(n),a(n),b(n) {
+    template<class Design,class Block>
+    Model(const Design& design, const Column& x, Block& block):
+        lo(design.lo),hi(design.hi),scale(design.scale),r(block.data.data()),
+        n(x.size()),rows(design.rows),workers(design.workers),g(n),a(n),b(n),replay(block.replay) {
         if (!n || n>4096) throw std::invalid_argument("Invalid sequential model dimension");
+        for (auto v:scale) if (!(v>0 && std::isfinite(v)))
+            throw std::invalid_argument("Invalid sequential variable range");
+        auto products=std::move(block.normal);
+        if (!replay) {
+            auto& data=block.data;
+            const bool tiled=n>=24 && n<=256 && rows>=8192;
+            parallel_for(n,tiled ? workers : 1,[&](auto first,auto last) {
+                for (auto i=first;i<last;++i) {
+                    auto col=data.data()+(i+1)*rows;
+                    for (std::size_t j=0;j<rows;++j) col[j]*=scale[i];
+                    if (!tiled) g[i]=dot(col,r,rows);
+                }
+            });
+            if (tiled) {
+                NormalTree tree(rows,n,workers,true);
+                tree.add(data.data(),rows);
+                products=tree.finish();
+            }
+        }
+        if (!products.empty()) H.assign(products.begin()+n,products.end());
         for (std::size_t i=0;i<n;++i) {
-            if (!(scale[i]>0 && std::isfinite(scale[i])))
-                throw std::invalid_argument("Invalid sequential variable range");
-            auto col=data.data()+(i+1)*rows;
-            for (std::size_t j=0;j<rows;++j) col[j]*=scale[i];
-            g[i]=checked(dot(col,r,rows));
+            g[i]=checked(products.empty() ? g[i] : products[i]);
             a[i]=(lo[i]-x[i])/scale[i];
             b[i]=(hi[i]-x[i])/scale[i];
             if (!((x[i]==lo[i] && g[i]>0) || (x[i]==hi[i] && g[i]<0)))
                 gradient=std::max(gradient,std::abs(g[i]));
         }
         if (gradient<=1e-14) return;
-        H.resize(n*n);
+        if (H.empty()) dense_gram();
         D.resize(n);
+        for (std::size_t i=0;i<n;++i) D[i]=std::max(checked(H[i*n+i]),1e-12);
+    }
+
+    void dense_gram() {
+        H.resize(n*n);
         // Pair long and short rows of the triangle to balance workers without
         // changing any dot product's reduction order.
         auto row=[&](std::size_t i) {
@@ -81,7 +103,6 @@ struct Model {
                 if (i!=n-1-i) row(n-1-i);
             }
         });
-        for (std::size_t i=0;i<n;++i) D[i]=std::max(checked(H[i*n+i]),1e-12);
     }
 
     Column step(double damping,bool trust,bool limit_rank_work=false) const {
@@ -103,10 +124,14 @@ struct Model {
 
     Column apply(const Column& p) const {
         Column out(rows);
-        for (std::size_t i=0;i<n;++i) {
-            const auto* col=jac(i);
-            for (std::size_t j=0;j<rows;++j) out[j]+=p[i]*col[j];
-        }
+        auto panel=[&](std::size_t offset,std::size_t count,const double* data) {
+            for (std::size_t i=0;i<n;++i) {
+                const auto* col=data+(i+1)*count;
+                for (std::size_t j=0;j<count;++j) out[offset+j]+=p[i]*col[j];
+            }
+        };
+        if (replay) replay(panel);
+        else panel(0,rows,r);
         return out;
     }
 
@@ -131,8 +156,15 @@ struct Model {
         for (std::size_t j=0;j<rows;++j) error[j]=raw[j]-r[j]-error[j];
         if (std::sqrt(squared(error))<=1e-5*std::sqrt(pred)) return {};
         Column d(n);
+        if (replay) {
+            NormalTree tree(rows,n,workers,false);
+            replay([&](auto offset,auto count,const double* data) {
+                tree.add(data,count,error.data()+offset);
+            });
+            d=tree.finish();
+        }
         for (std::size_t i=0;i<n;++i) {
-            d[i]=-dot(jac(i),error.data(),rows)/D[i];
+            d[i]=-(replay ? d[i] : dot(jac(i),error.data(),rows))/D[i];
             if ((y[i]==lo[i] && d[i]<0) || (y[i]==hi[i] && d[i]>0)) d[i]=0;
         }
         auto h=apply(d);
@@ -232,6 +264,7 @@ std::pair<Column,std::string> solve_variant(const Design& design,Observer&& obse
             prior.data.insert(prior.data.end(),constant_column.begin(),constant_column.end());
             return prior;
         }
+        if (!trust) return design.linearize(point,std::move(prior));
         if (!forward) return design.evaluate(point,true,std::move(prior));
         try {
             return design.evaluate(point,true,std::move(prior),true);
@@ -242,7 +275,7 @@ std::pair<Column,std::string> solve_variant(const Design& design,Observer&& obse
             return design.evaluate(point,true);
         }
     };
-    auto block=forward ? refresh(x) : design.start_search();
+    auto block=forward ? refresh(x) : design.start_search(!trust);
     if (block.constant_jacobian)
         constant_column.assign(block.data.begin()+design.rows,block.data.end());
     auto score=[&](const Block& v){
@@ -287,7 +320,7 @@ std::pair<Column,std::string> solve_variant(const Design& design,Observer&& obse
             --cycle;
         };
         if (cycle==3 && !s.trigger) damping/=30;
-        const variant::Model model(design,x,block.data);
+        const variant::Model model(design,x,block);
         if (model.gradient<=1e-14) {
             if (trust && !central) {confirm(); continue;}
             s.converged=!trust || variant::visible(model);

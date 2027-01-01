@@ -381,9 +381,9 @@ void bind_ordered(nb::module_& m) {
     };
     using Slopes=om::Array<const double,-1,-1,3>;
     m.def("surface_reduce", [](Matrix rays,Slopes slopes,Coordinates center,double power,
-                              std::optional<Matrix> mean,bool gram) {
+                              std::optional<Matrix> mean,bool gram,std::size_t workers) {
         const auto n=rays.shape(0),m=slopes.shape(0);
-        if (!n || !m || m>256 || rays.shape(1)!=9 || slopes.shape(1)!=n ||
+        if (!workers || !n || !m || m>256 || rays.shape(1)!=9 || slopes.shape(1)!=n ||
             !(power>0) || (mean && (mean->shape(0)!=m || mean->shape(1)!=3)))
             throw nb::value_error("Invalid surface reduction dimensions or power");
         om::check_rows(n,rays);
@@ -393,11 +393,11 @@ void bind_ordered(nb::module_& m) {
         {
             nb::gil_scoped_release release;
             if (mean) surface::normal(rays.data(),slopes.data(),n,m,center[0],center[1],power,
-                                      mean->data(),gram,out.data());
-            else surface::moments(rays.data(),slopes.data(),n,m,center[0],center[1],out.data());
+                                      mean->data(),gram,out.data(),workers);
+            else surface::moments(rays.data(),slopes.data(),n,m,center[0],center[1],out.data(),workers);
         }
         return out.array();
-    },"rays"_a.noconvert(),"slopes"_a.noconvert(),"center"_a,"power"_a,"mean"_a,"gram"_a);
+    },"rays"_a.noconvert(),"slopes"_a.noconvert(),"center"_a,"power"_a,"mean"_a,"gram"_a,"workers"_a=1);
     using Change=std::tuple<std::size_t,int,double>;
     m.def("model_glass_gradient", [](double nd,double vd,double wavelength) {
         using om::ad::Dual;

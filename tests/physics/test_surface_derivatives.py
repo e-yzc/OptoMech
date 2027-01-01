@@ -12,6 +12,22 @@ from optomech.sequential.exchange import Face, System
 from optomech.sequential.surface_optimize import _Problem
 
 
+def test_parallel_surface_products():
+    from optomech._native import native
+
+    rng = np.random.default_rng(121)
+    rays = rng.random((4097, 9))
+    slopes = rng.normal(size=(100, len(rays), 3))
+    power = rays[:, 5].sum()
+    args = rays, slopes, (0.5, 0.5), power
+    mean = native.surface_reduce(*args, None, False, 1)
+    np.testing.assert_array_equal(native.surface_reduce(*args, None, False, 4), mean)
+    mean /= power
+    for gram in (False, True):
+        single = native.surface_reduce(*args, mean, gram, 1)
+        np.testing.assert_array_equal(native.surface_reduce(*args, mean, gram, 4), single)
+
+
 def var(i, key, lo, hi):
     return dict(surface=i, vary=key, bounds=[lo, hi])
 
