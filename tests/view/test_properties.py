@@ -2,11 +2,12 @@
 
 import shutil
 import subprocess
-from pathlib import Path
 
 import pytest
 
-PAGE = (Path(__file__).parents[2] / "optomech/view/static/index.html").read_text()
+from optomech.view.assets import page_source
+
+PAGE = page_source("index.html")
 pytestmark = pytest.mark.skipif(not shutil.which("node"), reason="Node.js needed for viewer interactions")
 
 

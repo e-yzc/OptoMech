@@ -47,13 +47,14 @@ def test_michelson_piston_changes_the_port_without_aberration(move, fringe):
 
 
 def test_mixed_monitor_crossings_do_not_sum_a_single_field(monkeypatch):
+    from optomech.analysis import detector_report
     from optomech.analysis import report as analysis
 
     def no_sum(*args, **kwargs):
         pytest.fail("opposing monitor fields must not be summed")
 
     monkeypatch.setattr(analysis, "measured_beam", no_sum)
-    monkeypatch.setattr(analysis, "field_stokes", no_sum)
+    monkeypatch.setattr(detector_report, "field_stokes", no_sum)
     data = {"sources": [gaussian(0.5, rays=200, polarization={"linear_deg": 0})],
             "elements": [monitor(25), {"name": "mirror", "type": "mirror", "position": [50, 0, 0],
                                        "yaw_deg": 180, "diameter": 20}]}

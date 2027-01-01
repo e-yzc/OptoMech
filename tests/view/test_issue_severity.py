@@ -5,12 +5,12 @@ import subprocess
 
 import pytest
 
-from optomech.view import server
+from optomech.view.assets import page_source
 
 
 @pytest.mark.skipif(not shutil.which("node"), reason="Node.js needed for the viewer client")
 def test_draft_collisions_and_duplicate_warnings():
-    html = server._PAGE.read_text(encoding="utf-8")
+    html = page_source("index.html")
 
     def function(name):
         start = html.index(f"function {name}(")

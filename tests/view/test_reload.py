@@ -21,6 +21,13 @@ def test_module_discovery_and_revision(tmp_path, monkeypatch):
     (tmp_path / "component.js").write_text("export const component = true")
     assert assets.revision() != before
     assert list(assets.interface_files()) == ["/component.js"]
+    (tmp_path / "inline").mkdir()
+    (tmp_path / "index.html").write_text("<!-- @include panel.html -->\n// @include events.js")
+    (tmp_path / "inline/panel.html").write_text("<button></button>")
+    before = assets.revision()
+    (tmp_path / "inline/events.js").write_text("start();")
+    assert assets.revision() != before
+    assert assets.page_source("index.html") == "<button></button>\nstart();"
 
 
 def test_worker_handoff_keeps_both_stacks_until_external_change(tmp_path):

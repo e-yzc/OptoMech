@@ -1,0 +1,69 @@
+<dialog id="partDialog" aria-labelledby="partHeading" class="docked">
+  <form id="partForm">
+    <div class="row"><h1 id="partHeading"></h1>
+      <button type="button" class="btn" id="partDock" style="margin-left:auto">Expand</button>
+    </div>
+    <div id="replaceHint" class="meta" hidden></div>
+    <div id="pickerBody">
+      <div>
+        <fieldset id="opticFields">
+          <details id="partFilters"><summary>Filters</summary>
+          <div class="row"><label>Category<select id="category"></select></label><label>Size<select id="size"></select></label></div>
+          <div class="row"><label>Coating<select id="coat"></select></label><label>Band includes (nm)<input type="number" id="partBand" step="any" placeholder="Any wavelength"></label></div>
+          <div class="row" id="focalFilters">
+            <label>Min EFL (mm)<input type="number" step="any" id="eflMin"></label>
+            <label>Max EFL (mm)<input type="number" step="any" id="eflMax"></label>
+          </div></details>
+          <input type="search" id="partQuery" aria-label="Search catalog" placeholder="Search optics or analysis components">
+          <button id="analysisMatch" type="button" class="btn" hidden>Analysis › Monitor Beam profile and throughput</button>
+          <div class="row"><span id="partCount" class="meta"></span><button id="clearFilters" type="button" class="btn">Clear filters</button></div>
+          <label>Sort by<select id="partSort">
+            <option value="">Collection order</option><option value="part_number">Part number</option>
+            <option value="efl">Focal length ↑</option><option value="-efl">Focal length ↓</option>
+            <option value="diameter">Diameter</option><option value="coating">Coating</option>
+            <option value="wavelength">Wavelength (lower bound)</option>
+          </select></label>
+          <div role="listbox" id="partChoice" aria-label="Catalog part"></div>
+          <div id="partInfo"></div><div class="meta" id="specs"></div>
+          <div class="row" id="specific"></div>
+          <div id="replacementChanges" role="status"></div>
+        </fieldset>
+        <fieldset id="sourceFields">
+          <label>Beam type<select id="sourceType"><option value="collimated">Collimated</option><option value="gaussian">Gaussian</option><option value="point">Point</option></select></label>
+          <div class="row"><label>Wavelengths (nm)<input id="sourceNm" type="text" placeholder="488, 532, 640" required></label><label>Rays per wavelength<input id="sourceRays" type="number" min="1" required></label></div>
+          <div id="sourceSize"></div>
+          <label id="flatField"><input type="checkbox" id="diffraction">Trace diffraction and interference (200+ rays)</label>
+          <div class="row"><label>Power<input id="sourcePower" type="number" value="1" step="any" required></label></div>
+        </fieldset>
+        <fieldset id="monitorFields">
+          <p>Measure beam profile, interference and throughput without blocking the beam. Leave a gap from optical surfaces.</p>
+          <label>Record crossings<select id="crossings"><option value="forward">Forward along normal</option><option value="backward">Backward against normal</option><option value="both">Both directions</option></select></label>
+          <label>Aperture<select id="shape"><option value="round">Circular</option><option value="rect">Rectangular</option></select></label>
+          <div class="row"><label><span id="widthLabel">Diameter (mm)</span><input id="planeWidth" type="number" min="0.000001" step="any" value="10" required></label>
+          <label id="heightLabel" hidden>Height (mm)<input id="planeHeight" type="number" min="0.000001" step="any" value="10" required disabled></label></div>
+        </fieldset>
+      </div>
+      <div>
+        <details id="preview"><summary>3D model</summary><canvas id="model"></canvas><div id="modelStatus" class="meta"></div></details>
+        <fieldset id="placement">
+          <div id="placementHint" class="meta"></div>
+          <label id="focusAnchorRow" hidden>At a focal marker, place the
+            <select id="focusAnchor">
+              <option value="center">Lens center</option>
+              <option value="0">Front focus (F)</option>
+              <option value="1">Rear focus (F′)</option>
+            </select>
+          </label>
+          <label>Component name<input id="partName" required maxlength="80"></label>
+          <div class="row"><label>Position from<select id="partReference"></select></label>
+            <label><span id="offsetLabel">Axial offset (mm)</span><input type="number" id="partOffset" step="any" value="25" required disabled></label></div>
+          <div class="row"><label>X (mm)<input type="number" id="partX" step="any" required></label><label>Y (mm)<input type="number" id="partY" step="any" required></label><label>Z (mm)<input type="number" id="partZ" step="any" required></label></div>
+          <div class="row"><label>Pitch (°)<input id="partPitch" type="number" value="0" step="any" required></label><label>Yaw (°)<input type="number" id="partYaw" step="any" required value="0"></label></div>
+        </fieldset>
+      </div>
+    </div>
+    <div class="row" style="justify-content:flex-end;flex-wrap:wrap"><div id="partError" role="alert" style="width:100%"></div><span role="status" id="partProgress"></span><button class="btn" type="button" id="partCancel">Cancel</button>
+      <label id="repeatLabel"><input type="checkbox" id="repeatAdd"> Keep open</label>
+      <button class="btn primary" id="partSubmit">Add & trace</button></div>
+  </form>
+</dialog>

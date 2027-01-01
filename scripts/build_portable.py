@@ -103,7 +103,7 @@ def build(*, with_cad=True):
         write_notices(notices, cad=with_cad)
         args.extend(["--add-data", f"{notices}:optomech/view/static"])
         snapshot = Path(stage) / "snapshot.json"
-        subprocess.run([sys.executable, str(ROOT / "optomech/parts/catalog.py"), str(snapshot)], check=True)
+        subprocess.run([sys.executable, "-m", "optomech.parts.catalog", str(snapshot)], cwd=ROOT, check=True)
         args.extend(["--add-data", f"{snapshot}:optomech/parts/catalog"])
         env = os.environ.copy()
         if mac:

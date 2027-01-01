@@ -6,15 +6,16 @@ import subprocess
 import pytest
 
 from optomech.view import server as viewer
+from optomech.view.assets import page_source
 
 
 @pytest.mark.skipif(not shutil.which("node"), reason="Node.js needed for the viewer's client-side tools")
 def test_component_axis_centre_and_finite_table_snaps():
     directory = viewer._PAGE.parent
-    picker = (directory / "picker.js").read_text(encoding="utf-8")
+    picker = (directory / "projection.js").read_text(encoding="utf-8")
     drag = (directory / "interaction.js").read_text(encoding="utf-8")
     script = drag[drag.index("export function unprojectDiagram"):drag.index("export function installDrag")]
-    script += picker[picker.index("function benchPose"):picker.index("export function picker")]
+    script += picker[picker.index("function benchPose"):picker.index("export { benchPose")]
     script += """
 import assert from 'node:assert/strict';
 import {readFileSync} from 'node:fs';
@@ -136,12 +137,12 @@ assert.equal(snap(20.2,.1,2,0).segment,undefined);
 @pytest.mark.skipif(not shutil.which("node"), reason="Node.js needed for the viewer's client-side tools")
 def test_oblique_snap_preview_drag_and_stationary_alt_release():
     directory = viewer._PAGE.parent
-    html = viewer._PAGE.read_text(encoding="utf-8")
-    picker = (directory / "picker.js").read_text(encoding="utf-8")
+    html = page_source("index.html")
+    picker = (directory / "projection.js").read_text(encoding="utf-8")
     drag = (directory / "interaction.js").read_text(encoding="utf-8")
     script = html[html.index("const SCHEMATIC_ZONE"):html.index("// An element as a ray-diagram symbol")]
     script += drag[drag.index("export function unprojectDiagram"):drag.index("export function installDrag")]
-    script += picker[picker.index("function benchPose"):picker.index("export function picker")]
+    script += picker[picker.index("function benchPose"):picker.index("export { benchPose")]
     script += """
 import assert from 'node:assert/strict';
 import {readFileSync} from 'node:fs';
@@ -180,7 +181,9 @@ const requestAnimationFrame=fn=>fn(),cancelAnimationFrame=()=>{};
 const reference={value:'ray'},mode='optic',selected={diameter:10},number=()=>0;
 let drawn, replacement = null;
 const marker=pose=>drawn=pose.position;
+const state=()=>({mode,selected,busy,replacement});
 """
+    picker = (directory / "placement.js").read_text(encoding="utf-8")
     script += picker[picker.index("  const cue = $('snapCue')"):picker.index("  function pose(")]
     script += """
 refresh();

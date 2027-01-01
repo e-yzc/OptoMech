@@ -74,3 +74,36 @@ export function floatingProfile(dialog) {
     }
   };
 }
+
+// The mount editor stays within the stage until the first manual drag.
+export function floatingMount(panel,bar) {
+  let moved = false;
+  let drag;
+  function place(left,top) {
+    panel.style.left = Math.max(6,Math.min(left,innerWidth-panel.offsetWidth-6))+'px';
+    panel.style.top = Math.max(6,Math.min(top,innerHeight-panel.offsetHeight-6))+'px';
+  }
+  panel.addEventListener('pointerdown',() => raiseWindow(panel));
+  bar.onpointerdown = event => {
+    if (!event.isPrimary || event.button || event.target.closest('button')) return;
+    bar.setPointerCapture(event.pointerId);
+    drag = {x:event.clientX-panel.offsetLeft,y:event.clientY-panel.offsetTop};
+  };
+  bar.onpointermove = event => {
+    if (!drag) return;
+    moved = true;
+    panel.style.removeProperty('--mount-room');
+    place(event.clientX-drag.x,event.clientY-drag.y);
+  };
+  bar.onlostpointercapture = () => { drag = null; };
+  function fit() {
+    if (panel.hidden) return;
+    if (moved) { place(panel.offsetLeft,panel.offsetTop); return; }
+    const top = Math.max(6,document.getElementById('stage').getBoundingClientRect().top+8);
+    panel.style.setProperty('--mount-room',Math.max(130,innerHeight-top-8)+'px');
+    place(innerWidth-panel.offsetWidth-8,top);
+  }
+  new ResizeObserver(fit).observe(panel);
+  window.addEventListener('resize',fit);
+  return fit;
+}

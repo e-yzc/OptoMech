@@ -11,9 +11,15 @@ target_include_directories(om_yaml PUBLIC ${yaml})
 target_compile_definitions(om_yaml PUBLIC YAML_DECLARE_STATIC PRIVATE
     YAML_VERSION_MAJOR=0 YAML_VERSION_MINOR=2 YAML_VERSION_PATCH=7 YAML_VERSION_STRING="0.2.7")
 
-add_library(om_core STATIC bill.cpp image_core.cpp fft.cpp barrel.cpp barrel_design.cpp prescription.cpp report.cpp transport.cpp value.cpp records.cpp dispersion.cpp scene.cpp mechanics.cpp
-    mechanics_scene.cpp thermal.cpp thermal_materials.cpp thermal_paths.cpp tolerance.cpp tolerance_robust.cpp tolerance_cost.cpp tolerance_report.cpp tolerance_alignment.cpp tolerance_glass.cpp tolerance_surfaces.cpp geometric.cpp spot.cpp polarization.cpp field_core.cpp wave_scene.cpp
-    attach.cpp beam_power.cpp differentials.cpp ordered_memory.cpp)
+add_library(om_core STATIC
+    bill.cpp image_core.cpp fft.cpp barrel.cpp barrel_design.cpp prescription.cpp prescription_trace.cpp
+    report.cpp report_scene.cpp detector_report.cpp mechanics_report.cpp bench_optimize.cpp
+    transport.cpp transport_tables.cpp value.cpp records.cpp dispersion.cpp scene.cpp
+    mechanics.cpp mechanics_collision.cpp mechanics_scene.cpp mount_stack.cpp
+    thermal.cpp thermal_materials.cpp thermal_paths.cpp
+    tolerance.cpp tolerance_simulation.cpp tolerance_robust.cpp tolerance_cost.cpp tolerance_report.cpp
+    tolerance_alignment.cpp tolerance_glass.cpp tolerance_surfaces.cpp geometric.cpp spot.cpp polarization.cpp
+    field_core.cpp wave_scene.cpp attach.cpp beam_power.cpp differentials.cpp ordered_memory.cpp)
 set_target_properties(om_core PROPERTIES POSITION_INDEPENDENT_CODE ON CXX_VISIBILITY_PRESET hidden)
 target_link_libraries(om_core PRIVATE om_yaml)
 option(OPTOMECH_LAPACK "Use LP64 LAPACK for large rank-deficient ordered steps" ${APPLE})
@@ -55,7 +61,7 @@ if(OPTOMECH_X86_DISPATCH)
         set_source_files_properties(ordered_avx2.cpp PROPERTIES COMPILE_OPTIONS /arch:AVX2)
         set_source_files_properties(ordered_avx512.cpp PROPERTIES COMPILE_OPTIONS /arch:AVX512)
     else()
-        set_property(SOURCE prescription.cpp ordered_bind.cpp ordered_dispatch.cpp ../tests/ordered_simd.cpp
+        set_property(SOURCE prescription_trace.cpp ordered_bind.cpp ordered_dispatch.cpp ../tests/ordered_simd.cpp
             APPEND PROPERTY COMPILE_OPTIONS -march=x86-64)
         set_source_files_properties(ordered_avx2.cpp PROPERTIES COMPILE_OPTIONS "-march=x86-64;-mavx2")
         set_source_files_properties(ordered_avx512.cpp PROPERTIES COMPILE_OPTIONS "-march=x86-64;-mavx512f")
@@ -65,11 +71,10 @@ if(CMAKE_CXX_COMPILER_ID STREQUAL "GNU")
     # The ordered ray loop uses masked roots and divisions. GCC cannot
     # vectorize these while preserving math errno and synchronous FP traps.
     # Preserve signed zeros, NaN/Inf checks and operation order. Keep FMA contraction off.
-    set_property(SOURCE prescription.cpp ordered_bind.cpp ordered_avx2.cpp ../tests/ordered_simd.cpp APPEND PROPERTY
+    set_property(SOURCE prescription_trace.cpp ordered_bind.cpp ordered_avx2.cpp ../tests/ordered_simd.cpp APPEND PROPERTY
         COMPILE_OPTIONS -fno-math-errno -fno-trapping-math)
 endif()
 
-set(parts "${CMAKE_CURRENT_SOURCE_DIR}/../optomech/parts")
 if(OPTOMECH_STANDALONE)
     if(NOT EMSCRIPTEN)
         find_package(Python 3.12 REQUIRED COMPONENTS Interpreter)
@@ -142,6 +147,7 @@ install(TARGETS _optomech_native LIBRARY DESTINATION . RUNTIME DESTINATION .)
 if(SKBUILD_STATE STREQUAL "wheel" AND NOT EMSCRIPTEN)
     set(snapshot "${CMAKE_CURRENT_BINARY_DIR}/snapshot.json")
     add_custom_target(catalog_snapshot ALL
-        COMMAND "${Python_EXECUTABLE}" "${parts}/catalog.py" "${snapshot}" VERBATIM)
+        COMMAND "${Python_EXECUTABLE}" -m optomech.parts.catalog "${snapshot}"
+        WORKING_DIRECTORY "${CMAKE_CURRENT_SOURCE_DIR}/.." VERBATIM)
     install(FILES "${snapshot}" DESTINATION optomech/parts/catalog)
 endif()

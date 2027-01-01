@@ -12,10 +12,14 @@ all validation lives in it (errors say what to change):
   phase.py         gratings and phase plates (orders, blaze, Zernike terms), acousto-optic cells
   polarization.py  polarizers, waveplates, Faraday rotators, polarizing cubes, a source's polarization
   elements.py      an element entry into its surfaces (lenses, mirrors, splitters, filters, detectors)
+  lens_specs.py    lens prescriptions, curvatures and outline checks
+  reflectors.py    mirror and splitter substrates, curvature, power and phase
   apodizer.py      a filter's transmission_profile: graded transmission across its face (soft apertures)
   prism.py         prisms: a convex outline extruded, its faces placed in the element frame
   targets.py       the optimize block: variables and targets
-  build.py         scene_from_dict, load_scene: sources, obstacles, scene-wide checks
+  source_specs.py  source validation and ray launches
+  spectral_checks.py  dispersion, spectra and mode fields across the scene
+  build.py         scene_from_dict, load_scene, obstacles and scene-wide checks
   sequential.py    ordered lens prescriptions for design and bench export
   derive.py        Nominal: copies of a built scene that differ from it only in poses (the tolerance copies)
 """

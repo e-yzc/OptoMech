@@ -11,6 +11,7 @@ from physics_bench import CHIEF_ONLY, EXAMPLE
 
 from optomech import scene_from_dict
 from optomech.view import server as viewer
+from optomech.view.assets import page_source
 
 
 def _optic(**spec):
@@ -38,10 +39,10 @@ def test_cylindrical_lens_mesh_extends_beyond_the_clear_aperture():
 @pytest.mark.skipif(not shutil.which("node"), reason="Node.js needed for the viewer's client-side tools")
 def test_catalog_placement_inverts_spacing_and_snaps_to_real_chief_path():
     directory = viewer._PAGE.parent
-    picker = (directory / "picker.js").read_text(encoding="utf-8")
+    picker = (directory / "projection.js").read_text(encoding="utf-8")
     drag = (directory / "interaction.js").read_text(encoding="utf-8")
     script = drag[drag.index("export function unprojectDiagram"):drag.index("export function installDrag")]
-    script += picker[picker.index("function benchPose"):picker.index("export function picker")]
+    script += picker[picker.index("function benchPose"):picker.index("export { benchPose")]
     script += """
 import assert from 'node:assert/strict';
 import {readFileSync} from 'node:fs';
@@ -89,7 +90,7 @@ assert.equal(benchPose(api,{...event,clientY:65},[10,2,75]).segment,undefined);
 @pytest.mark.skipif(not shutil.which("node"), reason="Node.js needed for the viewer's client-side tools")
 def test_schematic_measurements_and_note_pins_use_world_coordinates():
     """Run the page's tool handlers without WebGL, stubbing the 3D vector and form controls they use."""
-    html = viewer._PAGE.read_text(encoding="utf-8")
+    html = page_source("index.html")
 
     def function(name):
         start = html.index(f"function {name}(")
@@ -172,7 +173,7 @@ assert.deepEqual(physicalPick({name:source.name},true).point.toArray(),[15,22,30
 
 @pytest.mark.skipif(not shutil.which("node"), reason="Node.js needed for the viewer's client-side tools")
 def test_persistent_measurements_follow_drafts_and_survive_reopen():
-    html = viewer._PAGE.read_text()
+    html = page_source("index.html")
     script = viewer._PAGE.with_name("measures.js").read_text()
     for name in ("num", "previewPosition", "physicalPick", "measurePick", "reading", "history"):
         start = html.index(f"function {name}(")

@@ -1,0 +1,410 @@
+.edit {
+  height: 34px;
+  gap: 7px;
+  font-size: 12px;
+  overflow: auto;
+  border-bottom: 0;
+  border-top: 1px solid var(--line)
+}
+
+.edit select {
+  color: white;
+  font: 12px var(--num);
+  height: 23px;
+  padding: 1px 5px
+}
+
+.edit button {
+  padding: 2px 6px
+}
+
+.edit .solid {
+  min-width: 23px
+}
+
+.ana {
+  display: flex;
+  flex-direction: column;
+  min-height: max-content
+}
+
+.spots {
+  display: grid;
+  grid-template-columns: 38px repeat(3, 1fr);
+  padding: 4px 7px 7px;
+  align-items: center;
+  gap: 3px
+}
+
+.spots>span {
+  font: 11px var(--num);
+  text-align: center;
+  padding: 4px 0
+}
+
+.spot {
+  background: #14171b;
+  border: 1px solid #353b42;
+  padding: 0 0 4px;
+  border-radius: 0;
+  font: 12px var(--num);
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 2px
+}
+
+.spot.on {
+  border-color: var(--accent);
+  background: #1b2a35;
+  color: white
+}
+
+.spot svg {
+  overflow: hidden;
+  width: 100%;
+  height: clamp(62px, 10vh, 125px)
+}
+
+.metrics th,
+.metrics td,
+.solve td,
+.solve th {
+  height: 23px;
+  padding-inline: 8px
+}
+
+.metrics td:first-child,
+.solve td:first-child {
+  font: 12px -apple-system, BlinkMacSystemFont, sans-serif;
+  color: #c2cdd6
+}
+
+.metrics td:nth-child(2) {
+  color: #a8b6c4
+}
+
+.metrics .hi {
+  color: var(--accent)
+}
+
+.metrics tr {
+  cursor: default
+}
+
+.info {
+  padding: 8px 10px;
+  line-height: 1.65;
+  color: var(--muted)
+}
+
+.solve .line {
+  height: 31px
+}
+
+.solve button {
+  padding: 2px 5px
+}
+
+.review {
+  margin-top: auto;
+  position: sticky;
+  bottom: 0;
+  border-top: 1px solid var(--line);
+  background: #232930;
+  height: 36px
+}
+
+.review button {
+  padding: 4px 7px
+}
+
+.trace {
+  font-size: 11px
+}
+
+.float {
+  position: fixed;
+  top: 14%;
+  left: 27%;
+  width: 410px;
+  height: 438px;
+  min-width: 310px;
+  min-height: 200px;
+  max-height: 90vh;
+  max-width: 95vw;
+  overflow: auto;
+  resize: both;
+  border: 1px solid #626d78;
+  box-shadow: 0 10px 28px #0009;
+  z-index: 9
+}
+
+.float .strip {
+  cursor: move
+}
+
+.float .spots {
+  flex: 1;
+  grid-template-rows: 26px 1fr 1fr
+}
+
+.float .spot {
+  height: 100%;
+  min-height: 64px
+}
+
+.float .spot svg {
+  height: 0;
+  flex: 1
+}
+
+.float[hidden],
+.mobile {
+  display: none
+}
+
+.float .line {
+  height: 30px
+}
+
+dialog {
+  background: var(--panel);
+  color: var(--text);
+  border: 1px solid #525a63;
+  width: min(470px, 94vw);
+  line-height: 1.6
+}
+
+dialog::backdrop {
+  background: #0008
+}
+
+dialog h2 {
+  font-size: 15px;
+  margin-top: 0
+}
+
+dialog p {
+  color: #c7d2dc
+}
+
+.right {
+  text-align: right
+}
+
+@media(max-height:760px) {
+  .metrics td,
+  .metrics th,
+  .solve td,
+  .solve th {
+    height: 21px
+  }
+
+  .grid td,
+  .grid td button {
+    height: 23px
+  }
+
+  .dock {
+    height: 236px
+  }
+
+  .spot svg {
+    height: 61px
+  }
+}
+
+@media(max-width:1100px) {
+  .optional {
+    display: none
+  }
+
+  .grid {
+    min-width: 600px
+  }
+
+  .grid td button {
+    padding: 0 5px
+  }
+
+  td,
+  th {
+    padding: 0 5px
+  }
+
+  .tools {
+    gap: 3px
+  }
+}
+
+@media(max-width:900px) {
+  main {
+    display: flex;
+    flex-direction: column
+  }
+
+  .mobile {
+    display: flex
+  }
+
+  .desktop {
+    display: none !important
+  }
+
+  article {
+    flex: 1
+  }
+
+  aside {
+    height: 46%;
+    flex: none
+  }
+
+  .showAnalysis .dock,
+  .showAnalysis .grip,
+  main:not(.showAnalysis) aside {
+    display: none
+  }
+
+  .dock {
+    height: 46%
+  }
+
+  .strip,
+  .tools,
+  footer,
+  .line,
+  .tabs {
+    overflow: auto
+  }
+
+  .tools {
+    flex-shrink: 0
+  }
+
+  header {
+    gap: 2px
+  }
+
+  summary {
+    padding: 5px
+  }
+
+  .key {
+    top: 6px;
+    left: 6px;
+    font-size: 10px
+  }
+
+  .spots {
+    grid-template-columns: 35px repeat(3, 1fr)
+  }
+
+  .float {
+    left: 2vw
+  }
+
+  .menu {
+    position: fixed;
+    top: 34px;
+    left: 5px
+  }
+
+  .spot svg {
+    height: 82px
+  }
+}
+
+@media(max-width:540px) {
+  .brand,
+  .logo,
+  .mini {
+    display: none
+  }
+
+  .tools button,
+  .tools select {
+    padding-inline: 4px
+  }
+
+  .grid {
+    min-width: 620px
+  }
+
+  .stage text {
+    font-size: 16px
+  }
+
+  .key {
+    font-size: 9px
+  }
+
+  header .push {
+    font-size: 11px
+  }
+
+  footer {
+    gap: 5px
+  }
+}
+
+input[type=number] {
+  width: 76px;
+  padding: 2px 3px;
+  font: 12px var(--num);
+  cursor: text
+}
+
+textarea {
+  margin: 6px 0;
+  width: 100%;
+  background: #11161a;
+  color: white;
+  font: 13px var(--num)
+}
+
+.solve td {
+  height: 30px
+}
+
+.operand {
+  border-bottom: 3px solid #0c0f12
+}
+
+.operand .line {
+  height: 31px
+}
+
+.ana>.solid {
+  margin: 6px
+}
+
+.line.edit {
+  overflow: auto
+}
+
+.menu {
+  z-index: 15
+}
+
+dialog {
+  width: min(540px, 96vw)
+}
+
+.review {
+  overflow: auto
+}
+
+#idx {
+  width: 115px
+}
+
+dialog:has(.largeplot) {
+  width: min(900px, 96vw);
+  padding: 5px
+}
+
+.largeplot .line {
+  height: 30px
+}

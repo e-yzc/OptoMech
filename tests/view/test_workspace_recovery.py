@@ -6,11 +6,13 @@ from pathlib import Path
 
 import pytest
 
+from optomech.view.assets import page_source
+
 
 @pytest.mark.skipif(not shutil.which("node"), reason="Node.js needed for the viewer's client-side tools")
 def test_workspace_drafts_and_locks_follow_rename_and_clear_on_delete():
     static = Path(__file__).parents[2] / "optomech/view/static"
-    home = (static / "home.html").read_text()
+    home = page_source("home.html")
     script = (static / "recovery.js").read_text() + (static / "components.js").read_text()
     script += home[home.index("const designBase"):home.index("function openDesign")]
     script += """
@@ -124,7 +126,7 @@ for (const standalone of [false,true]) {
 @pytest.mark.skipif(not shutil.which("node"), reason="Node.js needed for the viewer's client-side tools")
 def test_lock_changes_sync_and_undo_preserves_other_windows():
     static = Path(__file__).parents[2] / "optomech/view/static"
-    viewer = (static / "index.html").read_text()
+    viewer = page_source("index.html")
     script = (static / "components.js").read_text()
     script += viewer[viewer.index("const pendingHistory"):viewer.index("function previewPosition(")]
     script += viewer[viewer.index("function restorePending("):viewer.index("function draftEntries(")]
@@ -179,9 +181,8 @@ assert.equal(locks.isLocked('L1'),false);
 
 @pytest.mark.skipif(not shutil.which("node"), reason="Node.js needed for the viewer's client-side tools")
 def test_save_before_close_waits_for_scene_and_keeps_failed_edits():
-    static = Path(__file__).parents[2] / "optomech/view/static"
-    home = (static / "home.html").read_text()
-    viewer = (static / "index.html").read_text()
+    home = page_source("home.html")
+    viewer = page_source("index.html")
     script = """
 import assert from 'node:assert/strict';
 let draft = null, saving = false, pendingNotes = 0, drag = null, version = 1, shownVersion = 1;

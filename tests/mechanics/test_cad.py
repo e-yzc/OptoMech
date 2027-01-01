@@ -170,12 +170,12 @@ def test_new_part_models_have_the_recorded_sizes():
 def test_report_and_export_share_the_collision_check(tmp_path):
     from unittest.mock import patch
 
-    from optomech.mechanics import cad
+    from optomech.mechanics import cad, cad_assembly
 
     scene = mounted_scene([lens("A", 50), lens("B", 58)])
     report = summarize(scene, trace(scene), use_vendor=False)
     # Collision checks during export reuse the two lens bodies already built for STEP.
-    with patch.object(cad, "optic_solid", wraps=cad.optic_solid) as make:
+    with patch.object(cad_assembly, "optic_solid", wraps=cad.optic_solid) as make:
         exported = cad.export_step(scene, tmp_path / "bench.step", table_holes=False, use_vendor=False)
     assert make.call_count == 2
     assert report["collisions"] == exported["collisions"] == cad.scene_collisions(scene, use_vendor=False)["collisions"]

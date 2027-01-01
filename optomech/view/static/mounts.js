@@ -1,4 +1,5 @@
-import { raiseWindow } from './floating.js';
+import { floatingMount, raiseWindow } from './floating.js';
+import { mountForm } from './mount-form.js';
 
 const roles = [
   {key:'optic_mount',kind:'mount',label:'Optic mount',optional:true},
@@ -36,44 +37,20 @@ export function mounting({h,setIssues,getJSON,stepQ,data,entries,preview,apply,p
     bar,scopes,h('div',{class:'mount-content'},boards,info,list),foot);
   document.body.append(panel);
 
-  let names, automatic, records = [], catalog, locks, choices, alternatives, expanded, vendor, board;
+  let names, automatic, records = [], catalog, locks, choices, alternatives, vendor, board;
   const removals = new Set();
   const edited = new Set();
   const browsing = new Map();
-  let plan, pending, accepted, inflight, saving, timer, key, session = 0, moved = false;
-  let drag;
-  function place(left,top) {
-    panel.style.left = Math.max(6,Math.min(left,innerWidth-panel.offsetWidth-6))+'px';
-    panel.style.top = Math.max(6,Math.min(top,innerHeight-panel.offsetHeight-6))+'px';
-  }
-  panel.addEventListener('pointerdown',() => raiseWindow(panel));
-  bar.onpointerdown = event => {
-    if (!event.isPrimary || event.button || event.target.closest('button')) return;
-    bar.setPointerCapture(event.pointerId);
-    drag = {x:event.clientX-panel.offsetLeft,y:event.clientY-panel.offsetTop};
-  };
-  bar.onpointermove = event => {
-    if (!drag) return;
-    moved = true;
-    panel.style.removeProperty('--mount-room');
-    place(event.clientX-drag.x,event.clientY-drag.y);
-  };
-  bar.onlostpointercapture = () => { drag = null; };
+  let plan, pending, accepted, inflight, saving, timer, key, session = 0;
+  const fit = floatingMount(panel,bar);
+  const expanded = new Set();
+  const {dropdown,disclosure} = mountForm(h,expanded);
   panel.addEventListener('keydown',event => {
     if (event.key !== 'Escape' || saving) return;
     event.preventDefault();
     event.stopPropagation();
     close();
   });
-  function fit() {
-    if (panel.hidden) return;
-    if (moved) { place(panel.offsetLeft,panel.offsetTop); return; }
-    const top = Math.max(6,document.getElementById('stage').getBoundingClientRect().top+8);
-    panel.style.setProperty('--mount-room',Math.max(130,innerHeight-top-8)+'px');
-    place(innerWidth-panel.offsetWidth-8,top);
-  }
-  new ResizeObserver(fit).observe(panel);
-  window.addEventListener('resize',fit);
 
   function elm(name) { return data().elements.find(el => el.name === name); }
   function feedback(message,bad = false) {
@@ -233,7 +210,7 @@ export function mounting({h,setIssues,getJSON,stepQ,data,entries,preview,apply,p
     removals.clear();
     edited.clear();
     alternatives = new Map();
-    expanded = new Set();
+    expanded.clear();
     vendor = board = plan = pending = accepted = undefined;
     key = null;
     saving = false;
@@ -269,28 +246,6 @@ export function mounting({h,setIssues,getJSON,stepQ,data,entries,preview,apply,p
     choices.delete(target);
     alternatives.delete(target);
     refresh(0);
-  }
-  function dropdown(label, items, value, onchange, id) {
-    const select = h('select',{'data-mount-edit':'','data-focus':id},...items);
-    select.value = value;
-    select.onchange = () => onchange(select.value);
-    return h('label',{},label,select);
-  }
-  function disclosure(id,label,body) {
-    const settings = h('details',{},h('summary',{},label));
-    const renderBody = () => {
-      if (settings.open && settings.childElementCount === 1) settings.append(body());
-      else if (!settings.open) settings.children[1]?.remove();
-    };
-    settings.open = expanded.has(id);
-    renderBody();
-    settings.ontoggle = () => {
-      if (!settings.isConnected) return;
-      if (settings.open) expanded.add(id);
-      else expanded.delete(id);
-      renderBody();
-    };
-    return settings;
   }
   function boardControls() {
     const current = data().table;

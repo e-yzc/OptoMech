@@ -6,6 +6,8 @@ from pathlib import Path
 
 import pytest
 
+from optomech.view.assets import page_source
+
 pytestmark = pytest.mark.skipif(not shutil.which("node"), reason="Node.js needed for viewer tools")
 
 
@@ -139,7 +141,7 @@ assert.deepEqual(groups.members('C'),['C']);
 
 
 def test_save_keeps_group_changes_paired_with_delete_and_paste():
-    viewer = (Path(__file__).parents[2] / "optomech/view/static/index.html").read_text()
+    viewer = page_source("index.html")
     history = viewer[viewer.index("const pendingHistory"):viewer.index("function previewPosition(")]
     history += viewer[viewer.index("async function saveEdit("):viewer.index("for (const op of ['undo', 'redo'])")]
     history += viewer[viewer.index("function history(op)"):viewer.index("function draftEntries(")]
@@ -186,7 +188,7 @@ assert.deepEqual(groups.list(),[['A','B'],['C','D']]);
 
 def test_concurrent_regroup_cancels_stale_delete_and_drag():
     static = Path(__file__).parents[2] / "optomech/view/static"
-    viewer = (static / "index.html").read_text()
+    viewer = page_source("index.html")
     code = (static / "components.js").read_text()
     code += viewer[viewer.index("const pendingHistory"):viewer.index("function previewPosition(")]
     code += viewer[viewer.index("function restorePending("):viewer.index("function history(op)")]

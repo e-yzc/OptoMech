@@ -2,11 +2,12 @@
 
 import shutil
 import subprocess
-from pathlib import Path
 
 import pytest
 
-PAGE = (Path(__file__).parents[2] / "optomech/view/static/index.html").read_text(encoding="utf8")
+from optomech.view.assets import page_source
+
+PAGE = page_source("index.html")
 
 
 def test_layer_filters_and_reset_across_views():

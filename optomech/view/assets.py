@@ -1,5 +1,6 @@
 """Local ES modules shared by the bench and catalog viewers."""
 
+import re
 from pathlib import Path
 from time import time_ns
 
@@ -20,9 +21,25 @@ def interface_files() -> dict[str, Path]:
             and not path.is_symlink() and path.is_file()}
 
 
+_INCLUDE = re.compile(r"^(?:// @include ([\w-]+\.js)|<!-- @include ([\w-]+\.html) -->)$", re.MULTILINE)
+
+
+def page_source(name: str) -> str:
+    """Compose the same HTML for the local server and the offline build.
+
+    The inline sources share one module scope per page. Their order in the
+    template preserves initialization of the renderer and its event handlers.
+    """
+    def include(match: re.Match[str]) -> str:
+        path = STATIC / "inline" / (match[1] or match[2])
+        return path.read_text(encoding="utf8").removesuffix("\n")
+
+    return _INCLUDE.sub(include, (STATIC / name).read_text(encoding="utf8"))
+
+
 def revision() -> str:
     """Small revision token independent of the scene and its undo stack."""
-    files = [STATIC / "index.html", *interface_files().values(), *THREE_MODULES.values()]
+    files = [STATIC / "index.html", *(STATIC / "inline").glob("*"), *interface_files().values(), *THREE_MODULES.values()]
     try:
         return str(hash((_START, tuple((p.name, p.stat().st_mtime_ns) for p in sorted(files)))))
     except FileNotFoundError:  # an editor is replacing a file

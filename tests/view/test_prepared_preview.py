@@ -8,7 +8,7 @@ import pytest
 from optomech.engine.trace import ghost_orders, trace
 from optomech.scene import SceneError, scene_from_dict, set_rays
 from optomech.scene.yaml_input import load_yaml
-from optomech.view import documents
+from optomech.view import document_trace
 from optomech.view.documents import _SceneDoc
 
 EXAMPLES = Path(__file__).parents[2] / "examples"
@@ -42,7 +42,7 @@ def test_prepared_poses_match_full_build_and_do_not_share_mutable_geometry(tmp_p
         def unexpected(*args):
             pytest.fail("rebuilt the bench during a pose-only preview")
 
-        patch.setattr(documents, "scene_from_dict", unexpected)
+        patch.setattr(document_trace, "scene_from_dict", unexpected)
         patch.setattr("optomech.scene.derive.scene_from_dict", unexpected)
         draft = doc.preview({"op": "save", "entries": edits}, version, draw_rays=True)
     assert draft.scene == expected

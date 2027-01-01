@@ -11,8 +11,15 @@ import pytest
 ROOT = Path(__file__).resolve().parents[2]
 
 
-def test_build_id_tracks_python_native_and_dependency_changes(tmp_path):
-    identify = runpy.run_path(str(ROOT / "scripts/build_portable.py"))["viewer_build_id"]
+@pytest.fixture
+def builder(monkeypatch):
+    # Match script execution even when running only the viewer tests.
+    monkeypatch.syspath_prepend(str(ROOT / "scripts"))
+    return runpy.run_path(str(ROOT / "scripts/build_portable.py"))
+
+
+def test_build_id_tracks_python_native_and_dependency_changes(tmp_path, builder):
+    identify = builder["viewer_build_id"]
     names = ["uv.lock", "scripts/portable.py", "scripts/build_portable.py", "scripts/macos.m",
              "optomech/kernel.py", "native/physics.h", "native/module.cpp"]
     for name in names:
@@ -29,16 +36,15 @@ def test_build_id_tracks_python_native_and_dependency_changes(tmp_path):
 
 
 @pytest.mark.parametrize("with_cad", [True, False])
-def test_builder_excludes_unused_modules(monkeypatch, tmp_path, with_cad):
+def test_builder_excludes_unused_modules(monkeypatch, tmp_path, with_cad, builder):
     commands = []
     monkeypatch.setattr(subprocess, "run", lambda cmd, **kwargs: commands.append(cmd))
-    namespace = runpy.run_path(str(ROOT / "scripts/build_portable.py"))
     (tmp_path / "build").mkdir()
-    monkeypatch.setitem(namespace["build"].__globals__, "ROOT", tmp_path)
-    monkeypatch.setitem(namespace["build"].__globals__, "viewer_build_id", lambda root: "build")
+    monkeypatch.setitem(builder["build"].__globals__, "ROOT", tmp_path)
+    monkeypatch.setitem(builder["build"].__globals__, "viewer_build_id", lambda root: "build")
     if not with_cad:
-        monkeypatch.setitem(namespace["build"].__globals__, "stage_cad", lambda _: pytest.fail("unexpected CAD setup"))
-    namespace["build"](with_cad=with_cad)
+        monkeypatch.setitem(builder["build"].__globals__, "stage_cad", lambda _: pytest.fail("unexpected CAD setup"))
+    builder["build"](with_cad=with_cad)
     (cmd,) = [cmd for cmd in commands if "PyInstaller" in cmd]
     excluded = {b for a, b in zip(cmd, cmd[1:]) if a == "--exclude-module"}
     assert {"numba", "llvmlite", "sklearn", "ezdxf", "lib3mf", "mypy", "jedi"} <= excluded
@@ -51,11 +57,10 @@ def test_builder_excludes_unused_modules(monkeypatch, tmp_path, with_cad):
     assert "_optomech_native" in cmd
 
 
-def test_staged_cad_round_trips_step_without_optional_formats(tmp_path):
-    namespace = runpy.run_path(str(ROOT / "scripts/build_portable.py"))
+def test_staged_cad_round_trips_step_without_optional_formats(tmp_path, builder):
     original = Path(importlib.util.find_spec("build123d").origin)
     before = original.read_bytes()
-    namespace["stage_cad"](tmp_path)
+    builder["stage_cad"](tmp_path)
     assert original.read_bytes() == before
     subprocess.run([sys.executable, "-c", """
 import sys

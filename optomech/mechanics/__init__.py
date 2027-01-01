@@ -1,4 +1,4 @@
-"""Optomechanics: breadboard, mount stacks, reachability, collisions and the parts list.
+"""Optomechanics: breadboard, mount stacks, reachability, collisions and the placement queries.
 
 A mounted element is a stack on the table: (base) -> post holder -> post -> optic mount.
 The post slides in the holder, which is what sets the beam height. Hardware is modelled
@@ -18,7 +18,7 @@ The package is split by responsibility; this module is its entry point and re-ex
 - `placement`: the hole and direction of each mounting base (`_placement`);
 - `articulation`: the installed reference and motion of individual mounted bodies;
 - `primitives`: the primitive collision check, optic envelopes, off-table bodies, blocked chief rays;
-- here: `build` (every stack resolved), `blockers`, the placement cache (`_place_bases`) and the parts list.
+- here: `build` (every stack resolved), `blockers`, the placement cache (`_place_bases`) and the placement queries.
 """
 
 from __future__ import annotations
@@ -31,7 +31,10 @@ from .._native import native
 from ..geometry import Frame
 from ..parts import catalog
 from . import cells, objectives
+from .advice import blocked_advice as blocked_advice
+from .advice import follows_from_reach as follows_from_reach
 from .articulation import installed, moving_body
+from .bill import parts_list as parts_list
 from .placement import _angle_deg as _angle_deg
 from .placement import _base_shape as _base_shape
 from .placement import _overrun as _overrun
@@ -468,97 +471,6 @@ def build(scene, *, frozen_bases: dict | None = None, assembly_hardware: bool = 
     number_instances(out["shapes"])  # each body its own identity (shapes.instance): a cage's four rods are four
 
     return out  # collisions between these shapes are decided on solid bodies, in cad.scene_collisions
-
-
-# ---------------------------------------------------------------- what follows from a stack out of reach
-
-_STACK_ROLES = ("base", "post_holder", "post", "adapter", "mount", "cell_adapter", "objective_adapter", "camera", "placeholder", "optic")
-
-
-def follows_from_reach(collision: dict, built: dict) -> bool:
-    """Whether a collision is between the parts of one element's own stack (or one of them and the breadboard) where
-    that stack cannot reach its beam height: the post through the base and the breadboard, the holder into the mount
-    and the optic all follow from that one cause, which the reach note gives."""
-    own = [s for s in (collision["a"], collision["b"]) if s["role"] != "table"]
-    names = {s["element"] for s in own}
-    if len(names) != 1 or not all(s["role"] in _STACK_ROLES for s in own):
-        return False
-    stack = built.get("stacks", {}).get(names.pop())
-    return stack is not None and not stack["reachable"]
-
-
-def blocked_advice(blocker: dict, built: dict, ray_z: float | None = None) -> str:
-    """What to change where a post holder, post or base stops rays (blocker: the trace's `blockers` entry; ray_z: the
-    height the rays meet it at, None where not known), as a sentence to append to the blocked-ray line: for a stack
-    that cannot reach its own beam height, its top against that beam, its reach and the posts and holders that reach
-    it; for another stack, its top against the rays. Empty for any other blocker."""
-    stack = built.get("stacks", {}).get(blocker["element"])
-    role = blocker["role"]
-    if stack is None or role not in ("post_holder", "post", "base"):
-        return ""
-    top = stack["top_mm"][role]
-    name = blocker["element"]
-    if not stack["reachable"]:
-        beam = stack["beam_height_mm"]
-        lo, hi = stack["range_mm"]
-        side = "above" if top >= beam else "below"
-        alts = stack["alternatives"]
-        fix = f"{' or '.join(alts)} reach it." if alts else "no catalog combination reaches it."
-        return (f" Its top is at {top:.1f} mm, {abs(top - beam):.1f} mm {side} the beam at {beam:g} mm: "
-                f"{stack['post_holder']} with {stack['post']} reach {lo:.1f} to {hi:.1f} mm; {fix}")
-    if role == "post":
-        at = f" at {ray_z:.1f} mm" if ray_z is not None else ""
-        return (f" They meet it{at}, between its holder's top at {stack['top_mm']['post_holder']:.1f} mm and its "
-                f"mount at {top:.1f} mm: move '{name}' out of their path.")
-    if ray_z is None or top <= ray_z:
-        return f" Its top is at {top:.1f} mm: move '{name}' out of their path."
-    what = "a shorter post holder" if role == "post_holder" else "no base"
-    return (f" Its top is at {top:.1f} mm, {top - ray_z:.1f} mm above the rays it stops ({ray_z:.1f} mm high): lower "
-            f"it by more than that ({what}) or move '{name}' out of their path.")
-
-
-# ---------------------------------------------------------------- parts list
-
-
-def parts_list(scene) -> dict:
-    from ..scene.fiber_ports import hardware_scene
-
-    scene = hardware_scene(scene)
-    used: dict[str, list[str]] = {}
-    unlisted = []
-    for el in scene.elements:
-        if el.type == "monitor":  # not hardware
-            continue
-        if el.part:
-            used.setdefault(el.part.upper(), []).append(el.name)
-        else:
-            unlisted.append(el.name)
-        for pn in (el.mount or {}).values():
-            used.setdefault(pn.upper(), []).append(el.name)
-        fiber = el.mode_field.fiber if el.mode_field is not None else None
-        if el.fiber_port and el.fiber_port.cable:
-            fiber = el.fiber_port.cable["part"]
-        if fiber:  # a detector's catalog fibre: a line of its own, used by that detector
-            used.setdefault(fiber.upper(), []).append(el.name)
-    unlisted += [f"{src.name} (generic laser box)" for src in scene.sources if src.body]
-    for name, members in scene.cages.items():
-        unlisted.append(f"{name} (custom cage: 1 base, 4 rods, {2 * len(members)} clamps)")
-    unlisted += [f"{el.name} (placeholder holder for {el.part}: no part number, no price; choose a holder)"
-                 for el in scene.elements if placeholder(el)]
-    if scene.table:
-        used.setdefault(scene.table["part"].upper(), []).append("table")
-    items = []
-    for key, names in used.items():
-        record = catalog.load_part(key)
-        price = (record.get("commercial") or {}).get("price_usd")
-        item = {
-            "part_number": record["part_number"], "vendor": record["vendor"],
-            "kind": record["kind"], "description": record["description"], "used_by": names,
-            "orderable": not record["source"].get("synthetic", False),
-            "price_usd": price,
-        }
-        items.append(item)
-    return native.parts_bill(items, unlisted)
 
 
 # Public layout queries for mount selectors and drawing extents.

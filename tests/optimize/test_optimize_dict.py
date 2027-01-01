@@ -92,11 +92,11 @@ def gaussian_fold(yaw_deg: float) -> dict:
 def test_rays_traced_is_every_ray_launched(monkeypatch, wave_target):
     """rays_traced counts each trace's rays as launched: a wave source 5x when its field is traced, 1 ray per source
     in the pre-alignment's chief-ray traces, and the final check."""
-    from optomech.optimize import solver as O
+    from optomech.optimize import problem, solver
     from optomech.wave import paraxial
 
     launched, pre = [], []
-    real_many, real_trace = O.trace_many, O.trace
+    real_many, real_trace = problem.trace_many, solver.trace
 
     def spy_many(scenes, wave=None, **kw):
         for sc in scenes:
@@ -111,8 +111,8 @@ def test_rays_traced_is_every_ray_launched(monkeypatch, wave_target):
         launched.append(sum(s.rays * (5 if on and s.wave else 1) for s in sc.sources) + paraxial.rays(sc))
         return real_trace(sc, wave=wave, **kw)
 
-    monkeypatch.setattr(O, "trace_many", spy_many)
-    monkeypatch.setattr(O, "trace", spy_trace)
+    monkeypatch.setattr(problem, "trace_many", spy_many)
+    monkeypatch.setattr(solver, "trace", spy_trace)
     data = gaussian_fold(137.0)
     if wave_target:
         data["elements"][1]["mode_field_diameter"] = 0.5
@@ -256,9 +256,8 @@ def test_a_varied_number_shared_through_an_alias_is_refused_before_solving(text,
 @pytest.fixture
 def launch_sizes(monkeypatch):
     """Observe the actual arrays, independently of the optimizer's budget calculation."""
-    import importlib
+    from optomech.engine import ray_launch as engine
 
-    engine = importlib.import_module("optomech.engine.trace")
     launch, polarize = engine._launch, engine._polarize_launch
     counts = []
 
@@ -358,21 +357,21 @@ def test_budget_protects_chief_ray_prealignment(launch_sizes):
 
 
 def test_jacobian_chunks_traces_without_changing_the_solve(monkeypatch):
-    from optomech.optimize import solver
+    from optomech.optimize import problem
     from optomech.scene import build
 
     scene = fold(-45.1)
     scene["elements"][0]["pitch_deg"] = 0
     scene["optimize"]["variables"].append({"of": "M", "vary": "pitch_deg", "range": 1})
-    original = solver.trace_many
+    original = problem.trace_many
     sizes = []
 
     def count(scenes, **kwargs):
         sizes.append(len(scenes))
         return original(scenes, **kwargs)
 
-    monkeypatch.setattr(solver, "trace_many", count)
-    monkeypatch.setattr(solver.path_derivatives, "eligible", lambda problem: False)
+    monkeypatch.setattr(problem, "trace_many", count)
+    monkeypatch.setattr(problem.path_derivatives, "eligible", lambda problem: False)
     expected = optimize_dict(scene, max_iterations=2, summarize=False)
     assert max(sizes) == 2
     sizes.clear()

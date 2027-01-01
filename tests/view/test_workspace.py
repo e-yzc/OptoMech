@@ -1,6 +1,7 @@
 """One workbench serves several independent scene documents."""
 
 import json
+import re
 import socket
 import threading
 import urllib.error
@@ -115,7 +116,14 @@ def test_one_server_two_designs(tmp_path):
             return json.load(response)
 
     with client.open(base + "/") as home:
-        assert b"Start a design" in home.read()
+        page = home.read()
+        assert b"Start a design" in page and b"@include" not in page
+    with client.open(base + "/lens.html") as response:
+        lens = response.read().decode()
+    for src in re.findall(r'(?:src|href)="\./([\w-]+\.(?:js|css))"', lens):
+        with client.open(base + "/" + src) as asset:
+            assert asset.headers.get_content_type() == ("text/css" if src.endswith(".css") else "text/javascript")
+            assert asset.read()
     a = api("/api/designs", {"name": "Bench #1", "wavelength": 532})["file"]
     b = api("/api/designs", {"name": "Focus", "template": "focus"})["file"]
     assert len(api("/api/designs")["designs"]) == 2

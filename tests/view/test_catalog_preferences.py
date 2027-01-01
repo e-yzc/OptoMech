@@ -63,7 +63,7 @@ assert.equal(catalog.filters().partQuery,'lens');
 
 def test_restore_current_filter_options_and_drop_unknown_values():
     picker = (STATIC / "picker.js").read_text()
-    helpers = picker[picker.index("function size(p)"):picker.index("// The placement marker")]
+    helpers = picker[picker.index("function size(p)"):picker.index("export function picker")]
     restore = picker[picker.index("function setFilters("):picker.index("function openAnalysis(")]
     run_catalog(helpers + restore + """
 const nodes = {}, $ = id=>nodes[id] ??= {
@@ -158,7 +158,7 @@ assert.deepEqual(sent,[{op:'replace',name:'stop',part:'ID12/M',opening:4},{op:'r
 
 def test_lens_filter_and_numeric_sort_keep_unknowns_last():
     picker = (STATIC / "picker.js").read_text()
-    run_catalog(picker[picker.index("function matchesFocalLength"):picker.index("// The placement marker")] + """
+    run_catalog(picker[picker.index("function matchesFocalLength"):picker.index("export function picker")] + """
 const parts = [null,100,25,-25].map(efl=>({kind:'lens',efl}));
 assert.equal(parts.filter(p=>matchesFocalLength(p,25,25)).length,1);
 assert.equal(parts.filter(p=>matchesFocalLength(p,-25,25)).length,2);

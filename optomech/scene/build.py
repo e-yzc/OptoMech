@@ -4,227 +4,37 @@ load_scene are the entry points."""
 
 from __future__ import annotations
 
-import math
 from pathlib import Path
 
 import numpy as np
 import yaml
 
 from ..geometry import Frame
-from ..parts import catalog, materials
-from .aiming import PupilAim, aim_path
+from ..parts import materials
+from .aiming import aim_path
 from .articulation import ADJUSTMENT_FIELDS, articulated
 from .elements import _build_element
-from .model import C_MM_MHZ, Element, Scene, Source
-from .polarization import _source_polarization
-from .spectra import Spectrum
+from .model import Scene, Source
+from .source_specs import _SOURCE_KEYS as _SOURCE_KEYS
+from .source_specs import _SOURCE_TYPES as _SOURCE_TYPES
+from .source_specs import GIVEN_RAYS_MAX as GIVEN_RAYS_MAX
+from .source_specs import LINE_SHAPES as LINE_SHAPES
+from .source_specs import MAX_RELATIVE_LINEWIDTH as MAX_RELATIVE_LINEWIDTH
+from .source_specs import WAVE_MIN_RAYS, _build_source
+from .source_specs import _linewidth as _linewidth
+from .source_specs import check_gaussian_divergence as check_gaussian_divergence
+from .spectral_checks import (
+    MATERIAL_INDEX_MIN,
+    MATERIAL_SAMPLES,
+    _check_dispersion_ranges,
+    _check_indices,
+    _check_mode_fields,
+    _check_spectra,
+)
 from .targets import _build_optimize
-from .values import SceneError, _axis, _check_keys, _is_number, _norm, _number, _positive, _vec, frame_from_axis
+from .values import SceneError, _check_keys, _is_number, _number, _vec
 from .yaml_input import load_yaml
 
-_SOURCE_KEYS = {"name", "type", "position", "axis", "yaw_deg", "pitch_deg", "wavelength_nm", "rays", "power", "body",
-                "polarization", "linewidth_mhz", "linewidth_nm", "line_shape", "medium"}
-
-# Line shapes of a source's linewidth (_linewidth): each its degree of coherence against path difference.
-LINE_SHAPES = ("gaussian", "lorentzian")
-# The widest line a source may have, as a share of its optical frequency: the engine traces one wavelength, so a line
-# wider than this would want the dispersion of its colours, which it does not trace.
-MAX_RELATIVE_LINEWIDTH = 0.05
-
-# Per type: the keys that size the beam (required first), and the default ray count.
-_SOURCE_TYPES = {"collimated": (("diameter",), ("diffraction",), 200), "point": (("half_angle_deg",), (), 200),
-                 "gaussian": (("waist_diameter",), ("waist_position", "polarization_basis"), 1000), "rays": (("launch",), ("aim",), 0)}
-# A scene's own material (_scene_materials): its index is sampled at this many wavelengths evenly over its range_nm,
-# both ends included, and must be finite and at least MATERIAL_INDEX_MIN at each. The tracer takes every medium for a
-# transparent dielectric (no absorption, no plasma): at least the vacuum's 1. The built-in materials all hold this
-# (the lowest, LiF, 1.02 near 11 um).
-MATERIAL_SAMPLES = 2001
-MATERIAL_INDEX_MIN = 1.0
-# The most rays a `rays` source may list.
-GIVEN_RAYS_MAX = 1_000_000
-# A wave source needs enough rays for its beamlets to overlap into a smooth field.
-WAVE_MIN_RAYS = 200
-
-
-def _linewidth(spec: dict, who: str, wavelength_nm: float, wave: bool) -> tuple[float | None, str]:
-    """A source's linewidth: (FWHM in MHz, line shape) from `linewidth_mhz` or `linewidth_nm` (not both) and
-    `line_shape`. None where neither is given or it is 0 (fully coherent: the source traces as without it)."""
-    given = [k for k in ("linewidth_mhz", "linewidth_nm") if k in spec]
-    if not given:
-        if "line_shape" in spec:
-            raise SceneError(f"{who}: 'line_shape' needs a linewidth: add 'linewidth_mhz' or 'linewidth_nm'")
-        return None, "gaussian"
-    if len(given) > 1:
-        raise SceneError(f"{who}: give the linewidth once, as 'linewidth_mhz' (FWHM in frequency) or 'linewidth_nm' "
-                         "(FWHM in wavelength), not both")
-    key = given[0]
-    v = spec[key]
-    if not (isinstance(v, (int, float)) and not isinstance(v, bool) and math.isfinite(v) and v >= 0):
-        raise SceneError(f"{who}: '{key}' must be a number of at least 0 (the line's FWHM; 0: fully coherent), "
-                         f"got {v!r}")
-    shape = spec.get("line_shape", "gaussian")
-    if shape not in LINE_SHAPES:
-        raise SceneError(f"{who}: 'line_shape' must be one of {list(LINE_SHAPES)}, got {shape!r}")
-    if not wave:
-        raise SceneError(f"{who}: '{key}' weighs how the source's paths interfere, which only a source whose field "
-                         "is traced has: make it 'type: gaussian' (or collimated with 'diffraction: true'), or remove "
-                         f"'{key}'")
-    if v == 0:
-        return None, "gaussian"
-    mhz = float(v) if key == "linewidth_mhz" else C_MM_MHZ * 1e6 * float(v) / wavelength_nm**2
-    nu = C_MM_MHZ * 1e6 / wavelength_nm  # the optical frequency, MHz
-    if mhz > MAX_RELATIVE_LINEWIDTH * nu:
-        raise SceneError(f"{who}: a linewidth of {mhz:.4g} MHz is {100 * mhz / nu:.2g}% of the optical frequency; the "
-                         f"engine traces one wavelength, so it takes at most {100 * MAX_RELATIVE_LINEWIDTH:g}% "
-                         f"({MAX_RELATIVE_LINEWIDTH * nu:.4g} MHz, {MAX_RELATIVE_LINEWIDTH * wavelength_nm:.3g} nm "
-                         f"at {wavelength_nm:g} nm)")
-    return mhz, shape
-
-
-def check_gaussian_divergence(wavelength: float, diameter: float, who: str) -> None:
-    # The far-field 1/e^2 half-angle; the beamlets and rays are paraxial about the axis.
-    divergence = wavelength * 1e-6 / (math.pi * diameter / 2)
-    if divergence > 0.25:
-        raise SceneError(f"{who}: a waist of {diameter:g} mm at {wavelength:g} nm diverges at "
-                         f"{divergence:.2f} rad, beyond what a paraxial Gaussian beam describes; use a waist of at "
-                         f"least {4 * wavelength * 1e-6 / math.pi * 2:.4g} mm")
-
-
-def _build_source(spec: dict, defaults: dict | None = None) -> Source:
-    if isinstance(spec, dict) and "fiber_end" in spec:
-        from .fiber_ports import fiber_source
-
-        return fiber_source(spec, defaults or {})
-    if not isinstance(spec, dict) or "name" not in spec:
-        raise SceneError(f"every source needs a 'name': {spec!r}")
-    who = f"source '{spec['name']}'"
-    if not isinstance(spec["name"], str) or not spec["name"]:
-        raise SceneError(f"{who}: 'name' must be text, got {spec['name']!r}")
-    kind = spec.get("type")
-    if not isinstance(kind, str) or kind not in _SOURCE_TYPES:
-        raise SceneError(f"{who}: 'type' must be one of {sorted(_SOURCE_TYPES)}, got {kind!r}")
-    required, optional, default_rays = _SOURCE_TYPES[kind]
-    _check_keys(spec, _SOURCE_KEYS | set(required) | set(optional), {"position", "wavelength_nm", *required}, who)
-    given, aim = None, None
-    if kind == "rays":
-        if "rays" in spec:
-            raise SceneError(f"{who}: a 'rays' source launches the rays it lists in 'launch', so it takes no 'rays' "
-                             "count; drop 'rays'")
-        xy: list[tuple[float, float]] | None = [] if "aim" in spec else None
-        given = _given_rays(spec.get("launch"), who, xy)
-        if xy is not None:
-            block = spec["aim"]
-            if not isinstance(block, dict):
-                raise SceneError(f"{who}: 'aim' needs a mapping with 'target' and optional 'via'")
-            _check_keys(block, {"target", "via"}, {"target"}, f"{who}: 'aim'")
-            aim = PupilAim(block["target"], xy, block.get("via", ()))
-        rays = len(given)
-    else:
-        rays = spec.get("rays", default_rays)
-    if not isinstance(rays, int) or isinstance(rays, bool) or rays < 1:
-        raise SceneError(f"{who}: 'rays' must be a positive integer, got {rays!r}")
-    sizes = {key: _positive(spec, key, who) for key in required if key != "launch"}
-    if kind == "point" and sizes["half_angle_deg"] >= 90:
-        raise SceneError(f"{who}: 'half_angle_deg' must be below 90")
-    diffraction = spec.get("diffraction", False)
-    if not isinstance(diffraction, bool):
-        raise SceneError(f"{who}: 'diffraction' must be true or false, got {diffraction!r}")
-    basis = spec.get("polarization_basis", "projected_x")
-    if basis not in ("projected_x", "lp01"):
-        raise SceneError(f"{who}: 'polarization_basis' must be projected_x or lp01")
-    waist_position = _number(spec, "waist_position", who, 0.0)
-    wavelength = _positive(spec, "wavelength_nm", who)
-    if kind == "gaussian":
-        check_gaussian_divergence(wavelength, sizes["waist_diameter"], who)
-    if (kind == "gaussian" or diffraction) and rays < WAVE_MIN_RAYS:
-        raise SceneError(f"{who}: a source whose field is traced needs at least {WAVE_MIN_RAYS} rays so its beamlets "
-                         f"overlap into a smooth field; got {rays}")
-    linewidth, line_shape = _linewidth(spec, who, wavelength, kind == "gaussian" or diffraction)
-    body = spec.get("body")
-    if body is not None:
-        dims = body.get("size") if isinstance(body, dict) and set(body) == {"size"} else None
-        if not (isinstance(dims, (list, tuple)) and len(dims) == 3 and all(_is_number(v) and v > 0 for v in dims)):
-            raise SceneError(f"{who}: 'body' must be {{size: [length, width, height]}} in mm (a generic laser box "
-                             f"behind the beam exit), got {body!r}")
-        body = tuple(float(v) for v in dims)
-    return Source(
-        name=spec["name"],
-        type=kind,
-        position=_vec(spec, "position", who),
-        frame=frame_from_axis(_axis(spec, who)),
-        wavelength_nm=wavelength,
-        rays=rays,
-        power=_positive({"power": spec.get("power", 1.0)}, "power", who),
-        body=body,
-        waist_position=waist_position,
-        diffraction=diffraction,
-        polarization=_source_polarization(spec, who),
-        polarization_given="polarization" in spec,
-        reciprocal_basis=basis == "lp01",
-        linewidth_mhz=linewidth,
-        line_shape=line_shape,
-        medium=_medium(spec, who, kind == "gaussian" or diffraction),
-        given=given,
-        aim=aim,
-        diameter=sizes.get("diameter", 0.0),
-        half_angle_deg=sizes.get("half_angle_deg", 0.0),
-        waist_diameter=sizes.get("waist_diameter", 0.0),
-    )
-
-
-def _given_rays(launch, who: str, xy: list[tuple[float, float]] | None = None) -> tuple[tuple[float, ...], ...]:
-    """A `rays` source's `launch`: a list of {offset: [x, y, z] (mm, default the source's position), direction:
-    [x, y, z], power: share (default 1)}, in the source's frame (z its axis). Each as (offset, unit direction, power
-    share), the shares summing to 1."""
-    form = ("'launch' lists the rays, each {offset: [x, y, z] in mm from 'position' (default [0, 0, 0]), direction: "
-            "[x, y, z], power: a weight (default 1)}, in the source's frame: z along its axis, x and y across it")
-    if not isinstance(launch, list) or not launch:
-        raise SceneError(f"{who}: {form}; got {launch!r}")
-    if len(launch) > GIVEN_RAYS_MAX:
-        raise SceneError(f"{who}: 'launch' lists {len(launch)} rays; at most {GIVEN_RAYS_MAX}")
-    rows = []
-    for i, r in enumerate(launch):
-        where = f"{who}: ray {i + 1} of 'launch'"
-        if not isinstance(r, dict):
-            raise SceneError(f"{where}: {form}; got {r!r}")
-        key = "direction" if xy is None else "target_xy"
-        _check_keys(r, {"offset", key, "power"}, {key}, where)
-        off = _vec(r, "offset", where) if "offset" in r else (0.0, 0.0, 0.0)
-        if xy is None:
-            d = _vec(r, "direction", where)
-        else:
-            point = r["target_xy"]
-            if not (isinstance(point, (list, tuple)) and len(point) == 2 and all(_is_number(v) for v in point)):
-                raise SceneError(f"{where}: 'target_xy' must be two finite local coordinates in mm")
-            xy.append((float(point[0]), float(point[1])))
-            d = (0.0, 0.0, 1.0)  # replaced at launch using the current scene
-        try:
-            direction = _norm(d)
-        except SceneError:
-            raise SceneError(f"{where}: 'direction' must not be zero") from None
-        w = r.get("power", 1.0)
-        if not _is_number(w) or not w > 0:
-            raise SceneError(f"{where}: 'power' is the ray's weight, a positive number; got {w!r}")
-        rows.append((*off, *direction, float(w)))
-    total = sum(r[6] for r in rows)
-    return tuple((*r[:6], r[6] / total) for r in rows)
-
-
-def _medium(spec: dict, who: str, wave: bool) -> str | float | None:
-    """A source's `medium`: a material name (or one of the scene's own) or a constant index; None for air."""
-    if "medium" not in spec:
-        return None
-    m = spec["medium"]
-    if not materials.is_known(m) or not (isinstance(m, str) or _is_number(m)):
-        if _is_number(m):
-            raise SceneError(f"{who}: 'medium' as a constant index must be positive, not {m}")
-        raise SceneError(f"{who}: 'medium': {materials.unknown_message(str(m))}")
-    if wave:
-        raise SceneError(f"{who}: a source whose field is traced starts in air (its beamlets are of the wavelength in "
-                         "air); drop 'medium', or make it a 'point', 'collimated' or 'rays' source")
-    if isinstance(m, str):
-        return materials.resolve(m)
-    return float(m)
 
 def set_rays(scene: Scene, rays: int) -> None:
     """Give every source this many rays, held to the same limits as 'rays' in the scene file."""
@@ -329,125 +139,6 @@ def _build_obstacle(spec, i: int) -> dict:
         except (ValueError, TypeError) as exc:
             raise SceneError(f"{who}: {exc}") from exc
     return out
-
-
-def _check_dispersion_ranges(sources: list[Source], elements: list[Element]) -> None:
-    """Every glass must have dispersion data at every source wavelength: its formula is not extrapolated. A source's
-    medium, at its own wavelength."""
-    for src in sources:
-        band = None if src.medium is None else materials.valid_range_um(src.medium)
-        if band is not None and not band[0] <= src.wavelength_nm / 1000 <= band[1]:
-            raise SceneError(f"source '{src.name}': its medium {src.medium!r} has dispersion data for "
-                             f"{band[0] * 1000:g}-{band[1] * 1000:g} nm only, and the source is at "
-                             f"{src.wavelength_nm:g} nm")
-    for el in elements:
-        mats = dict.fromkeys([m for s in el.surfaces if s.kind == "refract"
-                              for m in (s.material_before, s.material_after) if isinstance(m, str)]
-                             + [s.blaze_material for s in el.surfaces if isinstance(s.blaze_material, str)])
-        for mat in mats:
-            band = materials.valid_range_um(mat)
-            if band is None:
-                continue
-            for src in sources:
-                if not band[0] <= src.wavelength_nm / 1000 <= band[1]:
-                    raise SceneError(
-                        f"element '{el.name}': material {mat!r} has dispersion data for {band[0] * 1000:g}-"
-                        f"{band[1] * 1000:g} nm only, and source '{src.name}' is at {src.wavelength_nm:g} nm. "
-                        "Use a material made for that wavelength, or give the index as a number")
-
-
-def _check_indices(sources: list[Source], elements: list[Element]) -> None:
-    """Every index the tracer computes (a source's medium, every refracting material and blaze material of the
-    elements: catalog glass, a scene's own material or a number) must be finite and at least MATERIAL_INDEX_MIN at
-    every source wavelength that meets it. _scene_materials samples a scene's own material over its range, which can
-    step over a pole of its formula; a source sitting on that pole is caught here. After _check_dispersion_ranges, so
-    every wavelength is within its material's band."""
-    def check(mat, src: Source, who: str) -> None:
-        with np.errstate(all="ignore"):
-            n = float(np.asarray(materials.refractive_index(mat, src.wavelength_nm / 1000), dtype=float))
-        if math.isfinite(n) and n >= MATERIAL_INDEX_MIN:
-            return
-        if not isinstance(mat, str):
-            raise SceneError(f"{who}: the constant index {n:g} is below {MATERIAL_INDEX_MIN:g} (source '{src.name}', "
-                             f"{src.wavelength_nm:g} nm); the tracer takes every medium for a transparent dielectric, "
-                             f"with an index of at least {MATERIAL_INDEX_MIN:g}")
-        name = mat.split(" [scene ")[0]  # a scene's own material by the name the scene gives it
-        hint = ("its formula has a pole there" if not math.isfinite(n) else
-                f"the index must be at least {MATERIAL_INDEX_MIN:g} (a transparent medium, which the tracer takes it for)")
-        raise SceneError(f"{who}: material '{name}' has an index of {n:.6g} at {src.wavelength_nm:g} nm, the "
-                         f"wavelength of source '{src.name}': {hint}. Check its coefficients (for wavelengths in um) "
-                         "and formula, move the source's wavelength, or use another material")
-
-    for src in sources:
-        if src.medium is not None:
-            check(src.medium, src, f"source '{src.name}': 'medium'")
-    for el in elements:
-        mats = dict.fromkeys([m for s in el.surfaces if s.kind == "refract"
-                              for m in (s.material_before, s.material_after)]
-                             + [s.blaze_material for s in el.surfaces if s.blaze_material is not None])
-        for mat in mats:
-            for src in sources:
-                check(mat, src, f"element '{el.name}'")
-
-
-def _check_mode_fields(sources: list[Source], elements: list[Element]) -> None:
-    """A fibre's mode field diameter is known only in its band (a catalog fibre: where it is single-mode; a table:
-    its span), and every source must lie in it: below a fibre's cutoff it is not single-mode, and nothing is
-    extrapolated."""
-    for el in elements:
-        mode_field = el.mode_field
-        band = mode_field.band_nm if mode_field is not None else None
-        if mode_field is None or band is None:
-            continue
-        for src in sources:
-            if band[0] <= src.wavelength_nm <= band[1]:
-                continue
-            part = mode_field.fiber
-            if part is None:
-                raise SceneError(
-                    f"element '{el.name}': its 'mode_field_diameter' table covers {band[0]:g}-{band[1]:g} nm only, "
-                    f"and source '{src.name}' is at {src.wavelength_nm:g} nm. Extend the table to that wavelength "
-                    "(it is never extrapolated)")
-            vendor = catalog.load_part(part)["vendor"]
-            fits = [r["part_number"] for r in catalog.list_parts(catalog.FIBER_KIND, vendor)
-                    if r["optical"]["wavelength_range_nm"][0] <= src.wavelength_nm
-                    <= r["optical"]["wavelength_range_nm"][1]]
-            raise SceneError(
-                f"element '{el.name}': fibre '{part}' is single-mode and specified from {band[0]:g} to {band[1]:g} nm "
-                f"only (below its band, past the cutoff, it guides more than one mode), and source '{src.name}' is at "
-                f"{src.wavelength_nm:g} nm. Choose a fibre whose band holds every source"
-                + (f" ({vendor} fibres that hold this one: {', '.join(sorted(fits))})" if fits else "")
-                + ", or change the source's wavelength")
-
-
-def _check_spectra(sources: list[Source], elements: list[Element]) -> None:
-    """A reflectance, transmittance or efficiency given as a table must cover every source wavelength: it is not
-    extrapolated."""
-    for el in elements:
-        for s in el.surfaces:
-            if s.film is not None:
-                for src in sources:
-                    if src.wavelength_nm not in s.film.wavelengths:
-                        raise SceneError(f"element '{el.name}': add {src.wavelength_nm:g} nm for '{src.name}' "
-                                         "to the tmm table. Wavelengths must match exactly")
-            sfx = ".s" if s.sp_coated else ""
-            fractions = [("reflectance" + sfx, s.reflectance), ("transmittance" + sfx, s.transmittance)]
-            fractions += [("reflectance.p", s.reflectance_p), ("transmittance.p", s.transmittance_p)]
-            fractions += [(f"orders[{j}].efficiency" if len(s.efficiencies) > 2 else
-                           ("efficiency", "second_order.efficiency")[j], e) for j, e in enumerate(s.efficiencies)]
-            for key, x in fractions:
-                band = x.band_nm if isinstance(x, Spectrum) else None
-                if band is None:
-                    continue
-                for src in sources:
-                    if not band[0] <= src.wavelength_nm <= band[1]:
-                        if el.type == "filter" and key.startswith("reflectance"):
-                            # a reflecting filter's reflectance is what its table does not pass
-                            key = key.replace("reflectance", "transmittance")
-                        raise SceneError(
-                            f"element '{el.name}': its '{key}' table covers {band[0]:g}-{band[1]:g} nm only, and "
-                            f"source '{src.name}' is at {src.wavelength_nm:g} nm. Extend the table to that wavelength "
-                            "(it is never extrapolated), or use an edge or band form, which hold at every wavelength")
 
 
 GHOST_ORDER_MAX = 8  # the GPU engines' ray flags hold up to 15
