@@ -125,6 +125,15 @@ def test_aperture_clips_and_surface_conversion_cannot_lose_barrel():
         run_design(spec, configurations={"test": {}})
 
 
+def test_field_grid_preserves_barrel_and_study():
+    data = pair()
+    data.update(fields_deg=[[0, 0], [0, 1]], field_weights=[1, 0.5])
+    solved, _ = run_design(prescription_from_dict(data), optimize=True, rays=64)
+    output = prescription_data(solved)
+    for key in ("fields_deg", "field_weights", "barrel", "thermal", "tolerancing"):
+        assert output[key] == data[key]
+
+
 def test_optimization_roundtrip_and_replay():
     data = pair()
     data["lenses"][1]["gap_after"] = 42

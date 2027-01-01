@@ -450,7 +450,10 @@ def main(argv: list[str] | None = None) -> int:
             args.collision_mode = collision_mode(args.collision_mode, args.vendor_bodies)
         out = args.func(args)
     except (SceneError, catalog.CatalogError, RuntimeError) as e:
-        print(json.dumps({"error": str(e)}, indent=2))
+        error: dict = {"error": str(e)}
+        if hasattr(e, "diagnostics"):
+            error["diagnostics"] = e.diagnostics
+        print(json.dumps(error, indent=2))
         return 2
     except ModuleNotFoundError as e:
         if e.name not in CAD_MODULES:

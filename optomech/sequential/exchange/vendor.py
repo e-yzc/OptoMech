@@ -7,11 +7,13 @@ import re
 from dataclasses import replace
 from pathlib import Path
 
+from ...parts import materials
 from ...parts.lensfile.codev import _CODEV_ASPH, _codev_tokens
 from ...parts.lensfile.lenses import glass_name, read_lens_file
 from ...parts.lensfile.model import MIRROR_PROBLEM, _decode
 from ...parts.lensfile.zemax import _UNIT_MM, _ZEMAX_TYPES, _zemax_text
 from ...scene.values import SceneError
+from .materials import _LEGACY, qualified_glass, vendor_glass, zemax_glass
 from .model import Face, System
 
 _ZMX = set(
@@ -73,6 +75,8 @@ def read_vendor(path: Path, warnings: list[str]) -> System:
             if any(map(float, args)):
                 raise SceneError(f"unsupported field vignetting {op}")
             continue
+        if zemax and op == "GCAT" and (not args or op in settings):
+            raise SceneError("expected one nonempty Zemax catalog list")
         if zemax and op == "SURF":
             current = int(args[0])
         if zemax and op == "PARM":
@@ -106,8 +110,8 @@ def read_vendor(path: Path, warnings: list[str]) -> System:
         if op not in (_ZMX if zemax else _SEQ) and not re.fullmatch(r"S\d+", op):
             skipped.add(op)
         settings[op] = args
-    if skipped:
-        warnings.append("unmapped commands: " + ", ".join(sorted(skipped)))
+    messages = ["unmapped commands: " + ", ".join(sorted(skipped))] if skipped else []
+    warnings.extend(messages)
     if "FTYP" in settings and int(settings["FTYP"][0]) != 0:
         raise SceneError("only angular fields are supported")
 
@@ -131,6 +135,7 @@ def read_vendor(path: Path, warnings: list[str]) -> System:
         raise SceneError("incomplete Zemax field table")
     fields = [[x, y] for x, y in zip(xs or [0.0] * n, ys or [0.0] * n, strict=True)]
     pupil = vector("ENPD" if zemax else "EPD")
+    catalogs = [key.upper() for key in settings.get("GCAT", [])]
     faces = []
     if lens.surfaces[0].kind != "object" or lens.surfaces[-1].kind != "image":
         raise SceneError("expected explicit object and image surfaces")
@@ -156,11 +161,26 @@ def read_vendor(path: Path, warnings: list[str]) -> System:
             angles = [parms.get(j, 0.0) for j in (3, 4, 5)]
         if s.index != i or problems or s.cylinder or s.radius_x or s.rect_half or (s.toroid_terms and not is_break):
             raise SceneError(f"surface {s.index}: {', '.join(problems) or 'unsupported shape, aperture or numbering'}")
-        glass: str | float | None = glass_name(s.glass)[0] if s.glass and not mirror else None
+        glass: str | float | None = None
         abbe = None
         if s.glass_index is not None:
             glass, vd = s.glass_index
             abbe = vd or None
+        elif s.glass and not mirror:
+            raw_name = s.glass.strip("'\"")
+            qualified = qualified_glass(raw_name)
+            if qualified is not None:
+                if zemax and catalogs and raw_name.upper().rsplit("_", 1)[1] not in catalogs:
+                    raise SceneError(f"glass {raw_name} conflicts with Zemax catalogs {catalogs}")
+                glass = qualified
+            elif zemax:
+                token = raw_name if materials.is_known(raw_name) else glass_name(raw_name)[0]
+                if token:
+                    glass = zemax_glass(token, catalogs)
+            else:
+                glass = glass_name(raw_name)[0]
+                if glass and glass.upper() in _LEGACY:
+                    raise SceneError(f"ambiguous CODE V glass {raw_name}, supply a catalog suffix")
         if (i, 1) in breaks:
             faces.append(breaks[i, 1])
         distance = math.inf if not zemax and i == 0 and s.thickness >= 1e17 else s.thickness
@@ -209,6 +229,7 @@ def read_vendor(path: Path, warnings: list[str]) -> System:
         weights,
         fields,
         vector("FWGN" if zemax else "WTF"),
+        import_warnings=messages,
     )
 
 
@@ -238,6 +259,8 @@ def _zemax_faces(system: System) -> list[Face]:
 
 def write_vendor(system: System, zemax: bool) -> str:
     system.require_basic_faces("vendor export")
+    if not zemax and any(s.coordinate_break and s.comment for s in system.surfaces):
+        raise SceneError("CODE V cannot preserve coordinate break comments")
 
     def values(nums):
         return " ".join(format(v, ".17g") for v in nums)
@@ -309,7 +332,9 @@ def write_vendor(system: System, zemax: bool) -> str:
             if s.mirror:
                 lines.append("  GLAS MIRROR")
             elif isinstance(s.material, str):
-                lines.append(f"  GLAS {s.material} 0 0 0 0 0 0 0 0 0 0")
+                base = vendor_glass(s.material)
+                zemax_glass(base, catalogs)
+                lines.append(f"  GLAS {base} 0 0 0 0 0 0 0 0 0 0")
             elif s.material is not None:
                 lines.append(f"  GLAS ___BLANK 1 0 {s.material} {s.abbe or 0} 0 0 0 0 0 0")
             if s.coating:
@@ -333,7 +358,8 @@ def write_vendor(system: System, zemax: bool) -> str:
             if s.mirror:
                 glass = "REFL"
             elif isinstance(s.material, str):
-                glass = s.material.replace("-", "").upper() + "_" + s.catalog.upper() if s.catalog else s.material
+                base = vendor_glass(s.material)
+                glass = base.replace("-", "").upper() + "_" + s.catalog.upper() if s.catalog else base
             elif s.material is None:
                 glass = ""
             elif s.abbe:

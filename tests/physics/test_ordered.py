@@ -210,6 +210,27 @@ def test_variant_v_guarded_first_step_and_bound_release():
             assert a.r2 < -285 and c.r1 > 61.5
 
 
+def test_saved_weighted_merit_and_override(tmp_path):
+    from pathlib import Path
+
+    import yaml
+
+    data = yaml.safe_load(Path("examples/sequential/pair.yaml").read_text())
+    fields = [[1., -2.], [3., 1.]]
+    data.update(fields_deg=fields, field_weights=[1, 3])
+    path = tmp_path / "grid.yaml"
+    path.write_text(yaml.safe_dump(data))
+    prepared = PreparedPrescription(load_prescription(path), rays=64)
+    solved, report = prepared.optimize()
+    assert solved.field_weights == (1, 3)
+    single = [prepared.optimize(fields_deg=[field])[1]["initial_merit"] for field in fields]
+    assert report["initial_merit"] == pytest.approx((single[0]+3*single[1])/4)
+    override, _ = prepared.optimize(fields_deg=fields)
+    assert override.field_weights == (1, 1)
+    assert len(prepared.trace()["fields"]) == 2
+    assert len(prepared.trace_fields([[0, 0]])["fields"]) == 1
+
+
 @pytest.mark.parametrize("strategy", ["projected", "active-set", "trust-region"])
 def test_multi_field_merit_is_mean_square_over_colours_and_fields(strategy):
     p = PreparedPrescription(load_prescription("examples/sequential/pair.yaml"), rays=101)

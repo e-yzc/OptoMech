@@ -53,6 +53,9 @@ struct Design {
             for (std::size_t i=0;i<rays;++i) pupil_cache.push_back(optomech::sunflower(i,rays));
         }
         if (!explicit_fields) fields.push_back({});
+        double total_weight=0;
+        const bool weighted=fields==spec.fields;
+        for (double weight:spec.field_weights) total_weight+=weight;
         for (const auto& [name,attr,a,b] : p.variables) {
             std::size_t k=0;
             while (spec.lenses.at(k).name!=name) ++k;
@@ -90,6 +93,9 @@ struct Design {
                     }
                 }
                 spectra.push_back(spectrum);
+                if (weighted && total_weight>0)
+                    for (auto& goal:spectra.back().goals)
+                        goal.weight*=spec.field_weights[k]/total_weight*fields.size();
                 rows+=spectrum.rows;
                 if (rows>memory.jacobian/sizeof(double) ||
                     (streamable() ? spectrum.rows : rows)>panel_limit())

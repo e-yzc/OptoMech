@@ -45,8 +45,12 @@ def _singlets(data: dict) -> Prescription:
     scene_from_dict(json.loads(bench))  # Validate materials, apertures and edge thicknesses.
     inputs = None
     if "barrel" in data:
-        inputs = json.dumps({k: data[k] for k in ("barrel", "thermal", "tolerancing") if k in data})
-    spec = Prescription(name, lenses, wavelengths, pupil, plan, inputs)
+        inputs = json.dumps({k: data[k] for k in ("barrel", "thermal") if k in data})
+    fields = tuple((float(x), float(y)) for x, y in data.get("fields_deg", ()))
+    weights = tuple(map(float, data.get("field_weights", [1.] * len(fields))))
+    study = json.dumps(data["tolerancing"]) if "tolerancing" in data else None
+    spec = Prescription(name, lenses, wavelengths, pupil, plan, fields, weights,
+                        _study_json=study, _barrel_inputs=inputs)
     object.__setattr__(spec, "_bench_json", bench)
     return spec
 
@@ -95,7 +99,8 @@ def _ordered(system: System) -> Prescription | System:
         legacy = system.native()
     except SceneError:
         return system
-    if any(s.comment for s in system.surfaces[2:-1:2]):
+    # Keep multi-field surface inputs on the surface tracer, including its pupil and imaging conventions.
+    if system.tolerancing is not None or system.import_warnings or legacy.fields_deg or any(s.comment for s in system.surfaces[2:-1:2]):
         return system
     try:
         return _singlets(prescription_data(legacy))
