@@ -325,6 +325,9 @@ def run_design(spec: Prescription | System, *, optimize: bool = False, imaging: 
             if aiming != "paraxial":
                 from .exchange import System
 
+                if optimize and spec._study_json is not None:
+                    raise SceneError("iterative focus cannot preserve a singlet tolerancing study. "
+                                     "Use paraxial focus or provide a surface table with surface study targets")
                 if spec.optimize:
                     raise SceneError("use surface YAML with surface variables to optimize with iterative aiming")
                 spec = replace(System.from_native(spec), aiming=aiming)

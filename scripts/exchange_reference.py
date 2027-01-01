@@ -7,6 +7,8 @@ import json
 import math
 import subprocess
 from collections import Counter
+from dataclasses import replace
+from functools import cache
 from pathlib import Path
 from tempfile import TemporaryDirectory
 
@@ -55,8 +57,7 @@ def _finite(data):
 
 
 def _identity(x):
-    # Vendor units can introduce a few ulps. Collapse signed zero as well.
-    return round(float(x), 11) or 0.0
+    return float(x) or 0.0  # Normalize signed zero without quantizing vendor units.
 
 
 def generate(source, folder, count=512):
@@ -76,12 +77,16 @@ def generate(source, folder, count=512):
             pos, axes = frames[i - 1]
             row.update(vertex_mm=pos.tolist(), local_to_world=axes.tolist())
         surfaces[f"S{i}"] = row
+    # A coordinate break changes the frame, not the refractive index. Collapse it
+    # before testing axial symmetry or propagating a paraxial ray through glass.
+    physical = replace(system, surfaces=system.absolute_faces(), optimize=None)
+    centered = not any(f.transformed for f in physical.surfaces)
     channels = {}
     for wave, weight, table in zip(waves, system.wavelength_weights, trace.tables, strict=True):
         efl = None
-        if not any(f.transformed or f.coordinate_break for f in system.surfaces):
+        if centered:
             try:
-                efl = focal(system, "effective_focal_length_mm", wave)
+                efl = focal(physical, "effective_focal_length_mm", wave)
             except SceneError:
                 pass
         channels[str(_identity(wave))] = dict(
@@ -204,12 +209,55 @@ def _physical_rows(manifest):
     return mapping
 
 
+def _coordinates(key):
+    return tuple(map(_identity, key.strip("()").split(",")))
+
+
+def _match_channels(reference, candidate):
+    """Match each distinct channel once, independent of order or decimal rounding boundaries."""
+
+    def matcher(axis):
+        targets = [_coordinates(k) for k in reference[axis]]
+
+        @cache
+        def resolve(point):
+            matches = [
+                target
+                for target in targets
+                if len(target) == len(point)
+                and all(abs(x - y) <= LIMITS["default"] for x, y in zip(point, target, strict=True))
+            ]
+            if len(matches) > 1:
+                raise SceneError(f"Ambiguous {axis} match for {point}")
+            return matches[0] if matches else point
+
+        return resolve
+
+    waves = matcher("wavelengths")
+    fields = matcher("fields")
+
+    def channel(point):
+        return (*waves(point[:1]), *fields(point[1:]))
+
+    for axis, match in (("wavelengths", waves), ("fields", fields), ("spots", channel)):
+        aligned = {}
+        for key, value in candidate[axis].items():
+            point = match(_coordinates(key))
+            label = str(point[0] if axis == "wavelengths" else point)
+            if label in aligned:
+                raise SceneError(f"Ambiguous {axis} match for {key}")
+            aligned[label] = value
+        candidate[axis] = aligned
+    return channel
+
+
 def compare(reference, candidate):
-    def read(folder, mapping):
+    def read(folder, mapping, channel):
         rows = {}
         with (folder / "rays.csv").open() as stream:
             for row in csv.DictReader(stream):
-                key = tuple(_identity(row.pop(k)) for k in ("nm", "x_deg", "y_deg", "j"))
+                point = tuple(_identity(row.pop(k)) for k in ("nm", "x_deg", "y_deg"))
+                key = (*channel(point), int(row.pop("j")))
                 row["terminal"] = str(mapping[int(row["terminal"])])
                 if key in rows:
                     raise SceneError(f"Duplicate ray {key}")
@@ -229,11 +277,15 @@ def compare(reference, candidate):
                 yield f"{label}/{name} SHA-256 differs from manifest"
     a, b = manifests
     first, second = _physical_rows(a), _physical_rows(b)
+    # Align both ray tables to the reference manifest, including older packets
+    # whose manifest keys were rounded while the CSV held full precision.
+    left_channel = _match_channels(a["model"], a["model"])
+    right_channel = _match_channels(a["model"], b["model"])
     for key in ("version", "units", "sampling", "frame", "last_surface", "rms", "tolerances", "model"):
         yield from _diff(a[key], b[key], key)
     if not all((folder / "rays.csv").is_file() for folder in (reference, candidate)):
         return
-    left, right = read(reference, first), read(candidate, second)
+    left, right = read(reference, first, left_channel), read(candidate, second, right_channel)
     for key in sorted(left.keys() | right.keys()):
         if key not in left or key not in right:
             yield f"missing ray {key}"

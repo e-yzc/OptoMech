@@ -432,7 +432,12 @@ optimization, tolerancing and diffraction do not support these rows.
 The Python and CAD drivers retain tolerancing studies when saving
 optimized prescriptions in the same schema. The standalone core CLI
 rejects a combined study and optimization save before creating output.
-Recheck study limits against the new nominal geometry.
+Iterative focus of a singlet changes to a surface table, so it rejects a
+save with lens-based tolerancing targets. Use a surface study for iterative
+focus. Singlet studies inherit the saved grid unless `tolerancing.fields_deg`
+overrides it. Recheck study limits against the new nominal geometry.
+Surface YAML retains warnings from unrecognized vendor commands. Strict
+export rejects a subsequent conversion that would discard these warnings.
 
 A tolerancing study survives YAML conversion within the same schema
 (use `--native` for a singlet input). Changing schemas can change the

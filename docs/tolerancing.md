@@ -477,7 +477,10 @@ tolerancing:
     - {of: rear, vary: adjust_gap_mm, min: -0.3, max: 0.3, resolution: 0.005}
 ```
 
-The defaults are one on-axis field and 200 rays per field and wavelength.
+Singlet studies inherit the prescription's `fields_deg`. An explicit
+`tolerancing.fields_deg` replaces the entire grid. If neither is present,
+the study uses one on-axis field. Every selected field is checked, including
+zero-weight fields. Sampling defaults to 200 rays per field and wavelength.
 The pupil is shared by all realizations. Each requirement expands in field
 order, then wavelength order. The optional `wavelength_nm` selects one listed
 wavelength. Each result reports its field and wavelength in `requirements`.

@@ -117,6 +117,11 @@ def check(folder: Path, *, cad: bool = True, native: bool = False, split: bool =
     refocus = json.loads(run("tolerance", prescription, "--compensate"))
     assert refocus["kind"] == "sequential" and refocus["rays_per_trial"] == 1200
     assert refocus["passed"] < refocus["aligned"]["passed"] and not refocus["invalid_geometry"]
+    inherited = folder / "inherited.yaml"
+    inherited.write_text(prescription.read_text(encoding="utf-8").replace(
+        "  fields_deg: [[0, 0], [1, 0]]\n", "") + "\nfields_deg: [[0, 0], [4, 2]]\n", encoding="utf-8")
+    coverage = json.loads(run("tolerance", inherited))
+    assert coverage["rays_per_trial"] == 1200 and not coverage["nominal"]["passed"]
     fixed_pair = json.loads(run("sequential", prescription))
     assert abs(fixed_pair["by_source"]["source_1"]["rms_radius_mm"] -
                refocus["nominal"]["measurements"][0]["value"]) < 1e-10
@@ -245,6 +250,9 @@ elements:
         return
     assert "error" in json.loads(run("trace", scene, "--cad", status=2))
     (root / "offline").rename(runtime)
+    loss = run("sequential", prescription, "--optimize", "lost.yaml", "--focus-gap-mm", "39", "45",
+               "--aiming", "iterative", "--rays", "32", status=2)
+    assert "tolerancing" in json.loads(loss)["error"] and not (folder / "lost.yaml").exists()
     run(*solve)
     assert "tolerancing:" in (folder / "with-study.yaml").read_text(encoding="utf-8")
     assert json.loads(run("tolerance", "with-study.yaml"))["kind"] == "sequential"

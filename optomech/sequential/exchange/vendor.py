@@ -106,8 +106,8 @@ def read_vendor(path: Path, warnings: list[str]) -> System:
         if op not in (_ZMX if zemax else _SEQ) and not re.fullmatch(r"S\d+", op):
             skipped.add(op)
         settings[op] = args
-    if skipped:
-        warnings.append("unmapped commands: " + ", ".join(sorted(skipped)))
+    messages = ["unmapped commands: " + ", ".join(sorted(skipped))] if skipped else []
+    warnings.extend(messages)
     if "FTYP" in settings and int(settings["FTYP"][0]) != 0:
         raise SceneError("only angular fields are supported")
 
@@ -209,6 +209,7 @@ def read_vendor(path: Path, warnings: list[str]) -> System:
         weights,
         fields,
         vector("FWGN" if zemax else "WTF"),
+        import_warnings=messages,
     )
 
 

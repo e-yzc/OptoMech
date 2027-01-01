@@ -1,14 +1,17 @@
+import json
 from dataclasses import replace
 from pathlib import Path
 
 import pytest
 import yaml
 
+from optomech import cli
 from optomech.scene import SceneError, load_prescription
-from optomech.sequential.design import PreparedPrescription, prescription_data
+from optomech.sequential.design import PreparedPrescription, prescription_data, run_design
 from optomech.sequential.exchange import convert, read_system
 from optomech.sequential.model import FocalConstraint, Optimization
 
+STUDY = Path("examples/tolerancing/prescription.yaml")
 PAIR = Path("examples/sequential/pair.yaml")
 
 
@@ -79,7 +82,7 @@ def test_study(tmp_path, name, suffix):
 
 
 def test_cli_and_mcp_save(tmp_path, capsys):
-    from optomech import cli, mcp_server
+    from optomech import mcp_server
 
     fields = [[0, 0], [-1, 2]]
     out = tmp_path / "grid.yaml"
@@ -201,7 +204,6 @@ def test_clean_and_combined(tmp_path):
 
 def test_packet_clipping(tmp_path):
     import csv
-    import json
 
     from scripts.exchange_reference import generate
 
@@ -220,7 +222,6 @@ def test_packet_clipping(tmp_path):
 
 
 def test_packet_integrity(tmp_path):
-    import json
     from shutil import copytree
 
     from scripts.exchange_reference import compare, generate
@@ -303,3 +304,86 @@ def test_prior_warnings_and_aiming_metadata(tmp_path):
     saved = tmp_path / "out.yaml"
     convert(src, saved, strict=True)
     assert read_system(saved, []).import_warnings == ["changed material"]
+
+
+def test_focus_cannot_silently_drop_singlet_study(tmp_path, capsys):
+    out = tmp_path / "solution.yaml"
+    args = ["sequential", str(STUDY), "--optimize", str(out), "--focus-gap-mm", "39", "45", "--rays", "32"]
+    assert cli.main([*args, "--aiming", "iterative"]) == 2
+    assert "tolerancing" in json.loads(capsys.readouterr().out)["error"]
+    assert not out.exists()
+    assert cli.main(args) == 0
+    assert yaml.safe_load(out.read_text())["tolerancing"] == yaml.safe_load(STUDY.read_text())["tolerancing"]
+    spec = load_prescription(STUDY)
+    _, report = run_design(spec, aiming="iterative", rays=32)
+    assert report["rays_per_wavelength"] == 32
+
+
+def test_vendor_warning_survives_yaml(tmp_path):
+    data = yaml.safe_load(Path("examples/sequential/pair.yaml").read_text())
+    data.pop("optimize")
+    src = tmp_path / "src.yaml"
+    src.write_text(yaml.safe_dump(data))
+    vendor = tmp_path / "input.zmx"
+    convert(src, vendor, strict=True)
+    vendor.write_text(vendor.read_text().replace("MODE SEQ", "MODE SEQ\nUNKN 5"))
+    warnings = ["unmapped commands: UNKN"]
+    intermediate = tmp_path / "intermediate.yaml"
+    assert convert(vendor, intermediate)["warnings"] == warnings
+    assert yaml.safe_load(intermediate.read_text())["import_warnings"] == warnings
+    assert prescription_data(read_system(vendor, []))["import_warnings"] == warnings
+    copy = tmp_path / "copy.yaml"
+    convert(intermediate, copy, strict=True)
+    target = tmp_path / "target.seq"
+    with pytest.raises(SceneError, match="UNKN"):
+        convert(copy, target, strict=True)
+    assert not target.exists()
+    assert "UNKN" in convert(copy, target)["warnings"][0]
+
+
+def _objective():
+    data = yaml.safe_load(Path("examples/sequential/optimize_doublet.yaml").read_text())
+    data.pop("optimize")
+    data.pop("aiming")
+    return data
+
+
+@pytest.mark.parametrize("case", ["break", "wavelength"])
+def test_packet_physical_round_trip(tmp_path, case):
+    from scripts.exchange_reference import compare, generate
+
+    data = _objective()
+    if case == "break":
+        data["surfaces"].insert(3, {"coordinate_break": True})
+        ext = "seq"
+    else:
+        data["wavelengths_nm"][0] = 500.000000000025
+        ext = "zmx"
+    source = tmp_path / "source.yaml"
+    source.write_text(yaml.safe_dump(data))
+    a, b = tmp_path / "original", tmp_path / "roundtrip"
+    generate(source, a, 16)
+    generate(a / f"candidate.{ext}", b, 16)
+    assert not list(compare(a, b))
+    model = json.loads((a / "manifest.json").read_text())["model"]
+    assert all(channel["efl_mm"] is not None for channel in model["wavelengths"].values())
+
+
+def test_packet_channel_matching_boundaries(tmp_path):
+    from scripts.exchange_reference import compare, generate
+
+    data = _objective()
+    source = tmp_path / "input.yaml"
+
+    def packet(name, wave):
+        data["wavelengths_nm"][0] = wave
+        source.write_text(yaml.safe_dump(data))
+        generate(source, tmp_path / name, 8)
+        return tmp_path / name
+
+    original = packet("ref", 500.0)
+    changed = packet("changed", 500.000001)
+    assert any("wavelengths/" in d for d in compare(original, changed))
+    ambiguous = packet("ambiguous", 587.6 + 1e-11)
+    with pytest.raises(SceneError, match="Ambiguous"):
+        list(compare(original, ambiguous))
