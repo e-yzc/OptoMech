@@ -128,10 +128,26 @@ The merit adds the field- and wavelength-weighted clipped fraction times
 `vignetting_penalty_mm` squared (default 1 mm). Inspect
 `optimization.throughput` for counts and power fractions.
 
-For generated pupils, `verification_rays` rescores the final prescription
-on a denser rotated sample. Read `optimization.verification` for its own
-merit, RMS, objective values and throughput. A failed power or clipping
-limit rejects verification. A missed tolerance clears `target_met`.
+For generated pupils, `verification_rays` checks the final prescription on
+two denser grids at that count. The first uses the same samples as a fresh
+trace of the saved prescription. The second rotates the pupil and samples
+equal-area radial bins. Read `optimization.verification.requested` for the
+first grid and `optimization.verification` for the rotated grid's merit,
+RMS, objectives and throughput. Both grids must pass the power and clipping
+limits. The combined `target_met` requires every tolerance to pass on both
+grids and during the search.
+
+When clipping is forbidden, verification also traces 32 points around the
+outer rim and another 32 around the inner rim of an annulus. These checks
+do not contribute to merit or power estimates. Finite samples can still
+miss small obstructions between probes.
+
+If the search stops at a stationary point, verification rechecks the
+projected gradient on the requested grid. A failure sets `converged` to
+false and `stop` to `verification_not_stationary`. If that grid exceeds
+the Jacobian size limit, the scores remain available and the stop reason
+is `verification_stationarity_unchecked`. Verification does not refine
+the design.
 
 ## Surface Jacobians and ray reuse
 

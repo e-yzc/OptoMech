@@ -162,6 +162,16 @@ def test_a_wide_asphere_is_searched_inside_the_real_domain_of_the_base_sphere():
     assert 1.5 * r == pytest.approx(10 - np.sqrt(100 - r*r) + 1e-7 * r**8, abs=1e-10)
 
 
+def test_exact_newton_fixed_point_still_checks_for_earlier_crossings():
+    from optomech.engine import kernels as K
+
+    # z = x^4 at z = 1 has exact roots at ±1. Start Newton on the
+    # second crossing. A zero update must not bypass the first-hit search.
+    _, (sf, si, sa, sp) = _asphere_at_origin(0., 0., (1.,), 2.)
+    t = K._asphere_root(0, -2., 0., 1., 1., 0., 0., 3., np.inf, 1e-9, sf, si, sa)
+    assert t == pytest.approx(1., abs=1e-9)
+
+
 def test_an_ordinary_ray_through_a_catalog_asphere_takes_newtons_root():
     """An oblique ray through a steep moulded asphere (as AL2520-B, NA 0.54): the residual is proved monotone along
     the ray inside the opening, so Newton's root is the one taken; it lies on the sag."""

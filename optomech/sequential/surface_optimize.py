@@ -14,7 +14,7 @@ from .design import PreparedPrescription, normalize_fields
 from .exchange.model import Face, System
 from .path_derivatives import opd_columns
 from .surface_derivatives import SurfaceDerivatives, spot_columns
-from .surface_pupil import pupil_samples, validate_pupil
+from .surface_pupil import pupil_boundaries, pupil_samples, validate_pupil
 from .surfaces import SurfaceTrace
 
 _FOCAL = {"effective_focal_length_mm", "focal_position_mm"}
@@ -397,13 +397,14 @@ class _Problem:
         count = self.rays * len(self.fields) * len(self.spec.wavelengths_nm)
         if self.rays < 2 or count > 5_000_000:
             raise SceneError("optimization needs at least two rays per pupil and at most 5000000 in total")
-        if count * len(self.goals) * (1 if verify else len(self.variables)) > 32_000_000:
+        self.can_linearize = count * len(self.goals) * len(self.variables) <= 32_000_000
+        if count * len(self.goals) > 32_000_000 or (not verify and not self.can_linearize):
             raise SceneError("optimization Jacobian is too large, reduce ray count, variables or objectives")
 
-        self.samples = pupil_samples(self.plan, self.rays, verify=verify)
+        self.samples = pupil_samples(self.plan, self.rays)
         self.derivatives = SurfaceDerivatives(self, count)
         if verify:
-            self.derivatives.enabled = False
+            self.derivatives.cacheable = False
 
     def values(self, x):
         values = np.clip(self.lo + (self.hi - self.lo) * x, self.lo, self.hi)
@@ -663,6 +664,60 @@ def _step(hessian, gradient, damping, lower, upper, projected):
     return np.clip(step, lower, upper)
 
 
+def _stationarity(x, hessian, gradient, merit):
+    """Project out downhill directions blocked by the box, in sensitivity units."""
+    projected = np.where(((x == 0) & (gradient > 0)) | ((x == 1) & (gradient < 0)), 0.0, gradient)
+    scale = np.sqrt(np.maximum(np.diag(hessian), 1e-24))
+    norm = float(np.max(np.abs(projected) / scale))
+    return scale, norm, 1e-10 * max(1.0, math.sqrt(merit))
+
+
+def _verify(problem, x, check_stationarity):
+    """Check both dense pupils at the same physical design, without prefix reuse."""
+    def score(label, derivatives=False):
+        try:
+            trial = problem.evaluate(x, derivatives=derivatives)
+        except SceneError as exc:
+            raise SceneError(f"{label} pupil verification failed: {exc}") from None
+        result = dict(rays=problem.rays, rms_mm=trial.rms_mm, merit=trial.merit,
+                      throughput=trial.throughput, objectives=trial.objectives)
+        if "tolerance_mm" in problem.goals[0]:
+            result["target_met"] = trial.met()
+        if derivatives:
+            hessian, gradient = problem.normal_equations(x, trial)
+            _, norm, threshold = _stationarity(x, hessian, gradient, trial.merit)
+            result.update(projected_gradient_norm=norm, stationarity_threshold=threshold,
+                          stationary=bool(norm <= threshold and np.all(np.diag(hessian) > 0)))
+        return result, trial.system
+
+    requested, system = score("requested", check_stationarity and problem.can_linearize)
+    problem.samples = pupil_samples(problem.plan, problem.rays, verify=True)
+    independent, _ = score("independent")
+    # Preserve the original rotated verification metrics and expose the exact
+    # requested trace separately. Both must satisfy any specified tolerance.
+    report = dict(independent, requested=requested)
+    if "target_met" in independent:
+        report["independent_target_met"] = independent["target_met"]
+        report["target_met"] = independent["target_met"] and requested["target_met"]
+    if not problem.vignette:
+        # Boundary probes are feasibility tests only. Never add them to the
+        # objective or use their hit fraction to estimate transmitted power.
+        rim = pupil_boundaries(problem.plan)
+        trace = SurfaceTrace(system, len(rim), force_frames=problem.derivatives.posed)
+        for j, (field, weight) in enumerate(zip(problem.fields, problem.weights, strict=True)):
+            if not weight:
+                continue
+            for i, power in enumerate(trace.powers):
+                if not power:
+                    continue
+                rays = trace.sample(i, field, rim)
+                if np.any(rays[:, 8] != 0) or not np.all(rays[:, 5] > 0):
+                    raise SceneError(f"pupil boundary verification failed at field {j}, "
+                                     f"{trace.system.wavelengths_nm[i]} nm")
+        report["boundary_rays_per_channel"] = len(rim)
+    return report
+
+
 def solve(
     prepared: PreparedPrescription, batch_size: int, fields_deg=None, strategy: str = "active-set", callback=None
 ) -> tuple[System, dict]:
@@ -677,6 +732,9 @@ def solve(
     x = (problem.initial - problem.lo) / (problem.hi - problem.lo)
     if "verification_rays" in problem.plan and problem.plan["verification_rays"] <= problem.rays:
         raise SceneError("verification_rays must exceed the optimization ray count")
+    # Snapshot verification inputs before a callback can change the prepared prescription.
+    verification = (_Problem(prepared, batch_size, fields_deg, verify=True, stream=True)
+                    if "verification_rays" in problem.plan else None)
     current = problem.evaluate(x)
     initial_merit, initial_rms = current.merit, current.rms_mm
     iterations = 0
@@ -695,10 +753,7 @@ def solve(
         hessian, gradient = problem.normal_equations(x, current)
         # Normalize each component by its residual sensitivity, including small
         # asphere terms whose change in merit can be much less than one mm².
-        projected = np.where(((x == 0) & (gradient > 0)) | ((x == 1) & (gradient < 0)), 0.0, gradient)
-        scale = np.sqrt(np.maximum(np.diag(hessian), 1e-24))
-        gradient_norm = float(np.max(np.abs(projected) / scale))
-        threshold = 1e-10 * max(1.0, math.sqrt(current.merit))
+        scale, gradient_norm, threshold = _stationarity(x, hessian, gradient, current.merit)
         if callback is not None:
             emit("linearization", column_norms=np.sqrt(np.diag(hessian)).tolist(),
                  projected_gradient_norm=gradient_norm, stationarity_threshold=threshold)
@@ -770,16 +825,12 @@ def solve(
         clearance=current.clearance,
         pupil=dict(rays=problem.rays, **deepcopy(problem.plan.get("pupil", {}))),
     )
-    if "verification_rays" in problem.plan:
-        verification = _Problem(prepared, batch_size, fields_deg, verify=True)
-        try:
-            final = verification.evaluate(x)
-        except SceneError as exc:
-            raise SceneError(f"independent pupil verification failed: {exc}") from None
-        report["verification"] = dict(rays=verification.rays, rms_mm=final.rms_mm, merit=final.merit,
-                                      throughput=final.throughput, objectives=final.objectives)
-        if "tolerance_mm" in problem.goals[0]:
-            report["verification"]["target_met"] = final.met()
+    if verification is not None:
+        report["verification"] = _verify(verification, x, stop == "stationary")
+        if stop == "stationary" and not report["verification"]["requested"].get("stationary"):
+            report["converged"] = False
+            stop = report["stop"] = ("verification_not_stationary" if verification.can_linearize
+                                     else "verification_stationarity_unchecked")
     if current.constraint:
         report["focal_constraint"] = current.constraint
     if "tolerance_mm" in problem.goals[0]:

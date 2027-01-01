@@ -28,6 +28,14 @@ def validate_pupil(plan):
             raise SceneError("verification_rays requires a generated pupil")
 
 
+def pupil_boundaries(plan):
+    """Unweighted probes around the outer and, for an annulus, inner edge."""
+    angle = np.arange(32) * (2 * math.pi / 32)
+    rim = np.column_stack((np.cos(angle), np.sin(angle)))
+    inner = plan.get("pupil", {}).get("obscuration_ratio", 0.0)
+    return np.vstack((rim, inner * rim)) if inner else rim
+
+
 def pupil_samples(plan, rays, *, verify=False):
     """Keep launch IDs fixed across all trials. Rotate the independent annular check."""
     pupil = (plan or {}).get("pupil", {})

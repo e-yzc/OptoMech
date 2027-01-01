@@ -728,7 +728,11 @@ inline double asphere_root(I k, double px, double py, double pz, double dx, doub
         std::tie(z, slope) = asphere_terms(k, hx * hx + w * hy * hy, sf, si, sa);
         f = hz - z;
         df = dz - slope * 2.0 * (hx * dx + w * hy * dy);
-        t = t - f / (std::abs(df) > 1e-12 ? df : 1.0);
+        const double next = t - f / (std::abs(df) > 1e-12 ? df : 1.0);
+        // A fixed point will repeat. Still validate the residual and the
+        // first crossing below, including the bracket fallback on failure.
+        if (next == t) break;
+        t = next;
     }
     for (attempt = 0; attempt < 2; attempt += 1) {
         if (attempt == 1) {
