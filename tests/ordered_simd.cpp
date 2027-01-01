@@ -1,5 +1,5 @@
 // Compare the production strip with the single-ray fallback in the same release build.
-#include "ordered.h"
+#include "ordered_tangent.h"
 #include <algorithm>
 #include <chrono>
 #include <cstdio>
@@ -64,6 +64,32 @@ Columns sample() {
     }
     in.write(0,{-0.,0.,-0.,0.,1.,1.,-0.,0,detected},-10.);
     return in;
+}
+
+bool check_derivatives() {
+    const auto in=sample();
+    const Face face{0,.05,16,1,1./1.5};
+    Columns out{};
+    if (!transmit_strip<false>(face,strip,in,out)) return false;
+    const std::vector<Variation> vars{{0,0,1},{0,1,0},{2,0,1},{3,0,1,0,.125}};
+    Tangent expected[4]{};
+    for (std::size_t i=0;i<strip;++i) {
+        Columns a{},b{};
+        a.write(0,in.read(i),in.z[i]);
+        b.write(0,out.read(i),out.z[i]);
+        Tangent lane[4]{}, actual[4]{};
+        // Two passes exercise propagation of a nonzero incoming tangent.
+        for (int pass=0;pass<2;++pass) {
+            if (!differentiate_kernel<128>(face,0,1,a,b,vars,lane) ||
+                !differentiate_face(face,0,i+1,in,out,vars,actual)) return false;
+        }
+        for (std::size_t j=0;j<vars.size();++j)
+            for (auto field:{&Tangent::x,&Tangent::y,&Tangent::dx,&Tangent::dy,
+                             &Tangent::dz,&Tangent::log_power})
+                (expected[j].*field)[i]=(lane[j].*field)[0];
+        if (std::memcmp(expected,actual,sizeof(actual))) return false;
+    }
+    return true;
 }
 
 template<bool geometry>
@@ -151,7 +177,7 @@ int main(int argc,char** argv) {
 #else
     if (argc>1) return 1; // The CI runner expected dispatch in this build.
 #endif
-    if (!check<false>() || !check<true>()) return 1;
+    if (!check_derivatives() || !check<false>() || !check<true>()) return 1;
     std::puts("Ordered full and geometry-only strips match scalar fallback bit for bit.");
 #ifdef OM_ORDERED_DISPATCH
     if (requested>available) {

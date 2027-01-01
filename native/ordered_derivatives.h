@@ -1,21 +1,9 @@
 #pragma once
 #include "ordered_merit.h"
 #include "dual.h"
+#include "ordered_tangent.h"
 
 namespace om::ordered {
-// A thickness or gap translates the entire suffix. In local coordinates
-// this changes just one propagation distance. A radius changes c=1/R.
-struct Variation {
-    std::size_t face;
-    double distance, curvature;
-    std::size_t dependent=std::size_t(-1);
-    double response=0;
-
-    double dc(std::size_t k) const {
-        return (face==k ? curvature : 0.)+(dependent==k ? response : 0.);
-    }
-};
-
 // Differentiate the same reduced-slope recurrence as focal_lengths.
 // The last air gap translates the sensor and cannot change lens power.
 inline double focal_slope(const std::vector<Face>& faces,const Variation& v,bool back) {
@@ -30,67 +18,6 @@ inline double focal_slope(const std::vector<Face>& faces,const Variation& v,bool
         }
     }
     return ((back ? height : ad::Dual(1))/(0-slope)).derivative;
-}
-
-// At the nominal ray's z, x and y describe the displacement of the ray
-// line, not the moving intersection. The other entries differentiate
-// the unit direction and the logarithm of the transmitted power.
-struct Tangent {
-    double x[strip], y[strip], dx[strip], dy[strip], dz[strip], log_power[strip];
-};
-
-inline bool differentiate_face(const Face& face, std::size_t k, std::size_t n,
-                               const Columns& a, const Columns& b,
-                               const std::vector<Variation>& vars, Tangent* tangent) {
-    const double c=face.curvature, mu=face.ratio;
-    // Factors shared by all active columns. The spherical surface normal
-    // m = c*(x,y,h) - ez has unit length on the surface, including a plane.
-    double travel[strip], sx[strip], sy[strip], tx[strip], ty[strip], inv_z[strip];
-    double hit[strip], g[strip], dg[strip], dlog[strip];
-    for (std::size_t i=0;i<n;++i) {
-        const double mx=c*b.x[i], my=c*b.y[i], mz=c*(b.z[i]-face.vertex)-1.;
-        const double u=-(mx*a.dx[i]+my*a.dy[i]+mz*a.dz[i]);
-        const double v=-(mx*b.dx[i]+my*b.dy[i]+mz*b.dz[i]);
-        if (!(u>1e-8 && v>1e-8 && a.dz[i]>1e-8 && b.dz[i]>1e-8)) return false;
-        inv_z[i]=1./a.dz[i];
-        travel[i]=(b.z[i]-a.z[i])*inv_z[i];
-        sx[i]=a.dx[i]*inv_z[i]; sy[i]=a.dy[i]*inv_z[i];
-        tx[i]=b.dx[i]/b.dz[i]; ty[i]=b.dy[i]/b.dz[i];
-        hit[i]=a.dz[i]/u;
-        g[i]=mu*u-v;
-        dg[i]=mu-mu*mu*u/v;
-        // v^2=1-mu^2*(1-u^2). Differentiate both Fresnel amplitudes
-        // with respect to u before averaging the reflected powers.
-        const double ds=mu*u+v, dp=u+mu*v;
-        const double rs=g[i]/ds, rp=(u-mu*v)/dp;
-        const double factor=2*mu*(1-mu*mu)/v;
-        dlog[i]=-factor*(rs/(ds*ds)+rp/(dp*dp))/(1-.5*(rs*rs+rp*rp));
-    }
-    for (std::size_t j=0;j<vars.size();++j) {
-        if (vars[j].face>k && vars[j].dependent>k) continue;
-        const double dc=vars[j].dc(k);
-        const double dl=vars[j].face==k ? vars[j].distance : 0.;
-        auto& d=tangent[j];
-        for (std::size_t i=0;i<n;++i) {
-            const double x=b.x[i], y=b.y[i], h=b.z[i]-face.vertex;
-            const double px=d.x[i]+travel[i]*(d.dx[i]-sx[i]*d.dz[i])+sx[i]*dl;
-            const double py=d.y[i]+travel[i]*(d.dy[i]-sy[i]*d.dz[i])+sy[i]*dl;
-            // Implicit intersection c*(x^2+y^2+h^2)/2 = h.
-            const double dh=hit[i]*(c*(x*px+y*py)+.5*dc*(x*x+y*y+h*h));
-            const double nx=c*(px+sx[i]*dh)+dc*x, ny=c*(py+sy[i]*dh)+dc*y, nz=c*dh+dc*h;
-            const double mx=c*x, my=c*y, mz=c*h-1.;
-            const double du=-(nx*a.dx[i]+ny*a.dy[i]+nz*a.dz[i]+mx*d.dx[i]+my*d.dy[i]+mz*d.dz[i]);
-            // Differentiate Snell's vector equation and return to the
-            // fixed reference plane through the nominal intersection.
-            d.dx[i]=mu*d.dx[i]+dg[i]*du*mx+g[i]*nx;
-            d.dy[i]=mu*d.dy[i]+dg[i]*du*my+g[i]*ny;
-            d.dz[i]=mu*d.dz[i]+dg[i]*du*mz+g[i]*nz;
-            d.x[i]=px+(sx[i]-tx[i])*dh;
-            d.y[i]=py+(sy[i]-ty[i])*dh;
-            d.log_power[i]+=dlog[i]*du;
-        }
-    }
-    return true;
 }
 
 template<bool derivatives>

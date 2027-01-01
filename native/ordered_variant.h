@@ -1,5 +1,6 @@
 #pragma once
 #include "ordered_box.h"
+#include "ordered_tangent.h"
 #include "parallel.h"
 #include "reduction.h"
 #include <optional>
@@ -66,8 +67,13 @@ struct Model {
         // Pair long and short rows of the triangle to balance workers without
         // changing any dot product's reduction order.
         auto row=[&](std::size_t i) {
-            for (std::size_t j=0;j<=i;++j)
-                H[i*n+j]=H[j*n+i]=dot(jac(i),jac(j),rows);
+            std::size_t j=0;
+            if (rows>=128) for (;j<i;j+=2) {
+                const auto pair=dot_pair(jac(i),jac(j),jac(j+1),rows);
+                H[i*n+j]=H[j*n+i]=pair.x;
+                H[i*n+j+1]=H[(j+1)*n+i]=pair.y;
+            }
+            for (;j<=i;++j) H[i*n+j]=H[j*n+i]=dot(jac(i),jac(j),rows);
         };
         parallel_for((n+1)/2,n*n*rows<262144 ? 1 : workers,[&](std::size_t first,std::size_t end) {
             for (auto i=first;i<end;++i) {

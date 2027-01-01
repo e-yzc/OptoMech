@@ -131,6 +131,11 @@ def test_jacobian_bitwise_across_ray_and_column_schedules(monkeypatch, with_opd)
     # partial strip at the end and two different chief-ray references.
     assert evaluate(1, p.rays) == evaluate(2, p.rays) == evaluate(2, 1024)
 
+    # Enough work for spectrum scheduling, with a short final SIMD batch
+    # and an uneven split of the field/wavelength groups.
+    p = PreparedPrescription(replace(pair, optimize=plan), rays=6001)
+    assert evaluate(1, p.rays) == evaluate(4, 61)
+
 
 @pytest.mark.parametrize("strategy", ["active-set", "trust-region", "projected"])
 def test_spot_jacobian_matches_retrace_at_bound(strategy):

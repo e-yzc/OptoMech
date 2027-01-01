@@ -39,6 +39,10 @@ inline Column symmetric_axes(Column& a,std::size_t n) {
     throw std::invalid_argument("Sequential symmetric eigensystem did not converge");
 }
 
+#ifdef OM_ORDERED_LAPACK
+Column lapack_axes(Column& a,std::size_t n);
+#endif
+
 // A symmetric matrix has singular values |mu|. Truncate the damped
 // subproblem itself at the lstsq cutoff without squaring its condition.
 inline Column symmetric_step(Column a,const Column& g) {
@@ -51,7 +55,11 @@ inline Column symmetric_step(Column a,const Column& g) {
     Column p(n);
     if (!scale) return p;
     for (double& x:a) x/=scale;
-    const auto v=symmetric_axes(a,n);
+    Column v;
+#ifdef OM_ORDERED_LAPACK
+    v=lapack_axes(a,n);
+#endif
+    if (v.empty()) v=symmetric_axes(a,n);
     double largest=0.;
     for (std::size_t j=0;j<n;++j) largest=std::max(largest,std::abs(a[j*n+j]));
     const double cutoff=n*std::numeric_limits<double>::epsilon()*largest;

@@ -4,6 +4,7 @@
 #include "damped_search.h"
 #include "prescription.h"
 #include <memory>
+#include <exception>
 
 namespace om::ordered {
 using Column = std::vector<double>;
@@ -206,24 +207,33 @@ struct Design {
             }
         }
         out.data.resize(rows*(1+vars.size()));
-        out.measured.reserve(spectra.size());
-        std::size_t offset=0;
-        for (const auto& s:spectra) {
+        // Small pupils may have only one or two strips. Spread heavy
+        // Jacobians across independent spectra without nesting thread pools.
+        std::size_t jobs=1;
+        if (derivatives && workers>1 && spectra.size()>1 &&
+            double(rays)*vars.size()*faces.size()*spectra.size()>=200000) {
+            const auto bytes=rays*(sizeof(MeritSample)+vars.size()*sizeof(double))
+                +((rays+strip-1)/strip)*sizeof(Summary)+vars.size()*sizeof(Tangent);
+            jobs=std::max<std::size_t>(1,std::min({workers,spectra.size(),16*1024*1024/bytes}));
+        }
+        const auto inner=jobs==1 ? workers : 1;
+        auto evaluate=[&](const Spectrum& s,std::vector<Face>& faces,
+                          std::size_t offset,double* measured) {
             set_indices(faces,s.colour);
             bool traced=false;
             for (const auto& g:s.goals) {
                 auto* row=out.data.data()+offset;
                 if (g.measure==spot_radius) {
                     double rms;
-                    if (!evaluate_spot<derivatives>(faces,vars,launch(),spec.pupil,rays,batch,workers,s.field,
+                    if (!evaluate_spot<derivatives>(faces,vars,launch(),spec.pupil,rays,batch,inner,s.field,
                                        pupil_cache.data(),s.exit_rays.get(),g.weight,rows,row,rms)) return false;
-                    out.measured.push_back(rms);
+                    *measured++=rms;
                     traced=true;
                 } else {
                     const auto [bfl,efl]=focal_lengths(faces);
                     const bool back=g.measure==focal_position;
                     const double value=back ? bfl : efl;
-                    out.measured.push_back(value);
+                    *measured++=value;
                     row[0]=std::sqrt(g.weight)*(value-g.target);
                     for (std::size_t j=0;j<vars.size();++j)
                         row[(j+1)*rows]=std::sqrt(g.weight)*focal_slope(faces,vars[j],back);
@@ -232,11 +242,38 @@ struct Design {
             }
             // A focal-only objective still requires every active ray to arrive.
             if (!traced) {
-                const auto check=trace(faces,launch(),spec.pupil,1.,0.,rays,batch,workers,
+                const auto check=trace(faces,launch(),spec.pupil,1.,0.,rays,batch,inner,
                                        nullptr,nullptr,0,nullptr,nullptr,s.field,pupil_cache.data());
                 if (check.counts[detected]!=rays || !(std::get<0>(check.metrics())>0)) return false;
             }
+            return true;
+        };
+        struct Range { std::size_t row,goal; };
+        std::vector<Range> ranges;
+        std::size_t row=0,goal=0;
+        for (const auto& s:spectra) {
+            ranges.push_back({row,goal});
+            for (const auto& g:s.goals) row+=g.rows(rays);
+            goal+=s.goals.size();
         }
+        out.measured.resize(goal);
+        std::vector<std::exception_ptr> errors(jobs);
+        std::atomic<bool> failed{false};
+        parallel_for(jobs,jobs,[&](auto first,auto last) {
+            try {
+                auto local=jobs==1 ? std::vector<Face>{} : faces;
+                for (auto i=first*spectra.size()/jobs;i<last*spectra.size()/jobs;++i) {
+                    if (failed) return;
+                    if (!evaluate(spectra[i],jobs==1 ? faces : local,ranges[i].row,
+                                  out.measured.data()+ranges[i].goal)) {
+                        failed=true;
+                        return;
+                    }
+                }
+            } catch (...) { errors[first]=std::current_exception(); }
+        });
+        for (const auto& error:errors) if (error) std::rethrow_exception(error);
+        if (failed) return false;
         for (double v:out.data) if (!std::isfinite(v)) return false;
         // A detector translation leaves every transmitted direction and
         // power unchanged. Subtracting the weighted centroid is linear too.
