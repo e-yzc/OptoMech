@@ -23,7 +23,31 @@ def parameters(p):
         for i in indices(p)
         for letter in "RTK"
         if p[letter + str(i)] is not None and (letter == "T" or p["R" + str(i)] is not None)
-    ]
+    ] + [f"A{order}_{i}" for i in indices(p) if p.get(f"A{i}") for order in range(2, 17, 2)]
+
+
+def parameter_value(p, key):
+    if not key.startswith("A"):
+        return p[key]
+    term, surface = key.split("_")
+    values = p["A" + surface]
+    index = int(term[1:]) // 2 - 1
+    return values[index] if index < len(values) else 0.0
+
+
+def with_parameters(p, changes):
+    result = p.copy()
+    for key, value in changes.items():
+        if not key.startswith("A"):
+            result[key] = value
+            continue
+        term, surface = key.split("_")
+        values = list(result["A" + surface])
+        index = int(term[1:]) // 2 - 1
+        values.extend([0.0] * (index + 1 - len(values)))
+        values[index] = value
+        result["A" + surface] = values
+    return result
 
 
 def system(p, plan=None):
@@ -32,6 +56,11 @@ def system(p, plan=None):
     faces = [Face(thickness=math.inf)]
     for i in indices(p):
         rad, t, mat, d, k = [p[a + str(i)] for a in "RTMDK"]
+        terms = p.get(f"A{i}", [0])
+        if not isinstance(terms, list) or not terms or any(
+            type(x) not in (float, int) or not math.isfinite(x) for x in terms
+        ):
+            raise ValueError(f"S{i}: enter finite even-asphere coefficients.")
         if rad == 0 or t < 0 or d <= 0:
             raise ValueError(
                 f"S{i}: use a nonzero signed radius or plane, positive diameter and nonnegative thickness."
@@ -45,6 +74,8 @@ def system(p, plan=None):
                 material=mat,
                 semi_diameter=d / 2,
                 conic=k,
+                a2=terms[0],
+                asphere=terms[1:],
                 stop=i == p["stop"],
             )
         )
@@ -112,6 +143,7 @@ def trace(p, detail=True):
     if (
         detail
         and not p.get("adaptive")
+        and not any(s.asphere or s.a2 for s in sys.surfaces)
         and sys.primary == 2
         and waves == [486.1, 587.6, 656.3]
         and fields == [[0, 0], [2, 0]]
@@ -176,7 +208,7 @@ def fit_once(p, d):
 def draft(p, freeze=False):
     count(p)
     if not p["N"]:
-        return dict(p=p, rows=[], issue="Insert a surface, a singlet or a cemented doublet to start.")
+        return dict(p=p, rows=[], issue="Add a surface or paste prescription rows to start.")
     try:
         return trace(p if freeze else resized(p))
     except (ValueError, ArithmeticError) as e:

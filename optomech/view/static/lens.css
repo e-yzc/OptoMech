@@ -395,6 +395,21 @@ tr:hover {
   padding: 0 9px
 }
 
+.grid td select {
+  display: block;
+  width: 100%;
+  height: 25px;
+  padding: 0 5px;
+  background: transparent;
+  border: 1px solid #455361;
+  font: inherit;
+}
+
+.grid td select:focus-visible {
+  outline: 1px solid var(--accent);
+  outline-offset: -1px;
+}
+
 .grid td:nth-child(2),
 .grid th:nth-child(2),
 .grid td:nth-child(3),

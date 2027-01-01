@@ -164,7 +164,7 @@ class Workspace:
             if save:
                 if request.get("version") != version:
                     raise SceneError("This file changed on disk. Download your edits before reopening it.")
-                text = lens.export(request["p"])["text"]
+                text = lens.export(request["p"], request.get("optimizer"))["text"]
                 if len(text.encode()) > 1_000_000:
                     raise SceneError("The prescription exceeds the workspace file limit.")
                 lens.load(text, 2)
@@ -175,7 +175,7 @@ class Workspace:
                         raise SceneError("The prescription changed during save.")
                     os.replace(tmp.name, path)
                 return {"version": hashlib.sha256(os.fsencode(path) + b"\0" + text.encode()).hexdigest()}
-        return {"version": version, "design": lens.load(text, request["preview"])}
+        return {"version": version, "design": lens.load(text, request["preview"], restore_sampling=True)}
 
     def document(self, filename: str) -> _SceneDoc:
         with self.lock:

@@ -5,7 +5,8 @@ function section() {
   let p = cur.p,
     list = getRows(p),
     pos = [0],
-    sag = (f, y) => f.R === null ? 0 : (y * y / f.R) / (1 + Math.sqrt(Math.max(0, 1 - (1 + f.K) * (y / f.R) ** 2)))
+    sag = (f, y) => (f.R === null ? 0 : (y * y / f.R) / (1 + Math.sqrt(Math.max(0, 1 - (1 + f.K) * (y / f.R) ** 2)))) +
+      (f.A?.reduce((sum, a, j) => sum + a * y ** (2 * j + 2), 0) ?? 0)
   for (let f of list) pos.push(pos.at(-1) + f.T)
   // Fit the visible detector footprint as well as the glass.
   let footprint = 0
@@ -129,6 +130,7 @@ function section() {
                 break
               }
               d = f.R === null ? 0 : h / (f.R * Math.sqrt(den));
+              if (f.A) d += f.A.reduce((sum, a, j) => sum + (2 * j + 2) * a * h ** (2 * j + 1), 0)
               z = sag(f, h)
               let delta = (h - u - sl * z) / (1 - sl * d)
               if (Math.abs(delta) < 1e-9) break

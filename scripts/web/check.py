@@ -226,18 +226,49 @@ def check(engine):
         page.locator("#name").fill("Objective")
         page.locator("#submit").click()
         lens = page.frame_locator('iframe[title="Objective.yaml"]')
-        lens.get_by_role("button", name="Cemented doublet", exact=True).click()
+
+        def insert_rows(rows):
+            lens.get_by_role("button", name="Insert rows…", exact=True).click()
+            for i, values in enumerate(rows, 1):
+                for column, value in zip(("Radius", "Thickness", "Medium"), values, strict=True):
+                    lens.get_by_label(f"{column} row {i}", exact=True).fill(value)
+            lens.get_by_role("button", name="Insert rows", exact=True).click()
+
+        insert_rows([("50", "4", "N-BK7"), ("-25", "2", "N-SF5"), ("-80", "78", "Air")])
         lens.locator(".grid").get_by_text("N-SF5", exact=False).wait_for()
         page.locator("#benchBuilder").click()
         page.locator('iframe[title="Focus.yaml"]:not([inert])').wait_for()
         page.locator("#lensDesign").click()
         lens.locator(".grid").get_by_text("N-SF5", exact=False).wait_for()
+        lens.get_by_label("Surface type S1", exact=True).select_option("Conic")
+        lens.locator(".grid tbody tr").nth(1).locator("td").nth(7).get_by_text("-1.0000").wait_for()
+        optimize = lens.get_by_role("button", name="Optimize", exact=True).first
+        optimize.click()
+        lens.get_by_label("Vary R1", exact=True).check()
+        lens.get_by_label("R1 lower").fill("39")
+        lens.get_by_label("Solver", exact=True).select_option("projected")
+        lens.get_by_label("Weight 1", exact=True).fill("27")
+        lens.get_by_label("Merit function", exact=True).select_option("1")
+        lens.get_by_label("Custom expression", exact=True).fill("worst + 0.01 * track")
         page.get_by_role("button", name="Close Objective.yaml").click()
         page.locator("#saveExit").click()
         page.locator('iframe[title="Objective.yaml"]').wait_for(state="detached")
         page.reload()
         page.locator(".design").filter(has_text="Objective.yaml").click()
         lens.locator(".grid").get_by_text("N-SF5", exact=False).wait_for()
+        assert lens.get_by_label("Surface type S1", exact=True).input_value() == "Conic"
+        optimize.click()
+        assert lens.get_by_label("Solver", exact=True).input_value() == "projected"
+        assert lens.get_by_label("R1 lower").input_value() == "39"
+        assert lens.get_by_label("Custom expression", exact=True).input_value() == "worst + 0.01 * track"
+        lens.get_by_label("Merit function", exact=True).select_option("0")
+        assert lens.get_by_label("Weight 1", exact=True).input_value() == "27"
+        lens.locator(".grid tbody tr").nth(3).locator("td").nth(3).locator("button").click()
+        insert_rows([("50", "3", "N-BK7"), ("", "45", "Air")])
+        lens.get_by_label("Surface type S5", exact=True).wait_for()
+        lens.get_by_role("button", name="+ Surface", exact=True).click()
+        lens.get_by_label("Surface type S6", exact=True).wait_for()
+        assert lens.locator(".grid td:nth-child(7) .tag").all_text_contents() == ["A1", "A1", "A1", "A4", "A4", "A6"]
         assert not errors, errors
         print(engine, "passed offline trace, preview, edit, undo/redo, reload and export")
         browser.close()

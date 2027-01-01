@@ -54,6 +54,7 @@ function updateTabs() {
   }
 }
 setInterval(updateTabs,350);
+window.addEventListener('lens-dirty',updateTabs);
 function render() {
   const query = $('filter').value.toLowerCase().trim();
   $('manage').hidePopover();
@@ -217,7 +218,13 @@ $('home').ondrop = event => {
   $('name').focus();
 };
 $('file').onchange = () => { $('name').value = $('file').files[0]?.name.replace(/\.ya?ml$/i,'') || ''; };
-$('plus').onclick = () => { show(); $('home').scrollTop = 0; $('blank').focus(); };
+$('plus').onclick = () => {
+  const active = [...opened.values()].find(item => !item.frame.inert);
+  if (active?.type === 'lens') return begin('lens');
+  show();
+  $('home').scrollTop = 0;
+  $('blank').focus();
+};
 $('cancel').onclick = () => $('dialog').close();
 $('create').onsubmit = async event => {
   event.preventDefault();

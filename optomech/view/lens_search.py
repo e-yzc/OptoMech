@@ -8,7 +8,7 @@ import numpy as np
 
 from optomech.sequential.design import PreparedPrescription
 
-from .lens_model import count, indices, parameters, resized, system, trace
+from .lens_model import count, indices, parameter_value, parameters, resized, system, trace, with_parameters
 from .lens_pupil import custom_channels, pupil_limits, pupil_report, review_trace, trace_request
 
 
@@ -52,7 +52,7 @@ def objective(expr, limits):
         v = compute(
             tree,
             dict(
-                **{k: p[k] for k in parameters(p)},
+                **{k: parameter_value(p, k) for k in parameters(p)},
                 **dict(zip("ABCDEFGHIJKLMNOPQRSTUVWXYZ", spots)),
                 **{f"S{j}": v for j, v in enumerate(spots, 1)},
                 coverage=min(r["hits"] / count(p) for r in rows),
@@ -76,11 +76,11 @@ def native_search(p, variables, strategy, score):
 
     names = list(variables)
     lo, hi = np.asarray(list(variables.values()), dtype=float).T
-    x = (np.array([p[k] for k in names]) - lo) / (hi - lo)
+    x = (np.array([parameter_value(p, k) for k in names]) - lo) / (hi - lo)
 
     def params(u):
         values = np.where(u == 1, hi, lo + (hi - lo) * u)
-        return {**p, **dict(zip(names, values.tolist()))}
+        return with_parameters(p, dict(zip(names, values.tolist())))
 
     cache = {}
 
@@ -253,7 +253,7 @@ def run_solver(p, d):
     for k, b in d["bounds"].items():
         if (
             k not in parameters(p)
-            or not b[0] <= p[k] <= b[1]
+            or not b[0] <= parameter_value(p, k) <= b[1]
             or b[1] <= b[0]
             or (k[0] == "R" and b[0] * b[1] <= 0)
             or (k[0] == "T" and b[0] < 0)
@@ -261,7 +261,12 @@ def run_solver(p, d):
             raise ValueError(
                 "Check limits for " + k + " and include its starting value. Radius bounds cannot include zero."
             )
-        variables.append(dict(surface=int(k[1:]), vary={"R": "radius", "T": "thickness", "K": "conic"}[k[0]], bounds=b))
+        if k.startswith("A"):
+            term, surface = k.split("_")
+            variables.append(dict(surface=int(surface), vary=term.lower(), bounds=b))
+        else:
+            vary = {"R": "radius", "T": "thickness", "K": "conic"}[k[0]]
+            variables.append(dict(surface=int(k[1:]), vary=vary, bounds=b))
     if not variables:
         raise ValueError("Choose at least one variable")
     strategy = d.get("strategy", "active-set")
@@ -294,9 +299,12 @@ def run_solver(p, d):
             )
         else:
             solved, report = prepared.optimize(strategy=strategy)
-            q = p.copy()
-            for k, v in zip(d["bounds"], variables):
-                q[k] = getattr(solved.surfaces[v["surface"]], v["vary"])
+            from optomech.sequential.surface_validation import _parameter
+
+            q = with_parameters(p, {
+                k: _parameter(solved.surfaces[v["surface"]], v["vary"])
+                for k, v in zip(d["bounds"], variables, strict=True)
+            })
             result = {
                 k: report[k]
                 for k in (

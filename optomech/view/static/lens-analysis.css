@@ -349,7 +349,7 @@ dialog p {
   }
 }
 
-input[type=number] {
+input[type=number], #value {
   width: 76px;
   padding: 2px 3px;
   font: 12px var(--num);

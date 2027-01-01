@@ -239,7 +239,12 @@ def _check_glass(spec, margin=0.0):
     for i, face in enumerate(spec.surfaces[1:-1], 1):
         r = face.semi_diameter
         if r and (1 + face.conic) * (r / face.radius) ** 2 > 1 + 1e-13:
-            raise SceneError(f"surface {i}: conic ends inside its clear aperture")
+            limit = 2 * abs(face.radius) / math.sqrt(1 + face.conic)
+            raise SceneError(
+                f"Surface S{i}: the base conic ends inside its clear aperture. "
+                f"Diameter {2*r:g} mm exceeds the real profile limit of {limit:g} mm. "
+                "Reduce the pupil or diameter, increase the absolute radius, or lower the conic constant."
+            )
         # A stop in air is not a lens boundary. Accumulate its thickness
         # without letting it hide a crossing between the surrounding lenses.
         if face.mirror or face.coordinate_break:
@@ -269,8 +274,9 @@ def _check_glass(spec, margin=0.0):
                     if not math.isfinite(lower) or lower <= 0:
                         medium = "glass" if first.material is not None else "air"
                         raise SceneError(
-                            f"surfaces {j} and {i}: {medium} interfaces intersect or clearance "
-                            f"cannot be certified within radius {radius:g} mm"
+                            f"Invalid geometry at surfaces {j} and {i}: {medium} interfaces intersect or clearance "
+                            f"cannot be certified within radius {radius:g} mm. "
+                            f"Increase the {gap:g} mm vertex spacing or reduce the surface sag or clear aperture."
                         )
                     lower += required + guard
                     if limiting is None or lower < limiting["lower_bound_mm"]:

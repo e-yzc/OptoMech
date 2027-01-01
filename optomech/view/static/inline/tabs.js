@@ -21,6 +21,8 @@ function show(file) {
   const current = opened.get(file);
   $('switches').hidden = !current;
   $('plus').hidden = !current;
+  $('plus').title = current?.type === 'lens' ? 'New lens' : 'New design';
+  $('plus').setAttribute('aria-label', $('plus').title);
   if (current) current.visit = ++visit;
   for (const [type,button] of Object.entries(switches)) {
     button.setAttribute('aria-pressed', String(type === current?.type));

@@ -3,11 +3,13 @@
 from __future__ import annotations
 
 import math
+import re
+from dataclasses import replace
 
 from .._native import native
 from ..scene.values import SceneError, _is_number
 from .exchange.model import System
-from .surfaces import SurfaceTrace
+from .surfaces import SurfaceTrace, _launch_depth
 
 
 def aperture_groups(system: System) -> list[list[int]]:
@@ -40,9 +42,9 @@ def validate_apertures(system: System, settings: dict) -> None:
         raise SceneError("aperture margin_mm must be finite and nonnegative")
     if (system.entrance_pupil_mm is None or system.image_fno is not None or system.aiming != "paraxial"
             or not math.isinf(system.surfaces[0].thickness) or system.surfaces[-1].semi_diameter is not None
-            or any(s.transformed or s.coordinate_break or s.extended or s.mirror or s.asphere or s.a2
+            or any(s.transformed or s.coordinate_break or s.extended or s.mirror
                    for s in system.surfaces)):
-        raise SceneError("adaptive apertures require centered refractive conics, a collimated object, "
+        raise SceneError("adaptive apertures require centered refractive surfaces, a collimated object, "
                          "paraxial aiming, an explicit entrance pupil and an unrestricted image")
 
 
@@ -74,22 +76,74 @@ def _footprint_launch(system: System, pupil_z: float, field) -> float:
     return -max(10.0, depth + 1.0)
 
 
-def fit_apertures(system: System, settings: dict, rays: int, fields=None) -> dict[int, float]:
-    """Update selected semi-diameters on a trial copy. Return raw radial footprints in mm."""
-    validate_apertures(system, settings)
+def _measure(system, rays, fields, polynomial, *, verify=False):
     trace = SurfaceTrace(system, rays)
     required = dict.fromkeys(trace.numbers[:-1], 0.0)
     for table, wave, pupil_z in zip(trace.tables, system.wavelengths_nm, trace.pupils, strict=True):
-        unmasked = table.copy()
-        unmasked[:, 2] = math.inf
+        probe = table.copy()
+        if not verify:
+            for row, i in zip(probe, trace.numbers, strict=True):
+                if i not in polynomial:
+                    row[2] = math.inf
         for field in trace.fields if fields is None else fields:
-            try:
-                launch = _footprint_launch(system, pupil_z, field)
-                radii = native.ordered_footprint(unmasked, trace.stop_index, launch, trace.pupil, field, rays)
-            except ValueError as exc:
-                raise SceneError(f"field {field} deg, {wave:g} nm, {exc}") from None
+            # Polynomial intersection brackets require finite sag bounds. Grow only
+            # the face that failed, independently of the old mechanical diameters.
+            while True:
+                launch = trace.launch
+                if not verify:
+                    if 1 in polynomial:
+                        front = replace(system.surfaces[1], semi_diameter=float(probe[0, 2]))
+                        launch = -_launch_depth(front, trace.pupil)
+                    else:
+                        launch = _footprint_launch(system, pupil_z, field)
+                try:
+                    radii = native.ordered_footprint(probe, trace.stop_index, launch, trace.pupil, field, rays, trace.a2)
+                    break
+                except ValueError as exc:
+                    match = re.fullmatch(r"S(\d+) no valid intersection", str(exc))
+                    i = int(match[1]) if match else 0
+                    if not verify and i in polynomial:
+                        face = system.surfaces[i]
+                        limit = abs(face.radius) / math.sqrt(1 + face.conic) if face.conic > -1 else math.inf
+                        # Do not extrapolate a high-order polynomial indefinitely on a genuine miss.
+                        radius = probe[i - 1, 2]
+                        if radius < min(limit, 1e9):
+                            probe[i - 1, 2] = min(radius * 2, limit, 1e9)
+                            continue
+                    hint = ""
+                    if match:
+                        hint = ". Check spacing, curvature and whether the surface covers the field."
+                    elif "total internal reflection" in str(exc):
+                        hint = ". Check the incidence angle and the media on either side."
+                    raise SceneError(f"Field {field} deg, {wave:g} nm, {exc}{hint}") from None
             for i, radius in zip(required, radii, strict=True):
                 required[i] = max(required[i], radius)
+    return required
+
+
+def fit_apertures(system: System, settings: dict, rays: int, fields=None) -> dict[int, float]:
+    """Update selected semi-diameters on a trial copy. Return raw radial footprints in mm."""
+    validate_apertures(system, settings)
+    polynomial = {i for i, s in enumerate(system.surfaces) if s.a2 or s.asphere}
+    search = system
+    if polynomial:
+        assert system.entrance_pupil_mm is not None
+        faces = list(system.surfaces)
+        for i in polynomial:
+            faces[i] = replace(faces[i], semi_diameter=system.entrance_pupil_mm / 2)
+        search = replace(system, surfaces=faces)
+    from .surface_validation import _check_glass
+
+    try:
+        required = _measure(search, rays, fields, polynomial)
+    except SceneError as exc:
+        # A crossed interface can stop tracing before a footprint is available.
+        # Distinguish the current geometry from an estimated new aperture.
+        try:
+            _check_glass(system)
+        except SceneError as geometry:
+            raise SceneError(f"At the current diameters: {geometry} {exc}") from None
+        raise
     adaptive = set(settings["surfaces"])
     for i, radius in required.items():
         fixed = system.surfaces[i].semi_diameter
@@ -97,11 +151,20 @@ def fit_apertures(system: System, settings: dict, rays: int, fields=None) -> dic
             raise SceneError(f"Fixed S{i} clips the pupil. Diameter {2*fixed:g} mm, "
                              f"required at least {2*radius:.8g} mm. Increase it or select Adaptive.")
     groups = aperture_groups(system) if settings.get("link_groups") else [[i] for i in adaptive]
+    fitted = list(system.surfaces)
     for group in groups:
         if group[0] not in adaptive:
             continue
         # Leave numerical headroom even at zero user margin and at an exact focus.
         radius = max(required[i] for i in group) + max(settings.get("margin_mm", 0), 1e-10)
         for i in group:
-            system.surfaces[i].semi_diameter = radius
+            fitted[i] = replace(fitted[i], semi_diameter=radius)
+    if polynomial:
+        # A changed opening can change which root is reached first. Certify the
+        # actual linked sizes and launch, including all disk and boundary probes.
+        candidate = replace(system, surfaces=fitted)
+        _check_glass(candidate)
+        _measure(candidate, rays, fields, polynomial, verify=True)
+    for i in adaptive:
+        system.surfaces[i].semi_diameter = fitted[i].semi_diameter
     return required

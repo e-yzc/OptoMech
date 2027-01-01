@@ -9,7 +9,7 @@ from optomech.scene.yaml_input import load_yaml
 from optomech.sequential.design import PreparedPrescription
 from optomech.sequential.exchange import Face
 
-from .lens_model import count, fit_once, indices
+from .lens_model import count, fields, fit_once, indices, waves
 from .lens_model import draft as draft
 from .lens_model import parameters as parameters
 from .lens_model import system as system
@@ -20,6 +20,98 @@ from .lens_search import solve as solve
 
 ADAPTIVE_HEADER = "# OptoMech adaptive apertures "
 PENDING_HEADER = "# OptoMech unassigned surfaces "
+OPTIMIZER_HEADER = "# OptoMech optimizer v1 "
+
+
+def validate_tolerance_settings(settings, p):
+    """Only the study inputs travel with the design, never sampled results."""
+    keys = {
+        "mode", "samples", "seed", "maximum", "minimum", "refocus", "travel",
+        "resolution", "budget", "stage", "errors",
+    }
+    if not isinstance(settings, dict) or settings.keys() != keys:
+        raise ValueError("Incomplete tolerance study settings.")
+    if (settings["mode"] not in ("Sensitivity", "Monte Carlo")
+            or type(settings["refocus"]) is not bool
+            or type(settings["stage"]) is not int or settings["stage"] not in (0, 2)):
+        raise ValueError("Invalid tolerance study method, refocus or sampling stage.")
+    for key, lower in (("samples", 1), ("seed", 0), ("budget", 1)):
+        value = settings[key]
+        if type(value) is not int or not lower <= value <= 2**53 - 1:
+            raise ValueError(f"Check tolerance study {key}.")
+
+    def number(value):
+        return type(value) in (int, float) and math.isfinite(value)
+
+    for key in ("maximum", "travel", "resolution"):
+        value = settings[key]
+        if not number(value) or value <= 0:
+            raise ValueError(f"Tolerance study {key} must be positive.")
+    if not number(settings["minimum"]) or not 0 <= settings["minimum"] <= 100:
+        raise ValueError("Minimum transmission must be between 0 and 100%.")
+    if not isinstance(settings["errors"], dict):
+        raise ValueError("Expected tolerance error intervals.")
+    # A change of stop or shape may make an existing error temporarily unavailable.
+    # Keep it attached to its face so the editor can show the conflict.
+    valid = {f"{kind}{i}" for i in indices(p) for kind in "RTKDIXYAB"}
+    for key, width in settings["errors"].items():
+        if key not in valid or not number(width) or width <= 0:
+            raise ValueError("Check tolerance surface references and positive half-widths.")
+
+
+def validate_optimizer(plan, p):
+    """Validate editor state as data. A draft need not be ready to solve."""
+    def number(value):
+        return type(value) in (float, int) and math.isfinite(value)
+
+    keys = {"bounds", "custom", "formula", "goals", "strategy", "pupilPlan", "counts"}
+    if not isinstance(plan, dict) or plan.keys() - {"manualBounds", "tol"} != keys:
+        raise ValueError("Incomplete optimizer settings.")
+    if "tol" in plan:
+        validate_tolerance_settings(plan["tol"], p)
+    if plan["strategy"] not in ("active-set", "projected", "poll"):
+        raise ValueError("Unknown solver.")
+    if type(plan["custom"]) is not bool or not isinstance(plan["formula"], str):
+        raise ValueError("Invalid merit function.")
+    counts = plan["counts"]
+    if not isinstance(counts, list) or len(counts) != 3 or any(
+        count({"rays": n}) < minimum for n, minimum in zip(counts, (1, 2, 2), strict=True)
+    ):
+        raise ValueError("Invalid preview, optimization or verification sampling.")
+    policy = plan["pupilPlan"]
+    if (not isinstance(policy, dict) or policy.keys() != {"allowClip", "minHits", "minPower", "penalty"}
+            or type(policy["allowClip"]) is not bool
+            or not all(number(policy[k]) for k in ("minHits", "minPower", "penalty"))):
+        raise ValueError("Invalid pupil limits.")
+    if not isinstance(plan["bounds"], dict):
+        raise ValueError("Expected variable bounds.")
+    manual = plan.get("manualBounds", {})
+    if not isinstance(manual, dict) or any(
+        key not in plan["bounds"] or not isinstance(pair, list) or len(pair) != 2
+        or any(type(flag) is not bool for flag in pair) for key, pair in manual.items()
+    ):
+        raise ValueError("Invalid manual bound settings.")
+    valid = set(parameters(p))
+    for key, pair in plan["bounds"].items():
+        if (key not in valid or not isinstance(pair, list) or len(pair) != 2
+                or not all(map(number, pair)) or pair[0] >= pair[1]):
+            raise ValueError(f"Check the variable and limits for {key}.")
+    measures = {"rms_radius_mm", "polychromatic_rms_mm", "opd_rms_mm", "centroid_x_mm", "centroid_y_mm",
+                "effective_focal_length_mm", "focal_position_mm"}
+    if not isinstance(plan["goals"], list) or not 1 <= len(plan["goals"]) <= 12:
+        raise ValueError("Expected one to twelve merit operands.")
+    spec = p.get("spec") or {}
+    for goal in plan["goals"]:
+        if (not isinstance(goal, dict) or goal.keys() - {"measure", "target", "weight", "field_index", "wavelength_nm"}
+                or not isinstance(goal.get("measure"), str) or goal["measure"] not in measures
+                or not number(goal.get("target")) or not number(goal.get("weight"))):
+            raise ValueError("Invalid merit operand.")
+        # -1 denotes a deleted reference waiting for reassignment in the editor.
+        i = goal.get("field_index", -1)
+        wave = goal.get("wavelength_nm", -1)
+        if (type(i) is not int or not -1 <= i < len(spec.get("fields", fields))
+                or not number(wave) or (wave != -1 and wave not in spec.get("waves", waves))):
+            raise ValueError("Invalid merit operand field or wavelength.")
 
 
 def pending_surfaces(p, values):
@@ -33,26 +125,50 @@ def pending_surfaces(p, values):
     return values
 
 
-def export(p):
+def export(p, optimizer=None):
     import yaml
 
+    # Keep the surface YAML readable by the command line, which has a distinct
+    # optimization schema and cannot interpret editor expressions.
+    header = ""
+    if optimizer is not None:
+        validate_optimizer(optimizer, p)
+        header = OPTIMIZER_HEADER + json.dumps(optimizer, allow_nan=False) + "\n"
     if p["N"] == 0:
         data = dict(kind="lens-draft", name=p["name"], entrance_pupil_mm=p["pupil"], spec=p.get("spec") or {})
-        return dict(text=yaml.safe_dump(data, sort_keys=False))
-    header = ADAPTIVE_HEADER + json.dumps(p["adaptive"]) + "\n" if p.get("adaptive") else ""
+        return dict(text=header + yaml.safe_dump(data, sort_keys=False))
+    if p.get("adaptive"):
+        header += ADAPTIVE_HEADER + json.dumps(p["adaptive"]) + "\n"
     if p.get("unassigned"):
         header += PENDING_HEADER + json.dumps(pending_surfaces(p, p["unassigned"])) + "\n"
     return dict(text=header + yaml.safe_dump(system(p).data(), sort_keys=False))
 
 
-def load(text, preview):
+def load(text, preview, *, restore_sampling=False):
+    p = _read_prescription(text)
+    optimizer = None
+    for line in text.splitlines():
+        if line.strip() and not line.startswith("#"):
+            break
+        if line.startswith(OPTIMIZER_HEADER):
+            optimizer = json.loads(line[len(OPTIMIZER_HEADER):])
+            validate_optimizer(optimizer, p)
+            if restore_sampling:
+                preview = optimizer["counts"][0]
+    result = draft({**p, "rays": preview}, freeze=True)
+    if optimizer is not None:
+        result["optimizer"] = optimizer
+    return result
+
+
+def _read_prescription(text):
     from optomech.sequential.exchange import system_from_dict
 
     raw = load_yaml(text)
     if isinstance(raw, dict) and raw.get("kind") == "lens-draft":
         if raw.keys() - {"kind", "name", "entrance_pupil_mm", "spec"}:
             raise ValueError("A blank lens draft cannot contain surfaces.")
-        p = dict(N=0, name=raw["name"], pupil=raw["entrance_pupil_mm"], stop=1, rays=preview)
+        p = dict(N=0, name=raw["name"], pupil=raw["entrance_pupil_mm"], stop=1)
         if raw.get("spec"):
             p["spec"] = raw["spec"]
             # Validate the field and wavelength table before an optical face exists.
@@ -62,7 +178,7 @@ def load(text, preview):
                     raise ValueError("Incomplete blank lens settings.")
         if not isinstance(p["name"], str) or not math.isfinite(p["pupil"]) or p["pupil"] <= 0:
             raise ValueError("Invalid blank lens name or entrance pupil.")
-        return draft(p)
+        return p
     if not isinstance(raw, dict) or raw.keys() - {
         "name",
         "kind",
@@ -103,10 +219,14 @@ def load(text, preview):
             thickness=f.thickness,
             semi_diameter=f.semi_diameter,
             conic=f.conic,
+            a2=f.a2,
+            asphere=f.asphere,
             material=f.material,
             stop=f.stop,
         ):
             raise ValueError(f"Unsupported settings on surface {i}.")
+        if f.a2 or f.asphere:
+            p[f"A{i}"] = [f.a2, *f.asphere]
         for a, v in zip(
             "RTMDK",
             [
@@ -131,7 +251,7 @@ def load(text, preview):
             p["unassigned"] = json.loads(line[len(PENDING_HEADER) :])
     if "unassigned" in p:
         pending_surfaces(p, p["unassigned"])
-    return draft({**p, "rays": preview}, freeze=True)
+    return p
 
 
 def focus_scan(p, d):
@@ -287,7 +407,7 @@ def calculate(action: str, request: dict):
 
         return sorted(known_materials())
     if action == "export":
-        return export(request["p"])
+        return export(request["p"], request.get("optimizer"))
     handlers = {
         "trace": trace_request,
         "apertures": fit_once,

@@ -15,10 +15,6 @@
   color: white
 }
 
-.empty button {
-  margin: 2px
-}
-
 .stage:has(.empty) {
   display: grid;
   place-items: center
@@ -37,22 +33,38 @@
   min-height: 80px
 }
 
-.choices {
-  display: grid;
-  gap: 5px
+.entry {
+  max-height: 45vh;
+  overflow: auto
 }
 
-.choices button {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  white-space: normal;
-  text-align: left;
-  padding: 9px
+.entry td {
+  padding: 2px
 }
 
-.choices small {
-  margin-left: 10px
+.entry input {
+  width: 100%;
+  min-width: 0;
+  text-align: right
+}
+
+.entry td:first-child {
+  width: 36px;
+  text-align: center;
+  color: var(--muted)
+}
+
+.entry th:last-child,
+.entry td:last-child input {
+  text-align: left
+}
+
+dialog:has(.entry) h2 {
+  margin: 0 auto 0 0
+}
+
+dialog:has(.entry) small {
+  margin-left: 8px
 }
 
 #surfaceform .line,
@@ -289,7 +301,12 @@ dialog .line {
 }
 
 #referenceIssue {
+  text-align: left;
+  height: auto;
+  overflow-wrap: anywhere;
   white-space: normal;
+  min-width: 0;
+  font-size: 12px;
   line-height: 1.3
 }
 
@@ -417,4 +434,277 @@ dialog .line {
   #name {
     min-width: 0
   }
+}
+
+.grid td:has(#cellEdit) {
+  position: relative
+}
+
+#cellEdit {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  font: inherit;
+  text-align: inherit;
+  border: 1px solid var(--accent);
+  border-radius: 0;
+  padding: 0 8px;
+  background: #132a3c
+}
+
+#cellMenu:not(:empty) {
+  max-height: min(35vh, 230px);
+  overflow-y: auto;
+  position: fixed;
+  z-index: 100;
+  min-width: 170px;
+  padding: 3px;
+  background: var(--panel);
+  color: #efb264;
+  border: 1px solid #52677a;
+  box-shadow: 0 4px 12px #0006
+}
+
+#cellMenu button {
+  display: block;
+  width: 100%;
+  text-align: left
+}
+
+#cellMenu button.on,
+#cellMenu button:hover {
+  background: #224862
+}
+
+.grid td:has(select + button) {
+  white-space: nowrap
+}
+
+.grid td:has(select + button) select {
+  display: inline-block;
+  width: calc(100% - 27px)
+}
+
+.grid td select + button {
+  display: inline-block;
+  width: 27px;
+  padding: 0 4px
+}
+
+#terms input[type=number] {
+  width: 65%
+}
+.stage:has(.geometryIssue) {
+  position: relative
+}
+
+.geometryIssue {
+  position: absolute;
+  inset: 0 0 auto;
+  max-height: 45%;
+  overflow: auto;
+  background: #31261c;
+  border-bottom: 1px solid #ac7946;
+  color: #ffca87;
+  padding: 6px 10px;
+  line-height: 1.4
+}
+
+.solve.variables {
+  table-layout: fixed
+}
+
+.solve.variables :is(td, th) {
+  padding-inline: 3px;
+  font-size: 11px
+}
+
+.solve.variables th:first-child {
+  width: 34px
+}
+
+.solve.variables :is(td, th):nth-child(2) {
+  width: 26%;
+  white-space: normal;
+  text-align: left
+}
+
+.solve.variables td:nth-child(4) {
+  color: #bfdef8;
+  font: 11px var(--num);
+  overflow: hidden;
+  text-overflow: ellipsis
+}
+
+.solve.variables input[type=number] {
+  width: 100%;
+  min-width: 0;
+  appearance: textfield;
+  text-align: right;
+  font-size: 11px
+}
+
+.solve.variables input::-webkit-inner-spin-button {
+  display: none
+}
+
+aside[data-side="Optimize"] [aria-invalid=true] {
+  outline: 1px solid #f4b360
+}
+
+.solve.variables .bound {
+  position: relative;
+  padding-top: 25px
+}
+
+.solve.variables .bound input[type=number] {
+  position: absolute;
+  top: 0;
+  right: 0;
+  padding: 1px 2px;
+  font: 11px var(--num);
+  height: 24px
+}
+
+.solve.variables .bound input:focus {
+  width: 164px;
+  z-index: 1
+}
+
+.solve.variables .limitMode {
+  display: block;
+  padding: 0;
+  width: 100%;
+  height: 17px;
+  font-size: 10px;
+  color: #bfdef8
+}
+
+.solve.variables .limitMode:disabled {
+  opacity: 1;
+  color: #a6afbb
+}
+
+#app {
+  min-height: 420px
+}
+
+.stage {
+  min-height: 0
+}
+
+.dock {
+  max-height: max(180px, 100% - 140px)
+}
+
+.sheet:has(.grid) {
+  scroll-padding-left: 50px
+}
+
+.grid tr:not(.fixed) td:nth-child(n+4):nth-child(-n+8):not(.readonly) button {
+  box-shadow: inset 0 0 0 1px #455361
+}
+
+.grid td.readonly button {
+  color: #adbdc9;
+  cursor: help
+}
+
+.filename {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap
+}
+
+main.expanded article > :is(.stage,.key,.line,.grip) {
+  display: none
+}
+
+main.expanded .dock {
+  flex: 1;
+  max-height: none
+}
+
+@media(min-width:901px) {
+  aside {
+    --tab-height: 30px;
+    scroll-padding: calc(var(--tab-height) + 26px) 0 54px
+  }
+
+  aside > .tabs {
+    position: sticky;
+    top: 0;
+    z-index: 4;
+    height: var(--tab-height)
+  }
+
+  aside .ana th {
+    top: var(--tab-height)
+  }
+
+  main.wide {
+    grid-template-columns: minmax(0,1fr) min(48vw,650px)
+  }
+}
+
+@media(max-width:900px) {
+  .showAnalysis.expanded article {
+    flex: none
+  }
+
+  .showAnalysis.expanded aside {
+    flex: 1
+  }
+
+  .dock {
+    height: max(225px, 48%)
+  }
+
+  article > .strip {
+    gap: 4px
+  }
+}
+
+@media(max-height:540px) {
+  .key, article > .line {
+    display: none
+  }
+
+  .dock {
+    max-height: max(178px, 100% - 95px)
+  }
+}
+
+@media(max-width:540px) {
+  article > .strip small {
+    display: none
+  }
+
+  .dock > .tabs button {
+    padding-inline: 5px
+  }
+}
+
+@media(pointer:coarse) {
+  aside {
+    --tab-height: 36px
+  }
+
+  .grid td :is(button,select), .actions button, .tabs button {
+    min-height: 32px
+  }
+  .actions, .tabs {
+    min-height: 36px
+  }
+}
+
+#cellMenu small {
+  display: block;
+  padding: 5px 8px;
+  color: #efb264
+}
+
+#cellEdit[aria-invalid=true] {
+  border-color: #efb264
 }

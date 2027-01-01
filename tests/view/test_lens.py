@@ -28,6 +28,14 @@ def singlet():
     )
 
 
+def test_asphere_editor_round_trip(singlet):
+    p = dict(singlet, A1=[0, 1e-6, -2e-9], D2=6)
+    opened = editor.load(editor.export(p)["text"], 200)
+    assert opened["p"]["A1"] == p["A1"]
+    assert editor.system(opened["p"]).surfaces[1].asphere == p["A1"][1:]
+    assert opened["rows"][0]["r"] != editor.trace(dict(singlet, D2=6))["rows"][0]["r"]
+
+
 @pytest.fixture
 def plan():
     return dict(
@@ -145,3 +153,86 @@ def test_blank_settings_survive_reopen(singlet):
     blank = dict(N=0, pupil=6, spec=singlet["spec"], name="First draft")
     data = editor.load(editor.export(blank)["text"], 20)["p"]
     assert data == dict(blank, rays=20, stop=1)
+
+
+@pytest.mark.parametrize("custom", [False, True])
+def test_optimizer_round_trip(singlet, custom):
+    from optomech.sequential.exchange import system_from_dict
+
+    settings = dict(
+        bounds={"R1": [39, 71], "T2": [90, 100]},
+        formula="worst + 0.01 * track",
+        goals=[dict(measure="rms_radius_mm", target=0, weight=27, field_index=0, wavelength_nm=587.6)],
+        custom=custom,
+        strategy="projected",
+        pupilPlan=dict(allowClip=False, minHits=90, minPower=80, penalty=.02),
+        counts=[31, 501, 2003],
+    )
+    text = editor.calculate("export", dict(p=singlet, optimizer=settings))["text"]
+    system_from_dict(yaml.safe_load(text))
+    assert editor.load(text, 2)["p"]["rays"] == 2
+    opened = editor.load(text, 2, restore_sampling=True)
+    assert opened["optimizer"] == settings
+    assert opened["p"]["rays"] == 31
+    with pytest.raises(ValueError, match="limits"):
+        editor.export(singlet, dict(settings, bounds={"R2": [1, 2]}))
+    with pytest.raises(ValueError, match="solver"):
+        editor.load(text.replace("projected", "unknown"), 2)
+    blank = dict(N=0, pupil=6, spec=singlet["spec"], name="First draft")
+    settings["bounds"] = {}
+    assert editor.load(editor.export(blank, settings)["text"], 2)["optimizer"] == settings
+
+
+def test_tolerance_settings_are_document_state(tmp_path, singlet):
+    from optomech.view.workspace import Workspace
+
+    study = dict(
+        mode="Monte Carlo", samples=6, seed=41, maximum=37, minimum=75, refocus=True,
+        travel=.3, resolution=.015, budget=17, stage=2, errors={"T2": .08, "R1": .07, "X2": .01},
+    )
+    settings = dict(
+        bounds={}, formula="mean", goals=[dict(measure="rms_radius_mm", target=0, weight=1)],
+        custom=False, strategy="active-set", counts=[31, 101, 201],
+        pupilPlan=dict(allowClip=False, minHits=90, minPower=80, penalty=.02), tol=study,
+    )
+    workspace = Workspace(tmp_path)
+    file = dict(workspace.create({"template": "lens", "name": "Tolerance"}), preview=31)
+    opened = workspace.lens_document(file, save=False)
+    workspace.lens_document(dict(file, version=opened["version"], p=singlet, optimizer=settings), save=True)
+    loaded = workspace.lens_document(file, save=False)["design"]["optimizer"]["tol"]
+    assert loaded == study
+    assert list(loaded["errors"]) == list(study["errors"])
+    settings["tol"] = dict(study, mode="Sensitivity", refocus=False, stage=0, errors={})
+    text = editor.export(singlet, settings)["text"]
+    assert editor.load(text, 31)["optimizer"] == settings
+    for invalid in [
+        {"mode": "unknown"}, {"stage": True}, {"errors": {"T3": .2}}, {"errors": {"T1": -.2}},
+        {"maximum": "NaN"}, {"minimum": 101}, {"seed": -1}, {"samples": .5}, {"refocus": "false"},
+    ]:
+        with pytest.raises(ValueError):
+            editor.export(singlet, dict(settings, tol=dict(study, **invalid)))
+
+
+@pytest.mark.parametrize("custom", [True, False])
+@pytest.mark.parametrize("strategy", ["active-set", "projected", "poll"])
+def test_adaptive_coefficient_solver(singlet, plan, custom, strategy):
+    p = dict(singlet, A1=[0, 0], adaptive=dict(surfaces=[1, 2], margin_mm=.05, link_groups=True))
+    p = editor.draft(p)["p"]
+    settings = dict(plan, strategy=strategy, custom=custom, optimization=31, verification=97,
+                    bounds={"A4_1": [-.0001, .0001]})
+    settings["formula"] = "(A4_1 * 1e5 - 1) * (A4_1 * 1e5 - 1)"
+    result = editor.solve(p, settings)
+    solved = result["design"]["p"]
+    assert p["A1"] == [0, 0]
+    assert solved["A1"][1] != 0
+    assert solved["D1"] == solved["D2"]
+    assert solved["D1"] != p["D1"]
+    assert result["run"]["lost"] == 0
+    if custom:
+        assert solved["A1"][1] == pytest.approx(1e-5, abs=2e-8)
+
+
+def test_invalid_geometry_names_both_surfaces(singlet):
+    p = dict(singlet, T1=.001, A1=[0, .001])
+    assert "surfaces 1 and 2" in editor.draft(p)["issue"]
+    assert "surfaces 1 and 2" in editor.draft(dict(p, adaptive=dict(surfaces=[1, 2])))["issue"]

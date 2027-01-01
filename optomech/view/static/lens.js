@@ -23,17 +23,17 @@ let cur, draft, k, s, t;
 const b = (v, code, cl = '', disabled = false, title = '') => '<button class="' + cl + '" onclick="' + code + '" ' + (
   disabled ? 'disabled' : '') + ' title="' + title + '">' + v + '</button>';
 
-function menu(name, list) {
-  return '<details><summary>' + name + '</summary><div class="menu">' + list.map(([label, code, hot]) => b(label + (hot ?
-    '<small>' + hot + '</small>' : ''), 'closeMenus();' + code)).join('') + '</div></details>'
+function menu(name, list, unavailable = '') {
+  return '<details><summary>' + name + '</summary><div class="menu">' + list.map(([label, code, hot, reason = unavailable]) =>
+    b(label + (hot ? '<small>' + hot + '</small>' : ''), 'closeMenus();' + code, '', !!reason, reason)).join('') + '</div></details>'
 }
 
 function closeMenus() {
   document.querySelectorAll('details[open]').forEach(e => e.open = false)
 }
 
-function options(arr, value, code, lab) {
-  return '<select aria-label="' + lab + '" onchange="' + code + '">' + arr.map(([n, x]) => '<option value="' + n + '" ' + (
+function options(arr, value, code, lab, selected = false) {
+  return '<select ' + (selected ? 'id="current" ' : '') + 'aria-label="' + lab + '" onchange="' + code + '">' + arr.map(([n, x]) => '<option value="' + n + '" ' + (
     value == n ? 'selected' : '') + '>' + x + '</option>').join('') + '</select>'
 }
 
@@ -70,9 +70,13 @@ function optimize() {
 function keep() {
   if (failedTrial()) return;
   let sol = draft.solution;
-  side = 'Analysis';
-  mobile = false;
-  change(sol)
+  const next = {}
+  for (const [id, pair] of Object.entries(bounds)) {
+    const defaults = automaticRange(db[sol].p, id)
+    next[id] = pair.map((value, j) => manualBounds[id]?.[j] ? value : defaults[j])
+  }
+  side = 'Optimize'
+  change(sol, {bounds:next}, 'accepted optimization')
 }
 
 function discard() {
@@ -121,7 +125,7 @@ let labels = {},
 function getRows(p) {
   return Array.from({
     length: p.N
-  }, (_, i) => Object.fromEntries([...letters].map(a => [a, p[a + (i + 1)]])))
+  }, (_, i) => Object.fromEntries([...letters, 'A'].map(a => [a, p[a + (i + 1)]])))
 }
 
 function pack(rows, base) {
@@ -137,12 +141,37 @@ function pack(rows, base) {
   };
   rows.forEach((f, i) => {
     for (let a of letters) p[a + (i + 1)] = f[a]
+    if (f.A) p['A' + (i + 1)] = f.A
   });
   return p
 }
 
 function track() {
   return getRows(cur.p).reduce((x, f) => x + f.T, 0)
+}
+
+function parameterValue(p, id) {
+  if (!id.startsWith('A')) return p[id]
+  const [term, surface] = id.split('_')
+  return p['A' + surface]?.[Number(term.slice(1)) / 2 - 1] ?? 0
+}
+
+function parameterText(id, v) {
+  return id.startsWith('A') ? v.toExponential(5) : fixed(v)
+}
+
+function automaticRange(p, id) {
+  const v = parameterValue(p, id), a = id[0]
+  if (a === 'A') {
+    const [term, i] = id.split('_')
+    // A 10 µm sag change at the clear edge gives even zero terms a useful range.
+    const h = Math.max(.3 * Math.abs(v), .01 / (p['D' + i] / 2) ** Number(term.slice(1)))
+    return [v - h, v + h].map(x => +x.toPrecision(7))
+  }
+  const h = a === 'K' ? 2 : Math.max(.1, Math.abs(v) * .3)
+  const lo = a === 'T' ? Math.max(0, v - h) : a === 'R' && v > 0 ? Math.max(v / 2, v - h) : v - h
+  const hi = a === 'R' && v < 0 ? Math.min(v / 2, v + h) : v + h
+  return [Math.min(v, +lo.toPrecision(9)), Math.max(v, +hi.toPrecision(9))]
 }
 
 function refresh() {
@@ -153,16 +182,22 @@ function refresh() {
   for (let i = 1; i <= p.N; i++)
     for (let a of ['R', 'T', 'K']) {
       if (a !== 'T' && p['R' + i] === null) continue
-      let id = a + i,
-        v = p[id],
-        h = a === 'K' ? 2 : Math.max(.1, Math.abs(v) * .3)
+      let id = a + i
       labels[id] = 'S' + i + ' ' + (a === 'R' ? 'radius' : a === 'K' ? 'conic' : i === p.N ? 'image gap' : 'thickness')
-      limits[id] = [a === 'T' ? Math.max(0, v - h) : a === 'R' && v > 0 ? Math.max(v / 2, v - h) : v - h, a === 'R' && v <
-        0 ? Math.min(v / 2, v + h) : v + h
-      ].map(x => +x.toPrecision(9))
+      limits[id] = automaticRange(p, id)
     }
+  for (let i = 1; i <= p.N; i++) {
+    if (!p['A' + i]) continue
+    for (let order = 2; order <= 16; order += 2) {
+      const id = 'A' + order + '_' + i
+      labels[id] = 'S' + i + ' A' + order + ' (mm<sup>−' + (order - 1) + '</sup>)'
+      limits[id] = automaticRange(p, id)
+    }
+  }
   for (let id in bounds)
     if (!labels[id]) delete bounds[id]
+  for (const id in manualBounds)
+    if (!bounds[id]) delete manualBounds[id]
   if (!cur.rows.length) $('float').hidden = true
 }
 
@@ -178,6 +213,7 @@ function variable() {
 function defaultPlan() {
   return {
     bounds: {},
+    manualBounds: {},
     goals: [{
       measure: 'rms_radius_mm',
       target: 0,
@@ -195,39 +231,59 @@ function defaultPlan() {
   }
 }
 
+function optimizer() {
+  return {bounds, manualBounds, formula, goals, custom, strategy, pupilPlan, tol}
+}
+
 function snapshot() {
-  return structuredClone({
-    key,
-    bounds,
-    formula,
-    goals,
-    custom,
-    strategy,
-    pupilPlan,
-    r,
-    c
-  })
+  return structuredClone({key, ...optimizer(), counts, r, c})
 }
 
 function restore(state) {
+  if (key !== state.key || JSON.stringify(tol) !== JSON.stringify(state.tol)) resetReport();
   ({
     key,
     bounds,
+    manualBounds,
     formula,
     goals,
     custom,
     strategy,
     pupilPlan,
+    tol,
+    counts,
     r,
     c
   } = state)
 }
 
-function change(next, updates = {}) {
+// One history item per edit session, even when an input emits many events.
+let editingHistoryInput = null
+function rememberEdit(action, input = null) {
+  if (input && input === editingHistoryInput) return
+  editingHistoryInput = input
+  if (input) input.addEventListener('blur', () => {
+    if (editingHistoryInput === input) editingHistoryInput = null
+  }, {once:true})
+  const old = snapshot()
+  historyList.push({...old, action})
+  future = []
+  historyLabels()
+  return old
+}
+
+function historyLabels() {
+  for (const [code, title, stack] of [['undo()', 'Undo', historyList], ['undo(true)', 'Redo', future]]) {
+    for (const button of document.querySelectorAll('button[onclick$="' + code + '"]')) {
+      button.title = title + (stack.length ? ' ' + stack.at(-1).action : '')
+      button.disabled = review || !stack.length
+    }
+  }
+}
+
+function change(next, updates = {}, action = 'prescription change') {
   if (next !== key) {
-    let old = snapshot()
-    historyList.push(old);
-    future = []
+    const old = rememberEdit(action)
     restore(structuredClone({
       ...old,
       ...updates,
@@ -244,16 +300,23 @@ function undo(redo = false) {
   let a = redo ? future : historyList,
     z = redo ? historyList : future;
   if (a.length) work(async () => {
-    let id = a.at(-1).key,
-      old = db[id];
-    if (old.p.rays !== counts[0] || old.checked && old.rays !== counts[2]) db[id] = await api('trace', {
+    const {key:id, counts:nextCounts} = a.at(-1)
+    const old = db[id]
+    if (old.p.rays !== nextCounts[0] || old.checked && old.rays !== nextCounts[2]) db[id] = await api('trace', {
       p: {
         ...old.p,
-        rays: counts[0]
+        rays: nextCounts[0]
       }
     });
-    z.push(snapshot());
-    restore(a.pop());
+    editingHistoryInput = null
+    const previous = a.pop()
+    z.push({...snapshot(), action:previous.action})
+    if (old.checked && (custom !== previous.custom ||
+        JSON.stringify(pupilPlan) !== JSON.stringify(previous.pupilPlan))) {
+      old.stale = true
+      delete old.pupil
+    }
+    restore(previous)
     draw();
     reveal()
   })
@@ -288,14 +351,12 @@ function loadFile() {
 function download() {
   if (review) return;
   work(async () => {
-    let out = await api('export', {
-        p: cur.p
-      }),
+    let out = await api('export', documentData()),
       a = document.createElement('a');
     a.href = URL.createObjectURL(new Blob([out.text], {
       type: 'application/yaml'
     }));
-    a.download = cur.p.name.replace(/[^a-z0-9_-]/gi, '_') + '.yaml';
+    a.download = file || cur.p.name.replace(/[^a-z0-9_-]/gi, '_') + '.yaml';
     a.click();
     setTimeout(() => URL.revokeObjectURL(a.href), 10000)
   })
@@ -357,17 +418,22 @@ function span() {
 
 function settings() {
   if (review) return
-  pop('<form id="settings" onsubmit="event.preventDefault();saveSettings()"><h2>System</h2><div class="line">Name <input id="name" aria-label="Name" value="' +
+  pop('<form id="settings" onsubmit="event.preventDefault();saveSettings()"><h2>System settings</h2>' +
+    '<div class="line">Prescription title <input id="name" aria-label="Prescription title" value="' +
     escapeHTML(cur.p.name) +
-    '"></div><div class="line">Entrance pupil (mm) <input type="number" required id="pupil" min="0.001" step="any" value="' +
+    '"></div><div class="line">File <span class="num filename">' + escapeHTML(file || 'Untitled') +
+    '</span><small>Rename in Home</small></div><div class="line">Entrance pupil (mm) <input aria-label="Entrance pupil (mm)" type="number" required id="pupil" min="0.001" step="any" value="' +
     cur.p.pupil + '"></div><div class="strip">Field angles' + b('+ Field', 'addSpec(0)', 'solid push') + '</div>' + table(
       ['X (°)', 'Y (°)', 'Weight', ''], [], 'fdata') + '<div class="strip">Wavelengths' + b('+ Wavelength', 'addSpec(1)',
       'solid push') + '</div>' + table(['λ (nm)', 'Weight', 'Primary', ''], [], 'wdata') +
-    '<p id="specError" class="gold"></p><div class="line">' + b('Cancel', 'closeDialog()', 'solid push') +
+    '<p id="specError" class="gold" role="alert"></p><div class="line">' + b('Cancel', 'closeDialog()', 'solid push') +
     '<button class="action" type="submit">Apply</button></div></form>')
   document.querySelectorAll('#settings button[onclick]').forEach(el => el.type = 'button')
   angles.forEach((f, i) => addSpec(0, [...f, spec.fw[i]], false, i))
   waves.forEach((w, i) => addSpec(1, [w, spec.ww[i]], i === spec.primary - 1, i))
+  $('settings').onchange = e => {
+    if (e.target.name === 'primary') $('specError').textContent = ''
+  }
 }
 
 function addSpec(w, data = w ? ['', 1] : ['', 0, 1], primary = false, origin = -1) {
@@ -380,14 +446,37 @@ function addSpec(w, data = w ? ['', 1] : ['', 0, 1], primary = false, origin = -
     'min="0.001"' : 'min="-89.999" max="89.999"') + '>')
   if (w) row.insertCell().innerHTML = '<input aria-label="Primary wavelength" type="radio" name="primary" ' + (primary ?
     'checked' : '') + '>'
-  row.insertCell().innerHTML = '<button type="button" title="Remove row" onclick="removeSpec(this)">×</button>'
+  row.insertCell().innerHTML = '<button type="button" onclick="removeSpec(this)">×</button>'
+  labelSpecRows(body)
+  if (origin < 0) row.querySelector('input').focus()
+}
+
+function labelSpecRows(body) {
+  const name = body.closest('.wdata') ? 'wavelength' : 'field'
+  Array.from(body.rows).forEach((row, i) => {
+    for (const input of row.querySelectorAll('input')) {
+      input.dataset.label ||= input.getAttribute('aria-label')
+      input.setAttribute('aria-label', input.dataset.label + ' row ' + (i + 1))
+    }
+    const remove = row.querySelector('button')
+    remove.disabled = body.rows.length === 1
+    remove.title = remove.disabled ? 'Keep at least one ' + name : 'Remove ' + name + ' ' + (i + 1)
+    remove.setAttribute('aria-label', remove.title)
+  })
 }
 
 function removeSpec(el) {
   let row = el.closest('tr'),
     body = row.parentNode
-  if (body.rows.length > 1) row.remove()
-  if (!body.querySelector(':checked')) body.querySelector('[type=radio]')?.click()
+  if (body.rows.length <= 1) return
+  const wasPrimary = !!row.querySelector(':checked')
+  const next = row.nextElementSibling || row.previousElementSibling
+  row.remove()
+  labelSpecRows(body)
+  if (wasPrimary) {
+    $('specError').textContent = 'Primary wavelength removed. Choose a new primary wavelength before applying.'
+    next.querySelector('[name=primary]').focus()
+  } else next.querySelector('input').focus()
 }
 
 function saveSettings() {
@@ -396,6 +485,11 @@ function saveSettings() {
   let f = read('.fdata'),
     w = read('.wdata'),
     primary = 1 + Array.from(document.getElementsByName('primary')).findIndex(e => e.checked)
+  if (!primary) {
+    $('specError').textContent = 'Choose a primary wavelength before applying.'
+    document.querySelector('#settings [name=primary]').focus()
+    return
+  }
   let data = {
     fields: f.map(a => a.slice(0, 2)),
     fw: f.map(a => a[2]),
@@ -447,6 +541,8 @@ function slider(id) {
 }
 
 function trialValue(id, v) {
-  let i = bounds[id].findIndex(x => Math.abs(x - v) <= Math.min(1e-7, (bounds[id][1] - bounds[id][0]) / 4))
-  return i < 0 ? fixed(v) : '<strong class="gold">' + fixed(v) + (i ? ' (upper limit)' : ' (lower limit)') + '</strong>'
+  const span = bounds[id][1] - bounds[id][0]
+  const i = bounds[id].findIndex(x => Math.abs(x - v) <= (id.startsWith('A') ? span * 1e-7 : Math.min(1e-7, span / 4)))
+  const text = parameterText(id, v)
+  return i < 0 ? text : '<strong class="gold">' + text + (i ? ' (upper limit)' : ' (lower limit)') + '</strong>'
 }

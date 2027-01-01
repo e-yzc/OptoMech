@@ -116,10 +116,10 @@ void bind_ordered(nb::module_& m) {
     // Stream the same disk as the merit trace, plus boundary probes aligned
     // with the field meridian. No per-ray histories are retained.
     m.def("ordered_footprint", [table](Table data, std::size_t stop, double launch,
-            double pupil, std::array<double,2> field, std::size_t rays) {
+            double pupil, std::array<double,2> field, std::size_t rays, const Column& a2) {
         if (!rays || rays>100000000 || !(pupil>0 && std::isfinite(pupil) && std::isfinite(launch)))
             throw nb::value_error("Invalid footprint sampling");
-        auto faces=table(data,true);
+        auto faces=table(data,true,a2);
         const auto entrance=pupil_z(faces,stop);
         const Illumination beam(field,launch-entrance,false,faces.front().index);
         std::vector<double> radii(faces.size()-1);
@@ -146,7 +146,8 @@ void bind_ordered(nb::module_& m) {
         }
         for (double& r:radii) r=std::sqrt(r);
         return radii;
-    }, "faces"_a.noconvert(), "stop_index"_a, "launch"_a, "pupil"_a, "field"_a, "rays"_a);
+    }, "faces"_a.noconvert(), "stop_index"_a, "launch"_a, "pupil"_a, "field"_a, "rays"_a,
+       "a2"_a=Column{});
     // An Optiland imageFNO or EPD is a launch condition. The on-axis
     // marginal ray supplies target coordinates without creating a mask.
     m.def("ordered_stop_radius", [table](Table data, std::size_t stop, const Column& a2,

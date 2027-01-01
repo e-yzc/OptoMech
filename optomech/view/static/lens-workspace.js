@@ -1,6 +1,7 @@
 function analysis() {
+  const labels = {Spots:'Spot diagrams', Energy:'Encircled energy', OPD:'Wavefront error', Focus:'Through focus', Fresnel:'Fresnel reflectance'}
   let html = '<div class="tabs">' + ['Spots', 'MTF', 'PSF', 'Energy', 'OPD', 'Focus', 'Fresnel'].map(v => b(v, "kind='" +
-    v + "';draw()", kind === v ? 'on' : '')).join('') + '</div>';
+    v + "';draw()", kind === v ? 'on' : '', false, labels[v])).join('') + '</div>';
   if (kind === 'Focus') return html + focusUI()
   if (kind === 'Fresnel') return html + fresnel()
   if (kind === 'Spots') return html + plots() + metrics()
@@ -75,14 +76,34 @@ function analyze(x) {
   show('Analysis')
 }
 
+let expanded = false, wide = false
+
+function prerequisites() {
+  return !cur.p.N ? 'Add a surface or insert rows first.' : cur.issue ? 'Correct the prescription first.' : ''
+}
+
+function keyboardHelp() {
+  pop('<h2>Prescription shortcuts</h2>' + table(['Key', 'Action'], [
+    ['Type', 'Replace selected value'], ['Enter / F2', 'Edit selected value'],
+    ['Enter / Esc', 'Commit or cancel an edit'], ['Tab / Shift+Tab', 'Next or previous editable cell'],
+    ['Arrows', 'Commit and move'], ['↑ / ↓ in materials', 'Browse matches, then Enter to choose'],
+    ['Delete / Backspace', 'Clear cell for editing'], ['V', 'Toggle optimization variable'],
+    ['Insert', 'Insert rows'], ['Ctrl / Cmd + S', 'Save'], ['Ctrl / Cmd + Z', 'Undo']
+  ]) + '<div class="line">' + b('Close', 'closeDialog()', 'push solid') + '</div>')
+}
+
 function lower() {
+  const reason = prerequisites()
+  if (reason && mode !== 'System') mode = 'Prescription'
   if (mode === "Ray report" && !cur.rows.length) mode = "Prescription";
-  return '<div class="tabs">' + ['Prescription', 'System', 'First order', 'Ray report'].map(a => b(a, "mode='" + a +
-    "';draw()", mode === a ? 'on' : '')).join('') + '<small class="push desktop">Surface data in mm</small></div>' + (
+  return '<div class="tabs">' + ['Prescription', 'System', 'First order', 'Ray report'].map((a, i) => b(a, "mode='" + a +
+    "';draw()", mode === a ? 'on' : '', !!reason && i > 1, i > 1 ? reason : '')).join('') +
+    '<small class="push desktop">Surface data in mm</small>' + b('Keys', 'keyboardHelp()', 'solid', false, 'Prescription shortcuts') +
+    '<button hidden id="scrollGrid" title="Show more columns" onclick="scrollColumns()">→</button></div>' + (
     mode === 'Prescription' ? grid() : mode === 'First order' ? firstOrder() : mode === 'System' ? table(['Setting',
       'Value', 'Units'
     ], [
-      ['Entrance pupil', b(fixed(cur.p.pupil, 3), 'settings()', 'solid'), 'mm'],
+      ['Entrance pupil', b(fixed(cur.p.pupil, 3), 'settings()', 'solid', review), 'mm'],
       ['Fields (X, Y)', b(angles.map(f => '(' + f.join(', ') + ')').join(' / '), 'settings()', 'solid', review), 'deg'],
       ['Wavelengths', b(waves.join(', '), 'settings()', 'solid', review), 'nm'],
       ['Object', 'Infinity', ''], ...stages.map((v, i) => [v, b(fmtCount(counts[i]), 'sampling()', 'solid'),
@@ -95,15 +116,42 @@ function lower() {
       ''), waves[i % waves.length], x.hits, x.clip, x.miss, x.tir, fixed(x.x, 5), fixed(x.y, 5), rms(x, 3)])) + '</div>')
 }
 
+function scrollColumns() {
+  const sheet = document.querySelector('.sheet')
+  if (!sheet) return
+  const next = sheet.scrollLeft + sheet.clientWidth - 70
+  const end = sheet.scrollWidth - sheet.clientWidth
+  sheet.scrollLeft = $('scrollGrid').textContent === '←' ? 0 : end - next < 60 ? end : next
+}
+
+function columnHint() {
+  const sheet = document.querySelector('.grid')?.parentElement
+  if (!sheet || !$('scrollGrid')) return
+  sheet.onscroll = () => {
+    const end = sheet.scrollWidth - sheet.clientWidth
+    const back = sheet.scrollLeft >= end - 1
+    const button = $('scrollGrid')
+    button.hidden = end < 1
+    button.textContent = back ? '←' : '→'
+    button.title = back ? 'Return to first columns' : 'Show more columns'
+    button.setAttribute('aria-label', button.title)
+  }
+  sheet.onscroll()
+}
+
+function panelWidth() {
+  return b(wide ? 'Restore panel' : 'Widen panel', 'wide=!wide;draw()', 'desktop solid')
+}
+
 function compactTools() {
   let extra = [
     ['Open design…', 'loadFile()'],
     ['Download YAML', 'download()'],
-    ['Undo', 'undo()'],
-    ['Redo', 'undo(true)'],
+    ['Undo', 'undo()', '', historyList.length ? '' : 'Nothing to undo'],
+    ['Redo', 'undo(true)', '', future.length ? '' : 'Nothing to redo'],
     ['Fit section', 'setZoom(1)'],
-    ['Zoom in', 'setZoom(zoom*1.3)'],
-    ['Zoom out', 'setZoom(zoom/1.3)'],
+    ['Zoom in', 'setZoom(zoom*1.3)', '', zoom === 4 ? 'Maximum zoom' : ''],
+    ['Zoom out', 'setZoom(zoom/1.3)', '', zoom === 1 ? 'Minimum zoom' : ''],
     [rays ? 'Hide rays' : 'Show rays', 'rays=!rays;draw()'],
     ['Ray sampling', 'sampling()'],
     ...(cur.p.N ? [
@@ -115,15 +163,15 @@ function compactTools() {
     b('Draft', 'trial=false;draw()', trial ? '' : 'on') + b('Trial', 'trial=true;draw()', trial ? 'on' : '') + b('Review',
       'compare()', 'action') :
     b('Save', 'saveLens()', 'solid', !dirty()) + b('Fields & λ', 'settings()', 'solid') + b(cur.checked && !cur.stale ?
-      'Preview' : 'Verify', 'verify()', 'solid', !cur.p.N || !!cur.issue) +
+      'Preview' : 'Verify', 'verify()', 'solid', !!prerequisites(), prerequisites()) +
     (innerWidth >= 630 ? b('↶ Undo', 'undo()', '', !historyList.length) + b('↷ Redo', 'undo(true)', '', !future.length) + b(
-      'Ray sampling', 'sampling()', 'solid') : '') +
-    b('Optimize', 'optimize()', 'action')
+      'Ray sampling', 'sampling()', 'solid') : '') + panelWidth()
   return '<div class="tools">' + actions + '<span class="push"></span>' + menu('More ▾', review ? extra.slice(4) : extra) +
     '</div>'
 }
 
 function draw() {
+  const restoreFocus = drawFocus()
   if (!db[key]) return;
   let prev = document.querySelector('.spots'),
     left = prev?.scrollLeft || 0,
@@ -137,15 +185,21 @@ function draw() {
   t = trial;
   k = sample;
   refresh();
+  const reason = prerequisites()
+  const lock = review ? 'Keep or discard the trial first.' : ''
+  if (reason) {
+    side = 'Analysis'
+    $('float').hidden = true
+  }
   let head = '<header>' +
     menu('Design', [
-      ['New lens…', 'newDoc()'],
-      ['Open design…', 'loadFile()'],
-      ['Import YAML…', "parent.workspaceAction('l')"],
-      ['Save', 'saveLens()'],
-      ['Download YAML', 'download()'],
-      ['System settings', 'settings()'],
-      ['Clear apertures…', 'apertures()'],
+      ['New lens…', 'newDoc()', '', lock],
+      ['Open design…', 'loadFile()', '', lock],
+      ['Import YAML…', "parent.workspaceAction('l')", '', lock],
+      ['Save', 'saveLens()', '', lock],
+      ['Download YAML', 'download()', '', lock],
+      ['System settings', 'settings()', '', lock],
+      ['Clear apertures…', 'apertures()', '', lock || (!cur.p.N ? reason : '')],
       ['Prescription', "mode=\'Prescription\';mobile=false;draw()"],
       ['Ray sampling', 'sampling()'],
       ['System data', "mode=\'System\';mobile=false;draw()"]
@@ -153,22 +207,22 @@ function draw() {
       ['Fit section', 'setZoom(1)', 'F'], ...(cur.p.N ? [
         [mesh ? 'Hide grid' : 'Show grid', 'mesh=!mesh;draw()']
       ] : []), ['Toggle dimensions', 'dims=!dims;draw()'],
-      ['Float / dock spots', 'floatPlot()']
+      ['Float / dock spots', 'floatPlot()', '', reason]
     ]) + menu('Analyze', [
-      ['Spot diagrams', "analyze(\'Spots\')"],
+      ['Spots', "analyze(\'Spots\')"],
       ['MTF', "analyze(\'MTF\')"],
       ['PSF', "analyze(\'PSF\')"],
-      ['Encircled energy', "analyze(\'Energy\')"],
+      ['Energy (encircled)', "analyze(\'Energy\')"],
       ['Ray report', "mode=\'Ray report\';mobile=false;draw()"],
-      ['Through focus', "analyze('Focus')"],
-      ['First-order data', "mode='First order';mobile=false;draw()"],
-      ['Wavefront', "analyze('OPD')"],
+      ['Focus (through focus)', "analyze('Focus')"],
+      ['First order', "mode='First order';mobile=false;draw()"],
+      ['OPD (wavefront)', "analyze('OPD')"],
       ['Fresnel reflectance', "analyze('Fresnel')"],
-      ['Optimization', 'optimize()'],
-      ['Tolerancing', "show('Tolerance')"]
-    ]) + '<b class="push docname">' + escapeHTML(cur.p.name) + '' + (dirty() ? ' *' : '') +
+      ['Optimize', 'optimize()'],
+      ['Tolerance', "show('Tolerance')"]
+    ], reason) + '<b class="push docname">' + escapeHTML(cur.p.name) +
     '</b><span class="muted desktop">/ &nbsp; Lens Design</span></header>';
-  let tools = '<div class="tools">' + b('New', 'newDoc()', 'solid', review) + b('Open', 'loadFile()', 'desktop solid',
+  let tools = '<div class="tools">' + b('New lens', 'newDoc()', 'solid', review) + b('Open', 'loadFile()', 'desktop solid',
       review) + b('Save', 'saveLens()', 'solid', review || !dirty()) + b('↶ Undo', 'undo()', '', review || !historyList
       .length) + b('↷ Redo', 'undo(true)', 'mini', review || !future.length) + '<i class="sep"></i>' + b('Fit',
       'setZoom(1)') + b('−', 'setZoom(zoom/1.3)', 'solid', zoom === 1) + b('+', 'setZoom(zoom*1.3)', 'solid', zoom === 4) +
@@ -176,13 +230,15 @@ function draw() {
     ' onchange="rays=this.checked;draw()">Show rays</label>' + b('Fields & λ', 'settings()', 'solid', review) + b(
       'Ray sampling', 'sampling()', 'solid') + (cur.p.N ? '<label><input type="checkbox" ' + (mesh ? 'checked' : '') +
       ' onchange="mesh=this.checked;draw()">Grid</label>' : '') + (review ? '' : b(cur.checked && !cur.stale ?
-      'Return to preview' : 'Verify', 'verify()', 'solid', !cur.p.N || !!cur.issue)) +
+      'Return to preview' : 'Verify', 'verify()', 'solid', !!prerequisites(), prerequisites())) +
     '<label class="desktop"><input type="checkbox" ' + (dims ? 'checked' : '') +
     ' onchange="dims=this.checked;draw()">Dimensions</label><span class="push"></span>' + (review ? b('Draft',
       'trial=false;draw()', trial ? '' : 'on') + b('Trial', 'trial=true;draw()', trial ? 'on' : '') + b('Review',
-      'compare()', 'action') : b('Optimize', 'optimize()', 'action')) + '</div>'
+      'compare()', 'action') : panelWidth()) + '</div>'
   let view =
-    '<div class="strip"><span class="desktop">Optical section</span><small class="optional desktop">Meridional / 1:1</small><span class="push"></span><small>Field</small>' +
+    '<div class="strip"><span class="desktop">Optical section</span><small class="optional desktop">Meridional / 1:1</small><span class="push"></span>' +
+    b(expanded ? 'Show section' : 'Hide section', 'expanded=!expanded;draw()', 'solid', false,
+      expanded ? 'Show optical section' : 'Hide optical section for more editing space') + '<small>Field</small>' +
     options(fieldOptions(), Math.floor(sample / waves.length),
       'choose(waves.length*Number(this.value)+sample%waves.length)', 'Active field') + options(waves.map((x, i) => [i, x +
       ' nm'
@@ -194,26 +250,26 @@ function draw() {
   let legend = rays && cur.n ? angles.map((_, i) => fields === 'Both' || i === Math.floor(sample / waves.length) ?
     '<span><i style="color:' + fieldColor(i) + '"></i>' + fieldLabel(i) + '</span>' : '').join('') : ''
   if (mesh && cur.p.N) legend += '<span class="pitch">' + gridPitch + '</span>'
-  let stage = (legend ? '<div class="key">' + legend + '</div>' : '') + '<div class="stage">' + drawing +
+  const issue = cur.issue && cur.p.N ? '<div role="alert" class="geometryIssue">' + escapeHTML(cur.issue) + '</div>' : ''
+  let stage = (legend ? '<div class="key">' + legend + '</div>' : '') + '<div class="stage">' + drawing + issue +
     '</div><div class="line"><span class="desktop">Pupil Ø ' + fixed(cur.p.pupil, 2) + ' mm &emsp; Track ' + fixed(
   track()) + ' mm</span><span class="push num">' + fieldLabel(Math.floor(sample / waves.length)) + ' &nbsp; ' + waves[
       sample % waves.length] + ' nm &nbsp; RMS ' + rms(cur.rows[sample], 2) + ' µm</span></div>';
-  let tabs = '<div class="tabs mobile">' + b('Table', 'mobile=false;draw()', !mobile ? 'on' : '') + ['Analysis', 'Optimize',
-    'Tolerance'
-  ].map(a => b(a, "show('" + a + "')", mobile && side === a ? 'on' : '')).join('') + '</div>';
-  let panel = '<aside data-side="' + side + '"><div class="tabs desktop">' + ['Analysis', 'Optimize', 'Tolerance'].map(a =>
-    b(a, "show('" + a + "')", side === a ? 'on' : '')).join('') + '</div><div class="ana">' + (cur.pupil && !review ?
+  const sideTabs = active => ['Analysis', 'Optimize', 'Tolerance'].map(a =>
+    b(a, "show('" + a + "')", active && side === a ? 'on' : '', !!reason && a !== 'Analysis',
+      a === 'Analysis' ? '' : reason)).join('')
+  let tabs = '<div class="tabs mobile">' + b('Table', 'mobile=false;draw()', !mobile ? 'on' : '') + sideTabs(mobile) + '</div>'
+  let panel = '<aside data-side="' + side + '"><div class="tabs desktop">' + sideTabs(true) + '</div><div class="ana">' + (cur.pupil && !review ?
     verifyPupil(cur) : '') + (cur.issue ? '<div class="strip">' + (cur.p.N ? 'Check prescription' : 'Surface data') +
-    '</div><div class="info">' + escapeHTML(cur.issue) +
+    '</div><div class="info">' + (cur.p.N ? escapeHTML(cur.issue) :
+      'Add a surface or insert rows to enable analysis, optimization and tolerancing.') +
     '<p>Thickness runs from this vertex to the next. The final thickness ends at the image.</p><p>For a cemented group, choose glass after consecutive rows and air after the last face.</p></div>' :
     side === 'Analysis' ? analysis() : side === 'Tolerance' ? tolerance() : solver()) + '</div>' + (review ?
     '<div class="line review">' + b('Draft', 'trial=false;draw()', trial ? '' : 'on') + b('Trial', 'trial=true;draw()',
       trial ? 'on' : '') + b('Discard', 'discard()', 'push solid') + b('Keep changes', 'keep()', 'action', failedTrial(),
-      'Keep only a verified trial') + '</div>' : side === 'Optimize' && !cur.issue ? '<div class="line review">' +
-    '<span id="referenceIssue" class="gold" role="alert" ' + (referenceIssue() ? '' : 'hidden') + '>' + referenceIssue() +
-    '</span>' + b('Run optimization', 'solve()', 'action push') + '</div>' : '') + '</aside>';
+      'Keep only a verified trial') + '</div>' : side === 'Optimize' && !prerequisites() ? solverActions() : '') + '</aside>';
   $('app').innerHTML = head + (innerWidth <= 1100 ? compactTools() : tools) + '<main class="' + (mobile ? 'showAnalysis' :
-      '') + '"><article>' + view + stage + tabs +
+      '') + (expanded ? ' expanded' : '') + (wide ? ' wide' : '') + '"><article>' + view + stage + tabs +
     '<div class="grip" onpointerdown="resizeDock(event)"></div><div id="dock" class="dock" ' + (height ? 'style="height:' +
       height + 'px"' : '') + '>' + lower() + '</div></article>' + panel + '</main><footer><span class="' + (cur.stale || cur
       .pupil?.ok === false || failedTrial() ? 'gold' : 'ok') + '">' + (review ? trial ? 'Trial' : 'Draft' : stageLabel()) +
@@ -224,6 +280,14 @@ function draw() {
     ' µm across &emsp; Centroid origin</div>';
   document.querySelector('aside').scrollTop = scroll
   document.querySelector('.spots')?.scrollTo(left, top)
+  for (const button of document.querySelectorAll('.tabs button:not(.solid,#scrollGrid),button.spot,button[onclick^="trial="]')) {
+    button.setAttribute('aria-pressed', String(button.classList.contains('on')))
+  }
+  historyLabels()
+  updateReferenceWarning()
+  restoreFocus()
+  columnHint()
+  syncDirty()
 }
 
 function drag(fn) {
@@ -260,6 +324,12 @@ window.onresize = () => {
   draw()
 }
 document.onkeydown = e => {
+  if (gridPending && !e.ctrlKey && !e.metaKey && !e.altKey &&
+      (e.key.length === 1 || ['Enter', 'Tab', 'Backspace', 'Escape', 'ArrowLeft', 'ArrowRight', 'ArrowDown', 'ArrowUp'].includes(e.key))) {
+    e.preventDefault()
+    gridKeys.push({key:e.key, shiftKey:e.shiftKey})
+    return
+  }
   if ((e.ctrlKey || e.metaKey) && !$('dlg').open) {
     const code = e.key.toLowerCase()
     if (['s', 'n', 'o', 'l'].includes(code)) {
@@ -269,14 +339,31 @@ document.onkeydown = e => {
       return
     }
   }
-  if (busy || saving || $('dlg').open || e.target.matches('input,select,textarea')) return;
+  if (busy || saving || $('dlg').open) return
+  const menu = e.target.closest('details')
+  if (menu && ['Escape', 'ArrowUp', 'ArrowDown'].includes(e.key)) {
+    e.preventDefault()
+    if (e.key === 'Escape') {
+      menu.open = false
+      menu.querySelector('summary').focus()
+    } else {
+      menu.open = true
+      const items = Array.from(menu.querySelectorAll('button:enabled'))
+      const index = items.indexOf(e.target)
+      const next = e.key === 'ArrowDown' ? index + 1 : index <= 0 ? items.length - 1 : index - 1
+      items[next % items.length]?.focus()
+    }
+    return
+  }
+  if (e.target.matches('input,select,textarea') && !(e.target.id === 'current' && e.key === 'Tab')) return
+  if (mode === 'Prescription' && editGridCell(e)) return
   if (e.key === 'Escape') {
     closeMenus();
     $('float').hidden = true;
     draw();
     return
   }
-  if (e.key === 'f' || e.key === 'F') {
+  if (!e.ctrlKey && !e.metaKey && e.key.toLowerCase() === 'f' && (e.target === document.body || e.target.id === 'current')) {
     setZoom(1);
     return
   }
@@ -285,11 +372,11 @@ document.onkeydown = e => {
     undo(e.shiftKey);
     return
   }
-  if (e.key.toLowerCase() === 'v' && variable() && mode === 'Prescription') {
+  if (e.target.id !== 'current' || mode !== 'Prescription' || mobile && innerWidth <= 900) return
+  if (!e.ctrlKey && !e.metaKey && e.key.toLowerCase() === 'v' && variable()) {
     setVar(variable(), !bounds[variable()]);
     return
   }
-  if (mode !== 'Prescription' || mobile && innerWidth <= 900) return;
   let i = r,
     j = c;
   if (e.key === 'Insert') {
@@ -297,9 +384,11 @@ document.onkeydown = e => {
     insertMenu();
     return
   }
-  if (e.key === 'Delete' && e.target.id === 'current') {
-    e.preventDefault();
-    removeRow();
+  if (e.key === 'Tab') {
+    e.preventDefault()
+    const next = adjacentCell(r, c, e.shiftKey)
+    if (next) selectCell(...next, true)
+    else leaveSheet(e.shiftKey)
     return
   }
   if (e.key === 'ArrowUp') i--;
@@ -325,32 +414,46 @@ document.onkeydown = e => {
 const file = window.frameElement?.dataset.file
 let saved, version, saving = false
 
-function prescription() {
+function documentData() {
   const {
     rays,
     ...data
   } = db[key].p
-  return JSON.stringify(data)
+  return {p: data, optimizer: {...optimizer(), counts}}
 }
 
 function dirty() {
-  return !!db[key] && (review || saved !== prescription())
+  return !!db[key] && (review || gridPending || pendingCell?.changed() || saved !== JSON.stringify(documentData()))
 }
+
+function syncDirty() {
+  if (!db[key] || review) return
+  const save = document.querySelector('.tools button[onclick="saveLens()"]')
+  if (save) save.disabled = !dirty()
+  parent.dispatchEvent(new parent.Event('lens-dirty'))
+}
+
+document.addEventListener('input', event => {
+  if (event.target.closest('.ana')) syncDirty()
+})
+
 async function saveForClose() {
   if (review) throw Error('Keep or discard the trial before saving.')
   if (busy || saving) throw Error('Wait for the current operation to finish.')
+  if (pendingCell && !await pendingCell.finish('Save'))
+    throw Error('Correct the selected field before saving or press Escape to cancel it.')
   if (!dirty()) return
   saving = true
   $('app').inert = true
   try {
-    const data = prescription()
+    const data = documentData()
     const result = await api('save', {
       file,
       version,
-      p: db[key].p
+      ...data
     })
     version = result.version
-    saved = data
+    saved = JSON.stringify(data)
     draw()
   } finally {
     saving = false
@@ -359,12 +462,12 @@ async function saveForClose() {
 }
 
 function saveLens() {
-  if (!busy && !saving && !$('dlg').open) saveForClose().catch(err)
+  if (!busy && !saving && !$('dlg').open) saveForClose().catch(error => { if (!pendingCell) err(error) })
 }
 window.__viewer = {
   dirty,
   sceneDirty: dirty,
-  saving: () => busy || saving,
+  saving: () => busy || saving || gridPending,
   saveForClose,
   discardRecovery() {},
   editAction(action) {
@@ -381,15 +484,28 @@ window.addEventListener('beforeunload', event => {
 })
 async function openLens() {
   $('app').textContent = 'Opening prescription…'
-  const result = await api('open', {
-    file,
-    preview: counts[0]
-  })
+  const [result, catalog] = await Promise.all([
+    api('open', {file, preview: counts[0]}),
+    api('glasses', {})
+  ])
+  glasses = catalog
   version = result.version
   db[key] = result.design
-  saved = prescription()
+  tol.errors = defaultToleranceErrors(result.design.p)
+  if (result.design.optimizer) {
+    const {counts: sampling, ...plan} = result.design.optimizer
+    counts = sampling
+    if (!plan.manualBounds) {
+      plan.manualBounds = {}
+      for (const [id, pair] of Object.entries(plan.bounds)) {
+        const defaults = automaticRange(result.design.p, id)
+        plan.manualBounds[id] = pair.map((value, j) => value !== defaults[j])
+      }
+    }
+    restore({...snapshot(), ...plan})
+  }
+  saved = JSON.stringify(documentData())
   draw()
-  glasses = await api('glasses', {})
 }
 openLens().catch(error => {
   if (!db[key]) $('app').textContent = error.message

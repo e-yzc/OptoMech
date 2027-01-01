@@ -86,3 +86,30 @@ def test_adaptive_trial_and_frozen_verification(strategy, linked):
     expected = solved.surfaces[2].semi_diameter if linked else 2.01
     assert solved.surfaces[1].semi_diameter == pytest.approx(expected)
     assert all(row["hits"] == 513 for row in result["verification"]["throughput"])
+
+
+@pytest.mark.parametrize("a2,a4", [(-.01, 0), (0, -.001), (-.01, -.001)])
+@pytest.mark.parametrize("seed", [.1, 12])
+def test_polynomial_aperture_from_rim_refraction(seed, a2, a4):
+    spec = slab()
+    spec.fields_deg = [[0, 0]]
+    spec.field_weights = [1]
+    first, second = spec.surfaces[1:3]
+    first.a2 = a2
+    first.asphere = [a4] if a4 else []
+    second.asphere = [1e-6]  # The second polynomial must grow beyond the launch disk.
+    first.semi_diameter = second.semi_diameter = seed
+    radii = fit_apertures(spec, dict(surfaces=[1, 2], margin_mm=.05, link_groups=True), 31)
+    normal = math.atan(-(4 * a2 + 32 * a4))
+    angle = normal - math.asin(math.sin(normal) / 1.5)
+    y = radii[2]
+    assert y > 2
+    assert y == pytest.approx(2 + (5 + 1e-6*y**4 - 4*a2 - 16*a4) * math.tan(angle), abs=1e-10)
+    assert first.semi_diameter == second.semi_diameter == pytest.approx(y + .05)
+
+
+def test_aspheric_fixed_stop_still_clips():
+    spec = slab()
+    spec.surfaces[1].asphere = [-.001]
+    with pytest.raises(SceneError, match="Fixed S1 clips"):
+        fit_apertures(spec, dict(surfaces=[2]), 17)

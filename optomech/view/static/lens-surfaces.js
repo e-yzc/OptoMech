@@ -17,21 +17,23 @@ function face(R = null, T = 5, M = 'Air', D = 12, K = 0) {
     K
   }
 }
-// A new lens inherits the prescription's margin and any explicit independent sizing choice.
-// An air-only row stays manual until it becomes part of a lens.
+// Assign each inserted face before tracing, including a plane surrounded by air.
+// Existing fixed members of a linked element must stay fixed.
 function newLensDefaults(p) {
   let pending = new Set(p.unassigned || []),
     cfg = p.adaptive,
     active = new Set(cfg?.surfaces || [])
   if (!pending.size) return
   let linked = cfg ? !!cfg.link_groups : true
-  for (let group of diameterGroups(p)) {
-    if (group.length < 2 || !group.some(i => pending.has(i))) continue
-    let fixed = group.some(i => !pending.has(i) && !active.has(i))
-    for (let i of group)
-      if (pending.delete(i) && (!linked || !fixed)) active.add(i)
+  for (const group of diameterGroups(p, linked)) {
+    const fixed = group.find(i => !pending.has(i) && !active.has(i))
+    for (const i of group) {
+      if (!pending.has(i)) continue
+      if (fixed) p['D' + i] = p['D' + fixed]
+      else active.add(i)
+    }
   }
-  p.unassigned = [...pending]
+  p.unassigned = []
   p.adaptive = active.size ? {
     surfaces: [...active].sort((a, b) => a - b),
     margin_mm: cfg?.margin_mm ?? .05,
@@ -45,12 +47,16 @@ function alter(start, remove, added, what) {
     list = getRows(p),
     shift = i => i <= start ? i : i <= start + remove ? 0 : i + added.length - remove;
   list.splice(start, remove, ...added)
-  let plan = {}
+  let plan = {}, manual = {}
   for (let [id, bnd] of Object.entries(bounds)) {
-    let j = shift(+id.slice(1));
-    if (j) plan[id[0] + j] = bnd
+    const [, prefix, index] = id.match(/^([RTK]|A\d+_)(\d+)$/)
+    let j = shift(+index)
+    if (j) {
+      plan[prefix + j] = bnd
+      if (manualBounds[id]) manual[prefix + j] = manualBounds[id]
+    }
   }
-  let expr = formula.replace(/\b([RTK])(\d+)\b/g, (_, a, i) => shift(+i) ? a + shift(+i) : 'removed_' + a + i)
+  let expr = formula.replace(/\b([RTK]|A\d+_)(\d+)\b/g, (_, a, i) => shift(+i) ? a + shift(+i) : 'removed_' + a + i)
   let stop = p.N ? shift(p.stop) || Math.min(start + 1, list.length) || 1 : 1
   let next = pack(list, {
     ...p,
@@ -70,41 +76,137 @@ function alter(start, remove, added, what) {
   showTable();
   commit(next, {
     bounds: plan,
+    manualBounds: manual,
+    tol: shiftTolerances(p, next, shift),
     formula: expr,
-    r: Math.min(start + 1, list.length || 1),
+    r: Math.min(start + Math.max(1, added.length), list.length || 1),
     c: 3
   })
 }
 
-function insertAt(pos, what) {
-  let start = pos === 'end' ? cur.p.N : Math.max(0, Math.min(cur.p.N, r - (pos === 'before' ? 1 : 0)))
-  let rows = what === 'doublet' ? [face(50, 4, 'N-BK7'), face(-25, 2, 'N-SF5'), face(-80, 78.08814766555379)] : what ===
-    'singlet' ? [face(50, 3, 'N-BK7'), face(null, 45)] : what === 'duplicate' ? [getRows(cur.p)[r - 1]] : [face()]
-  closeDialog();
-  alter(start, 0, rows, what)
+function insertSurface(duplicate = false) {
+  const start = Math.min(r, cur.p.N)
+  const medium = start ? cur.p['M' + start] : 'Air'
+  alter(start, 0, [duplicate ? getRows(cur.p)[r - 1] : face(null, 5, medium)], duplicate ? 'duplicate' : 'one')
+}
+
+function glassList() {
+  return '<datalist id="glasslist">' + ['Air', ...glasses].map(v => '<option value="' + escapeHTML(v) + '">').join('') +
+    '</datalist>'
+}
+
+function parseMedium(value) {
+  const m = value.trim().toLowerCase()
+  if (m === 'air') return 'Air'
+  if (Number.isFinite(+m) && +m > 0) return +m
+  return glasses.find(x => x.toLowerCase() === m)
 }
 
 function insertMenu() {
-  if (review) return
-  let n = cur.p.N
-  pop('<h2>Insert into prescription</h2><div class="line">Position ' + options(r > 0 && r <= n ? [
-      ['after', 'After S' + r],
-      ['before', 'Before S' + r],
-      ['end', 'Before image']
-    ] : r === 0 ? [
-      ['before', 'After object']
-    ] : [
-      ['end', 'Before image']
-    ], 'after', '', 'Insertion position') +
-    '</div><p>Each new row adds its own axial thickness. Existing thicknesses stay unchanged.</p><div class="choices">' +
-    [
-      ['one', 'Single surface', 'Plane, 5 mm of air'],
-      ['singlet', 'Singlet', 'Two surfaces, N-BK7 then air'],
-      ['doublet', 'Cemented doublet', 'Three surfaces, N-BK7 then N-SF5 then air']
-    ].map(([id, a, d]) => b(a + '<small>' + d + '</small>', "insertAt($('dlg').querySelector('select').value,'" + id +
-      "')", 'solid')).join('') +
-    '</div><p>New lenses use adaptive diameters. Adjust linking and radial margin in Apertures.</p>' + b('Cancel',
-      'closeDialog()'))
+  if (review || busy || saving) return
+  const n = cur.p.N, start = Math.min(r, n)
+  const positions = [[start, !r ? 'After object' : r > n ? 'Before image' : 'After S' + r]]
+  if (r && r <= n) positions.push([r - 1, 'Before S' + r])
+  if (start < n) positions.push([n, 'Before image'])
+  pop('<div class="line"><h2>Insert rows</h2>' + (n ? options(positions, start, 'numberRows()', 'Insertion position') : '') +
+    '</div><p>Tab through cells or paste three columns from a spreadsheet. Use consecutive glass rows for cemented interfaces. Enter Air for a gap.</p>' +
+    '<div class="entry"><table><thead><tr><th>#</th><th>Radius (mm)</th><th>Thickness (mm)</th><th>Medium after</th></tr></thead>' +
+    '<tbody id="rows"></tbody></table></div>' + glassList() +
+    '<p id="problem" class="gold" role="alert"></p>' + b('Insert rows', 'applyRows()', 'action') + b('Cancel', 'closeDialog()') +
+    '<small>Ctrl / ⌘ + Enter to insert</small>')
+  const body = $('rows')
+  body.oninput = () => {
+    $('problem').textContent = ''
+    while (body.rows.length > 1 && !entryValues(body.lastElementChild).some(Boolean) &&
+      !entryValues(body.lastElementChild.previousElementSibling).some(Boolean)) body.deleteRow(-1)
+    if (entryValues(body.lastElementChild).some(Boolean)) addEntry()
+  }
+  body.onpaste = pasteRows
+  body.onkeydown = e => {
+    if (e.key === 'Enter' && (e.ctrlKey || e.metaKey)) {
+      e.preventDefault()
+      applyRows()
+    }
+  }
+  addEntry()
+  body.querySelector('input').focus()
+}
+
+function entryStart() {
+  return Number($('dlg').querySelector('select')?.value || 0)
+}
+
+function numberRows() {
+  const start = entryStart()
+  for (const row of $('rows').rows) row.cells[0].textContent = start + row.sectionRowIndex + 1
+}
+
+function addEntry() {
+  const row = $('rows').insertRow()
+  row.insertCell().textContent = entryStart() + row.sectionRowIndex + 1
+  for (const [name, hint] of [['Radius', 'Plane'], ['Thickness', '5'], ['Medium', 'Air']]) {
+    const input = document.createElement('input')
+    input.placeholder = hint
+    input.setAttribute('aria-label', name + ' row ' + (row.sectionRowIndex + 1))
+    if (name === 'Medium') input.setAttribute('list', 'glasslist')
+    row.insertCell().append(input)
+  }
+}
+
+function entryValues(row) {
+  return Array.from(row.querySelectorAll('input'), input => input.value.trim())
+}
+
+document.addEventListener('paste', e => {
+  if (!cur || mode !== 'Prescription' || review || busy || saving || $('dlg').open ||
+      e.target.closest('input,textarea,select') || !e.clipboardData.getData('text/plain').includes('\t')) return
+  insertMenu()
+  pasteRows(e, $('rows').querySelector('input'))
+})
+
+function pasteRows(e, target = e.target) {
+  const text = e.clipboardData.getData('text/plain').replace(/[\r\n]+$/, '')
+  if (!/[\t\n]/.test(text)) return
+  e.preventDefault()
+  const cell = target.closest('td'), start = cell.parentNode.sectionRowIndex
+  const lines = text.split(/\r?\n/).map(line => line.split('\t'))
+  if (lines.some(line => cell.cellIndex + line.length > 4)) {
+    $('problem').textContent = 'Paste radius, thickness and medium starting in the radius column.'
+    return
+  }
+  const rows = $('rows').rows
+  lines.forEach((values, i) => {
+    if (!rows[start + i]) addEntry()
+    values.forEach((v, j) => rows[start + i].cells[cell.cellIndex + j].firstChild.value = v.trim())
+  })
+  $('rows').oninput()
+}
+
+function applyRows() {
+  const faces = []
+  for (const row of $('rows').rows) {
+    const [radius, thickness, medium] = entryValues(row)
+    if (!radius && !thickness && !medium && row === $('rows').lastElementChild) break
+    const R = /^(plane|inf|∞)?$/i.test(radius) ? null : Number(radius)
+    const T = Number(thickness || 5), M = parseMedium(medium || 'Air')
+    const error = !radius && !thickness && !medium ? [1, 'Fill this row or enter Air.'] :
+      R !== null && (!Number.isFinite(R) || !R) ? [1, 'Use a nonzero radius or leave it blank for a plane.'] :
+      !Number.isFinite(T) || T < 0 ? [2, 'Use a nonnegative thickness.'] :
+      !M ? [3, 'Choose a catalog glass, Air or a positive index.'] : null
+    if (error) {
+      $('problem').textContent = 'S' + row.cells[0].textContent + ' — ' + error[1]
+      row.cells[error[0]].firstChild.focus()
+      return
+    }
+    faces.push(face(R, T, M))
+  }
+  if (!faces.length) {
+    $('problem').textContent = 'Enter at least one surface.'
+    return
+  }
+  const start = entryStart()
+  closeDialog()
+  alter(start, 0, faces)
 }
 
 function removeRow() {
@@ -126,8 +228,7 @@ function dialogSurface(i = r) {
     .map(([a, title, v]) => '<label class="line">' + title + '<input class="push" aria-label="' + title + '" id="row' +
       a + '" ' + (a === 'M' ? 'list="glasslist" required' : a === 'R' ? 'type="number" step="any" placeholder="Plane"' :
         'type="number" step="any" required') + ' value="' + escapeHTML(v) + '"></label>').join('') +
-    '<datalist id="glasslist">' + ['Air', ...glasses].map(v => '<option value="' + escapeHTML(v) + '">').join('') +
-    '</datalist><label class="line"><input id="stop" type="checkbox" ' + (i === p.stop ? 'checked disabled' : '') +
+    glassList() + '<label class="line"><input id="stop" type="checkbox" ' + (i === p.stop ? 'checked disabled' : '') +
     '>Aperture stop</label><p>Leave radius blank for a plane. Enter Air, catalog glass or a numeric index. A glass on both sides gives one shared cemented interface.</p><p id="problem" class="gold"></p><button class="action" type="submit">Apply surface</button><button type="button" onclick="closeDialog()">Cancel</button></form>'
     )
   if (follows(i)) {
@@ -147,14 +248,15 @@ function dialogSurface(i = r) {
 
 function applyRow(i) {
   let m = $('rowM').value.trim(),
-    f = face($('rowR').value === '' ? null : +$('rowR').value, +$('rowT').value, m.toLowerCase() === 'air' ? 'Air' : Number(
-        m) > 0 ? Number(m) : glasses.find(x => x.toLowerCase() === m.toLowerCase()) || m, +$('rowD').value, +$('rowK')
+    f = face($('rowR').value === '' ? null : +$('rowR').value, +$('rowT').value, parseMedium(m) ?? m, +$('rowD').value, +$('rowK')
       .value)
   if (!m || f.R === 0 || f.D <= 0 || f.T < 0 || !Object.values(f).every(v => typeof v !== 'number' || Number.isFinite(v))) {
     $('problem').textContent = 'Use a nonzero radius, positive diameter, nonnegative thickness and a medium.';
     return
   }
   let a = getRows(cur.p);
+  if (f.R === null) f.K = 0
+  f.A = a[i - 1].A
   a[i - 1] = f;
   let p = pack(a, cur.p);
   if ($('stop').checked) p.stop = i
@@ -169,7 +271,7 @@ function applyCell() {
     v = $('value');
   if (v.value === '' && c !== 3) return;
   let x = v.value === '' ? null : +v.value;
-  if (c === 3 && x === 0 || c === 4 && x < 0 || c === 6 && x <= 0) return err(Error(
+  if (x !== null && !Number.isFinite(x) || c === 3 && x === 0 || c === 4 && x < 0 || c === 6 && x <= 0) return err(Error(
     'Use a nonzero radius, nonnegative thickness and positive diameter.'));
   liveEdit(id, x)
 }
@@ -183,6 +285,48 @@ function step(d) {
   }
 }
 
+function asphereDialog(i) {
+  const p = cur.p, terms = p['A' + i] || []
+  const fields = Array.from({length:Math.max(8, terms.length)}, (_, j) => {
+    const order = 2 * j + 2
+    return '<label class="line">A' + order + ' (mm<sup>−' + (order - 1) + '</sup>)' +
+      '<input class="push" aria-label="A' + order + '" type="number" step="any" value="' +
+      (terms[j] ?? 0) + '"></label>'
+  })
+  draw()
+  pop('<h2>S' + i + ' &nbsp; Even asphere</h2><p>Sag = base conic + A2 r² + A4 r⁴ + … &nbsp; (r in mm). ' +
+    'Set the base radius and conic in the table.</p><form id="terms">' + fields.join('') +
+    '<p>Choose coefficients and set their bounds under Optimize → Variables.</p>' +
+    '<button type="submit" class="action">Apply' +
+    '</button><button type="button" onclick="closeDialog()">Cancel</button></form>')
+  $('terms').onsubmit = event => {
+    event.preventDefault()
+    const values = Array.from($('terms').querySelectorAll('input'), input => Number(input.value))
+    while (values.length > 2 && !values.at(-1)) values.pop()
+    closeDialog()
+    commit({...p, ['A' + i]:values}, {r:i, c:2})
+  }
+  $('terms').querySelector('[aria-label="A4"]').select()
+}
+
+function changeSurfaceType(i, type) {
+  if (review || busy || saving) return
+  if (type === 'Even asphere') return asphereDialog(i)
+  const p = {...cur.p}
+  delete p['A' + i]
+  const plan = {...bounds}
+  const radius = 'R' + i, conic = 'K' + i
+  if (type === 'Plane') {
+    p[radius] = null
+    delete plan[radius]
+  } else if (p[radius] === null) {
+    p[radius] = Math.max(50, p['D' + i] * 2)
+  }
+  p[conic] = type === 'Conic' ? (p[conic] || -1) : 0
+  if (type !== 'Conic') delete plan[conic]
+  commit(p, {bounds:plan, r:i, c:2})
+}
+
 function editor() {
   if (review) return '<div class="line edit">Trial locked ' + b('Review changes', 'compare()', 'action') + '</div>'
   if (!r || r > cur.p.N) return '<div class="line edit">' + (r ? 'Image position follows the last surface thickness.' :
@@ -192,13 +336,15 @@ function editor() {
     text = '<b>S' + r + ' &nbsp; ' + cols[c] + '</b>'
   if (c === 6 && cur.p.adaptive?.link_groups) text += '<span class="blue">' + groupName(diameterGroups(cur.p).find(g => g
     .includes(r))) + '</span>'
+  if (cur.p['A' + r]) text += b('Coefficients…', 'asphereDialog(r)', 'solid')
   if (c === 6) text += options([
     [0, 'Fixed'],
     [1, 'Adaptive']
   ], +follows(r), 'setDiameterMode(r,+this.value)', 'Diameter mode')
   if (c === 6 && follows(r)) text += b('Ø ' + fixed(cur.p[field], 5), 'apertures()', 'solid')
+  else if (c === 7 && cur.p['R' + r] === null) text += '<span>Choose Sphere or Conic to set a conic constant.</span>'
   else if ([3, 4, 6, 7].includes(c)) text +=
-    '<input type="number" step="any" id="value" aria-label="Selected value" placeholder="Plane" value="' + (cur.p[field] ??
+    '<input type="text" inputmode="decimal" id="value" aria-label="Selected value" placeholder="Plane" value="' + (cur.p[field] ??
       '') + '" onkeydown="if(event.key===\'Enter\')applyCell()">' + (id ? slider(id) : '') + b('Apply', 'applyCell()',
       'solid')
   if (id) text += '<label><input type="checkbox" ' + (bounds[id] ? 'checked' : '') +

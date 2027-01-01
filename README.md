@@ -127,11 +127,34 @@ The workspace opens in your browser. Home has two starting points.
 Switch editors in the top bar to return to the last open design of that type. If none is open,
 the switch starts a new design. Use the tabs for individual files and **Home** to open another.
 An open tab keeps its edits, view and undo history. Switching editors does not convert a bench into a prescription.
-Save writes the prescription to YAML. Solver settings and unaccepted trials live in the open tab.
+Save writes the prescription, solver, weighted operands, custom expression, variable bounds, pupil limits
+and ray counts to YAML. It also saves tolerance errors, limits, refocus settings, sampling and the Monte Carlo seed.
+Recalculate study results after reopening. Download YAML includes the same settings. Keep the leading OptoMech comments
+when editing the file externally. They carry the editor settings and leave the command-line solver unchanged.
+Keep or discard a trial before saving.
 
 Drop YAML on Home or choose **Import YAML** in either creation dialog to work on a copy.
 The lens editor accepts its own centered, collimated `sequential-surfaces` files with one explicit stop.
 Empty prescriptions use `lens-draft` until the first surface is saved.
+Select a numeric or medium cell and type to replace its value. F2 edits the current value.
+Enter, Tab and arrow keys commit and retrace. Escape cancels. **Medium after** suggests catalog
+matches as you type. Click a match or use ↑/↓ and Enter. A numeric index or Air also works.
+Delete clears the cell for editing. Use **Delete surface** to remove a row. **Keys** lists shortcuts.
+**Hide section** gives the table more room. **Widen panel** expands the desktop analysis and solver.
+
+The Type column offers Plane, Sphere, Conic and Even asphere. Sphere and Conic start at a positive
+radius of at least 50 mm when switching from Plane. Conic starts at K = −1. Choosing Plane clears
+the radius and conic variables. Even asphere adds A2 through A16 to the current base profile.
+Use **…** beside its type to reopen coefficients. Adaptive apertures also work on even aspheres.
+For a previously fixed design, choose **Apertures… → All adaptive → Apply**.
+Under **Optimize → Variables**, select any coefficient and set its limits. In a custom merit function
+`A4_1` denotes A4 on S1. After **Keep changes**, automatic limits move with the accepted value.
+Each manually edited limit stays fixed. Click **Manual ↺** below a limit to restore its automatic range.
+New clear apertures follow the beam footprint. **+ Surface** inherits the surrounding medium.
+Use **Insert rows…** to type radius, thickness and medium columns. Pasting tab-separated cells
+directly into the prescription opens the same sheet for review.
+Blank cells default to a plane, 5 mm and Air. Consecutive glass rows form a cemented group.
+Press Ctrl+Enter or Cmd+Enter to insert the block. Undo removes it in one step.
 Each design’s **⋯** menu lets you rename, duplicate, export or delete it.
 
 In **Bench Builder**, use **+ Add → Component** to place a catalog optic and **+ Add → Source** to add a beam.

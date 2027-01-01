@@ -11,8 +11,20 @@ let tol = {
     stage: 0,
     errors: {}
   },
-  report = null,
-  tolKey
+  report = null
+
+function defaultToleranceErrors(p) {
+  return p.N && p['T' + p.N] ? {['T' + p.N]: .05} : {}
+}
+
+function shiftTolerances(previous, next, shift) {
+  const errors = previous.N ? {} : defaultToleranceErrors(next)
+  for (const [id, width] of Object.entries(tol.errors)) {
+    const index = shift(+id.slice(1))
+    if (index) errors[id[0] + index] = width
+  }
+  return {...tol, errors}
+}
 
 function resetReport() {
   report = null;
@@ -20,9 +32,21 @@ function resetReport() {
   if (e) e.innerHTML = ''
 }
 
+function updateTolerance(key, value, input = null) {
+  const target = /^[A-Z]/.test(key) ? tol.errors : tol
+  if (Object.is(target[key], value)) return
+  rememberEdit('Edit tolerance settings', input)
+  if (value === undefined) delete target[key]
+  else target[key] = value
+  resetReport()
+  if (!input) draw()
+}
+
 function tolInput(key, label, n, min, step) {
-  return '<input aria-label="' + label + '" type="number" required min="' + min + '" step="' + step + '" value="' + n +
-    '" oninput="' + key + '=this.valueAsNumber;resetReport()">'
+  const max = key === 'minimum' ? 100 : step === 1 ? Number.MAX_SAFE_INTEGER : null
+  return '<input aria-label="' + label + '" type="number" required min="' + min + '" step="' + step +
+    (max !== null ? '" max="' + max : '') + '" value="' + (Number.isFinite(n) ? n : '') +
+    '" oninput="updateTolerance(\'' + key + '\',this.valueAsNumber,this)">'
 }
 
 function errorChoices() {
@@ -52,49 +76,40 @@ function errorChoices() {
 
 function addError() {
   let id = document.querySelector('#tol select').value
-  tol.errors[id] = errorChoices()[id][1];
-  resetReport();
-  draw()
+  updateTolerance(id, errorChoices()[id][1])
 }
 
 function tolerance() {
   if (review) return '<p>Keep or discard the trial before tolerancing.</p>'
   let choices = errorChoices()
-  if (key !== tolKey) {
-    let old = db[tolKey]?.p
-    if (!old || old.N !== cur.p.N || old.name !== cur.p.name) tol.errors = cur.p['T' + cur.p.N] ? {
-      ['T' + cur.p.N]: .05
-    } : {}
-    for (let id in tol.errors)
-      if (!choices[id]) delete tol.errors[id]
-    tolKey = key;
-    report = null
-  }
-  let rows = Object.entries(tol.errors).map(([id, w]) => [choices[id][0], tolInput("tol.errors['" + id + "']", id +
+  const unavailable = Object.keys(tol.errors).some(id => !choices[id])
+  let rows = Object.entries(tol.errors).map(([id, w]) => [choices[id]?.[0] ||
+    '<span class="gold">' + id + ' unavailable</span>', tolInput(id, id +
     ' tolerance', w, 1e-10, 'any'), ({
     K: '—',
     I: 'Δn',
     A: '°',
     B: '°'
-  })[id[0]] || 'mm', b('×', "delete tol.errors['" + id + "'];resetReport();draw()", '', false, 'Remove tolerance')])
+  })[id[0]] || 'mm', b('×', "updateTolerance('" + id + "')", '', false, 'Remove tolerance ' + id)])
   let add = Object.entries(choices).filter(([id]) => !(id in tol.errors)).map(([id, v]) => [id, v[0]])
-  const number = (k, label, min = 1e-10, step = 'any') => tolInput('tol.' + k, label, tol[k], min, step)
+  const number = (k, label, min = 1e-10, step = 'any') => tolInput(k, label, tol[k], min, step)
   return '<div id="tol"><div class="strip">Manufacturing errors</div><div class="line">' + options(add, '', '',
       'Add tolerance') + b('Add', 'addError()', 'solid', !add.length) + '</div>' + table(['Parameter', '± half-width',
       'Unit', ''
     ], rows, 'metrics') +
+    (unavailable ? '<div class="info gold" role="alert">Remove unavailable errors or restore the surface settings before running this study.</div>' : '') +
     '<div class="info">Decenter and tilt apply to surfaces after the stop.</div><div class="strip">Requirements per field and wavelength</div><div class="line">Max RMS (µm) ' +
     number('maximum', 'Maximum RMS') + '</div><div class="line">Min transmission (%) ' + number('minimum',
       'Minimum transmission', 0) + '</div><div class="line"><label><input type="checkbox" ' + (tol.refocus ? 'checked' :
-    '') + ' onchange="tol.refocus=this.checked;resetReport();draw()">Allow image refocus</label></div>' + (tol.refocus ?
+    '') + ' onchange="updateTolerance(\'refocus\',this.checked)">Allow image refocus</label></div>' + (tol.refocus ?
       '<div class="line">± travel (mm) ' + number('travel', 'Travel') + '</div><div class="line">Step (mm) ' + number(
         'resolution', 'Resolution') + '</div><div class="line">Max evaluations ' + number('budget', 'Evaluation budget', 1,
         1) + '</div>' : '') + '<div class="strip">Study</div><div class="line">Rays / bundle ' + options([0, 2].map(i => [i,
       stages[i] + ' / ' + fmtCount(counts[i])
-    ]), tol.stage, 'tol.stage=+this.value;resetReport();draw()', 'Tolerance rays') + '</div><div class="line">' + options([
+    ]), tol.stage, "updateTolerance('stage',+this.value)", 'Tolerance rays') + '</div><div class="line">' + options([
       'Sensitivity', 'Monte Carlo'
-    ].map(m => [m, m]), tol.mode, 'tol.mode=this.value;resetReport();draw()', 'Study method') + b('Run study', 'runStudy()',
-      'action push', !rows.length || counts[tol.stage] < 2) + '</div>' + (tol.mode === 'Sensitivity' ?
+    ].map(m => [m, m]), tol.mode, "updateTolerance('mode',this.value)", 'Study method') + b('Run study', 'runStudy()',
+      'action push', !rows.length || unavailable || counts[tol.stage] < 2) + '</div>' + (tol.mode === 'Sensitivity' ?
       '<div class="info">One error at a time, both limits.</div>' : '<div class="line">Trials ' + number('samples',
         'Trials', 1, 1) + ' Seed ' + number('seed', 'Seed', 0, 1) +
       '</div><div class="info">Independent uniform errors within each interval.</div>') + (counts[tol.stage] < 2 ?

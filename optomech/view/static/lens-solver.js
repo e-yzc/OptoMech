@@ -1,24 +1,28 @@
 function setVar(id, on) {
   if (review || !id) return;
+  rememberEdit('Vary ' + id)
+  delete manualBounds[id]
   if (on) {
     let [lo, hi] = limits[id];
-    bounds[id] = [Math.min(lo, cur.p[id]), Math.max(hi, cur.p[id])]
+    const value = parameterValue(cur.p, id)
+    bounds[id] = [Math.min(lo, value), Math.max(hi, value)]
   } else delete bounds[id];
   draw()
 }
 
-function liveEdit(id, value) {
+function liveEdit(id, value, updates = {}) {
   if (review || !id) return;
-  work(async () => {
+  return work(async () => {
     let p = {
       ...cur.p,
       [id]: value
     };
+    if (id[0] === 'R' && value === null) p['K' + id.slice(1)] = 0
     if (id[0] === 'D') p.unassigned = p.unassigned?.filter(j => j !== +id.slice(1));
     let x = await api('trace', {
       p
     });
-    change(saveDesign(x))
+    change(saveDesign(x), updates)
   })
 }
 
@@ -113,6 +117,7 @@ function applySampling() {
   closeDialog()
   if (review) return draw()
   if (next[0] === counts[0] && (!cur.checked || counts[2] === next[2])) {
+    if (next.some((n, i) => n !== counts[i])) rememberEdit('ray sampling')
     counts = next;
     draw();
     return
@@ -125,6 +130,7 @@ function applySampling() {
     let x = await api('trace', {
       p
     })
+    rememberEdit('ray sampling')
     counts = next;
     db[key] = x;
     draw()
@@ -221,7 +227,7 @@ function pupilDialog(a, reason = '') {
       reason ? '<p class="gold">' + escapeHTML(reason) + '</p>' : '') + '<p>' + tips + '</p><div class="line">' + b(
       'Apertures…', 'apertures()', 'solid') + b('Fields & λ', 'closeDialog();settings()', 'solid') + (!bad && clip && !cur
       .p.adaptive ? b('Enable clipping…',
-        'closeDialog();pupilPlan.allowClip=true;changePolicy();document.querySelector(\'[aria-label=&quot;Minimum hits&quot;]\')?.focus()',
+        'closeDialog();rememberEdit(\'clipping policy\');pupilPlan.allowClip=true;changePolicy();document.querySelector(\'[aria-label=&quot;Minimum hits&quot;]\')?.focus()',
         'solid') : '') + b('Close', 'closeDialog()', 'push action') + '</div>')
 }
 
@@ -262,12 +268,7 @@ function referenceIssue() {
   return i < 0 ? '' : 'Reassign the deleted field or wavelength in operand ' + (i + 1) + '.'
 }
 
-function canSolve() {
-  if (referenceIssue()) return referenceIssue()
-  let x = pupilPlan
-  if (x.allowClip && !(x.minHits > 0 && x.minHits < 100 && x.minPower > 0 && x.minPower <= 100 && (custom || x.penalty >
-    0)))
-  return 'Enter minimum hits above 0 and below 100%, minimum power above 0 and up to 100%, and a positive clipping penalty.'
+function samplingIssue() {
   let total = counts[1] * bundles()
   if (!custom && total > 5000000)
   return 'Weighted optimization supports up to 5,000,000 rays across all bundles. Reduce optimization sampling to ' +
@@ -292,15 +293,15 @@ function merit() {
     [1, 'Custom expression']
   ], +custom, 'custom=!!+this.value;changePolicy()', 'Merit function') + '</div>';
   if (custom) return html + customNote() +
-    '<div class="info">Expression to minimize<textarea rows="3" aria-label="Custom expression" oninput="formula=this.value;updateReferenceWarning()">' +
+    '<div class="info">Expression to minimize<textarea rows="3" aria-label="Custom expression" oninput="formula=this.value">' +
     escapeHTML(formula) + '</textarea>Spot radii in µm &nbsp; S1 through S' + bundles() +
-    ' in ray report order, wavelength varying fastest. A through Z alias the first 26 spots. Use worst, mean, power (minimum transmitted fraction), track, Rn, Tn (mm), Kn (conic) for surface n.<br>Operators &nbsp; + − * / &nbsp; min(), max(), abs()</div>';
+    ' in ray report order, wavelength varying fastest. A through Z alias the first 26 spots. Use worst, mean, power (minimum transmitted fraction), track, Rn, Tn (mm), Kn (conic) for surface n. A4_1 is A4 on S1.<br>Operators &nbsp; + − * / &nbsp; min(), max(), abs()</div>';
   return html + goals.map((g, i) => {
     let key = 'goals[' + i + ']',
       poly = g.measure === 'polychromatic_rms_mm';
     return '<div class="operand"><div class="line">' + options(Object.entries(measures), g.measure, key +
         ".measure=this.value;if(this.value==='polychromatic_rms_mm')delete " + key + ".wavelength_nm;draw()",
-        'Measure ' + (i + 1)) + b('Remove', 'goals.splice(' + i + ',1);draw()', 'push', goals.length === 1) +
+        'Measure ' + (i + 1)) + b('Remove', 'rememberEdit(\'remove operand\');goals.splice(' + i + ',1);draw()', 'push', goals.length === 1) +
       '</div><div class="line">' + options([...(g.field_index === -1 ? [
           [-1, 'Select field…']
         ] : []), ['', 'All fields'], ...fieldOptions()], g.field_index ?? 'all', "if(this.value==='')delete " + key +
@@ -311,7 +312,7 @@ function merit() {
           "if(this.value==='')delete " + key + ".wavelength_nm;else " + key + ".wavelength_nm=+this.value;draw()",
           'Wavelength ' + (i + 1))) + '</div><div class="line">Target (mm) ' + num(g.target, key + '.target',
         'Target ' + (i + 1)) + ' Weight ' + num(g.weight, key + '.weight', 'Weight ' + (i + 1)) + '</div></div>'
-  }).join('') + b('+ Add operand', "goals.push({measure:'effective_focal_length_mm',target:50,weight:1});draw()", 'solid',
+  }).join('') + b('+ Add operand', "rememberEdit('add operand');goals.push({measure:'effective_focal_length_mm',target:50,weight:1});draw()", 'solid',
     goals.length >= 12)
 }
 
@@ -320,25 +321,184 @@ function num(v, d, label) {
     '=this.valueAsNumber' + (d.startsWith('pupilPlan.') ? ';invalidateLimits()' : '') + '">'
 }
 
-function updateReferenceWarning() {
-  let warning = $('referenceIssue')
-  if (warning) {
-    warning.textContent = referenceIssue();
-    warning.hidden = !warning.textContent
+function solverActions() {
+  return '<div class="line review"><button id="referenceIssue" class="gold solid" hidden aria-live="polite"></button>' +
+    '<button id="runSolver" class="action push" onclick="solve()">Run optimization</button></div>'
+}
+
+// Save the state before inline handlers apply their edits.
+document.addEventListener('input', ({target}) => {
+  if (review || !target.closest('aside[data-side="Optimize"] .ana') || target.closest('.variables')) return
+  rememberEdit(target.getAttribute('aria-label') || 'clipping policy',
+    target.matches('input[type=number],textarea') ? target : null)
+}, true)
+
+document.addEventListener('input', ({target}) => {
+  if (target.closest('aside[data-side="Optimize"] .ana')) updateReferenceWarning()
+})
+
+function expressionIssue() {
+  if (!formula.trim()) return 'Enter an expression such as worst.'
+  if (formula.length > 240) return 'Shorten the expression to 240 characters.'
+  const tokens = formula.match(/[a-zA-Z_]\w*|(?:\d+\.?\d*|\.\d+)(?:[Ee][+-]?\d+)?|[^\s]/g)
+  const stack = []
+  let expectValue = true
+  for (let i = 0; i < tokens.length; i++) {
+    const t = tokens[i]
+    if (t === ')' || t === ',') {
+      if (!stack.length || t === ',' && !stack.at(-1).name) return 'Unexpected ' + t + ' in expression.'
+      if (expectValue) return 'Enter a value before ' + t
+      if (t === ',') {
+        stack.at(-1).count++
+        expectValue = true
+      } else {
+        const {name,count} = stack.pop()
+        if (name === 'abs' && count !== 1) return 'abs() takes one value.'
+        if ((name === 'min' || name === 'max') && count < 2) return name + '() needs at least two values.'
+      }
+    } else if (!expectValue) {
+      if (!['+', '-', '*', '/'].includes(t)) return 'Enter an operator before ' + t
+      expectValue = true
+    } else if (t === '(' || ['min','max','abs'].includes(t)) {
+      if (t !== '(' && tokens[++i] !== '(') return 'Use parentheses after ' + t
+      stack.push({name:t === '(' ? '' : t, count:1})
+    } else if (t !== '-') {
+      if (!Number.isFinite(Number(t)) && !Object.hasOwn(labels,t) &&
+          !['worst','mean','power','coverage','track'].includes(t) &&
+          !(/^S[1-9]\d*$/.test(t) && +t.slice(1) <= bundles()) &&
+          !(/^[A-Z]$/.test(t) && t.charCodeAt(0) - 65 < bundles()))
+        return 'Unknown operand “' + t.slice(0, 25) + '”. Try S1 or worst.'
+      expectValue = false
+    }
   }
+  if (expectValue) return 'Enter a value after ' + tokens.at(-1)
+  return stack.length ? 'Close the open parenthesis.' : ''
+}
+
+function solverProblem() {
+  for (const [id, [lo,hi]] of Object.entries(bounds)) {
+    const val = parameterValue(cur.p,id)
+    const problem = (upper, message) => [id + (upper ? ' upper' : ' lower'), labels[id].split(' (')[0] + ' ' + message]
+    if (!Number.isFinite(lo) || !Number.isFinite(hi)) return problem(Number.isFinite(lo),'needs two finite limits.')
+    if (lo >= hi) return problem(hi < val && lo <= val, 'needs a lower limit below the upper limit.')
+    if (lo > val || hi < val) return problem(hi < val,'limits must include ' + val + '.')
+    if (id[0] === 'R' && lo <= 0 && hi >= 0) return problem(val < 0,'limits cannot include zero.')
+    if (id[0] === 'T' && lo < 0) return problem(false,'cannot be negative.')
+  }
+  if (custom) {
+    const message = referenceIssue() || expressionIssue()
+    if (message) return ['Custom expression', message]
+  } else {
+    for (const [i,g] of goals.entries()) {
+      if (g.field_index === -1 || g.wavelength_nm === -1)
+        return [(g.field_index === -1 ? 'Field ' : 'Wavelength ') + (i+1),referenceIssue()]
+      if (!Number.isFinite(g.target)) return ['Target ' + (i+1),'Enter target ' + (i+1) + '.']
+      if (g.target < 0 && ['rms_radius_mm','polychromatic_rms_mm','opd_rms_mm'].includes(g.measure))
+        return ['Target ' + (i+1),'RMS target ' + (i+1) + ' cannot be negative.']
+      if (!(g.weight > 0)) return ['Weight ' + (i+1),'Weight ' + (i+1) + ' must be positive.']
+    }
+  }
+  if (!Object.keys(bounds).length) return ['Vary ' + Object.keys(labels)[0],'Select at least one variable under Vary.']
+  const x = pupilPlan
+  if (x.allowClip) {
+    if (!(x.minHits > 0 && x.minHits < 100))
+      return ['Minimum hits', 'Minimum hits must be above 0 and below 100%.']
+    if (!(x.minPower > 0 && x.minPower <= 100))
+      return ['Minimum power', 'Minimum power must be above 0 and at most 100%.']
+    if (!custom && !(x.penalty > 0)) return ['Clipping penalty', 'Enter a positive clipping penalty.']
+  }
+  return ['', samplingIssue()]
+}
+
+function solveControl(label) {
+  return document.querySelector('aside[data-side="Optimize"] .ana [aria-label="' + label + '"]')
+}
+
+function focusSolveIssue(label) {
+  if (!label) return sampling()
+  const input = solveControl(label)
+  input?.focus()
+  input?.scrollIntoView({block:'nearest'})
+}
+
+function updateReferenceWarning(problem) {
+  const warning = $('referenceIssue')
+  if (!warning) return
+  const [label,message] = problem || solverProblem()
+  warning.onclick = () => focusSolveIssue(label)
+  warning.textContent = message
+  warning.hidden = !message
+  warning.title = label ? 'Go to ' + label : 'Adjust ray sampling'
+  $('runSolver').disabled = !!message
+  $('runSolver').title = message
+  document.querySelector('aside .ana [aria-invalid]')?.removeAttribute('aria-invalid')
+  if (message) solveControl(label)?.setAttribute('aria-invalid','true')
+}
+
+function editBound(input, id, j) {
+  rememberEdit(input.getAttribute('aria-label') + ' limit', input)
+  bounds[id][j] = input.valueAsNumber
+  manualBounds[id] ??= [false, false]
+  manualBounds[id][j] = true
+  const reset = input.nextElementSibling
+  reset.disabled = false
+  reset.textContent = 'Manual ↺'
+  input.title = input.value
+}
+
+function resetBound(id, j) {
+  rememberEdit('reset ' + id + (j ? ' upper' : ' lower') + ' limit')
+  bounds[id][j] = limits[id][j]
+  manualBounds[id][j] = false
+  draw()
+  solveControl(id + (j ? ' upper' : ' lower'))?.focus()
+}
+
+// The compact presentation never feeds back into the solver.
+function compactLimit(value) {
+  if (!Number.isFinite(value)) return ''
+  // Reserve the sign on both sides so symmetric limits round identically.
+  const magnitude = Math.abs(value)
+  const sign = value < 0 ? '-' : ''
+  if (String(magnitude).length <= 6) return value
+  for (let digits = 6; digits > 0; digits--) {
+    const rounded = +magnitude.toPrecision(digits)
+    if (!Number.isFinite(rounded)) continue
+    for (const short of [String(rounded), rounded.toExponential().replace('e+', 'e')]) {
+      if (short.length <= 6) return sign + short
+    }
+  }
+  return value.toExponential(0)
+}
+
+function boundInput(id, j) {
+  if (!bounds[id]) return '—'
+  const manual = manualBounds[id]?.[j]
+  const label = id + (j ? ' upper' : ' lower')
+  const key = "'" + id + "'"
+  const args = key + ',' + j
+  return '<div class="bound"><input type="number" step="any" title="' + bounds[id][j] + '" aria-label="' + label +
+    '" value="' + compactLimit(bounds[id][j]) + '" onfocus="this.value=bounds[' + key + '][' + j +
+    '];this.select()" onblur="this.value=compactLimit(bounds[' + key + '][' + j +
+    '])" oninput="editBound(this,' + args + ')">' +
+    b(manual ? 'Manual ↺' : 'Auto','resetBound(' + args + ')','limitMode',!manual,
+      'Reset ' + label + ' limit to automatic. Automatic limits update when you keep a trial.') + '</div>'
 }
 
 function solver() {
   if (review) return summary() + b('Review changes', 'compare()', 'action')
   return solverChoice() + pupilControls() + '<div class="strip">Variables <small class="push">Lengths in mm</small></div>' +
-    table(['Vary', 'Parameter', 'Lower', 'Upper'], Object.keys(labels).map(id => [
+    table(['Vary', 'Parameter', 'Lower', 'Current', 'Upper'], Object.keys(labels).map(id => [
       '<input type="checkbox" aria-label="Vary ' + id + '" onchange="setVar(\'' + id + '\',this.checked)" ' + (bounds[
-        id] ? 'checked' : '') + '>', labels[id], ...[0, 1].map(j => bounds[id] ? num(bounds[id][j], "bounds['" + id +
-        "'][" + j + "]", id + (j ? ' upper' : ' lower')) : '—')
-    ]), 'solve') + merit()
+        id] ? 'checked' : '') + '>', labels[id], boundInput(id, 0),
+      '<span title="' + parameterValue(cur.p, id) + '">' + compactLimit(parameterValue(cur.p, id)) + '</span>',
+      boundInput(id, 1)
+    ]), 'solve variables') + merit()
 }
 async function solve() {
-  if (canSolve()) return err(Error(canSolve()));
+  const [label, message] = solverProblem()
+  if (message) return focusSolveIssue(label)
+  let expressionError
   await work(async () => {
     let res = await api('solve', {
       p: draft.p,
@@ -351,7 +511,13 @@ async function solve() {
       penalty: custom ? .02 : pupilPlan.penalty,
       optimization: counts[1],
       verification: counts[2]
+    }).catch(error => {
+      if (!custom || error.pupil || !/syntax|indent|formula|non-finite merit|division by zero/i.test(error.message))
+        throw error
+      expressionError = /syntax|indent/i.test(error.message) ?
+        'Check the expression syntax, including spacing and line breaks.' : error.message
     });
+    if (expressionError) return
     res.design.checked = true;
     draft.solution = saveDesign(res.design);
     draft.baseline = res.baseline;
@@ -360,6 +526,28 @@ async function solve() {
     draw();
     compare()
   }, 'Optimizing and verifying both designs')
+  if (expressionError) {
+    updateReferenceWarning(['Custom expression', expressionError])
+    focusSolveIssue('Custom expression')
+  }
+}
+
+function regressionSummary(z) {
+  let worse = 0, improved = 0, largest = 0, at = 0
+  draft.baseline.rows.forEach((row, i) => {
+    const trialRow = z.rows[i]
+    if (row.r == null || trialRow.r == null || row.hits < 2 || trialRow.hits < 2) return
+    const delta = trialRow.r - row.r
+    if (delta < 0) improved++
+    if (delta > 0) worse++
+    if (delta > largest) {
+      largest = delta
+      at = i
+    }
+  })
+  return '<div class="info">RMS spot radius &emsp; ' + improved + ' improved &emsp; ' + worse + ' worse' +
+    (worse ? '<br><strong class="gold">Largest increase +' + Number(largest.toPrecision(4)) + ' µm at ' +
+      fieldLabel(Math.floor(at / waves.length)) + ', ' + waves[at % waves.length] + ' nm</strong>' : '') + '</div>'
 }
 
 function summary() {
@@ -369,13 +557,14 @@ function summary() {
     .iterations + ' iterations</small></div><div class="line">' + (q.custom ? 'Custom expression' : 'Weighted operands') +
     ' &emsp; ' + q.evaluations + ' evaluations &emsp; ' + fmtCount(q.rays) + ' rays / bundle</div>' + table(['Parameter',
       'Start', 'Trial'
-    ], Object.keys(bounds).map(id => [labels[id], fixed(draft.p[id]), trialValue(id, z.p[id])]), 'solve') +
+    ], Object.keys(bounds).map(id => [labels[id], parameterText(id, parameterValue(draft.p, id)),
+      trialValue(id, parameterValue(z.p, id))]), 'solve') +
     '<div class="info">Solver merit &nbsp; ' + q.initial_merit.toPrecision(5) + ' → ' + q.merit.toPrecision(5) + '<br>' + (q
       .converged ? 'Converged' : 'Convergence unconfirmed') + (q.feasible === undefined ? '' : q.feasible ?
       ' &emsp; Feasible' : ' &emsp; Infeasible') + '</div><div class="strip">Geometric verification <small class="push">' +
     fmtCount(q.verification) + ' rays / bundle</small></div><div class="info ' + (q.lost || q.baseline_lost ? 'gold' : '') +
     '">Lost rays out of ' + fmtCount(q.verification * bundles()) + ' &emsp; Draft ' + fmtCount(q.baseline_lost) +
-    ' &emsp; Trial ' + fmtCount(q.lost) + '</div>' + verifyPupil(q) + (q.custom ? customNote() : '') + diameterReview(z)
+    ' &emsp; Trial ' + fmtCount(q.lost) + '</div>' + regressionSummary(z) + verifyPupil(q) + (q.custom ? customNote() : '') + diameterReview(z)
 }
 
 function compare() {
@@ -384,7 +573,7 @@ function compare() {
       'Field', 'λ (nm)', 'Draft (µm)', 'Trial (µm)', 'Δ RMS (µm)'
     ], draft.baseline.rows.map((x, i) => [...(draft.run.custom ? [spotReference(i)] : []), fieldLabel(Math.floor(i /
         waves.length)), waves[i % waves.length], fixed(x.r, 2), fixed(z.rows[i].r, 2), x.r == null || z.rows[i].r ==
-      null ? '—' : fixed(z.rows[i].r - x.r, 2)
+      null ? '—' : z.rows[i].r > x.r ? '<strong class="gold">+' + Number((z.rows[i].r - x.r).toPrecision(4)) + '</strong>' : fixed(z.rows[i].r - x.r, 2)
     ]), 'metrics') + '</div><div class="line review">' + b('Inspect plots', "closeDialog();show('Analysis')", 'solid') +
     b('Discard', 'closeDialog();discard()', 'push') + b('Keep changes', 'closeDialog();keep()', 'action', failedTrial(),
       'Keep only a verified trial') + '</div>')

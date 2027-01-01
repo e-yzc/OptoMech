@@ -31,6 +31,8 @@ nav button {border:0;background:transparent;border-radius:0;color:var(--muted);h
 }
 .tab {border-right:1px solid var(--line);flex:none}
 .tab button:first-child {max-width:230px;text-overflow:ellipsis;overflow:hidden}
+.tab button.dirty {position:relative;padding-right:20px}
+.tab button.dirty::after {position:absolute;right:0;top:calc(50% - 3.5px)}
 .tab button:first-child::before {content:attr(data-editor);color:var(--muted);font:10px var(--mono);margin-right:8px}
 .tab.lens button:first-child::before,.tag.lens {color:var(--accent)}
 .tab button:last-child {font-size:17px;padding:0 9px}

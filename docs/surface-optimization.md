@@ -115,9 +115,13 @@ adds 0.10 mm to the clear diameter. Unlisted apertures stay fixed. A
 fixed aperture that clips the disk, a missed surface, total internal
 reflection or a failed clearance check invalidates the trial.
 
-Use this with centered refractive planes, spheres and conics, an object
+Use this with centered refractive planes, spheres, conics and even aspheres, an object
 at infinity, an explicit entrance pupil, paraxial aiming and an unrestricted
 image plane. Leave out custom pupil sampling and clipping allowances.
+For polynomial surfaces, the fitter starts with a finite radial search region
+and expands it as needed. It repeats the disk and rim trace at the fitted
+diameters, including any linked group and margin. A2 contributes to the
+entrance pupil calculation as well as the surface sag.
 The solved prescription contains the resulting semi-diameters. Verification
 keeps them fixed. Use denser verification sampling to check for losses
 between probes and specify mechanical edge allowances separately.
