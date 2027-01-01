@@ -30,7 +30,8 @@ inline void moments(const double* rays,const double* slopes,std::size_t n,std::s
 // Gram matrix contains J^T r. Scalar RMS targets only need this column.
 inline void normal(const double* rays,const double* slopes,std::size_t n,std::size_t m,
                    double cx,double cy,double power,const double* mean,bool gram,double* out,std::size_t workers) {
-    constexpr std::size_t block=128;
+    // Keep the array bound independent of lambda capture on MSVC.
+    static constexpr std::size_t block=128;
     const auto stride=gram ? m+1 : 1;
     std::fill_n(out,m*stride,0.);
     const auto blocks=(n+block-1)/block;

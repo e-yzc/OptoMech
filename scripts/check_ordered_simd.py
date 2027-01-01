@@ -62,7 +62,7 @@ def main() -> None:
     if windows and not parity.exists():  # Single-configuration generator
         parity = BUILD / "ordered_simd.exe"
     subprocess.run([parity.with_name("ordered_solver" + parity.suffix)], check=True)
-    targets = {128: ("prescription", "transmit_dense")}
+    targets = {128: ("prescription_trace", "transmit_dense")}
     if sys.platform in {"linux", "win32"} and platform.machine().lower() in {"amd64", "x86_64"}:
         targets[256] = ("ordered_avx2", "transmit_avx2")
         targets[512] = ("ordered_avx512", "transmit_avx512")

@@ -58,11 +58,12 @@ def _files(tmp_path):
         # and a dispersion model for silica, which has no entry in either.
         zmx = zemax_text(opt, d).replace("ENPD 5", "GCAT SCHOTT OHARA\nENPD 5")
         seq = codev_text(opt, d)
-        if opt["material"] == "FUSED_SILICA":
+        glass = opt["material"]
+        if glass in {"FUSED_SILICA", "fused silica"}:
             nd, nf, nc = (float(materials.refractive_index("fused silica", wl)) for wl in (0.5876, 0.4861, 0.6563))
             vd = (nd - 1) / (nf - nc)
-            zmx = zmx.replace("FUSED_SILICA 0 0 1.5168 64.17", f"___BLANK 1 0 {nd} {vd}")
-            seq = seq.replace("'FUSED_SILICA'", f"{nd}:{vd}")
+            zmx = zmx.replace(f"GLAS {glass} 0 0 1.5168 64.17", f"GLAS ___BLANK 1 0 {nd} {vd}")
+            seq = seq.replace(f"'{glass}'", f"{nd}:{vd}")
         (tmp_path / f"{name}.zmx").write_text(zmx)
         (tmp_path / f"{name}.seq").write_text(seq)
         yield tmp_path / f"{name}.zmx"
