@@ -15,6 +15,7 @@ mechanical:
   max_optic_thickness: 9.2
   # vendor: clear aperture Ø1.90" (Ø48.5 mm) of the retaining ring
   clear_aperture: 48.5
+  cell_socket: {aperture: 48.26, front: 6.35042, seat: -5.33358, tap_diameter: 51.689, tap_first: 0.254, tap_last: 11.684, thread: SM2}
   step:
     url: https://media.thorlabs.com/globalassets/items/l/lm/lmr/lmr2_m/0004-e0w.step
     origin: [-31.16, -32.341, 14.504]
@@ -25,7 +26,7 @@ mechanical:
       status: agrees
       sha256: c06415de7dcbd761f9645bde5fccafa4139975719d8fd4651145922524124b4e
       bytes: 990770
-      record: af8443f6d6d8a57b
+      record: f2497296af611c3b
       measured:
         axis_height: 34.417
         width: 55.88

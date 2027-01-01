@@ -25,7 +25,7 @@ from .shapes import _TOL, Shape, upright
 
 MIN_ENGAGEMENT_MM = 10.0  # least post length that must sit inside the holder
 MOUNT_KEYS = {"optic_mount": "mount", "post": "post", "post_holder": "post_holder", "base": "base", "adapter": "adapter",
-              "objective_adapter": "objective_adapter"}
+              "objective_adapter": "objective_adapter", "cell_adapter": "cell_adapter"}
 _REQUIRED_MOUNT_KEYS = {"post", "post_holder"}
 
 
@@ -58,8 +58,10 @@ def validate(scene) -> None:
         if el.mount is None:
             continue
         who = f"element '{el.name}' mount"
-        if cell_lens(el):
-            raise SceneError(f"{who}: {el.part} is supplied in a cell. A separate bare-lens holder cannot be attached.")
+        if cell_lens(el) and not el.mount.get("optic_mount"):
+            raise SceneError(f"{who}: {el.part} is supplied in a cell and needs a threaded carrier.")
+        if "cell_adapter" in el.mount and not cell_lens(el):
+            raise SceneError(f"{who}: cell_adapter requires a threaded lens cell")
         if objectives.is_objective(el):
             if not {"objective_adapter", "optic_mount"} <= set(el.mount):
                 raise SceneError(f"{who}: objective thread requires objective_adapter and optic_mount")
@@ -105,7 +107,10 @@ def _check_optic_mount(el, pn: str, m: dict, who: str) -> None:
     from ..scene import SceneError
 
     if cell_lens(el):
-        raise SceneError(f"{who}: {el.part} is supplied in a cell, so the bare lens cannot be mounted separately")
+        from .cells import fit
+
+        fit(el, m)
+        return
     if objectives.is_objective(el):
         objectives.check_carrier(el, m, who)
         return
@@ -209,6 +214,8 @@ def retention_warning(el, mount: dict) -> str | None:
     """Check axial overlap with the actual rim. This does not predict preload."""
     if el.type != "lens" or "shoulder_x" not in mount:
         return None
+    if cell_lens(el):
+        return None
     if "ring_thickness" in mount:
         front, rear = lens_contacts(el, mount)
         if mount["shoulder_x"] + rear - front + mount["ring_thickness"] > mount["thickness"]/2 + ROUNDING_MM:
@@ -310,6 +317,11 @@ def _mount_offsets(el, mount: dict) -> tuple[float, float]:
     body and to the post axis. A mount with `seat_depth` holds the optic in a bore at its front;
     a camera gives both offsets from its sensor."""
     thickness = mount.get("thickness", 0.)
+    if cell_lens(el):
+        from .cells import carrier_offset
+
+        body = carrier_offset(el, mount)
+        return body, body
     if objectives.is_objective(el):
         body = objectives.carrier_offset(el, mount)
         return body, body + thickness/2 - mount.get("post_offset", thickness/2)

@@ -12,6 +12,9 @@ namespace om::transport { struct Packed; }
 namespace optomech {
 struct Scene;
 class Records;
+struct CellFit {
+    double seat=0, offset=0, engagement=0, adapter=0, margin=0, aperture=0;
+};
 struct Assembly {
     std::string name;
     std::array<double, 2> post;
@@ -22,6 +25,7 @@ struct Assembly {
     double holder_top = 0, mount_bottom = 0;
     bool placement_clear = true;
     double base_thickness = 0, axis_height = 0;
+    CellFit cell_fit{};
     double mount_offset = std::numeric_limits<double>::quiet_NaN(), ring_face = std::numeric_limits<double>::quiet_NaN();
 };
 std::vector<Assembly> pack_mechanics(Scene&, Records&, om::transport::Packed&);
@@ -55,6 +59,7 @@ inline constexpr std::array<const char*, 2> mated_roles[] = {
     {"optic","axial_carriage"}, {"post","axial_rail"}, {"axial_rail","axial_carriage"}, {"xyz_back","xy_foot"},
     {"optic","xy_carriage"}, {"post","xy_foot"}, {"xy_back","xy_foot"}, {"post","post_holder"},
     {"post_holder","base"}, {"laser","stand"}, {"mount","mount"}, {"optic","placeholder"}, {"post","placeholder"},
+    {"lens_cell","mount"}, {"lens_cell","cell_adapter"}, {"cell_adapter","mount"}, {"cell_adapter","optic"},
     {"lens_cell","optic"}, {"lens_cell","lens_cell"},
     {"objective_adapter","mount"}, {"objective_adapter","optic"},
     {"fiber_plug","optic"}, {"fiber_plug","mount"}, {"fiber_plug","fiber_cable"}, {"fiber_cable","fiber_cable"}

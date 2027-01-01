@@ -13,6 +13,26 @@
 #include <utility>
 
 namespace optomech {
+std::string cell_fit_json(const CellFit& fit) {
+    if (!(fit.engagement>0)) return {};
+    std::ostringstream out;
+    out.imbue(std::locale::classic());
+    out << std::setprecision(12);
+    auto rounded = [](double x, int decimals) {
+        double scale = decimals==6 ? 1e6 : 1e3;
+        return std::round(x*scale)/scale;
+    };
+    out << R"(,"cell_fit":{"pitch_mm":0.635,"carrier_seat_mm":)" << fit.seat
+        << R"(,"shoulder_to_seat_mm":)" << fit.offset << R"(,"clear_aperture_mm":)" << fit.aperture
+        << R"(,"cell_engagement_mm":)" << rounded(fit.engagement,6)
+        << R"(,"cell_turns":)" << rounded(fit.engagement/.635,3)
+        << R"(,"depth_margin_mm":)" << rounded(fit.margin,6);
+    if (fit.adapter>0) out << R"(,"adapter_engagement_mm":)" << rounded(fit.adapter,6)
+                           << R"(,"adapter_turns":)" << rounded(fit.adapter/.635,3);
+    out << "}";
+    return out.str();
+}
+
 std::string quote(const std::string& text) {
     std::string s = "\"";
     for (unsigned char c : text) {
@@ -302,6 +322,7 @@ std::string geometric_report(Scene&& scene, const ReportOptions& options, std::s
         if (a.reachable) out << R"(,"post_inserted_mm":)" << number(a.inserted);
         if (std::isfinite(a.ring_face)) out << R"(,"ring_face_x_mm":)" << number(a.ring_face);
         if (std::isfinite(a.mount_offset)) out << R"(,"mount_offset_mm":)" << number(a.mount_offset);
+        out << cell_fit_json(a.cell_fit);
         if (a.bolt) out << R"(,"bolt_hole_mm":[)" << number((*a.bolt)[0]) << ',' << number((*a.bolt)[1]) << ']';
         if (a.base_deg) out << R"(,"base_deg":)" << number(*a.base_deg);
         out << '}';

@@ -253,6 +253,14 @@ See [seating and routing](../../docs/fiber-end.md) and the
 
 ## Elements
 
+For a mounted singlet such as `LA1074-A-ML`, place the glass vertex midpoint.
+Use a horizontal axis and a matching threaded carrier. Add `cell_adapter` only
+when stepping up one thread size. For example, use
+`mount: {optic_mount: 13-787, cell_adapter: SM1A6FW, post: TR30/M, post_holder: PH30/M, base: BA1S/M}`.
+Remove the carrier ring and leave the lens ring installed. Check `cell_fit`
+under the assembly for thread engagement and seating. See the
+[fit matrix and exceptions](../../docs/cell-mounts.md).
+
 A catalog `objective` part uses an ideal thin lens at the specified position.
 The axis points toward the specimen. The focus is one focal length along that
 axis. The shoulder sits one parfocal length behind the focus. Read the report's

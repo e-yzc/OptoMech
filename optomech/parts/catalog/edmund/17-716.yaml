@@ -17,6 +17,7 @@ mechanical:
   shoulder_aperture: 48
   ring_aperture: 46
   ring_thickness: 3
+  cell_socket: {aperture: 48.0, front: 6.35, seat: -5.35, tap_diameter: 51.06, tap_first: 0.5, tap_last: 10.7, thread: SM2}
   step:
     url: https://www.edmundoptics.eu/document/download/522229
     origin: [0, 0, 6.35]
@@ -28,7 +29,7 @@ mechanical:
       decimals: 6
       sha256: 59495a605f5292a65feeff940a121e8bf33ba2dad32a8e67a863e2a100513297
       bytes: 145522
-      record: 31d15d71869be931
+      record: ca347bb80300aabd
       measured:
         axis_height: 38.1
         width: 56.0

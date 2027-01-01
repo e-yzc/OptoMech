@@ -8,7 +8,8 @@ catalog YAML supplies both URLs. Check the six drawing exceptions below before o
 
 The YAML position stays at the midpoint between the two glass vertices.
 The unflipped local axis runs from the curved surface toward the plano surface.
-All axial dimensions in `mechanical.cell` are signed offsets in mm from that midpoint.
+Axial positions in `mechanical.cell` are signed offsets in mm from that midpoint,
+except for `male_first` and `male_last`, which measure from the mounting shoulder.
 The flat glass face rests on the internal shoulder at `seat`. The external mounting
 shoulder is at `thread_start`, and the male thread ends at `back`. For a desired
 external shoulder position, subtract `thread_start` times the axis from that position.
@@ -29,8 +30,9 @@ The CAD model includes glass, a turned housing and a separate beveled ring.
 Thread diameters are nominal and the model omits thread helices, reliefs, engraving
 and spanner slots. CAD with a matching cached vendor file can use all three original
 solids, with the ring translated axially by `ring_shift`. A stale file cannot be
-used as a verified assembly. A separate support for the external thread still
-requires a fit check. The bare-lens holder and cage paths reject these SKUs.
+used as a verified assembly. See [threaded carriers and adapters](../cell-mounts.md)
+for the external shoulder fit, including two STEP diameter exceptions.
+The bare-lens holder and cage paths reject these SKUs.
 
 ## Verification
 

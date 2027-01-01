@@ -386,7 +386,7 @@ def _measure_body(record: dict, body) -> dict[str, Any]:
         return {"axis_height": -lo[2], "width": size[1], "thickness": size[0], "height": size[2]}
     if kind == "detector":  # a camera body, in the hardware frame: x along the light, z up
         return {"axis_height": -lo[2], "width": size[1], "thickness": size[0], "height": size[2], "body_offset": (lo[0] + hi[0]) / 2}
-    if kind == "objective_adapter":
+    if kind in ("cell_adapter", "objective_adapter"):
         lo, hi = _extent(body, main_only=False)
         return {"diameter": max(hi[i] - lo[i] for i in (0, 1)), "length": hi[2] - lo[2], "body_front_z": lo[2]}
     if kind == "objective":

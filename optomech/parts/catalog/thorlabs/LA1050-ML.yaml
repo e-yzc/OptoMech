@@ -29,6 +29,9 @@ mechanical:
     ring_land: 49.139882
     ring_bevel: 0.254
     ring_shift: 0.0
+    male_first: 0.254
+    male_last: 2.794
+    step_major: 51.689
 nominal:
   wavelength_nm: 587.6
   efl: 99.7
@@ -56,6 +59,6 @@ source:
   cell_review: exit
 lens_check:
   tier: prescription
-  digest: 724d6275ac8f19db71a96d1ed04f19aa7aee24edcd1815dccf34792ece6bd265
+  digest: 14db88e23aca14441af9cd0b51152800e9dfa1447b54cdb565aee575a95aab4d
   bfl_error_mm: -0.036453
   bfl_tolerance_mm: 0.9329999999999999

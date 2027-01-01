@@ -14,5 +14,6 @@ std::string physical_image(const Value& root, Records& records, const std::strin
 std::string geometric_image(Scene&& scene, const std::string& detector,
                             const std::vector<std::string>& options, std::size_t workers, double pupil = 0.);
 std::string quote(const std::string& s);
+std::string cell_fit_json(const CellFit&);
 std::string interface_datums_json(const Scene&);
 }

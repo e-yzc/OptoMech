@@ -1,0 +1,55 @@
+part_number: SM1A6FW
+vendor: Thorlabs
+description: External SM1 to internal SM05 threaded lens cell adapter
+kind: cell_adapter
+mechanical:
+  external_thread: SM1
+  internal_thread: SM05
+  carrier_seat: front
+  diameter: 30.48
+  length: 5.334
+  body_front_z: -2.54
+  shoulder_to_seat: 0.0
+  clear_aperture: 12.7
+  thread_depth: 2.54
+  thread_diameter: 13.589
+  shank_diameter: 26.289
+  male_first: 0.762
+  male_last: 2.54
+  tap_first: 0.0
+  tap_last: 2.54
+  recess_depth: 2.794
+  recess_diameter: 21.844
+  step:
+    url: https://media.thorlabs.com/globalassets/items/s/sm/sm1/sm1a6fw/ttn023319-e0w.step
+    origin:
+    - 0
+    - 2.794
+    - 0
+    x:
+    - 1
+    - 0
+    - 0
+    z:
+    - 0
+    - -1
+    - 0
+    audit:
+      checked: 2027-01-01
+      status: agrees
+      decimals: 6
+      sha256: e58857bfdddbf357e1f0205dd1ceed292ebc2df00caceac351285d91719e9e98
+      bytes: 3189973
+      record: c6b28bf950ce53e1
+      measured:
+        diameter: 30.479735
+        length: 5.334
+        body_front_z: -2.54
+commercial:
+  url: https://www.thorlabs.com/item/SM1A6FW
+  checked: '2027-01-01'
+source:
+  url: https://media.thorlabs.com/globalassets/items/s/sm/sm1/sm1a6fw/ttn023319-e0w.pdf
+  checked: '2027-01-01'
+  drawing_sha256: 4a85de561ec46475dd7d6e81136f07a51d9bc2c5c8a70afd60f1db81afc1d9ea
+  note: Remove carrier retaining ring. Seat flange on carrier face. Lens shoulder enters 21.844 mm recess.

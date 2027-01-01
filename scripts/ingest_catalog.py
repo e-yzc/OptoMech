@@ -27,7 +27,7 @@ else:
 
 FOLDERS = {"Thorlabs": "thorlabs", "Edmund Optics": "edmund"}
 HOSTS = {"Thorlabs": ("thorlabs.com",), "Edmund Optics": ("edmundoptics.com", "edmundoptics.eu")}
-KINDS = {"lens", "objective", "objective_adapter", "mirror", "post", "post_holder", "mount", "base", "breadboard", "adapter", "fiber_mount", "fiber_cable"}
+KINDS = {"lens", "objective", "objective_adapter", "cell_adapter", "mirror", "post", "post_holder", "mount", "base", "breadboard", "adapter", "fiber_mount", "fiber_cable"}
 PART = re.compile(r"[A-Za-z0-9][A-Za-z0-9_.+-]*(?:/[A-Za-z0-9_-]+)?")
 
 

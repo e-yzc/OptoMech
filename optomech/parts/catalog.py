@@ -39,6 +39,9 @@ MECHANICAL_FIELDS = {
     "adapter": {"length"},
     "fiber_cable": {"connector", "key_width", "length", "jacket_diameter", "plug_length", "plug_front_x", "plug_diameter",
                     "tip_from_stop"},
+    "cell_adapter": {"recess_depth", "diameter", "length", "body_front_z", "internal_thread", "external_thread",
+                     "shoulder_to_seat", "clear_aperture", "carrier_seat", "thread_depth", "thread_diameter",
+                     "shank_diameter", "male_first", "male_last", "tap_first", "tap_last", "recess_diameter"},
     "objective_adapter": {"diameter", "length", "body_front_z", "internal_thread", "external_thread",
                           "shoulder_to_seat", "clear_aperture", "carrier_seat", "thread_depth", "thread_diameter", "shank_diameter"},
     "fiber_mount": {"diameter", "thickness", "connector", "key_width", "external_thread", "ferrule_angle_deg",
@@ -89,6 +92,8 @@ def _check(record: dict, path: Path) -> None:
                 or any(cell[a] >= cell[b] for a, b in zip(order, order[1:]))
                 or not 0 < cell["ring_bore"] <= cell["ring_land"] < mech["diameter"]
                 or not 0 < cell["exit_bore"] < mech["diameter"] < cell["thread_diameter"] < cell["diameter"]
+                or not all(_positive_number(cell.get(k)) for k in ("male_first", "male_last", "step_major"))
+                or not cell["male_first"] < cell["male_last"] <= cell["back"]-cell["thread_start"]+.001
                 or cell["seat"] != record["optical"]["thickness"]/2
                 or not 0 <= cell["ring_bevel"] < cell["ring_back"]-cell["ring_front"]):
             raise CatalogError(f"{path.name}: invalid cell dimensions")
@@ -145,6 +150,26 @@ def _check(record: dict, path: Path) -> None:
                     or not mech.get("external_thread")
                     or not math.isclose(mech["length"], mech["thread_length"] + mech["shoulder_to_nose"], abs_tol=.001)):
                 raise CatalogError(f"{path.name}: inconsistent objective barrel datums")
+    if "cell_socket" in mech:
+        socket = mech["cell_socket"]
+        if (kind != "mount" or not isinstance(socket, dict)
+                or socket.get("thread") not in {"SM05", "SM1", "SM2"}
+                or not all(type(socket.get(k)) in (int, float) and math.isfinite(socket[k])
+                           for k in ("front", "seat", "tap_first", "tap_last", "aperture", "tap_diameter"))
+                or not 0 <= socket["tap_first"] < socket["tap_last"] <= socket["front"]-socket["seat"]+.001
+                or not 0 < socket["aperture"] < socket["tap_diameter"] < mech["width"]):
+            raise CatalogError(f"{path.name}: invalid cell socket")
+    if kind == "cell_adapter":
+        if (mech["internal_thread"] not in {"SM05", "SM1"} or mech["external_thread"] not in {"SM1", "SM2"}
+                or not 0 <= mech["male_first"] < mech["male_last"] <= mech["length"]
+                or not 0 <= mech["tap_first"] < mech["tap_last"] <= mech["thread_depth"]
+                or not 0 <= mech["shoulder_to_seat"] <= mech["length"]
+                or mech["carrier_seat"] not in ("front", "internal")
+                or not _positive_number(mech["diameter"]) or not _positive_number(mech["clear_aperture"])
+                or not _positive_number(mech["thread_diameter"]) or not _positive_number(mech["shank_diameter"])
+                or not math.isclose(mech["length"], mech["body_front_z"]*-1 + mech["shoulder_to_seat"]
+                                    + mech.get("recess_depth", 0.), abs_tol=.001)):
+            raise CatalogError(f"{path.name}: invalid threaded cell adapter")
     if kind == "objective_adapter":
         if (not all(_positive_number(mech.get(k)) for k in ("diameter", "length", "clear_aperture",
                                                                     "thread_depth", "thread_diameter", "shank_diameter"))
@@ -370,7 +395,7 @@ def _fingerprint(files: dict[str, bytes]) -> str:
 
 
 # Bump for changes to validation or encoding. Each snapshot is built from a fully checked catalog.
-_SCHEMA = 4
+_SCHEMA = 5
 
 
 def _json(value) -> bytes:

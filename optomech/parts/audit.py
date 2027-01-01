@@ -29,6 +29,7 @@ _PAGE = Path(__file__).parents[1] / "view" / "static" / "catalog.html"
 
 # Where the part frame sits, by kind.
 FRAMES = {
+    "cell_adapter": "Origin on the carrier seat, +z toward the mounted lens.",
     "objective_adapter": "Origin at the carrier seating face, +z toward the specimen.",
     "objective": "Standalone barrel centred on the axial envelope. +z points toward the specimen.",
     "fiber_cable": "Origin at the first facet core, x along the plug into the boot. Only the seated end is used.",

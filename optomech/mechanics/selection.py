@@ -17,7 +17,15 @@ from ..parts.interfaces import adapter_threads, carrier_thread, post_thread, sup
 from . import build, objectives
 from .primitives import off_table, optic_envelope, primitive_collisions, prism_footprint
 from .shapes import _corners, upright
-from .stacks import MOUNT_KEYS, _check_optic_mount, _height_range, _self_mounting, clamp_extent, retention_warning
+from .stacks import (
+    MOUNT_KEYS,
+    _check_optic_mount,
+    _height_range,
+    _self_mounting,
+    cell_lens,
+    clamp_extent,
+    retention_warning,
+)
 
 if TYPE_CHECKING:
     from ..scene import Element, Scene
@@ -129,9 +137,15 @@ def _candidates(el: Element, options: dict[str, list[dict]], locks: dict[str, st
     nearest: tuple[float, float, float] | None = None
     interfaces = False
     issue = None
-    objective_adapters = (_role_options("objective_adapter", options, locks)
-                          if objectives.is_objective(el) else [None])
-    for rec, sleeve in product(carriers, objective_adapters):
+    cell = cell_lens(el)
+    if cell:
+        assert el.part is not None
+        geometry = catalog.load_part(el.part)["mechanical"].get("cell", {})
+        if not geometry or abs(geometry["step_major"] - geometry["thread_diameter"]) > .001:
+            return [], "Verify the cell major diameter against the supplier drawing before selecting its carrier."
+    role = "cell_adapter" if cell else "objective_adapter"
+    sleeves = (_role_options(role, options, locks, omit=cell) if cell or objectives.is_objective(el) else [None])
+    for rec, sleeve in product(carriers, sleeves):
         if rec is None:
             if not _self_mounting(el):
                 continue
@@ -142,7 +156,7 @@ def _candidates(el: Element, options: dict[str, list[dict]], locks: dict[str, st
         m = carrier["mechanical"]
         try:
             if rec is not None:
-                trial = replace(el, mount={"objective_adapter": sleeve["part_number"]}) if sleeve else el
+                trial = replace(el, mount={role: sleeve["part_number"]} if sleeve else {})
                 _check_optic_mount(trial, carrier["part_number"], m, f"element '{el.name}'")
         except SceneError as exc:
             carrier_errors.append(str(exc))
@@ -153,6 +167,11 @@ def _candidates(el: Element, options: dict[str, list[dict]], locks: dict[str, st
         axis_height, preferred = _height_and_preference(el, carrier)
         carrier_warnings = []
         opening = m.get("clear_aperture")
+        if cell:
+            from .cells import fit
+
+            opening = fit(trial, m)["clear_aperture_mm"]
+            carrier_warnings.append("Remove the carrier retaining ring and check thread engagement.")
         if el.type == "lens" and opening and el.clear_aperture and opening < el.clear_aperture:
             carrier_warnings.append(f"{carrier['part_number']} limits the {el.clear_aperture:g} mm lens aperture "
                                     f"to {opening:g} mm. Check beam clearance.")
@@ -188,7 +207,8 @@ def _candidates(el: Element, options: dict[str, list[dict]], locks: dict[str, st
                     nearest = closest if nearest is None else min(nearest, closest)
                     continue
                 for adapter, thread_warnings in threads:
-                    pieces = zip(MOUNT_KEYS, (rec, post, holder, base, adapter, sleeve), strict=True)
+                    pieces = zip(MOUNT_KEYS, (rec, post, holder, base, adapter, None if cell else sleeve,
+                                             sleeve if cell else None), strict=True)
                     records = {role: part for role, part in pieces if part is not None}
                     mount = {role: part["part_number"] for role, part in records.items()}
                     warnings = thread_warnings + carrier_warnings
@@ -204,7 +224,7 @@ def _candidates(el: Element, options: dict[str, list[dict]], locks: dict[str, st
                     keep_carrier = bool(el.mount) and mount.get("optic_mount") == (el.mount or {}).get("optic_mount")
                     other = sum(r["vendor"].casefold() != preferred_vendor.casefold() for r in records.values())
                     rank = (not keep, bool(retention), _UNKNOWN_THREAD in warnings, margin < _ADJUSTMENT_MARGIN_MM,
-                            not keep_carrier, not preferred, other, -round(margin, 5),
+                            not keep_carrier, bool(cell and sleeve), not preferred, other, -round(margin, 5),
                             -sum(bool(reuse[pn]) for pn in mount.values()), cost, tuple(sorted(mount.items())))
                     reachable.append(_Candidate(mount, (lo, hi), warnings, rank))
     if reachable:

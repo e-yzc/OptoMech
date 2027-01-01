@@ -30,7 +30,7 @@ from typing import Any
 from .._native import native
 from ..geometry import Frame
 from ..parts import catalog
-from . import objectives
+from . import cells, objectives
 from .articulation import installed, moving_body
 from .placement import _angle_deg as _angle_deg
 from .placement import _base_shape as _base_shape
@@ -202,6 +202,8 @@ def build(scene, *, frozen_bases: dict | None = None, assembly_hardware: bool = 
                 from .cells import shapes as cell_shapes
 
                 out["shapes"].extend(cell_shapes(el, cell))
+                if (el.mount or {}).get("cell_adapter"):
+                    out["shapes"].append(cells.adapter_shape(el, cell))
                 if note := lens["source"].get("cell_review"):
                     out["diagnostics"].append(f"'{el.name}': {el.part} cell review: {note}.")
                 continue
@@ -289,6 +291,11 @@ def build(scene, *, frozen_bases: dict | None = None, assembly_hardware: bool = 
         z_axis = el.position[2]
         body_off, post_off = _mount_offsets(el, mount)
         yaw, (x, y), (bx, by) = native.mount_pose(el.position, el.axis, body_off, post_off)
+        socket = mount.get("cell_socket") if el.type == "lens" and el.part and "cell" in catalog.load_part(el.part)["mechanical"] else None
+        if socket:
+            if not el.lens_flipped:
+                yaw = math.atan2(-el.axis[1], -el.axis[0])
+            mount = dict(mount, clear_aperture=socket["aperture"])
         # A cube's faces, and so its platform, sit at 45 deg to the normal of the splitting plane.
         mount_yaw = yaw + math.pi / 4 if platform and el.type == "beamsplitter" else yaw
         if el.type == "prism" and platform:  # the prism stands on the table, which sits under the middle of its outline
@@ -309,7 +316,7 @@ def build(scene, *, frozen_bases: dict | None = None, assembly_hardware: bool = 
         if warning := retention_warning(el, mount):
             out["diagnostics"].append(f"'{el.name}': {mount_pn}. {warning}")
         limit = mount.get("max_optic_thickness")
-        if not objectives.is_objective(el) and "min_optic_thickness" in mount and contact_thickness(el) is None:
+        if not socket and not objectives.is_objective(el) and "min_optic_thickness" in mount and contact_thickness(el) is None:
             out["diagnostics"].append(f"'{el.name}': verify at least {mount['min_optic_thickness']:g} mm "
                                       f"of material at the contact points of {mount_pn}.")
         if limit is not None and el.type in HELD_FLAT and held_thickness(el, mount) is None:
@@ -424,7 +431,15 @@ def build(scene, *, frozen_bases: dict | None = None, assembly_hardware: bool = 
             out["assemblies"][el.name]["mount_offset_mm"] = body_off
             out["diagnostics"].append(f"'{el.name}': remove the retaining ring for {el.part}. "
                                       "Verify thread engagement, connector key and fibre tip position.")
-        if el.type == "lens" and "shoulder_x" in mount:
+        if socket:
+            seat = cells.fit(el, mount)
+            out["assemblies"][el.name].update(mount_offset_mm=body_off, cell_fit=seat)
+            out["diagnostics"].append(f"'{el.name}': remove only the carrier retaining ring. Check thread engagement "
+                                      f"({seat['cell_turns']:g} nominal turns at the cell) and shoulder seating.")
+            c = catalog.load_part(el.part)["mechanical"]["cell"]
+            if abs(c["step_major"]-c["thread_diameter"]) > .001:
+                out["diagnostics"].append(f"'{el.name}': STEP major diameter conflicts with the SM1 drawing. Verify before use.")
+        elif el.type == "lens" and "shoulder_x" in mount:
             assembly = out["assemblies"][el.name]
             assembly["mount_offset_mm"] = body_off
             if "ring_thickness" in mount:
@@ -457,7 +472,7 @@ def build(scene, *, frozen_bases: dict | None = None, assembly_hardware: bool = 
 
 # ---------------------------------------------------------------- what follows from a stack out of reach
 
-_STACK_ROLES = ("base", "post_holder", "post", "adapter", "mount", "objective_adapter", "camera", "placeholder", "optic")
+_STACK_ROLES = ("base", "post_holder", "post", "adapter", "mount", "cell_adapter", "objective_adapter", "camera", "placeholder", "optic")
 
 
 def follows_from_reach(collision: dict, built: dict) -> bool:

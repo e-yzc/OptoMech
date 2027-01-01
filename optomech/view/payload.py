@@ -949,9 +949,9 @@ def build_payload(scene: Scene, res: TraceResult, max_rays: int = 400, max_spot:
         "table": {**mech["table"], "vendor": has_cad and _has_body(mech["table"]["part"])} if mech["table"] else None,
         # `vendor` says a vendor body can be drawn in place of the simplified shape, at `anchor` turned by `yaw` (and
         # raised by `pitch`); a `piece` is the part of it on one side of part-frame x = `split`
-        # The complete vendor carrier includes a loose retaining ring removed for an objective.
+        # The complete vendor carrier includes a loose retaining ring removed for an objective or cell.
         "shapes": [_shape_payload(s, vendor=has_cad and not (
-            s.role == "mount" and "objective_adapter" in mech["assemblies"].get(s.owner, {}))) for s in mech["shapes"]],
+            s.role == "mount" and any(k in mech["assemblies"].get(s.owner, {}) for k in ("objective_adapter", "cell_fit")))) for s in mech["shapes"]],
     }
 
 

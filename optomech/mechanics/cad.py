@@ -538,6 +538,15 @@ def model_body(record: dict, table_holes: bool = True):
     kind, m = record["kind"], record["mechanical"]
     if kind == "detector" and "axis_height" in m:  # a camera body: x along the light, z up, origin at the sensor
         return bd.Pos(m.get("body_offset", 0.0), 0, m["height"] / 2 - m["axis_height"]) * bd.Box(m["thickness"], m["width"], m["height"])
+    if kind == "cell_adapter":
+        bore, outer = m["thread_diameter"]/2, m["diameter"]/2
+        z = m["body_front_z"]
+        end = z + m["length"]
+        if m["recess_depth"]:
+            shank, cavity = m["shank_diameter"]/2, m["recess_diameter"]/2
+            return _turned_profile([(bore, z), (shank, z), (shank, 0), (outer, 0),
+                                    (outer, end), (cavity, end), (cavity, 0), (bore, 0)])
+        return _turned_profile([(bore,z), (outer,z), (outer,end), (bore,end)])
     if kind in ("objective", "objective_adapter"):
         from .objective_cad import model_body as housing_body
 
@@ -967,6 +976,8 @@ def _items(scene: Scene, table_holes: bool = True, use_vendor: bool = True, buil
 
             if audit.lens_tier(record) != "cell":
                 raise SceneError(f"{el.part}: stale cell evidence")
+            if el.mount:
+                threaded.add(el.name)
             assembly = vendor.cell_record(record)
             source = "vendor" if use_vendor and vendor.has_body(assembly) else "model"
             path = vendor.step_path(assembly)
@@ -1020,7 +1031,7 @@ def _items(scene: Scene, table_holes: bool = True, use_vendor: bool = True, buil
         yaw = s.yaw if s.role not in ("post", "adapter") else 0.0
         housing = record["kind"] not in catalog.OPTIC_KINDS or "axis_height" in record["mechanical"]  # hardware, or a camera body
         source = "vendor" if use_vendor and housing and vendor.has_body(record) else "model"
-        if s.role == "objective_adapter":
+        if s.role in ("objective_adapter", "cell_adapter"):
             axis, transverse, _ = mechanics.frame(s)
             items.append(_Item(s.owner, s.role, s.part, s.role, source, mechanics.upright(s),
                                lambda rec=record, src=source, origin=s.anchor, x=transverse, z=axis:
@@ -1043,7 +1054,8 @@ def _items(scene: Scene, table_holes: bool = True, use_vendor: bool = True, buil
             continue
         if s.role == "mount" and s.owner in threaded:
             # The threaded adapter replaces the loose retaining ring.
-            def carrier(s=s, yaw=yaw, rec=record, src=source):
+            cell_mount = "cell_fit" in mech["assemblies"].get(s.owner, {})
+            def carrier(s=s, yaw=yaw, rec=record, src=source, mounted_cell=cell_mount):
                 if src == "vendor":
                     solids = vendor.load_body(rec).solids()
                     if len(solids) != 2:
@@ -1051,10 +1063,21 @@ def _items(scene: Scene, table_holes: bool = True, use_vendor: bool = True, buil
                     local = max(solids, key=lambda solid: solid.volume)
                 else:
                     m = rec["mechanical"]
-                    local = _mount_model(dict(m, optic_diameter=m["thread_diameter"]))
+                    if mounted_cell:
+                        import build123d as bd
+
+                        socket = m["cell_socket"]
+                        radius = {"SM05": 13.589, "SM1": 26.289, "SM2": 51.689}[socket["thread"]]/2
+                        front, stop = socket["front"], socket["seat"]
+                        local = _mount_model(dict(m, thickness=2*front, optic_diameter=radius*2))
+                        aperture = socket["aperture"]/2
+                        lip = _turned_profile([(aperture,-front), (radius,-front), (radius,stop), (aperture,stop)])
+                        local += bd.Rot(0,90,0)*lip
+                    else:
+                        local = _mount_model(dict(m, optic_diameter=m["thread_diameter"]))
                 return placed(s, yaw, local)
 
-            items.append(_Item(s.owner, s.role, s.part, s.role, source, _vendor_bounds(s, yaw), carrier))
+            items.append(_Item(s.owner, s.role, s.part, s.role, source, _vendor_bounds(s, yaw) if source == "vendor" else mechanics.upright(s), carrier))
             continue
         # A model fits inside the shape mechanics laid out for it; a vendor body can stick out of it (knobs, screws).
         face = mech["assemblies"].get(s.owner, {}).get("ring_face_x_mm") if s.role == "mount" else None

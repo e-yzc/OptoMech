@@ -372,7 +372,7 @@ string blocker_label(const om::transport::Packed& p, size_t i) {
     static const std::map<string,string> labels{{"mount","optic mount"},{"post","post"},
         {"post_holder","post holder"},{"base","base"},{"placeholder","placeholder holder"},
         {"camera","camera body"},{"laser","laser box"},{"stand","laser stand"},
-        {"lens_cell","threaded lens cell"},{"objective_adapter","objective adapter"},{"fiber_plug","fibre plug"},{"fiber_cable","fibre cable"}};
+        {"cell_adapter","lens cell adapter"},{"lens_cell","threaded lens cell"},{"objective_adapter","objective adapter"},{"fiber_plug","fibre plug"},{"fiber_cable","fibre cable"}};
     const auto& role=p.body_roles[i];
     const auto& part=p.body_parts[i];
     if (role=="obstacle") return "the keep-out obstacle '"+p.body_names[i]+"'";
@@ -574,6 +574,7 @@ void bench_json(std::ostream& out,const Scene& scene, Records& records,std::vect
             << R"(,"tilt_deg":)" << rounded(std::asin(std::min(1.,std::abs(e.axis[2])))*180/3.14159265358979323846,4)
             << R"(,"adjust_range_deg":)" << m.num("adjust_range_deg",0);
         if (std::isfinite(a.mount_offset)) out << R"(,"mount_offset_mm":)" << a.mount_offset;
+        out << cell_fit_json(a.cell_fit);
         if (std::isfinite(a.ring_face)) out << R"(,"ring_face_x_mm":)" << a.ring_face;
         if (a.base_deg) out << R"(,"base_deg":)" << *a.base_deg;
         if (!e.mount.has("optic_mount") && e.type=="grating") {

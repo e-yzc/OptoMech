@@ -239,396 +239,396 @@ KS2,mount,STEP measurement,agrees,axis_height | thickness | width,clear_aperture
 KS2D,mount,STEP measurement,agrees,axis_height | thickness | width,clear_aperture | front_plate_thickness | optic_diameter | post_offset | seat_depth,7970ac803fc3d115,0456493e40a76027ce9ad55bc71f5fa73b4628d5c9a25ac1872f95974c833daa
 KS3,mount,STEP measurement,agrees,axis_height | thickness | width,clear_aperture | front_plate_thickness | optic_diameter | post_offset | seat_depth,7d821756daad2b4d,502e2cfcfd5ff24083690c3cdc2733acaf08d9a9e3168e6b876d06834a229b07
 KS4,mount,STEP measurement,agrees,axis_height | thickness | width,clear_aperture | front_plate_thickness | optic_diameter | post_offset | seat_depth,3364d9f3b4e1ecda,abeb4b521ca5d4d683700dac5c44e8e465eea292fd7c869ff148f1107ff9d21c
-LA1027-A-ML,lens,Mounted assembly (see mounted-lenses.csv),not_recorded,,clear_aperture | diameter | r1 | r2 | thickness,31212c8acba9032e,
+LA1027-A-ML,lens,Mounted assembly (see mounted-lenses.csv),not_recorded,,clear_aperture | diameter | r1 | r2 | thickness,c33c2ceb106d57d1,
 LA1027-A,lens,STEP measurement,agrees,diameter | edge_thickness | r1 | r2 | rim_lands | thickness,clear_aperture,955ec77c26ddbf2b,3b45b0d9079a91ce1d99b4108f2946673a2530c315e9969b387736aae3fd0d2d
-LA1027-AB-ML,lens,Mounted assembly (see mounted-lenses.csv),not_recorded,,clear_aperture | diameter | r1 | r2 | thickness,c68a3e2da86c6c8b,
+LA1027-AB-ML,lens,Mounted assembly (see mounted-lenses.csv),not_recorded,,clear_aperture | diameter | r1 | r2 | thickness,e4c9a256e5f72308,
 LA1027-AB,lens,Prescription only,not_recorded,,clear_aperture | diameter | r1 | r2 | thickness,370b113ca46ef3c8,
-LA1027-B-ML,lens,Mounted assembly (see mounted-lenses.csv),not_recorded,,clear_aperture | diameter | r1 | r2 | thickness,8f1fd6ad1202d1df,
+LA1027-B-ML,lens,Mounted assembly (see mounted-lenses.csv),not_recorded,,clear_aperture | diameter | r1 | r2 | thickness,467a61aa9072fbcb,
 LA1027-B,lens,STEP measurement,agrees,diameter | edge_thickness | r1 | r2 | rim_lands | thickness,clear_aperture,7714e59632d661dc,6294ebfb6cdbda4f1354ce2d253fba870ed0e898efe8310f03ada52fa00714f9
-LA1027-C-ML,lens,Mounted assembly (see mounted-lenses.csv),not_recorded,,clear_aperture | diameter | r1 | r2 | thickness,c8f2c407b2d4817b,
+LA1027-C-ML,lens,Mounted assembly (see mounted-lenses.csv),not_recorded,,clear_aperture | diameter | r1 | r2 | thickness,f347ad12a6a90afb,
 LA1027-C,lens,STEP measurement,agrees,diameter | edge_thickness | r1 | r2 | rim_lands | thickness,clear_aperture,6e46f56f264f5367,3bc38224b885d6daddf707895cf6342039f019b805579ebaea96add33a89dc2f
 LA1027,lens,STEP measurement,agrees,diameter | edge_thickness | r1 | r2 | rim_lands | thickness,clear_aperture,eefba63038e70901,1311efc0f6470b2bab8f1b6af321279a39b206f721f047e6c1f564c540773ce5
-LA1050-A-ML,lens,Mounted assembly (see mounted-lenses.csv),not_recorded,,clear_aperture | diameter | r1 | r2 | thickness,e18e4efca04a963a,
+LA1050-A-ML,lens,Mounted assembly (see mounted-lenses.csv),not_recorded,,clear_aperture | diameter | r1 | r2 | thickness,250acbef471eab50,
 LA1050-A,lens,STEP measurement,agrees,diameter | edge_thickness | r1 | r2 | rim_lands | thickness,clear_aperture,8d7b2cec80a1400a,78ffda27d7b573341dceb46db9734a28766821d9e06040691519dbb3084d5091
-LA1050-AB-ML,lens,Mounted assembly (see mounted-lenses.csv),not_recorded,,clear_aperture | diameter | r1 | r2 | thickness,445cf3bdf9a8bdc6,
+LA1050-AB-ML,lens,Mounted assembly (see mounted-lenses.csv),not_recorded,,clear_aperture | diameter | r1 | r2 | thickness,72eb1cc86d608730,
 LA1050-AB,lens,Prescription only,not_recorded,,clear_aperture | diameter | r1 | r2 | thickness,493d891e1274f21b,
-LA1050-B-ML,lens,Mounted assembly (see mounted-lenses.csv),not_recorded,,clear_aperture | diameter | r1 | r2 | thickness,51104ff0dfc84c42,
+LA1050-B-ML,lens,Mounted assembly (see mounted-lenses.csv),not_recorded,,clear_aperture | diameter | r1 | r2 | thickness,40aa7b27338c453e,
 LA1050-B,lens,STEP measurement,agrees,diameter | edge_thickness | r1 | r2 | rim_lands | thickness,clear_aperture,5e67fd9e45d394b2,3964d8c6a07a8f0728e9cd3c97c800ef6f0836700790f2c55fe54a4d5ddb817c
-LA1050-C-ML,lens,Mounted assembly (see mounted-lenses.csv),not_recorded,,clear_aperture | diameter | r1 | r2 | thickness,c1e9da83c2d102cf,
+LA1050-C-ML,lens,Mounted assembly (see mounted-lenses.csv),not_recorded,,clear_aperture | diameter | r1 | r2 | thickness,484d076fb7fd6a8a,
 LA1050-C,lens,Prescription only,not_recorded,,clear_aperture | diameter | r1 | r2 | thickness,14eebb16d61843c0,
-LA1050-ML,lens,Mounted assembly (see mounted-lenses.csv),not_recorded,,clear_aperture | diameter | r1 | r2 | thickness,bdc52a305881cab3,
+LA1050-ML,lens,Mounted assembly (see mounted-lenses.csv),not_recorded,,clear_aperture | diameter | r1 | r2 | thickness,62413972e34e6236,
 LA1050,lens,STEP measurement,agrees,diameter | edge_thickness | r1 | r2 | rim_lands | thickness,clear_aperture,b55e44ca9772cd21,5ec168e9129eaccc3a3265c74157f05394b3d302371ba3c5829c06b5eff683cb
 LA1074-633,lens,Prescription only,not_recorded,,clear_aperture | diameter | r1 | r2 | thickness,c5be2a7f1992ba04,
 LA1074-780,lens,Prescription only,not_recorded,,clear_aperture | diameter | r1 | r2 | thickness,5c02124d29793bcb,
-LA1074-A-ML,lens,Mounted assembly (see mounted-lenses.csv),not_recorded,,clear_aperture | diameter | r1 | r2 | thickness,c1a6cea36aae1018,
+LA1074-A-ML,lens,Mounted assembly (see mounted-lenses.csv),not_recorded,,clear_aperture | diameter | r1 | r2 | thickness,4a6ad0683e0b59c6,
 LA1074-A,lens,STEP measurement,agrees,diameter | edge_thickness | r1 | r2 | thickness,clear_aperture,ae73058635c71fb8,213e73188a676e0ee470e73c0fea417914693f0ae07f1ca28ef159109c92fdf7
-LA1074-AB-ML,lens,Mounted assembly (see mounted-lenses.csv),not_recorded,,clear_aperture | diameter | r1 | r2 | thickness,5deac8bc90f9d22e,
+LA1074-AB-ML,lens,Mounted assembly (see mounted-lenses.csv),not_recorded,,clear_aperture | diameter | r1 | r2 | thickness,bd8136cbde0498cf,
 LA1074-AB,lens,Prescription only,not_recorded,,clear_aperture | diameter | r1 | r2 | thickness,e89dfd4a038026c7,
-LA1074-B-ML,lens,Mounted assembly (see mounted-lenses.csv),not_recorded,,clear_aperture | diameter | r1 | r2 | thickness,70254dfa58f25ac6,
+LA1074-B-ML,lens,Mounted assembly (see mounted-lenses.csv),not_recorded,,clear_aperture | diameter | r1 | r2 | thickness,c8d8e0ed86901802,
 LA1074-B,lens,STEP measurement,agrees,diameter | edge_thickness | r1 | r2 | thickness,clear_aperture,fa8755808e3aea8e,8849a34d5e47d7309177d9c2d0567cc4ecc49567470f37735a7bfe66f2757329
-LA1074-C-ML,lens,Mounted assembly (see mounted-lenses.csv),not_recorded,,clear_aperture | diameter | r1 | r2 | thickness,e169a49ea5c6a2dd,
+LA1074-C-ML,lens,Mounted assembly (see mounted-lenses.csv),not_recorded,,clear_aperture | diameter | r1 | r2 | thickness,5e6206ce5a2f8e76,
 LA1074-C,lens,Prescription only,not_recorded,,clear_aperture | diameter | r1 | r2 | thickness,a19642c6a359c6f5,
 LA1074-D,lens,Prescription only,not_recorded,,clear_aperture | diameter | r1 | r2 | thickness,b2d44451b48e5a88,
-LA1074-ML,lens,Mounted assembly (see mounted-lenses.csv),not_recorded,,clear_aperture | diameter | r1 | r2 | thickness,a7bcddf5f0ed1689,
+LA1074-ML,lens,Mounted assembly (see mounted-lenses.csv),not_recorded,,clear_aperture | diameter | r1 | r2 | thickness,42957e21d46c59b7,
 LA1074-YAG,lens,Prescription only,not_recorded,,clear_aperture | diameter | r1 | r2 | thickness,0e1e38bae9cf0b7b,
 LA1074,lens,STEP measurement,agrees,diameter | edge_thickness | r1 | r2 | rim_lands | thickness,clear_aperture,ec5524ff1a08cdad,1570ed7e2b532f45ec9b59b5ef5adffdddae1f6996b0463c515c3ced52cda70b
 LA1131-633,lens,Prescription only,not_recorded,,clear_aperture | diameter | r1 | r2 | thickness,c9380900892cc4ff,
 LA1131-780,lens,Prescription only,not_recorded,,clear_aperture | diameter | r1 | r2 | thickness,00ed33c82ac9f956,
-LA1131-A-ML,lens,Mounted assembly (see mounted-lenses.csv),not_recorded,,clear_aperture | diameter | r1 | r2 | thickness,a12b7e611269b243,
+LA1131-A-ML,lens,Mounted assembly (see mounted-lenses.csv),not_recorded,,clear_aperture | diameter | r1 | r2 | thickness,a529dc33305ec5d1,
 LA1131-A,lens,STEP measurement,agrees,diameter | edge_thickness | r1 | r2 | thickness,clear_aperture,ccfbf41119f3aad1,015a9968391a7d4a0f03d58716d1c8395aea4d1cc5176b4a195d756314c79d73
-LA1131-AB-ML,lens,Mounted assembly (see mounted-lenses.csv),not_recorded,,clear_aperture | diameter | r1 | r2 | thickness,eb95c731c1d13685,
+LA1131-AB-ML,lens,Mounted assembly (see mounted-lenses.csv),not_recorded,,clear_aperture | diameter | r1 | r2 | thickness,9921a7c0a4f383e5,
 LA1131-AB,lens,Prescription only,not_recorded,,clear_aperture | diameter | r1 | r2 | thickness,5da3833bef856107,
-LA1131-B-ML,lens,Mounted assembly (see mounted-lenses.csv),not_recorded,,clear_aperture | diameter | r1 | r2 | thickness,b8d09242ade30778,
+LA1131-B-ML,lens,Mounted assembly (see mounted-lenses.csv),not_recorded,,clear_aperture | diameter | r1 | r2 | thickness,45e9d73a4de8cafe,
 LA1131-B,lens,STEP measurement,agrees,diameter | edge_thickness | r1 | r2 | thickness,clear_aperture,f81cccf3cb396ced,75770c4f727f6d28decaf9db21f0fcf01feddcf753569a02edd8dc9c88023a9a
 LA1131-C,lens,STEP measurement,agrees,diameter | edge_thickness | r1 | r2 | thickness,clear_aperture,e92f166e56d190b0,522c7d0a0e167ab88e56c81d4e9a25ae6e20b85bac3fabfc84604202e269ad4d
 LA1131-D,lens,Prescription only,not_recorded,,clear_aperture | diameter | r1 | r2 | thickness,502fd01eda970f01,
 LA1131-YAG,lens,Prescription only,not_recorded,,clear_aperture | diameter | r1 | r2 | thickness,954eccc85266b4d1,
 LA1131,lens,STEP measurement,agrees,diameter | edge_thickness | r1 | r2 | thickness,clear_aperture,0dd0444c172d37de,9381867b78afe4ab29972c8b85f16b955f2690f0e0538d71a5f0c0385b61d3b2
-LA1134-A-ML,lens,Mounted assembly (see mounted-lenses.csv),not_recorded,,clear_aperture | diameter | r1 | r2 | thickness,9c9d4fe06d5afa06,
+LA1134-A-ML,lens,Mounted assembly (see mounted-lenses.csv),not_recorded,,clear_aperture | diameter | r1 | r2 | thickness,d61bed55ce8195d8,
 LA1134-A,lens,STEP measurement,agrees,diameter | edge_thickness | r1 | r2 | rim_lands | thickness,clear_aperture,61995a7e8297bb5a,9a4c24b57d3d839afffdfab39a15dd36bd9ac976303a155ae726760e5a929d41
-LA1134-AB-ML,lens,Mounted assembly (see mounted-lenses.csv),not_recorded,,clear_aperture | diameter | r1 | r2 | thickness,bc19e5ae74e34da3,
+LA1134-AB-ML,lens,Mounted assembly (see mounted-lenses.csv),not_recorded,,clear_aperture | diameter | r1 | r2 | thickness,094caad7ffb70634,
 LA1134-AB,lens,Prescription only,not_recorded,,clear_aperture | diameter | r1 | r2 | thickness,e5b2f830896d633a,
-LA1134-B-ML,lens,Mounted assembly (see mounted-lenses.csv),not_recorded,,clear_aperture | diameter | r1 | r2 | thickness,a172fbb8a217cea3,
+LA1134-B-ML,lens,Mounted assembly (see mounted-lenses.csv),not_recorded,,clear_aperture | diameter | r1 | r2 | thickness,b4ceb4cd9561cbe7,
 LA1134-B,lens,STEP measurement,agrees,diameter | edge_thickness | r1 | r2 | rim_lands | thickness,clear_aperture,ed6a3c3109866607,b7ef92ed2bcef94d8533b32307f127515a254892c8d27cb651072851e0aaa8ea
-LA1134-C-ML,lens,Mounted assembly (see mounted-lenses.csv),not_recorded,,clear_aperture | diameter | r1 | r2 | thickness,05bd54820ea1177b,
+LA1134-C-ML,lens,Mounted assembly (see mounted-lenses.csv),not_recorded,,clear_aperture | diameter | r1 | r2 | thickness,74e2897aa38dc3db,
 LA1134-C,lens,STEP measurement,agrees,diameter | edge_thickness | r1 | r2 | rim_lands | thickness,clear_aperture,00d4858cb9d6f31f,166722d10862d48a6b8660bb6893d17bf0ae0e952a3089599545d6151eb399d3
 LA1134,lens,STEP measurement,agrees,diameter | edge_thickness | r1 | r2 | rim_lands | thickness,clear_aperture,9d9fa79e3e9af28c,562736bd511f38c6d7751d592e197a2f3a360589119b8d08fe0589de1f5fd61d
-LA1145-A-ML,lens,Mounted assembly (see mounted-lenses.csv),not_recorded,,clear_aperture | diameter | r1 | r2 | thickness,c05c2dafc7270504,
+LA1145-A-ML,lens,Mounted assembly (see mounted-lenses.csv),not_recorded,,clear_aperture | diameter | r1 | r2 | thickness,09aef07c3ada89da,
 LA1145-A,lens,STEP measurement,agrees,diameter | edge_thickness | r1 | r2 | thickness,clear_aperture,adf7ac43410dac15,a1b0cf7ccea5cfd57d1176130bb6c64e9af5768563bd06ab9629af9e73dfe231
-LA1145-AB-ML,lens,Mounted assembly (see mounted-lenses.csv),not_recorded,,clear_aperture | diameter | r1 | r2 | thickness,ce35540f8c9ef438,
+LA1145-AB-ML,lens,Mounted assembly (see mounted-lenses.csv),not_recorded,,clear_aperture | diameter | r1 | r2 | thickness,c4c96db0d99984cd,
 LA1145-AB,lens,Prescription only,not_recorded,,clear_aperture | diameter | r1 | r2 | thickness,ff78987972bf0a59,
-LA1145-B-ML,lens,Mounted assembly (see mounted-lenses.csv),not_recorded,,clear_aperture | diameter | r1 | r2 | thickness,c2d1fa6ed153c82d,
+LA1145-B-ML,lens,Mounted assembly (see mounted-lenses.csv),not_recorded,,clear_aperture | diameter | r1 | r2 | thickness,cd3baa076b2b9cf8,
 LA1145-B,lens,STEP measurement,agrees,diameter | edge_thickness | r1 | r2 | thickness,clear_aperture,ee25f27ca914e476,4f346912c5ba1251cf1f39fe5453a74349bd534fa69ad82faa97bb4ca8c28b63
-LA1145-C-ML,lens,Mounted assembly (see mounted-lenses.csv),not_recorded,,clear_aperture | diameter | r1 | r2 | thickness,d52dc2dab35ec171,
+LA1145-C-ML,lens,Mounted assembly (see mounted-lenses.csv),not_recorded,,clear_aperture | diameter | r1 | r2 | thickness,d0fe80e7cd2bfb2a,
 LA1145-C,lens,Prescription only,not_recorded,,clear_aperture | diameter | r1 | r2 | thickness,00171ebd4868e030,
-LA1145-ML,lens,Mounted assembly (see mounted-lenses.csv),not_recorded,,clear_aperture | diameter | r1 | r2 | thickness,0ddc1600ae0cbf02,
+LA1145-ML,lens,Mounted assembly (see mounted-lenses.csv),not_recorded,,clear_aperture | diameter | r1 | r2 | thickness,25a1f5f8d5cb4df6,
 LA1145,lens,STEP measurement,agrees,diameter | edge_thickness | r1 | r2 | rim_lands | thickness,clear_aperture,0419e85007e78172,eec3b74ffa5f00ae40e20fe68425ee96e489cdc354887b1a90d848d0f81d1cae
-LA1172-A-ML,lens,Mounted assembly (see mounted-lenses.csv),not_recorded,,clear_aperture | diameter | r1 | r2 | thickness,859cb36bf8dd9ee1,
+LA1172-A-ML,lens,Mounted assembly (see mounted-lenses.csv),not_recorded,,clear_aperture | diameter | r1 | r2 | thickness,4093204996681f3e,
 LA1172-A,lens,STEP measurement,agrees,diameter | edge_thickness | r1 | r2 | thickness,clear_aperture,7b2f01665fcc6bf9,3e21a5482350262ba3d4d6afd4cd89f9bbe339155677d40e561d884f5385a0a7
-LA1172-AB-ML,lens,Mounted assembly (see mounted-lenses.csv),not_recorded,,clear_aperture | diameter | r1 | r2 | thickness,4bde202404ffc7eb,
+LA1172-AB-ML,lens,Mounted assembly (see mounted-lenses.csv),not_recorded,,clear_aperture | diameter | r1 | r2 | thickness,68e0070e4305ff31,
 LA1172-AB,lens,Prescription only,not_recorded,,clear_aperture | diameter | r1 | r2 | thickness,a3ed7c7ce9f07c10,
-LA1172-B-ML,lens,Mounted assembly (see mounted-lenses.csv),not_recorded,,clear_aperture | diameter | r1 | r2 | thickness,38b80c8a0fcc0394,
+LA1172-B-ML,lens,Mounted assembly (see mounted-lenses.csv),not_recorded,,clear_aperture | diameter | r1 | r2 | thickness,ad36fb50f38871f3,
 LA1172-B,lens,STEP measurement,agrees,diameter | edge_thickness | r1 | r2 | thickness,clear_aperture,6c60a2bd0fe46dd8,31e2d2fb74b6d15256af4dd06ec5e8f4494316fb43ad4b9a85a64610c7d96956
-LA1172-C-ML,lens,Mounted assembly (see mounted-lenses.csv),not_recorded,,clear_aperture | diameter | r1 | r2 | thickness,16fe36761272ab9a,
+LA1172-C-ML,lens,Mounted assembly (see mounted-lenses.csv),not_recorded,,clear_aperture | diameter | r1 | r2 | thickness,baa602fb8c76565b,
 LA1172-C,lens,Prescription only,not_recorded,,clear_aperture | diameter | r1 | r2 | thickness,ace5499e8de3be27,
-LA1207-A-ML,lens,Mounted assembly (see mounted-lenses.csv),not_recorded,,clear_aperture | diameter | r1 | r2 | thickness,597131fd8b7eb08f,
+LA1207-A-ML,lens,Mounted assembly (see mounted-lenses.csv),not_recorded,,clear_aperture | diameter | r1 | r2 | thickness,00695eea599f6c4f,
 LA1207-A,lens,STEP measurement,agrees,diameter | edge_thickness | r1 | r2 | thickness,clear_aperture,65aa4d24cda0a262,236d1163ec2e0a4312832bf203e6204fcd7c6277929554a387a5fb668c4560aa
-LA1207-AB-ML,lens,Mounted assembly (see mounted-lenses.csv),not_recorded,,clear_aperture | diameter | r1 | r2 | thickness,a68818948bee560a,
+LA1207-AB-ML,lens,Mounted assembly (see mounted-lenses.csv),not_recorded,,clear_aperture | diameter | r1 | r2 | thickness,bf2e0c6faafac99f,
 LA1207-AB,lens,Prescription only,not_recorded,,clear_aperture | diameter | r1 | r2 | thickness,785d081524f3d7c8,
-LA1207-B-ML,lens,Mounted assembly (see mounted-lenses.csv),not_recorded,,clear_aperture | diameter | r1 | r2 | thickness,8df4fa06ecb7a375,
+LA1207-B-ML,lens,Mounted assembly (see mounted-lenses.csv),not_recorded,,clear_aperture | diameter | r1 | r2 | thickness,10ef0b69fcd96a52,
 LA1207-B,lens,STEP measurement,agrees,diameter | edge_thickness | r1 | r2 | thickness,clear_aperture,4dd9e10b2d69bea9,fd88bcc1b1b73ac0e29b9f5eff1f6622fe9e800041761a03f2ad6e6d6a1d7d45
-LA1207-C-ML,lens,Mounted assembly (see mounted-lenses.csv),not_recorded,,clear_aperture | diameter | r1 | r2 | thickness,c16048d306dade9f,
+LA1207-C-ML,lens,Mounted assembly (see mounted-lenses.csv),not_recorded,,clear_aperture | diameter | r1 | r2 | thickness,15c47cc75c1d6449,
 LA1207-C,lens,Prescription only,not_recorded,,clear_aperture | diameter | r1 | r2 | thickness,936205335694b7ac,
-LA1207-ML,lens,Mounted assembly (see mounted-lenses.csv),not_recorded,,clear_aperture | diameter | r1 | r2 | thickness,02c62759dfd9edda,
+LA1207-ML,lens,Mounted assembly (see mounted-lenses.csv),not_recorded,,clear_aperture | diameter | r1 | r2 | thickness,993b6562f0807930,
 LA1207,lens,STEP measurement,agrees,diameter | edge_thickness | r1 | r2 | rim_lands | thickness,clear_aperture,88d86e4ed3efff70,ab69b4608e7f1bf94854efb58d3f7823a398309c271851c7295fb97765f8323f
-LA1213-A-ML,lens,Mounted assembly (see mounted-lenses.csv),not_recorded,,clear_aperture | diameter | r1 | r2 | thickness,7a0df70c69b5cdcf,
+LA1213-A-ML,lens,Mounted assembly (see mounted-lenses.csv),not_recorded,,clear_aperture | diameter | r1 | r2 | thickness,61e94e06faf7c538,
 LA1213-A,lens,STEP measurement,agrees,diameter | edge_thickness | r1 | r2 | thickness,clear_aperture,aaa32dc16df1fbd8,c84102e75a17fa3c95970c5f8c0707d356d18a8dd5fcb0234a07a46f6554b2e1
-LA1213-AB-ML,lens,Mounted assembly (see mounted-lenses.csv),not_recorded,,clear_aperture | diameter | r1 | r2 | thickness,53721f68a4d7440c,
+LA1213-AB-ML,lens,Mounted assembly (see mounted-lenses.csv),not_recorded,,clear_aperture | diameter | r1 | r2 | thickness,4f38e1ed58909be0,
 LA1213-AB,lens,Prescription only,not_recorded,,clear_aperture | diameter | r1 | r2 | thickness,94a0cdec6266b145,
-LA1213-B-ML,lens,Mounted assembly (see mounted-lenses.csv),not_recorded,,clear_aperture | diameter | r1 | r2 | thickness,4c529a3c1873f10d,
+LA1213-B-ML,lens,Mounted assembly (see mounted-lenses.csv),not_recorded,,clear_aperture | diameter | r1 | r2 | thickness,dcdb9caa696a8135,
 LA1213-B,lens,STEP measurement,agrees,diameter | edge_thickness | r1 | r2 | thickness,clear_aperture,15dd110d308560fb,a5806c144b4115708dbf8b47e8436f9c1bf68cc8c596bc2f71504d3e4f1d6679
-LA1213-C-ML,lens,Mounted assembly (see mounted-lenses.csv),not_recorded,,clear_aperture | diameter | r1 | r2 | thickness,379196eab4479136,
+LA1213-C-ML,lens,Mounted assembly (see mounted-lenses.csv),not_recorded,,clear_aperture | diameter | r1 | r2 | thickness,04bcee2e5ffa375b,
 LA1213-C,lens,Prescription only,not_recorded,,clear_aperture | diameter | r1 | r2 | thickness,4dfe50fc8eec41c0,
-LA1213-ML,lens,Mounted assembly (see mounted-lenses.csv),not_recorded,,clear_aperture | diameter | r1 | r2 | thickness,69539fc32f817115,
+LA1213-ML,lens,Mounted assembly (see mounted-lenses.csv),not_recorded,,clear_aperture | diameter | r1 | r2 | thickness,7fd92f7a31b0cb58,
 LA1213,lens,STEP measurement,agrees,diameter | edge_thickness | r1 | r2 | rim_lands | thickness,clear_aperture,aa9568c7adf11604,a53b414a56cc21da53d0986e83b67c311db1a1039c12edca91d4a10774f65fc2
 LA1229-A,lens,STEP measurement,agrees,diameter | edge_thickness | r1 | r2 | thickness,clear_aperture,bf808e61d3d4c2b0,7d6c26f5d8c6729bd4887ccc7d43fc64b9187bf19d7ff9f99ab3d044d73f89c0
-LA1229-AB-ML,lens,Mounted assembly (see mounted-lenses.csv),not_recorded,,clear_aperture | diameter | r1 | r2 | thickness,9c552206d705c78d,
+LA1229-AB-ML,lens,Mounted assembly (see mounted-lenses.csv),not_recorded,,clear_aperture | diameter | r1 | r2 | thickness,07fd6c6de1f2e76e,
 LA1229-AB,lens,Prescription only,not_recorded,,clear_aperture | diameter | r1 | r2 | thickness,f4c5ba335b5121c9,
 LA1229-B,lens,STEP measurement,agrees,diameter | edge_thickness | r1 | r2 | thickness,clear_aperture,3d12119a16a3f3dc,d4a51c40c90c27b98ba8011c1e15599a8cd073579ce06a9e17751b6ab817e02c
 LA1229-C,lens,Prescription only,not_recorded,,clear_aperture | diameter | r1 | r2 | thickness,6c731652bfde4c55,
-LA1256-A-ML,lens,Mounted assembly (see mounted-lenses.csv),not_recorded,,clear_aperture | diameter | r1 | r2 | thickness,3b2987f01ec5a613,
+LA1256-A-ML,lens,Mounted assembly (see mounted-lenses.csv),not_recorded,,clear_aperture | diameter | r1 | r2 | thickness,9718d24a960c7455,
 LA1256-A,lens,STEP measurement,agrees,diameter | edge_thickness | r1 | r2 | thickness,clear_aperture,32ddcefd7b71040b,121ff2d543aa36f368802293fb5ad0ef46104863e6ab12106634760e0dd91857
-LA1256-AB-ML,lens,Mounted assembly (see mounted-lenses.csv),not_recorded,,clear_aperture | diameter | r1 | r2 | thickness,3243d152e944b8da,
+LA1256-AB-ML,lens,Mounted assembly (see mounted-lenses.csv),not_recorded,,clear_aperture | diameter | r1 | r2 | thickness,0714173a2d67064d,
 LA1256-AB,lens,Prescription only,not_recorded,,clear_aperture | diameter | r1 | r2 | thickness,caef0de9d08913a7,
-LA1256-B-ML,lens,Mounted assembly (see mounted-lenses.csv),not_recorded,,clear_aperture | diameter | r1 | r2 | thickness,e50176c8a341216e,
+LA1256-B-ML,lens,Mounted assembly (see mounted-lenses.csv),not_recorded,,clear_aperture | diameter | r1 | r2 | thickness,4c11a72202e58be3,
 LA1256-B,lens,STEP measurement,agrees,diameter | edge_thickness | r1 | r2 | thickness,clear_aperture,4f48124b4d3c7822,f14abdaf3d04af5cb7b943815dbd491dad19e49845eb28f24d04cd4b198224cd
-LA1256-C-ML,lens,Mounted assembly (see mounted-lenses.csv),not_recorded,,clear_aperture | diameter | r1 | r2 | thickness,f93c2ff0548b3a1c,
+LA1256-C-ML,lens,Mounted assembly (see mounted-lenses.csv),not_recorded,,clear_aperture | diameter | r1 | r2 | thickness,e409f03e7d41a9fb,
 LA1256-C,lens,Prescription only,not_recorded,,clear_aperture | diameter | r1 | r2 | thickness,ba9a7ce45c3656d4,
-LA1256-ML,lens,Mounted assembly (see mounted-lenses.csv),not_recorded,,clear_aperture | diameter | r1 | r2 | thickness,ce1c6b7c69cd99ec,
+LA1256-ML,lens,Mounted assembly (see mounted-lenses.csv),not_recorded,,clear_aperture | diameter | r1 | r2 | thickness,086c68420f4caec2,
 LA1256,lens,STEP measurement,agrees,diameter | edge_thickness | r1 | r2 | rim_lands | thickness,clear_aperture,1400a5e58f4b835d,b27d2c4b0f72303957072b5bebb702614ba15b40b769aa5906f22ee70bfe4e05
 LA1289,lens,Prescription only,not_recorded,,clear_aperture | diameter | edge_thickness | r1 | r2 | thickness,b54dda8c9851688d,
-LA1301-A-ML,lens,Mounted assembly (see mounted-lenses.csv),not_recorded,,clear_aperture | diameter | r1 | r2 | thickness,d653bc30f07ca715,
+LA1301-A-ML,lens,Mounted assembly (see mounted-lenses.csv),not_recorded,,clear_aperture | diameter | r1 | r2 | thickness,0897e99e956dbbd2,
 LA1301-A,lens,STEP measurement,agrees,diameter | edge_thickness | r1 | r2 | thickness,clear_aperture,2b2326d23dc60767,4cd21e47bf04ddcca0c5d37b7b8b0fa36f3ba42d456005034c528f88637e4795
-LA1301-AB-ML,lens,Mounted assembly (see mounted-lenses.csv),not_recorded,,clear_aperture | diameter | r1 | r2 | thickness,853cf76d4809c933,
+LA1301-AB-ML,lens,Mounted assembly (see mounted-lenses.csv),not_recorded,,clear_aperture | diameter | r1 | r2 | thickness,a8e1b288e7724d3a,
 LA1301-AB,lens,Prescription only,not_recorded,,clear_aperture | diameter | r1 | r2 | thickness,a8dd21d268dd985f,
-LA1301-B-ML,lens,Mounted assembly (see mounted-lenses.csv),not_recorded,,clear_aperture | diameter | r1 | r2 | thickness,878bedcc57172f61,
+LA1301-B-ML,lens,Mounted assembly (see mounted-lenses.csv),not_recorded,,clear_aperture | diameter | r1 | r2 | thickness,989f7dd75a37fe50,
 LA1301-B,lens,STEP measurement,agrees,diameter | edge_thickness | r1 | r2 | thickness,clear_aperture,204ccac44d1bc7b9,dea5b8475bebf337f1a8ee740c714322e1ef26d608b401ad7dc6c4a5846e93c0
-LA1301-C-ML,lens,Mounted assembly (see mounted-lenses.csv),not_recorded,,clear_aperture | diameter | r1 | r2 | thickness,a7d1fa53402ebdfc,
+LA1301-C-ML,lens,Mounted assembly (see mounted-lenses.csv),not_recorded,,clear_aperture | diameter | r1 | r2 | thickness,73f884eb45dab6dc,
 LA1301-C,lens,Prescription only,not_recorded,,clear_aperture | diameter | r1 | r2 | thickness,6d52a281a6bee09c,
-LA1301-ML,lens,Mounted assembly (see mounted-lenses.csv),not_recorded,,clear_aperture | diameter | r1 | r2 | thickness,416b42466b9234d2,
+LA1301-ML,lens,Mounted assembly (see mounted-lenses.csv),not_recorded,,clear_aperture | diameter | r1 | r2 | thickness,5c28357a00ff8327,
 LA1301,lens,STEP measurement,agrees,diameter | edge_thickness | r1 | r2 | rim_lands | thickness,clear_aperture,1f2bb64dfa7d1b98,1a375e972d3f0122e2b0f82cfa7cda00d53571bb32d325a3acb3c4fe2b31649a
 LA1304-633,lens,Prescription only,not_recorded,,clear_aperture | diameter | r1 | r2 | thickness,5a840888b0cd705a,
 LA1304-780,lens,Prescription only,not_recorded,,clear_aperture | diameter | r1 | r2 | thickness,6f916bf91b8decf0,
-LA1304-A-ML,lens,Mounted assembly (see mounted-lenses.csv),not_recorded,,clear_aperture | diameter | r1 | r2 | thickness,bda01ce45e6803a4,
+LA1304-A-ML,lens,Mounted assembly (see mounted-lenses.csv),not_recorded,,clear_aperture | diameter | r1 | r2 | thickness,f9d75d0f78b97a3b,
 LA1304-A,lens,STEP measurement,agrees,diameter | edge_thickness | r1 | r2 | thickness,clear_aperture,cdc32417f4e637fa,50e19478b1b7f0cff1b42d851211a43608def00ed64868a37bd6b535501a0f16
-LA1304-AB-ML,lens,Mounted assembly (see mounted-lenses.csv),not_recorded,,clear_aperture | diameter | r1 | r2 | thickness,c822af5c0fc80d0e,
+LA1304-AB-ML,lens,Mounted assembly (see mounted-lenses.csv),not_recorded,,clear_aperture | diameter | r1 | r2 | thickness,712704b4d8a07454,
 LA1304-AB,lens,Prescription only,not_recorded,,clear_aperture | diameter | r1 | r2 | thickness,eac63280b3a622cb,
-LA1304-B-ML,lens,Mounted assembly (see mounted-lenses.csv),not_recorded,,clear_aperture | diameter | r1 | r2 | thickness,e72af7896beaf89e,
+LA1304-B-ML,lens,Mounted assembly (see mounted-lenses.csv),not_recorded,,clear_aperture | diameter | r1 | r2 | thickness,0dab670a6cc663a0,
 LA1304-B,lens,STEP measurement,agrees,diameter | edge_thickness | r1 | r2 | thickness,clear_aperture,1b2c3ecbe0f1b8ec,4f5c92535bb6254e0a4af04d9294c4bad19a35300f64e451aff434a910f8b7c8
-LA1304-C-ML,lens,Mounted assembly (see mounted-lenses.csv),not_recorded,,clear_aperture | diameter | r1 | r2 | thickness,4b9b529a9312548f,
+LA1304-C-ML,lens,Mounted assembly (see mounted-lenses.csv),not_recorded,,clear_aperture | diameter | r1 | r2 | thickness,bc98e62e75a6f418,
 LA1304-C,lens,Prescription only,not_recorded,,clear_aperture | diameter | r1 | r2 | thickness,e26ecb05ce649753,
-LA1304-ML,lens,Mounted assembly (see mounted-lenses.csv),not_recorded,,clear_aperture | diameter | r1 | r2 | thickness,329bbc1783c0bbcb,
+LA1304-ML,lens,Mounted assembly (see mounted-lenses.csv),not_recorded,,clear_aperture | diameter | r1 | r2 | thickness,9f70aa657f7334c8,
 LA1304-YAG,lens,Prescription only,not_recorded,,clear_aperture | diameter | r1 | r2 | thickness,aa9ceac522a32f14,
 LA1304,lens,STEP measurement,agrees,diameter | edge_thickness | r1 | r2 | rim_lands | thickness,clear_aperture,c9e5591941ebf078,b2042005a1c57047f425a4e8c7a7c3f29da2af824c17092f5d2a34d4a630e0e1
-LA1384-A-ML,lens,Mounted assembly (see mounted-lenses.csv),not_recorded,,clear_aperture | diameter | r1 | r2 | thickness,f580a3eb255a9de7,
+LA1384-A-ML,lens,Mounted assembly (see mounted-lenses.csv),not_recorded,,clear_aperture | diameter | r1 | r2 | thickness,cb52fc1101cdb66e,
 LA1384-A,lens,STEP measurement,agrees,diameter | edge_thickness | r1 | r2 | thickness,clear_aperture,f766187236f7ee51,746defda18410f380e3c27f855cb1e3b88188041cfa9c503c66ece9c24760902
-LA1384-AB-ML,lens,Mounted assembly (see mounted-lenses.csv),not_recorded,,clear_aperture | diameter | r1 | r2 | thickness,afc3b05f98c73a49,
+LA1384-AB-ML,lens,Mounted assembly (see mounted-lenses.csv),not_recorded,,clear_aperture | diameter | r1 | r2 | thickness,35a4c2364149a886,
 LA1384-AB,lens,Prescription only,not_recorded,,clear_aperture | diameter | r1 | r2 | thickness,46830a025bdef072,
-LA1384-B-ML,lens,Mounted assembly (see mounted-lenses.csv),not_recorded,,clear_aperture | diameter | r1 | r2 | thickness,024293d6c7f4d346,
+LA1384-B-ML,lens,Mounted assembly (see mounted-lenses.csv),not_recorded,,clear_aperture | diameter | r1 | r2 | thickness,da60ac4cab6809d3,
 LA1384-B,lens,STEP measurement,agrees,diameter | edge_thickness | r1 | r2 | thickness,clear_aperture,89af15a6baa78d54,541980ce9874988fc9ffbbb93445d3d7b9956a8f65bafb15a895d6d2a1cf3296
-LA1384-C-ML,lens,Mounted assembly (see mounted-lenses.csv),not_recorded,,clear_aperture | diameter | r1 | r2 | thickness,7ddf210c70036a81,
+LA1384-C-ML,lens,Mounted assembly (see mounted-lenses.csv),not_recorded,,clear_aperture | diameter | r1 | r2 | thickness,87d8b5f2a5502b7b,
 LA1384-C,lens,Prescription only,not_recorded,,clear_aperture | diameter | r1 | r2 | thickness,d88b620c44e5585e,
-LA1384-ML,lens,Mounted assembly (see mounted-lenses.csv),not_recorded,,clear_aperture | diameter | r1 | r2 | thickness,5e0bae21e86f69c5,
+LA1384-ML,lens,Mounted assembly (see mounted-lenses.csv),not_recorded,,clear_aperture | diameter | r1 | r2 | thickness,6e84dd614b6a83b1,
 LA1384,lens,STEP measurement,agrees,diameter | edge_thickness | r1 | r2 | rim_lands | thickness,clear_aperture,638eb02ed1c3a11c,c463f1a6545b14d88985c536ddba5f28df79fc1eb66cbb5810be8acb447e0c1b
-LA1401-A-ML,lens,Mounted assembly (see mounted-lenses.csv),not_recorded,,clear_aperture | diameter | r1 | r2 | thickness,2742fb629bdea766,
+LA1401-A-ML,lens,Mounted assembly (see mounted-lenses.csv),not_recorded,,clear_aperture | diameter | r1 | r2 | thickness,51badcfe7fff77f2,
 LA1401-A,lens,STEP measurement,agrees,diameter | edge_thickness | r1 | r2 | thickness,clear_aperture,7b7a7da150ae867b,d95296fc376c2af069377b310b60ce0ecbe023e4c4d9962caa5605f39d43f928
-LA1401-AB-ML,lens,Mounted assembly (see mounted-lenses.csv),not_recorded,,clear_aperture | diameter | r1 | r2 | thickness,f784897d22e95ca8,
+LA1401-AB-ML,lens,Mounted assembly (see mounted-lenses.csv),not_recorded,,clear_aperture | diameter | r1 | r2 | thickness,5b7ab9a6950413f8,
 LA1401-AB,lens,Prescription only,not_recorded,,clear_aperture | diameter | r1 | r2 | thickness,027e40a68d71c28c,
-LA1401-B-ML,lens,Mounted assembly (see mounted-lenses.csv),not_recorded,,clear_aperture | diameter | r1 | r2 | thickness,f1bdd14499e9c462,
+LA1401-B-ML,lens,Mounted assembly (see mounted-lenses.csv),not_recorded,,clear_aperture | diameter | r1 | r2 | thickness,da0c558d6e65bdf2,
 LA1401-B,lens,STEP measurement,agrees,diameter | edge_thickness | r1 | r2 | thickness,clear_aperture,a6b41948daa1f2fc,d7c8bb34c23829f0d8d4490595bfdabc1a9b43a1f41e141b145f8307ea7e5a2b
-LA1401-C-ML,lens,Mounted assembly (see mounted-lenses.csv),not_recorded,,clear_aperture | diameter | r1 | r2 | thickness,ecd1350bcb1e0b81,
+LA1401-C-ML,lens,Mounted assembly (see mounted-lenses.csv),not_recorded,,clear_aperture | diameter | r1 | r2 | thickness,50801baafd8b6c28,
 LA1401-C,lens,Prescription only,not_recorded,,clear_aperture | diameter | r1 | r2 | thickness,70c2a66e69eed6fb,
-LA1401-ML,lens,Mounted assembly (see mounted-lenses.csv),not_recorded,,clear_aperture | diameter | r1 | r2 | thickness,60dc51c0ba41f881,
+LA1401-ML,lens,Mounted assembly (see mounted-lenses.csv),not_recorded,,clear_aperture | diameter | r1 | r2 | thickness,b9bf243ed4e7488b,
 LA1401,lens,STEP measurement,agrees,diameter | edge_thickness | r1 | r2 | rim_lands | thickness,clear_aperture,65960ea53c04b707,8f207c86364b2c7424d2ecefc6b1f2e93331971f4dfac29acdc34f49d93e52d9
-LA1417-A-ML,lens,Mounted assembly (see mounted-lenses.csv),not_recorded,,clear_aperture | diameter | r1 | r2 | thickness,9f1647e735b06235,
+LA1417-A-ML,lens,Mounted assembly (see mounted-lenses.csv),not_recorded,,clear_aperture | diameter | r1 | r2 | thickness,ddb4986c05256613,
 LA1417-A,lens,STEP measurement,agrees,diameter | edge_thickness | r1 | r2 | thickness,clear_aperture,35e4effb25e8fa10,51b8d17da1c86650b8437d50d198f24bb505d9811d3a267d811aea0d5f348401
-LA1417-AB-ML,lens,Mounted assembly (see mounted-lenses.csv),not_recorded,,clear_aperture | diameter | r1 | r2 | thickness,6169edb4e65694d8,
+LA1417-AB-ML,lens,Mounted assembly (see mounted-lenses.csv),not_recorded,,clear_aperture | diameter | r1 | r2 | thickness,e074b9dad081fb60,
 LA1417-AB,lens,Prescription only,not_recorded,,clear_aperture | diameter | r1 | r2 | thickness,19968a0e855ca1e2,
-LA1417-B-ML,lens,Mounted assembly (see mounted-lenses.csv),not_recorded,,clear_aperture | diameter | r1 | r2 | thickness,04e382bd85eabf85,
+LA1417-B-ML,lens,Mounted assembly (see mounted-lenses.csv),not_recorded,,clear_aperture | diameter | r1 | r2 | thickness,f9efab288a50f72a,
 LA1417-B,lens,STEP measurement,agrees,diameter | edge_thickness | r1 | r2 | thickness,clear_aperture,e00b188fac73a136,f5d05c2f2096cddfa87c197ca9c13650c700807b95280939bd7942142df2d5ce
-LA1417-C-ML,lens,Mounted assembly (see mounted-lenses.csv),not_recorded,,clear_aperture | diameter | r1 | r2 | thickness,e7b1570ebabeb224,
+LA1417-C-ML,lens,Mounted assembly (see mounted-lenses.csv),not_recorded,,clear_aperture | diameter | r1 | r2 | thickness,39363c49ba5edcae,
 LA1417-C,lens,Prescription only,not_recorded,,clear_aperture | diameter | r1 | r2 | thickness,721d2b2e3ba1efef,
-LA1417-ML,lens,Mounted assembly (see mounted-lenses.csv),not_recorded,,clear_aperture | diameter | r1 | r2 | thickness,42bb5391ca87f813,
+LA1417-ML,lens,Mounted assembly (see mounted-lenses.csv),not_recorded,,clear_aperture | diameter | r1 | r2 | thickness,8a124dc03d7e340c,
 LA1417,lens,STEP measurement,agrees,diameter | edge_thickness | r1 | r2 | rim_lands | thickness,clear_aperture,b1df6e797814d4aa,06462d16ddd5d26d84fe0252fb62e12d21420c2f974bc9bef40bf105fe921299
-LA1422-A-ML,lens,Mounted assembly (see mounted-lenses.csv),not_recorded,,clear_aperture | diameter | r1 | r2 | thickness,5adcc47617ecbdeb,
+LA1422-A-ML,lens,Mounted assembly (see mounted-lenses.csv),not_recorded,,clear_aperture | diameter | r1 | r2 | thickness,f63afac24ed8d8ce,
 LA1422-A,lens,STEP measurement,agrees,diameter | edge_thickness | r1 | r2 | thickness,clear_aperture,e1f62b25021a993f,24c8d6d4b7215f3c69fff7949c0baf5ad12a6e1badc7777f7ebf594186eb19ff
-LA1422-AB-ML,lens,Mounted assembly (see mounted-lenses.csv),not_recorded,,clear_aperture | diameter | r1 | r2 | thickness,7b0a96b520ed5f8a,
+LA1422-AB-ML,lens,Mounted assembly (see mounted-lenses.csv),not_recorded,,clear_aperture | diameter | r1 | r2 | thickness,6bec0b8a9c0c446b,
 LA1422-AB,lens,Prescription only,not_recorded,,clear_aperture | diameter | r1 | r2 | thickness,fc5da4a4a9e51785,
-LA1422-B-ML,lens,Mounted assembly (see mounted-lenses.csv),not_recorded,,clear_aperture | diameter | r1 | r2 | thickness,cda7f16169c609cc,
+LA1422-B-ML,lens,Mounted assembly (see mounted-lenses.csv),not_recorded,,clear_aperture | diameter | r1 | r2 | thickness,fb01238aa4dcdf22,
 LA1422-B,lens,STEP measurement,agrees,diameter | edge_thickness | r1 | r2 | thickness,clear_aperture,e5fa153d2b394a1b,acb33b5cc5af1378c252199a25329858e9fbf068fae957696b398b38bd3243fe
-LA1422-C-ML,lens,Mounted assembly (see mounted-lenses.csv),not_recorded,,clear_aperture | diameter | r1 | r2 | thickness,baa63e580cccbe4c,
+LA1422-C-ML,lens,Mounted assembly (see mounted-lenses.csv),not_recorded,,clear_aperture | diameter | r1 | r2 | thickness,c28d133c602b0510,
 LA1422-C,lens,Prescription only,not_recorded,,clear_aperture | diameter | r1 | r2 | thickness,fce11e44d1de0af3,
 LA1422,lens,STEP measurement,agrees,diameter | edge_thickness | r1 | r2 | thickness,clear_aperture,838fcbb7f0f4a630,ae28c4985e8605e9a2df75a158cbb426873772a8fda8e805a344790a742eb0e1
 LA1433-633,lens,Prescription only,not_recorded,,clear_aperture | diameter | r1 | r2 | thickness,2fb9050587a0ed91,
 LA1433-780,lens,Prescription only,not_recorded,,clear_aperture | diameter | r1 | r2 | thickness,9cb8963e0eee2262,
-LA1433-A-ML,lens,Mounted assembly (see mounted-lenses.csv),not_recorded,,clear_aperture | diameter | r1 | r2 | thickness,dee9bc6a814469c4,
+LA1433-A-ML,lens,Mounted assembly (see mounted-lenses.csv),not_recorded,,clear_aperture | diameter | r1 | r2 | thickness,417935c26fb20c3b,
 LA1433-A,lens,STEP measurement,agrees,diameter | edge_thickness | r1 | r2 | thickness,clear_aperture,27a14672e3c18a76,419021803fb71cce4db2a0632111afa3edf4fa87059e0320c9aa137fa2b9ba6c
-LA1433-AB-ML,lens,Mounted assembly (see mounted-lenses.csv),not_recorded,,clear_aperture | diameter | r1 | r2 | thickness,4926e8de0dbb1204,
+LA1433-AB-ML,lens,Mounted assembly (see mounted-lenses.csv),not_recorded,,clear_aperture | diameter | r1 | r2 | thickness,7ea6b6b8f7d55591,
 LA1433-AB,lens,Prescription only,not_recorded,,clear_aperture | diameter | r1 | r2 | thickness,d27cb59622dfcb58,
-LA1433-B-ML,lens,Mounted assembly (see mounted-lenses.csv),not_recorded,,clear_aperture | diameter | r1 | r2 | thickness,c430ad9c9ed6d4e9,
+LA1433-B-ML,lens,Mounted assembly (see mounted-lenses.csv),not_recorded,,clear_aperture | diameter | r1 | r2 | thickness,c90d15614344d295,
 LA1433-B,lens,STEP measurement,agrees,diameter | edge_thickness | r1 | r2 | thickness,clear_aperture,63bc58d4975d98c5,67cfe382082b428b35bcf515bf4677f996ffe41926cd75c0a1963b66a2219e4f
-LA1433-C-ML,lens,Mounted assembly (see mounted-lenses.csv),not_recorded,,clear_aperture | diameter | r1 | r2 | thickness,68775cd4ae2dcd57,
+LA1433-C-ML,lens,Mounted assembly (see mounted-lenses.csv),not_recorded,,clear_aperture | diameter | r1 | r2 | thickness,d9ebdf08a62bf7d7,
 LA1433-C,lens,STEP measurement,agrees,diameter | edge_thickness | r1 | r2 | thickness,clear_aperture,31d6016ea8606728,786dad6de7fa3992889649f9962a4d9d46624c2a09a5ea8c92311d50856c711c
 LA1433-D,lens,Prescription only,not_recorded,,clear_aperture | diameter | r1 | r2 | thickness,7c3b8251bdb9085b,
 LA1433-YAG,lens,Prescription only,not_recorded,,clear_aperture | diameter | r1 | r2 | thickness,920558342eb5755a,
 LA1433,lens,STEP measurement,agrees,diameter | edge_thickness | r1 | r2 | thickness,clear_aperture,837a2d2e984c3476,3e9d9cdfcffcd0e14f91b2314ddf5f5888d4c55f8ee1e434732c3001d26661a1
-LA1461-A-ML,lens,Mounted assembly (see mounted-lenses.csv),not_recorded,,clear_aperture | diameter | r1 | r2 | thickness,633decf1c9d2a66e,
+LA1461-A-ML,lens,Mounted assembly (see mounted-lenses.csv),not_recorded,,clear_aperture | diameter | r1 | r2 | thickness,ed289660323ea28b,
 LA1461-A,lens,STEP measurement,agrees,diameter | edge_thickness | r1 | r2 | thickness,clear_aperture,b3f6456c347747e9,1727b6378d237db34f7f3947a584191063628633f80c5b2e340606907ea63b57
-LA1461-AB-ML,lens,Mounted assembly (see mounted-lenses.csv),not_recorded,,clear_aperture | diameter | r1 | r2 | thickness,55dedf04b5696638,
+LA1461-AB-ML,lens,Mounted assembly (see mounted-lenses.csv),not_recorded,,clear_aperture | diameter | r1 | r2 | thickness,5ce854401f5c8fca,
 LA1461-AB,lens,Prescription only,not_recorded,,clear_aperture | diameter | r1 | r2 | thickness,7e69300612bb9746,
-LA1461-B-ML,lens,Mounted assembly (see mounted-lenses.csv),not_recorded,,clear_aperture | diameter | r1 | r2 | thickness,23664795ea239996,
+LA1461-B-ML,lens,Mounted assembly (see mounted-lenses.csv),not_recorded,,clear_aperture | diameter | r1 | r2 | thickness,98a8a34739978f6f,
 LA1461-B,lens,STEP measurement,agrees,diameter | edge_thickness | r1 | r2 | thickness,clear_aperture,fc012db1f17bc649,8a71801ab5f51a863bf119feb0f56c7f4230ca9d953369379e21b435f4d8db53
-LA1461-C-ML,lens,Mounted assembly (see mounted-lenses.csv),not_recorded,,clear_aperture | diameter | r1 | r2 | thickness,fedf2b2d9fb43ac8,
+LA1461-C-ML,lens,Mounted assembly (see mounted-lenses.csv),not_recorded,,clear_aperture | diameter | r1 | r2 | thickness,4fba3d1d40f7c90e,
 LA1461-C,lens,Prescription only,not_recorded,,clear_aperture | diameter | r1 | r2 | thickness,37f7c21534c7c5ff,
 LA1461,lens,STEP measurement,agrees,diameter | edge_thickness | r1 | r2 | thickness,clear_aperture,2752f3f3121acb82,80e2541d39164875da7ac9d3bb79a33b3f7c96653eb1593d246949c61cb11ebf
 LA1464-633,lens,Prescription only,not_recorded,,clear_aperture | diameter | r1 | r2 | thickness,4b333e854eb8d761,
 LA1464-780,lens,Prescription only,not_recorded,,clear_aperture | diameter | r1 | r2 | thickness,64782a88bc4dfdcf,
-LA1464-A-ML,lens,Mounted assembly (see mounted-lenses.csv),not_recorded,,clear_aperture | diameter | r1 | r2 | thickness,df6786660facf8b7,
+LA1464-A-ML,lens,Mounted assembly (see mounted-lenses.csv),not_recorded,,clear_aperture | diameter | r1 | r2 | thickness,2843b311a05c9b9f,
 LA1464-A,lens,STEP measurement,agrees,diameter | edge_thickness | r1 | r2 | thickness,clear_aperture,34758d3f0e357e29,c4ebdff5917ade4b8dace9c1d19f1615b267c8f9fe9ce54b111b4fc2ddc17802
-LA1464-AB-ML,lens,Mounted assembly (see mounted-lenses.csv),not_recorded,,clear_aperture | diameter | r1 | r2 | thickness,332339de0012e69a,
+LA1464-AB-ML,lens,Mounted assembly (see mounted-lenses.csv),not_recorded,,clear_aperture | diameter | r1 | r2 | thickness,f937f6865873f6f8,
 LA1464-AB,lens,Prescription only,not_recorded,,clear_aperture | diameter | r1 | r2 | thickness,1603453b197276ca,
-LA1464-B-ML,lens,Mounted assembly (see mounted-lenses.csv),not_recorded,,clear_aperture | diameter | r1 | r2 | thickness,2faebaab72045e10,
+LA1464-B-ML,lens,Mounted assembly (see mounted-lenses.csv),not_recorded,,clear_aperture | diameter | r1 | r2 | thickness,74e650d40878d9f7,
 LA1464-B,lens,STEP measurement,agrees,diameter | edge_thickness | r1 | r2 | thickness,clear_aperture,fc46f9e0f66bee84,af97ddc8c788259927e9d9213ffcaeaf0972093de47bfba4e1c7cba0a55093d5
-LA1464-C-ML,lens,Mounted assembly (see mounted-lenses.csv),not_recorded,,clear_aperture | diameter | r1 | r2 | thickness,f22a9923d2627b0f,
+LA1464-C-ML,lens,Mounted assembly (see mounted-lenses.csv),not_recorded,,clear_aperture | diameter | r1 | r2 | thickness,d2c95b7dfe87df1b,
 LA1464-C,lens,Prescription only,not_recorded,,clear_aperture | diameter | r1 | r2 | thickness,36382b6d8bec0b03,
 LA1464-YAG,lens,Prescription only,not_recorded,,clear_aperture | diameter | r1 | r2 | thickness,54d2644798ea5e0b,
 LA1464,lens,STEP measurement,agrees,diameter | edge_thickness | r1 | r2 | thickness,clear_aperture,d9ae3bf68fef724f,fe63188598258b02d8061658f75cedcc376a8f409de871ac5e9c581a5892fa10
-LA1484-A-ML,lens,Mounted assembly (see mounted-lenses.csv),not_recorded,,clear_aperture | diameter | r1 | r2 | thickness,211c36b3cc8ff711,
+LA1484-A-ML,lens,Mounted assembly (see mounted-lenses.csv),not_recorded,,clear_aperture | diameter | r1 | r2 | thickness,c3243045f8dbf8f8,
 LA1484-A,lens,STEP measurement,agrees,diameter | edge_thickness | r1 | r2 | rim_lands | thickness,clear_aperture,3a13ae5f92976cd8,cc6cbb74fb76cae0ed489ea536a67c742a96885c6d23357a10079aab630e95fc
-LA1484-AB-ML,lens,Mounted assembly (see mounted-lenses.csv),not_recorded,,clear_aperture | diameter | r1 | r2 | thickness,1c901d8048e51eff,
+LA1484-AB-ML,lens,Mounted assembly (see mounted-lenses.csv),not_recorded,,clear_aperture | diameter | r1 | r2 | thickness,940e516d609bcde9,
 LA1484-AB,lens,Prescription only,not_recorded,,clear_aperture | diameter | r1 | r2 | thickness,306d216e5dfb413a,
-LA1484-B-ML,lens,Mounted assembly (see mounted-lenses.csv),not_recorded,,clear_aperture | diameter | r1 | r2 | thickness,6acefdb5c0b6af19,
+LA1484-B-ML,lens,Mounted assembly (see mounted-lenses.csv),not_recorded,,clear_aperture | diameter | r1 | r2 | thickness,4e89ea3c0ae8e549,
 LA1484-B,lens,STEP measurement,agrees,diameter | edge_thickness | r1 | r2 | rim_lands | thickness,clear_aperture,c63d31d5e3775530,7a865789c302ee9e1b6e7be302d9f0c9b9dab4ec609e9dec792e937ac978a71f
-LA1484-C-ML,lens,Mounted assembly (see mounted-lenses.csv),not_recorded,,clear_aperture | diameter | r1 | r2 | thickness,cc229d5af1c886cf,
+LA1484-C-ML,lens,Mounted assembly (see mounted-lenses.csv),not_recorded,,clear_aperture | diameter | r1 | r2 | thickness,e7e91f56b47f5d63,
 LA1484-C,lens,STEP measurement,agrees,diameter | edge_thickness | r1 | r2 | rim_lands | thickness,clear_aperture,0da74979a04075b6,62a42486bd41057ceb5e6c6d64d149491ce885a59fa2363a2da0a63265403348
 LA1484,lens,STEP measurement,agrees,diameter | edge_thickness | r1 | r2 | rim_lands | thickness,clear_aperture,12565eb311a43f46,975bedda256046566217f427fbe60c8e7fd335aed104b919a600f27a7bc6b49e
 LA1509-633,lens,Prescription only,not_recorded,,clear_aperture | diameter | r1 | r2 | thickness,05a980e36e212f2a,
 LA1509-780,lens,Prescription only,not_recorded,,clear_aperture | diameter | r1 | r2 | thickness,fd38f32da6322d5c,
-LA1509-A-ML,lens,Mounted assembly (see mounted-lenses.csv),not_recorded,,clear_aperture | diameter | r1 | r2 | thickness,9d2df1325222372b,
+LA1509-A-ML,lens,Mounted assembly (see mounted-lenses.csv),not_recorded,,clear_aperture | diameter | r1 | r2 | thickness,881508a9a8a34b64,
 LA1509-A,lens,STEP measurement,agrees,diameter | edge_thickness | r1 | r2 | thickness,clear_aperture,e6d07e455edb85b6,ff8f6690b38d9c9f3031569728ccefa439eed49ad51e270bff24bcc6d570256a
-LA1509-AB-ML,lens,Mounted assembly (see mounted-lenses.csv),not_recorded,,clear_aperture | diameter | r1 | r2 | thickness,0ed0c0ce48bdaa98,
+LA1509-AB-ML,lens,Mounted assembly (see mounted-lenses.csv),not_recorded,,clear_aperture | diameter | r1 | r2 | thickness,79a8623ea32c4324,
 LA1509-AB,lens,Prescription only,not_recorded,,clear_aperture | diameter | r1 | r2 | thickness,0d6cd1c21df2515b,
-LA1509-B-ML,lens,Mounted assembly (see mounted-lenses.csv),not_recorded,,clear_aperture | diameter | r1 | r2 | thickness,51cc766c3c98a96b,
+LA1509-B-ML,lens,Mounted assembly (see mounted-lenses.csv),not_recorded,,clear_aperture | diameter | r1 | r2 | thickness,aa2488f7334d86a4,
 LA1509-B,lens,STEP measurement,agrees,diameter | edge_thickness | r1 | r2 | thickness,clear_aperture,3631f73c21e8223a,53ba11c43001c527db459073d946c7a5b15b0aeea2be52099c249b4fb645d7db
-LA1509-C-ML,lens,Mounted assembly (see mounted-lenses.csv),not_recorded,,clear_aperture | diameter | r1 | r2 | thickness,cb1fb611e5804e8d,
+LA1509-C-ML,lens,Mounted assembly (see mounted-lenses.csv),not_recorded,,clear_aperture | diameter | r1 | r2 | thickness,ce58f0cfbe8ec351,
 LA1509-C,lens,STEP measurement,agrees,diameter | edge_thickness | r1 | r2 | thickness,clear_aperture,d39aa5b9c96f297f,d4c82fd4a64d79d7ecadb25b0df795c2df6d1501beb76e7458080c11a6adb16d
 LA1509-D,lens,Prescription only,not_recorded,,clear_aperture | diameter | r1 | r2 | thickness,bedd1d91a1c867ec,
 LA1509-YAG,lens,Prescription only,not_recorded,,clear_aperture | diameter | r1 | r2 | thickness,359fd1f7395780a8,
 LA1509,lens,STEP measurement,agrees,diameter | edge_thickness | r1 | r2 | thickness,clear_aperture,595b599d0f5b6d14,3582cbbe336e14f204e7ae6fb5532cc4cd0786654248327ddf2cf9db30d39f85
 LA1540-633,lens,Prescription only,not_recorded,,clear_aperture | diameter | r1 | r2 | thickness,078b84cbc90dda31,
 LA1540-780,lens,Prescription only,not_recorded,,clear_aperture | diameter | r1 | r2 | thickness,b535def6ab0adfee,
-LA1540-A-ML,lens,Mounted assembly (see mounted-lenses.csv),not_recorded,,clear_aperture | diameter | r1 | r2 | thickness,2baa2a0f90e2e637,
+LA1540-A-ML,lens,Mounted assembly (see mounted-lenses.csv),not_recorded,,clear_aperture | diameter | r1 | r2 | thickness,5cd6552cff43c935,
 LA1540-A,lens,STEP measurement,agrees,diameter | edge_thickness | r1 | r2 | thickness,clear_aperture,8a17a6b98db9aeb9,5efcd4c45cacb3992fc8001a34153c0958e4efbcdd8954129045e3a6ea162ebb
-LA1540-AB-ML,lens,Mounted assembly (see mounted-lenses.csv),not_recorded,,clear_aperture | diameter | r1 | r2 | thickness,e524b93f004e11c2,
+LA1540-AB-ML,lens,Mounted assembly (see mounted-lenses.csv),not_recorded,,clear_aperture | diameter | r1 | r2 | thickness,4daf9c8943764f0e,
 LA1540-AB,lens,Prescription only,not_recorded,,clear_aperture | diameter | r1 | r2 | thickness,ee5916f7a86d145a,
-LA1540-B-ML,lens,Mounted assembly (see mounted-lenses.csv),not_recorded,,clear_aperture | diameter | r1 | r2 | thickness,aeec7bb11f2ebd07,
+LA1540-B-ML,lens,Mounted assembly (see mounted-lenses.csv),not_recorded,,clear_aperture | diameter | r1 | r2 | thickness,10406c563f11b281,
 LA1540-B,lens,STEP measurement,agrees,diameter | edge_thickness | r1 | r2 | thickness,clear_aperture,64da9d26f102303e,6030054c9bf2abce029f8cccbde52d33fc5f2fce8e19fc91547eac5780bf721a
-LA1540-C-ML,lens,Mounted assembly (see mounted-lenses.csv),not_recorded,,clear_aperture | diameter | r1 | r2 | thickness,9081f925d9b56d6e,
+LA1540-C-ML,lens,Mounted assembly (see mounted-lenses.csv),not_recorded,,clear_aperture | diameter | r1 | r2 | thickness,9e1aa6382e007cb6,
 LA1540-C,lens,Prescription only,not_recorded,,clear_aperture | diameter | r1 | r2 | thickness,13828c87ef3c8f22,
 LA1540-D,lens,Prescription only,not_recorded,,clear_aperture | diameter | r1 | r2 | thickness,d53517ebd0e1ffa1,
 LA1540-YAG,lens,Prescription only,not_recorded,,clear_aperture | diameter | r1 | r2 | thickness,fc55fc6caa34ce33,
 LA1540,lens,Prescription only,not_recorded,,clear_aperture | diameter | edge_thickness | r1 | r2 | thickness,de9428903688b705,
-LA1560-A-ML,lens,Mounted assembly (see mounted-lenses.csv),not_recorded,,clear_aperture | diameter | r1 | r2 | thickness,197c879ecbca0835,
+LA1560-A-ML,lens,Mounted assembly (see mounted-lenses.csv),not_recorded,,clear_aperture | diameter | r1 | r2 | thickness,7eba024caffbcc77,
 LA1560-A,lens,STEP measurement,agrees,diameter | edge_thickness | r1 | r2 | thickness,clear_aperture,a71f69c18b480f2d,59f6d12d36f037a7b2093ad02e6d5634094d442557595523c199a68ed89b82cd
-LA1560-AB-ML,lens,Mounted assembly (see mounted-lenses.csv),not_recorded,,clear_aperture | diameter | r1 | r2 | thickness,f078b132ed78d16b,
+LA1560-AB-ML,lens,Mounted assembly (see mounted-lenses.csv),not_recorded,,clear_aperture | diameter | r1 | r2 | thickness,e564f2d4aa77f514,
 LA1560-AB,lens,Prescription only,not_recorded,,clear_aperture | diameter | r1 | r2 | thickness,20261af39c640258,
-LA1560-B-ML,lens,Mounted assembly (see mounted-lenses.csv),not_recorded,,clear_aperture | diameter | r1 | r2 | thickness,85118c47ab42afe7,
+LA1560-B-ML,lens,Mounted assembly (see mounted-lenses.csv),not_recorded,,clear_aperture | diameter | r1 | r2 | thickness,0228d781e1f02536,
 LA1560-B,lens,STEP measurement,agrees,diameter | edge_thickness | r1 | r2 | thickness,clear_aperture,83ba7b3bbe0cf113,21a58d85b2225b054b1ee76fcdbab354db299a4a943be2434f86f7f6970603ab
-LA1560-C-ML,lens,Mounted assembly (see mounted-lenses.csv),not_recorded,,clear_aperture | diameter | r1 | r2 | thickness,97947451af973fb5,
+LA1560-C-ML,lens,Mounted assembly (see mounted-lenses.csv),not_recorded,,clear_aperture | diameter | r1 | r2 | thickness,2697440c9c48ead4,
 LA1560-C,lens,Prescription only,not_recorded,,clear_aperture | diameter | r1 | r2 | thickness,01830341ed675538,
 LA1560-D,lens,Prescription only,not_recorded,,clear_aperture | diameter | r1 | r2 | thickness,96a8f0fac190a27f,
 LA1560,lens,Prescription only,not_recorded,,clear_aperture | diameter | edge_thickness | r1 | r2 | thickness,68590a91c40c26ef,
 LA1608-633,lens,Prescription only,not_recorded,,clear_aperture | diameter | r1 | r2 | thickness,3ed1539bd3ca44cd,
 LA1608-780,lens,Prescription only,not_recorded,,clear_aperture | diameter | r1 | r2 | thickness,12af24e96fbb8200,
-LA1608-A-ML,lens,Mounted assembly (see mounted-lenses.csv),not_recorded,,clear_aperture | diameter | r1 | r2 | thickness,28e424955bf8e9e9,
+LA1608-A-ML,lens,Mounted assembly (see mounted-lenses.csv),not_recorded,,clear_aperture | diameter | r1 | r2 | thickness,17af3d2594e1ba34,
 LA1608-A,lens,STEP measurement,agrees,diameter | edge_thickness | r1 | r2 | thickness,clear_aperture,fdba2b3947086fbb,fbbecfd11844f33d5e9ada1966e8b2462517f71ebff21961b787eb7056e18c09
-LA1608-AB-ML,lens,Mounted assembly (see mounted-lenses.csv),not_recorded,,clear_aperture | diameter | r1 | r2 | thickness,7d1fc4add46d4375,
+LA1608-AB-ML,lens,Mounted assembly (see mounted-lenses.csv),not_recorded,,clear_aperture | diameter | r1 | r2 | thickness,71be218407b03cd5,
 LA1608-AB,lens,Prescription only,not_recorded,,clear_aperture | diameter | r1 | r2 | thickness,c16ae9a8d1fb250a,
-LA1608-B-ML,lens,Mounted assembly (see mounted-lenses.csv),not_recorded,,clear_aperture | diameter | r1 | r2 | thickness,35fa4909d0249600,
+LA1608-B-ML,lens,Mounted assembly (see mounted-lenses.csv),not_recorded,,clear_aperture | diameter | r1 | r2 | thickness,4b9747897f489ef9,
 LA1608-B,lens,STEP measurement,agrees,diameter | edge_thickness | r1 | r2 | thickness,clear_aperture,ca24a2506e5566fc,128a3429ab3ae53879d9334ac1dcd63dd7a72256ca3ff50a60b157af83b3a16d
-LA1608-C-ML,lens,Mounted assembly (see mounted-lenses.csv),not_recorded,,clear_aperture | diameter | r1 | r2 | thickness,e1c4529173f01f59,
+LA1608-C-ML,lens,Mounted assembly (see mounted-lenses.csv),not_recorded,,clear_aperture | diameter | r1 | r2 | thickness,9bc50112785adb74,
 LA1608-C,lens,STEP measurement,agrees,diameter | edge_thickness | r1 | r2 | thickness,clear_aperture,2ded7db45d809ed7,2d9e7069aac759031cbe3f6e5800f01b6d87083b51bd6b1682badb6847a88ab1
 LA1608-D,lens,Prescription only,not_recorded,,clear_aperture | diameter | r1 | r2 | thickness,de5d26f72cda3e66,
 LA1608-YAG,lens,Prescription only,not_recorded,,clear_aperture | diameter | r1 | r2 | thickness,8bfbf91ab580e32e,
 LA1608,lens,STEP measurement,agrees,diameter | edge_thickness | r1 | r2 | thickness,clear_aperture,1fc00b729f1b1add,699481a7bad3cb53f49aa166531c8cffd071ae0e0d571e005a529145e88fdfb4
-LA1612-A-ML,lens,Mounted assembly (see mounted-lenses.csv),not_recorded,,clear_aperture | diameter | r1 | r2 | thickness,7b61504b661e15a1,
+LA1612-A-ML,lens,Mounted assembly (see mounted-lenses.csv),not_recorded,,clear_aperture | diameter | r1 | r2 | thickness,2f52c03a0af06739,
 LA1612-A,lens,STEP measurement,agrees,diameter | edge_thickness | r1 | r2 | rim_lands | thickness,clear_aperture,b3cb218867cb85d3,38d8019e56b090f58b8d8e72045f9ccb2511143d6fe122811f477c5cf201abe4
 LA1612-AB,lens,Prescription only,not_recorded,,clear_aperture | diameter | r1 | r2 | thickness,3aeb064249975e4c,
-LA1612-B-ML,lens,Mounted assembly (see mounted-lenses.csv),not_recorded,,clear_aperture | diameter | r1 | r2 | thickness,a8f68b09a332fe67,
+LA1612-B-ML,lens,Mounted assembly (see mounted-lenses.csv),not_recorded,,clear_aperture | diameter | r1 | r2 | thickness,6a7daee8925cea8c,
 LA1612-B,lens,STEP measurement,agrees,diameter | edge_thickness | r1 | r2 | rim_lands | thickness,clear_aperture,aa427835dae10293,1697a2ee7ee2c9ab8b41bc69632363044d0e895772ac50408b71dcbd8487bf81
-LA1612-C-ML,lens,Mounted assembly (see mounted-lenses.csv),not_recorded,,clear_aperture | diameter | r1 | r2 | thickness,513dfebd39020e40,
+LA1612-C-ML,lens,Mounted assembly (see mounted-lenses.csv),not_recorded,,clear_aperture | diameter | r1 | r2 | thickness,03d92cdae15b1729,
 LA1612-C,lens,Prescription only,not_recorded,,clear_aperture | diameter | r1 | r2 | thickness,5640d037a9f1016b,
 LA1612,lens,STEP measurement,agrees,diameter | edge_thickness | r1 | r2 | rim_lands | thickness,clear_aperture,fda9f2d2ccff84a5,c5b8390a6e0861974f6d09250e4b09dfdb76a3baeacd35036c19d8ab0a042ea5
-LA1614-A-ML,lens,Mounted assembly (see mounted-lenses.csv),not_recorded,,clear_aperture | diameter | r1 | r2 | thickness,2ae1a162fb0b7fe7,
+LA1614-A-ML,lens,Mounted assembly (see mounted-lenses.csv),not_recorded,,clear_aperture | diameter | r1 | r2 | thickness,abd42644b300e21f,
 LA1614-A,lens,STEP measurement,agrees,diameter | edge_thickness | r1 | r2 | rim_lands | thickness,clear_aperture,baa63a7d807a4b69,e6dee355bcc2d9c5a299b700baa891ef34103bd0138bf7a8a2c784114a204da1
 LA1614-AB,lens,Prescription only,not_recorded,,clear_aperture | diameter | r1 | r2 | thickness,3ba6b4868ddb10c0,
-LA1614-B-ML,lens,Mounted assembly (see mounted-lenses.csv),not_recorded,,clear_aperture | diameter | r1 | r2 | thickness,ee59fcdad1c52b21,
+LA1614-B-ML,lens,Mounted assembly (see mounted-lenses.csv),not_recorded,,clear_aperture | diameter | r1 | r2 | thickness,2c51d757b78ac247,
 LA1614-B,lens,STEP measurement,agrees,diameter | edge_thickness | r1 | r2 | rim_lands | thickness,clear_aperture,f829998fe5409fe0,096784c3d8c37b80aebc8b36de6e30ba3b27c212c1cacd2c4550ec757e71b939
-LA1614-C-ML,lens,Mounted assembly (see mounted-lenses.csv),not_recorded,,clear_aperture | diameter | r1 | r2 | thickness,18737b322b23a36b,
+LA1614-C-ML,lens,Mounted assembly (see mounted-lenses.csv),not_recorded,,clear_aperture | diameter | r1 | r2 | thickness,aa1db999fbd2c826,
 LA1614-C,lens,Prescription only,not_recorded,,clear_aperture | diameter | r1 | r2 | thickness,cb438108cd9ea173,
 LA1614,lens,STEP measurement,agrees,diameter | edge_thickness | r1 | r2 | rim_lands | thickness,clear_aperture,344ca3ba9474044d,2f41cb86068e956b43aa8a2774023ac8defc5ccfca197db25ac7561d506454a2
-LA1616-A-ML,lens,Mounted assembly (see mounted-lenses.csv),not_recorded,,clear_aperture | diameter | r1 | r2 | thickness,d6f840f8be3f46cb,
+LA1616-A-ML,lens,Mounted assembly (see mounted-lenses.csv),not_recorded,,clear_aperture | diameter | r1 | r2 | thickness,86d99a56d5ca3834,
 LA1616-A,lens,STEP measurement,agrees,diameter | edge_thickness | r1 | r2 | rim_lands | thickness,clear_aperture,ebf4518fd239e51d,1ce42972e320b649716416d1b91e3a333855d5da2d90b51f5d6b37f687788a81
 LA1616-AB,lens,Prescription only,not_recorded,,clear_aperture | diameter | r1 | r2 | thickness,1fe8becadfbda2d2,
-LA1616-B-ML,lens,Mounted assembly (see mounted-lenses.csv),not_recorded,,clear_aperture | diameter | r1 | r2 | thickness,90806fd464bcce4c,
+LA1616-B-ML,lens,Mounted assembly (see mounted-lenses.csv),not_recorded,,clear_aperture | diameter | r1 | r2 | thickness,ee3ced33f82a375d,
 LA1616-B,lens,STEP measurement,agrees,diameter | edge_thickness | r1 | r2 | rim_lands | thickness,clear_aperture,a3741d60c909e5c8,0a2cb7d2723eec0a13543bbe2a75b6122e83df122f30c9bd3896063093cd99b6
-LA1616-C-ML,lens,Mounted assembly (see mounted-lenses.csv),not_recorded,,clear_aperture | diameter | r1 | r2 | thickness,4deee71878309837,
+LA1616-C-ML,lens,Mounted assembly (see mounted-lenses.csv),not_recorded,,clear_aperture | diameter | r1 | r2 | thickness,97f03ae44dc93542,
 LA1616-C,lens,Prescription only,not_recorded,,clear_aperture | diameter | r1 | r2 | thickness,166814eefa82bfec,
 LA1616,lens,STEP measurement,agrees,diameter | edge_thickness | r1 | r2 | rim_lands | thickness,clear_aperture,7ef32f9f014bb903,5a1d074be0738dfcd5bad18bf78f2a9b2e21bc094b0bb6c56be3437638dbe50e
-LA1630-A-ML,lens,Mounted assembly (see mounted-lenses.csv),not_recorded,,clear_aperture | diameter | r1 | r2 | thickness,8e1fe805db19f92a,
+LA1630-A-ML,lens,Mounted assembly (see mounted-lenses.csv),not_recorded,,clear_aperture | diameter | r1 | r2 | thickness,6b780f80ac0a0eae,
 LA1630-A,lens,STEP measurement,agrees,diameter | edge_thickness | r1 | r2 | rim_lands | thickness,clear_aperture,0f356067033019a0,4253b8589689f4e8390703eef9f4643860a23e305b4ab19e9fe9069564f1dae4
 LA1630-AB,lens,Prescription only,not_recorded,,clear_aperture | diameter | r1 | r2 | thickness,5053caaeec0f9be0,
-LA1630-B-ML,lens,Mounted assembly (see mounted-lenses.csv),not_recorded,,clear_aperture | diameter | r1 | r2 | thickness,482db77a44ea9bda,
+LA1630-B-ML,lens,Mounted assembly (see mounted-lenses.csv),not_recorded,,clear_aperture | diameter | r1 | r2 | thickness,47f918b721e37183,
 LA1630-B,lens,STEP measurement,agrees,diameter | edge_thickness | r1 | r2 | rim_lands | thickness,clear_aperture,f99a139a66b78757,5a9a7e79ca235bcd44f6c41fd354b9fff4c6563cdb0e7faeb275fb4514a66e1c
-LA1630-C-ML,lens,Mounted assembly (see mounted-lenses.csv),not_recorded,,clear_aperture | diameter | r1 | r2 | thickness,eede5f91d1b62121,
+LA1630-C-ML,lens,Mounted assembly (see mounted-lenses.csv),not_recorded,,clear_aperture | diameter | r1 | r2 | thickness,2e50c603143e8957,
 LA1630-C,lens,Prescription only,not_recorded,,clear_aperture | diameter | r1 | r2 | thickness,c960e6adf7b9ef2a,
-LA1631-A-ML,lens,Mounted assembly (see mounted-lenses.csv),not_recorded,,clear_aperture | diameter | r1 | r2 | thickness,0c2965611a3358e8,
+LA1631-A-ML,lens,Mounted assembly (see mounted-lenses.csv),not_recorded,,clear_aperture | diameter | r1 | r2 | thickness,fb445387b11baac2,
 LA1631-A,lens,STEP measurement,agrees,diameter | edge_thickness | r1 | r2 | rim_lands | thickness,clear_aperture,3bea288527f5e9a5,d920b4c1496f6d162dea85d71408a957897a9f451ac2e50fc1e18332d0198d7f
 LA1631-AB,lens,Prescription only,not_recorded,,clear_aperture | diameter | r1 | r2 | thickness,be75e6d50ddabd15,
-LA1631-B-ML,lens,Mounted assembly (see mounted-lenses.csv),not_recorded,,clear_aperture | diameter | r1 | r2 | thickness,b0203c741453d01e,
+LA1631-B-ML,lens,Mounted assembly (see mounted-lenses.csv),not_recorded,,clear_aperture | diameter | r1 | r2 | thickness,848d8c4f1e7332de,
 LA1631-B,lens,STEP measurement,agrees,diameter | edge_thickness | r1 | r2 | rim_lands | thickness,clear_aperture,3df3290b951cda28,f9374fab00c7b2737ac5fc3d47501a799546c3ff640319f7530a241c04be0804
-LA1631-C-ML,lens,Mounted assembly (see mounted-lenses.csv),not_recorded,,clear_aperture | diameter | r1 | r2 | thickness,de43a9325cb8c956,
+LA1631-C-ML,lens,Mounted assembly (see mounted-lenses.csv),not_recorded,,clear_aperture | diameter | r1 | r2 | thickness,9672caa2552d42f8,
 LA1631-C,lens,Prescription only,not_recorded,,clear_aperture | diameter | r1 | r2 | thickness,a144c77b3abb21b7,
-LA1632-A-ML,lens,Mounted assembly (see mounted-lenses.csv),not_recorded,,clear_aperture | diameter | r1 | r2 | thickness,bdb2d707d8173f69,
+LA1632-A-ML,lens,Mounted assembly (see mounted-lenses.csv),not_recorded,,clear_aperture | diameter | r1 | r2 | thickness,b5f81c272f1270a5,
 LA1632-A,lens,STEP measurement,agrees,diameter | edge_thickness | r1 | r2 | rim_lands | thickness,clear_aperture,e2bb92e329fa7b03,dcffaf657c1994ff238ca812526507b3a6a93e17721edad584d87735bc4f0e2b
 LA1632-AB,lens,Prescription only,not_recorded,,clear_aperture | diameter | r1 | r2 | thickness,13888489b3e7bf0a,
-LA1632-B-ML,lens,Mounted assembly (see mounted-lenses.csv),not_recorded,,clear_aperture | diameter | r1 | r2 | thickness,8a69c05b8b079cb5,
+LA1632-B-ML,lens,Mounted assembly (see mounted-lenses.csv),not_recorded,,clear_aperture | diameter | r1 | r2 | thickness,55c1faf08dca78ce,
 LA1632-B,lens,STEP measurement,agrees,diameter | edge_thickness | r1 | r2 | rim_lands | thickness,clear_aperture,b223f2077d7a99a3,0accccd5af8d37792562b99a87ec521dcc76af4a781d21b458780eae58705103
-LA1632-C-ML,lens,Mounted assembly (see mounted-lenses.csv),not_recorded,,clear_aperture | diameter | r1 | r2 | thickness,1a97e8fd1dc33fc3,
+LA1632-C-ML,lens,Mounted assembly (see mounted-lenses.csv),not_recorded,,clear_aperture | diameter | r1 | r2 | thickness,9625de8beef94e1b,
 LA1632-C,lens,Prescription only,not_recorded,,clear_aperture | diameter | r1 | r2 | thickness,4a463b38e6a54823,
-LA1633-A-ML,lens,Mounted assembly (see mounted-lenses.csv),not_recorded,,clear_aperture | diameter | r1 | r2 | thickness,676a48cada5bcf18,
+LA1633-A-ML,lens,Mounted assembly (see mounted-lenses.csv),not_recorded,,clear_aperture | diameter | r1 | r2 | thickness,ed606f8e6513b2af,
 LA1633-A,lens,STEP measurement,agrees,diameter | edge_thickness | r1 | r2 | rim_lands | thickness,clear_aperture,5ec3d1b46a89c932,abc7f3af5d9045b08c8a7a26ad22dce1d9b887894ab8e0e716c3ff7a78666a8a
 LA1633-AB,lens,Prescription only,not_recorded,,clear_aperture | diameter | r1 | r2 | thickness,6a8f2386bd016e12,
-LA1633-B-ML,lens,Mounted assembly (see mounted-lenses.csv),not_recorded,,clear_aperture | diameter | r1 | r2 | thickness,1dc9f65d5203c73f,
+LA1633-B-ML,lens,Mounted assembly (see mounted-lenses.csv),not_recorded,,clear_aperture | diameter | r1 | r2 | thickness,09b0abf72c0fa533,
 LA1633-B,lens,STEP measurement,agrees,diameter | edge_thickness | r1 | r2 | rim_lands | thickness,clear_aperture,c6883261173555eb,6e0130f8ba3c62fb8188aab2b270af3a9475f5600694cca24f5e68acb0fe57c5
-LA1633-C-ML,lens,Mounted assembly (see mounted-lenses.csv),not_recorded,,clear_aperture | diameter | r1 | r2 | thickness,7630600b96488e78,
+LA1633-C-ML,lens,Mounted assembly (see mounted-lenses.csv),not_recorded,,clear_aperture | diameter | r1 | r2 | thickness,280b3a1f504c6b0e,
 LA1633-C,lens,Prescription only,not_recorded,,clear_aperture | diameter | r1 | r2 | thickness,3622cb3838bf8eeb,
-LA1708-A-ML,lens,Mounted assembly (see mounted-lenses.csv),not_recorded,,clear_aperture | diameter | r1 | r2 | thickness,3db3056c656fc3c4,
+LA1708-A-ML,lens,Mounted assembly (see mounted-lenses.csv),not_recorded,,clear_aperture | diameter | r1 | r2 | thickness,a95e245cb8ed6a8c,
 LA1708-A,lens,STEP measurement,agrees,diameter | edge_thickness | r1 | r2 | rim_lands | thickness,clear_aperture,36342993af541024,df449d4e71ed1763ad9cfe2623445fc449a1d4c92824d61cb53f899929bde268
-LA1708-B-ML,lens,Mounted assembly (see mounted-lenses.csv),not_recorded,,clear_aperture | diameter | r1 | r2 | thickness,1aeb51fea6abb422,
+LA1708-B-ML,lens,Mounted assembly (see mounted-lenses.csv),not_recorded,,clear_aperture | diameter | r1 | r2 | thickness,bbd39c91b262730f,
 LA1708-B,lens,STEP measurement,agrees,diameter | edge_thickness | r1 | r2 | thickness,clear_aperture,f3a254d0af2142d3,34a44d044e135916a614424bfc5ce6de67592764436d7a3027bdb47fcbe3266c
-LA1708-C-ML,lens,Mounted assembly (see mounted-lenses.csv),not_recorded,,clear_aperture | diameter | r1 | r2 | thickness,1d033c47700b0729,
+LA1708-C-ML,lens,Mounted assembly (see mounted-lenses.csv),not_recorded,,clear_aperture | diameter | r1 | r2 | thickness,d970cda3cbb54a4e,
 LA1708-C,lens,STEP measurement,agrees,diameter | edge_thickness | r1 | r2 | rim_lands | thickness,clear_aperture,77938119abbb2339,b3a0d100891a91f2abd944e85661257cf382c80d8f9e22c783d041b3e2cee1f3
 LA1708,lens,STEP measurement,agrees,diameter | edge_thickness | r1 | r2 | rim_lands | thickness,clear_aperture,91e10eb1d6cdf5e9,3d02224f66d0f11191fd72a6f896428c90b2aa6e4c135cc98b39f6e330114d3e
-LA1725-A-ML,lens,Mounted assembly (see mounted-lenses.csv),not_recorded,,clear_aperture | diameter | r1 | r2 | thickness,ea6d6384b21594fa,
+LA1725-A-ML,lens,Mounted assembly (see mounted-lenses.csv),not_recorded,,clear_aperture | diameter | r1 | r2 | thickness,1f089ff6631596bb,
 LA1725-A,lens,STEP measurement,agrees,diameter | edge_thickness | r1 | r2 | thickness,clear_aperture,694629bd561334c3,1c9432a4a1d2adff47f31d4655bc4fb09d1540e342321941e9a42a184ea023b0
-LA1725-AB-ML,lens,Mounted assembly (see mounted-lenses.csv),not_recorded,,clear_aperture | diameter | r1 | r2 | thickness,b007d51e898fa420,
+LA1725-AB-ML,lens,Mounted assembly (see mounted-lenses.csv),not_recorded,,clear_aperture | diameter | r1 | r2 | thickness,5fc0ec79911e7bbd,
 LA1725-AB,lens,Prescription only,not_recorded,,clear_aperture | diameter | r1 | r2 | thickness,fc364b5f3357d0da,
-LA1725-B-ML,lens,Mounted assembly (see mounted-lenses.csv),not_recorded,,clear_aperture | diameter | r1 | r2 | thickness,2fb8ef6e9eb4353b,
+LA1725-B-ML,lens,Mounted assembly (see mounted-lenses.csv),not_recorded,,clear_aperture | diameter | r1 | r2 | thickness,02002fbd037521d4,
 LA1725-B,lens,STEP measurement,agrees,diameter | edge_thickness | r1 | r2 | thickness,clear_aperture,cf681328f417aba6,09e876f9f60af7267bc21f202b9cc3d212898a545aceb3f10002ae70f909ec57
-LA1725-C-ML,lens,Mounted assembly (see mounted-lenses.csv),not_recorded,,clear_aperture | diameter | r1 | r2 | thickness,45aa7bf375f316e5,
+LA1725-C-ML,lens,Mounted assembly (see mounted-lenses.csv),not_recorded,,clear_aperture | diameter | r1 | r2 | thickness,93ee7793e8bd6216,
 LA1725-C,lens,Prescription only,not_recorded,,clear_aperture | diameter | r1 | r2 | thickness,f7a5fe93396bd836,
-LA1725-ML,lens,Mounted assembly (see mounted-lenses.csv),not_recorded,,clear_aperture | diameter | r1 | r2 | thickness,69a40942bb146236,
+LA1725-ML,lens,Mounted assembly (see mounted-lenses.csv),not_recorded,,clear_aperture | diameter | r1 | r2 | thickness,eef7444ecf9d4f20,
 LA1725,lens,STEP measurement,agrees,diameter | edge_thickness | r1 | r2 | rim_lands | thickness,clear_aperture,fedcf4b63f1e0614,8ea5c75d1886134baca8ba858b84c32b3045854d1e4d56f5cdde7ae96c6ab1a7
 LA1805-633,lens,Prescription only,not_recorded,,clear_aperture | diameter | r1 | r2 | thickness,25533e0364510ccb,
 LA1805-780,lens,Prescription only,not_recorded,,clear_aperture | diameter | r1 | r2 | thickness,33fe7577d256e0e8,
-LA1805-A-ML,lens,Mounted assembly (see mounted-lenses.csv),not_recorded,,clear_aperture | diameter | r1 | r2 | thickness,532c12d23c28c338,
+LA1805-A-ML,lens,Mounted assembly (see mounted-lenses.csv),not_recorded,,clear_aperture | diameter | r1 | r2 | thickness,3eb5776f0a8c8c72,
 LA1805-A,lens,STEP measurement,agrees,diameter | edge_thickness | r1 | r2 | thickness,clear_aperture,5b7ae8a54949a173,5d247363e7b0d0cb315b8f072b8eb5c398a54fd0de895a6187da95e4b09c1e59
-LA1805-AB-ML,lens,Mounted assembly (see mounted-lenses.csv),not_recorded,,clear_aperture | diameter | r1 | r2 | thickness,17935c83645f3dc5,
+LA1805-AB-ML,lens,Mounted assembly (see mounted-lenses.csv),not_recorded,,clear_aperture | diameter | r1 | r2 | thickness,af027bbb118b98d4,
 LA1805-AB,lens,Prescription only,not_recorded,,clear_aperture | diameter | r1 | r2 | thickness,025f0fd301ad77f0,
-LA1805-B-ML,lens,Mounted assembly (see mounted-lenses.csv),not_recorded,,clear_aperture | diameter | r1 | r2 | thickness,c9b7869c740ccff9,
+LA1805-B-ML,lens,Mounted assembly (see mounted-lenses.csv),not_recorded,,clear_aperture | diameter | r1 | r2 | thickness,cf099f3ac1b625a3,
 LA1805-B,lens,STEP measurement,agrees,diameter | edge_thickness | r1 | r2 | thickness,clear_aperture,c38b6050e8e75131,a24f4d06d7bd363d6f0e090b33e4364945aeaa71ec1bf4d9a3391773f4b68a2a
-LA1805-C-ML,lens,Mounted assembly (see mounted-lenses.csv),not_recorded,,clear_aperture | diameter | r1 | r2 | thickness,d5e4ef6e4bbbaefc,
+LA1805-C-ML,lens,Mounted assembly (see mounted-lenses.csv),not_recorded,,clear_aperture | diameter | r1 | r2 | thickness,eee92aa71c05ec8b,
 LA1805-C,lens,Prescription only,not_recorded,,clear_aperture | diameter | r1 | r2 | thickness,f81cccbd3babae5d,
 LA1805-YAG,lens,Prescription only,not_recorded,,clear_aperture | diameter | r1 | r2 | thickness,99f552a3e2c8bd68,
 LA1908-633,lens,Prescription only,not_recorded,,clear_aperture | diameter | r1 | r2 | thickness,17c5983263fa2c6b,
 LA1908-780,lens,Prescription only,not_recorded,,clear_aperture | diameter | r1 | r2 | thickness,113d1430e7f64a3b,
-LA1908-A-ML,lens,Mounted assembly (see mounted-lenses.csv),not_recorded,,clear_aperture | diameter | r1 | r2 | thickness,765546dd951b77df,
+LA1908-A-ML,lens,Mounted assembly (see mounted-lenses.csv),not_recorded,,clear_aperture | diameter | r1 | r2 | thickness,e6b9800df57f1b08,
 LA1908-A,lens,STEP measurement,agrees,diameter | edge_thickness | r1 | r2 | thickness,clear_aperture,a80ef16e1c5dffe0,cc19a971532a3c0832bcf2f01cdbe1df1a1fab5915de1755fa900f16f78b5004
-LA1908-AB-ML,lens,Mounted assembly (see mounted-lenses.csv),not_recorded,,clear_aperture | diameter | r1 | r2 | thickness,61c3b3d64002b65f,
+LA1908-AB-ML,lens,Mounted assembly (see mounted-lenses.csv),not_recorded,,clear_aperture | diameter | r1 | r2 | thickness,0cd513f8f5bbffaf,
 LA1908-AB,lens,Prescription only,not_recorded,,clear_aperture | diameter | r1 | r2 | thickness,dc4d1c077492fef9,
-LA1908-B-ML,lens,Mounted assembly (see mounted-lenses.csv),not_recorded,,clear_aperture | diameter | r1 | r2 | thickness,0bed406b669db4ed,
+LA1908-B-ML,lens,Mounted assembly (see mounted-lenses.csv),not_recorded,,clear_aperture | diameter | r1 | r2 | thickness,9022ff8d525fea2b,
 LA1908-B,lens,STEP measurement,agrees,diameter | edge_thickness | r1 | r2 | thickness,clear_aperture,3bcdd17c2fda7170,cad8ac0872de0856a381f7af1cf930998b722c7dfcf9b37ed4000a2680ce88b0
-LA1908-C-ML,lens,Mounted assembly (see mounted-lenses.csv),not_recorded,,clear_aperture | diameter | r1 | r2 | thickness,319f137ee1872dd5,
+LA1908-C-ML,lens,Mounted assembly (see mounted-lenses.csv),not_recorded,,clear_aperture | diameter | r1 | r2 | thickness,4d472343f8eb659c,
 LA1908-C,lens,Prescription only,not_recorded,,clear_aperture | diameter | r1 | r2 | thickness,cb48457a45e43f4b,
 LA1908-YAG,lens,Prescription only,not_recorded,,clear_aperture | diameter | r1 | r2 | thickness,0d463b6e36a16bbe,
 LA1908,lens,STEP measurement,agrees,diameter | edge_thickness | r1 | r2 | thickness,clear_aperture,41d40b7e4191536b,77f8ce59672817e467a4b53ef9f1691727f5d922518b3dea2750015939f2523b
-LA1951-A-ML,lens,Mounted assembly (see mounted-lenses.csv),not_recorded,,clear_aperture | diameter | r1 | r2 | thickness,9733085c2c9a5561,
+LA1951-A-ML,lens,Mounted assembly (see mounted-lenses.csv),not_recorded,,clear_aperture | diameter | r1 | r2 | thickness,8e04e3a55397f2a9,
 LA1951-A,lens,STEP measurement,agrees,diameter | edge_thickness | r1 | r2 | rim_lands | thickness,clear_aperture,14554f41d83b2d6b,f372b1a0f55da7fa846b0e6d90ee6c8b48a56f2aba7fb4452212660fee0e642b
-LA1951-AB-ML,lens,Mounted assembly (see mounted-lenses.csv),not_recorded,,clear_aperture | diameter | r1 | r2 | thickness,21ac0cf04c534d87,
+LA1951-AB-ML,lens,Mounted assembly (see mounted-lenses.csv),not_recorded,,clear_aperture | diameter | r1 | r2 | thickness,d6931c51575d189a,
 LA1951-AB,lens,Prescription only,not_recorded,,clear_aperture | diameter | r1 | r2 | thickness,36e7c8481cd9ca9a,
-LA1951-B-ML,lens,Mounted assembly (see mounted-lenses.csv),not_recorded,,clear_aperture | diameter | r1 | r2 | thickness,c9bbee38d0b7fe40,
+LA1951-B-ML,lens,Mounted assembly (see mounted-lenses.csv),not_recorded,,clear_aperture | diameter | r1 | r2 | thickness,93947cfe11a3f361,
 LA1951-B,lens,STEP measurement,agrees,diameter | edge_thickness | r1 | r2 | rim_lands | thickness,clear_aperture,083172a384c0ead0,d658967ff8822a32b0200167354a02616b1c54fa0c51bb5bfcdfd8e175a68b8a
 LA1951-C,lens,STEP measurement,agrees,diameter | edge_thickness | r1 | r2 | rim_lands | thickness,clear_aperture,617d3b3e3ab14c31,3c1e6adee3ff5451c8b95bc26ec7e938fe6f9c59db297688c8551c7f3cdd6f73
 LA1951,lens,STEP measurement,agrees,diameter | edge_thickness | r1 | r2 | rim_lands | thickness,clear_aperture,ef33e0cf12e9f164,e696325080161326c0869f9b8630d7e9a490dce7ea05160e7fca87acec72800d
 LA1978-633,lens,Prescription only,not_recorded,,clear_aperture | diameter | r1 | r2 | thickness,1e16c5c61b525820,
 LA1978-780,lens,Prescription only,not_recorded,,clear_aperture | diameter | r1 | r2 | thickness,5d4ced0fc2cd3832,
-LA1978-A-ML,lens,Mounted assembly (see mounted-lenses.csv),not_recorded,,clear_aperture | diameter | r1 | r2 | thickness,e7001c3f25bd2b3a,
+LA1978-A-ML,lens,Mounted assembly (see mounted-lenses.csv),not_recorded,,clear_aperture | diameter | r1 | r2 | thickness,5b905e1f13faed5a,
 LA1978-A,lens,STEP measurement,agrees,diameter | edge_thickness | r1 | r2 | thickness,clear_aperture,7b7d6ba218acf50d,b2d11af3939205f074a082d63020beaa53f10b397b440c0f9097087477bb3ab0
-LA1978-AB-ML,lens,Mounted assembly (see mounted-lenses.csv),not_recorded,,clear_aperture | diameter | r1 | r2 | thickness,05139001843e8e0a,
+LA1978-AB-ML,lens,Mounted assembly (see mounted-lenses.csv),not_recorded,,clear_aperture | diameter | r1 | r2 | thickness,8ea96bf9196968c9,
 LA1978-AB,lens,Prescription only,not_recorded,,clear_aperture | diameter | r1 | r2 | thickness,3c18c764ba9c685c,
-LA1978-B-ML,lens,Mounted assembly (see mounted-lenses.csv),not_recorded,,clear_aperture | diameter | r1 | r2 | thickness,f269c7a8bdcb22be,
+LA1978-B-ML,lens,Mounted assembly (see mounted-lenses.csv),not_recorded,,clear_aperture | diameter | r1 | r2 | thickness,2e439f736eccb71b,
 LA1978-B,lens,STEP measurement,agrees,diameter | edge_thickness | r1 | r2 | thickness,clear_aperture,ff3eb8b2a461f6a9,5cae0add42c602a6aac2181dc6ebeaf069a98aa8a30a84d9bad1036bc20f5f1d
-LA1978-C-ML,lens,Mounted assembly (see mounted-lenses.csv),not_recorded,,clear_aperture | diameter | r1 | r2 | thickness,580b02fe6374c328,
+LA1978-C-ML,lens,Mounted assembly (see mounted-lenses.csv),not_recorded,,clear_aperture | diameter | r1 | r2 | thickness,d789bd04d37d523c,
 LA1978-C,lens,Prescription only,not_recorded,,clear_aperture | diameter | r1 | r2 | thickness,a9e66d40e1f4c817,
 LA1978-YAG,lens,Prescription only,not_recorded,,clear_aperture | diameter | r1 | r2 | thickness,638cb0a6e94a7ca2,
-LA1979-A-ML,lens,Mounted assembly (see mounted-lenses.csv),not_recorded,,clear_aperture | diameter | r1 | r2 | thickness,50078a4d1963e746,
+LA1979-A-ML,lens,Mounted assembly (see mounted-lenses.csv),not_recorded,,clear_aperture | diameter | r1 | r2 | thickness,a74f36574ce8421d,
 LA1979-A,lens,STEP measurement,agrees,diameter | edge_thickness | r1 | r2 | thickness,clear_aperture,b05c267ca98c1696,a2ecb1ba212d1fc49f80218bb9774cfe3f7fc25f97839bd92928b73823c8edae
-LA1979-AB-ML,lens,Mounted assembly (see mounted-lenses.csv),not_recorded,,clear_aperture | diameter | r1 | r2 | thickness,6143f18e8a211b01,
+LA1979-AB-ML,lens,Mounted assembly (see mounted-lenses.csv),not_recorded,,clear_aperture | diameter | r1 | r2 | thickness,cd539c165f0b0950,
 LA1979-AB,lens,Prescription only,not_recorded,,clear_aperture | diameter | r1 | r2 | thickness,bcdb567225081fbd,
-LA1979-B-ML,lens,Mounted assembly (see mounted-lenses.csv),not_recorded,,clear_aperture | diameter | r1 | r2 | thickness,10e486010935c489,
+LA1979-B-ML,lens,Mounted assembly (see mounted-lenses.csv),not_recorded,,clear_aperture | diameter | r1 | r2 | thickness,46f497c7ca08dcca,
 LA1979-B,lens,STEP measurement,agrees,diameter | edge_thickness | r1 | r2 | thickness,clear_aperture,0aae67a684740d61,90725a8e52370bdffc92f856a590c6fb18704bbf072bdfe4adff242612b6a0ba
-LA1979-C-ML,lens,Mounted assembly (see mounted-lenses.csv),not_recorded,,clear_aperture | diameter | r1 | r2 | thickness,cfef0e026589521a,
+LA1979-C-ML,lens,Mounted assembly (see mounted-lenses.csv),not_recorded,,clear_aperture | diameter | r1 | r2 | thickness,e9a16412f83b4fe2,
 LA1979-C,lens,Prescription only,not_recorded,,clear_aperture | diameter | r1 | r2 | thickness,6a97fd9b442aae71,
-LA1979-ML,lens,Mounted assembly (see mounted-lenses.csv),not_recorded,,clear_aperture | diameter | r1 | r2 | thickness,ad1924e08db77d60,
+LA1979-ML,lens,Mounted assembly (see mounted-lenses.csv),not_recorded,,clear_aperture | diameter | r1 | r2 | thickness,e6042ec20f137093,
 LA1979,lens,STEP measurement,agrees,diameter | edge_thickness | r1 | r2 | rim_lands | thickness,clear_aperture,94277ec5456b1587,8275dd470ff0571541e50aa485043088afab016f4cad814b2d8ecac7f98b1a4c
-LA1986-A-ML,lens,Mounted assembly (see mounted-lenses.csv),not_recorded,,clear_aperture | diameter | r1 | r2 | thickness,d163257a780534dc,
+LA1986-A-ML,lens,Mounted assembly (see mounted-lenses.csv),not_recorded,,clear_aperture | diameter | r1 | r2 | thickness,71a0a833fe45da7b,
 LA1986-A,lens,STEP measurement,agrees,diameter | edge_thickness | r1 | r2 | thickness,clear_aperture,f7ce0a2e7db8b8f3,7a303a33cdcc9101b62f0b1dbd59ae488969e86ee2d7a666d7b779335ef01ca5
-LA1986-AB-ML,lens,Mounted assembly (see mounted-lenses.csv),not_recorded,,clear_aperture | diameter | r1 | r2 | thickness,fd5426f15b1e91df,
+LA1986-AB-ML,lens,Mounted assembly (see mounted-lenses.csv),not_recorded,,clear_aperture | diameter | r1 | r2 | thickness,1863ff9d73eab26f,
 LA1986-AB,lens,Prescription only,not_recorded,,clear_aperture | diameter | r1 | r2 | thickness,affb62144ae66b90,
-LA1986-B-ML,lens,Mounted assembly (see mounted-lenses.csv),not_recorded,,clear_aperture | diameter | r1 | r2 | thickness,b5d8937ba5cb6fbb,
+LA1986-B-ML,lens,Mounted assembly (see mounted-lenses.csv),not_recorded,,clear_aperture | diameter | r1 | r2 | thickness,b4bdf9238be5e7d2,
 LA1986-B,lens,STEP measurement,agrees,diameter | edge_thickness | r1 | r2 | thickness,clear_aperture,d9c7ef302787b467,ba728fef740daf71f9084e46176a5e96fee915d4dd3f828943dede8c2c2f8281
-LA1986-C-ML,lens,Mounted assembly (see mounted-lenses.csv),not_recorded,,clear_aperture | diameter | r1 | r2 | thickness,23133f94f0cb4ca8,
+LA1986-C-ML,lens,Mounted assembly (see mounted-lenses.csv),not_recorded,,clear_aperture | diameter | r1 | r2 | thickness,4dc84f8cc12b125a,
 LA1986-C,lens,Prescription only,not_recorded,,clear_aperture | diameter | r1 | r2 | thickness,b8cfbfa7231a3627,
 LA4001,lens,STEP measurement,agrees,diameter | edge_thickness | r1 | r2 | thickness,clear_aperture,57e6cdb352605ff7,7ce84cf9203ca1e8ec49e7e7a07eab3ccba0fa6c80bdbd2490976764fc8ebb6d
 LA4002,lens,STEP measurement,agrees,diameter | edge_thickness | r1 | r2 | thickness,clear_aperture,d4a089cb34d83c05,27bb191f86630fecc382e2d222ae8fd8d0e5a87b8f5ef2b7806faa96aeb41bda
@@ -697,73 +697,73 @@ LB1945-A,lens,STEP measurement,agrees,diameter | edge_thickness | r1 | r2 | thic
 LB1945-AB,lens,Prescription only,not_recorded,,clear_aperture | diameter | r1 | r2 | thickness,4d45bd0ed58d28f4,
 LB1945-B,lens,STEP measurement,agrees,diameter | edge_thickness | r1 | r2 | thickness,clear_aperture,64441867ce63a2b9,4b1e158cfb73ee657be9411bf45cdc6b93146fe47973aa7fda5e4174a5623c8b
 LB1945-C,lens,Prescription only,not_recorded,,clear_aperture | diameter | r1 | r2 | thickness,92b0f932ccda62d5,
-LC1054-A-ML,lens,Mounted assembly (see mounted-lenses.csv),not_recorded,,clear_aperture | diameter | r1 | r2 | thickness,62ef1aabc08f7f2c,
+LC1054-A-ML,lens,Mounted assembly (see mounted-lenses.csv),not_recorded,,clear_aperture | diameter | r1 | r2 | thickness,c309c282cc7adc76,
 LC1054-A,lens,STEP measurement,agrees,diameter | edge_thickness | r1 | r2 | thickness,clear_aperture,9407e8ee3404b64f,eb1e39da79aefb389b43aa1dbca3d6653c8efae459ae7b72077a139daf3f943b
-LC1054-B-ML,lens,Mounted assembly (see mounted-lenses.csv),not_recorded,,clear_aperture | diameter | r1 | r2 | thickness,c9d668b5b23ac2f5,
+LC1054-B-ML,lens,Mounted assembly (see mounted-lenses.csv),not_recorded,,clear_aperture | diameter | r1 | r2 | thickness,4ae7b883f0f12fa4,
 LC1054-B,lens,STEP measurement,agrees,diameter | edge_thickness | r1 | r2 | thickness,clear_aperture,d32c25f28e81f9ab,e300debe1e3a76d87ccd302051d342eee5fc3d5c1d221a4583768b3d5f285f59
-LC1054-C-ML,lens,Mounted assembly (see mounted-lenses.csv),not_recorded,,clear_aperture | diameter | r1 | r2 | thickness,dd54053ebd7184e5,
+LC1054-C-ML,lens,Mounted assembly (see mounted-lenses.csv),not_recorded,,clear_aperture | diameter | r1 | r2 | thickness,0dd16fb39ce6d717,
 LC1054-C,lens,Prescription only,not_recorded,,clear_aperture | diameter | r1 | r2 | thickness,068ba2b8c4b81bc8,
-LC1054-ML,lens,Mounted assembly (see mounted-lenses.csv),not_recorded,,clear_aperture | diameter | r1 | r2 | thickness,e59d4ecf50c6cac8,
+LC1054-ML,lens,Mounted assembly (see mounted-lenses.csv),not_recorded,,clear_aperture | diameter | r1 | r2 | thickness,fb25ee19a9606dff,
 LC1054,lens,STEP measurement,agrees,diameter | edge_thickness | r1 | r2 | rim_lands | thickness,clear_aperture,4b1cad8a76f085d3,af8ee488e36a80e4f8a78fc8bcc2150dad5e9bfba4357578ad3497ceb6990e28
-LC1060-A-ML,lens,Mounted assembly (see mounted-lenses.csv),not_recorded,,clear_aperture | diameter | r1 | r2 | thickness,45b7c2f687b6e593,
+LC1060-A-ML,lens,Mounted assembly (see mounted-lenses.csv),not_recorded,,clear_aperture | diameter | r1 | r2 | thickness,74696bcd81eb7c2f,
 LC1060-A,lens,STEP measurement,agrees,diameter | edge_thickness | r1 | r2 | thickness,clear_aperture,5e9efcab3bb9edbd,3cd868e055971b3d4becbf7d8f89df66aaee596830936e7a6c1a22f0b2e63d25
-LC1060-B-ML,lens,Mounted assembly (see mounted-lenses.csv),not_recorded,,clear_aperture | diameter | r1 | r2 | thickness,be43d3c4f503654c,
+LC1060-B-ML,lens,Mounted assembly (see mounted-lenses.csv),not_recorded,,clear_aperture | diameter | r1 | r2 | thickness,7dc3acef37e967d3,
 LC1060-B,lens,STEP measurement,agrees,diameter | edge_thickness | r1 | r2 | thickness,clear_aperture,10237bb8745bf04d,844b3fa5779cfe84440898b92c520c3f55e23b57e3d4c9d9ab1376eb75e9bff1
-LC1060-C-ML,lens,Mounted assembly (see mounted-lenses.csv),not_recorded,,clear_aperture | diameter | r1 | r2 | thickness,689df6879479d8f7,
+LC1060-C-ML,lens,Mounted assembly (see mounted-lenses.csv),not_recorded,,clear_aperture | diameter | r1 | r2 | thickness,6170417249d12223,
 LC1060-C,lens,Prescription only,not_recorded,,clear_aperture | diameter | r1 | r2 | thickness,77a07348a049fbe7,
-LC1060-ML,lens,Mounted assembly (see mounted-lenses.csv),not_recorded,,clear_aperture | diameter | flat_rim_width | r1 | r2 | thickness,1ae0a77fd462f6d6,
+LC1060-ML,lens,Mounted assembly (see mounted-lenses.csv),not_recorded,,clear_aperture | diameter | flat_rim_width | r1 | r2 | thickness,e27ac1ae9c6b8308,
 LC1060,lens,STEP measurement,agrees,diameter | edge_thickness | r1 | r2 | rim_lands | thickness,clear_aperture,a623f4d6f27da7f3,7a59577b2ceb1e64b3f7d834667c9b867235fa40118e579ed7c1d9fea807c98f
-LC1093-A-ML,lens,Mounted assembly (see mounted-lenses.csv),not_recorded,,clear_aperture | diameter | r1 | r2 | thickness,903bc51831706a2c,
+LC1093-A-ML,lens,Mounted assembly (see mounted-lenses.csv),not_recorded,,clear_aperture | diameter | r1 | r2 | thickness,c96636c201bec84d,
 LC1093-A,lens,STEP measurement,agrees,diameter | edge_thickness | r1 | r2 | thickness,clear_aperture,2169cf65f28ec296,ad9375285bb0d2403c02c1b6a682810481e23a352159cb0dd2846bb4677cdb05
-LC1093-B-ML,lens,Mounted assembly (see mounted-lenses.csv),not_recorded,,clear_aperture | diameter | r1 | r2 | thickness,47b9521d41fa7cd6,
+LC1093-B-ML,lens,Mounted assembly (see mounted-lenses.csv),not_recorded,,clear_aperture | diameter | r1 | r2 | thickness,dfc03186163eb2ec,
 LC1093-B,lens,STEP measurement,agrees,diameter | edge_thickness | r1 | r2 | thickness,clear_aperture,49d33c6d88ab6c39,8ec0e6890bd2f060bacf1ea2bf0041ae32ad286bbdf7a69f7ffdc580ae745941
-LC1093-C-ML,lens,Mounted assembly (see mounted-lenses.csv),not_recorded,,clear_aperture | diameter | r1 | r2 | thickness,20daac5fc14ad529,
+LC1093-C-ML,lens,Mounted assembly (see mounted-lenses.csv),not_recorded,,clear_aperture | diameter | r1 | r2 | thickness,741906a585a3e8c1,
 LC1093-C,lens,Prescription only,not_recorded,,clear_aperture | diameter | r1 | r2 | thickness,77f156d06dd8a4ac,
-LC1093-ML,lens,Mounted assembly (see mounted-lenses.csv),not_recorded,,clear_aperture | diameter | r1 | r2 | thickness,8b8e68c235bca5e3,
+LC1093-ML,lens,Mounted assembly (see mounted-lenses.csv),not_recorded,,clear_aperture | diameter | r1 | r2 | thickness,248c1dcdbf53b3aa,
 LC1093,lens,STEP measurement,agrees,diameter | edge_thickness | r1 | r2 | rim_lands | thickness,clear_aperture,f2b461860dc27b4a,3547bc1c741a78c062210bc55ba5bcd4417b6d4da8fe6268f2056d6f417beef2
-LC1120-A-ML,lens,Mounted assembly (see mounted-lenses.csv),not_recorded,,clear_aperture | diameter | r1 | r2 | thickness,d00754c600161496,
+LC1120-A-ML,lens,Mounted assembly (see mounted-lenses.csv),not_recorded,,clear_aperture | diameter | r1 | r2 | thickness,0b31303c42c2932d,
 LC1120-A,lens,STEP measurement,agrees,diameter | edge_thickness | r1 | r2 | rim_lands | thickness,clear_aperture,0587e245934d8e0f,54e4b25a476664b488feb4d7255e1c2ccc4ab979a2a909f3aad643d5a71c64fc
-LC1120-B-ML,lens,Mounted assembly (see mounted-lenses.csv),not_recorded,,clear_aperture | diameter | r1 | r2 | thickness,b847461c0ef8a944,
+LC1120-B-ML,lens,Mounted assembly (see mounted-lenses.csv),not_recorded,,clear_aperture | diameter | r1 | r2 | thickness,b8f020cf13fbecff,
 LC1120-B,lens,STEP measurement,agrees,diameter | edge_thickness | r1 | r2 | rim_lands | thickness,clear_aperture,d6a011526c6bdfb1,b1cb06432e06bf4b7435ece6ff8a40e9212e6b8f9ec6bc0e1913a668687e3677
-LC1120-C-ML,lens,Mounted assembly (see mounted-lenses.csv),not_recorded,,clear_aperture | diameter | r1 | r2 | thickness,a571d7fe04be38e6,
+LC1120-C-ML,lens,Mounted assembly (see mounted-lenses.csv),not_recorded,,clear_aperture | diameter | r1 | r2 | thickness,85ae8b31e6cebe51,
 LC1120-C,lens,STEP measurement,agrees,diameter | edge_thickness | r1 | r2 | rim_lands | thickness,clear_aperture,7d1fb247c8c25cde,363cb8a0bdcae7ccb9d088b4837f942359becae8e7df424988fbb0106a154a2a
 LC1120,lens,STEP measurement,agrees,diameter | edge_thickness | r1 | r2 | rim_lands | thickness,clear_aperture,2e35a37894a94434,e431196a108be7a3d7ccb9f8e06593988ac6d96cd7341faca41d7df5feea7502
-LC1315-A-ML,lens,Mounted assembly (see mounted-lenses.csv),not_recorded,,clear_aperture | diameter | r1 | r2 | thickness,16c410d36f6bbf0d,
+LC1315-A-ML,lens,Mounted assembly (see mounted-lenses.csv),not_recorded,,clear_aperture | diameter | r1 | r2 | thickness,784ed8450269b460,
 LC1315-A,lens,STEP measurement,agrees,diameter | edge_thickness | r1 | r2 | rim_lands | thickness,clear_aperture,141a46c43cc0074f,1f905de640197a595dbdb8bfddb8a39dc52e05d48b929b5a9678f0f0df81826e
-LC1315-B-ML,lens,Mounted assembly (see mounted-lenses.csv),not_recorded,,clear_aperture | diameter | r1 | r2 | thickness,c060a2112d726f39,
+LC1315-B-ML,lens,Mounted assembly (see mounted-lenses.csv),not_recorded,,clear_aperture | diameter | r1 | r2 | thickness,5a0525490004b05f,
 LC1315-B,lens,STEP measurement,agrees,diameter | edge_thickness | r1 | r2 | rim_lands | thickness,clear_aperture,ea9515c474886f91,994e4bc0782eb8cb0647f543f1c3b11af8d2352607ffa6eeb7e150bebec95c6c
-LC1315-C-ML,lens,Mounted assembly (see mounted-lenses.csv),not_recorded,,clear_aperture | diameter | r1 | r2 | thickness,ec92f8f1b20aeb20,
+LC1315-C-ML,lens,Mounted assembly (see mounted-lenses.csv),not_recorded,,clear_aperture | diameter | r1 | r2 | thickness,59215de4c5f51096,
 LC1315-C,lens,Prescription only,not_recorded,,clear_aperture | diameter | r1 | r2 | thickness,b87b1f27db20014e,
-LC1315-ML,lens,Mounted assembly (see mounted-lenses.csv),not_recorded,,clear_aperture | diameter | r1 | r2 | thickness,3562d8d64c62442a,
+LC1315-ML,lens,Mounted assembly (see mounted-lenses.csv),not_recorded,,clear_aperture | diameter | r1 | r2 | thickness,0046fe219d566e44,
 LC1315,lens,STEP measurement,agrees,diameter | edge_thickness | r1 | r2 | rim_lands | thickness,clear_aperture,77c17bf5c43d179c,53f0e07d23638c6ea307db1cd1bb8c527b6e956afd383cbbcd834c225174ca2e
-LC1439-A-ML,lens,Mounted assembly (see mounted-lenses.csv),not_recorded,,clear_aperture | diameter | r1 | r2 | thickness,5e541f709f42adbe,
+LC1439-A-ML,lens,Mounted assembly (see mounted-lenses.csv),not_recorded,,clear_aperture | diameter | r1 | r2 | thickness,04ee5af3e1d6744e,
 LC1439-A,lens,STEP measurement,agrees,diameter | edge_thickness | r1 | r2 | thickness,clear_aperture,990c01abf0163719,582d2baae6c6528ed64dc7f4a12def3af3edc3abdf410703af6f633436731e42
-LC1439-B-ML,lens,Mounted assembly (see mounted-lenses.csv),not_recorded,,clear_aperture | diameter | r1 | r2 | thickness,61f6d541e15729a3,
+LC1439-B-ML,lens,Mounted assembly (see mounted-lenses.csv),not_recorded,,clear_aperture | diameter | r1 | r2 | thickness,8eea4047b52c21bb,
 LC1439-B,lens,STEP measurement,agrees,diameter | edge_thickness | r1 | r2 | thickness,clear_aperture,8465ff2b36ed4203,8cf0055e8995b61b5450825e5f7943e707a8cfa3db1a642fef859d9d1bc10f98
-LC1439-C-ML,lens,Mounted assembly (see mounted-lenses.csv),not_recorded,,clear_aperture | diameter | r1 | r2 | thickness,c1e682cb1b26227d,
+LC1439-C-ML,lens,Mounted assembly (see mounted-lenses.csv),not_recorded,,clear_aperture | diameter | r1 | r2 | thickness,fdf0c65a46716a7f,
 LC1439-C,lens,Prescription only,not_recorded,,clear_aperture | diameter | r1 | r2 | thickness,5486340e6ae30b76,
-LC1439-ML,lens,Mounted assembly (see mounted-lenses.csv),not_recorded,,clear_aperture | diameter | r1 | r2 | thickness,5f782e51ebe42dc4,
+LC1439-ML,lens,Mounted assembly (see mounted-lenses.csv),not_recorded,,clear_aperture | diameter | r1 | r2 | thickness,7722fefab7b781e0,
 LC1439,lens,STEP measurement,agrees,diameter | edge_thickness | r1 | r2 | rim_lands | thickness,clear_aperture,f1cc85a0ed874f33,5d6401d82e31af124fae20c1bb20fb8c01c0e86b225b6e6fbb1caa122466a649
-LC1582-A-ML,lens,Mounted assembly (see mounted-lenses.csv),not_recorded,,clear_aperture | diameter | r1 | r2 | thickness,261172753d65dee5,
+LC1582-A-ML,lens,Mounted assembly (see mounted-lenses.csv),not_recorded,,clear_aperture | diameter | r1 | r2 | thickness,6fa9d4797dee541b,
 LC1582-A,lens,STEP measurement,agrees,diameter | edge_thickness | r1 | r2 | thickness,clear_aperture,0f3d359ea85a47a7,617aee93bd70e445b20d5b49afb345d0fc83803815199e126bbcf745b32a9b43
-LC1582-B-ML,lens,Mounted assembly (see mounted-lenses.csv),not_recorded,,clear_aperture | diameter | r1 | r2 | thickness,e1d85193422071ef,
+LC1582-B-ML,lens,Mounted assembly (see mounted-lenses.csv),not_recorded,,clear_aperture | diameter | r1 | r2 | thickness,5edbdb11c16a2857,
 LC1582-B,lens,STEP measurement,agrees,diameter | edge_thickness | r1 | r2 | thickness,clear_aperture,cbc93cb96b37ecd2,227f9e4333d40ed0362a5d8b428ea9443c3f5e68d5ef862d0deee066e325c821
-LC1582-C-ML,lens,Mounted assembly (see mounted-lenses.csv),not_recorded,,clear_aperture | diameter | r1 | r2 | thickness,f6944364f6602d93,
+LC1582-C-ML,lens,Mounted assembly (see mounted-lenses.csv),not_recorded,,clear_aperture | diameter | r1 | r2 | thickness,361a3377f8e836e9,
 LC1582-C,lens,STEP measurement,agrees,diameter | edge_thickness | r1 | r2 | thickness,clear_aperture,0e967a4c8ccd9a50,d8c3a3840eccccfba01b066fdb01219c81a3d9635c07b854f99f0fa10b674eb0
 LC1582,lens,STEP measurement,agrees,diameter | edge_thickness | r1 | r2 | thickness,clear_aperture,95c19c7bc80c1d93,367fd4d9a0e274d6c5b9a09b288bacd6e2e3d6ad778a1d768d2316999fe6ce8a
-LC1611-A-ML,lens,Mounted assembly (see mounted-lenses.csv),not_recorded,,clear_aperture | diameter | r1 | r2 | thickness,f7fcff7ab4ce6847,
+LC1611-A-ML,lens,Mounted assembly (see mounted-lenses.csv),not_recorded,,clear_aperture | diameter | r1 | r2 | thickness,044ff1478af9be0b,
 LC1611-A,lens,STEP measurement,agrees,diameter | edge_thickness | r1 | r2 | thickness,clear_aperture,cab8e9b58f9e38d0,68ad3979bef087dfb1cf4dc428f81ed91e3282e1ae49a9542cf5926e60ddcf84
-LC1611-B-ML,lens,Mounted assembly (see mounted-lenses.csv),not_recorded,,clear_aperture | diameter | r1 | r2 | thickness,5a0b3d0405cfff84,
+LC1611-B-ML,lens,Mounted assembly (see mounted-lenses.csv),not_recorded,,clear_aperture | diameter | r1 | r2 | thickness,5bdd4f71b86f8eb2,
 LC1611-B,lens,STEP measurement,agrees,diameter | edge_thickness | r1 | r2 | thickness,clear_aperture,31988308e699265a,85ad417b31b1ab8ad3658c7a367325753246aeaa8936c73be11d5e1e2e5709df
-LC1611-C-ML,lens,Mounted assembly (see mounted-lenses.csv),not_recorded,,clear_aperture | diameter | r1 | r2 | thickness,ed2d18ce61dfdc80,
+LC1611-C-ML,lens,Mounted assembly (see mounted-lenses.csv),not_recorded,,clear_aperture | diameter | r1 | r2 | thickness,3c030938ece7ef1c,
 LC1611-C,lens,Prescription only,not_recorded,,clear_aperture | diameter | r1 | r2 | thickness,e92314c45e7dc21b,
-LC1611-ML,lens,Mounted assembly (see mounted-lenses.csv),not_recorded,,clear_aperture | diameter | r1 | r2 | thickness,9dd892889bb02aad,
+LC1611-ML,lens,Mounted assembly (see mounted-lenses.csv),not_recorded,,clear_aperture | diameter | r1 | r2 | thickness,20b398b2a17b0a5c,
 LC1611,lens,STEP measurement,agrees,diameter | edge_thickness | r1 | r2 | rim_lands | thickness,clear_aperture,193f8483d3de3e65,c60a67794bfc71b6093a69537c8473d9d7ad676c39bdb4339ef1d39ad5faf751
-LC1715-A-ML,lens,Mounted assembly (see mounted-lenses.csv),not_recorded,,clear_aperture | diameter | r1 | r2 | thickness,0eee9e876e68dda3,
+LC1715-A-ML,lens,Mounted assembly (see mounted-lenses.csv),not_recorded,,clear_aperture | diameter | r1 | r2 | thickness,45cd9c78300bdd24,
 LC1715-A,lens,STEP measurement,agrees,diameter | edge_thickness | r1 | r2 | rim_lands | thickness,clear_aperture,559b033f9b22bb4c,aa5dafb73a454e9271282ed0a3d64a6857c5cdf5f098c28b4bb40034a02288f8
-LC1715-B-ML,lens,Mounted assembly (see mounted-lenses.csv),not_recorded,,clear_aperture | diameter | r1 | r2 | thickness,371af603ded682a5,
+LC1715-B-ML,lens,Mounted assembly (see mounted-lenses.csv),not_recorded,,clear_aperture | diameter | r1 | r2 | thickness,da961e2e0995fc3e,
 LC1715-B,lens,STEP measurement,agrees,diameter | edge_thickness | r1 | r2 | rim_lands | thickness,clear_aperture,b7292857d2891994,52e6ca7195f29bcc2801145b6c1a50413376af6815bba5ed3c2e7ca82e79a72c
-LC1715-C-ML,lens,Mounted assembly (see mounted-lenses.csv),not_recorded,,clear_aperture | diameter | r1 | r2 | thickness,367e46e7bd72943e,
+LC1715-C-ML,lens,Mounted assembly (see mounted-lenses.csv),not_recorded,,clear_aperture | diameter | r1 | r2 | thickness,45c8ca54128eb024,
 LC1715-C,lens,STEP measurement,agrees,diameter | edge_thickness | r1 | r2 | rim_lands | thickness,clear_aperture,217b71f8dcc3a388,ebd4c8109dea297dff5fd96e19358d5d9e790b877f4e182a6302908af5732c21
 LC1715,lens,STEP measurement,agrees,diameter | edge_thickness | r1 | r2 | rim_lands | thickness,clear_aperture,bc5957b608b4b38f,07deb81509fdfda84354015f38f0d689046861850bec01c3d0b3ed88a522ab84
 LD1170,lens,STEP measurement,agrees,diameter | edge_thickness | r1 | r2 | thickness,clear_aperture,fa072313c12fd710,d5df54592295cc1cdf5f5e63fe01f4111d2c9eef4f9adf960148b710fb649612
@@ -785,16 +785,16 @@ LK1662L1-A,lens,Excluded from CAD,differs,edge_thickness | r1 | r2 | size | thic
 LK1743L1-A,lens,Excluded from CAD,differs,edge_thickness | r1 | r2 | size | thickness,,87d969bc02bec4c3,c28cb5ee6c3cc39714baff0a9e63ad433088010c695f2dcb371acf4dda634db0
 LK1982L1-A,lens,Excluded from CAD,differs,edge_thickness | r1 | r2 | size | thickness,,9222bed0f0bc3542,f67008ee3dbe7a17d5156cb377372fe9fe94d6d43cd99b3b472267f1e228c082
 LMR05S/M,mount,STEP measurement,agrees,axis_height | thickness | width,clear_aperture | max_optic_thickness | optic_diameter,897d3f5db3504674,d5f3b104e88f1b085d04e6425288fb647816241d0008877c3100ef66739bd6e9
-LMR05/M,mount,STEP measurement,agrees,axis_height | thickness | width,clear_aperture | max_optic_thickness | optic_diameter | ring_aperture | ring_thickness | shoulder_aperture | shoulder_x,a9059d6e0a3fe6ab,2482fa9550ac74e44d254cc04b6637254db7d35f1801c2fca97182deea562a9a
+LMR05/M,mount,STEP measurement,agrees,axis_height | thickness | width,clear_aperture | max_optic_thickness | optic_diameter | ring_aperture | ring_thickness | shoulder_aperture | shoulder_x,0ab0d3863b19e05d,2482fa9550ac74e44d254cc04b6637254db7d35f1801c2fca97182deea562a9a
 LMR1.5/M,mount,STEP measurement,agrees,axis_height | thickness | width,clear_aperture | max_optic_thickness | optic_diameter,64bca75a42c82486,8bc11f18537cd19c59ce219c3fbb840c422cdd7eb25b15637d14b97dfe649495
 LMR10/M,mount,STEP measurement,agrees,axis_height | thickness | width,clear_aperture | max_optic_thickness | optic_diameter,71b2976e81ab190c,78a43b8a3a7392242848e64c7834bcd82f101f33adfc68cfdb2aabbd783d9f47
 LMR15/M,mount,STEP measurement,agrees,axis_height | thickness | width,clear_aperture | max_optic_thickness | optic_diameter,a1090b1bd92d91fc,3828172254a9ebced48b4694f67fbb77424efd8a20793d70fadb46db1aec8847
 LMR18/M,mount,STEP measurement,agrees,axis_height | thickness | width,clear_aperture | max_optic_thickness | optic_diameter | ring_aperture | ring_thickness | shoulder_aperture | shoulder_x,cafd521971f01308,4193b4bcff5f4206e1ada792c0800dcbb5efcdf671ea02afc078629cc8d2dc6f
 LMR1S/M,mount,STEP measurement,agrees,axis_height | thickness | width,clear_aperture | max_optic_thickness | optic_diameter,1c37f34052804728,c9991fd1bdf34ed135e11d8b7c617c0c9ca8d087b21d8e798932b06d3b6ab304
-LMR1/M,mount,STEP measurement,agrees,axis_height | thickness | width,clear_aperture | max_optic_thickness | optic_diameter,1f9f198188a4e568,cf779637f670686cc4b315f554d23d065e3a7ea55fdc3d188ffb21050cea832b
+LMR1/M,mount,STEP measurement,agrees,axis_height | thickness | width,clear_aperture | max_optic_thickness | optic_diameter,794f57d99f93ef0b,cf779637f670686cc4b315f554d23d065e3a7ea55fdc3d188ffb21050cea832b
 LMR20/M,mount,STEP measurement,agrees,axis_height | thickness | width,clear_aperture | max_optic_thickness | optic_diameter,e80885b812391f28,f9767717369eadc45a08c0c2c8a9389a59f1b1d6702f4f011e0f5757866a4c19
 LMR2S/M,mount,STEP measurement,agrees,axis_height | thickness | width,clear_aperture | max_optic_thickness | optic_diameter,2528558c5a013c29,8460f4b0f1ab4110a43727a79401afbcca4de13233c1be2a684813b015f32578
-LMR2/M,mount,STEP measurement,agrees,axis_height | thickness | width,clear_aperture | max_optic_thickness | optic_diameter,af8443f6d6d8a57b,c06415de7dcbd761f9645bde5fccafa4139975719d8fd4651145922524124b4e
+LMR2/M,mount,STEP measurement,agrees,axis_height | thickness | width,clear_aperture | max_optic_thickness | optic_diameter,f2497296af611c3b,c06415de7dcbd761f9645bde5fccafa4139975719d8fd4651145922524124b4e
 LMR30/M,mount,STEP measurement,agrees,axis_height | thickness | width,clear_aperture | max_optic_thickness | optic_diameter,91226494c3fbc4df,8e2534c048c18f07e2997663963d60044d86ae575a244c299a63eb68fd5b7727
 LMR3/M,mount,STEP measurement,agrees,axis_height | thickness | width,clear_aperture | max_optic_thickness | optic_diameter,e31326d4002c57a5,ae04bfc8bd32fbdb638f0dac649d4235f16efebe18fcbadddc738704614b8bee
 LMR4/M,mount,STEP measurement,agrees,axis_height | thickness | width,clear_aperture | max_optic_thickness | optic_diameter,b205e37e2d6367d8,4880504b2e9c7870bbb3b1d94a53ef45f55ee2bf1374c3d30d2d6565dee5392f
@@ -906,8 +906,10 @@ SM1500G80,fiber,No solid model,no_body,,,bc5703d182097a44,
 SM1950,fiber,No solid model,no_body,,,a06487668710c0b1,
 SM1A27,objective_adapter,STEP measurement,agrees,body_front_z | diameter | length,clear_aperture | shoulder_to_seat,133a8a179de8056e,0c36decd7714e46a6858628ba5e6fc099f32c994730e451ad03dcee86d44742a
 SM1A3,objective_adapter,STEP measurement,agrees,body_front_z | diameter | length,clear_aperture | shoulder_to_seat,0f3a399f94741c1c,9ee98562c40dd0002c0e26a1520dd801d6174eb3c316bee054e0d9c4452ef86e
+SM1A6FW,cell_adapter,STEP measurement,agrees,body_front_z | diameter | length,clear_aperture | shoulder_to_seat,c6b28bf950ce53e1,e58857bfdddbf357e1f0205dd1ceed292ebc2df00caceac351285d91719e9e98
 SM1FC,fiber_mount,STEP measurement,agrees,diameter | thickness,clear_aperture,ab4668013445d9ee,9cfa2f83c16f69190014580c857d7ce049cb3e3af9766d3f243d0f7f2e7d9318
 SM1FCA2,fiber_mount,STEP measurement,agrees,diameter | thickness,clear_aperture,c8d23bab2886c4dc,f8c52e39ffacd125cecbf5fac80a18b295d1cf2862988f26c53096cb51e8ec02
+SM2A6,cell_adapter,STEP measurement,agrees,body_front_z | diameter | length,clear_aperture | shoulder_to_seat,fd8a64f801a2c578,e8d0cd7db24e08ef4ba1c6ee4d32eb95c2467a92e33ad4edcef2a50f02021cc5
 SM400,fiber,No solid model,no_body,,,910e15e36e934ede,
 SM450,fiber,No solid model,no_body,,,06b851b69cc6a55c,
 SM600,fiber,No solid model,no_body,,,43fa494bf52d4ec1,
