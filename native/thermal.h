@@ -1,5 +1,6 @@
 #pragma once
 #include "scene.h"
+#include "barrel.h"
 
 namespace optomech::thermal {
 enum class Expansion { linear, nist, cp_titanium };
@@ -41,6 +42,7 @@ struct Condition {
     std::vector<Component> components;
     std::vector<Motion> motions;
     std::vector<Path> paths;
+    BarrelScale barrel;
     std::string report;
 };
 } // namespace optomech::thermal

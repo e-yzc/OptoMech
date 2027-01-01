@@ -60,6 +60,8 @@ class Prescription:
     wavelengths_nm: tuple[float, ...]
     entrance_pupil_mm: float
     optimize: Optimization | None = None
+    # Immutable inputs survive dataclasses.replace during optimization.
+    _barrel_inputs: str | None = field(default=None, repr=False)
     # The parser already computed this immutable representation. Geometry
     # trials use dataclasses.replace, which discards init=False fields.
     _bench_json: str | None = field(default=None, init=False, repr=False, compare=False)

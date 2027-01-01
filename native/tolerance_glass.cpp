@@ -115,9 +115,12 @@ void Study::add_manufacturing(Error& error) {
 }
 
 void Study::perturb(std::vector<Singlet>& lenses, std::vector<Glass>& glass, const Point& delta,
-                    const Condition* condition,double focus) const {
+                    const Condition* condition,double focus,std::ostream* barrel_report) const {
+    const auto* barrel=ordered && ordered->barrel ? &*ordered->barrel : nullptr;
+    double bore_error=0;
     for (size_t j=0;j<delta.size();++j) {
         const auto& error=errors[j];
+        if (error.axis=="bore_diameter") bore_error+=delta[j];
         if (!error.lens) continue;
         const auto k=*error.lens;
         auto& g=glass[k];
@@ -141,7 +144,7 @@ void Study::perturb(std::vector<Singlet>& lenses, std::vector<Glass>& glass, con
     }
     // Focus is travel in operating mm. Validate the wedge against the
     // achieved gap, including after thermal expansion and repeatability.
-    if (ordered) lenses.back().gap+=focus;
+    if (ordered && !barrel) lenses.back().gap+=focus;
     for (size_t i=0;i<lenses.size();++i) {
         auto& g=glass[i];
         const auto& l=lenses[i];
@@ -151,6 +154,15 @@ void Study::perturb(std::vector<Singlet>& lenses, std::vector<Glass>& glass, con
         require(std::max(std::abs(g.wedge_x),std::abs(g.wedge_y))<90,"invalid wedge");
         g.wedge_x=std::tan(g.wedge_x*rad);
         g.wedge_y=std::tan(g.wedge_y*rad);
+    }
+    if (barrel) {
+        std::vector<double> slopes;
+        for (const auto& g:glass) slopes.push_back(std::hypot(g.wedge_x,g.wedge_y));
+        barrel->apply(lenses,condition ? condition->barrel : BarrelScale{},slopes,focus,bore_error,barrel_report);
+    }
+    for (size_t i=0;i<lenses.size();++i) {
+        const auto& g=glass[i];
+        const auto& l=lenses[i];
         const double rim=std::hypot(g.wedge_x,g.wedge_y)*l.diameter/2;
         if (!ordered || rim) {
             require(profiles_separated(l.thickness-rim,l.diameter/2,l.front,1/l.r1,l.back,1/l.r2),

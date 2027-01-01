@@ -1,5 +1,6 @@
 #pragma once
 #include "records.h"
+#include "barrel.h"
 #include "scene.h"
 #include <optional>
 #include <tuple>
@@ -14,6 +15,7 @@ struct Singlet {
     double r1, r2, thickness, diameter, gap;
     std::variant<double, std::string> material;
     Profile front, back;
+    double clear=0; // effective barrel opening at both faces, zero for unmounted glass
     std::array<double,2> vertices(double vertex) const {
         const double mid=vertex+thickness/2;
         return {mid-thickness/2,mid+thickness/2};
@@ -40,6 +42,7 @@ struct Prescription {
     std::vector<std::tuple<std::string,double,double,std::optional<double>,Tolerance>> objectives;
     int max_iterations = 40;
     std::optional<FocalConstraint> focal_constraint;
+    std::optional<Barrel> barrel;
     std::string bench() const;
     void check_clearance() const;
     std::string json() const;

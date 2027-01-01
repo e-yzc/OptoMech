@@ -83,7 +83,7 @@ Study::Study(Value root, Records& records,bool sweep) {
         check(names.insert(name).second, "duplicate error " + name);
         const bool wedge=axis=="wedge_x_deg" || axis=="wedge_y_deg";
         const bool manufacturing=wedge || axis=="r1" || axis=="r2" || axis=="thickness" ||
-                                 axis=="gap_after" || axis=="index";
+                                 axis=="gap_after" || axis=="index" || (ordered && ordered->barrel && axis=="bore_diameter");
         const bool rotation = wedge || axis=="tilt_x_deg" || axis=="tilt_y_deg" || axis=="roll_deg";
         const bool local = axis=="local_x" || axis=="local_y" || axis=="local_z";
         check(!ordered || manufacturing,"sequential prescriptions require manufacturing errors");
@@ -102,6 +102,11 @@ Study::Study(Value root, Records& records,bool sweep) {
         if (system) {
             add_surface_error(e);
             errors.push_back(std::move(e));
+            continue;
+        }
+        if (ordered && ordered->barrel && axis=="bore_diameter") {
+            check(target=="barrel","bore_diameter requires of: barrel");
+            errors.push_back(e);
             continue;
         }
         if (manufacturing) {
@@ -381,6 +386,7 @@ std::string Study::run(size_t samples, std::uint64_t seed, size_t first, bool de
         out << ",\"reference_k\":" << reference_k << ",\"compensation\":"
             << quote(compensate ? (shared_alignment ? "shared" : "reference_only") : "none");
     }
+    if (ordered && ordered->barrel) out << R"(,"barrel":)" << ordered->barrel->report(ordered->lenses);
     out << ",\"trials\":[";
     size_t factory_invalid=0, recovered=0, invalid=0, passed=0, aligned=0, evaluations=0, lost_after_setting=0;
     std::map<std::string,size_t> statuses;
@@ -448,6 +454,22 @@ std::string Study::run(size_t samples, std::uint64_t seed, size_t first, bool de
             const bool as_built=score(t.readings,write,&failures);
             if (as_built) ++passed;
             else if (!first_failure) first_failure = first+offset+j;
+            auto geometry=[&](double focus) {
+                if (!write || !ordered || !ordered->barrel) return;
+                report_barrel(out,t.delta,nullptr,focus);
+                if (conditions.empty()) return;
+                out << R"(,"barrel_cases":[)";
+                bool comma=false;
+                for (const auto& c:conditions) {
+                    if (comma) out << ',';
+                    out << R"({"name":)" << quote(c.name);
+                    report_barrel(out,t.delta,&c,focus);
+                    out << '}';
+                    comma=true;
+                }
+                out << ']';
+            };
+            geometry(0);
             if (compensate) {
                 const auto& a=t.alignment;
                 evaluations+=a.evaluations;
@@ -477,6 +499,7 @@ std::string Study::run(size_t samples, std::uint64_t seed, size_t first, bool de
                 else {
                     if (!first_unrecovered) first_unrecovered=first+offset+j;
                 }
+                geometry(a.actual.empty() ? 0 : a.actual.front());
                 if (write) out << '}';
             }
             if (write) out << '}';

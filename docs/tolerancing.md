@@ -1,5 +1,7 @@
 # Bench and sequential tolerancing
 
+For sequential barrels with annular spacers, retainers and detector flanges, see [barrel mechanics](thermal.md#sequential-lens-barrels).
+
 For housing contraction, glass expansion and yield across temperatures, see [thermal analysis](thermal.md).
 
 Use a two-sided sweep to see which single placement errors can violate a requirement.

@@ -126,7 +126,9 @@ void Prescription::check_clearance() const {
 }
 
 Prescription prescription(const Value& root) {
-    root.keys({"kind","name","entrance_pupil_mm","wavelengths_nm","lenses","optimize","tolerancing"});
+    root.keys({"kind","name","entrance_pupil_mm","wavelengths_nm","lenses","optimize","tolerancing","barrel","thermal"});
+    if (root.has("thermal")) check(root.has("barrel") && root.get("thermal").is_map(),
+                                   "use thermal command for a thermal prescription without a barrel");
     if (root.has("tolerancing")) check(root.get("tolerancing").is_map(),"expected tolerancing mapping");
     check(root.str("kind") == "sequential", "expected kind: sequential");
     Prescription p{name_of(root), positive(root.get("entrance_pupil_mm")), {}, {}};
@@ -160,6 +162,12 @@ Prescription prescription(const Value& root) {
     check(!p.lenses.empty(), "lenses must be a nonempty list");
     check(p.pupil <= p.lenses.front().diameter, "entrance_pupil_mm exceeds first lens diameter");
     p.check_clearance();
+    if (root.has("barrel")) {
+        p.barrel=Barrel::parse(root,p.lenses);
+        p.barrel->apply(p.lenses,{},{},0,0);
+        // Retain the exact nominal design variables, without contact roundoff.
+        for (size_t i=0;i<p.lenses.size();++i) p.lenses[i].gap=p.barrel->gaps[i];
+    }
     if (!root.has("optimize")) return p;
     const auto& plan = root.get("optimize");
     plan.keys({"variables","max_iterations","objectives","focal_constraint"});
@@ -269,6 +277,7 @@ std::string Prescription::bench() const {
     for (auto& l : lenses) {
         optic(quote(l.name),"lens", vertex+l.thickness/2);
         lens_parameters(out,l);
+        if (l.clear) out << R"(,"clear_aperture":)" << l.clear;
         out << "},";
         vertex += l.thickness + l.gap;
         diameter = std::max(diameter, l.diameter);
@@ -332,6 +341,7 @@ static std::string field_report(const Prescription& p, const Scene& scene, std::
     auto out = json_stream();
     out << R"({"kind":"sequential","name":)" << quote(p.name) << R"(,"entrance_pupil_mm":)" << p.pupil
         << R"(,"image_gap_mm":)" << p.lenses.back().gap;
+    if (p.barrel) out << R"(,"barrel":)" << p.barrel->report(p.lenses);
     if (export_only) return out.str()+"}";
     if (geometry_only) out << R"(,"geometry_only":true)";
     std::vector<om::ordered::FieldData> data;
@@ -529,7 +539,9 @@ std::string Prescription::json() const {
         lens_parameters(out,lenses[i]);
         out << R"(,"gap_after":)" << lenses[i].gap << '}';
     }
-    out << R"(],"optimize":{"max_iterations":)" << max_iterations << R"(,"variables":[)";
+    out << ']';
+    if (barrel) out << barrel->inputs;
+    out << R"(,"optimize":{"max_iterations":)" << max_iterations << R"(,"variables":[)";
     for (std::size_t i=0;i<variables.size();++i) {
         const auto& [name,attr,lo,hi]=variables[i];
         if (i) out << ',';

@@ -20,6 +20,7 @@ class Study {
     struct Glass;
     std::vector<Vec> path_offsets(const Condition*,const std::vector<Singlet>&,const std::vector<Glass>&,const Point&) const;
     void report_paths(std::ostream&,const Condition&) const;
+    void report_barrel(std::ostream&,const Point&,const Condition*,double focus) const;
     struct Error {
         std::string name, target, axis;
         Vec pivot, direction;
@@ -96,7 +97,8 @@ class Study {
     void add_manufacturing(Error&);
     std::vector<Reading> trace_ordered(const Point&, const Point&, const Condition*) const;
     std::vector<Vec> manufacture(om::transport::Packed&, const Point&,const Condition*) const;
-    void perturb(std::vector<Singlet>&, std::vector<Glass>&, const Point&,const Condition*, double focus=0) const;
+    void perturb(std::vector<Singlet>&, std::vector<Glass>&, const Point&,const Condition*, double focus=0,
+                 std::ostream* barrel_report=nullptr) const;
     std::vector<Reading> invalid_geometry() const;
     std::vector<Error> errors;
     std::vector<Requirement> requirements;

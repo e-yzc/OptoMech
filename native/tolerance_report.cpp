@@ -103,6 +103,18 @@ public:
         for (auto key:{"cost","cost_per_good","target_met","budget_met","invalid_geometry","first_failure","recovered","lost_after_setting"})
             if (p.has(key)) row(key,report_field(p,key),p.has("cost") && string(key).find("cost")==0 ? unit : label);
     }
+    void barrel(const string& label,const Value& b) {
+        auto mm=[](const Value& v,const string& key){return number(v.get(key).number())+" mm";};
+        row(label+" · axial clearance",mm(b,"axial_clearance_mm"),"Stack to retainer");
+        row(label+" · detector flange",mm(b,"flange_mm"),"Sensor at "+mm(b,"image_mm")+" from shoulder");
+        row(label+" · retainer",mm(b,"retainer_radial_clearance_mm"),"Radial clearance");
+        for (const auto& lens:b.get("lenses").list()) {
+            auto name=label+" · "+report_field(lens,"of");
+            row(name,mm(lens,"radial_clearance_mm"),"Radial clearance · vertex "+mm(lens,"vertex_mm"));
+            if (lens.has("spacer_length_mm"))
+                row(name+" spacer",mm(lens,"spacer_length_mm"),"Length · radial clearance "+mm(lens,"spacer_radial_clearance_mm"));
+        }
+    }
     void measurements(const Value& data) {
         const auto& req=data.get("requirements").list();
         auto metric=[](const Value& r) {
@@ -119,6 +131,10 @@ public:
             population("As built",data,"");
             if (data.has("aligned")) population("After adjustment",data.get("aligned"),"");
         }
+        if (data.has("barrel")) {
+            section("Nominal barrel");
+            barrel("Reference",data.get("barrel"));
+        }
         if (data.has("thermal_cases")) {
             section("Operating conditions");
             row("Compensation",report_field(data,"compensation"),report_field(data,"reference_k")+" K reference");
@@ -132,6 +148,7 @@ public:
                         " · "+report_field(m,"expansion")+" · "+report_field(m,"source")+
                         (m.has("index_model") ? " · "+report_field(m,"index_model") : "")+
                         (m.has("dispersion") ? " · dispersion "+report_field(m,"dispersion") : ""));
+                if (c.has("barrel")) barrel(label,c.get("barrel"));
                 if (c.has("assembly_error"))
                     row(label,"Invalid nominal geometry",report_field(c,"assembly_error"));
                 if (c.has("assembly_paths")) for (const auto& path:c.get("assembly_paths").list()) {

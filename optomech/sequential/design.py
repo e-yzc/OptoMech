@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import json
 import math
 from dataclasses import asdict, replace
 from typing import TYPE_CHECKING
@@ -19,6 +20,8 @@ def prescription_data(spec: Prescription | System) -> dict:
         return spec.data()
     data = {"kind": "sequential", **asdict(spec)}
     del data["_bench_json"]
+    if inputs := data.pop("_barrel_inputs"):
+        data.update(json.loads(inputs))
     data["wavelengths_nm"] = list(spec.wavelengths_nm)
     data["lenses"] = list(data["lenses"])
     for row in data["lenses"]:
@@ -47,6 +50,14 @@ def prescription_data(spec: Prescription | System) -> dict:
     else:
         del data["optimize"]
     return data
+
+
+def _barrel_report(spec: Prescription) -> dict:
+    if not spec._barrel_inputs:
+        return {}
+    from .._native import native
+
+    return {"barrel": json.loads(native.barrel_report(json.dumps(prescription_data(spec))))}
 
 
 def normalize_fields(fields_deg) -> tuple[tuple[float, float], ...]:
@@ -267,6 +278,8 @@ class PreparedPrescription:
             rows[source.name] = block
         report = {"kind": "sequential", "name": self.spec.name, "entrance_pupil_mm": self.spec.entrance_pupil_mm,
                   "image_gap_mm": self.spec.lenses[-1].gap_after, "rays_per_wavelength": self.rays, "by_source": rows}
+        if isinstance(self.spec, Prescription):
+            report.update(_barrel_report(self.spec))
         if geometry_only:
             report["geometry_only"] = True
         if field_deg is not None:
@@ -337,7 +350,7 @@ def run_design(spec: Prescription | System, *, optimize: bool = False, imaging: 
         if optimize or requested_image:
             raise SceneError("export_only cannot be combined with optimization or imaging")
         return spec, {"kind": "sequential", "name": spec.name, "entrance_pupil_mm": spec.entrance_pupil_mm,
-                      "image_gap_mm": spec.lenses[-1].gap_after}
+                      "image_gap_mm": spec.lenses[-1].gap_after, **_barrel_report(spec)}
     prepared = PreparedPrescription(spec, rays=rays)
     if optimize:
         if focus_gap_mm is not None:

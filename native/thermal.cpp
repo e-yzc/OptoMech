@@ -27,6 +27,8 @@ void Study::prepare_thermal(const Value& cfg,const Value& root,Records& records)
     require(!custom.has("fixed"),"fixed is a reserved assumption");
     const auto& optics=mapping(cfg,"optics");
     const auto& gaps=mapping(cfg,"gaps");
+    const auto* barrel=ordered && ordered->barrel ? &*ordered->barrel : nullptr;
+    require(!barrel || !cfg.has("gaps"),"barrel and thermal.gaps both constrain the same gaps");
     const auto& cases=cfg.get("cases").list();
     require(!cases.empty() && cases.size()<=128,"expected 1 to 128 cases");
     require(!sequential() || !cfg.has("supports"),"use gaps for sequential prescriptions");
@@ -145,9 +147,21 @@ void Study::prepare_thermal(const Value& cfg,const Value& root,Records& records)
                 require(std::isfinite(length),"cannot scale infinite distance");
                 out << ",\"datum\":" << quote(datum) << ",\"delta_mm\":" << length*(component.gap-1) << '}';
                 ++ng;
-            } else require(!ordered,"declare gap material or fixed for "+target);
+            } else require(!ordered || barrel,"declare gap material or fixed for "+target);
         }
         require(ng==gaps.fields.size() && no==optics.fields.size(),"unknown optic or gap target");
+        if (barrel) {
+            auto factor=[&](const string& target,const string& role,const string& material) {
+                auto m=model(target,role,material);
+                out << '}';
+                return m.scale(reference_k,c.kelvin);
+            };
+            c.barrel.housing=factor("barrel","housing",barrel->material);
+            c.barrel.ring=factor("barrel","retainer",barrel->ring.material);
+            c.barrel.detector=factor("image","detector_flange",barrel->detector_material);
+            for (size_t i=0;i<barrel->spacers.size();++i)
+                c.barrel.spacers.push_back(factor(ordered->lenses[i].name,"spacer",barrel->spacers[i].material));
+        }
         if (cfg.has("assembly")) {
             auto segment=[&](const string& target,const string& role,const string& part,
                              const string& material,Vec v) {
@@ -181,11 +195,29 @@ void Study::prepare_thermal(const Value& cfg,const Value& root,Records& records)
         require(comma,"no thermal components");
         out << ']';
         if (!c.paths.empty()) report_paths(out,c);
+        if (barrel) report_barrel(out,{},&c,0);
         out << '}';
         c.report=out.str();
         conditions.push_back(std::move(c));
     }
     for (const auto& entry:custom.fields) require(used.count(entry.first),"unused material "+entry.first);
+}
+
+// Only materialize detailed geometry for requested reports. Use the same
+// perturbation and clearance checks as the optical evaluation.
+void Study::report_barrel(std::ostream& out,const Point& delta,const Condition* c,double focus) const {
+    auto p=*ordered;
+    std::vector<Glass> glass(p.lenses.size());
+    std::ostringstream geometry;
+    geometry.imbue(std::locale::classic());
+    geometry << std::setprecision(17);
+    try {
+        perturb(p.lenses,glass,delta,c,focus,&geometry);
+        p.check_clearance();
+        out << R"(,"barrel":)" << geometry.str();
+    } catch (const std::invalid_argument& e) {
+        out << R"(,"assembly_error":)" << quote(e.what());
+    }
 }
 
 std::vector<Study::Reading> Study::envelope(Workspace& work,const Point& delta,const Point& settings,

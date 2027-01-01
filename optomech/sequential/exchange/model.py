@@ -321,6 +321,8 @@ class System:
 
     @classmethod
     def from_native(cls, spec: Prescription):
+        if spec._barrel_inputs:
+            raise SceneError("surface conversion cannot preserve barrel constraints, use sequential gap_after variables")
         surfaces = [Face(thickness=math.inf)]
         for i, lens in enumerate(spec.lenses):
             surfaces.extend(

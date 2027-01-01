@@ -14,8 +14,112 @@ uv run optomech tolerance examples/thermal/pair.yaml --replay 294 --seed 73 --co
 ```
 
 Python exposes the same results through `optomech.tolerancing.thermal(path)` and
-`optomech.prepare_tolerance(path)`. Ordinary `trace` and `sequential` commands use
-the original scene schema. Use a file without the thermal block for those commands.
+`optomech.prepare_tolerance(path)`. For a sequential barrel,
+`sequential` evaluates the reference design with the same file. Other ordinary
+`trace` and `sequential` inputs should omit the thermal block.
+
+## Sequential lens barrels
+
+The [barrel example](../examples/thermal/barrel.yaml) uses the same file for optical
+design, mechanical dimensions, uniform temperatures and manufacturing yield.
+
+```sh
+uv run optomech sequential examples/thermal/barrel.yaml
+uv run optomech sequential examples/thermal/barrel.yaml --optimize solved.yaml
+uv run optomech thermal solved.yaml
+uv run optomech tolerance solved.yaml --sensitivity
+uv run optomech tolerance solved.yaml --monte-carlo 1024 --seed 73 --compensate --report barrel.html
+uv run optomech tolerance solved.yaml --replay 4 --seed 73 --compensate
+```
+
+Add a top-level `barrel` to a `kind: sequential` air-spaced singlet prescription.
+The optical inputs retain the full physical lens diameters. Supply the bore and
+annular contact diameters in mm. The illustrative assignments below use the
+built-in material models. Check those assumptions against the intended hardware.
+
+```yaml
+barrel:
+  material: aluminum_6061_t6
+  bore_mm: 12.04
+  shoulder_id_mm: 10
+  spacers:
+    front: {material: titanium_grade_5, id_mm: 10.5, od_mm: 12}
+  retainer: {material: stainless_304, id_mm: 10, od_mm: 12, thickness_mm: 2, clearance_mm: 0.15}
+  detector: {material: invar_36, flange_to_sensor_mm: 5}
+```
+
+Each spacer key names the preceding lens. Supply one per inter-lens gap.
+A single lens needs no spacer. The barrel replaces `thermal.gaps`. A room
+temperature prescription can omit `thermal` entirely. For a sweep, supply
+`thermal.reference_k`, `thermal.cases` and any custom models in
+`thermal.materials`. Model validity is checked when running the thermal study.
+
+### From an optical design to a stack
+
+The first shoulder sets axial zero. Positive coordinates point toward the image.
+At each annular seat the contact spans the overlap of the metal and lens radii.
+The front contact uses the minimum sag there and the rear uses the maximum.
+A planar exit with wedge adds the rise at the outer contact radius.
+
+At design time the solver sizes each spacer to the distance between contacts.
+For a rear vertex followed by a front vertex at gap g, the spacer length is
+g plus the next front contact sag minus the current rear contact sag. The
+example needs an 8.276389 mm spacer for an 8 mm vertex gap. Its sensor is
+5 mm behind the mounting flange. The solver locates the flange from the
+prescribed image plane and the retainer stop from the prescribed axial clearance.
+Each nominal optimization candidate resizes these dimensions. The solved file
+retains the barrel, thermal cases and tolerances.
+
+At manufacturing time the dimensions are fixed except for their own errors.
+The solver seats each perturbed lens in turn and reconstructs its optical gaps.
+Changing glass thickness can shift the rest of the stack relative to the sensor.
+Each metal dimension and each glass profile expand independently. The retainer
+extends back toward the stack from its barrel stop. Axial clearance is the free
+space between its front and the final lens contact. The detector flange follows
+the barrel, and its distance to the sensor follows the detector material.
+
+| Tolerancing input | Interpretation with a barrel |
+| --- | --- |
+| `of: barrel, vary: bore_diameter` | Diametral bore error in mm before thermal expansion |
+| `gap_after` on a nonfinal lens | Spacer length error in mm |
+| `gap_after` on the last lens | Shoulder-to-flange distance error in mm |
+| `r1`, `r2`, `thickness`, wedge | Recompute seat contacts and optical geometry |
+| `adjust_gap_mm` on the last lens | Move the detector flange by the achieved travel in operating mm |
+
+### Reading the result
+
+The `barrel` report gives vertex and seat coordinates, clear apertures, spacer
+lengths, radial clearances per side, retainer clearance, flange position,
+image position and actual vertex gaps in mm. Temperature cases also list the
+model, source and scale for each component. Sensitivity, replay and detailed
+Monte Carlo include factory geometry and `barrel_cases` for each draw. With
+compensation, inspect the same fields under `alignment` for the actual setting.
+An `assembly_error` identifies invalid geometry. Interference, lost contact
+area or an impossible spacer invalidates the draw even if the rays would focus.
+
+For the example at 253.15 K, the inter-lens gap closes by 2.60 µm and the
+image gap closes by 41.45 µm relative to 293.15 K. Lens radial clearance
+falls from 20.00 to 16.29 µm per side. The change in image gap is mechanical
+motion. Evaluate the ray metrics separately to judge focus.
+
+### Model limits
+
+The model assumes a straight cylindrical bore, coaxial singlets and a stack
+held against the first shoulder. Positive retainer clearance measures available
+space. It does not establish retention or preload. A retainer is modeled as an
+annulus against a stop. The model omits threads, bevels, contact stress,
+decenter, tilt, gravity, thermal gradients and deformation. Check retention and
+material choices separately. A real stack with free play may move.
+
+For ray clipping, both faces of each lens use the smaller of the adjacent
+openings. This approximation can differ from a finite-length mechanical bore,
+especially off axis. Bench export carries these optical apertures only. No
+solid CAD assembly is generated. General surface tables, surface configurations
+and surface-only focus or aiming conversions cannot preserve the barrel.
+Use a sequential `gap_after` design variable for nominal focus or the final
+gap compensator for factory refocus. Nominal optimization does not optimize
+yield across temperatures.
+
 
 ## A folded beam at 77 K
 
@@ -155,7 +259,7 @@ isotropic strain within each part and a single mounting path per optic.
 ## Axial dimensions
 
 The [air-spaced pair](../examples/thermal/pair.yaml) uses two N-BK7 singlets.
-Declare one gap per lens, including the final image distance.
+For a prescription without a barrel, declare one gap per lens, including the final image distance.
 
 ```yaml
   gaps:

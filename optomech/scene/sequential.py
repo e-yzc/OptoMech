@@ -39,7 +39,10 @@ def _singlets(data: dict) -> Prescription:
     constraint = FocalConstraint(*focal) if focal else None
     plan = Optimization(tuple(variables), iterations, tuple(Objective(*o) for o in objectives), constraint) if variables else None
     scene_from_dict(json.loads(bench))  # Validate materials, apertures and edge thicknesses.
-    spec = Prescription(name, lenses, wavelengths, pupil, plan)
+    inputs = None
+    if "barrel" in data:
+        inputs = json.dumps({k: data[k] for k in ("barrel", "thermal", "tolerancing") if k in data})
+    spec = Prescription(name, lenses, wavelengths, pupil, plan, inputs)
     object.__setattr__(spec, "_bench_json", bench)
     return spec
 

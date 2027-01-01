@@ -152,6 +152,7 @@ struct Design {
             if (focal) *focal=value;
         }
         p.check_clearance();
+        if (p.barrel) p.barrel->size_for(p.lenses);
         return p;
     }
 
@@ -160,13 +161,13 @@ struct Design {
         faces.reserve(2*p.lenses.size()+1);
         double vertex=0, radius=p.lenses.back().gap;
         for (const auto& lens : p.lenses) {
-            double r=lens.diameter/2, c1=1/lens.r1, c2=1/lens.r2;
+            double r=(lens.clear ? lens.clear : lens.diameter)/2, c1=1/lens.r1, c2=1/lens.r2;
             auto [a,b]=lens.vertices(vertex);
             faces.push_back({a,c1,r*r,0,0});
             if (!paraxial) faces.back().shape(lens.front);
             faces.push_back({b,c2,r*r,0,0});
             if (!paraxial) faces.back().shape(lens.back);
-            radius=std::max(radius,r);
+            radius=std::max(radius,lens.diameter/2);
             vertex+=lens.thickness+lens.gap;
         }
         faces.push_back({vertex,0,radius*radius,1,1});
