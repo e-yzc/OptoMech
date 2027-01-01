@@ -1,0 +1,37 @@
+part_number: LA1978-C-ML
+vendor: Thorlabs
+description: 'Ø1" N-BK7 Plano-Convex Lens, SM1-Threaded Mount, f = 750 mm, ARC: 1050 - 1700 nm'
+kind: lens
+optical:
+  material: N-BK7
+  r1: 386.31
+  r2: .inf
+  thickness: 2.2
+  clear_aperture: 22.86
+  coating: C broadband AR
+  wavelength_range_nm:
+  - 1050
+  - 1700
+mechanical:
+  diameter: 25.4
+  cell_thread: SM1
+nominal:
+  wavelength_nm: 587.6
+  efl: 747.5
+  bfl: 746.1
+commercial:
+  url: https://www.thorlabs.com/item/LA1978-C-ML
+  checked: '2027-01-01'
+source:
+  url: https://www.thorlabs.com/item/LA1978-C-ML
+  checked: '2027-01-01'
+  geometry_from:
+  - LA1978-C
+  note: Prescription, glass diameter, clear aperture and nominal focal data inferred from LA1978-C. The listing
+    specifies a SM1 threaded cell. Its shape, seating position and clipping are not modeled. Per-surface coating
+    losses are omitted.
+lens_check:
+  tier: prescription
+  digest: b927d9664caaa51e9afef9b090385712dbe8eefca51ad96ad8721e8475b698cf
+  bfl_error_mm: -0.044294
+  bfl_tolerance_mm: 7.461

@@ -1,0 +1,36 @@
+part_number: 45-370
+vendor: Edmund Optics
+description: 75.0mm Dia. x 150.0mm FL, MgF2 Coated, Plano-Convex Lens
+kind: lens
+optical:
+  wavelength_range_nm:
+  - 400.0
+  - 700.0
+  coating: MgF2 (400-700nm)
+  r1: 77.52
+  r2: .inf
+  thickness: 11.45
+  material: N-BK7
+  clear_aperture: 73.5
+mechanical:
+  diameter: 75.0
+  edge_thickness: 1.78
+nominal:
+  wavelength_nm: 587.6
+  efl: 150.0
+  bfl: 142.45
+commercial:
+  url: https://www.edmundoptics.eu/p/750mm-dia-x-1500mm-fl-mgfsub2sub-coated-plano-convex-lens/5840/
+  checked: '2027-01-01'
+source:
+  url: https://www.edmundoptics.eu/p/750mm-dia-x-1500mm-fl-mgfsub2sub-coated-plano-convex-lens/5840/
+  checked: '2027-01-01'
+  table_url: https://www.edmundoptics.eu/Catalog/productfamily/exportproductgridtoexcel?productFamilyID=13462&filterSelections=
+  table_sha256: 252eccebe309b41b5c2c1506271ee3291e27428cd0a23b5ea5daa7d5580c3687
+  note: Edmund family 13462, stock 45-370. Radii, apertures, thicknesses and reference focal lengths from export.
+    Coating is identified by band only. Per-surface AR losses are not specified in this model.
+lens_check:
+  tier: prescription
+  digest: f9b5984d5a77cabbf46dc022fc0286ac8cb55af8f812e33e8226a7b34c1e9f1c
+  bfl_error_mm: 0.001658
+  bfl_tolerance_mm: 1.4244999999999999

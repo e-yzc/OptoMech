@@ -1,0 +1,35 @@
+part_number: 49-243
+vendor: Edmund Optics
+description: 9mm Dia. x 18mm FL, Uncoated, UV Double-Convex Lens
+kind: lens
+optical:
+  wavelength_range_nm:
+  - 200.0
+  - 2200.0
+  coating: Uncoated
+  r1: 16.09
+  r2: -16.09
+  thickness: 2.6
+  material: FUSED_SILICA
+  clear_aperture: 8.1
+mechanical:
+  diameter: 9.0
+  edge_thickness: 1.32
+nominal:
+  wavelength_nm: 587.6
+  efl: 18.0
+  bfl: 17.09
+commercial:
+  url: https://www.edmundoptics.eu/p/9mm-dia-x-18mm-fl-uncoated-uv-double-convex-lens/9578/
+  checked: '2027-01-01'
+source:
+  url: https://www.edmundoptics.eu/p/9mm-dia-x-18mm-fl-uncoated-uv-double-convex-lens/9578/
+  checked: '2027-01-01'
+  table_url: https://www.edmundoptics.eu/Catalog/productfamily/exportproductgridtoexcel?productFamilyID=12412&filterSelections=
+  table_sha256: 6a5f5be14385fa39172dd494dfedcdd62ef7deca621412ce786176cdd9c2ae77
+  note: Edmund family 12412, stock 49-243. Radii, apertures, thicknesses and reference focal lengths from export.
+lens_check:
+  tier: prescription
+  digest: ff939c0c1c38fecf2c518d875647dcf91e7d917a8a0ea075ed0a4086cae82c8b
+  bfl_error_mm: 0.000493
+  bfl_tolerance_mm: 0.1709

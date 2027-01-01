@@ -1,0 +1,35 @@
+part_number: 32-008
+vendor: Edmund Optics
+description: 9.0mm Dia. x 18.0mm FL Uncoated, Plano-Convex Lens
+kind: lens
+optical:
+  wavelength_range_nm:
+  - 350.0
+  - 2200.0
+  coating: Uncoated
+  r1: 9.32
+  r2: .inf
+  thickness: 2.41
+  material: N-BK7
+  clear_aperture: 8.1
+mechanical:
+  diameter: 9.0
+  edge_thickness: 1.25
+nominal:
+  wavelength_nm: 587.6
+  efl: 18.0
+  bfl: 16.41
+commercial:
+  url: https://www.edmundoptics.eu/p/90mm-dia-x-180mm-fl-uncoated-plano-convex-lens/2084/
+  checked: '2027-01-01'
+source:
+  url: https://www.edmundoptics.eu/p/90mm-dia-x-180mm-fl-uncoated-plano-convex-lens/2084/
+  checked: '2027-01-01'
+  table_url: https://www.edmundoptics.eu/Catalog/productfamily/exportproductgridtoexcel?productFamilyID=12002&filterSelections=
+  table_sha256: 35abe962ffee24f0c74ae4d2d91287c085a61b60bb5ee11aad55ba332dcfcd4f
+  note: Edmund family 12002, stock 32-008. Radii, apertures, thicknesses and reference focal lengths from export.
+lens_check:
+  tier: prescription
+  digest: 75bd58ca917c19d3170c136b926f49e8fd1eab4136f2aa82d41172175aaec6f6
+  bfl_error_mm: 0.035233
+  bfl_tolerance_mm: 0.1641

@@ -1,0 +1,35 @@
+part_number: 49-239
+vendor: Edmund Optics
+description: 6mm Dia. x 9mm FL, Uncoated, UV Double-Convex Lens
+kind: lens
+optical:
+  wavelength_range_nm:
+  - 200.0
+  - 2200.0
+  coating: Uncoated
+  r1: 7.8
+  r2: -7.8
+  thickness: 2.7
+  material: FUSED_SILICA
+  clear_aperture: 5.4
+mechanical:
+  diameter: 6.0
+  edge_thickness: 1.5
+nominal:
+  wavelength_nm: 587.6
+  efl: 9.0
+  bfl: 8.02
+commercial:
+  url: https://www.edmundoptics.eu/p/6mm-dia-x-9mm-fl-uncoated-uv-double-convex-lens/9574/
+  checked: '2027-01-01'
+source:
+  url: https://www.edmundoptics.eu/p/6mm-dia-x-9mm-fl-uncoated-uv-double-convex-lens/9574/
+  checked: '2027-01-01'
+  table_url: https://www.edmundoptics.eu/Catalog/productfamily/exportproductgridtoexcel?productFamilyID=12412&filterSelections=
+  table_sha256: 6a5f5be14385fa39172dd494dfedcdd62ef7deca621412ce786176cdd9c2ae77
+  note: Edmund family 12412, stock 49-239. Radii, apertures, thicknesses and reference focal lengths from export.
+lens_check:
+  tier: prescription
+  digest: 820b4070c50fa44268d5b145573aeeb5d938eaac90f2c06443bd7ed06252decc
+  bfl_error_mm: -0.00276
+  bfl_tolerance_mm: 0.0802

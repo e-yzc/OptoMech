@@ -1,0 +1,36 @@
+part_number: 71-314
+vendor: Edmund Optics
+description: 8.0mm Dia. x 8.0mm FL, MgF2 Coated, Plano-Convex Lens
+kind: lens
+optical:
+  wavelength_range_nm:
+  - 400.0
+  - 700.0
+  coating: MgF2 (400-700nm)
+  r1: 6.28
+  r2: .inf
+  thickness: 2.9
+  material: N-SF11
+  clear_aperture: 7.2
+mechanical:
+  diameter: 8.0
+  edge_thickness: 1.46
+nominal:
+  wavelength_nm: 587.6
+  efl: 8.0
+  bfl: 6.4
+commercial:
+  url: https://www.edmundoptics.eu/p/80mm-dia-x-80mm-fl-mgf2-coated-plano-convex-lens/53909/
+  checked: '2027-01-01'
+source:
+  url: https://www.edmundoptics.eu/p/80mm-dia-x-80mm-fl-mgf2-coated-plano-convex-lens/53909/
+  checked: '2027-01-01'
+  table_url: https://www.edmundoptics.eu/Catalog/productfamily/exportproductgridtoexcel?productFamilyID=13462&filterSelections=
+  table_sha256: 252eccebe309b41b5c2c1506271ee3291e27428cd0a23b5ea5daa7d5580c3687
+  note: Edmund family 13462, stock 71-314. Radii, apertures, thicknesses and reference focal lengths from export.
+    Coating is identified by band only. Per-surface AR losses are not specified in this model.
+lens_check:
+  tier: prescription
+  digest: be216fd34d6c965033b9b853d05199e9d72f1588964d5305bd48f0f24a07b31a
+  bfl_error_mm: -0.022
+  bfl_tolerance_mm: 0.064

@@ -1,0 +1,37 @@
+part_number: LB1630-AB
+vendor: Thorlabs
+description: 'N-BK7 Bi-Convex Lens, Ø2", f = 100 mm, AR Coated: 400 - 1100 nm'
+kind: lens
+optical:
+  material: N-BK7
+  r1: 101.38
+  r2: -101.38
+  thickness: 9.47
+  clear_aperture: 45.72
+  coating: AB broadband AR
+  wavelength_range_nm:
+  - 400
+  - 1100
+mechanical:
+  diameter: 50.8
+nominal:
+  wavelength_nm: 632.8
+  efl: 100.0
+  bfl: 96.8
+commercial:
+  url: https://www.thorlabs.com/item/LB1630-AB
+  checked: '2027-01-01'
+source:
+  url: https://www.thorlabs.com/item/LB1630-AB
+  checked: '2027-01-01'
+  geometry_from:
+  - LB1630-A
+  - LB1630-B
+  note: Geometry and nominal EFL/BFL inferred from matching LB1630-A and LB1630-B prescriptions. The target listing
+    confirms shape, substrate, diameter, nominal focal length and coating band. Check the target drawing before
+    assembly. Per-surface coating losses are omitted.
+lens_check:
+  tier: prescription
+  digest: 468fdf58b8337900dd505f4cfea6d6903d75f0eabf81f833ba01ebce78b141c7
+  bfl_error_mm: 0.022312
+  bfl_tolerance_mm: 0.968

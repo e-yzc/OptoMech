@@ -9,15 +9,16 @@ The audit table covers direct Edmund STEP downloads.
 Recheck the current vendor specifications before ordering. Drawing and CAD versions can change independently.
 
 The [audit table](edmund-audit.csv) lists the drawing and STEP hashes, checked dimensions and remaining checks.
-The [lens and mount table](edmund-mounts.csv) lists nominal candidates for all commercial round lenses
+The [lens and mount table](edmund-mounts.csv) lists nominal candidates for the mechanical review batch of commercial round lenses
 and mounts where at least one part is from Edmund. It flags aperture restrictions and hardware to inspect.
 Regenerate it with `uv run python scripts/check_edmund_mounts.py > docs/edmund-mounts.csv`.
+Add `--include-prescriptions` to screen newer prescription-only lenses separately. These additional pairings have no assembly verdict.
 The screen uses the unflipped catalog orientation and does not test the lens against a specific beam,
 post height or assembled CAD model. A counterbore requires a through screw and may require removing a stud.
 
-Of 1,359 candidates, 1,191 pair a Thorlabs lens with an Edmund mount and 63 pair an Edmund lens
-with a Thorlabs mount. The other 105 use Edmund parts throughout. Of the 1,254 mixed pairs,
-701 mounts reduce the lens clear aperture. For example, the 22 mm ring in 13-787 limits
+Of 1,380 candidates, 1,191 pair a Thorlabs lens with an Edmund mount and 72 pair an Edmund lens
+with a Thorlabs mount. The other 117 use Edmund parts throughout. Of the 1,263 mixed pairs,
+710 mounts reduce the lens clear aperture. For example, the 22 mm ring in 13-787 limits
 the 24 mm clear aperture of 32-477. Trace the intended beam to check clipping.
 
 ## Uncoated singlets
@@ -38,7 +39,7 @@ centre still on the rim. For LA1401 in 17-712 or 17-713, the centre misses the r
 ## STEP contact checks
 
 The [contact table](edmund-step.csv) covers the same pairs. Every mount uses the audited vendor STEP.
-Both parts use vendor STEP in 1,329 of 1,359 pairs, including 1,224 of the 1,254 mixed pairs.
+Both parts use vendor STEP in 1,350 of 1,380 pairs, including 1,233 of the 1,263 mixed pairs.
 The remaining 30 pairings use prescriptions for four doublets with disputed edge dimensions
 and three V21 singlets without STEP files. See [Thorlabs evidence](catalog-ingestion.md#thorlabs-evidence).
 
@@ -48,7 +49,7 @@ runs. Missing lenses fall back to the prescription, and a different STEP hash st
 
 The first pass intersects each unflipped lens with individual mount solids at the runtime
 prescription position. Each shoulder and each of 513 movable rings has its own check.
-At the 0.001 mm gap and 0.001 mm³ overlap limits, 1,176 were clear, 108 showed overlap,
+At the 0.001 mm gap and 0.001 mm³ overlap limits, 1,197 were clear, 108 showed overlap,
 73 had gaps and two had projecting rings. A catalog radius or thickness rounded to
 0.1 mm can shift a contact by several micrometres.
 
@@ -63,11 +64,11 @@ The second pass is a CAD check only. Scene placement continues to use the optica
 
 The [screw table](edmund-retention.csv) reports the separate retention screen at the
 prescription position. Run `uv run python scripts/check_retention.py > docs/edmund-retention.csv`
-with the same cache. Of 846 pairs, 826 use lens STEP and 20 use prescriptions.
+with the same cache. Of 858 pairs, 838 use lens STEP and 20 use prescriptions.
 The screw covers separate cylindrical lands on a doublet without counting a bevel gap
 as usable glass. The first and last X columns bound the full span. Tip overlap sums the
-actual contact intervals. Of the 846, 387 have full tip coverage, 401 partial coverage
-and 48 some overlap with the centre outside the rim. Ten have zero overlap.
+actual contact intervals. Of the 858, 390 have full tip coverage, 406 partial coverage
+and 52 some overlap with the centre outside the rim. Ten have zero overlap.
 Avoid LA1951 and its A, B and C variants and LA4021 in 58-851 and 58-854.
 Check screw travel, preload and alignment even with full coverage.
 The opposite gap estimates play at a centred position. It does not predict centring under load.
@@ -177,7 +178,10 @@ sources:
   The STEP thickness is 9.5 mm. The drawing rounds to 0.37 inches.
 - All 288 hole axes in the three board models match the drawing grids. The cylindrical surfaces do not verify thread pitch.
 - The initial review withheld 32-626, 32-865 and 32-877. The traced back focal lengths differed from their
-  published values by 0.253, 0.099 and 0.067 mm, above the 0.06 mm check.
+  published values by 0.253, 0.099 and 0.067 mm, above the former 0.06 mm check.
+  They now pass the [adaptive BFL screen](discovery/README.md), fresh STEP measurements and the
+  shoulder and retaining-ring contact checks in 13-787. The 21 additional mount pairs all passed
+  the solid contact screen. Check screw coverage separately.
 
 ## Rechecking a part
 

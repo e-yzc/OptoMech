@@ -1,0 +1,36 @@
+part_number: 48-840
+vendor: Edmund Optics
+description: 18mm Dia. x 20mm, UV-VIS Coated, UV Double-Convex Lens
+kind: lens
+optical:
+  wavelength_range_nm:
+  - 250.0
+  - 700.0
+  coating: UV-VIS (250-700nm)
+  r1: 17.05
+  r2: -17.05
+  thickness: 7.64
+  material: FUSED_SILICA
+  clear_aperture: 17.0
+mechanical:
+  diameter: 18.0
+  edge_thickness: 2.5
+nominal:
+  wavelength_nm: 587.6
+  efl: 20.0
+  bfl: 17.18
+commercial:
+  url: https://www.edmundoptics.eu/p/18mm-dia-x-20mm-uv-vis-coated-uv-double-convex-lens/9197/
+  checked: '2027-01-01'
+source:
+  url: https://www.edmundoptics.eu/p/18mm-dia-x-20mm-uv-vis-coated-uv-double-convex-lens/9197/
+  checked: '2027-01-01'
+  table_url: https://www.edmundoptics.eu/Catalog/productfamily/exportproductgridtoexcel?productFamilyID=12412&filterSelections=
+  table_sha256: 6a5f5be14385fa39172dd494dfedcdd62ef7deca621412ce786176cdd9c2ae77
+  note: Edmund family 12412, stock 48-840. Radii, apertures, thicknesses and reference focal lengths from export.
+    Coating is identified by band only. Per-surface AR losses are not specified in this model.
+lens_check:
+  tier: prescription
+  digest: 04948d05bf8b35ceb082335fda67a0d37862ef9606944ce52afce2cf4d2c26c1
+  bfl_error_mm: 0.005942
+  bfl_tolerance_mm: 0.1718

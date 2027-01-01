@@ -1,0 +1,35 @@
+part_number: 49-847
+vendor: Edmund Optics
+description: 25.4mm Dia. x 25.4mm FL, Uncoated, Plano-Convex Lens
+kind: lens
+optical:
+  wavelength_range_nm:
+  - 400.0
+  - 2500.0
+  coating: Uncoated
+  r1: 19.93
+  r2: .inf
+  thickness: 7.0
+  material: N-SF11
+  clear_aperture: 24.4
+mechanical:
+  diameter: 25.4
+  edge_thickness: 2.43
+nominal:
+  wavelength_nm: 587.6
+  efl: 25.4
+  bfl: 21.48
+commercial:
+  url: https://www.edmundoptics.eu/p/254mm-dia-x-254mm-fl-uncoated-plano-convex-lens/10319/
+  checked: '2027-01-01'
+source:
+  url: https://www.edmundoptics.eu/p/254mm-dia-x-254mm-fl-uncoated-plano-convex-lens/10319/
+  checked: '2027-01-01'
+  table_url: https://www.edmundoptics.eu/Catalog/productfamily/exportproductgridtoexcel?productFamilyID=12002&filterSelections=
+  table_sha256: 35abe962ffee24f0c74ae4d2d91287c085a61b60bb5ee11aad55ba332dcfcd4f
+  note: Edmund family 12002, stock 49-847. Radii, apertures, thicknesses and reference focal lengths from export.
+lens_check:
+  tier: prescription
+  digest: fa854182b7e4be3b0e3465befeda6d64bba2c3ad832e82642124ddd73bf66d15
+  bfl_error_mm: -0.004413
+  bfl_tolerance_mm: 0.21480000000000002

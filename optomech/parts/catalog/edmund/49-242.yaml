@@ -1,0 +1,35 @@
+part_number: 49-242
+vendor: Edmund Optics
+description: 9mm Dia. x 13.5mm FL, Uncoated, UV Double-Convex Lens
+kind: lens
+optical:
+  wavelength_range_nm:
+  - 200.0
+  - 2200.0
+  coating: Uncoated
+  r1: 11.84
+  r2: -11.84
+  thickness: 3.3
+  material: FUSED_SILICA
+  clear_aperture: 8.1
+mechanical:
+  diameter: 9.0
+  edge_thickness: 1.52
+nominal:
+  wavelength_nm: 587.6
+  efl: 13.5
+  bfl: 12.32
+commercial:
+  url: https://www.edmundoptics.eu/p/9mm-dia-x-135mm-fl-uncoated-uv-double-convex-lens/9577/
+  checked: '2027-01-01'
+source:
+  url: https://www.edmundoptics.eu/p/9mm-dia-x-135mm-fl-uncoated-uv-double-convex-lens/9577/
+  checked: '2027-01-01'
+  table_url: https://www.edmundoptics.eu/Catalog/productfamily/exportproductgridtoexcel?productFamilyID=12412&filterSelections=
+  table_sha256: 6a5f5be14385fa39172dd494dfedcdd62ef7deca621412ce786176cdd9c2ae77
+  note: Edmund family 12412, stock 49-242. Radii, apertures, thicknesses and reference focal lengths from export.
+lens_check:
+  tier: prescription
+  digest: d28d511f4ca8782dd817666834796bbd0444d10f61d211bbaca2627f237fcde5
+  bfl_error_mm: 0.001142
+  bfl_tolerance_mm: 0.1232

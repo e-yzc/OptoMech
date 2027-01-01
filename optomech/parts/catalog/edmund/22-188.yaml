@@ -1,0 +1,36 @@
+part_number: 22-188
+vendor: Edmund Optics
+description: 18mm Dia. x 20mm FL, NIR II Coated, UV Double-Convex Lens
+kind: lens
+optical:
+  wavelength_range_nm:
+  - 750.0
+  - 1550.0
+  coating: NIR II (750-1550nm)
+  r1: 17.05
+  r2: -17.05
+  thickness: 7.64
+  material: FUSED_SILICA
+  clear_aperture: 17.0
+mechanical:
+  diameter: 18.0
+  edge_thickness: 2.5
+nominal:
+  wavelength_nm: 587.6
+  efl: 20.0
+  bfl: 17.18
+commercial:
+  url: https://www.edmundoptics.eu/p/18mm-dia-x-20mm-fl-nir-ii-coated-uv-double-convex-lens/48219/
+  checked: '2027-01-01'
+source:
+  url: https://www.edmundoptics.eu/p/18mm-dia-x-20mm-fl-nir-ii-coated-uv-double-convex-lens/48219/
+  checked: '2027-01-01'
+  table_url: https://www.edmundoptics.eu/Catalog/productfamily/exportproductgridtoexcel?productFamilyID=12412&filterSelections=
+  table_sha256: 6a5f5be14385fa39172dd494dfedcdd62ef7deca621412ce786176cdd9c2ae77
+  note: Edmund family 12412, stock 22-188. Radii, apertures, thicknesses and reference focal lengths from export.
+    Coating is identified by band only. Per-surface AR losses are not specified in this model.
+lens_check:
+  tier: prescription
+  digest: 5fce32ef3fa2748e29661f8f38d3d238848a92b233836ccb0ea0a94fbac41f06
+  bfl_error_mm: 0.005942
+  bfl_tolerance_mm: 0.1718

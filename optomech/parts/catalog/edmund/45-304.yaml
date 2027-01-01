@@ -1,0 +1,35 @@
+part_number: 45-304
+vendor: Edmund Optics
+description: 12.0mm Dia. x 54.0mm FL, Uncoated, Plano-Convex Lens
+kind: lens
+optical:
+  wavelength_range_nm:
+  - 350.0
+  - 2200.0
+  coating: Uncoated
+  r1: 27.91
+  r2: .inf
+  thickness: 3.0
+  material: N-BK7
+  clear_aperture: 11.0
+mechanical:
+  diameter: 12.0
+  edge_thickness: 2.35
+nominal:
+  wavelength_nm: 587.6
+  efl: 54.0
+  bfl: 52.02
+commercial:
+  url: https://www.edmundoptics.eu/p/120mm-dia-x-540mm-fl-uncoated-plano-convex-lens/5786/
+  checked: '2027-01-01'
+source:
+  url: https://www.edmundoptics.eu/p/120mm-dia-x-540mm-fl-uncoated-plano-convex-lens/5786/
+  checked: '2027-01-01'
+  table_url: https://www.edmundoptics.eu/Catalog/productfamily/exportproductgridtoexcel?productFamilyID=12002&filterSelections=
+  table_sha256: 35abe962ffee24f0c74ae4d2d91287c085a61b60bb5ee11aad55ba332dcfcd4f
+  note: Edmund family 12002, stock 45-304. Radii, apertures, thicknesses and reference focal lengths from export.
+lens_check:
+  tier: prescription
+  digest: 112bea0d4cb075d983cd456f75bfd5dc6086eb599a86fe47e6903f710e5c6ca5
+  bfl_error_mm: 0.00773
+  bfl_tolerance_mm: 0.5202

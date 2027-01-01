@@ -1,0 +1,35 @@
+part_number: 48-653
+vendor: Edmund Optics
+description: 30.0mm Dia. x 30.0mm FL, Uncoated, Plano-Convex Lens
+kind: lens
+optical:
+  wavelength_range_nm:
+  - 400.0
+  - 2500.0
+  coating: Uncoated
+  r1: 23.54
+  r2: .inf
+  thickness: 6.9
+  material: N-SF11
+  clear_aperture: 29.0
+mechanical:
+  diameter: 30.0
+  edge_thickness: 1.5
+nominal:
+  wavelength_nm: 587.6
+  efl: 30.0
+  bfl: 26.13
+commercial:
+  url: https://www.edmundoptics.eu/p/300mm-dia-x-300mm-fl-uncoated-plano-convex-lens/8899/
+  checked: '2027-01-01'
+source:
+  url: https://www.edmundoptics.eu/p/300mm-dia-x-300mm-fl-uncoated-plano-convex-lens/8899/
+  checked: '2027-01-01'
+  table_url: https://www.edmundoptics.eu/Catalog/productfamily/exportproductgridtoexcel?productFamilyID=12002&filterSelections=
+  table_sha256: 35abe962ffee24f0c74ae4d2d91287c085a61b60bb5ee11aad55ba332dcfcd4f
+  note: Edmund family 12002, stock 48-653. Radii, apertures, thicknesses and reference focal lengths from export.
+lens_check:
+  tier: prescription
+  digest: 665039fed215420d7bb4905ed4746f104590e609376966e0b955c737f67cdc33
+  bfl_error_mm: 0.00202
+  bfl_tolerance_mm: 0.2613

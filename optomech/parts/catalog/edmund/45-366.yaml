@@ -1,0 +1,35 @@
+part_number: 45-366
+vendor: Edmund Optics
+description: 25.0mm Dia. x 85.0mm FL, Uncoated, Plano-Convex Lens
+kind: lens
+optical:
+  wavelength_range_nm:
+  - 350.0
+  - 2200.0
+  coating: Uncoated
+  r1: 43.93
+  r2: .inf
+  thickness: 4.3
+  material: N-BK7
+  clear_aperture: 24.0
+mechanical:
+  diameter: 25.0
+  edge_thickness: 2.48
+nominal:
+  wavelength_nm: 587.6
+  efl: 85.0
+  bfl: 82.17
+commercial:
+  url: https://www.edmundoptics.eu/p/250mm-dia-x-850mm-fl-uncoated-plano-convex-lens/5836/
+  checked: '2027-01-01'
+source:
+  url: https://www.edmundoptics.eu/p/250mm-dia-x-850mm-fl-uncoated-plano-convex-lens/5836/
+  checked: '2027-01-01'
+  table_url: https://www.edmundoptics.eu/Catalog/productfamily/exportproductgridtoexcel?productFamilyID=12002&filterSelections=
+  table_sha256: 35abe962ffee24f0c74ae4d2d91287c085a61b60bb5ee11aad55ba332dcfcd4f
+  note: Edmund family 12002, stock 45-366. Radii, apertures, thicknesses and reference focal lengths from export.
+lens_check:
+  tier: prescription
+  digest: 40f17d6b80735d9d22cfe0d2e3dca0428549751206463a47b71e8ab007a8ae3c
+  bfl_error_mm: -0.000792
+  bfl_tolerance_mm: 0.8217

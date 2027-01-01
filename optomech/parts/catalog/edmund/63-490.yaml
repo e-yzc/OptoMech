@@ -1,0 +1,36 @@
+part_number: 63-490
+vendor: Edmund Optics
+description: 10.0mm Dia. x 50.0mm FL, MgF2 Coated, Plano-Convex Lens
+kind: lens
+optical:
+  wavelength_range_nm:
+  - 400.0
+  - 700.0
+  coating: MgF2 (400-700nm)
+  r1: 25.84
+  r2: .inf
+  thickness: 3.0
+  material: N-BK7
+  clear_aperture: 9.0
+mechanical:
+  diameter: 10.0
+  edge_thickness: 2.51
+nominal:
+  wavelength_nm: 587.6
+  efl: 50.0
+  bfl: 48.02
+commercial:
+  url: https://www.edmundoptics.eu/p/100mm-dia-x-500mm-fl-mgfsub2sub-coated-plano-convex-lens/18101/
+  checked: '2027-01-01'
+source:
+  url: https://www.edmundoptics.eu/p/100mm-dia-x-500mm-fl-mgfsub2sub-coated-plano-convex-lens/18101/
+  checked: '2027-01-01'
+  table_url: https://www.edmundoptics.eu/Catalog/productfamily/exportproductgridtoexcel?productFamilyID=13462&filterSelections=
+  table_sha256: 252eccebe309b41b5c2c1506271ee3291e27428cd0a23b5ea5daa7d5580c3687
+  note: Edmund family 13462, stock 63-490. Radii, apertures, thicknesses and reference focal lengths from export.
+    Coating is identified by band only. Per-surface AR losses are not specified in this model.
+lens_check:
+  tier: prescription
+  digest: eeccc014db62210e1c204d4d60b026c0ce5a2f61cbcc7d49af93c3efcebaac8c
+  bfl_error_mm: 0.0023
+  bfl_tolerance_mm: 0.4802

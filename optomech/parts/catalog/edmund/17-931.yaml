@@ -1,0 +1,35 @@
+part_number: 17-931
+vendor: Edmund Optics
+description: 200.0mm Dia. x 400.0mm FL, Uncoated, Plano-Convex Lens
+kind: lens
+optical:
+  wavelength_range_nm:
+  - 350.0
+  - 2200.0
+  coating: Uncoated
+  r1: 206.72
+  r2: .inf
+  thickness: 28.0
+  material: N-BK7
+  clear_aperture: 150.0
+mechanical:
+  diameter: 200.0
+  edge_thickness: 2.2
+nominal:
+  wavelength_nm: 587.6
+  efl: 400.0
+  bfl: 381.54
+commercial:
+  url: https://www.edmundoptics.eu/p/2000mm-dia-x-4000mm-fl-uncoated-plano-convex-lens/49201/
+  checked: '2027-01-01'
+source:
+  url: https://www.edmundoptics.eu/p/2000mm-dia-x-4000mm-fl-uncoated-plano-convex-lens/49201/
+  checked: '2027-01-01'
+  table_url: https://www.edmundoptics.eu/Catalog/productfamily/exportproductgridtoexcel?productFamilyID=12002&filterSelections=
+  table_sha256: 35abe962ffee24f0c74ae4d2d91287c085a61b60bb5ee11aad55ba332dcfcd4f
+  note: Edmund family 12002, stock 17-931. Radii, apertures, thicknesses and reference focal lengths from export.
+lens_check:
+  tier: prescription
+  digest: 9094689eda5a7cf6a667159aa08f1ef7d27daa5b5847f6671582c94605dd986f
+  bfl_error_mm: 0.001274
+  bfl_tolerance_mm: 3.8154000000000003

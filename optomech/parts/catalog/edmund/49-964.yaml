@@ -1,0 +1,35 @@
+part_number: 49-964
+vendor: Edmund Optics
+description: 20mm Dia. x 80mm FL Uncoated, UV Plano-Convex Lens
+kind: lens
+optical:
+  wavelength_range_nm:
+  - 200.0
+  - 2200.0
+  coating: Uncoated
+  r1: 36.68
+  r2: .inf
+  thickness: 3.0
+  material: FUSED_SILICA
+  clear_aperture: 19.0
+mechanical:
+  diameter: 20.0
+  edge_thickness: 1.61
+nominal:
+  wavelength_nm: 587.6
+  efl: 80.0
+  bfl: 77.95
+commercial:
+  url: https://www.edmundoptics.eu/p/20mm-dia-x-80mm-fl-uncoated-uv-plano-convex-lens/10491/
+  checked: '2027-01-01'
+source:
+  url: https://www.edmundoptics.eu/p/20mm-dia-x-80mm-fl-uncoated-uv-plano-convex-lens/10491/
+  checked: '2027-01-01'
+  table_url: https://www.edmundoptics.eu/Catalog/productfamily/exportproductgridtoexcel?productFamilyID=12410&filterSelections=
+  table_sha256: 1fbe3b087b2a805694978ea7eecaef503628a3f87f509df80f8ce2d00dc96064
+  note: Edmund family 12410, stock 49-964. Radii, apertures, thicknesses and reference focal lengths from export.
+lens_check:
+  tier: prescription
+  digest: ca73bc9a204e1328df394e5088235595c8648fca47142e4c9b382879b227bd2d
+  bfl_error_mm: -0.000391
+  bfl_tolerance_mm: 0.7795000000000001

@@ -1,0 +1,35 @@
+part_number: 48-025
+vendor: Edmund Optics
+description: 12mm Dia. x 30mm FL Uncoated, UV Plano-Convex Lens
+kind: lens
+optical:
+  wavelength_range_nm:
+  - 200.0
+  - 2200.0
+  coating: Uncoated
+  r1: 13.75
+  r2: .inf
+  thickness: 3.55
+  material: FUSED_SILICA
+  clear_aperture: 11.0
+mechanical:
+  diameter: 12.0
+  edge_thickness: 2.17
+nominal:
+  wavelength_nm: 587.6
+  efl: 30.0
+  bfl: 27.56
+commercial:
+  url: https://www.edmundoptics.eu/p/12mm-dia-x-30mm-fl-uncoated-uv-plano-convex-lens/8226/
+  checked: '2027-01-01'
+source:
+  url: https://www.edmundoptics.eu/p/12mm-dia-x-30mm-fl-uncoated-uv-plano-convex-lens/8226/
+  checked: '2027-01-01'
+  table_url: https://www.edmundoptics.eu/Catalog/productfamily/exportproductgridtoexcel?productFamilyID=12410&filterSelections=
+  table_sha256: 1fbe3b087b2a805694978ea7eecaef503628a3f87f509df80f8ce2d00dc96064
+  note: Edmund family 12410, stock 48-025. Radii, apertures, thicknesses and reference focal lengths from export.
+lens_check:
+  tier: prescription
+  digest: ec892b45cb578948fe674c71ecd9b49375358775224adc03dbbeabdaac59d67e
+  bfl_error_mm: -0.002515
+  bfl_tolerance_mm: 0.2756

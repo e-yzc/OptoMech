@@ -1,0 +1,36 @@
+part_number: 45-357
+vendor: Edmund Optics
+description: 9.0mm Dia. x 45.0mm FL, MgF2 Coated, Plano-Convex Lens
+kind: lens
+optical:
+  wavelength_range_nm:
+  - 400.0
+  - 700.0
+  coating: MgF2 (400-700nm)
+  r1: 23.26
+  r2: .inf
+  thickness: 1.54
+  material: N-BK7
+  clear_aperture: 8.1
+mechanical:
+  diameter: 9.0
+  edge_thickness: 1.1
+nominal:
+  wavelength_nm: 587.6
+  efl: 45.0
+  bfl: 43.98
+commercial:
+  url: https://www.edmundoptics.eu/p/90mm-dia-x-450mm-fl-mgfsub2sub-coated-plano-convex-lens/5827/
+  checked: '2027-01-01'
+source:
+  url: https://www.edmundoptics.eu/p/90mm-dia-x-450mm-fl-mgfsub2sub-coated-plano-convex-lens/5827/
+  checked: '2027-01-01'
+  table_url: https://www.edmundoptics.eu/Catalog/productfamily/exportproductgridtoexcel?productFamilyID=13462&filterSelections=
+  table_sha256: 252eccebe309b41b5c2c1506271ee3291e27428cd0a23b5ea5daa7d5580c3687
+  note: Edmund family 13462, stock 45-357. Radii, apertures, thicknesses and reference focal lengths from export.
+    Coating is identified by band only. Per-surface AR losses are not specified in this model.
+lens_check:
+  tier: prescription
+  digest: 8520bc4ef3c116394614ca72842c083544d9b1fb55e4d02e46bcc46be62037dc
+  bfl_error_mm: 0.012578
+  bfl_tolerance_mm: 0.43979999999999997

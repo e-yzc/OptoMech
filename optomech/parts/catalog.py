@@ -56,9 +56,9 @@ FIBER_MECHANICAL = {"cladding_diameter", "coating_diameter"}
 FIBER_OPTICAL = {"wavelength_range_nm", "mode_field_diameter_um", "na", "core_diameter_um", "cutoff_nm",
                  "cutoff_tolerance_nm", "cutoff_range_nm", "cutoff_max_nm"}
 _REQUIRED = {"part_number", "vendor", "description", "kind", "mechanical", "source"}
-_OPTIONAL = {"nominal", "optical", "commercial"}
+_OPTIONAL = {"lens_check", "nominal", "optical", "commercial"}
 # Optical fields that describe the part but that the tracer does not use: where the coating works, and its name.
-NON_TRACED = {"wavelength_range_nm", "coating"}
+NON_TRACED = {"wavelength_range_nm", "coating_lines_nm", "coating"}
 _COMMERCIAL = {"price_usd", "checked", "url"}
 # A block with a hole that passes light: a pinhole's fixed hole, or an iris's range, the
 # opening a scene sets with `opening`. Both become the element's annulus (the hole within the part's diameter).
@@ -75,6 +75,19 @@ def _check(record: dict, path: Path) -> None:
     if missing or extra:
         raise CatalogError(f"{path.name}: missing keys {sorted(missing)}, unexpected keys {sorted(extra)}")
     kind, mech = record["kind"], record["mechanical"]
+    if "cell_thread" in mech and (kind != "lens" or not isinstance(mech["cell_thread"], str)
+                                  or not mech["cell_thread"].strip() or "lens_check" not in record or "step" in mech):
+        raise CatalogError(f"{path.name}: cell_thread requires a glass-only lens prescription")
+    if "lens_check" in record:
+        check = record["lens_check"]
+        if (kind != "lens" or not isinstance(check, dict)
+                or check.get("tier") not in ("prescription", "drawing")
+                or not isinstance(check.get("digest"), str) or len(check["digest"]) != 64
+                or not _positive_number(check.get("bfl_tolerance_mm"))
+                or type(check.get("bfl_error_mm")) not in (int, float)
+                or not math.isfinite(check["bfl_error_mm"])
+                or abs(check["bfl_error_mm"]) > check["bfl_tolerance_mm"] + .0000005):
+            raise CatalogError(f"{path.name}: invalid lens verification")
     commercial = record.get("commercial")
     if commercial is not None:
         if not isinstance(commercial, dict) or set(commercial) - _COMMERCIAL:
@@ -84,6 +97,12 @@ def _check(record: dict, path: Path) -> None:
                                   or not (price > 0 and math.isfinite(price))):
             raise CatalogError(f"{path.name}: commercial.price_usd must be a positive number, got {price!r}")
     optical = record.get("optical") or {}
+    if "coating_lines_nm" in optical:
+        lines = optical["coating_lines_nm"]
+        if (kind != "lens" or "wavelength_range_nm" in optical or "ar_reflectance" in optical
+                or not isinstance(lines, list) or not lines or not all(_positive_number(x) for x in lines)
+                or lines != sorted(set(lines))):
+            raise CatalogError(f"{path.name}: expected distinct increasing coating_lines_nm without a broadband model")
     if "wavelength_range_nm" in optical:
         band = optical["wavelength_range_nm"]
         if not (isinstance(band, list) and len(band) == 2 and all(isinstance(v, (int, float)) and not isinstance(v, bool)
@@ -337,7 +356,7 @@ def _fingerprint(files: dict[str, bytes]) -> str:
 
 
 # Bump for changes to validation or encoding. Each snapshot is built from a fully checked catalog.
-_SCHEMA = 2
+_SCHEMA = 3
 
 
 def _json(value) -> bytes:

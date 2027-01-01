@@ -1,0 +1,37 @@
+part_number: LA1509-D
+vendor: Thorlabs
+description: 'N-BK7 Plano-Convex Lens, Ø1", f = 100 mm, ARC: 1.65-3.0 µm'
+kind: lens
+optical:
+  material: N-BK7
+  r1: 51.5
+  r2: .inf
+  thickness: 3.59
+  clear_aperture: 22.86
+  coating: D broadband AR
+  wavelength_range_nm:
+  - 1650
+  - 3000
+mechanical:
+  diameter: 25.4
+nominal:
+  wavelength_nm: 587.6
+  efl: 99.7
+  bfl: 97.3
+commercial:
+  url: https://www.thorlabs.com/item/LA1509-D
+  checked: '2027-01-01'
+source:
+  url: https://www.thorlabs.com/item/LA1509-D
+  checked: '2027-01-01'
+  geometry_from:
+  - LA1509-A
+  - LA1509-B
+  note: Geometry and nominal EFL/BFL inferred from matching LA1509-A and LA1509-B prescriptions. The target listing
+    confirms shape, substrate, diameter, nominal focal length and coating band. Check the target drawing before
+    assembly. Per-surface coating losses are omitted.
+lens_check:
+  tier: prescription
+  digest: 86241bb90a15ff57d266420fb53910d9ef84ec873e4a4679d5ce2546fa8e831b
+  bfl_error_mm: -0.014824
+  bfl_tolerance_mm: 0.973

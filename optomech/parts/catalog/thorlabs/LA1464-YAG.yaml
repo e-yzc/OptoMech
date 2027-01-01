@@ -1,0 +1,37 @@
+part_number: LA1464-YAG
+vendor: Thorlabs
+description: f = 1000 mm, Ø1", N-BK7 Plano-Convex Lens, 532/1064 nm V-Coat
+kind: lens
+optical:
+  material: N-BK7
+  r1: 515.08
+  r2: .inf
+  thickness: 2.15
+  clear_aperture: 22.86
+  coating: YAG V-Coat
+  coating_lines_nm:
+  - 532
+  - 1064
+mechanical:
+  diameter: 25.4
+nominal:
+  wavelength_nm: 587.6
+  efl: 996.7
+  bfl: 995.3
+commercial:
+  url: https://www.thorlabs.com/item/LA1464-YAG
+  checked: '2027-01-01'
+source:
+  url: https://www.thorlabs.com/item/LA1464-YAG
+  checked: '2027-01-01'
+  geometry_from:
+  - LA1464-A
+  - LA1464-B
+  note: Geometry and nominal EFL/BFL inferred from matching LA1464-A and LA1464-B prescriptions. The target listing
+    confirms shape, substrate, diameter, nominal focal length and coating lines. Check the target drawing before
+    assembly. Per-surface coating losses are omitted.
+lens_check:
+  tier: prescription
+  digest: 00cf59f9a71fb44412d9527f4b440f792427c5e23ee0e7e254ebbbe1fab356eb
+  bfl_error_mm: -0.04262
+  bfl_tolerance_mm: 9.953

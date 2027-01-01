@@ -1,0 +1,35 @@
+part_number: 49-852
+vendor: Edmund Optics
+description: 25.4mm Dia. x 88.9mm FL, Uncoated, Plano-Convex Lens
+kind: lens
+optical:
+  wavelength_range_nm:
+  - 350.0
+  - 2200.0
+  coating: Uncoated
+  r1: 45.94
+  r2: .inf
+  thickness: 4.0
+  material: N-BK7
+  clear_aperture: 24.4
+mechanical:
+  diameter: 25.4
+  edge_thickness: 2.21
+nominal:
+  wavelength_nm: 587.6
+  efl: 88.9
+  bfl: 86.26
+commercial:
+  url: https://www.edmundoptics.eu/p/254mm-dia-x-889mm-fl-uncoated-plano-convex-lens/10324/
+  checked: '2027-01-01'
+source:
+  url: https://www.edmundoptics.eu/p/254mm-dia-x-889mm-fl-uncoated-plano-convex-lens/10324/
+  checked: '2027-01-01'
+  table_url: https://www.edmundoptics.eu/Catalog/productfamily/exportproductgridtoexcel?productFamilyID=12002&filterSelections=
+  table_sha256: 35abe962ffee24f0c74ae4d2d91287c085a61b60bb5ee11aad55ba332dcfcd4f
+  note: Edmund family 12002, stock 49-852. Radii, apertures, thicknesses and reference focal lengths from export.
+lens_check:
+  tier: prescription
+  digest: 48b738d1cee285ff6fc11839483105694ff07276467a97f2c18b69cf74cd8fd2
+  bfl_error_mm: -0.003677
+  bfl_tolerance_mm: 0.8626

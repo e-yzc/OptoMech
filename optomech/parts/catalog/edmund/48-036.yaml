@@ -1,0 +1,35 @@
+part_number: 48-036
+vendor: Edmund Optics
+description: 12mm Dia. x 30mm FL, Uncoated, UV Double-Convex Lens
+kind: lens
+optical:
+  wavelength_range_nm:
+  - 200.0
+  - 2200.0
+  coating: Uncoated
+  r1: 26.94
+  r2: -26.94
+  thickness: 3.52
+  material: FUSED_SILICA
+  clear_aperture: 11.0
+mechanical:
+  diameter: 12.0
+  edge_thickness: 2.17
+nominal:
+  wavelength_nm: 587.6
+  efl: 30.0
+  bfl: 28.77
+commercial:
+  url: https://www.edmundoptics.eu/p/12mm-dia-x-30mm-fl-uncoated-uv-double-convex-lens/8237/
+  checked: '2027-01-01'
+source:
+  url: https://www.edmundoptics.eu/p/12mm-dia-x-30mm-fl-uncoated-uv-double-convex-lens/8237/
+  checked: '2027-01-01'
+  table_url: https://www.edmundoptics.eu/Catalog/productfamily/exportproductgridtoexcel?productFamilyID=12412&filterSelections=
+  table_sha256: 6a5f5be14385fa39172dd494dfedcdd62ef7deca621412ce786176cdd9c2ae77
+  note: Edmund family 12412, stock 48-036. Radii, apertures, thicknesses and reference focal lengths from export.
+lens_check:
+  tier: prescription
+  digest: 4ef200841d70d443b8ce26d5e87746161bacbfc7fe4d0d83f68b275cc7bc8578
+  bfl_error_mm: -0.005209
+  bfl_tolerance_mm: 0.2877

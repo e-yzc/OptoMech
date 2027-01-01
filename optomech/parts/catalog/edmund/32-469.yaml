@@ -1,0 +1,35 @@
+part_number: 32-469
+vendor: Edmund Optics
+description: 6.0mm Dia. x 9.0mm FL Uncoated, Plano-Convex Lens
+kind: lens
+optical:
+  wavelength_range_nm:
+  - 380.0
+  - 2500.0
+  coating: Uncoated
+  r1: 6.05
+  r2: .inf
+  thickness: 1.75
+  material: N-SF5
+  clear_aperture: 5.4
+mechanical:
+  diameter: 6.0
+  edge_thickness: 0.95
+nominal:
+  wavelength_nm: 587.6
+  efl: 9.0
+  bfl: 7.95
+commercial:
+  url: https://www.edmundoptics.eu/p/60mm-dia-x-90mm-fl-uncoated-plano-convex-lens/2354/
+  checked: '2027-01-01'
+source:
+  url: https://www.edmundoptics.eu/p/60mm-dia-x-90mm-fl-uncoated-plano-convex-lens/2354/
+  checked: '2027-01-01'
+  table_url: https://www.edmundoptics.eu/Catalog/productfamily/exportproductgridtoexcel?productFamilyID=12002&filterSelections=
+  table_sha256: 35abe962ffee24f0c74ae4d2d91287c085a61b60bb5ee11aad55ba332dcfcd4f
+  note: Edmund family 12002, stock 32-469. Radii, apertures, thicknesses and reference focal lengths from export.
+lens_check:
+  tier: prescription
+  digest: fe89bd0f8a9bcd504011f5d34dd23d85faa19a453abba72add09d34cbb6e22f1
+  bfl_error_mm: -0.002648
+  bfl_tolerance_mm: 0.0795

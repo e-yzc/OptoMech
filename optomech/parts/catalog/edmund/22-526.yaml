@@ -1,0 +1,36 @@
+part_number: 22-526
+vendor: Edmund Optics
+description: 12.5mm Dia. x 25mm FL NIR II Coated Calcium Fluoride PCX Lens
+kind: lens
+optical:
+  wavelength_range_nm:
+  - 200.0
+  - 7000.0
+  coating: NIR II (750-1550nm)
+  r1: 11.55
+  r2: .inf
+  thickness: 3.5
+  material: CaF2
+  clear_aperture: 11.5
+mechanical:
+  diameter: 12.5
+  edge_thickness: 1.66
+nominal:
+  wavelength_nm: 266.0
+  efl: 25.0
+  bfl: 22.61
+commercial:
+  url: https://www.edmundoptics.eu/p/125mm-dia-x-25mm-fl-nir-ii-coated-calcium-fluoride-pcx-lens/48989/
+  checked: '2027-01-01'
+source:
+  url: https://www.edmundoptics.eu/p/125mm-dia-x-25mm-fl-nir-ii-coated-calcium-fluoride-pcx-lens/48989/
+  checked: '2027-01-01'
+  table_url: https://www.edmundoptics.eu/Catalog/productfamily/exportproductgridtoexcel?productFamilyID=14808&filterSelections=
+  table_sha256: 740d80bdec6b0c601ca9f6e60a6feae790c40730c88017e1bab3c6c13344e32c
+  note: Edmund family 14808, stock 22-526. Radii, apertures, thicknesses and reference focal lengths from export.
+    Coating is identified by band only. Per-surface AR losses are not specified in this model.
+lens_check:
+  tier: prescription
+  digest: 4f187bbcf0a9af46da4bf68ea73bddf6b2a27bddaa49fb43bcea32e3a078b37b
+  bfl_error_mm: -0.008879
+  bfl_tolerance_mm: 0.2261

@@ -1,0 +1,35 @@
+part_number: 48-644
+vendor: Edmund Optics
+description: 2.5mm Dia. x 5.0mm FL, Uncoated, Plano-Convex Lens
+kind: lens
+optical:
+  wavelength_range_nm:
+  - 400.0
+  - 2500.0
+  coating: Uncoated
+  r1: 4.25
+  r2: .inf
+  thickness: 0.8
+  material: N-LASF9
+  clear_aperture: 2.0
+mechanical:
+  diameter: 2.5
+  edge_thickness: 0.61
+nominal:
+  wavelength_nm: 587.6
+  efl: 5.0
+  bfl: 4.57
+commercial:
+  url: https://www.edmundoptics.eu/p/25mm-dia-x-50mm-fl-uncoated-plano-convex-lens/8890/
+  checked: '2027-01-01'
+source:
+  url: https://www.edmundoptics.eu/p/25mm-dia-x-50mm-fl-uncoated-plano-convex-lens/8890/
+  checked: '2027-01-01'
+  table_url: https://www.edmundoptics.eu/Catalog/productfamily/exportproductgridtoexcel?productFamilyID=12002&filterSelections=
+  table_sha256: 35abe962ffee24f0c74ae4d2d91287c085a61b60bb5ee11aad55ba332dcfcd4f
+  note: Edmund family 12002, stock 48-644. Radii, apertures, thicknesses and reference focal lengths from export.
+lens_check:
+  tier: prescription
+  digest: f63f17f758d96bd9ed3c564d05217a6fd4d08c4645f5900e50d690b187a8d69c
+  bfl_error_mm: -0.003819
+  bfl_tolerance_mm: 0.06

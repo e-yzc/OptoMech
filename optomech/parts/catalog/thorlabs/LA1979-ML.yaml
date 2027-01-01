@@ -1,0 +1,37 @@
+part_number: LA1979-ML
+vendor: Thorlabs
+description: Ø2" N-BK7 Plano-Convex Lens, SM2-Threaded Mount, f = 200 mm, Uncoated
+kind: lens
+optical:
+  material: N-BK7
+  r1: 103.01
+  r2: .inf
+  thickness: 6.18
+  clear_aperture: 45.72
+  coating: uncoated
+  wavelength_range_nm:
+  - 350
+  - 2000
+mechanical:
+  diameter: 50.8
+  cell_thread: SM2
+nominal:
+  wavelength_nm: 587.6
+  efl: 199.3
+  bfl: 195.3
+commercial:
+  url: https://www.thorlabs.com/item/LA1979-ML
+  checked: '2027-01-01'
+source:
+  url: https://www.thorlabs.com/item/LA1979-ML
+  checked: '2027-01-01'
+  geometry_from:
+  - LA1979
+  note: Prescription, glass diameter, clear aperture and nominal focal data inferred from LA1979. The listing specifies
+    a SM2 threaded cell. Its shape, seating position and clipping are not modeled. Per-surface coating losses are
+    omitted.
+lens_check:
+  tier: prescription
+  digest: 93d5b2e761516be34735a1291ccdbca1b6e9e8c199ebf1ca8278a88cf8d5fee4
+  bfl_error_mm: -0.051014
+  bfl_tolerance_mm: 1.953

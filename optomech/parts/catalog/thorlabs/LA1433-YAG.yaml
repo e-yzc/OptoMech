@@ -1,0 +1,37 @@
+part_number: LA1433-YAG
+vendor: Thorlabs
+description: f = 150 mm, Ø1", N-BK7 Plano-Convex Lens, 532/1064 nm V-Coat
+kind: lens
+optical:
+  material: N-BK7
+  r1: 77.3
+  r2: .inf
+  thickness: 3.05
+  clear_aperture: 22.86
+  coating: YAG V-Coat
+  coating_lines_nm:
+  - 532
+  - 1064
+mechanical:
+  diameter: 25.4
+nominal:
+  wavelength_nm: 587.6
+  efl: 149.5
+  bfl: 147.5
+commercial:
+  url: https://www.thorlabs.com/item/LA1433-YAG
+  checked: '2027-01-01'
+source:
+  url: https://www.thorlabs.com/item/LA1433-YAG
+  checked: '2027-01-01'
+  geometry_from:
+  - LA1433-A
+  - LA1433-B
+  note: Geometry and nominal EFL/BFL inferred from matching LA1433-A and LA1433-B prescriptions. The target listing
+    confirms shape, substrate, diameter, nominal focal length and coating lines. Check the target drawing before
+    assembly. Per-surface coating losses are omitted.
+lens_check:
+  tier: prescription
+  digest: c14e919ca2a7ad79972eb3aa5445c9516f838f4d0983f7567ea79e7156b4f91a
+  bfl_error_mm: 0.063941
+  bfl_tolerance_mm: 1.475

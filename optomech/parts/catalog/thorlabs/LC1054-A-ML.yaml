@@ -1,0 +1,37 @@
+part_number: LC1054-A-ML
+vendor: Thorlabs
+description: 'Ø1/2" N-BK7 Plano-Concave Lens, SM05-Threaded Mount, f = -25.0 mm, ARC: 350-700 nm'
+kind: lens
+optical:
+  material: N-BK7
+  r1: -12.86
+  r2: .inf
+  thickness: 3.0
+  clear_aperture: 11.43
+  coating: 'A: broadband AR 350-700 nm'
+  wavelength_range_nm:
+  - 350
+  - 700
+mechanical:
+  diameter: 12.7
+  cell_thread: SM05
+nominal:
+  wavelength_nm: 587.6
+  efl: -24.9
+  bfl: -26.9
+commercial:
+  url: https://www.thorlabs.com/item/LC1054-A-ML
+  checked: '2027-01-01'
+source:
+  url: https://www.thorlabs.com/item/LC1054-A-ML
+  checked: '2027-01-01'
+  geometry_from:
+  - LC1054-A
+  note: Prescription, glass diameter, clear aperture and nominal focal data inferred from LC1054-A. The listing
+    specifies a SM05 threaded cell. Its shape, seating position and clipping are not modeled. Per-surface coating
+    losses are omitted.
+lens_check:
+  tier: prescription
+  digest: ff0a8d0f0964889a2a150256bbd638182108eaeb42fa05c4431bf7b7150841b6
+  bfl_error_mm: 0.038177
+  bfl_tolerance_mm: 0.269

@@ -1,0 +1,36 @@
+part_number: 22-532
+vendor: Edmund Optics
+description: 50mm Dia. x 75mm FL NIR II Coated Calcium Fluoride PCX Lens
+kind: lens
+optical:
+  wavelength_range_nm:
+  - 200.0
+  - 7000.0
+  coating: NIR II (750-1550nm)
+  r1: 34.66
+  r2: .inf
+  thickness: 12.5
+  material: CaF2
+  clear_aperture: 48.0
+mechanical:
+  diameter: 50.0
+  edge_thickness: 1.85
+nominal:
+  wavelength_nm: 266.0
+  efl: 75.0
+  bfl: 66.45
+commercial:
+  url: https://www.edmundoptics.eu/p/50mm-dia-x-75mm-fl-nir-ii-coated-calcium-fluoride-pcx-lens/48995/
+  checked: '2027-01-01'
+source:
+  url: https://www.edmundoptics.eu/p/50mm-dia-x-75mm-fl-nir-ii-coated-calcium-fluoride-pcx-lens/48995/
+  checked: '2027-01-01'
+  table_url: https://www.edmundoptics.eu/Catalog/productfamily/exportproductgridtoexcel?productFamilyID=14808&filterSelections=
+  table_sha256: 740d80bdec6b0c601ca9f6e60a6feae790c40730c88017e1bab3c6c13344e32c
+  note: Edmund family 14808, stock 22-532. Radii, apertures, thicknesses and reference focal lengths from export.
+    Coating is identified by band only. Per-surface AR losses are not specified in this model.
+lens_check:
+  tier: prescription
+  digest: 82c1040601b2d54c340654ca621b63a697632d20f03650c5ed6922dc59e4476a
+  bfl_error_mm: 0.007113
+  bfl_tolerance_mm: 0.6645000000000001

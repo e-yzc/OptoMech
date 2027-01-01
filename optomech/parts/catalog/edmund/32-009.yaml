@@ -1,0 +1,35 @@
+part_number: 32-009
+vendor: Edmund Optics
+description: 9.0mm Dia. x 13.5mm FL Uncoated, Plano-Convex Lens
+kind: lens
+optical:
+  wavelength_range_nm:
+  - 380.0
+  - 2500.0
+  coating: Uncoated
+  r1: 9.09
+  r2: .inf
+  thickness: 2.6
+  material: N-SF5
+  clear_aperture: 8.1
+mechanical:
+  diameter: 9.0
+  edge_thickness: 1.41
+nominal:
+  wavelength_nm: 587.6
+  efl: 13.5
+  bfl: 11.94
+commercial:
+  url: https://www.edmundoptics.eu/p/90mm-dia-x-135mm-fl-uncoated-plano-convex-lens/2085/
+  checked: '2027-01-01'
+source:
+  url: https://www.edmundoptics.eu/p/90mm-dia-x-135mm-fl-uncoated-plano-convex-lens/2085/
+  checked: '2027-01-01'
+  table_url: https://www.edmundoptics.eu/Catalog/productfamily/exportproductgridtoexcel?productFamilyID=12002&filterSelections=
+  table_sha256: 35abe962ffee24f0c74ae4d2d91287c085a61b60bb5ee11aad55ba332dcfcd4f
+  note: Edmund family 12002, stock 32-009. Radii, apertures, thicknesses and reference focal lengths from export.
+lens_check:
+  tier: prescription
+  digest: 59bba7bca95bad84d21b35c6c79f20f1fb3e97fe5e1311273075e811cc23ed14
+  bfl_error_mm: 0.018276
+  bfl_tolerance_mm: 0.11939999999999999

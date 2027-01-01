@@ -1,0 +1,37 @@
+part_number: 48-051
+vendor: Edmund Optics
+description: 12.0mm Dia. x -30 FL, UV-AR Coated, UV Plano-Concave Lens
+kind: lens
+optical:
+  wavelength_range_nm:
+  - 250.0
+  - 425.0
+  coating: UV-AR (250-425nm)
+  r1: -13.75
+  r2: .inf
+  thickness: 2.0
+  material: FUSED_SILICA
+  clear_aperture: 11.0
+mechanical:
+  diameter: 12.0
+nominal:
+  wavelength_nm: 587.6
+  efl: -30.0
+  bfl: -31.37
+  edge_thickness: 3.24
+commercial:
+  url: https://www.edmundoptics.eu/p/120mm-dia-x30-fl-uv-ar-coated-uv-plano-concave-lens/8252/
+  checked: '2027-01-01'
+source:
+  url: https://www.edmundoptics.eu/p/120mm-dia-x30-fl-uv-ar-coated-uv-plano-concave-lens/8252/
+  checked: '2027-01-01'
+  table_url: https://www.edmundoptics.eu/Catalog/productfamily/exportproductgridtoexcel?productFamilyID=12414&filterSelections=
+  table_sha256: 23c42358eaf08aadf05bec3113068846d484b81f0bd4ffd855b135f80edb8bea
+  note: Edmund family 12414, stock 48-051. Radii, apertures, thicknesses and reference focal lengths from export.
+    Coating is identified by band only. Per-surface AR losses are not specified in this model. Published edge differs
+    from the prescription by 0.138 mm. Verify retention.
+lens_check:
+  tier: prescription
+  digest: be0108eca13d31b0fcb78ebffd18f25632911b6be3857eff13e334e519560a47
+  bfl_error_mm: 0.007138
+  bfl_tolerance_mm: 0.31370000000000003

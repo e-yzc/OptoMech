@@ -1,0 +1,35 @@
+part_number: 45-185
+vendor: Edmund Optics
+description: 4.5mm Dia. x 9mm FL Uncoated, Double-Convex Lens
+kind: lens
+optical:
+  wavelength_range_nm:
+  - 350.0
+  - 2200.0
+  coating: Uncoated
+  r1: 8.88
+  r2: -8.88
+  thickness: 2.38
+  material: N-BK7
+  clear_aperture: 4.05
+mechanical:
+  diameter: 4.5
+  edge_thickness: 1.8
+nominal:
+  wavelength_nm: 587.6
+  efl: 9.0
+  bfl: 8.16
+commercial:
+  url: https://www.edmundoptics.eu/p/45mm-dia-x-9mm-fl-uncoated-double-convex-lens/5675/
+  checked: '2027-01-01'
+source:
+  url: https://www.edmundoptics.eu/p/45mm-dia-x-9mm-fl-uncoated-double-convex-lens/5675/
+  checked: '2027-01-01'
+  table_url: https://www.edmundoptics.eu/Catalog/productfamily/exportproductgridtoexcel?productFamilyID=12004&filterSelections=
+  table_sha256: b2802a85fd91339c33f907ca49291d25494687b3a281f90d36d8c01e6444baff
+  note: Edmund family 12004, stock 45-185. Radii, apertures, thicknesses and reference focal lengths from export.
+lens_check:
+  tier: prescription
+  digest: 8f0d0ee9613e44ecfd0c9a7b10b6b298466e5d38d31927af44ef348ad83fa8b3
+  bfl_error_mm: 0.020305
+  bfl_tolerance_mm: 0.0816

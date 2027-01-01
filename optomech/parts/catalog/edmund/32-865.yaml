@@ -1,0 +1,63 @@
+part_number: 32-865
+vendor: Edmund Optics
+kind: lens
+description: N-BK7 plano-convex lens, 25 mm diameter, f = 175 mm, uncoated
+optical:
+  wavelength_range_nm:
+  - 350
+  - 2200
+  coating: uncoated
+  r1: 90.47
+  r2: .inf
+  thickness: 3.5
+  material: N-BK7
+  clear_aperture: 24.0
+mechanical:
+  diameter: 25.0
+  edge_thickness: 2.63
+  step:
+    url: https://www.edmundoptics.eu/document/download/380676
+    origin:
+    - 0
+    - 0
+    - 1.75
+    x:
+    - 1
+    - 0
+    - 0
+    z:
+    - 0
+    - 0
+    - 1
+    audit:
+      checked: 2027-01-01
+      status: agrees
+      decimals: 6
+      sha256: 4d42ca71919a4a65d3a94950dfbec4db02725667f1f88d1ee6bbf98637ef7892
+      bytes: 9473
+      record: 3f825054cf05db42
+      measured:
+        diameter: 25.0
+        thickness: 3.5
+        r1: 90.47
+        edge_thickness: 2.632293
+        r2: .inf
+        rim_lands:
+        - - -0.882293
+          - 1.75
+  rim_lands:
+  - - -0.8822930394108781
+    - 1.7500001000000003
+nominal:
+  wavelength_nm: 587.6
+  efl: 175.0
+  bfl: 172.85
+commercial:
+  checked: 2027-01-01
+  url: https://www.edmundoptics.eu/p/250mm-dia-x-1750mm-fl-uncoated-plano-convex-lens/2651/
+source:
+  checked: 2027-01-01
+  url: https://www.edmundoptics.eu/document/download/374072
+  drawing_sha256: c8119af441e853509b6476a3661172d479a61b4799740550432ad70264751638
+  note: Drawing 32865 gives radii, clear aperture, thicknesses, EFL and BFL at 587.6 nm. Product page supplies wavelength
+    limits.

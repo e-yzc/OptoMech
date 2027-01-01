@@ -1,0 +1,36 @@
+part_number: 63-825
+vendor: Edmund Optics
+description: 9mm Dia. x 27mm FL, VIS-NIR Coated, UV Double-Convex Lens
+kind: lens
+optical:
+  wavelength_range_nm:
+  - 400.0
+  - 1000.0
+  coating: VIS-NIR (400-1000nm)
+  r1: 24.36
+  r2: -24.36
+  thickness: 2.5
+  material: FUSED_SILICA
+  clear_aperture: 8.1
+mechanical:
+  diameter: 9.0
+  edge_thickness: 1.66
+nominal:
+  wavelength_nm: 587.6
+  efl: 27.0
+  bfl: 26.13
+commercial:
+  url: https://www.edmundoptics.eu/p/9mm-dia-x-27mm-fl-vis-nir-coated-uv-double-convex-lens/18539/
+  checked: '2027-01-01'
+source:
+  url: https://www.edmundoptics.eu/p/9mm-dia-x-27mm-fl-vis-nir-coated-uv-double-convex-lens/18539/
+  checked: '2027-01-01'
+  table_url: https://www.edmundoptics.eu/Catalog/productfamily/exportproductgridtoexcel?productFamilyID=12412&filterSelections=
+  table_sha256: 6a5f5be14385fa39172dd494dfedcdd62ef7deca621412ce786176cdd9c2ae77
+  note: Edmund family 12412, stock 63-825. Radii, apertures, thicknesses and reference focal lengths from export.
+    Coating is identified by band only. Per-surface AR losses are not specified in this model.
+lens_check:
+  tier: prescription
+  digest: e6222935fdf2424f2b6d5e33adbb6909b177eeb5bba008164a90a0ec7a46c8da
+  bfl_error_mm: 0.001504
+  bfl_tolerance_mm: 0.2613

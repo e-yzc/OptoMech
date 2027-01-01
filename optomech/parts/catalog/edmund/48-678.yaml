@@ -1,0 +1,36 @@
+part_number: 48-678
+vendor: Edmund Optics
+description: 6.0mm Dia. x -15 FL, Uncoated, Plano-Concave Lens
+kind: lens
+optical:
+  wavelength_range_nm:
+  - 350.0
+  - 2200.0
+  coating: Uncoated
+  r1: -7.75
+  r2: .inf
+  thickness: 2.0
+  material: N-BK7
+  clear_aperture: 5.4
+mechanical:
+  diameter: 6.0
+nominal:
+  wavelength_nm: 587.6
+  efl: -15.0
+  bfl: -16.32
+  edge_thickness: 2.49
+commercial:
+  url: https://www.edmundoptics.eu/p/60mm-dia-x15-fl-uncoated-plano-concave-lens/8930/
+  checked: '2027-01-01'
+source:
+  url: https://www.edmundoptics.eu/p/60mm-dia-x15-fl-uncoated-plano-concave-lens/8930/
+  checked: '2027-01-01'
+  table_url: https://www.edmundoptics.eu/Catalog/productfamily/exportproductgridtoexcel?productFamilyID=12263&filterSelections=
+  table_sha256: eb07719073e4a7044e84a7246dd1d6507e203aa558b6a8050b7a28c11fe4e49c
+  note: Edmund family 12263, stock 48-678. Radii, apertures, thicknesses and reference focal lengths from export.
+    Published edge differs from the prescription by 0.114 mm. Verify retention.
+lens_check:
+  tier: prescription
+  digest: 89d4deef4bf8c935d0303dd89c521fc6855698ce221c0fc09123b661f6aa0ec8
+  bfl_error_mm: 0.005263
+  bfl_tolerance_mm: 0.1632

@@ -1,0 +1,37 @@
+part_number: LC1054-C
+vendor: Thorlabs
+description: 'N-BK7 Plano-Concave Lens, Ø1/2", f = -25 mm, AR Coating: 1050-1700 nm'
+kind: lens
+optical:
+  material: N-BK7
+  r1: -12.86
+  r2: .inf
+  thickness: 3.0
+  clear_aperture: 11.43
+  coating: C broadband AR
+  wavelength_range_nm:
+  - 1050
+  - 1700
+mechanical:
+  diameter: 12.7
+nominal:
+  wavelength_nm: 587.6
+  efl: -24.9
+  bfl: -26.9
+commercial:
+  url: https://www.thorlabs.com/item/LC1054-C
+  checked: '2027-01-01'
+source:
+  url: https://www.thorlabs.com/item/LC1054-C
+  checked: '2027-01-01'
+  geometry_from:
+  - LC1054-A
+  - LC1054-B
+  note: Geometry and nominal EFL/BFL inferred from matching LC1054-A and LC1054-B prescriptions. The target listing
+    confirms shape, substrate, diameter, nominal focal length and coating band. Check the target drawing before
+    assembly. Per-surface coating losses are omitted.
+lens_check:
+  tier: prescription
+  digest: c7ad109adbd106a8ff84da5a1e780bcd99b469eb131b114776482a4aba105141
+  bfl_error_mm: 0.038177
+  bfl_tolerance_mm: 0.269

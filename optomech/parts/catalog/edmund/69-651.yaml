@@ -1,0 +1,36 @@
+part_number: 69-651
+vendor: Edmund Optics
+description: 25mm Dia. x 35mm FL, 3 - 5μm Coated, Ge Plano-Convex Lens
+kind: lens
+optical:
+  wavelength_range_nm:
+  - 3000.0
+  - 5000.0
+  coating: BBAR (3000-5000nm)
+  r1: 105.14
+  r2: .inf
+  thickness: 3.0
+  material: Ge
+  clear_aperture: 24.0
+mechanical:
+  diameter: 25.0
+  edge_thickness: 2.25
+nominal:
+  wavelength_nm: 10600.0
+  efl: 35.0
+  bfl: 34.25
+commercial:
+  url: https://www.edmundoptics.eu/p/25mm-dia-x-35mm-fl-3-5mum-coated-ge-plano-convex-lens/23932/
+  checked: '2027-01-01'
+source:
+  url: https://www.edmundoptics.eu/p/25mm-dia-x-35mm-fl-3-5mum-coated-ge-plano-convex-lens/23932/
+  checked: '2027-01-01'
+  table_url: https://www.edmundoptics.eu/Catalog/productfamily/exportproductgridtoexcel?productFamilyID=14233&filterSelections=
+  table_sha256: 356c31a115e4241dc40877b0d4f4da03fdb5076399fc2bb5b68e3f1e38854b67
+  note: Edmund family 14233, stock 69-651. Radii, apertures, thicknesses and reference focal lengths from export.
+    Coating is identified by band only. Per-surface AR losses are not specified in this model.
+lens_check:
+  tier: prescription
+  digest: 3a1507fdd9330f684af8cd7cb4285e379a4c5252cb68b4168717d1b4204562c1
+  bfl_error_mm: 0.005836
+  bfl_tolerance_mm: 0.3425

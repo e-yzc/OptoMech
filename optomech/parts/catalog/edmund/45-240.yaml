@@ -1,0 +1,36 @@
+part_number: 45-240
+vendor: Edmund Optics
+description: 20.0mm Dia. x 30.0mm FL, MgF2 Coated, Plano-Convex Lens
+kind: lens
+optical:
+  wavelength_range_nm:
+  - 400.0
+  - 700.0
+  coating: MgF2 (400-700nm)
+  r1: 20.1
+  r2: .inf
+  thickness: 4.5
+  material: N-BAF10
+  clear_aperture: 19.0
+mechanical:
+  diameter: 20.0
+  edge_thickness: 1.84
+nominal:
+  wavelength_nm: 587.6
+  efl: 30.0
+  bfl: 27.3
+commercial:
+  url: https://www.edmundoptics.eu/p/200mm-dia-x-300mm-fl-mgfsub2sub-coated-plano-convex-lens/5722/
+  checked: '2027-01-01'
+source:
+  url: https://www.edmundoptics.eu/p/200mm-dia-x-300mm-fl-mgfsub2sub-coated-plano-convex-lens/5722/
+  checked: '2027-01-01'
+  table_url: https://www.edmundoptics.eu/Catalog/productfamily/exportproductgridtoexcel?productFamilyID=13462&filterSelections=
+  table_sha256: 252eccebe309b41b5c2c1506271ee3291e27428cd0a23b5ea5daa7d5580c3687
+  note: Edmund family 13462, stock 45-240. Radii, apertures, thicknesses and reference focal lengths from export.
+    Coating is identified by band only. Per-surface AR losses are not specified in this model.
+lens_check:
+  tier: prescription
+  digest: 0cd6177264b6e03c4840f1e7788600db9ae2a64be18826043ba565b1b2478a26
+  bfl_error_mm: 0.00422
+  bfl_tolerance_mm: 0.273

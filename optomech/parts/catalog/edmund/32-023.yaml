@@ -1,0 +1,35 @@
+part_number: 32-023
+vendor: Edmund Optics
+description: 3mm Dia. x 3mm FL Uncoated, Double-Convex Lens
+kind: lens
+optical:
+  wavelength_range_nm:
+  - 380.0
+  - 2500.0
+  coating: Uncoated
+  r1: 3.5
+  r2: -3.5
+  thickness: 2.3
+  material: N-SF5
+  clear_aperture: 2.5
+mechanical:
+  diameter: 3.0
+  edge_thickness: 1.64
+nominal:
+  wavelength_nm: 587.6
+  efl: 3.0
+  bfl: 2.21
+commercial:
+  url: https://www.edmundoptics.eu/p/3mm-dia-x-3mm-fl-uncoated-double-convex-lens/2099/
+  checked: '2027-01-01'
+source:
+  url: https://www.edmundoptics.eu/p/3mm-dia-x-3mm-fl-uncoated-double-convex-lens/2099/
+  checked: '2027-01-01'
+  table_url: https://www.edmundoptics.eu/Catalog/productfamily/exportproductgridtoexcel?productFamilyID=12004&filterSelections=
+  table_sha256: b2802a85fd91339c33f907ca49291d25494687b3a281f90d36d8c01e6444baff
+  note: Edmund family 12004, stock 32-023. Radii, apertures, thicknesses and reference focal lengths from export.
+lens_check:
+  tier: prescription
+  digest: be63af2fb5ae6c882e3966a35b47af6abe2dfa9abefc715ca42d28270cad8d62
+  bfl_error_mm: -0.004669
+  bfl_tolerance_mm: 0.06

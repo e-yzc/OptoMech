@@ -1,0 +1,37 @@
+part_number: LC1715-A-ML
+vendor: Thorlabs
+description: 'Ø1" N-BK7 Plano-Concave Lens, SM1-Threaded Mount, f = -50.0 mm, ARC: 350-700 nm'
+kind: lens
+optical:
+  material: N-BK7
+  r1: -25.7
+  r2: .inf
+  thickness: 3.5
+  clear_aperture: 22.86
+  coating: 'A: broadband AR 350-700 nm'
+  wavelength_range_nm:
+  - 350
+  - 700
+mechanical:
+  diameter: 25.4
+  cell_thread: SM1
+nominal:
+  wavelength_nm: 587.6
+  efl: -49.8
+  bfl: -52.1
+commercial:
+  url: https://www.thorlabs.com/item/LC1715-A-ML
+  checked: '2027-01-01'
+source:
+  url: https://www.thorlabs.com/item/LC1715-A-ML
+  checked: '2027-01-01'
+  geometry_from:
+  - LC1715-A
+  note: Prescription, glass diameter, clear aperture and nominal focal data inferred from LC1715-A. The listing
+    specifies a SM1 threaded cell. Its shape, seating position and clipping are not modeled. Per-surface coating
+    losses are omitted.
+lens_check:
+  tier: prescription
+  digest: c91bd268b32e9eee62bcddf2628b50a4a158c8dc4f85650579446d764285e243
+  bfl_error_mm: 0.063257
+  bfl_tolerance_mm: 0.521

@@ -1,0 +1,36 @@
+part_number: 45-432
+vendor: Edmund Optics
+description: 4.0mm Dia. x 12.0mm FL, MgF2 Coated, Plano-Convex Lens
+kind: lens
+optical:
+  wavelength_range_nm:
+  - 400.0
+  - 700.0
+  coating: MgF2 (400-700nm)
+  r1: 6.22
+  r2: .inf
+  thickness: 1.52
+  material: N-BK7
+  clear_aperture: 3.6
+mechanical:
+  diameter: 4.0
+  edge_thickness: 1.19
+nominal:
+  wavelength_nm: 587.6
+  efl: 12.0
+  bfl: 11.0
+commercial:
+  url: https://www.edmundoptics.eu/p/40mm-dia-x-120mm-fl-mgfsub2sub-coated-plano-convex-lens/5897/
+  checked: '2027-01-01'
+source:
+  url: https://www.edmundoptics.eu/p/40mm-dia-x-120mm-fl-mgfsub2sub-coated-plano-convex-lens/5897/
+  checked: '2027-01-01'
+  table_url: https://www.edmundoptics.eu/Catalog/productfamily/exportproductgridtoexcel?productFamilyID=13462&filterSelections=
+  table_sha256: 252eccebe309b41b5c2c1506271ee3291e27428cd0a23b5ea5daa7d5580c3687
+  note: Edmund family 13462, stock 45-432. Radii, apertures, thicknesses and reference focal lengths from export.
+    Coating is identified by band only. Per-surface AR losses are not specified in this model.
+lens_check:
+  tier: prescription
+  digest: b89b24425efd51bdbeb13f7925f4efe7dfc50cb77aabe00223e718f0c86affce
+  bfl_error_mm: 0.033523
+  bfl_tolerance_mm: 0.11

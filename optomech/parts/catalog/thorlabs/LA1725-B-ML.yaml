@@ -1,0 +1,37 @@
+part_number: LA1725-B-ML
+vendor: Thorlabs
+description: 'Ø2" N-BK7 Plano-Convex Lens, SM2-Threaded Mount, f = 400 mm, ARC: 650 - 1050 nm'
+kind: lens
+optical:
+  material: N-BK7
+  r1: 206.03
+  r2: .inf
+  thickness: 4.57
+  clear_aperture: 45.72
+  coating: 'B: broadband AR 650-1050 nm'
+  wavelength_range_nm:
+  - 650
+  - 1050
+mechanical:
+  diameter: 50.8
+  cell_thread: SM2
+nominal:
+  wavelength_nm: 587.6
+  efl: 398.7
+  bfl: 395.7
+commercial:
+  url: https://www.thorlabs.com/item/LA1725-B-ML
+  checked: '2027-01-01'
+source:
+  url: https://www.thorlabs.com/item/LA1725-B-ML
+  checked: '2027-01-01'
+  geometry_from:
+  - LA1725-B
+  note: Prescription, glass diameter, clear aperture and nominal focal data inferred from LA1725-B. The listing
+    specifies a SM2 threaded cell. Its shape, seating position and clipping are not modeled. Per-surface coating
+    losses are omitted.
+lens_check:
+  tier: prescription
+  digest: c11eae9bc46d9f95727c8e73ca22f4a3e91fc2c4c9a0019fce66fb4005fc0552
+  bfl_error_mm: -0.04686
+  bfl_tolerance_mm: 3.957

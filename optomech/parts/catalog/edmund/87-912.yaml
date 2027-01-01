@@ -1,0 +1,35 @@
+part_number: 87-912
+vendor: Edmund Optics
+description: 5.0mm Dia. x 30.0mm FL, Uncoated, Plano-Convex Lens
+kind: lens
+optical:
+  wavelength_range_nm:
+  - 350.0
+  - 2200.0
+  coating: Uncoated
+  r1: 15.5
+  r2: .inf
+  thickness: 1.6
+  material: N-BK7
+  clear_aperture: 4.5
+mechanical:
+  diameter: 5.0
+  edge_thickness: 1.4
+nominal:
+  wavelength_nm: 587.6
+  efl: 30.0
+  bfl: 28.95
+commercial:
+  url: https://www.edmundoptics.eu/p/50mm-dia-x-300mm-fl-uncoated-plano-convex-lens/30184/
+  checked: '2027-01-01'
+source:
+  url: https://www.edmundoptics.eu/p/50mm-dia-x-300mm-fl-uncoated-plano-convex-lens/30184/
+  checked: '2027-01-01'
+  table_url: https://www.edmundoptics.eu/Catalog/productfamily/exportproductgridtoexcel?productFamilyID=12002&filterSelections=
+  table_sha256: 35abe962ffee24f0c74ae4d2d91287c085a61b60bb5ee11aad55ba332dcfcd4f
+  note: Edmund family 12002, stock 87-912. Radii, apertures, thicknesses and reference focal lengths from export.
+lens_check:
+  tier: prescription
+  digest: 3c2822a5acdb5cd657051410d684268e9420128f227526d84b43b940fa6db6e7
+  bfl_error_mm: -0.012505
+  bfl_tolerance_mm: 0.2895

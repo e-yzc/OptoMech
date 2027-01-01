@@ -1,0 +1,35 @@
+part_number: 37-787
+vendor: Edmund Optics
+description: 12.5mm Dia. x 17.5mm FL, Uncoated, Plano-Convex Lens
+kind: lens
+optical:
+  wavelength_range_nm:
+  - 350.0
+  - 2200.0
+  coating: Uncoated
+  r1: 9.05
+  r2: .inf
+  thickness: 3.8
+  material: N-BK7
+  clear_aperture: 11.5
+mechanical:
+  diameter: 12.5
+  edge_thickness: 1.29
+nominal:
+  wavelength_nm: 587.6
+  efl: 17.5
+  bfl: 15.0
+commercial:
+  url: https://www.edmundoptics.eu/p/37787/38874/
+  checked: '2027-01-01'
+source:
+  url: https://www.edmundoptics.eu/p/37787/38874/
+  checked: '2027-01-01'
+  table_url: https://www.edmundoptics.eu/Catalog/productfamily/exportproductgridtoexcel?productFamilyID=12002&filterSelections=
+  table_sha256: 35abe962ffee24f0c74ae4d2d91287c085a61b60bb5ee11aad55ba332dcfcd4f
+  note: Edmund family 12002, stock 37-787. Radii, apertures, thicknesses and reference focal lengths from export.
+lens_check:
+  tier: prescription
+  digest: 3bc41d504e084c263a8391bf08ba6e26bca7a949a9f78f5846083d4833ca8bc4
+  bfl_error_mm: 0.006382
+  bfl_tolerance_mm: 0.15

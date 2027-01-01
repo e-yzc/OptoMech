@@ -1,0 +1,36 @@
+part_number: 38-327
+vendor: Edmund Optics
+description: 35.0mm Dia. x 100.0mm FL, VIS 0° Coated, Plano-Convex Lens
+kind: lens
+optical:
+  wavelength_range_nm:
+  - 425.0
+  - 675.0
+  coating: VIS 0° (425-675nm)
+  r1: 51.68
+  r2: .inf
+  thickness: 4.5
+  material: N-BK7
+  clear_aperture: 34.0
+mechanical:
+  diameter: 35.0
+  edge_thickness: 1.45
+nominal:
+  wavelength_nm: 587.6
+  efl: 100.0
+  bfl: 97.03
+commercial:
+  url: https://www.edmundoptics.eu/p/38327/39071/
+  checked: '2027-01-01'
+source:
+  url: https://www.edmundoptics.eu/p/38327/39071/
+  checked: '2027-01-01'
+  table_url: https://www.edmundoptics.eu/Catalog/productfamily/exportproductgridtoexcel?productFamilyID=12964&filterSelections=
+  table_sha256: 588b327add844ffffeac16779bb34a840a2b473e7e27f1edbb0f94c7414157ab
+  note: Edmund family 12964, stock 38-327. Radii, apertures, thicknesses and reference focal lengths from export.
+    Coating is identified by band only. Per-surface AR losses are not specified in this model.
+lens_check:
+  tier: prescription
+  digest: 16a92ffb92b6ed8f17fa283bedf692f94e25793622dc8c284a7995fcc9b0fe76
+  bfl_error_mm: 0.003526
+  bfl_tolerance_mm: 0.9703

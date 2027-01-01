@@ -1,0 +1,35 @@
+part_number: 36-684
+vendor: Edmund Optics
+description: 12mm Dia x 72mm FL Uncoated, UV Plano-Convex Lens
+kind: lens
+optical:
+  wavelength_range_nm:
+  - 200.0
+  - 2200.0
+  coating: Uncoated
+  r1: 33.01
+  r2: .inf
+  thickness: 2.5
+  material: FUSED_SILICA
+  clear_aperture: 11.0
+mechanical:
+  diameter: 12.0
+  edge_thickness: 1.95
+nominal:
+  wavelength_nm: 587.6
+  efl: 72.0
+  bfl: 70.29
+commercial:
+  url: https://www.edmundoptics.eu/p/12mm-dia-x-72mm-fl-uncoated-uv-plano-convex-lens/37043/
+  checked: '2027-01-01'
+source:
+  url: https://www.edmundoptics.eu/p/12mm-dia-x-72mm-fl-uncoated-uv-plano-convex-lens/37043/
+  checked: '2027-01-01'
+  table_url: https://www.edmundoptics.eu/Catalog/productfamily/exportproductgridtoexcel?productFamilyID=12410&filterSelections=
+  table_sha256: 1fbe3b087b2a805694978ea7eecaef503628a3f87f509df80f8ce2d00dc96064
+  note: Edmund family 12410, stock 36-684. Radii, apertures, thicknesses and reference focal lengths from export.
+lens_check:
+  tier: prescription
+  digest: 408bbaf19621efa79aea7e3814f3d02c1892e929066bf592a271e84adaa40c45
+  bfl_error_mm: -0.002584
+  bfl_tolerance_mm: 0.7029000000000001

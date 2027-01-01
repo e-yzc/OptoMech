@@ -1,0 +1,63 @@
+part_number: 32-626
+vendor: Edmund Optics
+kind: lens
+description: N-BK7 double-convex lens, 25 mm diameter, f = 75 mm, uncoated
+optical:
+  wavelength_range_nm:
+  - 350
+  - 2200
+  coating: uncoated
+  r1: 76.66
+  r2: -76.66
+  thickness: 3.5
+  material: N-BK7
+  clear_aperture: 24.0
+mechanical:
+  diameter: 25.0
+  edge_thickness: 1.45
+  step:
+    url: https://www.edmundoptics.eu/document/download/380607
+    origin:
+    - 0
+    - 0
+    - 1.75
+    x:
+    - 1
+    - 0
+    - 0
+    z:
+    - 0
+    - 0
+    - 1
+    audit:
+      checked: 2027-01-01
+      status: agrees
+      decimals: 6
+      sha256: c873713cf8f53cb79a03121b657bf76d790766deae2d246cea1d566e7d80027b
+      bytes: 9724
+      record: a90896e3b9093588
+      measured:
+        diameter: 25.0
+        thickness: 3.5
+        r1: 76.66
+        r2: -76.66
+        edge_thickness: 1.448048
+        rim_lands:
+        - - -0.724024
+          - 0.724024
+  rim_lands:
+  - - -0.72402418969126
+    - 0.7240241896912603
+nominal:
+  wavelength_nm: 587.6
+  efl: 75.0
+  bfl: 73.84
+commercial:
+  checked: 2027-01-01
+  url: https://www.edmundoptics.eu/p/25mm-dia-x-75mm-fl-uncoated-double-convex-lens/2462/
+source:
+  checked: 2027-01-01
+  url: https://www.edmundoptics.eu/document/download/374008
+  drawing_sha256: 018983b6c66d0f3fc8b0841683dd244a899badd8cfdc2380c43539f9291db943
+  note: Drawing 32626 gives radii, clear aperture, thicknesses, EFL and BFL at 587.6 nm. Product page supplies wavelength
+    limits.

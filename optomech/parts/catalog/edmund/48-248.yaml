@@ -1,0 +1,36 @@
+part_number: 48-248
+vendor: Edmund Optics
+description: 50.0mm Dia. x 150.0mm FL, VIS 0° Coated, Plano-Convex Lens
+kind: lens
+optical:
+  wavelength_range_nm:
+  - 425.0
+  - 675.0
+  coating: VIS 0° (425-675nm)
+  r1: 77.52
+  r2: .inf
+  thickness: 9.0
+  material: N-BK7
+  clear_aperture: 49.0
+mechanical:
+  diameter: 50.0
+  edge_thickness: 4.86
+nominal:
+  wavelength_nm: 587.6
+  efl: 150.0
+  bfl: 144.07
+commercial:
+  url: https://www.edmundoptics.eu/p/500mm-dia-x-1500mm-fl-vis-0deg-coated-plano-convex-lens/8463/
+  checked: '2027-01-01'
+source:
+  url: https://www.edmundoptics.eu/p/500mm-dia-x-1500mm-fl-vis-0deg-coated-plano-convex-lens/8463/
+  checked: '2027-01-01'
+  table_url: https://www.edmundoptics.eu/Catalog/productfamily/exportproductgridtoexcel?productFamilyID=12964&filterSelections=
+  table_sha256: 588b327add844ffffeac16779bb34a840a2b473e7e27f1edbb0f94c7414157ab
+  note: Edmund family 12964, stock 48-248. Radii, apertures, thicknesses and reference focal lengths from export.
+    Coating is identified by band only. Per-surface AR losses are not specified in this model.
+lens_check:
+  tier: prescription
+  digest: 7f1909721445315b284a1a68781788f94a3a4602a981de050b08b27be4600315
+  bfl_error_mm: -0.003098
+  bfl_tolerance_mm: 1.4406999999999999

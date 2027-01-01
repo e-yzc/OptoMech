@@ -1,0 +1,37 @@
+part_number: LA1616-B-ML
+vendor: Thorlabs
+description: 'Ø1/2" N-BK7 Plano-Convex Lens, SM05-Threaded Mount, f = 200 mm, ARC: 650 - 1050 nm'
+kind: lens
+optical:
+  material: N-BK7
+  r1: 103.359688
+  r2: .inf
+  thickness: 2.2
+  clear_aperture: 11.43
+  coating: 'B: broadband AR 650-1050 nm'
+  wavelength_range_nm:
+  - 650
+  - 1050
+mechanical:
+  diameter: 12.7
+  cell_thread: SM05
+nominal:
+  wavelength_nm: 587.6
+  efl: 200.0
+  bfl: 198.6
+commercial:
+  url: https://www.thorlabs.com/item/LA1616-B-ML
+  checked: '2027-01-01'
+source:
+  url: https://www.thorlabs.com/item/LA1616-B-ML
+  checked: '2027-01-01'
+  geometry_from:
+  - LA1616-B
+  note: Prescription, glass diameter, clear aperture and nominal focal data inferred from LA1616-B. The listing
+    specifies a SM05 threaded cell. Its shape, seating position and clipping are not modeled. Per-surface coating
+    losses are omitted.
+lens_check:
+  tier: prescription
+  digest: 666b3286e2298823320e3d13cc499a8ceb4db17c08e117f8b758783d0c971c5d
+  bfl_error_mm: -0.050423
+  bfl_tolerance_mm: 1.986

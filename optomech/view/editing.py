@@ -195,7 +195,7 @@ def catalog_items() -> list[dict]:
             **{key: mech[key] for key in ("size", "diameter", "optic_diameter", "also_holds", "style",
                                           "cube_side", "length", "height",
                                           "width", "thickness") if key in mech},
-            **{key: optical[key] for key in ("size", "cube_side", "coating", "wavelength_range_nm", "lines_per_mm", "reflects",
+            **{key: optical[key] for key in ("size", "cube_side", "coating", "wavelength_range_nm", "coating_lines_nm", "lines_per_mm", "reflects",
                                               "hole_range", "material") if key in optical},
             "efl": part.get("nominal", {}).get("efl"),
         })

@@ -1,0 +1,35 @@
+part_number: 37-778
+vendor: Edmund Optics
+description: 9.0mm Dia. x 10mm FL, Uncoated, Plano-Convex Lens
+kind: lens
+optical:
+  wavelength_range_nm:
+  - 400.0
+  - 2500.0
+  coating: Uncoated
+  r1: 7.85
+  r2: .inf
+  thickness: 2.7
+  material: N-SF11
+  clear_aperture: 8.1
+mechanical:
+  diameter: 9.0
+  edge_thickness: 1.28
+nominal:
+  wavelength_nm: 587.6
+  efl: 10.0
+  bfl: 8.49
+commercial:
+  url: https://www.edmundoptics.eu/p/90mm-dia-x-10mm-fl-uncoated-plano-convex-lens/38865/
+  checked: '2027-01-01'
+source:
+  url: https://www.edmundoptics.eu/p/90mm-dia-x-10mm-fl-uncoated-plano-convex-lens/38865/
+  checked: '2027-01-01'
+  table_url: https://www.edmundoptics.eu/Catalog/productfamily/exportproductgridtoexcel?productFamilyID=12002&filterSelections=
+  table_sha256: 35abe962ffee24f0c74ae4d2d91287c085a61b60bb5ee11aad55ba332dcfcd4f
+  note: Edmund family 12002, stock 37-778. Radii, apertures, thicknesses and reference focal lengths from export.
+lens_check:
+  tier: prescription
+  digest: e2b18b0046fff1def1595c9ab91eac62f04828899345119c8f4f3b36e7b263c3
+  bfl_error_mm: 0.000792
+  bfl_tolerance_mm: 0.0849

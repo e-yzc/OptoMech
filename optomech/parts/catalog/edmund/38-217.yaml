@@ -1,0 +1,36 @@
+part_number: 38-217
+vendor: Edmund Optics
+description: 6.0mm Dia. x 25mm FL, MgF2 Coated, Plano-Convex Lens
+kind: lens
+optical:
+  wavelength_range_nm:
+  - 400.0
+  - 700.0
+  coating: MgF2 (400-700nm)
+  r1: 12.92
+  r2: .inf
+  thickness: 1.45
+  material: N-BK7
+  clear_aperture: 5.4
+mechanical:
+  diameter: 6.0
+  edge_thickness: 1.1
+nominal:
+  wavelength_nm: 587.6
+  efl: 25.0
+  bfl: 24.04
+commercial:
+  url: https://www.edmundoptics.eu/p/60mm-dia-x-25mm-fl-mgf2-coated-plano-convex-lens/39170/
+  checked: '2027-01-01'
+source:
+  url: https://www.edmundoptics.eu/p/60mm-dia-x-25mm-fl-mgf2-coated-plano-convex-lens/39170/
+  checked: '2027-01-01'
+  table_url: https://www.edmundoptics.eu/Catalog/productfamily/exportproductgridtoexcel?productFamilyID=13462&filterSelections=
+  table_sha256: 252eccebe309b41b5c2c1506271ee3291e27428cd0a23b5ea5daa7d5580c3687
+  note: Edmund family 13462, stock 38-217. Radii, apertures, thicknesses and reference focal lengths from export.
+    Coating is identified by band only. Per-surface AR losses are not specified in this model.
+lens_check:
+  tier: prescription
+  digest: 9e034fd5260c7827eaba931d4379a358cf3b02e9ca12d69371bb6f183c72c1d0
+  bfl_error_mm: 0.004112
+  bfl_tolerance_mm: 0.2404

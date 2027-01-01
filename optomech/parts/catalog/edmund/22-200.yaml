@@ -1,0 +1,36 @@
+part_number: 22-200
+vendor: Edmund Optics
+description: 9mm Dia. x 9mm FL, VIS-EXT Coated, UV Double-Convex Lens
+kind: lens
+optical:
+  wavelength_range_nm:
+  - 350.0
+  - 700.0
+  coating: VIS-EXT (350-700nm)
+  r1: 7.39
+  r2: -7.39
+  thickness: 4.9
+  material: FUSED_SILICA
+  clear_aperture: 8.1
+mechanical:
+  diameter: 9.0
+  edge_thickness: 1.84
+nominal:
+  wavelength_nm: 587.6
+  efl: 9.0
+  bfl: 7.12
+commercial:
+  url: https://www.edmundoptics.eu/p/9mm-dia-x-9mm-fl-vis-ext-coated-uv-double-convex-lens/48231/
+  checked: '2027-01-01'
+source:
+  url: https://www.edmundoptics.eu/p/9mm-dia-x-9mm-fl-vis-ext-coated-uv-double-convex-lens/48231/
+  checked: '2027-01-01'
+  table_url: https://www.edmundoptics.eu/Catalog/productfamily/exportproductgridtoexcel?productFamilyID=12412&filterSelections=
+  table_sha256: 6a5f5be14385fa39172dd494dfedcdd62ef7deca621412ce786176cdd9c2ae77
+  note: Edmund family 12412, stock 22-200. Radii, apertures, thicknesses and reference focal lengths from export.
+    Coating is identified by band only. Per-surface AR losses are not specified in this model.
+lens_check:
+  tier: prescription
+  digest: ce015b70ec4de4400edbe3575897ae9e56bf5b1f184f52a80f6311309bb59993
+  bfl_error_mm: 0.001898
+  bfl_tolerance_mm: 0.0712

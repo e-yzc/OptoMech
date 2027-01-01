@@ -1,0 +1,35 @@
+part_number: 48-277
+vendor: Edmund Optics
+description: 25mm Dia. x 125mm FL Uncoated, UV Plano-Convex Lens
+kind: lens
+optical:
+  wavelength_range_nm:
+  - 200.0
+  - 2200.0
+  coating: Uncoated
+  r1: 57.3
+  r2: .inf
+  thickness: 3.42
+  material: FUSED_SILICA
+  clear_aperture: 24.0
+mechanical:
+  diameter: 25.0
+  edge_thickness: 2.04
+nominal:
+  wavelength_nm: 587.6
+  efl: 125.0
+  bfl: 122.65
+commercial:
+  url: https://www.edmundoptics.eu/p/25mm-dia-x-125mm-fl-uncoated-uv-plano-convex-lens/8517/
+  checked: '2027-01-01'
+source:
+  url: https://www.edmundoptics.eu/p/25mm-dia-x-125mm-fl-uncoated-uv-plano-convex-lens/8517/
+  checked: '2027-01-01'
+  table_url: https://www.edmundoptics.eu/Catalog/productfamily/exportproductgridtoexcel?productFamilyID=12410&filterSelections=
+  table_sha256: 1fbe3b087b2a805694978ea7eecaef503628a3f87f509df80f8ce2d00dc96064
+  note: Edmund family 12410, stock 48-277. Radii, apertures, thicknesses and reference focal lengths from export.
+lens_check:
+  tier: prescription
+  digest: 202c155437aa678480ce007e03f9f4b4482e78a938faff9ec928f89cfce55762
+  bfl_error_mm: -0.011934
+  bfl_tolerance_mm: 1.2265000000000001

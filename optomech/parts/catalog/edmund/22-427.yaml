@@ -1,0 +1,35 @@
+part_number: 22-427
+vendor: Edmund Optics
+description: 50mm Dia. x 100mm FL, Uncoated, UV Double-Convex Lens
+kind: lens
+optical:
+  wavelength_range_nm:
+  - 200.0
+  - 2200.0
+  coating: Uncoated
+  r1: 90.38
+  r2: -90.38
+  thickness: 8.25
+  material: FUSED_SILICA
+  clear_aperture: 49.0
+mechanical:
+  diameter: 50.0
+  edge_thickness: 1.2
+nominal:
+  wavelength_nm: 587.6
+  efl: 100.0
+  bfl: 97.13
+commercial:
+  url: https://www.edmundoptics.eu/p/50mm-dia-x-100mm-fl-uncoated-uv-double-convex-lens/48734/
+  checked: '2027-01-01'
+source:
+  url: https://www.edmundoptics.eu/p/50mm-dia-x-100mm-fl-uncoated-uv-double-convex-lens/48734/
+  checked: '2027-01-01'
+  table_url: https://www.edmundoptics.eu/Catalog/productfamily/exportproductgridtoexcel?productFamilyID=12412&filterSelections=
+  table_sha256: 6a5f5be14385fa39172dd494dfedcdd62ef7deca621412ce786176cdd9c2ae77
+  note: Edmund family 12412, stock 22-427. Radii, apertures, thicknesses and reference focal lengths from export.
+lens_check:
+  tier: prescription
+  digest: 2e09d6895f8f3cc55bee485e9f4f2de80f036bc9e584ee7a9856bc9b22ec2dd5
+  bfl_error_mm: 0.003873
+  bfl_tolerance_mm: 0.9712999999999999

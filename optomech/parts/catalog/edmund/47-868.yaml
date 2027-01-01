@@ -1,0 +1,36 @@
+part_number: 47-868
+vendor: Edmund Optics
+description: 5.0mm Dia. x 5.0mm FL, VIS 0° Coated, Plano-Convex Lens
+kind: lens
+optical:
+  wavelength_range_nm:
+  - 425.0
+  - 675.0
+  coating: VIS 0° (425-675nm)
+  r1: 4.02
+  r2: .inf
+  thickness: 1.87
+  material: N-LASF44
+  clear_aperture: 4.5
+mechanical:
+  diameter: 5.0
+  edge_thickness: 1.0
+nominal:
+  wavelength_nm: 587.6
+  efl: 5.0
+  bfl: 3.96
+commercial:
+  url: https://www.edmundoptics.eu/p/50mm-dia-x-50mm-fl-vis-0deg-coated-plano-convex-lens/8031/
+  checked: '2027-01-01'
+source:
+  url: https://www.edmundoptics.eu/p/50mm-dia-x-50mm-fl-vis-0deg-coated-plano-convex-lens/8031/
+  checked: '2027-01-01'
+  table_url: https://www.edmundoptics.eu/Catalog/productfamily/exportproductgridtoexcel?productFamilyID=12964&filterSelections=
+  table_sha256: 588b327add844ffffeac16779bb34a840a2b473e7e27f1edbb0f94c7414157ab
+  note: Edmund family 12964, stock 47-868. Radii, apertures, thicknesses and reference focal lengths from export.
+    Coating is identified by band only. Per-surface AR losses are not specified in this model.
+lens_check:
+  tier: prescription
+  digest: 5b3cb7b722e974767638fc3c7287d962b3e5d26d34c0492026aa30083a86e926
+  bfl_error_mm: 0.002299
+  bfl_tolerance_mm: 0.06

@@ -1,0 +1,36 @@
+part_number: 45-374
+vendor: Edmund Optics
+description: 3.0mm Dia. x -6 FL, Uncoated, Plano-Concave Lens
+kind: lens
+optical:
+  wavelength_range_nm:
+  - 400.0
+  - 2500.0
+  coating: Uncoated
+  r1: -4.71
+  r2: .inf
+  thickness: 1.0
+  material: N-SF11
+  clear_aperture: 2.7
+mechanical:
+  diameter: 3.0
+nominal:
+  wavelength_nm: 587.6
+  efl: -6.0
+  bfl: -6.56
+  edge_thickness: 1.17
+commercial:
+  url: https://www.edmundoptics.eu/p/30mm-dia-x6-fl-uncoated-plano-concave-lens/5844/
+  checked: '2027-01-01'
+source:
+  url: https://www.edmundoptics.eu/p/30mm-dia-x6-fl-uncoated-plano-concave-lens/5844/
+  checked: '2027-01-01'
+  table_url: https://www.edmundoptics.eu/Catalog/productfamily/exportproductgridtoexcel?productFamilyID=12263&filterSelections=
+  table_sha256: eb07719073e4a7044e84a7246dd1d6507e203aa558b6a8050b7a28c11fe4e49c
+  note: Edmund family 12263, stock 45-374. Radii, apertures, thicknesses and reference focal lengths from export.
+    Published edge differs from the prescription by 0.075 mm. Verify retention.
+lens_check:
+  tier: prescription
+  digest: e43e5f331242aecfe25132121f2f055f2e8da32a03f845daedb99aa34dc51d75
+  bfl_error_mm: -0.002493
+  bfl_tolerance_mm: 0.06559999999999999

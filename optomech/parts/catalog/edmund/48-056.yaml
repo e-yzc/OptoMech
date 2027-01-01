@@ -1,0 +1,36 @@
+part_number: 48-056
+vendor: Edmund Optics
+description: 12mm Dia. x -35mm FL, Uncoated, UV DCV Lens
+kind: lens
+optical:
+  wavelength_range_nm:
+  - 200.0
+  - 2200.0
+  coating: Uncoated
+  r1: -32.4
+  r2: 32.4
+  thickness: 2.0
+  material: FUSED_SILICA
+  clear_aperture: 11.0
+mechanical:
+  diameter: 12.0
+nominal:
+  wavelength_nm: 587.6
+  efl: -35.0
+  bfl: -35.68
+  edge_thickness: 3.01
+commercial:
+  url: https://www.edmundoptics.eu/p/12mm-dia-x35mm-fl-uncoated-uv-dcv-lens/8257/
+  checked: '2027-01-01'
+source:
+  url: https://www.edmundoptics.eu/p/12mm-dia-x35mm-fl-uncoated-uv-dcv-lens/8257/
+  checked: '2027-01-01'
+  table_url: https://www.edmundoptics.eu/Catalog/productfamily/exportproductgridtoexcel?productFamilyID=12416&filterSelections=
+  table_sha256: a348859747988c286074cd7c48148e3ef0d0d4387074158bbdee94da3426f0a7
+  note: Edmund family 12416, stock 48-056. Radii, apertures, thicknesses and reference focal lengths from export.
+    Published edge differs from the prescription by 0.111 mm. Verify retention.
+lens_check:
+  tier: prescription
+  digest: 794d9ad683057b3d19581e7716421e1754b6924956bf0cd322a043057d85bc4c
+  bfl_error_mm: 0.004962
+  bfl_tolerance_mm: 0.3568

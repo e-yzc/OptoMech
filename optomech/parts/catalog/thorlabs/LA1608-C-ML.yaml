@@ -1,0 +1,37 @@
+part_number: LA1608-C-ML
+vendor: Thorlabs
+description: 'Ø1" N-BK7 Plano-Convex Lens, SM1-Threaded Mount, f = 75 mm, ARC: 1050 - 1700 nm'
+kind: lens
+optical:
+  material: N-BK7
+  r1: 38.63
+  r2: .inf
+  thickness: 4.14
+  clear_aperture: 22.86
+  coating: 'C: broadband AR 1050-1700 nm'
+  wavelength_range_nm:
+  - 1050
+  - 1700
+mechanical:
+  diameter: 25.4
+  cell_thread: SM1
+nominal:
+  wavelength_nm: 587.6
+  efl: 74.8
+  bfl: 72.0
+commercial:
+  url: https://www.thorlabs.com/item/LA1608-C-ML
+  checked: '2027-01-01'
+source:
+  url: https://www.thorlabs.com/item/LA1608-C-ML
+  checked: '2027-01-01'
+  geometry_from:
+  - LA1608-C
+  note: Prescription, glass diameter, clear aperture and nominal focal data inferred from LA1608-C. The listing
+    specifies a SM1 threaded cell. Its shape, seating position and clipping are not modeled. Per-surface coating
+    losses are omitted.
+lens_check:
+  tier: prescription
+  digest: daa332fff55735df4ac81375764aa2699e2c267898ade4cd0a8ea5bf95d2980e
+  bfl_error_mm: 0.019244
+  bfl_tolerance_mm: 0.72

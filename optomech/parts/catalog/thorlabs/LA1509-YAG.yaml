@@ -1,0 +1,37 @@
+part_number: LA1509-YAG
+vendor: Thorlabs
+description: f = 100 mm, Ø1", N-BK7 Plano-Convex Lens, 532/1064 nm V-Coat
+kind: lens
+optical:
+  material: N-BK7
+  r1: 51.5
+  r2: .inf
+  thickness: 3.59
+  clear_aperture: 22.86
+  coating: YAG V-Coat
+  coating_lines_nm:
+  - 532
+  - 1064
+mechanical:
+  diameter: 25.4
+nominal:
+  wavelength_nm: 587.6
+  efl: 99.7
+  bfl: 97.3
+commercial:
+  url: https://www.thorlabs.com/item/LA1509-YAG
+  checked: '2027-01-01'
+source:
+  url: https://www.thorlabs.com/item/LA1509-YAG
+  checked: '2027-01-01'
+  geometry_from:
+  - LA1509-A
+  - LA1509-B
+  note: Geometry and nominal EFL/BFL inferred from matching LA1509-A and LA1509-B prescriptions. The target listing
+    confirms shape, substrate, diameter, nominal focal length and coating lines. Check the target drawing before
+    assembly. Per-surface coating losses are omitted.
+lens_check:
+  tier: prescription
+  digest: bb7f70dec8f74ec012a779915de781ff70aa4eb58cf119fe797d9f946bfb27d9
+  bfl_error_mm: -0.014824
+  bfl_tolerance_mm: 0.973

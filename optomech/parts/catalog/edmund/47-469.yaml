@@ -1,0 +1,36 @@
+part_number: 47-469
+vendor: Edmund Optics
+description: 6.0mm Dia. x 48.0mm FL, VIS 0° Coated, Plano-Convex Lens
+kind: lens
+optical:
+  wavelength_range_nm:
+  - 425.0
+  - 675.0
+  coating: VIS 0° (425-675nm)
+  r1: 24.81
+  r2: .inf
+  thickness: 1.6
+  material: N-BK7
+  clear_aperture: 5.4
+mechanical:
+  diameter: 6.0
+  edge_thickness: 1.42
+nominal:
+  wavelength_nm: 587.6
+  efl: 48.0
+  bfl: 46.95
+commercial:
+  url: https://www.edmundoptics.eu/p/60mm-dia-x-480mm-fl-vis-0deg-coated-plano-convex-lens/7529/
+  checked: '2027-01-01'
+source:
+  url: https://www.edmundoptics.eu/p/60mm-dia-x-480mm-fl-vis-0deg-coated-plano-convex-lens/7529/
+  checked: '2027-01-01'
+  table_url: https://www.edmundoptics.eu/Catalog/productfamily/exportproductgridtoexcel?productFamilyID=12964&filterSelections=
+  table_sha256: 588b327add844ffffeac16779bb34a840a2b473e7e27f1edbb0f94c7414157ab
+  note: Edmund family 12964, stock 47-469. Radii, apertures, thicknesses and reference focal lengths from export.
+    Coating is identified by band only. Per-surface AR losses are not specified in this model.
+lens_check:
+  tier: prescription
+  digest: ca1884971899b3ce2dfbe4c562864174eb909ccf94173a1ff49ba4f5c2cb9655
+  bfl_error_mm: 0.002256
+  bfl_tolerance_mm: 0.46950000000000003

@@ -1,0 +1,37 @@
+part_number: LA1145-AB
+vendor: Thorlabs
+description: 'N-BK7 Plano-Convex Lens, Ø2", f = 75 mm, AR Coating: 400 - 1100 nm'
+kind: lens
+optical:
+  material: N-BK7
+  r1: 38.63
+  r2: .inf
+  thickness: 12.52
+  clear_aperture: 45.72
+  coating: AB broadband AR
+  wavelength_range_nm:
+  - 400
+  - 1100
+mechanical:
+  diameter: 50.8
+nominal:
+  wavelength_nm: 587.6
+  efl: 74.8
+  bfl: 66.5
+commercial:
+  url: https://www.thorlabs.com/item/LA1145-AB
+  checked: '2027-01-01'
+source:
+  url: https://www.thorlabs.com/item/LA1145-AB
+  checked: '2027-01-01'
+  geometry_from:
+  - LA1145-A
+  - LA1145-B
+  note: Geometry and nominal EFL/BFL inferred from matching LA1145-A and LA1145-B prescriptions. The target listing
+    confirms shape, substrate, diameter, nominal focal length and coating band. Check the target drawing before
+    assembly. Per-surface coating losses are omitted.
+lens_check:
+  tier: prescription
+  digest: 0ba9aa4ff35182b3c7048a3eb3a5a3e69e2e9b3fdb79885133af3bfe8cd7532e
+  bfl_error_mm: -0.005551
+  bfl_tolerance_mm: 0.665

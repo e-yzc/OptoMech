@@ -1,0 +1,35 @@
+part_number: 22-413
+vendor: Edmund Optics
+description: 30mm Dia. x 30mm FL, Uncoated, UV Double-Convex Lens
+kind: lens
+optical:
+  wavelength_range_nm:
+  - 200.0
+  - 2200.0
+  coating: Uncoated
+  r1: 25.27
+  r2: -25.27
+  thickness: 13.08
+  material: FUSED_SILICA
+  clear_aperture: 29.0
+mechanical:
+  diameter: 30.0
+  edge_thickness: 3.21
+nominal:
+  wavelength_nm: 587.6
+  efl: 30.0
+  bfl: 25.12
+commercial:
+  url: https://www.edmundoptics.eu/p/30mm-dia-x-30mm-fl-uncoated-uv-double-convex-lens/48731/
+  checked: '2027-01-01'
+source:
+  url: https://www.edmundoptics.eu/p/30mm-dia-x-30mm-fl-uncoated-uv-double-convex-lens/48731/
+  checked: '2027-01-01'
+  table_url: https://www.edmundoptics.eu/Catalog/productfamily/exportproductgridtoexcel?productFamilyID=12412&filterSelections=
+  table_sha256: 6a5f5be14385fa39172dd494dfedcdd62ef7deca621412ce786176cdd9c2ae77
+  note: Edmund family 12412, stock 22-413. Radii, apertures, thicknesses and reference focal lengths from export.
+lens_check:
+  tier: prescription
+  digest: db0eda72db8730f5e2e0a2f3be505f5f9649b41c4b8d08b8fdd471316ea2576d
+  bfl_error_mm: -0.001132
+  bfl_tolerance_mm: 0.25120000000000003

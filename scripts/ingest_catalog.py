@@ -72,12 +72,20 @@ def validate(record, supplier):
     if not isinstance(record["description"], str) or not record["description"].strip():
         raise ValueError("Missing description")
     name = filename(record["part_number"])
-    catalog._check(record, Path(name))
+    # A cell draft has no verification until its glass has passed the optical check.
+    candidate = record
+    if record["kind"] == "lens" and "cell_thread" in record["mechanical"] and "lens_check" not in record:
+        if record["mechanical"].get("step"):
+            raise ValueError("Glass-only cell drafts cannot carry an assembly STEP")
+        candidate = dict(record, mechanical={k: v for k, v in record["mechanical"].items() if k != "cell_thread"})
+    catalog._check(candidate, Path(name))
     source = record["source"]
     if source.get("synthetic"):
         raise ValueError("Generated hardware cannot be imported as vendor data")
     check_url(source.get("url"), supplier)
     datetime.date.fromisoformat(str(source["checked"]))
+    if "table_url" in source:
+        check_url(source["table_url"], supplier)
     commercial = record.get("commercial", {})
     if "url" in commercial:
         check_url(commercial["url"], supplier)
@@ -86,7 +94,7 @@ def validate(record, supplier):
         raise ValueError("Missing mechanical mapping")
     if kind in KINDS and kind in catalog.OPTIC_KINDS:
         optical = record["optical"]
-        if kind != "objective" and "wavelength_range_nm" not in optical:
+        if kind != "objective" and not {"wavelength_range_nm", "coating_lines_nm"}.intersection(optical):
             raise ValueError("Missing wavelength band")
         if kind == "lens" and not ({"r1", "r2", "thickness", "material"} <= optical.keys()
                                    or {"radii", "thicknesses", "materials"} <= optical.keys()):
@@ -136,6 +144,9 @@ def focal_check(record, row):
     if not {"wavelength_nm", "bfl"} <= nominal.keys():
         row["issues"].append("Incomplete nominal back focal length or reference wavelength")
         return
+    tolerance = audit.bfl_tolerance_mm(nominal["bfl"])
+    if not catalog._positive_number(nominal["wavelength_nm"]):
+        raise ValueError("Invalid reference wavelength")
     optic = catalog.optic_params(record)
     thickness = optic.get("thickness") or sum(optic["thicknesses"])
     scene = scene_from_dict(dict(
@@ -148,8 +159,11 @@ def focal_check(record, row):
     if not math.isfinite(error):
         raise ValueError("Invalid back focal length")
     row["bfl_error_mm"] = round(error, 6)
-    if abs(error) > .06:
-        row["issues"].append("Back focal length differs by more than 0.06 mm")
+    row["bfl_tolerance_mm"] = tolerance
+    if abs(error) > tolerance + 1e-9:
+        row["issues"].append(f"Back focal length differs by more than {tolerance:g} mm")
+    elif nominal["bfl"] * (nominal["bfl"] + error) < 0:
+        row["issues"].append("Back focal length has opposite sign")
 
 
 def candidates(paths, supplier):
@@ -201,7 +215,51 @@ def inspect_exclusion(record, old, measure, row):
     return "review"
 
 
-def inspect(record, supplier, existing, measure, row):
+def screen_rim(record, row):
+    """A rounded or contradictory edge must not drive selection of a holder."""
+    m = record["mechanical"]
+    if "edge_thickness" not in m or "diameter" not in m:
+        return
+    el = _build_element(dict(catalog.optic_params(record), name="rim", position=[0, 0, 0], axis=[1, 0, 0]))
+    start, end = el.edge.edge_span
+    difference = end - start - m["edge_thickness"]
+    if abs(difference) > .05 + 1e-9:
+        record["nominal"]["edge_thickness"] = m.pop("edge_thickness")
+        row["edge_error_mm"] = round(difference, 6)
+        record["source"]["note"] = (record["source"].get("note", "") +
+            f" Published edge differs from the prescription by {abs(difference):.3f} mm. Verify retention.").strip()
+
+
+def screen_prescription(record, row, drawings):
+    """Trace independently of CAD. Never inherit a submitted verification claim."""
+    record.pop("lens_check", None)
+    if not record.get("nominal"):
+        row["issues"].append("A published BFL and reference wavelength are required")
+        return
+    focal_check(record, row)
+    if row["issues"]:
+        return
+    if record.get("commercial", {}).get("price_usd") is not None:
+        row["issues"].append("Review quote separately before adding priced hardware")
+        return
+    screen_rim(record, row)
+    tier = "prescription"
+    source = record["source"]
+    if drawings and "drawing_sha256" in source:
+        path = drawings / (filename(record["part_number"])[:-5] + ".pdf")
+        if path.exists():
+            with path.open("rb") as stream:
+                if stream.read(5) != b"%PDF-" or vendor.file_sha256(path) != source["drawing_sha256"]:
+                    row["issues"].append("Drawing does not match the reviewed PDF")
+                    return
+            if "edge_thickness" not in record["nominal"]:
+                tier = "drawing"
+    row["tier"] = tier
+    record["lens_check"] = dict(tier=tier, digest=audit.prescription_digest(record),
+                                bfl_error_mm=row["bfl_error_mm"], bfl_tolerance_mm=row["bfl_tolerance_mm"])
+
+
+def inspect(record, supplier, existing, measure, row, *, minimum_tier="step", drawings=None):
     validate(record, supplier)
     pn = record["part_number"]
     old = existing.get(pn.casefold())
@@ -229,6 +287,19 @@ def inspect(record, supplier, existing, measure, row):
         if not old:
             row["issues"].append("New fibre needs independent specification review")
         return "review" if row["issues"] else "unchanged"
+    if kind == "lens" and not step and (not old or old.get("lens_check")):
+        row["dimensions"] = "not_recorded"
+        if old and old == record and not drawings and audit.lens_tier(record) in ("prescription", "drawing"):
+            return "unchanged"
+        screen_prescription(record, row, drawings)
+        if old:
+            return "unchanged" if old == record and not row["issues"] else "changed"
+        if row["issues"]:
+            return "review"
+        if minimum_tier == "step" or (minimum_tier == "drawing" and row["tier"] != "drawing"):
+            row["issues"].append(f"Requires {minimum_tier} evidence")
+            return "review"
+        return "ready"
     if not step or not all(k in step for k in ("origin", "x", "z")):
         if old and without_audit(old) != without_audit(record):
             before, after = without_audit(old), without_audit(record)
@@ -289,9 +360,11 @@ def inspect(record, supplier, existing, measure, row):
     return "review" if row["issues"] else "ready"
 
 
-def run(paths, supplier, output, *, measure=False, install=False):
-    """Validate every row independently. With --install publish only new measured records."""
-    if install and not measure:
+def run(paths, supplier, output, *, measure=False, install=False, minimum_tier="step", drawings=None):
+    """Validate every row independently. Lower tiers apply only to new lenses without a STEP."""
+    if minimum_tier not in ("prescription", "drawing", "step"):
+        raise ValueError("Invalid minimum tier")
+    if install and not measure and minimum_tier == "step":
         raise ValueError("--install requires --measure")
     root = catalog.CATALOG_DIR.resolve()
     if output.resolve().is_relative_to(root):
@@ -324,12 +397,21 @@ def run(paths, supplier, output, *, measure=False, install=False):
             if name.casefold() in occupied and pn.casefold() not in installed:
                 raise ValueError("Installed filename collision")
             if not errors:
-                row["status"] = inspect(record, supplier, installed, measure, row)
+                row["status"] = inspect(record, supplier, installed, measure, row,
+                                        minimum_tier=minimum_tier, drawings=drawings)
+                if record["kind"] == "lens":
+                    row.setdefault("tier", audit.lens_tier(record) if row["status"] in ("ready", "unchanged") else "review")
             else:
                 row["status"] = "review"
         except (ValueError, KeyError, TypeError, OSError, AttributeError, ArithmeticError, RuntimeError,
                 IndexError, ImportError) as exc:
             row["issues"].append(f"{type(exc).__name__}: {exc}")
+        if row["status"] == "ready":
+            try:
+                catalog._check(record, Path(name))
+            except catalog.CatalogError as exc:
+                row["status"] = "rejected"
+                row["issues"].append(str(exc))
         if row["status"] == "rejected":
             continue
         dest = output / row["status"] / name
@@ -366,6 +448,9 @@ def main():
     parser.add_argument("--vendor", choices=FOLDERS, required=True)
     parser.add_argument("-o", "--output", required=True, type=Path)
     parser.add_argument("--measure", action="store_true", help="recheck against cached STEP geometry")
+    parser.add_argument("--minimum-tier", choices=("prescription", "drawing", "step"), default="step",
+                        help="allow non-STEP lenses at this evidence level or above")
+    parser.add_argument("--drawings", type=Path, help="reviewed drawing PDFs named by part number")
     parser.add_argument("--install", action="store_true", help="add only ready new records to the working tree")
     args = parser.parse_args()
     paths = []
@@ -379,7 +464,8 @@ def main():
     if not paths:
         parser.error("No source files")
     try:
-        result = run(paths, args.vendor, args.output, measure=args.measure, install=args.install)
+        result = run(paths, args.vendor, args.output, measure=args.measure, install=args.install,
+                     minimum_tier=args.minimum_tier, drawings=args.drawings)
     except (OSError, ValueError) as exc:
         parser.error(str(exc))
     print(json.dumps(result["counts"], sort_keys=True))

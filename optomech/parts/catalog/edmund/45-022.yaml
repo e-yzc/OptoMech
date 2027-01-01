@@ -1,0 +1,36 @@
+part_number: 45-022
+vendor: Edmund Optics
+description: 20.0mm Dia. x -40 FL, Uncoated, Plano-Concave Lens
+kind: lens
+optical:
+  wavelength_range_nm:
+  - 350.0
+  - 2200.0
+  coating: Uncoated
+  r1: -20.67
+  r2: .inf
+  thickness: 3.5
+  material: N-BK7
+  clear_aperture: 19.0
+mechanical:
+  diameter: 20.0
+nominal:
+  wavelength_nm: 587.6
+  efl: -40.0
+  bfl: -42.31
+  edge_thickness: 5.92
+commercial:
+  url: https://www.edmundoptics.eu/p/200mm-dia-x40-fl-uncoated-plano-concave-lens/5534/
+  checked: '2027-01-01'
+source:
+  url: https://www.edmundoptics.eu/p/200mm-dia-x40-fl-uncoated-plano-concave-lens/5534/
+  checked: '2027-01-01'
+  table_url: https://www.edmundoptics.eu/Catalog/productfamily/exportproductgridtoexcel?productFamilyID=12263&filterSelections=
+  table_sha256: eb07719073e4a7044e84a7246dd1d6507e203aa558b6a8050b7a28c11fe4e49c
+  note: Edmund family 12263, stock 45-022. Radii, apertures, thicknesses and reference focal lengths from export.
+    Published edge differs from the prescription by 0.160 mm. Verify retention.
+lens_check:
+  tier: prescription
+  digest: 513e5b3eca2cb6003d6891ba89c0bb03db70e85d5abe7149e64fcc1315122a07
+  bfl_error_mm: 0.006259
+  bfl_tolerance_mm: 0.42310000000000003

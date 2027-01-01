@@ -1,0 +1,37 @@
+part_number: 46-308
+vendor: Edmund Optics
+description: 6.0mm Dia. x -9 FL, UV-AR Coated, UV Plano-Concave Lens
+kind: lens
+optical:
+  wavelength_range_nm:
+  - 250.0
+  - 425.0
+  coating: UV-AR (250-425nm)
+  r1: -4.13
+  r2: .inf
+  thickness: 2.0
+  material: FUSED_SILICA
+  clear_aperture: 5.4
+mechanical:
+  diameter: 6.0
+nominal:
+  wavelength_nm: 587.6
+  efl: -9.0
+  bfl: -10.38
+  edge_thickness: 3.0
+commercial:
+  url: https://www.edmundoptics.eu/p/60mm-dia-x9-fl-uv-ar-coated-uv-plano-concave-lens/6747/
+  checked: '2027-01-01'
+source:
+  url: https://www.edmundoptics.eu/p/60mm-dia-x9-fl-uv-ar-coated-uv-plano-concave-lens/6747/
+  checked: '2027-01-01'
+  table_url: https://www.edmundoptics.eu/Catalog/productfamily/exportproductgridtoexcel?productFamilyID=12414&filterSelections=
+  table_sha256: 23c42358eaf08aadf05bec3113068846d484b81f0bd4ffd855b135f80edb8bea
+  note: Edmund family 12414, stock 46-308. Radii, apertures, thicknesses and reference focal lengths from export.
+    Coating is identified by band only. Per-surface AR losses are not specified in this model. Published edge differs
+    from the prescription by 0.292 mm. Verify retention.
+lens_check:
+  tier: prescription
+  digest: 653d9b1d9ace8f9900bdbae486b16905676a9f931eb3a269ced6ee2806cc3760
+  bfl_error_mm: 0.00033
+  bfl_tolerance_mm: 0.1038

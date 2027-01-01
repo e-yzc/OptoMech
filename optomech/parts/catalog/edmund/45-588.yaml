@@ -1,0 +1,35 @@
+part_number: 45-588
+vendor: Edmund Optics
+description: 1.0mm Dia. x 0.6mm FL, Uncoated, Plano-Convex Lens
+kind: lens
+optical:
+  wavelength_range_nm:
+  - 400.0
+  - 2500.0
+  coating: Uncoated
+  r1: 0.51
+  r2: .inf
+  thickness: 0.8
+  material: N-LASF9
+  clear_aperture: 0.5
+mechanical:
+  diameter: 1.0
+  edge_thickness: 0.39
+nominal:
+  wavelength_nm: 587.6
+  efl: 0.6
+  bfl: 0.17
+commercial:
+  url: https://www.edmundoptics.eu/p/10mm-dia-x-06mm-fl-uncoated-plano-convex-lens/6076/
+  checked: '2027-01-01'
+source:
+  url: https://www.edmundoptics.eu/p/10mm-dia-x-06mm-fl-uncoated-plano-convex-lens/6076/
+  checked: '2027-01-01'
+  table_url: https://www.edmundoptics.eu/Catalog/productfamily/exportproductgridtoexcel?productFamilyID=12002&filterSelections=
+  table_sha256: 35abe962ffee24f0c74ae4d2d91287c085a61b60bb5ee11aad55ba332dcfcd4f
+  note: Edmund family 12002, stock 45-588. Radii, apertures, thicknesses and reference focal lengths from export.
+lens_check:
+  tier: prescription
+  digest: b2cc651190a82a41d166df9544a7d8f8a401329d4f387d35b0222bbbadb7a479
+  bfl_error_mm: -0.002581
+  bfl_tolerance_mm: 0.06

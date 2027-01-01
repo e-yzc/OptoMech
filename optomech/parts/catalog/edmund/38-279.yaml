@@ -1,0 +1,36 @@
+part_number: 38-279
+vendor: Edmund Optics
+description: 10.0mm Dia. x 12.5mm FL, VIS 0° Coated, Plano-Convex Lens
+kind: lens
+optical:
+  wavelength_range_nm:
+  - 425.0
+  - 675.0
+  coating: VIS 0° (425-675nm)
+  r1: 9.81
+  r2: .inf
+  thickness: 2.7
+  material: N-SF11
+  clear_aperture: 9.0
+mechanical:
+  diameter: 10.0
+  edge_thickness: 1.33
+nominal:
+  wavelength_nm: 587.6
+  efl: 12.5
+  bfl: 10.99
+commercial:
+  url: https://www.edmundoptics.eu/p/100mm-dia-x-125mm-fl-vis-0-coated-plano-convex-lens/39036/
+  checked: '2027-01-01'
+source:
+  url: https://www.edmundoptics.eu/p/100mm-dia-x-125mm-fl-vis-0-coated-plano-convex-lens/39036/
+  checked: '2027-01-01'
+  table_url: https://www.edmundoptics.eu/Catalog/productfamily/exportproductgridtoexcel?productFamilyID=12964&filterSelections=
+  table_sha256: 588b327add844ffffeac16779bb34a840a2b473e7e27f1edbb0f94c7414157ab
+  note: Edmund family 12964, stock 38-279. Radii, apertures, thicknesses and reference focal lengths from export.
+    Coating is identified by band only. Per-surface AR losses are not specified in this model.
+lens_check:
+  tier: prescription
+  digest: 4cb5b6193d0abd4b99153d0dee00ac0f2f792d23dda482004a5b8fe28fc3bbfe
+  bfl_error_mm: -0.001482
+  bfl_tolerance_mm: 0.1099

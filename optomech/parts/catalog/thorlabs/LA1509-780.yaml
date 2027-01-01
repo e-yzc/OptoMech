@@ -1,0 +1,36 @@
+part_number: LA1509-780
+vendor: Thorlabs
+description: f = 100 mm, Ø1", N-BK7 Plano-Convex Lens, 780 nm V-Coat
+kind: lens
+optical:
+  material: N-BK7
+  r1: 51.5
+  r2: .inf
+  thickness: 3.59
+  clear_aperture: 22.86
+  coating: 780 V-Coat
+  coating_lines_nm:
+  - 780
+mechanical:
+  diameter: 25.4
+nominal:
+  wavelength_nm: 587.6
+  efl: 99.7
+  bfl: 97.3
+commercial:
+  url: https://www.thorlabs.com/item/LA1509-780
+  checked: '2027-01-01'
+source:
+  url: https://www.thorlabs.com/item/LA1509-780
+  checked: '2027-01-01'
+  geometry_from:
+  - LA1509-A
+  - LA1509-B
+  note: Geometry and nominal EFL/BFL inferred from matching LA1509-A and LA1509-B prescriptions. The target listing
+    confirms shape, substrate, diameter, nominal focal length and coating lines. Check the target drawing before
+    assembly. Per-surface coating losses are omitted.
+lens_check:
+  tier: prescription
+  digest: c23e786a36e441d77380ae61b82249c9966145bacba5d5acdfe0ad7c7401b67c
+  bfl_error_mm: -0.014824
+  bfl_tolerance_mm: 0.973

@@ -1,0 +1,36 @@
+part_number: 71-343
+vendor: Edmund Optics
+description: 50.8mm Dia. x 76.2mm FL, VIS 0° Coated, Plano-Convex Lens
+kind: lens
+optical:
+  wavelength_range_nm:
+  - 425.0
+  - 675.0
+  coating: VIS 0° (425-675nm)
+  r1: 39.38
+  r2: .inf
+  thickness: 11.0
+  material: N-BK7
+  clear_aperture: 49.3
+mechanical:
+  diameter: 50.8
+  edge_thickness: 1.71
+nominal:
+  wavelength_nm: 587.6
+  efl: 76.2
+  bfl: 68.95
+commercial:
+  url: https://www.edmundoptics.eu/p/508mm-dia-x-762mm-fl-vis-0-coated-plano-convex-lens/53921/
+  checked: '2027-01-01'
+source:
+  url: https://www.edmundoptics.eu/p/508mm-dia-x-762mm-fl-vis-0-coated-plano-convex-lens/53921/
+  checked: '2027-01-01'
+  table_url: https://www.edmundoptics.eu/Catalog/productfamily/exportproductgridtoexcel?productFamilyID=12964&filterSelections=
+  table_sha256: 588b327add844ffffeac16779bb34a840a2b473e7e27f1edbb0f94c7414157ab
+  note: Edmund family 12964, stock 71-343. Radii, apertures, thicknesses and reference focal lengths from export.
+    Coating is identified by band only. Per-surface AR losses are not specified in this model.
+lens_check:
+  tier: prescription
+  digest: cb7070c0868a7ce33676c31cfb172200d34f4d01311884c4eb6d66e8fddd176f
+  bfl_error_mm: -0.002197
+  bfl_tolerance_mm: 0.6895

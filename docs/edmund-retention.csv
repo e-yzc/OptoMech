@@ -15,6 +15,8 @@ Lens,Mount,Lens geometry,Seat X mm,Seat gap mm,Tip X mm,Tip width mm,Rim start X
 32-624,58-854,STEP,6.125,0.0,7.875,1.4,6.379707,8.255898,0.380898,1.080898,Partial,-1.0,0.3,0.0,Check seating and interference. Incomplete tip coverage. Verify centring. Verify travel and preload
 32-624,KS1,STEP,5.009611,0.0,7.676611,2.38125,5.148881,7.025071,-0.65154,0.539085,Centre misses,0.405882,0.30155,1.5e-05,Incomplete tip coverage. Verify centring. Verify travel and preload
 32-624,KS1D,STEP,6.459207,3e-06,9.126207,2.38125,6.59848,8.47467,-0.651537,0.539088,Centre misses,0.41485,0.3016,0.0,Check seating and interference. Incomplete tip coverage. Verify centring. Verify travel and preload
+32-626,KS1,STEP,5.009611,0.0,7.676611,2.38125,5.10035,6.548398,-1.128213,0.062412,Centre misses,0.405882,0.30155,2.2e-05,Incomplete tip coverage. Verify centring. Verify travel and preload
+32-626,KS1D,STEP,6.459207,3e-06,9.126207,2.38125,6.549949,7.997997,-1.128209,0.062416,Centre misses,0.41485,0.3016,0.0,Incomplete tip coverage. Verify centring. Verify travel and preload
 32-717,15-866,STEP,5.5,0.0,7.3,1.6,5.617305,8.094688,0.794688,1.594688,Partial,0.6,0.2,0.0,Check seating and interference. Incomplete tip coverage. Verify centring. Verify travel and preload
 32-717,58-851,STEP,6.125,0.0,7.875,1.4,6.24791,8.725293,0.850293,1.4,Full,-1.0,0.3,0.0,Check seating and interference. Verify centring. Verify travel and preload
 32-717,58-854,STEP,6.125,0.0,7.875,1.4,6.24791,8.725293,0.850293,1.4,Full,-1.0,0.3,0.0,Check seating and interference. Verify centring. Verify travel and preload
@@ -30,6 +32,11 @@ Lens,Mount,Lens geometry,Seat X mm,Seat gap mm,Tip X mm,Tip width mm,Rim start X
 32-863,58-854,STEP,6.125,0.0,7.875,1.4,6.289109,8.775065,0.900065,1.4,Full,-1.0,0.3,0.0,Check seating and interference. Verify centring. Verify travel and preload
 32-863,KS1,STEP,5.009611,0.0,7.676611,2.38125,5.099282,7.585238,-0.091374,1.099251,Centre misses,0.405882,0.30155,2.1e-05,Incomplete tip coverage. Verify centring. Verify travel and preload
 32-863,KS1D,STEP,6.459207,3e-06,9.126207,2.38125,6.548881,9.034837,-0.09137,1.099255,Centre misses,0.41485,0.3016,0.0,Check seating and interference. Incomplete tip coverage. Verify centring. Verify travel and preload
+32-865,15-866,STEP,5.5,0.0,7.3,1.6,5.633825,8.266118,0.966118,1.6,Full,0.6,0.2,0.0,Verify centring. Verify travel and preload
+32-865,58-851,STEP,6.125,0.0,7.875,1.4,6.265219,8.897512,1.022512,1.4,Full,-1.0,0.3,0.0,Verify centring. Verify travel and preload
+32-865,58-854,STEP,6.125,0.0,7.875,1.4,6.265219,8.897512,1.022512,1.4,Full,-1.0,0.3,0.0,Verify centring. Verify travel and preload
+32-865,KS1,STEP,5.009611,0.0,7.676611,2.38125,5.086218,7.718511,0.0419,1.232525,Partial,0.405882,0.30155,9e-06,Incomplete tip coverage. Verify centring. Verify travel and preload
+32-865,KS1D,STEP,6.459207,3e-06,9.126207,2.38125,6.535817,9.16811,0.041903,1.232528,Partial,0.41485,0.3016,0.0,Incomplete tip coverage. Verify centring. Verify travel and preload
 32-873,15-866,STEP,5.5,0.0,7.3,1.6,5.593685,7.87627,0.57627,1.37627,Partial,0.6,0.2,0.0,Check seating and interference. Incomplete tip coverage. Verify centring. Verify travel and preload
 32-873,58-851,STEP,6.125,0.0,7.875,1.4,6.223163,8.505748,0.630748,1.330748,Partial,-1.0,0.3,0.0,Check seating and interference. Incomplete tip coverage. Verify centring. Verify travel and preload
 32-873,58-854,STEP,6.125,0.0,7.875,1.4,6.223163,8.505748,0.630748,1.330748,Partial,-1.0,0.3,0.0,Check seating and interference. Incomplete tip coverage. Verify centring. Verify travel and preload
@@ -40,6 +47,11 @@ Lens,Mount,Lens geometry,Seat X mm,Seat gap mm,Tip X mm,Tip width mm,Rim start X
 32-875,58-854,STEP,6.125,0.0,7.875,1.4,6.206619,8.593763,0.718763,1.4,Full,-1.0,0.3,0.0,Check seating and interference. Verify centring. Verify travel and preload
 32-875,KS1,STEP,5.009611,0.0,7.676611,2.38125,5.054192,7.441336,-0.235275,0.95535,Centre misses,0.405882,0.30155,6e-06,Incomplete tip coverage. Verify centring. Verify travel and preload
 32-875,KS1D,STEP,6.459207,3e-06,9.126207,2.38125,6.503791,8.890935,-0.235271,0.955354,Centre misses,0.41485,0.3016,0.0,Check seating and interference. Incomplete tip coverage. Verify centring. Verify travel and preload
+32-877,15-866,STEP,5.5,0.0,7.3,1.6,5.566667,7.899494,0.599494,1.399494,Partial,0.6,0.2,0.0,Incomplete tip coverage. Verify centring. Verify travel and preload
+32-877,58-851,STEP,6.125,0.0,7.875,1.4,6.194854,8.527681,0.652681,1.352681,Partial,-1.0,0.3,0.0,Incomplete tip coverage. Verify centring. Verify travel and preload
+32-877,58-854,STEP,6.125,0.0,7.875,1.4,6.194854,8.527681,0.652681,1.352681,Partial,-1.0,0.3,0.0,Incomplete tip coverage. Verify centring. Verify travel and preload
+32-877,KS1,STEP,5.009611,0.0,7.676611,2.38125,5.047764,7.380592,-0.29602,0.894605,Centre misses,0.405882,0.30155,4e-06,Incomplete tip coverage. Verify centring. Verify travel and preload
+32-877,KS1D,STEP,6.459207,3e-06,9.126207,2.38125,6.497363,8.830191,-0.296016,0.894609,Centre misses,0.41485,0.3016,0.0,Incomplete tip coverage. Verify centring. Verify travel and preload
 32-992,15-866,STEP,5.5,0.0,7.3,1.6,5.5,11.833957,1.8,1.6,Full,0.6,0.2,0.0,Check seating and interference. Verify centring. Verify travel and preload
 32-992,58-851,STEP,6.125,0.0,7.875,1.4,6.125,12.458957,1.75,1.4,Full,-1.0,0.3,0.0,Check seating and interference. Verify centring. Verify travel and preload
 32-992,58-854,STEP,6.125,0.0,7.875,1.4,6.125,12.458957,1.75,1.4,Full,-1.0,0.3,0.0,Check seating and interference. Verify centring. Verify travel and preload

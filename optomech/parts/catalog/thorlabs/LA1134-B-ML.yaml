@@ -1,0 +1,37 @@
+part_number: LA1134-B-ML
+vendor: Thorlabs
+description: 'Ø1" N-BK7 Plano-Convex Lens, SM1-Threaded Mount, f = 60 mm, ARC: 650 - 1050 nm'
+kind: lens
+optical:
+  material: N-BK7
+  r1: 30.9
+  r2: .inf
+  thickness: 4.7
+  clear_aperture: 22.86
+  coating: 'B: broadband AR 650-1050 nm'
+  wavelength_range_nm:
+  - 650
+  - 1050
+mechanical:
+  diameter: 25.4
+  cell_thread: SM1
+nominal:
+  wavelength_nm: 587.6
+  efl: 59.8
+  bfl: 56.7
+commercial:
+  url: https://www.thorlabs.com/item/LA1134-B-ML
+  checked: '2027-01-01'
+source:
+  url: https://www.thorlabs.com/item/LA1134-B-ML
+  checked: '2027-01-01'
+  geometry_from:
+  - LA1134-B
+  note: Prescription, glass diameter, clear aperture and nominal focal data inferred from LA1134-B. The listing
+    specifies a SM1 threaded cell. Its shape, seating position and clipping are not modeled. Per-surface coating
+    losses are omitted.
+lens_check:
+  tier: prescription
+  digest: d52b52a190fc2c69b5888e6227f8968d15206b627aa16b30400442cb79a3d2ab
+  bfl_error_mm: -0.007431
+  bfl_tolerance_mm: 0.5670000000000001

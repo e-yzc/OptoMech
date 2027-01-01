@@ -1,0 +1,35 @@
+part_number: 48-282
+vendor: Edmund Optics
+description: 25mm Dia. x 400mm FL Uncoated, UV Plano-Convex Lens
+kind: lens
+optical:
+  wavelength_range_nm:
+  - 200.0
+  - 2200.0
+  coating: Uncoated
+  r1: 183.39
+  r2: .inf
+  thickness: 2.44
+  material: FUSED_SILICA
+  clear_aperture: 24.0
+mechanical:
+  diameter: 25.0
+  edge_thickness: 2.01
+nominal:
+  wavelength_nm: 587.6
+  efl: 400.0
+  bfl: 398.33
+commercial:
+  url: https://www.edmundoptics.eu/p/25mm-dia-x-400mm-fl-uncoated-uv-plano-convex-lens/8522/
+  checked: '2027-01-01'
+source:
+  url: https://www.edmundoptics.eu/p/25mm-dia-x-400mm-fl-uncoated-uv-plano-convex-lens/8522/
+  checked: '2027-01-01'
+  table_url: https://www.edmundoptics.eu/Catalog/productfamily/exportproductgridtoexcel?productFamilyID=12410&filterSelections=
+  table_sha256: 1fbe3b087b2a805694978ea7eecaef503628a3f87f509df80f8ce2d00dc96064
+  note: Edmund family 12410, stock 48-282. Radii, apertures, thicknesses and reference focal lengths from export.
+lens_check:
+  tier: prescription
+  digest: dcb4d176818a3f55cd199d855ae9775d53382abd3d61caea1ff57e5f72e1aedc
+  bfl_error_mm: 0.008049
+  bfl_tolerance_mm: 3.9833

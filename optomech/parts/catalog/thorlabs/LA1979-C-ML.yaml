@@ -1,0 +1,37 @@
+part_number: LA1979-C-ML
+vendor: Thorlabs
+description: 'Ø2" N-BK7 Plano-Convex Lens, SM2-Threaded Mount, f = 200 mm, ARC: 1050 - 1700 nm'
+kind: lens
+optical:
+  material: N-BK7
+  r1: 103.01
+  r2: .inf
+  thickness: 6.18
+  clear_aperture: 45.72
+  coating: C broadband AR
+  wavelength_range_nm:
+  - 1050
+  - 1700
+mechanical:
+  diameter: 50.8
+  cell_thread: SM2
+nominal:
+  wavelength_nm: 587.6
+  efl: 199.3
+  bfl: 195.3
+commercial:
+  url: https://www.thorlabs.com/item/LA1979-C-ML
+  checked: '2027-01-01'
+source:
+  url: https://www.thorlabs.com/item/LA1979-C-ML
+  checked: '2027-01-01'
+  geometry_from:
+  - LA1979-C
+  note: Prescription, glass diameter, clear aperture and nominal focal data inferred from LA1979-C. The listing
+    specifies a SM2 threaded cell. Its shape, seating position and clipping are not modeled. Per-surface coating
+    losses are omitted.
+lens_check:
+  tier: prescription
+  digest: 369193b4ac2077a927c536b9f439270cd0171a705527d6a89a1c608266f622ea
+  bfl_error_mm: -0.051014
+  bfl_tolerance_mm: 1.953

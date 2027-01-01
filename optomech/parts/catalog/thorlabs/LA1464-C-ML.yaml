@@ -1,0 +1,37 @@
+part_number: LA1464-C-ML
+vendor: Thorlabs
+description: 'Ø1" N-BK7 Plano-Convex Lens, SM1-Threaded Mount, f = 1000 mm, ARC: 1050 - 1700 nm'
+kind: lens
+optical:
+  material: N-BK7
+  r1: 515.08
+  r2: .inf
+  thickness: 2.15
+  clear_aperture: 22.86
+  coating: C broadband AR
+  wavelength_range_nm:
+  - 1050
+  - 1700
+mechanical:
+  diameter: 25.4
+  cell_thread: SM1
+nominal:
+  wavelength_nm: 587.6
+  efl: 996.7
+  bfl: 995.3
+commercial:
+  url: https://www.thorlabs.com/item/LA1464-C-ML
+  checked: '2027-01-01'
+source:
+  url: https://www.thorlabs.com/item/LA1464-C-ML
+  checked: '2027-01-01'
+  geometry_from:
+  - LA1464-C
+  note: Prescription, glass diameter, clear aperture and nominal focal data inferred from LA1464-C. The listing
+    specifies a SM1 threaded cell. Its shape, seating position and clipping are not modeled. Per-surface coating
+    losses are omitted.
+lens_check:
+  tier: prescription
+  digest: f5f4cf464db9937e50ff1f5257e41ed3388f7c46023ab62987da74d2083517c5
+  bfl_error_mm: -0.04262
+  bfl_tolerance_mm: 9.953

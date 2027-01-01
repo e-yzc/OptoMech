@@ -1,0 +1,35 @@
+part_number: 67-149
+vendor: Edmund Optics
+description: 9.0mm Dia. x 90.0mm FL, Uncoated, Plano-Convex Lens
+kind: lens
+optical:
+  wavelength_range_nm:
+  - 350.0
+  - 2200.0
+  coating: Uncoated
+  r1: 46.51
+  r2: .inf
+  thickness: 2.0
+  material: N-BK7
+  clear_aperture: 8.1
+mechanical:
+  diameter: 9.0
+  edge_thickness: 1.78
+nominal:
+  wavelength_nm: 587.6
+  efl: 90.0
+  bfl: 88.68
+commercial:
+  url: https://www.edmundoptics.eu/p/90mm-dia-x-900mm-fl-uncoated-plano-convex-lens/21677/
+  checked: '2027-01-01'
+source:
+  url: https://www.edmundoptics.eu/p/90mm-dia-x-900mm-fl-uncoated-plano-convex-lens/21677/
+  checked: '2027-01-01'
+  table_url: https://www.edmundoptics.eu/Catalog/productfamily/exportproductgridtoexcel?productFamilyID=12002&filterSelections=
+  table_sha256: 35abe962ffee24f0c74ae4d2d91287c085a61b60bb5ee11aad55ba332dcfcd4f
+  note: Edmund family 12002, stock 67-149. Radii, apertures, thicknesses and reference focal lengths from export.
+lens_check:
+  tier: prescription
+  digest: 301a5fa46e42fa8b2ab75ab37f3337e4cdd366f74a3dcb414e311046d3324041
+  bfl_error_mm: -0.002166
+  bfl_tolerance_mm: 0.8868

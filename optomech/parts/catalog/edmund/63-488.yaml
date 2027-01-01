@@ -1,0 +1,36 @@
+part_number: 63-488
+vendor: Edmund Optics
+description: 10.0mm Dia. x 30.0mm FL, MgF2 Coated, Plano-Convex Lens
+kind: lens
+optical:
+  wavelength_range_nm:
+  - 400.0
+  - 700.0
+  coating: MgF2 (400-700nm)
+  r1: 15.5
+  r2: .inf
+  thickness: 3.0
+  material: N-BK7
+  clear_aperture: 9.0
+mechanical:
+  diameter: 10.0
+  edge_thickness: 2.17
+nominal:
+  wavelength_nm: 587.6
+  efl: 30.0
+  bfl: 28.01
+commercial:
+  url: https://www.edmundoptics.eu/p/100mm-dia-x-300mm-fl-mgfsub2sub-coated-plano-convex-lens/18099/
+  checked: '2027-01-01'
+source:
+  url: https://www.edmundoptics.eu/p/100mm-dia-x-300mm-fl-mgfsub2sub-coated-plano-convex-lens/18099/
+  checked: '2027-01-01'
+  table_url: https://www.edmundoptics.eu/Catalog/productfamily/exportproductgridtoexcel?productFamilyID=13462&filterSelections=
+  table_sha256: 252eccebe309b41b5c2c1506271ee3291e27428cd0a23b5ea5daa7d5580c3687
+  note: Edmund family 13462, stock 63-488. Radii, apertures, thicknesses and reference focal lengths from export.
+    Coating is identified by band only. Per-surface AR losses are not specified in this model.
+lens_check:
+  tier: prescription
+  digest: 3dd13501134668d782fdf50414b5f8b7ae0370da528ee77e16ff7b72595d88ea
+  bfl_error_mm: 0.004498
+  bfl_tolerance_mm: 0.2801

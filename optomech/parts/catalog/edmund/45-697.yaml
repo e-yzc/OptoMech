@@ -1,0 +1,36 @@
+part_number: 45-697
+vendor: Edmund Optics
+description: 6.0mm Dia. x -9 FL, Uncoated, UV Plano-Concave Lens
+kind: lens
+optical:
+  wavelength_range_nm:
+  - 200.0
+  - 2200.0
+  coating: Uncoated
+  r1: -4.13
+  r2: .inf
+  thickness: 2.0
+  material: FUSED_SILICA
+  clear_aperture: 5.4
+mechanical:
+  diameter: 6.0
+nominal:
+  wavelength_nm: 587.6
+  efl: -9.0
+  bfl: -10.38
+  edge_thickness: 3.0
+commercial:
+  url: https://www.edmundoptics.eu/p/60mm-dia-x9-fl-uncoated-uv-plano-concave-lens/6161/
+  checked: '2027-01-01'
+source:
+  url: https://www.edmundoptics.eu/p/60mm-dia-x9-fl-uncoated-uv-plano-concave-lens/6161/
+  checked: '2027-01-01'
+  table_url: https://www.edmundoptics.eu/Catalog/productfamily/exportproductgridtoexcel?productFamilyID=12414&filterSelections=
+  table_sha256: 23c42358eaf08aadf05bec3113068846d484b81f0bd4ffd855b135f80edb8bea
+  note: Edmund family 12414, stock 45-697. Radii, apertures, thicknesses and reference focal lengths from export.
+    Published edge differs from the prescription by 0.292 mm. Verify retention.
+lens_check:
+  tier: prescription
+  digest: 8838f6bf6bbae42ab9451ae4d729a816811cc636fbadcbc8d87ca7e5e9a0d6e7
+  bfl_error_mm: 0.00033
+  bfl_tolerance_mm: 0.1038

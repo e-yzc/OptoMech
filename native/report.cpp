@@ -625,12 +625,20 @@ void band_report(std::ostream& out,const Scene& scene,Records& records,std::vect
         first+=e.faces;
         if (e.part.empty() || !records.part(e.part).has("optical")) continue;
         const auto& spec=records.part(e.part).get("optical");
-        if (!spec.has("wavelength_range_nm")) continue;
-        const auto& band=spec.get("wavelength_range_nm").list();
-        supported(band.size()==2);
-        auto lo=band[0].number(),hi=band[1].number();
+        const bool lines = spec.has("coating_lines_nm");
+        if (!lines && !spec.has("wavelength_range_nm")) continue;
+        const auto& band=spec.get(lines ? "coating_lines_nm" : "wavelength_range_nm").list();
+        supported(lines ? !band.empty() : band.size()==2);
+        auto label=stream();
+        string values = lines ? R"(,"coating_lines_nm":[)" : R"(,"range_nm":[)";
+        for (size_t j=0;j<band.size();++j) {
+            if (j) { label << (lines ? '/' : '-'); values+=','; }
+            label << band[j].number();
+            values+=rounded(band[j].number(),9);
+        }
         for (const auto& s:scene.sources) {
-            if (s.wavelength_nm>=lo && s.wavelength_nm<=hi) continue;
+            if (lines ? std::any_of(band.begin(),band.end(),[&](const auto& wl){return wl.number()==s.wavelength_nm;})
+                      : s.wavelength_nm>=band[0].number() && s.wavelength_nm<=band[1].number()) continue;
             auto [it,added]=reach.try_emplace(s.first_ray);
             if (added) {
                 Scene probe;
@@ -664,11 +672,11 @@ void band_report(std::ostream& out,const Scene& scene,Records& records,std::vect
             if (pos==it->second.end() || *pos>=first) continue;
             if (!rows.empty()) rows+=',';
             rows+=R"({"element":)"+quote(e.name)+R"(,"part":)"+quote(e.part)+R"(,"source":)"+quote(s.name)
-                +R"(,"wavelength_nm":)"+rounded(s.wavelength_nm,9)+R"(,"range_nm":)"+xy({lo,hi})+"}";
+                +R"(,"wavelength_nm":)"+rounded(s.wavelength_nm,9)+values+"]}";
             auto msg=stream();
             msg << "'" << e.name << "' (" << e.part;
             if (spec.has("coating")) msg << ", " << spec.str("coating");
-            msg << ") is specified for " << lo << '-' << hi << " nm, but the light of source '" << s.name
+            msg << ") is specified for " << label.str() << " nm, but the light of source '" << s.name
                 << "' at " << s.wavelength_nm << " nm meets it. Use a part whose coating covers it.";
             notes.push_back(msg.str());
         }

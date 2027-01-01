@@ -1,0 +1,36 @@
+part_number: 22-170
+vendor: Edmund Optics
+description: 25mm Dia. x 75.6mm FL, NIR I Coated, UV Double-Convex Lens
+kind: lens
+optical:
+  wavelength_range_nm:
+  - 600.0
+  - 1050.0
+  coating: NIR I (600-1050nm)
+  r1: 68.55
+  r2: -68.55
+  thickness: 4.87
+  material: FUSED_SILICA
+  clear_aperture: 24.0
+mechanical:
+  diameter: 25.0
+  edge_thickness: 2.57
+nominal:
+  wavelength_nm: 587.6
+  efl: 75.6
+  bfl: 73.91
+commercial:
+  url: https://www.edmundoptics.eu/p/25mm-dia-x-756mm-fl-nir-i-coated-uv-double-convex-lens/48201/
+  checked: '2027-01-01'
+source:
+  url: https://www.edmundoptics.eu/p/25mm-dia-x-756mm-fl-nir-i-coated-uv-double-convex-lens/48201/
+  checked: '2027-01-01'
+  table_url: https://www.edmundoptics.eu/Catalog/productfamily/exportproductgridtoexcel?productFamilyID=12412&filterSelections=
+  table_sha256: 6a5f5be14385fa39172dd494dfedcdd62ef7deca621412ce786176cdd9c2ae77
+  note: Edmund family 12412, stock 22-170. Radii, apertures, thicknesses and reference focal lengths from export.
+    Coating is identified by band only. Per-surface AR losses are not specified in this model.
+lens_check:
+  tier: prescription
+  digest: 29e66b442c53ba38a8d8c8a1958c7e5a5e1d10c9af6a4d2a6a5ad307a7508ca0
+  bfl_error_mm: 0.006564
+  bfl_tolerance_mm: 0.7391

@@ -1,0 +1,36 @@
+part_number: 69-667
+vendor: Edmund Optics
+description: 25mm Dia. x 100mm FL, 8 - 12μm Coated, Ge Plano-Convex Lens
+kind: lens
+optical:
+  wavelength_range_nm:
+  - 8000.0
+  - 12000.0
+  coating: BBAR (8000-12000nm)
+  r1: 300.39
+  r2: .inf
+  thickness: 3.0
+  material: Ge
+  clear_aperture: 24.0
+mechanical:
+  diameter: 25.0
+  edge_thickness: 2.74
+nominal:
+  wavelength_nm: 10600.0
+  efl: 100.0
+  bfl: 99.25
+commercial:
+  url: https://www.edmundoptics.eu/p/25mm-dia-x-100mm-fl-8-12mum-coated-ge-plano-convex-lens-/23948/
+  checked: '2027-01-01'
+source:
+  url: https://www.edmundoptics.eu/p/25mm-dia-x-100mm-fl-8-12mum-coated-ge-plano-convex-lens-/23948/
+  checked: '2027-01-01'
+  table_url: https://www.edmundoptics.eu/Catalog/productfamily/exportproductgridtoexcel?productFamilyID=14233&filterSelections=
+  table_sha256: 356c31a115e4241dc40877b0d4f4da03fdb5076399fc2bb5b68e3f1e38854b67
+  note: Edmund family 14233, stock 69-667. Radii, apertures, thicknesses and reference focal lengths from export.
+    Coating is identified by band only. Per-surface AR losses are not specified in this model.
+lens_check:
+  tier: prescription
+  digest: e4c4df944b2be98ff190f11912c0001b50d51e7a93fb69e3688c084978c5fe58
+  bfl_error_mm: 0.01211
+  bfl_tolerance_mm: 0.9925

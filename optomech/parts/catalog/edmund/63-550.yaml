@@ -1,0 +1,35 @@
+part_number: 63-550
+vendor: Edmund Optics
+description: 20mm Dia. x 20mm FL, Uncoated, Double-Convex Lens
+kind: lens
+optical:
+  wavelength_range_nm:
+  - 400.0
+  - 2500.0
+  coating: Uncoated
+  r1: 30.25
+  r2: -30.25
+  thickness: 5.0
+  material: N-SF11
+  clear_aperture: 19.0
+mechanical:
+  diameter: 20.0
+  edge_thickness: 1.6
+nominal:
+  wavelength_nm: 587.6
+  efl: 20.0
+  bfl: 18.55
+commercial:
+  url: https://www.edmundoptics.eu/p/20mm-dia-x-20mm-fl-uncoated-double-convex-lens/18185/
+  checked: '2027-01-01'
+source:
+  url: https://www.edmundoptics.eu/p/20mm-dia-x-20mm-fl-uncoated-double-convex-lens/18185/
+  checked: '2027-01-01'
+  table_url: https://www.edmundoptics.eu/Catalog/productfamily/exportproductgridtoexcel?productFamilyID=12004&filterSelections=
+  table_sha256: b2802a85fd91339c33f907ca49291d25494687b3a281f90d36d8c01e6444baff
+  note: Edmund family 12004, stock 63-550. Radii, apertures, thicknesses and reference focal lengths from export.
+lens_check:
+  tier: prescription
+  digest: ce6a52fd70e42340976f8cc79ee7dfe0833de108daaf7df5b829e1b3d65a8830
+  bfl_error_mm: -0.00227
+  bfl_tolerance_mm: 0.1855

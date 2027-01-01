@@ -1,0 +1,35 @@
+part_number: 84-280
+vendor: Edmund Optics
+description: 15mm Dia. x 60mm FL Uncoated, UV Plano-Convex Lens
+kind: lens
+optical:
+  wavelength_range_nm:
+  - 200.0
+  - 2200.0
+  coating: Uncoated
+  r1: 27.51
+  r2: .inf
+  thickness: 3.0
+  material: FUSED_SILICA
+  clear_aperture: 14.0
+mechanical:
+  diameter: 15.0
+  edge_thickness: 1.96
+nominal:
+  wavelength_nm: 587.6
+  efl: 60.0
+  bfl: 57.94
+commercial:
+  url: https://www.edmundoptics.eu/p/15mm-dia-x-60mm-fl-uncoated-uv-plano-convex-lens/27387/
+  checked: '2027-01-01'
+source:
+  url: https://www.edmundoptics.eu/p/15mm-dia-x-60mm-fl-uncoated-uv-plano-convex-lens/27387/
+  checked: '2027-01-01'
+  table_url: https://www.edmundoptics.eu/Catalog/productfamily/exportproductgridtoexcel?productFamilyID=12410&filterSelections=
+  table_sha256: 1fbe3b087b2a805694978ea7eecaef503628a3f87f509df80f8ce2d00dc96064
+  note: Edmund family 12410, stock 84-280. Radii, apertures, thicknesses and reference focal lengths from export.
+lens_check:
+  tier: prescription
+  digest: 1ed553fcc9a036df8154a07099d47cbb999b712d92671a2fbad1a667813b3cd3
+  bfl_error_mm: 0.007966
+  bfl_tolerance_mm: 0.5794

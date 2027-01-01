@@ -935,6 +935,8 @@ def _items(scene: Scene, table_holes: bool = True, use_vendor: bool = True, buil
         return plane.location * part_body(record, source == "vendor")[0]
 
     for el in scene.elements:
+        if el.type == "lens" and el.part and "cell_thread" in catalog.load_part(el.part)["mechanical"]:
+            raise SceneError(f"{el.part}: CAD requires the mounted cell geometry. This part models glass only.")
         if objectives.is_objective(el):
             assert el.part is not None
             record = vendor.barrel_record(catalog.load_part(el.part))

@@ -1,0 +1,36 @@
+part_number: 63-838
+vendor: Edmund Optics
+description: 25mm Dia. x 50mm FL, VIS-NIR Coated, UV Double-Convex Lens
+kind: lens
+optical:
+  wavelength_range_nm:
+  - 400.0
+  - 1000.0
+  coating: VIS-NIR (400-1000nm)
+  r1: 44.94
+  r2: -44.94
+  thickness: 5.66
+  material: FUSED_SILICA
+  clear_aperture: 24.0
+mechanical:
+  diameter: 25.0
+  edge_thickness: 2.11
+nominal:
+  wavelength_nm: 587.6
+  efl: 50.0
+  bfl: 48.02
+commercial:
+  url: https://www.edmundoptics.eu/p/25mm-dia-x-50mm-fl-vis-nir-coated-uv-double-convex-lens/18552/
+  checked: '2027-01-01'
+source:
+  url: https://www.edmundoptics.eu/p/25mm-dia-x-50mm-fl-vis-nir-coated-uv-double-convex-lens/18552/
+  checked: '2027-01-01'
+  table_url: https://www.edmundoptics.eu/Catalog/productfamily/exportproductgridtoexcel?productFamilyID=12412&filterSelections=
+  table_sha256: 6a5f5be14385fa39172dd494dfedcdd62ef7deca621412ce786176cdd9c2ae77
+  note: Edmund family 12412, stock 63-838. Radii, apertures, thicknesses and reference focal lengths from export.
+    Coating is identified by band only. Per-surface AR losses are not specified in this model.
+lens_check:
+  tier: prescription
+  digest: afc73a65aa39d23fa644933871479ed197bb70b9c3dfd8e1944a15be5831c51f
+  bfl_error_mm: 0.001864
+  bfl_tolerance_mm: 0.4802

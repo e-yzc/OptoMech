@@ -1,0 +1,37 @@
+part_number: LA1630-B-ML
+vendor: Thorlabs
+description: 'Ø1" N-BK7 Plano-Convex Lens, SM1-Threaded Mount, f = 350 mm, ARC: 650 - 1050 nm'
+kind: lens
+optical:
+  material: N-BK7
+  r1: 180.879453
+  r2: .inf
+  thickness: 2.5
+  clear_aperture: 22.86
+  coating: 'B: broadband AR 650-1050 nm'
+  wavelength_range_nm:
+  - 650
+  - 1050
+mechanical:
+  diameter: 25.4
+  cell_thread: SM1
+nominal:
+  wavelength_nm: 587.6
+  efl: 350.0
+  bfl: 348.4
+commercial:
+  url: https://www.thorlabs.com/item/LA1630-B-ML
+  checked: '2027-01-01'
+source:
+  url: https://www.thorlabs.com/item/LA1630-B-ML
+  checked: '2027-01-01'
+  geometry_from:
+  - LA1630-B
+  note: Prescription, glass diameter, clear aperture and nominal focal data inferred from LA1630-B. The listing
+    specifies a SM1 threaded cell. Its shape, seating position and clipping are not modeled. Per-surface coating
+    losses are omitted.
+lens_check:
+  tier: prescription
+  digest: 9673da13d7c695935cad2e09d4aa726fa924bab0661cf912a0429de72767fff8
+  bfl_error_mm: -0.048209
+  bfl_tolerance_mm: 3.484

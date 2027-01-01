@@ -1,0 +1,35 @@
+part_number: 22-420
+vendor: Edmund Optics
+description: 40mm Dia. x 40mm FL, Uncoated, UV Double-Convex Lens
+kind: lens
+optical:
+  wavelength_range_nm:
+  - 200.0
+  - 2200.0
+  coating: Uncoated
+  r1: 33.69
+  r2: -33.69
+  thickness: 17.44
+  material: FUSED_SILICA
+  clear_aperture: 39.0
+mechanical:
+  diameter: 40.0
+  edge_thickness: 4.28
+nominal:
+  wavelength_nm: 587.6
+  efl: 40.0
+  bfl: 33.49
+commercial:
+  url: https://www.edmundoptics.eu/p/40mm-dia-x-40mm-fl-uncoated-uv-double-convex-lens/48732/
+  checked: '2027-01-01'
+source:
+  url: https://www.edmundoptics.eu/p/40mm-dia-x-40mm-fl-uncoated-uv-double-convex-lens/48732/
+  checked: '2027-01-01'
+  table_url: https://www.edmundoptics.eu/Catalog/productfamily/exportproductgridtoexcel?productFamilyID=12412&filterSelections=
+  table_sha256: 6a5f5be14385fa39172dd494dfedcdd62ef7deca621412ce786176cdd9c2ae77
+  note: Edmund family 12412, stock 22-420. Radii, apertures, thicknesses and reference focal lengths from export.
+lens_check:
+  tier: prescription
+  digest: bcd8013356c98e04be075a00dddde9bda21640390a60e9801ba3f956e766eb63
+  bfl_error_mm: -0.001838
+  bfl_tolerance_mm: 0.33490000000000003

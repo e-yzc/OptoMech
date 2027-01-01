@@ -1,0 +1,36 @@
+part_number: 22-165
+vendor: Edmund Optics
+description: 12mm Dia. x 20mm FL, NIR I Coated, UV Double-Convex Lens
+kind: lens
+optical:
+  wavelength_range_nm:
+  - 600.0
+  - 1050.0
+  coating: NIR I (600-1050nm)
+  r1: 17.63
+  r2: -17.63
+  thickness: 4.37
+  material: FUSED_SILICA
+  clear_aperture: 11.0
+mechanical:
+  diameter: 12.0
+  edge_thickness: 2.27
+nominal:
+  wavelength_nm: 587.6
+  efl: 20.0
+  bfl: 18.44
+commercial:
+  url: https://www.edmundoptics.eu/p/12mm-dia-x-20mm-fl-nir-i-coated-uv-double-convex-lens/48196/
+  checked: '2027-01-01'
+source:
+  url: https://www.edmundoptics.eu/p/12mm-dia-x-20mm-fl-nir-i-coated-uv-double-convex-lens/48196/
+  checked: '2027-01-01'
+  table_url: https://www.edmundoptics.eu/Catalog/productfamily/exportproductgridtoexcel?productFamilyID=12412&filterSelections=
+  table_sha256: 6a5f5be14385fa39172dd494dfedcdd62ef7deca621412ce786176cdd9c2ae77
+  note: Edmund family 12412, stock 22-165. Radii, apertures, thicknesses and reference focal lengths from export.
+    Coating is identified by band only. Per-surface AR losses are not specified in this model.
+lens_check:
+  tier: prescription
+  digest: e7ab61a85f786f0a4d32e1ff47000cd26ff076d50e3640d80bd3e74a82ba7e7c
+  bfl_error_mm: 0.007867
+  bfl_tolerance_mm: 0.1844

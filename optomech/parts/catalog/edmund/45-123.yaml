@@ -1,0 +1,35 @@
+part_number: 45-123
+vendor: Edmund Optics
+description: 12.0mm Dia. x 42.0mm FL, Uncoated, Plano-Convex Lens
+kind: lens
+optical:
+  wavelength_range_nm:
+  - 350.0
+  - 2200.0
+  coating: Uncoated
+  r1: 21.71
+  r2: .inf
+  thickness: 2.7
+  material: N-BK7
+  clear_aperture: 11.0
+mechanical:
+  diameter: 12.0
+  edge_thickness: 1.85
+nominal:
+  wavelength_nm: 587.6
+  efl: 42.0
+  bfl: 40.22
+commercial:
+  url: https://www.edmundoptics.eu/p/120mm-dia-x-420mm-fl-uncoated-plano-convex-lens/5612/
+  checked: '2027-01-01'
+source:
+  url: https://www.edmundoptics.eu/p/120mm-dia-x-420mm-fl-uncoated-plano-convex-lens/5612/
+  checked: '2027-01-01'
+  table_url: https://www.edmundoptics.eu/Catalog/productfamily/exportproductgridtoexcel?productFamilyID=12002&filterSelections=
+  table_sha256: 35abe962ffee24f0c74ae4d2d91287c085a61b60bb5ee11aad55ba332dcfcd4f
+  note: Edmund family 12002, stock 45-123. Radii, apertures, thicknesses and reference focal lengths from export.
+lens_check:
+  tier: prescription
+  digest: fee6e508e11b4a5a5a4cc4d528ee8ff61bd5c5ccd672a11bfbe64be4baa3b1f1
+  bfl_error_mm: 0.008574
+  bfl_tolerance_mm: 0.4022

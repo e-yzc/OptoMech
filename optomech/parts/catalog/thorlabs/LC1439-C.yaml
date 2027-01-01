@@ -1,0 +1,37 @@
+part_number: LC1439-C
+vendor: Thorlabs
+description: 'N-BK7 Plano-Concave Lens, Ø1/2", f = -50 mm, AR Coating: 1050-1700 nm'
+kind: lens
+optical:
+  material: N-BK7
+  r1: -25.73
+  r2: .inf
+  thickness: 3.5
+  clear_aperture: 11.43
+  coating: C broadband AR
+  wavelength_range_nm:
+  - 1050
+  - 1700
+mechanical:
+  diameter: 12.7
+nominal:
+  wavelength_nm: 587.6
+  efl: -49.8
+  bfl: -52.1
+commercial:
+  url: https://www.thorlabs.com/item/LC1439-C
+  checked: '2027-01-01'
+source:
+  url: https://www.thorlabs.com/item/LC1439-C
+  checked: '2027-01-01'
+  geometry_from:
+  - LC1439-A
+  - LC1439-B
+  note: Geometry and nominal EFL/BFL inferred from matching LC1439-A and LC1439-B prescriptions. The target listing
+    confirms shape, substrate, diameter, nominal focal length and coating band. Check the target drawing before
+    assembly. Per-surface coating losses are omitted.
+lens_check:
+  tier: prescription
+  digest: f2bd2ee96fa3403561c14d1edeae7fe1464360f505ca78c4cf238e0af3f68fe0
+  bfl_error_mm: 0.005207
+  bfl_tolerance_mm: 0.521

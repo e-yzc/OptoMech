@@ -1,0 +1,35 @@
+part_number: 63-472
+vendor: Edmund Optics
+description: 10.0mm Dia. x 15.0mm FL, Uncoated, Plano-Convex Lens
+kind: lens
+optical:
+  wavelength_range_nm:
+  - 400.0
+  - 2500.0
+  coating: Uncoated
+  r1: 11.77
+  r2: .inf
+  thickness: 3.0
+  material: N-SF11
+  clear_aperture: 9.0
+mechanical:
+  diameter: 10.0
+  edge_thickness: 1.89
+nominal:
+  wavelength_nm: 587.6
+  efl: 15.0
+  bfl: 13.32
+commercial:
+  url: https://www.edmundoptics.eu/p/100mm-dia-x-150mm-fl-uncoated-plano-convex-lens/18084/
+  checked: '2027-01-01'
+source:
+  url: https://www.edmundoptics.eu/p/100mm-dia-x-150mm-fl-uncoated-plano-convex-lens/18084/
+  checked: '2027-01-01'
+  table_url: https://www.edmundoptics.eu/Catalog/productfamily/exportproductgridtoexcel?productFamilyID=12002&filterSelections=
+  table_sha256: 35abe962ffee24f0c74ae4d2d91287c085a61b60bb5ee11aad55ba332dcfcd4f
+  note: Edmund family 12002, stock 63-472. Radii, apertures, thicknesses and reference focal lengths from export.
+lens_check:
+  tier: prescription
+  digest: cedec835d94f4da60b9e4ee84e05be5a1dcbf5e2ba59909ad42b9a5d9c68b040
+  bfl_error_mm: -0.001851
+  bfl_tolerance_mm: 0.1332

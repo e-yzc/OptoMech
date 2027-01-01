@@ -1,0 +1,35 @@
+part_number: 49-839
+vendor: Edmund Optics
+description: 12.7mm Dia. x 12.7mm FL, Uncoated, Plano-Convex Lens
+kind: lens
+optical:
+  wavelength_range_nm:
+  - 400.0
+  - 2500.0
+  coating: Uncoated
+  r1: 9.97
+  r2: .inf
+  thickness: 4.0
+  material: N-SF11
+  clear_aperture: 11.7
+mechanical:
+  diameter: 12.7
+  edge_thickness: 1.72
+nominal:
+  wavelength_nm: 587.6
+  efl: 12.7
+  bfl: 10.46
+commercial:
+  url: https://www.edmundoptics.eu/p/127mm-dia-x-127mm-fl-uncoated-plano-convex-lens/10311/
+  checked: '2027-01-01'
+source:
+  url: https://www.edmundoptics.eu/p/127mm-dia-x-127mm-fl-uncoated-plano-convex-lens/10311/
+  checked: '2027-01-01'
+  table_url: https://www.edmundoptics.eu/Catalog/productfamily/exportproductgridtoexcel?productFamilyID=12002&filterSelections=
+  table_sha256: 35abe962ffee24f0c74ae4d2d91287c085a61b60bb5ee11aad55ba332dcfcd4f
+  note: Edmund family 12002, stock 49-839. Radii, apertures, thicknesses and reference focal lengths from export.
+lens_check:
+  tier: prescription
+  digest: 22d2d95d4a6a739e88f9d77be4c4d1fa4b67576a68650af78c09a7eac92e6752
+  bfl_error_mm: 0.004006
+  bfl_tolerance_mm: 0.10460000000000001

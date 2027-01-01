@@ -1,0 +1,37 @@
+part_number: LA1304-YAG
+vendor: Thorlabs
+description: f = 40 mm, Ø1/2", N-BK7 Plano-Convex Lens, 532/1064 nm V-Coat
+kind: lens
+optical:
+  material: N-BK7
+  r1: 20.6
+  r2: .inf
+  thickness: 2.8
+  clear_aperture: 11.43
+  coating: YAG V-Coat
+  coating_lines_nm:
+  - 532
+  - 1064
+mechanical:
+  diameter: 12.7
+nominal:
+  wavelength_nm: 587.6
+  efl: 39.9
+  bfl: 38.0
+commercial:
+  url: https://www.thorlabs.com/item/LA1304-YAG
+  checked: '2027-01-01'
+source:
+  url: https://www.thorlabs.com/item/LA1304-YAG
+  checked: '2027-01-01'
+  geometry_from:
+  - LA1304-A
+  - LA1304-B
+  note: Geometry and nominal EFL/BFL inferred from matching LA1304-A and LA1304-B prescriptions. The target listing
+    confirms shape, substrate, diameter, nominal focal length and coating lines. Check the target drawing before
+    assembly. Per-surface coating losses are omitted.
+lens_check:
+  tier: prescription
+  digest: b7a55de23d308692aefdfdb5e1f23bf4edb74884c49a0286e0c9b1d332684201
+  bfl_error_mm: 0.014806
+  bfl_tolerance_mm: 0.38

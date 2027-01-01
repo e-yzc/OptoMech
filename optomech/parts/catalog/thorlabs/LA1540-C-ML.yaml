@@ -1,0 +1,37 @@
+part_number: LA1540-C-ML
+vendor: Thorlabs
+description: 'Ø1/2" N-BK7 Plano-Convex Lens, SM05-Threaded Mount, f = 15 mm, ARC: 1050 - 1700 nm'
+kind: lens
+optical:
+  material: N-BK7
+  r1: 7.72
+  r2: .inf
+  thickness: 5.12
+  clear_aperture: 11.43
+  coating: C broadband AR
+  wavelength_range_nm:
+  - 1050
+  - 1700
+mechanical:
+  diameter: 12.7
+  cell_thread: SM05
+nominal:
+  wavelength_nm: 587.6
+  efl: 14.9
+  bfl: 11.6
+commercial:
+  url: https://www.thorlabs.com/item/LA1540-C-ML
+  checked: '2027-01-01'
+source:
+  url: https://www.thorlabs.com/item/LA1540-C-ML
+  checked: '2027-01-01'
+  geometry_from:
+  - LA1540-C
+  note: Prescription, glass diameter, clear aperture and nominal focal data inferred from LA1540-C. The listing
+    specifies a SM05 threaded cell. Its shape, seating position and clipping are not modeled. Per-surface coating
+    losses are omitted.
+lens_check:
+  tier: prescription
+  digest: 7d1247490df4addf766378b69ca5afa04382ccb54a0c72c2eb8860c422b2a04c
+  bfl_error_mm: -0.03741
+  bfl_tolerance_mm: 0.11599999999999999

@@ -1,0 +1,37 @@
+part_number: LA1301-B-ML
+vendor: Thorlabs
+description: 'Ø2" N-BK7 Plano-Convex Lens, SM2-Threaded Mount, f = 250 mm, ARC: 650 - 1050 nm'
+kind: lens
+optical:
+  material: N-BK7
+  r1: 128.77
+  r2: .inf
+  thickness: 5.52
+  clear_aperture: 45.72
+  coating: 'B: broadband AR 650-1050 nm'
+  wavelength_range_nm:
+  - 650
+  - 1050
+mechanical:
+  diameter: 50.8
+  cell_thread: SM2
+nominal:
+  wavelength_nm: 587.6
+  efl: 249.2
+  bfl: 245.5
+commercial:
+  url: https://www.thorlabs.com/item/LA1301-B-ML
+  checked: '2027-01-01'
+source:
+  url: https://www.thorlabs.com/item/LA1301-B-ML
+  checked: '2027-01-01'
+  geometry_from:
+  - LA1301-B
+  note: Prescription, glass diameter, clear aperture and nominal focal data inferred from LA1301-B. The listing
+    specifies a SM2 threaded cell. Its shape, seating position and clipping are not modeled. Per-surface coating
+    losses are omitted.
+lens_check:
+  tier: prescription
+  digest: 61ec5387649df3d42f59fc09021fc2e4a84d1100d70617e9f4d79228bf1c63ba
+  bfl_error_mm: 0.029465
+  bfl_tolerance_mm: 2.455

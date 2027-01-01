@@ -1,0 +1,37 @@
+part_number: LA1145-ML
+vendor: Thorlabs
+description: Ø2" N-BK7 Plano-Convex Lens, SM2-Threaded Mount, f = 75 mm, Uncoated
+kind: lens
+optical:
+  material: N-BK7
+  r1: 38.63
+  r2: .inf
+  thickness: 12.52
+  clear_aperture: 45.72
+  coating: uncoated
+  wavelength_range_nm:
+  - 350
+  - 2000
+mechanical:
+  diameter: 50.8
+  cell_thread: SM2
+nominal:
+  wavelength_nm: 587.6
+  efl: 74.8
+  bfl: 66.5
+commercial:
+  url: https://www.thorlabs.com/item/LA1145-ML
+  checked: '2027-01-01'
+source:
+  url: https://www.thorlabs.com/item/LA1145-ML
+  checked: '2027-01-01'
+  geometry_from:
+  - LA1145
+  note: Prescription, glass diameter, clear aperture and nominal focal data inferred from LA1145. The listing specifies
+    a SM2 threaded cell. Its shape, seating position and clipping are not modeled. Per-surface coating losses are
+    omitted.
+lens_check:
+  tier: prescription
+  digest: 6ef3cb00fc203750bf058cd6943457b51e019accd05544f1ac4bc355ba14db94
+  bfl_error_mm: -0.005551
+  bfl_tolerance_mm: 0.665

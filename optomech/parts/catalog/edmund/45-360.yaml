@@ -1,0 +1,35 @@
+part_number: 45-360
+vendor: Edmund Optics
+description: 15.0mm Dia. x 75.0mm FL, Uncoated, Plano-Convex Lens
+kind: lens
+optical:
+  wavelength_range_nm:
+  - 350.0
+  - 2200.0
+  coating: Uncoated
+  r1: 38.76
+  r2: .inf
+  thickness: 1.83
+  material: N-BK7
+  clear_aperture: 14.0
+mechanical:
+  diameter: 15.0
+  edge_thickness: 1.1
+nominal:
+  wavelength_nm: 587.6
+  efl: 75.0
+  bfl: 73.79
+commercial:
+  url: https://www.edmundoptics.eu/p/150mm-dia-x-750mm-fl-uncoated-plano-convex-lens/5830/
+  checked: '2027-01-01'
+source:
+  url: https://www.edmundoptics.eu/p/150mm-dia-x-750mm-fl-uncoated-plano-convex-lens/5830/
+  checked: '2027-01-01'
+  table_url: https://www.edmundoptics.eu/Catalog/productfamily/exportproductgridtoexcel?productFamilyID=12002&filterSelections=
+  table_sha256: 35abe962ffee24f0c74ae4d2d91287c085a61b60bb5ee11aad55ba332dcfcd4f
+  note: Edmund family 12002, stock 45-360. Radii, apertures, thicknesses and reference focal lengths from export.
+lens_check:
+  tier: prescription
+  digest: c8a12e4350cd61ad7e3ac38b7614f062d675ce80fb965872ca4c6cbed5dc6b0b
+  bfl_error_mm: 0.003737
+  bfl_tolerance_mm: 0.7379000000000001

@@ -1,0 +1,35 @@
+part_number: 63-538
+vendor: Edmund Optics
+description: 10mm Dia. x 25mm FL, Uncoated, Double-Convex Lens
+kind: lens
+optical:
+  wavelength_range_nm:
+  - 350.0
+  - 2200.0
+  coating: Uncoated
+  r1: 25.41
+  r2: -25.41
+  thickness: 2.5
+  material: N-BK7
+  clear_aperture: 9.0
+mechanical:
+  diameter: 10.0
+  edge_thickness: 1.51
+nominal:
+  wavelength_nm: 587.6
+  efl: 25.0
+  bfl: 24.16
+commercial:
+  url: https://www.edmundoptics.eu/p/10mm-dia-x-25mm-fl-uncoated-double-convex-lens/18175/
+  checked: '2027-01-01'
+source:
+  url: https://www.edmundoptics.eu/p/10mm-dia-x-25mm-fl-uncoated-double-convex-lens/18175/
+  checked: '2027-01-01'
+  table_url: https://www.edmundoptics.eu/Catalog/productfamily/exportproductgridtoexcel?productFamilyID=12004&filterSelections=
+  table_sha256: b2802a85fd91339c33f907ca49291d25494687b3a281f90d36d8c01e6444baff
+  note: Edmund family 12004, stock 63-538. Radii, apertures, thicknesses and reference focal lengths from export.
+lens_check:
+  tier: prescription
+  digest: f03376db1353f75db9f26d3f83edbeb7385ef95d4706514c2c4ed9da3786c3f9
+  bfl_error_mm: 0.004972
+  bfl_tolerance_mm: 0.2416

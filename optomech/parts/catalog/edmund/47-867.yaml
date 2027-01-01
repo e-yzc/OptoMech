@@ -1,0 +1,36 @@
+part_number: 47-867
+vendor: Edmund Optics
+description: 4.5mm Dia. x 9.0mm FL, VIS 0° Coated, Plano-Convex Lens
+kind: lens
+optical:
+  wavelength_range_nm:
+  - 425.0
+  - 675.0
+  coating: VIS 0° (425-675nm)
+  r1: 4.65
+  r2: .inf
+  thickness: 2.38
+  material: N-BK7
+  clear_aperture: 4.05
+mechanical:
+  diameter: 4.5
+  edge_thickness: 1.8
+nominal:
+  wavelength_nm: 587.6
+  efl: 9.0
+  bfl: 7.41
+commercial:
+  url: https://www.edmundoptics.eu/p/45mm-dia-x-90mm-fl-vis-0deg-coated-plano-convex-lens/8030/
+  checked: '2027-01-01'
+source:
+  url: https://www.edmundoptics.eu/p/45mm-dia-x-90mm-fl-vis-0deg-coated-plano-convex-lens/8030/
+  checked: '2027-01-01'
+  table_url: https://www.edmundoptics.eu/Catalog/productfamily/exportproductgridtoexcel?productFamilyID=12964&filterSelections=
+  table_sha256: 588b327add844ffffeac16779bb34a840a2b473e7e27f1edbb0f94c7414157ab
+  note: Edmund family 12964, stock 47-867. Radii, apertures, thicknesses and reference focal lengths from export.
+    Coating is identified by band only. Per-surface AR losses are not specified in this model.
+lens_check:
+  tier: prescription
+  digest: cfc1c158b8b78e9a5ccd0fed2ddeff22274366a6e8ccb64c7b718415733d33b7
+  bfl_error_mm: 0.018603
+  bfl_tolerance_mm: 0.0741

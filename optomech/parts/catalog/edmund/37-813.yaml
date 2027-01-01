@@ -1,0 +1,35 @@
+part_number: 37-813
+vendor: Edmund Optics
+description: 18.0mm Dia. x 50.0mm FL, Uncoated, Plano-Convex Lens
+kind: lens
+optical:
+  wavelength_range_nm:
+  - 350.0
+  - 2200.0
+  coating: Uncoated
+  r1: 25.84
+  r2: .inf
+  thickness: 2.9
+  material: N-BK7
+  clear_aperture: 17.0
+mechanical:
+  diameter: 18.0
+  edge_thickness: 1.28
+nominal:
+  wavelength_nm: 587.6
+  efl: 50.0
+  bfl: 48.09
+commercial:
+  url: https://www.edmundoptics.eu/p/37813/38893/
+  checked: '2027-01-01'
+source:
+  url: https://www.edmundoptics.eu/p/37813/38893/
+  checked: '2027-01-01'
+  table_url: https://www.edmundoptics.eu/Catalog/productfamily/exportproductgridtoexcel?productFamilyID=12002&filterSelections=
+  table_sha256: 35abe962ffee24f0c74ae4d2d91287c085a61b60bb5ee11aad55ba332dcfcd4f
+  note: Edmund family 12002, stock 37-813. Radii, apertures, thicknesses and reference focal lengths from export.
+lens_check:
+  tier: prescription
+  digest: d038f988e47a2c258ebe9be74142c8f1f82aa85c77a7d061cd279cb571464ca2
+  bfl_error_mm: -0.001772
+  bfl_tolerance_mm: 0.48090000000000005

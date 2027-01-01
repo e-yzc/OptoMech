@@ -1,0 +1,37 @@
+part_number: LA1384-A-ML
+vendor: Thorlabs
+description: 'Ø2" N-BK7 Plano-Convex Lens, SM2-Threaded Mount, f = 125 mm, ARC: 350 - 700 nm'
+kind: lens
+optical:
+  material: N-BK7
+  r1: 64.38
+  r2: .inf
+  thickness: 8.22
+  clear_aperture: 45.72
+  coating: 'A: broadband AR 350-700 nm'
+  wavelength_range_nm:
+  - 350
+  - 700
+mechanical:
+  diameter: 50.8
+  cell_thread: SM2
+nominal:
+  wavelength_nm: 587.6
+  efl: 124.6
+  bfl: 119.2
+commercial:
+  url: https://www.thorlabs.com/item/LA1384-A-ML
+  checked: '2027-01-01'
+source:
+  url: https://www.thorlabs.com/item/LA1384-A-ML
+  checked: '2027-01-01'
+  geometry_from:
+  - LA1384-A
+  note: Prescription, glass diameter, clear aperture and nominal focal data inferred from LA1384-A. The listing
+    specifies a SM2 threaded cell. Its shape, seating position and clipping are not modeled. Per-surface coating
+    losses are omitted.
+lens_check:
+  tier: prescription
+  digest: 91e5ca44278ebf8d3ec439b92794acd1ef215fbd8c3bedc141e8c32c7bc5e223
+  bfl_error_mm: -0.04463
+  bfl_tolerance_mm: 1.192

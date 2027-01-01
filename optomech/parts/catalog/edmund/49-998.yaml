@@ -1,0 +1,36 @@
+part_number: 49-998
+vendor: Edmund Optics
+description: 9mm Dia. x 36mm FL, VIS 0° Coated, UV Double-Convex Lens
+kind: lens
+optical:
+  wavelength_range_nm:
+  - 425.0
+  - 675.0
+  coating: VIS 0° (425-675nm)
+  r1: 32.69
+  r2: -32.69
+  thickness: 2.0
+  material: FUSED_SILICA
+  clear_aperture: 8.1
+mechanical:
+  diameter: 9.0
+  edge_thickness: 1.38
+nominal:
+  wavelength_nm: 587.6
+  efl: 36.0
+  bfl: 35.31
+commercial:
+  url: https://www.edmundoptics.eu/p/9mm-dia-x-36mm-fl-vis-0deg-coated-uv-double-convex-lens/10525/
+  checked: '2027-01-01'
+source:
+  url: https://www.edmundoptics.eu/p/9mm-dia-x-36mm-fl-vis-0deg-coated-uv-double-convex-lens/10525/
+  checked: '2027-01-01'
+  table_url: https://www.edmundoptics.eu/Catalog/productfamily/exportproductgridtoexcel?productFamilyID=12412&filterSelections=
+  table_sha256: 6a5f5be14385fa39172dd494dfedcdd62ef7deca621412ce786176cdd9c2ae77
+  note: Edmund family 12412, stock 49-998. Radii, apertures, thicknesses and reference focal lengths from export.
+    Coating is identified by band only. Per-surface AR losses are not specified in this model.
+lens_check:
+  tier: prescription
+  digest: e3041ab109b6cf6a0c168302401a4ca26c7410f2626bdd1a9226b64f89a260a0
+  bfl_error_mm: -0.004376
+  bfl_tolerance_mm: 0.3531

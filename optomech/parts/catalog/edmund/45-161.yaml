@@ -1,0 +1,35 @@
+part_number: 45-161
+vendor: Edmund Optics
+description: 25mm Dia. x 35mm FL Uncoated, Double-Convex Lens
+kind: lens
+optical:
+  wavelength_range_nm:
+  - 350.0
+  - 2200.0
+  coating: Uncoated
+  r1: 35.09
+  r2: -35.09
+  thickness: 6.6
+  material: N-BK7
+  clear_aperture: 24.0
+mechanical:
+  diameter: 25.0
+  edge_thickness: 2.0
+nominal:
+  wavelength_nm: 587.6
+  efl: 35.0
+  bfl: 32.81
+commercial:
+  url: https://www.edmundoptics.eu/p/25mm-dia-x-35mm-fl-uncoated-double-convex-lens/5651/
+  checked: '2027-01-01'
+source:
+  url: https://www.edmundoptics.eu/p/25mm-dia-x-35mm-fl-uncoated-double-convex-lens/5651/
+  checked: '2027-01-01'
+  table_url: https://www.edmundoptics.eu/Catalog/productfamily/exportproductgridtoexcel?productFamilyID=12004&filterSelections=
+  table_sha256: b2802a85fd91339c33f907ca49291d25494687b3a281f90d36d8c01e6444baff
+  note: Edmund family 12004, stock 45-161. Radii, apertures, thicknesses and reference focal lengths from export.
+lens_check:
+  tier: prescription
+  digest: 19ffe6a1fcf449861012e1ee900aee474a951b3734553355faafba44d4e7e125
+  bfl_error_mm: 0.015576
+  bfl_tolerance_mm: 0.3281

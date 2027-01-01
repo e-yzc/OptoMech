@@ -1,0 +1,35 @@
+part_number: 45-159
+vendor: Edmund Optics
+description: 12mm Dia. x 48mm FL Uncoated, Double-Convex Lens
+kind: lens
+optical:
+  wavelength_range_nm:
+  - 350.0
+  - 2200.0
+  coating: Uncoated
+  r1: 49.14
+  r2: -49.14
+  thickness: 2.74
+  material: N-BK7
+  clear_aperture: 11.0
+mechanical:
+  diameter: 12.0
+  edge_thickness: 2.0
+nominal:
+  wavelength_nm: 587.6
+  efl: 48.0
+  bfl: 47.09
+commercial:
+  url: https://www.edmundoptics.eu/p/12mm-dia-x-48mm-fl-uncoated-double-convex-lens/5649/
+  checked: '2027-01-01'
+source:
+  url: https://www.edmundoptics.eu/p/12mm-dia-x-48mm-fl-uncoated-double-convex-lens/5649/
+  checked: '2027-01-01'
+  table_url: https://www.edmundoptics.eu/Catalog/productfamily/exportproductgridtoexcel?productFamilyID=12004&filterSelections=
+  table_sha256: b2802a85fd91339c33f907ca49291d25494687b3a281f90d36d8c01e6444baff
+  note: Edmund family 12004, stock 45-159. Radii, apertures, thicknesses and reference focal lengths from export.
+lens_check:
+  tier: prescription
+  digest: 028c448cbb8e0a1d80db394b92cea9e95c75223e5ccf6c2f5c3f592bd0b71a62
+  bfl_error_mm: -0.003229
+  bfl_tolerance_mm: 0.47090000000000004

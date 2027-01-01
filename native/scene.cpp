@@ -545,6 +545,7 @@ void element(Scene& scene, Records& records, const Value& spec, std::vector<Surf
             if (mech.has(key)) params.fields[key] = mech.get(key);
         if (objective) params.fields["diameter"] = part.get("optical").get("pupil_diameter");
         params.fields.erase("coating");
+        params.fields.erase("coating_lines_nm");
         if ((e.type == "lens" || e.type == "prism") && params.has("ar_reflectance") &&
             params.has("wavelength_range_nm"))
             params.fields["ar_band_nm"] = params.get("wavelength_range_nm");

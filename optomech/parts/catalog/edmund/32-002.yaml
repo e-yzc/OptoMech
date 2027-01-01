@@ -1,0 +1,36 @@
+part_number: 32-002
+vendor: Edmund Optics
+description: 18.0mm Dia. x 27.0mm FL, MgF2 Coated, Plano-Convex Lens
+kind: lens
+optical:
+  wavelength_range_nm:
+  - 400.0
+  - 700.0
+  coating: MgF2 (400-700nm)
+  r1: 18.16
+  r2: .inf
+  thickness: 3.8
+  material: N-SF5
+  clear_aperture: 17.0
+mechanical:
+  diameter: 18.0
+  edge_thickness: 1.41
+nominal:
+  wavelength_nm: 587.6
+  efl: 27.0
+  bfl: 24.73
+commercial:
+  url: https://www.edmundoptics.eu/p/180mm-dia-x-270mm-fl-mgfsub2sub-coated-plano-convex-lens/2078/
+  checked: '2027-01-01'
+source:
+  url: https://www.edmundoptics.eu/p/180mm-dia-x-270mm-fl-mgfsub2sub-coated-plano-convex-lens/2078/
+  checked: '2027-01-01'
+  table_url: https://www.edmundoptics.eu/Catalog/productfamily/exportproductgridtoexcel?productFamilyID=13462&filterSelections=
+  table_sha256: 252eccebe309b41b5c2c1506271ee3291e27428cd0a23b5ea5daa7d5580c3687
+  note: Edmund family 13462, stock 32-002. Radii, apertures, thicknesses and reference focal lengths from export.
+    Coating is identified by band only. Per-surface AR losses are not specified in this model.
+lens_check:
+  tier: prescription
+  digest: 5cc4ecdca4874d0cb7ab3d543cd3d0e7cab2399aad18c06517c74a5816084b1c
+  bfl_error_mm: -0.006206
+  bfl_tolerance_mm: 0.24730000000000002

@@ -1,0 +1,37 @@
+part_number: LB1945-C
+vendor: Thorlabs
+description: 'N-BK7 Bi-Convex Lens, Ø1", f = 200.0 mm, ARC: 1050 - 1700 nm'
+kind: lens
+optical:
+  material: N-BK7
+  r1: 205.55
+  r2: -205.55
+  thickness: 2.79
+  clear_aperture: 22.86
+  coating: C broadband AR
+  wavelength_range_nm:
+  - 1050
+  - 1700
+mechanical:
+  diameter: 25.4
+nominal:
+  wavelength_nm: 632.8
+  efl: 200.0
+  bfl: 199.1
+commercial:
+  url: https://www.thorlabs.com/item/LB1945-C
+  checked: '2027-01-01'
+source:
+  url: https://www.thorlabs.com/item/LB1945-C
+  checked: '2027-01-01'
+  geometry_from:
+  - LB1945-A
+  - LB1945-B
+  note: Geometry and nominal EFL/BFL inferred from matching LB1945-A and LB1945-B prescriptions. The target listing
+    confirms shape, substrate, diameter, nominal focal length and coating band. Check the target drawing before
+    assembly. Per-surface coating losses are omitted.
+lens_check:
+  tier: prescription
+  digest: 887b1d07888d765a742c87ec613c66184b57ac1e90397ee3b27b6aba46590be4
+  bfl_error_mm: -0.032886
+  bfl_tolerance_mm: 1.9909999999999999

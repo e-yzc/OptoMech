@@ -1,0 +1,36 @@
+part_number: 48-932
+vendor: Edmund Optics
+description: 6mm Dia. x -9mm FL, Uncoated, Double-Concave Lens
+kind: lens
+optical:
+  wavelength_range_nm:
+  - 350.0
+  - 2200.0
+  coating: Uncoated
+  r1: -9.47
+  r2: 9.47
+  thickness: 1.0
+  material: N-BK7
+  clear_aperture: 5.4
+mechanical:
+  diameter: 6.0
+nominal:
+  wavelength_nm: 587.6
+  efl: -9.0
+  bfl: -9.32
+  edge_thickness: 1.79
+commercial:
+  url: https://www.edmundoptics.eu/p/6mm-dia-x9mm-fl-uncoated-double-concave-lens/9288/
+  checked: '2027-01-01'
+source:
+  url: https://www.edmundoptics.eu/p/6mm-dia-x9mm-fl-uncoated-double-concave-lens/9288/
+  checked: '2027-01-01'
+  table_url: https://www.edmundoptics.eu/Catalog/productfamily/exportproductgridtoexcel?productFamilyID=12020&filterSelections=
+  table_sha256: 69b129a4c47b0464d343b95c09b0124fb7cea53a82352c39f9252ee956011fd5
+  note: Edmund family 12020, stock 48-932. Radii, apertures, thicknesses and reference focal lengths from export.
+    Published edge differs from the prescription by 0.185 mm. Verify retention.
+lens_check:
+  tier: prescription
+  digest: eb8b9433f20c6a2eccc4412d00441160d9f2021f23297bb59560ed1c8279b5eb
+  bfl_error_mm: -0.004075
+  bfl_tolerance_mm: 0.0932

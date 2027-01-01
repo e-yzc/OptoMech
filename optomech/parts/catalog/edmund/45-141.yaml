@@ -1,0 +1,35 @@
+part_number: 45-141
+vendor: Edmund Optics
+description: 3.0mm Dia. x 4.5mm FL, Uncoated, Plano-Convex Lens
+kind: lens
+optical:
+  wavelength_range_nm:
+  - 350.0
+  - 2300.0
+  coating: Uncoated
+  r1: 3.62
+  r2: .inf
+  thickness: 1.8
+  material: N-LASF44
+  clear_aperture: 2.5
+mechanical:
+  diameter: 3.0
+  edge_thickness: 1.47
+nominal:
+  wavelength_nm: 587.6
+  efl: 4.5
+  bfl: 3.5
+commercial:
+  url: https://www.edmundoptics.eu/p/30mm-dia-x-45mm-fl-uncoated-plano-convex-lens/5631/
+  checked: '2027-01-01'
+source:
+  url: https://www.edmundoptics.eu/p/30mm-dia-x-45mm-fl-uncoated-plano-convex-lens/5631/
+  checked: '2027-01-01'
+  table_url: https://www.edmundoptics.eu/Catalog/productfamily/exportproductgridtoexcel?productFamilyID=12002&filterSelections=
+  table_sha256: 35abe962ffee24f0c74ae4d2d91287c085a61b60bb5ee11aad55ba332dcfcd4f
+  note: Edmund family 12002, stock 45-141. Radii, apertures, thicknesses and reference focal lengths from export.
+lens_check:
+  tier: prescription
+  digest: 544a903bbcc557a74a9b6ed1224c9fdf4147b230684c170a60977969c322984b
+  bfl_error_mm: 0.003706
+  bfl_tolerance_mm: 0.06

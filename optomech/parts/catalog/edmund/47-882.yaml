@@ -1,0 +1,36 @@
+part_number: 47-882
+vendor: Edmund Optics
+description: 18.0mm Dia. x 54.0mm FL, VIS 0° Coated, Plano-Convex Lens
+kind: lens
+optical:
+  wavelength_range_nm:
+  - 425.0
+  - 675.0
+  coating: VIS 0° (425-675nm)
+  r1: 27.91
+  r2: .inf
+  thickness: 3.0
+  material: N-BK7
+  clear_aperture: 17.0
+mechanical:
+  diameter: 18.0
+  edge_thickness: 1.51
+nominal:
+  wavelength_nm: 587.6
+  efl: 54.0
+  bfl: 52.02
+commercial:
+  url: https://www.edmundoptics.eu/p/180mm-dia-x-540mm-fl-vis-0deg-coated-plano-convex-lens/8057/
+  checked: '2027-01-01'
+source:
+  url: https://www.edmundoptics.eu/p/180mm-dia-x-540mm-fl-vis-0deg-coated-plano-convex-lens/8057/
+  checked: '2027-01-01'
+  table_url: https://www.edmundoptics.eu/Catalog/productfamily/exportproductgridtoexcel?productFamilyID=12964&filterSelections=
+  table_sha256: 588b327add844ffffeac16779bb34a840a2b473e7e27f1edbb0f94c7414157ab
+  note: Edmund family 12964, stock 47-882. Radii, apertures, thicknesses and reference focal lengths from export.
+    Coating is identified by band only. Per-surface AR losses are not specified in this model.
+lens_check:
+  tier: prescription
+  digest: a91c2a1fcfc654b28643b72b7d42883d48b44003b77784f4e08e1bb198b1df96
+  bfl_error_mm: 0.00773
+  bfl_tolerance_mm: 0.5202

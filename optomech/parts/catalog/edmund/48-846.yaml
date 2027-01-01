@@ -1,0 +1,36 @@
+part_number: 48-846
+vendor: Edmund Optics
+description: 25mm Dia. x 100mm, UV-VIS Coated, UV Double-Convex Lens
+kind: lens
+optical:
+  wavelength_range_nm:
+  - 250.0
+  - 700.0
+  coating: UV-VIS (250-700nm)
+  r1: 91.09
+  r2: -91.09
+  thickness: 3.78
+  material: FUSED_SILICA
+  clear_aperture: 24.0
+mechanical:
+  diameter: 25.0
+  edge_thickness: 2.06
+nominal:
+  wavelength_nm: 587.6
+  efl: 100.0
+  bfl: 98.7
+commercial:
+  url: https://www.edmundoptics.eu/p/25mm-dia-x-100mm-uv-vis-coated-uv-double-convex-lens/9203/
+  checked: '2027-01-01'
+source:
+  url: https://www.edmundoptics.eu/p/25mm-dia-x-100mm-uv-vis-coated-uv-double-convex-lens/9203/
+  checked: '2027-01-01'
+  table_url: https://www.edmundoptics.eu/Catalog/productfamily/exportproductgridtoexcel?productFamilyID=12412&filterSelections=
+  table_sha256: 6a5f5be14385fa39172dd494dfedcdd62ef7deca621412ce786176cdd9c2ae77
+  note: Edmund family 12412, stock 48-846. Radii, apertures, thicknesses and reference focal lengths from export.
+    Coating is identified by band only. Per-surface AR losses are not specified in this model.
+lens_check:
+  tier: prescription
+  digest: 03f2fab3f6dbf2b5c715adc052d381dc1e4c33793b86d3829d5f3d4a4f80896f
+  bfl_error_mm: -0.009251
+  bfl_tolerance_mm: 0.9870000000000001

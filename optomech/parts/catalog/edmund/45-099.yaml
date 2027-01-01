@@ -1,0 +1,35 @@
+part_number: 45-099
+vendor: Edmund Optics
+description: 15mm Dia. x 15mm FL Uncoated, Double-Convex Lens
+kind: lens
+optical:
+  wavelength_range_nm:
+  - 400.0
+  - 2500.0
+  coating: Uncoated
+  r1: 22.51
+  r2: -22.51
+  thickness: 4.5
+  material: N-SF11
+  clear_aperture: 14.0
+mechanical:
+  diameter: 15.0
+  edge_thickness: 1.93
+nominal:
+  wavelength_nm: 587.6
+  efl: 15.0
+  bfl: 13.68
+commercial:
+  url: https://www.edmundoptics.eu/p/15mm-dia-x-15mm-fl-uncoated-double-convex-lens/5591/
+  checked: '2027-01-01'
+source:
+  url: https://www.edmundoptics.eu/p/15mm-dia-x-15mm-fl-uncoated-double-convex-lens/5591/
+  checked: '2027-01-01'
+  table_url: https://www.edmundoptics.eu/Catalog/productfamily/exportproductgridtoexcel?productFamilyID=12004&filterSelections=
+  table_sha256: b2802a85fd91339c33f907ca49291d25494687b3a281f90d36d8c01e6444baff
+  note: Edmund family 12004, stock 45-099. Radii, apertures, thicknesses and reference focal lengths from export.
+lens_check:
+  tier: prescription
+  digest: a6b8de37dde09c75644c28ced8cdcffd0a282406f1bdfc546fb32c244dbedb43
+  bfl_error_mm: 0.003469
+  bfl_tolerance_mm: 0.1368

@@ -1,0 +1,37 @@
+part_number: LA1229-AB
+vendor: Thorlabs
+description: 'N-BK7 Plano-Convex Lens, Ø1", f = 175 mm, AR Coating: 400 - 1100 nm'
+kind: lens
+optical:
+  material: N-BK7
+  r1: 90.13
+  r2: .inf
+  thickness: 2.89
+  clear_aperture: 22.86
+  coating: AB broadband AR
+  wavelength_range_nm:
+  - 400
+  - 1100
+mechanical:
+  diameter: 25.4
+nominal:
+  wavelength_nm: 587.6
+  efl: 174.4
+  bfl: 172.5
+commercial:
+  url: https://www.thorlabs.com/item/LA1229-AB
+  checked: '2027-01-01'
+source:
+  url: https://www.thorlabs.com/item/LA1229-AB
+  checked: '2027-01-01'
+  geometry_from:
+  - LA1229-A
+  - LA1229-B
+  note: Geometry and nominal EFL/BFL inferred from matching LA1229-A and LA1229-B prescriptions. The target listing
+    confirms shape, substrate, diameter, nominal focal length and coating band. Check the target drawing before
+    assembly. Per-surface coating losses are omitted.
+lens_check:
+  tier: prescription
+  digest: fc8247f58436eb1295e3286d817aac10e38843754a3b705e5a5a44a49af12fff
+  bfl_error_mm: -0.004647
+  bfl_tolerance_mm: 1.725

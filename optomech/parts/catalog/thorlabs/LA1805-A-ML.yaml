@@ -1,0 +1,37 @@
+part_number: LA1805-A-ML
+vendor: Thorlabs
+description: 'Ø1" N-BK7 Plano-Convex Lens, SM1-Threaded Mount, f = 30 mm, ARC: 350 - 700 nm'
+kind: lens
+optical:
+  material: N-BK7
+  r1: 15.45
+  r2: .inf
+  thickness: 8.64
+  clear_aperture: 22.86
+  coating: 'A: broadband AR 350-700 nm'
+  wavelength_range_nm:
+  - 350
+  - 700
+mechanical:
+  diameter: 25.4
+  cell_thread: SM1
+nominal:
+  wavelength_nm: 587.6
+  efl: 29.9
+  bfl: 24.2
+commercial:
+  url: https://www.thorlabs.com/item/LA1805-A-ML
+  checked: '2027-01-01'
+source:
+  url: https://www.thorlabs.com/item/LA1805-A-ML
+  checked: '2027-01-01'
+  geometry_from:
+  - LA1805-A
+  note: Prescription, glass diameter, clear aperture and nominal focal data inferred from LA1805-A. The listing
+    specifies a SM1 threaded cell. Its shape, seating position and clipping are not modeled. Per-surface coating
+    losses are omitted.
+lens_check:
+  tier: prescription
+  digest: 0d8be90c9d3bb9825f5dc91a7a287421ce7561f682454a0424e304c9ec5311c1
+  bfl_error_mm: -0.00061
+  bfl_tolerance_mm: 0.242

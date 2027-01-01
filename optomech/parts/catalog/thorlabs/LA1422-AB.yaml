@@ -1,0 +1,37 @@
+part_number: LA1422-AB
+vendor: Thorlabs
+description: 'N-BK7 Plano-Convex Lens, Ø1", f = 40 mm, AR Coating: 400 - 1100 nm'
+kind: lens
+optical:
+  material: N-BK7
+  r1: 20.6
+  r2: .inf
+  thickness: 6.37
+  clear_aperture: 22.86
+  coating: AB broadband AR
+  wavelength_range_nm:
+  - 400
+  - 1100
+mechanical:
+  diameter: 25.4
+nominal:
+  wavelength_nm: 587.6
+  efl: 39.9
+  bfl: 35.7
+commercial:
+  url: https://www.thorlabs.com/item/LA1422-AB
+  checked: '2027-01-01'
+source:
+  url: https://www.thorlabs.com/item/LA1422-AB
+  checked: '2027-01-01'
+  geometry_from:
+  - LA1422-A
+  - LA1422-B
+  note: Geometry and nominal EFL/BFL inferred from matching LA1422-A and LA1422-B prescriptions. The target listing
+    confirms shape, substrate, diameter, nominal focal length and coating band. Check the target drawing before
+    assembly. Per-surface coating losses are omitted.
+lens_check:
+  tier: prescription
+  digest: 834cd8e8fc601b9f08d1b68c77234786bb0989701a61c3880bba46f56b0b67cd
+  bfl_error_mm: -0.038835
+  bfl_tolerance_mm: 0.35700000000000004

@@ -1,0 +1,36 @@
+part_number: 48-845
+vendor: Edmund Optics
+description: 25mm Dia. x 75.6mm, UV-VIS Coated, UV Double-Convex Lens
+kind: lens
+optical:
+  wavelength_range_nm:
+  - 250.0
+  - 700.0
+  coating: UV-VIS (250-700nm)
+  r1: 68.55
+  r2: -68.55
+  thickness: 4.87
+  material: FUSED_SILICA
+  clear_aperture: 24.0
+mechanical:
+  diameter: 25.0
+  edge_thickness: 2.57
+nominal:
+  wavelength_nm: 587.6
+  efl: 75.6
+  bfl: 73.91
+commercial:
+  url: https://www.edmundoptics.eu/p/25mm-dia-x-756mm-uv-vis-coated-uv-double-convex-lens/9202/
+  checked: '2027-01-01'
+source:
+  url: https://www.edmundoptics.eu/p/25mm-dia-x-756mm-uv-vis-coated-uv-double-convex-lens/9202/
+  checked: '2027-01-01'
+  table_url: https://www.edmundoptics.eu/Catalog/productfamily/exportproductgridtoexcel?productFamilyID=12412&filterSelections=
+  table_sha256: 6a5f5be14385fa39172dd494dfedcdd62ef7deca621412ce786176cdd9c2ae77
+  note: Edmund family 12412, stock 48-845. Radii, apertures, thicknesses and reference focal lengths from export.
+    Coating is identified by band only. Per-surface AR losses are not specified in this model.
+lens_check:
+  tier: prescription
+  digest: f256d64339f03d16c1aae39c765ae8add8d828ee74420ab23f60c3e81d9de336
+  bfl_error_mm: 0.006564
+  bfl_tolerance_mm: 0.7391

@@ -1,0 +1,37 @@
+part_number: LA1027-C-ML
+vendor: Thorlabs
+description: 'Ø1" N-BK7 Plano-Convex Lens, SM1-Threaded Mount, f = 35 mm, ARC: 1050 - 1700 nm'
+kind: lens
+optical:
+  material: N-BK7
+  r1: 18.0
+  r2: .inf
+  thickness: 7.2
+  clear_aperture: 22.86
+  coating: 'C: broadband AR 1050-1700 nm'
+  wavelength_range_nm:
+  - 1050
+  - 1700
+mechanical:
+  diameter: 25.4
+  cell_thread: SM1
+nominal:
+  wavelength_nm: 587.6
+  efl: 34.9
+  bfl: 30.1
+commercial:
+  url: https://www.thorlabs.com/item/LA1027-C-ML
+  checked: '2027-01-01'
+source:
+  url: https://www.thorlabs.com/item/LA1027-C-ML
+  checked: '2027-01-01'
+  geometry_from:
+  - LA1027-C
+  note: Prescription, glass diameter, clear aperture and nominal focal data inferred from LA1027-C. The listing
+    specifies a SM1 threaded cell. Its shape, seating position and clipping are not modeled. Per-surface coating
+    losses are omitted.
+lens_check:
+  tier: prescription
+  digest: 6c75e54b4e87e8107df7578cb574e43e838da42c7b26137375f201d7f4cf4162
+  bfl_error_mm: -0.017016
+  bfl_tolerance_mm: 0.30100000000000005

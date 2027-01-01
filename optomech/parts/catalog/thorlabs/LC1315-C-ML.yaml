@@ -1,0 +1,37 @@
+part_number: LC1315-C-ML
+vendor: Thorlabs
+description: 'Ø2" N-BK7 Plano-Concave Lens, SM2-Threaded Mount, f = -75 mm, ARC: 1050-1700 nm'
+kind: lens
+optical:
+  material: N-BK7
+  r1: -38.63
+  r2: .inf
+  thickness: 3.5
+  clear_aperture: 45.72
+  coating: C broadband AR
+  wavelength_range_nm:
+  - 1050
+  - 1700
+mechanical:
+  diameter: 50.8
+  cell_thread: SM2
+nominal:
+  wavelength_nm: 587.6
+  efl: -74.7
+  bfl: -77.0
+commercial:
+  url: https://www.thorlabs.com/item/LC1315-C-ML
+  checked: '2027-01-01'
+source:
+  url: https://www.thorlabs.com/item/LC1315-C-ML
+  checked: '2027-01-01'
+  geometry_from:
+  - LC1315-C
+  note: Prescription, glass diameter, clear aperture and nominal focal data inferred from LC1315-C. The listing
+    specifies a SM2 threaded cell. Its shape, seating position and clipping are not modeled. Per-surface coating
+    losses are omitted.
+lens_check:
+  tier: prescription
+  digest: 8adbb1e3beeffe74bc360cc9b4ba5d335218ae417c8a804b31aa4aabcd0b6bb5
+  bfl_error_mm: -0.056169
+  bfl_tolerance_mm: 0.77

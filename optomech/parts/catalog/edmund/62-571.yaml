@@ -1,0 +1,36 @@
+part_number: 62-571
+vendor: Edmund Optics
+description: 25.4mm Dia. x 50.8mm FL, VIS 0° Coated, Plano-Convex Lens
+kind: lens
+optical:
+  wavelength_range_nm:
+  - 425.0
+  - 675.0
+  coating: VIS 0° (425-675nm)
+  r1: 26.25
+  r2: .inf
+  thickness: 5.0
+  material: N-BK7
+  clear_aperture: 24.4
+mechanical:
+  diameter: 25.4
+  edge_thickness: 1.72
+nominal:
+  wavelength_nm: 587.6
+  efl: 50.8
+  bfl: 47.5
+commercial:
+  url: https://www.edmundoptics.eu/p/254mm-dia-x-508mm-fl-vis-0deg-coated-plano-convex-lens/17185/
+  checked: '2027-01-01'
+source:
+  url: https://www.edmundoptics.eu/p/254mm-dia-x-508mm-fl-vis-0deg-coated-plano-convex-lens/17185/
+  checked: '2027-01-01'
+  table_url: https://www.edmundoptics.eu/Catalog/productfamily/exportproductgridtoexcel?productFamilyID=12964&filterSelections=
+  table_sha256: 588b327add844ffffeac16779bb34a840a2b473e7e27f1edbb0f94c7414157ab
+  note: Edmund family 12964, stock 62-571. Radii, apertures, thicknesses and reference focal lengths from export.
+    Coating is identified by band only. Per-surface AR losses are not specified in this model.
+lens_check:
+  tier: prescription
+  digest: ad898e0d9d6489721f1c00def8ce9143fb5304fa3805b031681552733b8eb4e6
+  bfl_error_mm: -0.002921
+  bfl_tolerance_mm: 0.47500000000000003

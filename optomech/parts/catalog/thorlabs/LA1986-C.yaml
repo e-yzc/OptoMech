@@ -1,0 +1,37 @@
+part_number: LA1986-C
+vendor: Thorlabs
+description: 'N-BK7 Plano-Convex Lens, Ø1", f = 125 mm, AR Coating: 1050 - 1700 nm'
+kind: lens
+optical:
+  material: N-BK7
+  r1: 64.38
+  r2: .inf
+  thickness: 3.26
+  clear_aperture: 22.86
+  coating: C broadband AR
+  wavelength_range_nm:
+  - 1050
+  - 1700
+mechanical:
+  diameter: 25.4
+nominal:
+  wavelength_nm: 587.6
+  efl: 124.6
+  bfl: 122.4
+commercial:
+  url: https://www.thorlabs.com/item/LA1986-C
+  checked: '2027-01-01'
+source:
+  url: https://www.thorlabs.com/item/LA1986-C
+  checked: '2027-01-01'
+  geometry_from:
+  - LA1986-A
+  - LA1986-B
+  note: Geometry and nominal EFL/BFL inferred from matching LA1986-A and LA1986-B prescriptions. The target listing
+    confirms shape, substrate, diameter, nominal focal length and coating band. Check the target drawing before
+    assembly. Per-surface coating losses are omitted.
+lens_check:
+  tier: prescription
+  digest: c3a61858f48e62befff038a70a91a8dd76cf712933e96ae9fd5783c0c256d256
+  bfl_error_mm: 0.025416
+  bfl_tolerance_mm: 1.224

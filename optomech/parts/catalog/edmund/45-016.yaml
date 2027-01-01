@@ -1,0 +1,36 @@
+part_number: 45-016
+vendor: Edmund Optics
+description: 12.0mm Dia. x -24 FL, Uncoated, Plano-Concave Lens
+kind: lens
+optical:
+  wavelength_range_nm:
+  - 350.0
+  - 2200.0
+  coating: Uncoated
+  r1: -12.4
+  r2: .inf
+  thickness: 3.5
+  material: N-BK7
+  clear_aperture: 11.0
+mechanical:
+  diameter: 12.0
+nominal:
+  wavelength_nm: 587.6
+  efl: -24.0
+  bfl: -26.32
+  edge_thickness: 4.79
+commercial:
+  url: https://www.edmundoptics.eu/p/120mm-dia-x24-fl-uncoated-plano-concave-lens/5528/
+  checked: '2027-01-01'
+source:
+  url: https://www.edmundoptics.eu/p/120mm-dia-x24-fl-uncoated-plano-concave-lens/5528/
+  checked: '2027-01-01'
+  table_url: https://www.edmundoptics.eu/Catalog/productfamily/exportproductgridtoexcel?productFamilyID=12263&filterSelections=
+  table_sha256: eb07719073e4a7044e84a7246dd1d6507e203aa558b6a8050b7a28c11fe4e49c
+  note: Edmund family 12263, stock 45-016. Radii, apertures, thicknesses and reference focal lengths from export.
+    Published edge differs from the prescription by 0.258 mm. Verify retention.
+lens_check:
+  tier: prescription
+  digest: fb9d5b0f20cd915d80b7f24d0bfaa1df03acc2bd22eb31956902ec16750f52cd
+  bfl_error_mm: 0.018631
+  bfl_tolerance_mm: 0.2632

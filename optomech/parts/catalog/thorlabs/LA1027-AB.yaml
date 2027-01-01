@@ -1,0 +1,37 @@
+part_number: LA1027-AB
+vendor: Thorlabs
+description: 'N-BK7 Plano-Convex Lens, Ø1", f = 35 mm, AR Coating: 400 - 1100 nm'
+kind: lens
+optical:
+  material: N-BK7
+  r1: 18.0
+  r2: .inf
+  thickness: 7.2
+  clear_aperture: 22.86
+  coating: AB broadband AR
+  wavelength_range_nm:
+  - 400
+  - 1100
+mechanical:
+  diameter: 25.4
+nominal:
+  wavelength_nm: 587.6
+  efl: 34.9
+  bfl: 30.1
+commercial:
+  url: https://www.thorlabs.com/item/LA1027-AB
+  checked: '2027-01-01'
+source:
+  url: https://www.thorlabs.com/item/LA1027-AB
+  checked: '2027-01-01'
+  geometry_from:
+  - LA1027-A
+  - LA1027-B
+  note: Geometry and nominal EFL/BFL inferred from matching LA1027-A and LA1027-B prescriptions. The target listing
+    confirms shape, substrate, diameter, nominal focal length and coating band. Check the target drawing before
+    assembly. Per-surface coating losses are omitted.
+lens_check:
+  tier: prescription
+  digest: 930ffe67f3e8928d49dce68166f89f4f3fd168cf55b91134ecf166f4267374b9
+  bfl_error_mm: -0.017016
+  bfl_tolerance_mm: 0.30100000000000005

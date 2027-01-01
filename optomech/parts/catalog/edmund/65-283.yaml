@@ -1,0 +1,36 @@
+part_number: 65-283
+vendor: Edmund Optics
+description: 2.0mm Dia. x 4.0mm FL, VIS 0° Coated, Plano-Convex Lens
+kind: lens
+optical:
+  wavelength_range_nm:
+  - 425.0
+  - 675.0
+  coating: VIS 0° (425-675nm)
+  r1: 3.4
+  r2: .inf
+  thickness: 0.8
+  material: N-LASF9
+  clear_aperture: 1.5
+mechanical:
+  diameter: 2.0
+  edge_thickness: 0.65
+nominal:
+  wavelength_nm: 587.6
+  efl: 4.0
+  bfl: 3.57
+commercial:
+  url: https://www.edmundoptics.eu/p/20mm-dia-x-40mm-fl-vis-0deg-coated-plano-convex-lens/19925/
+  checked: '2027-01-01'
+source:
+  url: https://www.edmundoptics.eu/p/20mm-dia-x-40mm-fl-vis-0deg-coated-plano-convex-lens/19925/
+  checked: '2027-01-01'
+  table_url: https://www.edmundoptics.eu/Catalog/productfamily/exportproductgridtoexcel?productFamilyID=12964&filterSelections=
+  table_sha256: 588b327add844ffffeac16779bb34a840a2b473e7e27f1edbb0f94c7414157ab
+  note: Edmund family 12964, stock 65-283. Radii, apertures, thicknesses and reference focal lengths from export.
+    Coating is identified by band only. Per-surface AR losses are not specified in this model.
+lens_check:
+  tier: prescription
+  digest: 28bc47efcee3372e5e9795ca3cfd09207071fbcade03693dca9d7783917aa9ea
+  bfl_error_mm: -0.003533
+  bfl_tolerance_mm: 0.06

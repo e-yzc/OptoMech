@@ -1,0 +1,36 @@
+part_number: 63-843
+vendor: Edmund Optics
+description: 25mm Dia. x 150mm FL, VIS-NIR Coated, UV Double-Convex Lens
+kind: lens
+optical:
+  wavelength_range_nm:
+  - 400.0
+  - 1000.0
+  coating: VIS-NIR (400-1000nm)
+  r1: 136.96
+  r2: -136.96
+  thickness: 3.68
+  material: FUSED_SILICA
+  clear_aperture: 24.0
+mechanical:
+  diameter: 25.0
+  edge_thickness: 2.54
+nominal:
+  wavelength_nm: 587.6
+  efl: 150.0
+  bfl: 148.37
+commercial:
+  url: https://www.edmundoptics.eu/p/25mm-dia-x-150mm-fl-vis-nir-coated-uv-double-convex-lens/18557/
+  checked: '2027-01-01'
+source:
+  url: https://www.edmundoptics.eu/p/25mm-dia-x-150mm-fl-vis-nir-coated-uv-double-convex-lens/18557/
+  checked: '2027-01-01'
+  table_url: https://www.edmundoptics.eu/Catalog/productfamily/exportproductgridtoexcel?productFamilyID=12412&filterSelections=
+  table_sha256: 6a5f5be14385fa39172dd494dfedcdd62ef7deca621412ce786176cdd9c2ae77
+  note: Edmund family 12412, stock 63-843. Radii, apertures, thicknesses and reference focal lengths from export.
+    Coating is identified by band only. Per-surface AR losses are not specified in this model.
+lens_check:
+  tier: prescription
+  digest: 2aec5b40d87ef6ca9b8840fbdfb758a0c397e5d4bc21ecc4404966718e830fee
+  bfl_error_mm: 0.365388
+  bfl_tolerance_mm: 1.4837

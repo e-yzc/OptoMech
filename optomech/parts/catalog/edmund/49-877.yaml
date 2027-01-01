@@ -1,0 +1,35 @@
+part_number: 49-877
+vendor: Edmund Optics
+description: 12.0mm Dia. x 20.0mm FL, Uncoated, Plano-Convex Lens
+kind: lens
+optical:
+  wavelength_range_nm:
+  - 350.0
+  - 2200.0
+  coating: Uncoated
+  r1: 10.34
+  r2: .inf
+  thickness: 3.5
+  material: N-BK7
+  clear_aperture: 11.0
+mechanical:
+  diameter: 12.0
+  edge_thickness: 1.58
+nominal:
+  wavelength_nm: 587.6
+  efl: 20.0
+  bfl: 17.69
+commercial:
+  url: https://www.edmundoptics.eu/p/120mm-dia-x-200mm-fl-uncoated-plano-convex-lens/10349/
+  checked: '2027-01-01'
+source:
+  url: https://www.edmundoptics.eu/p/120mm-dia-x-200mm-fl-uncoated-plano-convex-lens/10349/
+  checked: '2027-01-01'
+  table_url: https://www.edmundoptics.eu/Catalog/productfamily/exportproductgridtoexcel?productFamilyID=12002&filterSelections=
+  table_sha256: 35abe962ffee24f0c74ae4d2d91287c085a61b60bb5ee11aad55ba332dcfcd4f
+  note: Edmund family 12002, stock 49-877. Radii, apertures, thicknesses and reference focal lengths from export.
+lens_check:
+  tier: prescription
+  digest: e773b690c45a19c07c8fb20ded7aea652d854a14fd20ea14e7d63f23de83914f
+  bfl_error_mm: 0.010305
+  bfl_tolerance_mm: 0.17690000000000003

@@ -1,0 +1,35 @@
+part_number: 45-233
+vendor: Edmund Optics
+description: 6.0mm Dia. x 48.0mm FL, Uncoated, Plano-Convex Lens
+kind: lens
+optical:
+  wavelength_range_nm:
+  - 350.0
+  - 2200.0
+  coating: Uncoated
+  r1: 24.81
+  r2: .inf
+  thickness: 1.6
+  material: N-BK7
+  clear_aperture: 5.4
+mechanical:
+  diameter: 6.0
+  edge_thickness: 1.42
+nominal:
+  wavelength_nm: 587.6
+  efl: 48.0
+  bfl: 46.95
+commercial:
+  url: https://www.edmundoptics.eu/p/60mm-dia-x-480mm-fl-uncoated-plano-convex-lens/5715/
+  checked: '2027-01-01'
+source:
+  url: https://www.edmundoptics.eu/p/60mm-dia-x-480mm-fl-uncoated-plano-convex-lens/5715/
+  checked: '2027-01-01'
+  table_url: https://www.edmundoptics.eu/Catalog/productfamily/exportproductgridtoexcel?productFamilyID=12002&filterSelections=
+  table_sha256: 35abe962ffee24f0c74ae4d2d91287c085a61b60bb5ee11aad55ba332dcfcd4f
+  note: Edmund family 12002, stock 45-233. Radii, apertures, thicknesses and reference focal lengths from export.
+lens_check:
+  tier: prescription
+  digest: eb96763c24993638a807cf4c0de814d5adc29f68dd8f212b1616ffeb777cb5a5
+  bfl_error_mm: 0.002256
+  bfl_tolerance_mm: 0.46950000000000003

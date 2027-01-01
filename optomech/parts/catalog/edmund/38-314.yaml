@@ -1,0 +1,36 @@
+part_number: 38-314
+vendor: Edmund Optics
+description: 18.0mm Dia. x 25.0mm FL, VIS 0° Coated, Plano-Convex Lens
+kind: lens
+optical:
+  wavelength_range_nm:
+  - 425.0
+  - 675.0
+  coating: VIS 0° (425-675nm)
+  r1: 12.92
+  r2: .inf
+  thickness: 5.3
+  material: N-BK7
+  clear_aperture: 17.0
+mechanical:
+  diameter: 18.0
+  edge_thickness: 1.65
+nominal:
+  wavelength_nm: 587.6
+  efl: 25.0
+  bfl: 21.51
+commercial:
+  url: https://www.edmundoptics.eu/p/180mm-dia-x-250mm-fl-vis-0-coated-plano-convex-lens/39059/
+  checked: '2027-01-01'
+source:
+  url: https://www.edmundoptics.eu/p/180mm-dia-x-250mm-fl-vis-0-coated-plano-convex-lens/39059/
+  checked: '2027-01-01'
+  table_url: https://www.edmundoptics.eu/Catalog/productfamily/exportproductgridtoexcel?productFamilyID=12964&filterSelections=
+  table_sha256: 588b327add844ffffeac16779bb34a840a2b473e7e27f1edbb0f94c7414157ab
+  note: Edmund family 12964, stock 38-314. Radii, apertures, thicknesses and reference focal lengths from export.
+    Coating is identified by band only. Per-surface AR losses are not specified in this model.
+lens_check:
+  tier: prescription
+  digest: ae09c6e5c63d7341b4ef06026048c1ea46eb230e43b7560d3fbd231fba8022b7
+  bfl_error_mm: -0.004129
+  bfl_tolerance_mm: 0.2151

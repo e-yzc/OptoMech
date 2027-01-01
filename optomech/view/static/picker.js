@@ -86,7 +86,7 @@ function matchesFocalLength(p,min,max) {
 function sortParts(rows,sort) {
   if (!sort) return;
   const key = sort.replace(/^-/,'');
-  const value = p => key === 'wavelength' ? p.wavelength_range_nm?.[0] : p[key];
+  const value = p => key === 'wavelength' ? (p.wavelength_range_nm || p.coating_lines_nm)?.[0] : p[key];
   rows.sort((a,b) => {
     const x=value(a), y=value(b);
     if (x == null || y == null) return Number(x == null)-Number(y == null);
@@ -535,7 +535,7 @@ export function picker(api) {
         const old = parts.find(p => p.part_number === replacement.entry.part);
         if (old) {
           for (const [name,read] of [['EFL (mm)',p=>p.efl],['Size',size],['Coating',coating],
-                                    ['Band (nm)',p=>p.wavelength_range_nm?.join('–')]]) {
+                                    ['Band (nm)',p=>p.wavelength_range_nm?.join('–') || p.coating_lines_nm?.join('/')]]) {
             const a = read(old), b = read(selected);
             if (a !== b) box.append(h('div',{text:name+': '+(a || '—')+' → '+(b || '—')}));
           }
@@ -634,7 +634,7 @@ export function picker(api) {
       const range = p.wavelength_range_nm;
       return matchesFocalLength(p,min,max) && query.every(q => text.includes(q)) && (!$('category').value || kind(p) === $('category').value)
         && (!$('size').value || size(p) === $('size').value) && (!$('coat').value || coating(p) === $('coat').value)
-        && (!Number.isFinite(nm) || (range && range[0] <= nm && nm <= range[1]));
+        && (!Number.isFinite(nm) || p.coating_lines_nm?.includes(nm) || (range && range[0] <= nm && nm <= range[1]));
     });
     sortParts(matches,$('partSort').value);
     $('partCount').textContent = matches.length + (matches.length === 1 ? ' optic' : ' optics');
@@ -645,6 +645,7 @@ export function picker(api) {
       h('span',{text:p.part_number}), h('span',{text:kind(p)}),
       h('span',{text:p.efl ? 'f '+p.efl+' mm' : size(p)}),
       h('span',{class:'partSpecs',text:[p.efl && size(p),p.coating,
+        p.coating_lines_nm && p.coating_lines_nm.join('/')+' nm',
         p.wavelength_range_nm && p.wavelength_range_nm.join('–')+' nm'].filter(Boolean).join(' · ')}))));
     choose(list.children[matches.indexOf(selected)] || list.firstElementChild);
     if (!collection.length && scope !== 'all') {

@@ -1,0 +1,35 @@
+part_number: 49-845
+vendor: Edmund Optics
+description: 12.7mm Dia. x 44.5mm FL, Uncoated, Plano-Convex Lens
+kind: lens
+optical:
+  wavelength_range_nm:
+  - 350.0
+  - 2200.0
+  coating: Uncoated
+  r1: 23.0
+  r2: .inf
+  thickness: 2.75
+  material: N-BK7
+  clear_aperture: 11.7
+mechanical:
+  diameter: 12.7
+  edge_thickness: 1.86
+nominal:
+  wavelength_nm: 587.6
+  efl: 44.5
+  bfl: 42.69
+commercial:
+  url: https://www.edmundoptics.eu/p/127mm-dia-x-445mm-fl-uncoated-plano-convex-lens/10317/
+  checked: '2027-01-01'
+source:
+  url: https://www.edmundoptics.eu/p/127mm-dia-x-445mm-fl-uncoated-plano-convex-lens/10317/
+  checked: '2027-01-01'
+  table_url: https://www.edmundoptics.eu/Catalog/productfamily/exportproductgridtoexcel?productFamilyID=12002&filterSelections=
+  table_sha256: 35abe962ffee24f0c74ae4d2d91287c085a61b60bb5ee11aad55ba332dcfcd4f
+  note: Edmund family 12002, stock 49-845. Radii, apertures, thicknesses and reference focal lengths from export.
+lens_check:
+  tier: prescription
+  digest: c43e12c07f87e21e875e6a82d0d678ab235b6f1d3580a0465aeee1c8e0cee4cc
+  bfl_error_mm: 0.001748
+  bfl_tolerance_mm: 0.4269

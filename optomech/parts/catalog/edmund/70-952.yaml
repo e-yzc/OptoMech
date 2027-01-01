@@ -1,0 +1,35 @@
+part_number: 70-952
+vendor: Edmund Optics
+description: 100.0mm Dia. x 150.0mm FL, Uncoated, Plano-Convex Lens
+kind: lens
+optical:
+  wavelength_range_nm:
+  - 350.0
+  - 2200.0
+  coating: Uncoated
+  r1: 77.53
+  r2: .inf
+  thickness: 20.0
+  material: N-BK7
+  clear_aperture: 90.0
+mechanical:
+  diameter: 100.0
+  edge_thickness: 1.72
+nominal:
+  wavelength_nm: 587.6
+  efl: 150.0
+  bfl: 136.82
+commercial:
+  url: https://www.edmundoptics.eu/p/1000mm-dia-x-1500mm-fl-uncoated-plano-convex-lens/53871/
+  checked: '2027-01-01'
+source:
+  url: https://www.edmundoptics.eu/p/1000mm-dia-x-1500mm-fl-uncoated-plano-convex-lens/53871/
+  checked: '2027-01-01'
+  table_url: https://www.edmundoptics.eu/Catalog/productfamily/exportproductgridtoexcel?productFamilyID=12002&filterSelections=
+  table_sha256: 35abe962ffee24f0c74ae4d2d91287c085a61b60bb5ee11aad55ba332dcfcd4f
+  note: Edmund family 12002, stock 70-952. Radii, apertures, thicknesses and reference focal lengths from export.
+lens_check:
+  tier: prescription
+  digest: 3b07c77d1af07d32b095e047d6a0863f9235738d883231ee391ead6e19c5ecf2
+  bfl_error_mm: 0.014135
+  bfl_tolerance_mm: 1.3681999999999999

@@ -1,0 +1,36 @@
+part_number: 32-986
+vendor: Edmund Optics
+description: 6mm Dia. x -6mm FL, Uncoated, Double-Concave Lens
+kind: lens
+optical:
+  wavelength_range_nm:
+  - 400.0
+  - 2500.0
+  coating: Uncoated
+  r1: -9.74
+  r2: 9.74
+  thickness: 1.5
+  material: N-SF11
+  clear_aperture: 5.4
+mechanical:
+  diameter: 6.0
+nominal:
+  wavelength_nm: 587.6
+  efl: -6.0
+  bfl: -6.41
+  edge_thickness: 2.29
+commercial:
+  url: https://www.edmundoptics.eu/p/6mm-dia-x6mm-fl-uncoated-double-concave-lens/2751/
+  checked: '2027-01-01'
+source:
+  url: https://www.edmundoptics.eu/p/6mm-dia-x6mm-fl-uncoated-double-concave-lens/2751/
+  checked: '2027-01-01'
+  table_url: https://www.edmundoptics.eu/Catalog/productfamily/exportproductgridtoexcel?productFamilyID=12020&filterSelections=
+  table_sha256: 69b129a4c47b0464d343b95c09b0124fb7cea53a82352c39f9252ee956011fd5
+  note: Edmund family 12020, stock 32-986. Radii, apertures, thicknesses and reference focal lengths from export.
+    Published edge differs from the prescription by 0.157 mm. Verify retention.
+lens_check:
+  tier: prescription
+  digest: b4b2338ed3a41bb30e8a7f273614c5fa32d39767cf05bf9acb069d51fa1b4bc0
+  bfl_error_mm: 0.000696
+  bfl_tolerance_mm: 0.0641

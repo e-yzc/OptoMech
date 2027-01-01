@@ -1,0 +1,36 @@
+part_number: 87-914
+vendor: Edmund Optics
+description: 5.0mm Dia. x 30.0mm FL, MgF2 Coated, Plano-Convex Lens
+kind: lens
+optical:
+  wavelength_range_nm:
+  - 400.0
+  - 700.0
+  coating: MgF2 (400-700nm)
+  r1: 15.5
+  r2: .inf
+  thickness: 1.6
+  material: N-BK7
+  clear_aperture: 4.5
+mechanical:
+  diameter: 5.0
+  edge_thickness: 1.4
+nominal:
+  wavelength_nm: 587.6
+  efl: 30.0
+  bfl: 28.95
+commercial:
+  url: https://www.edmundoptics.eu/p/50mm-dia-x-300mm-fl-mgfsub2sub-coated-plano-convex-lens/30186/
+  checked: '2027-01-01'
+source:
+  url: https://www.edmundoptics.eu/p/50mm-dia-x-300mm-fl-mgfsub2sub-coated-plano-convex-lens/30186/
+  checked: '2027-01-01'
+  table_url: https://www.edmundoptics.eu/Catalog/productfamily/exportproductgridtoexcel?productFamilyID=13462&filterSelections=
+  table_sha256: 252eccebe309b41b5c2c1506271ee3291e27428cd0a23b5ea5daa7d5580c3687
+  note: Edmund family 13462, stock 87-914. Radii, apertures, thicknesses and reference focal lengths from export.
+    Coating is identified by band only. Per-surface AR losses are not specified in this model.
+lens_check:
+  tier: prescription
+  digest: 6a8bc8a8a218cda0b3b7f92fd1c764a54442ca6ad890d085833670aae5d6c583
+  bfl_error_mm: -0.012505
+  bfl_tolerance_mm: 0.2895

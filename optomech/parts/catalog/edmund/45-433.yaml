@@ -1,0 +1,35 @@
+part_number: 45-433
+vendor: Edmund Optics
+description: 5.0mm Dia. x 12.0mm FL, Uncoated, Plano-Convex Lens
+kind: lens
+optical:
+  wavelength_range_nm:
+  - 350.0
+  - 2200.0
+  coating: Uncoated
+  r1: 6.22
+  r2: .inf
+  thickness: 1.77
+  material: N-BK7
+  clear_aperture: 4.5
+mechanical:
+  diameter: 5.0
+  edge_thickness: 1.25
+nominal:
+  wavelength_nm: 587.6
+  efl: 12.0
+  bfl: 10.83
+commercial:
+  url: https://www.edmundoptics.eu/p/50mm-dia-x-120mm-fl-uncoated-plano-convex-lens/5898/
+  checked: '2027-01-01'
+source:
+  url: https://www.edmundoptics.eu/p/50mm-dia-x-120mm-fl-uncoated-plano-convex-lens/5898/
+  checked: '2027-01-01'
+  table_url: https://www.edmundoptics.eu/Catalog/productfamily/exportproductgridtoexcel?productFamilyID=12002&filterSelections=
+  table_sha256: 35abe962ffee24f0c74ae4d2d91287c085a61b60bb5ee11aad55ba332dcfcd4f
+  note: Edmund family 12002, stock 45-433. Radii, apertures, thicknesses and reference focal lengths from export.
+lens_check:
+  tier: prescription
+  digest: a1122b5ee7257fcde79b4d5fcb915be41c3c66e46092c577ce087086f80ab109
+  bfl_error_mm: 0.038703
+  bfl_tolerance_mm: 0.10830000000000001

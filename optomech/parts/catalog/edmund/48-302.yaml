@@ -1,0 +1,35 @@
+part_number: 48-302
+vendor: Edmund Optics
+description: 25mm Dia. x 300mm FL, Uncoated, UV Double-Convex Lens
+kind: lens
+optical:
+  wavelength_range_nm:
+  - 200.0
+  - 2200.0
+  coating: Uncoated
+  r1: 274.6
+  r2: -274.6
+  thickness: 3.09
+  material: FUSED_SILICA
+  clear_aperture: 24.0
+mechanical:
+  diameter: 25.0
+  edge_thickness: 2.52
+nominal:
+  wavelength_nm: 587.6
+  efl: 300.0
+  bfl: 298.94
+commercial:
+  url: https://www.edmundoptics.eu/p/25mm-dia-x-300mm-fl-uncoated-uv-double-convex-lens/8542/
+  checked: '2027-01-01'
+source:
+  url: https://www.edmundoptics.eu/p/25mm-dia-x-300mm-fl-uncoated-uv-double-convex-lens/8542/
+  checked: '2027-01-01'
+  table_url: https://www.edmundoptics.eu/Catalog/productfamily/exportproductgridtoexcel?productFamilyID=12412&filterSelections=
+  table_sha256: 6a5f5be14385fa39172dd494dfedcdd62ef7deca621412ce786176cdd9c2ae77
+  note: Edmund family 12412, stock 48-302. Radii, apertures, thicknesses and reference focal lengths from export.
+lens_check:
+  tier: prescription
+  digest: b3d656706dbc10046e27dd737cc83b91ec14f3dede0c42763c2422dfdf1e7b60
+  bfl_error_mm: 0.008735
+  bfl_tolerance_mm: 2.9894

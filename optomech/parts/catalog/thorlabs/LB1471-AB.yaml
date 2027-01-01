@@ -1,0 +1,37 @@
+part_number: LB1471-AB
+vendor: Thorlabs
+description: 'N-BK7 Bi-Convex Lens, Ø1", f = 50 mm, AR Coated: 400 - 1100 nm'
+kind: lens
+optical:
+  material: N-BK7
+  r1: 50.6
+  r2: -50.6
+  thickness: 5.24
+  clear_aperture: 22.86
+  coating: AB broadband AR
+  wavelength_range_nm:
+  - 400
+  - 1100
+mechanical:
+  diameter: 25.4
+nominal:
+  wavelength_nm: 632.8
+  efl: 50.0
+  bfl: 48.2
+commercial:
+  url: https://www.thorlabs.com/item/LB1471-AB
+  checked: '2027-01-01'
+source:
+  url: https://www.thorlabs.com/item/LB1471-AB
+  checked: '2027-01-01'
+  geometry_from:
+  - LB1471-A
+  - LB1471-B
+  note: Geometry and nominal EFL/BFL inferred from matching LB1471-A and LB1471-B prescriptions. The target listing
+    confirms shape, substrate, diameter, nominal focal length and coating band. Check the target drawing before
+    assembly. Per-surface coating losses are omitted.
+lens_check:
+  tier: prescription
+  digest: 7b6bd8ea20164a40c5772a3b5b5c82a71e5db4a24e97f377d5c8068dd2d800a1
+  bfl_error_mm: 0.037576
+  bfl_tolerance_mm: 0.48200000000000004

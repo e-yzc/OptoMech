@@ -1,0 +1,35 @@
+part_number: 36-685
+vendor: Edmund Optics
+description: 12mm Dia x 84mm FL Uncoated, UV Plano-Convex Lens
+kind: lens
+optical:
+  wavelength_range_nm:
+  - 200.0
+  - 2200.0
+  coating: Uncoated
+  r1: 38.51
+  r2: .inf
+  thickness: 2.5
+  material: FUSED_SILICA
+  clear_aperture: 11.0
+mechanical:
+  diameter: 12.0
+  edge_thickness: 2.03
+nominal:
+  wavelength_nm: 587.6
+  efl: 84.0
+  bfl: 82.28
+commercial:
+  url: https://www.edmundoptics.eu/p/12mm-dia-x-84mm-fl-uncoated-uv-plano-convex-lens/37044/
+  checked: '2027-01-01'
+source:
+  url: https://www.edmundoptics.eu/p/12mm-dia-x-84mm-fl-uncoated-uv-plano-convex-lens/37044/
+  checked: '2027-01-01'
+  table_url: https://www.edmundoptics.eu/Catalog/productfamily/exportproductgridtoexcel?productFamilyID=12410&filterSelections=
+  table_sha256: 1fbe3b087b2a805694978ea7eecaef503628a3f87f509df80f8ce2d00dc96064
+  note: Edmund family 12410, stock 36-685. Radii, apertures, thicknesses and reference focal lengths from export.
+lens_check:
+  tier: prescription
+  digest: 8c7412f17638df326f4c85b75b3673d62bcf48c69d4903c7c62560f161d52f5d
+  bfl_error_mm: 0.00404
+  bfl_tolerance_mm: 0.8228

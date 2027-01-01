@@ -1,0 +1,36 @@
+part_number: 45-038
+vendor: Edmund Optics
+description: 50.0mm Dia. x -125 FL, Uncoated, Plano-Concave Lens
+kind: lens
+optical:
+  wavelength_range_nm:
+  - 350.0
+  - 2200.0
+  coating: Uncoated
+  r1: -64.6
+  r2: .inf
+  thickness: 5.0
+  material: N-BK7
+  clear_aperture: 49.0
+mechanical:
+  diameter: 50.0
+nominal:
+  wavelength_nm: 587.6
+  efl: -125.0
+  bfl: -128.3
+  edge_thickness: 9.87
+commercial:
+  url: https://www.edmundoptics.eu/p/500mm-dia-x125-fl-uncoated-plano-concave-lens/5546/
+  checked: '2027-01-01'
+source:
+  url: https://www.edmundoptics.eu/p/500mm-dia-x125-fl-uncoated-plano-concave-lens/5546/
+  checked: '2027-01-01'
+  table_url: https://www.edmundoptics.eu/Catalog/productfamily/exportproductgridtoexcel?productFamilyID=12263&filterSelections=
+  table_sha256: eb07719073e4a7044e84a7246dd1d6507e203aa558b6a8050b7a28c11fe4e49c
+  note: Edmund family 12263, stock 45-038. Radii, apertures, thicknesses and reference focal lengths from export.
+    Published edge differs from the prescription by 0.164 mm. Verify retention.
+lens_check:
+  tier: prescription
+  digest: a067946415a6e56a00ce13a7413cc8f2eef11bfee3953b8e537c476698481de6
+  bfl_error_mm: 0.003206
+  bfl_tolerance_mm: 1.2830000000000001

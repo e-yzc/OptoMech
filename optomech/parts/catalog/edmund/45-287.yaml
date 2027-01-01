@@ -1,0 +1,36 @@
+part_number: 45-287
+vendor: Edmund Optics
+description: 40.0mm Dia. x 400.0mm FL, MgF2 Coated, Plano-Convex Lens
+kind: lens
+optical:
+  wavelength_range_nm:
+  - 400.0
+  - 700.0
+  coating: MgF2 (400-700nm)
+  r1: 206.72
+  r2: .inf
+  thickness: 5.0
+  material: N-BK7
+  clear_aperture: 39.0
+mechanical:
+  diameter: 40.0
+  edge_thickness: 4.03
+nominal:
+  wavelength_nm: 587.6
+  efl: 400.0
+  bfl: 396.7
+commercial:
+  url: https://www.edmundoptics.eu/p/400mm-dia-x-4000mm-fl-mgfsub2sub-coated-plano-convex-lens/5771/
+  checked: '2027-01-01'
+source:
+  url: https://www.edmundoptics.eu/p/400mm-dia-x-4000mm-fl-mgfsub2sub-coated-plano-convex-lens/5771/
+  checked: '2027-01-01'
+  table_url: https://www.edmundoptics.eu/Catalog/productfamily/exportproductgridtoexcel?productFamilyID=13462&filterSelections=
+  table_sha256: 252eccebe309b41b5c2c1506271ee3291e27428cd0a23b5ea5daa7d5580c3687
+  note: Edmund family 13462, stock 45-287. Radii, apertures, thicknesses and reference focal lengths from export.
+    Coating is identified by band only. Per-surface AR losses are not specified in this model.
+lens_check:
+  tier: prescription
+  digest: 60816a05ec4b71d5c1aa80db6c0cd26c40e5b5b2a009007293a69fd7962f6cf7
+  bfl_error_mm: 0.004792
+  bfl_tolerance_mm: 3.967

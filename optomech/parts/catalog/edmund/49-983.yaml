@@ -1,0 +1,35 @@
+part_number: 49-983
+vendor: Edmund Optics
+description: 6mm Dia. x 18mm FL, Uncoated, UV Double-Convex Lens
+kind: lens
+optical:
+  wavelength_range_nm:
+  - 200.0
+  - 2200.0
+  coating: Uncoated
+  r1: 16.18
+  r2: -16.18
+  thickness: 2.0
+  material: FUSED_SILICA
+  clear_aperture: 5.4
+mechanical:
+  diameter: 6.0
+  edge_thickness: 1.44
+nominal:
+  wavelength_nm: 587.6
+  efl: 18.0
+  bfl: 17.3
+commercial:
+  url: https://www.edmundoptics.eu/p/6mm-dia-x-18mm-fl-uncoated-uv-double-convex-lens/10510/
+  checked: '2027-01-01'
+source:
+  url: https://www.edmundoptics.eu/p/6mm-dia-x-18mm-fl-uncoated-uv-double-convex-lens/10510/
+  checked: '2027-01-01'
+  table_url: https://www.edmundoptics.eu/Catalog/productfamily/exportproductgridtoexcel?productFamilyID=12412&filterSelections=
+  table_sha256: 6a5f5be14385fa39172dd494dfedcdd62ef7deca621412ce786176cdd9c2ae77
+  note: Edmund family 12412, stock 49-983. Radii, apertures, thicknesses and reference focal lengths from export.
+lens_check:
+  tier: prescription
+  digest: 8bb27acce347f01b1718173d09d82cdf34be55892329bd70bb477d99157b7d04
+  bfl_error_mm: -0.003683
+  bfl_tolerance_mm: 0.17300000000000001

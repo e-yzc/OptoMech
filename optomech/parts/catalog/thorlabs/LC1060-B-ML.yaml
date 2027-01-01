@@ -1,0 +1,37 @@
+part_number: LC1060-B-ML
+vendor: Thorlabs
+description: 'Ø1/2" N-BK7 Plano-Concave Lens, SM05-Threaded Mount, f = -30.0 mm, ARC: 650-1050 nm'
+kind: lens
+optical:
+  material: N-BK7
+  r1: -15.43
+  r2: .inf
+  thickness: 3.0
+  clear_aperture: 11.43
+  coating: 'B: broadband AR 650-1050 nm'
+  wavelength_range_nm:
+  - 650
+  - 1050
+mechanical:
+  diameter: 12.7
+  cell_thread: SM05
+nominal:
+  wavelength_nm: 587.6
+  efl: -29.9
+  bfl: -31.8
+commercial:
+  url: https://www.thorlabs.com/item/LC1060-B-ML
+  checked: '2027-01-01'
+source:
+  url: https://www.thorlabs.com/item/LC1060-B-ML
+  checked: '2027-01-01'
+  geometry_from:
+  - LC1060-B
+  note: Prescription, glass diameter, clear aperture and nominal focal data inferred from LC1060-B. The listing
+    specifies a SM05 threaded cell. Its shape, seating position and clipping are not modeled. Per-surface coating
+    losses are omitted.
+lens_check:
+  tier: prescription
+  digest: 066b7a21b7ec51c2394d5db0e9ffa96f9f5f439862faeb6c57c5056b438a8519
+  bfl_error_mm: -0.034749
+  bfl_tolerance_mm: 0.318

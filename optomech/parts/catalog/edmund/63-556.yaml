@@ -1,0 +1,35 @@
+part_number: 63-556
+vendor: Edmund Optics
+description: 30mm Dia. x 30mm FL, Uncoated, Double-Convex Lens
+kind: lens
+optical:
+  wavelength_range_nm:
+  - 400.0
+  - 2500.0
+  coating: Uncoated
+  r1: 45.61
+  r2: -45.61
+  thickness: 6.5
+  material: N-SF11
+  clear_aperture: 29.0
+mechanical:
+  diameter: 30.0
+  edge_thickness: 1.43
+nominal:
+  wavelength_nm: 587.6
+  efl: 30.0
+  bfl: 28.12
+commercial:
+  url: https://www.edmundoptics.eu/p/30mm-dia-x-30mm-fl-uncoated-double-convex-lens/18191/
+  checked: '2027-01-01'
+source:
+  url: https://www.edmundoptics.eu/p/30mm-dia-x-30mm-fl-uncoated-double-convex-lens/18191/
+  checked: '2027-01-01'
+  table_url: https://www.edmundoptics.eu/Catalog/productfamily/exportproductgridtoexcel?productFamilyID=12004&filterSelections=
+  table_sha256: b2802a85fd91339c33f907ca49291d25494687b3a281f90d36d8c01e6444baff
+  note: Edmund family 12004, stock 63-556. Radii, apertures, thicknesses and reference focal lengths from export.
+lens_check:
+  tier: prescription
+  digest: 83da23e6bb161a4ef5aaf9450d889bd4f2cea374d42431daa9b44834db3f6816
+  bfl_error_mm: 0.001578
+  bfl_tolerance_mm: 0.2812

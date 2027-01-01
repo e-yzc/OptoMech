@@ -1,0 +1,35 @@
+part_number: 63-478
+vendor: Edmund Optics
+description: 10.0mm Dia. x 75.0mm FL, Uncoated, Plano-Convex Lens
+kind: lens
+optical:
+  wavelength_range_nm:
+  - 350.0
+  - 2200.0
+  coating: Uncoated
+  r1: 38.76
+  r2: .inf
+  thickness: 3.0
+  material: N-BK7
+  clear_aperture: 9.0
+mechanical:
+  diameter: 10.0
+  edge_thickness: 2.68
+nominal:
+  wavelength_nm: 587.6
+  efl: 75.0
+  bfl: 73.02
+commercial:
+  url: https://www.edmundoptics.eu/p/100mm-dia-x-750mm-fl-uncoated-plano-convex-lens/18090/
+  checked: '2027-01-01'
+source:
+  url: https://www.edmundoptics.eu/p/100mm-dia-x-750mm-fl-uncoated-plano-convex-lens/18090/
+  checked: '2027-01-01'
+  table_url: https://www.edmundoptics.eu/Catalog/productfamily/exportproductgridtoexcel?productFamilyID=12002&filterSelections=
+  table_sha256: 35abe962ffee24f0c74ae4d2d91287c085a61b60bb5ee11aad55ba332dcfcd4f
+  note: Edmund family 12002, stock 63-478. Radii, apertures, thicknesses and reference focal lengths from export.
+lens_check:
+  tier: prescription
+  digest: 1622c6af10ba7ca74a909990c78b404ab2d3fb11a165f8fd66b91c2b45eef0fc
+  bfl_error_mm: 0.002376
+  bfl_tolerance_mm: 0.7302

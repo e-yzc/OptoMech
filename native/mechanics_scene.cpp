@@ -83,7 +83,7 @@ double dimension(const Value& m, const std::string& key) { return m.get(key).num
 
 using Labels = std::vector<std::pair<std::string, std::string>>;
 
-void add_cages(Scene& scene, const std::optional<Table>& table, std::vector<Body>& fixed, Labels& labels) {
+void add_cages(Scene& scene, Records& records, const std::optional<Table>& table, std::vector<Body>& fixed, Labels& labels) {
     if (scene.cages.is_null()) return;
     if (!table || !scene.cages.is_map()) throw std::invalid_argument("cages require a table and a mapping");
     std::map<std::string, const Element*> elements;
@@ -106,6 +106,8 @@ void add_cages(Scene& scene, const std::optional<Table>& table, std::vector<Body
             const auto& e = *elements.at(member);
             const bool sensor = e.sensor_half_height > 0 && e.part.empty();
             const bool mirror = e.type == "mirror" && !e.curvature_front;
+            if (e.type == "lens" && !e.part.empty() && mechanical(records,e.part,"lens").has("cell_thread"))
+                throw std::invalid_argument(member + ": the lens is supplied in a cell");
             if (!e.mount.is_null() || !(sensor || ((mirror || e.type == "lens") && std::abs(e.diameter-25.4) <= 2e-7)))
                 throw std::invalid_argument(member + ": expected an unmounted cage optic or rectangular sensor");
             if (first) {
@@ -408,6 +410,20 @@ std::vector<Assembly> pack_mechanics(Scene& scene, Records& records, om::transpo
     scene.support_notes.clear();
     std::map<std::string,std::string> attachments;
     const auto bench = scene.bench_elements();
+    for (const auto* el : bench)
+        if (el->type == "lens" && !el->part.empty()) {
+            const auto& lens = records.part(el->part);
+            if (lens.get("mechanical").has("cell_thread")) {
+                if (!el->mount.is_null()) throw std::invalid_argument(el->name + ": the lens is supplied in a cell");
+                scene.support_notes.push_back("'" + el->name + "': " + el->part +
+                    " models glass only. The threaded cell, its clipping and its clearances are omitted.");
+            } else if (lens.has("lens_check")) {
+                scene.support_notes.push_back("'" + el->name + "': " + el->part +
+                    " has no verified STEP geometry. Check rim dimensions and retention before assembly.");
+            }
+            if (lens.get("source").has("geometry_from"))
+                scene.support_notes.push_back("'" + el->name + "': prescription inferred from related SKUs. Check the target drawing.");
+        }
     for (const auto* el : bench) if (el->objective) {
         scene.support_notes.push_back("'" + el->name +
             "': ideal objective pupil. Position is the thin lens plane. Aberrations and internal barrel clipping are omitted.");
@@ -435,7 +451,7 @@ std::vector<Assembly> pack_mechanics(Scene& scene, Records& records, om::transpo
             labels.emplace_back(el->name,i ? "fiber_cable" : "fiber_plug");
         }
     }
-    add_cages(scene, t, fixed, labels);
+    add_cages(scene, records, t, fixed, labels);
     const size_t upfront = fixed.size();
     for (const auto& source : scene.sources) {
         if (source.body.is_null()) continue;

@@ -1,0 +1,37 @@
+part_number: LB1187-AB
+vendor: Thorlabs
+description: 'N-BK7 Bi-Convex Lens, Ø1/2", f = 100 mm, AR Coated: 400 - 1100 nm'
+kind: lens
+optical:
+  material: N-BK7
+  r1: 102.64
+  r2: -102.64
+  thickness: 2.19
+  clear_aperture: 11.43
+  coating: AB broadband AR
+  wavelength_range_nm:
+  - 400
+  - 1100
+mechanical:
+  diameter: 12.7
+nominal:
+  wavelength_nm: 632.8
+  efl: 100.0
+  bfl: 99.3
+commercial:
+  url: https://www.thorlabs.com/item/LB1187-AB
+  checked: '2027-01-01'
+source:
+  url: https://www.thorlabs.com/item/LB1187-AB
+  checked: '2027-01-01'
+  geometry_from:
+  - LB1187-A
+  - LB1187-B
+  note: Geometry and nominal EFL/BFL inferred from matching LB1187-A and LB1187-B prescriptions. The target listing
+    confirms shape, substrate, diameter, nominal focal length and coating band. Check the target drawing before
+    assembly. Per-surface coating losses are omitted.
+lens_check:
+  tier: prescription
+  digest: 217c30dfde569fc7ffb106e83558cb21f354f4b014691427034d6d80b3aaff68
+  bfl_error_mm: -0.029452
+  bfl_tolerance_mm: 0.993

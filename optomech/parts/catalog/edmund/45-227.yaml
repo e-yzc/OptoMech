@@ -1,0 +1,35 @@
+part_number: 45-227
+vendor: Edmund Optics
+description: 5.0mm Dia. x 5.0mm FL, Uncoated, Plano-Convex Lens
+kind: lens
+optical:
+  wavelength_range_nm:
+  - 350.0
+  - 2300.0
+  coating: Uncoated
+  r1: 4.02
+  r2: .inf
+  thickness: 1.87
+  material: N-LASF44
+  clear_aperture: 4.5
+mechanical:
+  diameter: 5.0
+  edge_thickness: 1.0
+nominal:
+  wavelength_nm: 587.6
+  efl: 5.0
+  bfl: 3.96
+commercial:
+  url: https://www.edmundoptics.eu/p/50mm-dia-x-50mm-fl-uncoated-plano-convex-lens/5709/
+  checked: '2027-01-01'
+source:
+  url: https://www.edmundoptics.eu/p/50mm-dia-x-50mm-fl-uncoated-plano-convex-lens/5709/
+  checked: '2027-01-01'
+  table_url: https://www.edmundoptics.eu/Catalog/productfamily/exportproductgridtoexcel?productFamilyID=12002&filterSelections=
+  table_sha256: 35abe962ffee24f0c74ae4d2d91287c085a61b60bb5ee11aad55ba332dcfcd4f
+  note: Edmund family 12002, stock 45-227. Radii, apertures, thicknesses and reference focal lengths from export.
+lens_check:
+  tier: prescription
+  digest: 9bb7c23e9c970b62a975d4fbbc2d4dcf93085b8374d57b26da3ae9cbe1da6957
+  bfl_error_mm: 0.002299
+  bfl_tolerance_mm: 0.06

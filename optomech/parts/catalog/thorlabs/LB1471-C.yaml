@@ -1,0 +1,37 @@
+part_number: LB1471-C
+vendor: Thorlabs
+description: 'N-BK7 Bi-Convex Lens, Ø1", f = 50.0 mm, ARC: 1050 - 1700 nm'
+kind: lens
+optical:
+  material: N-BK7
+  r1: 50.6
+  r2: -50.6
+  thickness: 5.24
+  clear_aperture: 22.86
+  coating: C broadband AR
+  wavelength_range_nm:
+  - 1050
+  - 1700
+mechanical:
+  diameter: 25.4
+nominal:
+  wavelength_nm: 632.8
+  efl: 50.0
+  bfl: 48.2
+commercial:
+  url: https://www.thorlabs.com/item/LB1471-C
+  checked: '2027-01-01'
+source:
+  url: https://www.thorlabs.com/item/LB1471-C
+  checked: '2027-01-01'
+  geometry_from:
+  - LB1471-A
+  - LB1471-B
+  note: Geometry and nominal EFL/BFL inferred from matching LB1471-A and LB1471-B prescriptions. The target listing
+    confirms shape, substrate, diameter, nominal focal length and coating band. Check the target drawing before
+    assembly. Per-surface coating losses are omitted.
+lens_check:
+  tier: prescription
+  digest: 3ca2259674adb654903c2f94b922222a5cd994b20044c7fa7db6a01646aad86c
+  bfl_error_mm: 0.037576
+  bfl_tolerance_mm: 0.48200000000000004

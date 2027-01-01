@@ -1,0 +1,35 @@
+part_number: 45-079
+vendor: Edmund Optics
+description: 6.0mm Dia. x 15.0mm FL, Uncoated, Plano-Convex Lens
+kind: lens
+optical:
+  wavelength_range_nm:
+  - 350.0
+  - 2200.0
+  coating: Uncoated
+  r1: 7.75
+  r2: .inf
+  thickness: 2.0
+  material: N-BK7
+  clear_aperture: 5.4
+mechanical:
+  diameter: 6.0
+  edge_thickness: 1.4
+nominal:
+  wavelength_nm: 587.6
+  efl: 15.0
+  bfl: 13.68
+commercial:
+  url: https://www.edmundoptics.eu/p/60mm-dia-x-150mm-fl-uncoated-plano-convex-lens/5570/
+  checked: '2027-01-01'
+source:
+  url: https://www.edmundoptics.eu/p/60mm-dia-x-150mm-fl-uncoated-plano-convex-lens/5570/
+  checked: '2027-01-01'
+  table_url: https://www.edmundoptics.eu/Catalog/productfamily/exportproductgridtoexcel?productFamilyID=12002&filterSelections=
+  table_sha256: 35abe962ffee24f0c74ae4d2d91287c085a61b60bb5ee11aad55ba332dcfcd4f
+  note: Edmund family 12002, stock 45-079. Radii, apertures, thicknesses and reference focal lengths from export.
+lens_check:
+  tier: prescription
+  digest: ecd09fe3a57f98af42e50686b3cbc69754769bc568f158a7a65667c4f98f05f8
+  bfl_error_mm: -0.002396
+  bfl_tolerance_mm: 0.1368

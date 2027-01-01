@@ -1,0 +1,36 @@
+part_number: 63-839
+vendor: Edmund Optics
+description: 25mm Dia. x 60mm FL, VIS-NIR Coated, UV Double-Convex Lens
+kind: lens
+optical:
+  wavelength_range_nm:
+  - 400.0
+  - 1000.0
+  coating: VIS-NIR (400-1000nm)
+  r1: 54.14
+  r2: -54.14
+  thickness: 5.52
+  material: FUSED_SILICA
+  clear_aperture: 24.0
+mechanical:
+  diameter: 25.0
+  edge_thickness: 2.59
+nominal:
+  wavelength_nm: 587.6
+  efl: 60.0
+  bfl: 58.08
+commercial:
+  url: https://www.edmundoptics.eu/p/25mm-dia-x-60mm-fl-vis-nir-coated-uv-double-convex-lens/18553/
+  checked: '2027-01-01'
+source:
+  url: https://www.edmundoptics.eu/p/25mm-dia-x-60mm-fl-vis-nir-coated-uv-double-convex-lens/18553/
+  checked: '2027-01-01'
+  table_url: https://www.edmundoptics.eu/Catalog/productfamily/exportproductgridtoexcel?productFamilyID=12412&filterSelections=
+  table_sha256: 6a5f5be14385fa39172dd494dfedcdd62ef7deca621412ce786176cdd9c2ae77
+  note: Edmund family 12412, stock 63-839. Radii, apertures, thicknesses and reference focal lengths from export.
+    Coating is identified by band only. Per-surface AR losses are not specified in this model.
+lens_check:
+  tier: prescription
+  digest: 720ab26feb7befa4d72d061d2d219ad80b98261cc7e93cc963793b47eb0706e5
+  bfl_error_mm: 0.003585
+  bfl_tolerance_mm: 0.5808

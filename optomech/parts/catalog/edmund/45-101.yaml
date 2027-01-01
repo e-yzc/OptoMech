@@ -1,0 +1,35 @@
+part_number: 45-101
+vendor: Edmund Optics
+description: 15mm Dia. x 22.5mm FL Uncoated, Double-Convex Lens
+kind: lens
+optical:
+  wavelength_range_nm:
+  - 400.0
+  - 2500.0
+  coating: Uncoated
+  r1: 34.36
+  r2: -34.36
+  thickness: 4.2
+  material: N-SF11
+  clear_aperture: 14.0
+mechanical:
+  diameter: 15.0
+  edge_thickness: 2.54
+nominal:
+  wavelength_nm: 587.6
+  efl: 22.5
+  bfl: 21.29
+commercial:
+  url: https://www.edmundoptics.eu/p/15mm-dia-x-225mm-fl-uncoated-double-convex-lens/5593/
+  checked: '2027-01-01'
+source:
+  url: https://www.edmundoptics.eu/p/15mm-dia-x-225mm-fl-uncoated-double-convex-lens/5593/
+  checked: '2027-01-01'
+  table_url: https://www.edmundoptics.eu/Catalog/productfamily/exportproductgridtoexcel?productFamilyID=12004&filterSelections=
+  table_sha256: b2802a85fd91339c33f907ca49291d25494687b3a281f90d36d8c01e6444baff
+  note: Edmund family 12004, stock 45-101. Radii, apertures, thicknesses and reference focal lengths from export.
+lens_check:
+  tier: prescription
+  digest: cbfed5a00344ad8a3facc26fe0481f4920cedaac8530d64705dc7b19f6c48038
+  bfl_error_mm: -0.001255
+  bfl_tolerance_mm: 0.2129

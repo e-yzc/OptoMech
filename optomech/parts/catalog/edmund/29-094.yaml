@@ -1,0 +1,35 @@
+part_number: 29-094
+vendor: Edmund Optics
+description: 50.8mm Dia. x 50.8mm FL, Uncoated, Plano-Convex Lens
+kind: lens
+optical:
+  wavelength_range_nm:
+  - 400.0
+  - 2500.0
+  coating: Uncoated
+  r1: 39.87
+  r2: .inf
+  thickness: 12.0
+  material: N-SF11
+  clear_aperture: 49.3
+mechanical:
+  diameter: 50.8
+  edge_thickness: 2.85
+nominal:
+  wavelength_nm: 587.6
+  efl: 50.8
+  bfl: 44.08
+commercial:
+  url: https://www.edmundoptics.eu/p/508mm-dia-x-508mm-fl-uncoated-plano-convex-lens/52714/
+  checked: '2027-01-01'
+source:
+  url: https://www.edmundoptics.eu/p/508mm-dia-x-508mm-fl-uncoated-plano-convex-lens/52714/
+  checked: '2027-01-01'
+  table_url: https://www.edmundoptics.eu/Catalog/productfamily/exportproductgridtoexcel?productFamilyID=12002&filterSelections=
+  table_sha256: 35abe962ffee24f0c74ae4d2d91287c085a61b60bb5ee11aad55ba332dcfcd4f
+  note: Edmund family 12002, stock 29-094. Radii, apertures, thicknesses and reference focal lengths from export.
+lens_check:
+  tier: prescription
+  digest: aed9e33112ef022697d89f3c358d1ab5fc4c93e41f311aedfe172d571be6ea7b
+  bfl_error_mm: 0.004547
+  bfl_tolerance_mm: 0.44079999999999997

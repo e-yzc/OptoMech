@@ -1,0 +1,36 @@
+part_number: 48-055
+vendor: Edmund Optics
+description: 12mm Dia. x -30mm FL, Uncoated, UV DCV Lens
+kind: lens
+optical:
+  wavelength_range_nm:
+  - 200.0
+  - 2200.0
+  coating: Uncoated
+  r1: -27.81
+  r2: 27.81
+  thickness: 2.0
+  material: FUSED_SILICA
+  clear_aperture: 11.0
+mechanical:
+  diameter: 12.0
+nominal:
+  wavelength_nm: 587.6
+  efl: -30.0
+  bfl: -30.68
+  edge_thickness: 3.18
+commercial:
+  url: https://www.edmundoptics.eu/p/12mm-dia-x30mm-fl-uncoated-uv-dcv-lens/8256/
+  checked: '2027-01-01'
+source:
+  url: https://www.edmundoptics.eu/p/12mm-dia-x30mm-fl-uncoated-uv-dcv-lens/8256/
+  checked: '2027-01-01'
+  table_url: https://www.edmundoptics.eu/Catalog/productfamily/exportproductgridtoexcel?productFamilyID=12416&filterSelections=
+  table_sha256: a348859747988c286074cd7c48148e3ef0d0d4387074158bbdee94da3426f0a7
+  note: Edmund family 12416, stock 48-055. Radii, apertures, thicknesses and reference focal lengths from export.
+    Published edge differs from the prescription by 0.130 mm. Verify retention.
+lens_check:
+  tier: prescription
+  digest: 821ed8b4eb7b82c0995d089a94f3cb09ed4a4ec998256eae1d1e50041c816c8d
+  bfl_error_mm: 0.011364
+  bfl_tolerance_mm: 0.3068

@@ -1,0 +1,35 @@
+part_number: 25-554
+vendor: Edmund Optics
+description: 12.5mm Dia. x 37.5mm FL, Uncoated, Ge Plano-Convex Lens
+kind: lens
+optical:
+  wavelength_range_nm:
+  - 2000.0
+  - 14000.0
+  coating: Uncoated
+  r1: 112.65
+  r2: .inf
+  thickness: 1.2
+  material: Ge
+  clear_aperture: 11.25
+mechanical:
+  diameter: 12.5
+  edge_thickness: 1.03
+nominal:
+  wavelength_nm: 10600.0
+  efl: 37.5
+  bfl: 37.2
+commercial:
+  url: https://www.edmundoptics.eu/p/125mm-dia-x-375mm-fl-uncoated-ge-plano-convex-lens/51219/
+  checked: '2027-01-01'
+source:
+  url: https://www.edmundoptics.eu/p/125mm-dia-x-375mm-fl-uncoated-ge-plano-convex-lens/51219/
+  checked: '2027-01-01'
+  table_url: https://www.edmundoptics.eu/Catalog/productfamily/exportproductgridtoexcel?productFamilyID=14233&filterSelections=
+  table_sha256: 356c31a115e4241dc40877b0d4f4da03fdb5076399fc2bb5b68e3f1e38854b67
+  note: Edmund family 14233, stock 25-554. Radii, apertures, thicknesses and reference focal lengths from export.
+lens_check:
+  tier: prescription
+  digest: 8a313401973beed440e581ecccd72522636b974ae3ab6ba5746127fcd07c5d83
+  bfl_error_mm: 0.005806
+  bfl_tolerance_mm: 0.37200000000000005

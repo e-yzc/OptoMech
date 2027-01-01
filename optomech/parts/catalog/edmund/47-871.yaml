@@ -1,0 +1,36 @@
+part_number: 47-871
+vendor: Edmund Optics
+description: 5.0mm Dia. x 15.0mm FL, VIS 0° Coated, Plano-Convex Lens
+kind: lens
+optical:
+  wavelength_range_nm:
+  - 425.0
+  - 675.0
+  coating: VIS 0° (425-675nm)
+  r1: 7.75
+  r2: .inf
+  thickness: 1.6
+  material: N-BK7
+  clear_aperture: 4.5
+mechanical:
+  diameter: 5.0
+  edge_thickness: 1.19
+nominal:
+  wavelength_nm: 587.6
+  efl: 15.0
+  bfl: 13.94
+commercial:
+  url: https://www.edmundoptics.eu/p/50mm-dia-x-150mm-fl-vis-0deg-coated-plano-convex-lens/8037/
+  checked: '2027-01-01'
+source:
+  url: https://www.edmundoptics.eu/p/50mm-dia-x-150mm-fl-vis-0deg-coated-plano-convex-lens/8037/
+  checked: '2027-01-01'
+  table_url: https://www.edmundoptics.eu/Catalog/productfamily/exportproductgridtoexcel?productFamilyID=12964&filterSelections=
+  table_sha256: 588b327add844ffffeac16779bb34a840a2b473e7e27f1edbb0f94c7414157ab
+  note: Edmund family 12964, stock 47-871. Radii, apertures, thicknesses and reference focal lengths from export.
+    Coating is identified by band only. Per-surface AR losses are not specified in this model.
+lens_check:
+  tier: prescription
+  digest: 3c71ae891289e81d5b7714bc603fd2b644476f4f6e8d3d34141d97c6ffaa6339
+  bfl_error_mm: 0.001317
+  bfl_tolerance_mm: 0.1394

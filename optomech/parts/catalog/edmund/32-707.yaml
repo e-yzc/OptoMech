@@ -1,0 +1,35 @@
+part_number: 32-707
+vendor: Edmund Optics
+description: 18mm Dia. x 27mm FL Uncoated, Double-Convex Lens
+kind: lens
+optical:
+  wavelength_range_nm:
+  - 350.0
+  - 2200.0
+  coating: Uncoated
+  r1: 27.08
+  r2: -27.08
+  thickness: 5.5
+  material: N-BK7
+  clear_aperture: 17.0
+mechanical:
+  diameter: 18.0
+  edge_thickness: 2.42
+nominal:
+  wavelength_nm: 587.6
+  efl: 27.0
+  bfl: 25.25
+commercial:
+  url: https://www.edmundoptics.eu/p/18mm-dia-x-27mm-fl-uncoated-double-convex-lens/2543/
+  checked: '2027-01-01'
+source:
+  url: https://www.edmundoptics.eu/p/18mm-dia-x-27mm-fl-uncoated-double-convex-lens/2543/
+  checked: '2027-01-01'
+  table_url: https://www.edmundoptics.eu/Catalog/productfamily/exportproductgridtoexcel?productFamilyID=12004&filterSelections=
+  table_sha256: b2802a85fd91339c33f907ca49291d25494687b3a281f90d36d8c01e6444baff
+  note: Edmund family 12004, stock 32-707. Radii, apertures, thicknesses and reference focal lengths from export.
+lens_check:
+  tier: prescription
+  digest: 580126cc5e9c599cc74accc4d26f8a3e0aa2c90e0d96b639a41c86f6909f3669
+  bfl_error_mm: 0.010762
+  bfl_tolerance_mm: 0.2525

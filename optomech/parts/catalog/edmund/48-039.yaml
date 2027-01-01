@@ -1,0 +1,35 @@
+part_number: 48-039
+vendor: Edmund Optics
+description: 12mm Dia. x 75mm FL, Uncoated, UV Double-Convex Lens
+kind: lens
+optical:
+  wavelength_range_nm:
+  - 200.0
+  - 2200.0
+  coating: Uncoated
+  r1: 68.36
+  r2: -68.36
+  thickness: 2.59
+  material: FUSED_SILICA
+  clear_aperture: 11.0
+mechanical:
+  diameter: 12.0
+  edge_thickness: 2.06
+nominal:
+  wavelength_nm: 587.6
+  efl: 75.0
+  bfl: 74.11
+commercial:
+  url: https://www.edmundoptics.eu/p/12mm-dia-x-75mm-fl-uncoated-uv-double-convex-lens/8240/
+  checked: '2027-01-01'
+source:
+  url: https://www.edmundoptics.eu/p/12mm-dia-x-75mm-fl-uncoated-uv-double-convex-lens/8240/
+  checked: '2027-01-01'
+  table_url: https://www.edmundoptics.eu/Catalog/productfamily/exportproductgridtoexcel?productFamilyID=12412&filterSelections=
+  table_sha256: 6a5f5be14385fa39172dd494dfedcdd62ef7deca621412ce786176cdd9c2ae77
+  note: Edmund family 12412, stock 48-039. Radii, apertures, thicknesses and reference focal lengths from export.
+lens_check:
+  tier: prescription
+  digest: 3026cd0638a84ae6e9b7b28beab9d8d27fed26ea335d7290604b5e0e39337a46
+  bfl_error_mm: -0.003061
+  bfl_tolerance_mm: 0.7411

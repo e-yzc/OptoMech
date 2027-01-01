@@ -58,6 +58,8 @@ def validate(scene) -> None:
         if el.mount is None:
             continue
         who = f"element '{el.name}' mount"
+        if cell_lens(el):
+            raise SceneError(f"{who}: {el.part} is supplied in a cell. Its mounting geometry is unverified.")
         if objectives.is_objective(el):
             if not {"objective_adapter", "optic_mount"} <= set(el.mount):
                 raise SceneError(f"{who}: objective thread requires objective_adapter and optic_mount")
@@ -94,10 +96,16 @@ def validate(scene) -> None:
                                  f"holds stands on a placeholder holder.{such}")
 
 
+def cell_lens(el) -> bool:
+    return bool(el.type == "lens" and el.part and "cell_thread" in catalog.load_part(el.part)["mechanical"])
+
+
 def _check_optic_mount(el, pn: str, m: dict, who: str) -> None:
     """Raise SceneError where optic mount `pn` (record mechanical `m`) cannot hold the element."""
     from ..scene import SceneError
 
+    if cell_lens(el):
+        raise SceneError(f"{who}: {el.part} is supplied in a cell, so the bare lens cannot be mounted separately")
     if objectives.is_objective(el):
         objectives.check_carrier(el, m, who)
         return

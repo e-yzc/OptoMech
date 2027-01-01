@@ -1,0 +1,37 @@
+part_number: LA1560-D
+vendor: Thorlabs
+description: 'N-BK7 Plano-Convex Lens, Ø1/2", f = 25 mm, ARC: 1.65-3.0 µm'
+kind: lens
+optical:
+  material: N-BK7
+  r1: 12.87
+  r2: .inf
+  thickness: 3.47
+  clear_aperture: 11.43
+  coating: D broadband AR
+  wavelength_range_nm:
+  - 1650
+  - 3000
+mechanical:
+  diameter: 12.7
+nominal:
+  wavelength_nm: 587.6
+  efl: 24.9
+  bfl: 22.6
+commercial:
+  url: https://www.thorlabs.com/item/LA1560-D
+  checked: '2027-01-01'
+source:
+  url: https://www.thorlabs.com/item/LA1560-D
+  checked: '2027-01-01'
+  geometry_from:
+  - LA1560-A
+  - LA1560-B
+  note: Geometry and nominal EFL/BFL inferred from matching LA1560-A and LA1560-B prescriptions. The target listing
+    confirms shape, substrate, diameter, nominal focal length and coating band. Check the target drawing before
+    assembly. Per-surface coating losses are omitted.
+lens_check:
+  tier: prescription
+  digest: d0f4425de02beabd4f47b3c5bed77e538b39d3e30990fec311a3178e787d42db
+  bfl_error_mm: 0.01561
+  bfl_tolerance_mm: 0.226

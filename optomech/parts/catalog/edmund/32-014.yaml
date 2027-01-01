@@ -1,0 +1,35 @@
+part_number: 32-014
+vendor: Edmund Optics
+description: 12mm Dia. x 12mm FL Uncoated, Double-Convex Lens
+kind: lens
+optical:
+  wavelength_range_nm:
+  - 380.0
+  - 2500.0
+  coating: Uncoated
+  r1: 15.34
+  r2: -15.34
+  thickness: 3.85
+  material: N-SF5
+  clear_aperture: 11.0
+mechanical:
+  diameter: 12.0
+  edge_thickness: 1.41
+nominal:
+  wavelength_nm: 587.6
+  efl: 12.0
+  bfl: 10.79
+commercial:
+  url: https://www.edmundoptics.eu/p/12mm-dia-x-12mm-fl-uncoated-double-convex-lens/2090/
+  checked: '2027-01-01'
+source:
+  url: https://www.edmundoptics.eu/p/12mm-dia-x-12mm-fl-uncoated-double-convex-lens/2090/
+  checked: '2027-01-01'
+  table_url: https://www.edmundoptics.eu/Catalog/productfamily/exportproductgridtoexcel?productFamilyID=12004&filterSelections=
+  table_sha256: b2802a85fd91339c33f907ca49291d25494687b3a281f90d36d8c01e6444baff
+  note: Edmund family 12004, stock 32-014. Radii, apertures, thicknesses and reference focal lengths from export.
+lens_check:
+  tier: prescription
+  digest: 4f2c23e1a22cc0634800b9dcf7e075ad6d936bc8f6ca491f89fe1a00a9cd7f02
+  bfl_error_mm: 0.005757
+  bfl_tolerance_mm: 0.1079

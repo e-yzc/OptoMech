@@ -1,0 +1,36 @@
+part_number: 88-037
+vendor: Edmund Optics
+description: 12.0mm Dia. x -100 FL, UV-AR Coated, UV Plano-Concave Lens
+kind: lens
+optical:
+  wavelength_range_nm:
+  - 250.0
+  - 425.0
+  coating: UV-AR (250-425nm)
+  r1: -45.85
+  r2: .inf
+  thickness: 2.0
+  material: FUSED_SILICA
+  clear_aperture: 11.0
+mechanical:
+  diameter: 12.0
+  edge_thickness: 2.36
+nominal:
+  wavelength_nm: 587.6
+  efl: -100.0
+  bfl: -101.37
+commercial:
+  url: https://www.edmundoptics.eu/p/120mm-dia-x100-fl-uv-ar-coated-uv-plano-concave-lens/30312/
+  checked: '2027-01-01'
+source:
+  url: https://www.edmundoptics.eu/p/120mm-dia-x100-fl-uv-ar-coated-uv-plano-concave-lens/30312/
+  checked: '2027-01-01'
+  table_url: https://www.edmundoptics.eu/Catalog/productfamily/exportproductgridtoexcel?productFamilyID=12414&filterSelections=
+  table_sha256: 23c42358eaf08aadf05bec3113068846d484b81f0bd4ffd855b135f80edb8bea
+  note: Edmund family 12414, stock 88-037. Radii, apertures, thicknesses and reference focal lengths from export.
+    Coating is identified by band only. Per-surface AR losses are not specified in this model.
+lens_check:
+  tier: prescription
+  digest: af9fe7a090f2e31af11f84e3c0a64456807203df6783c84b91015124c465f608
+  bfl_error_mm: -0.00952
+  bfl_tolerance_mm: 1.0137

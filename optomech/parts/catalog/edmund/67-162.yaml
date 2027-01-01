@@ -1,0 +1,36 @@
+part_number: 67-162
+vendor: Edmund Optics
+description: 6.0mm Dia. x 60.0mm FL, VIS 0° Coated, Plano-Convex Lens
+kind: lens
+optical:
+  wavelength_range_nm:
+  - 425.0
+  - 675.0
+  coating: VIS 0° (425-675nm)
+  r1: 31.01
+  r2: .inf
+  thickness: 1.6
+  material: N-BK7
+  clear_aperture: 5.4
+mechanical:
+  diameter: 6.0
+  edge_thickness: 1.45
+nominal:
+  wavelength_nm: 587.6
+  efl: 60.0
+  bfl: 58.95
+commercial:
+  url: https://www.edmundoptics.eu/p/60mm-dia-x-600mm-fl-vis-0deg-coated-plano-convex-lens/21688/
+  checked: '2027-01-01'
+source:
+  url: https://www.edmundoptics.eu/p/60mm-dia-x-600mm-fl-vis-0deg-coated-plano-convex-lens/21688/
+  checked: '2027-01-01'
+  table_url: https://www.edmundoptics.eu/Catalog/productfamily/exportproductgridtoexcel?productFamilyID=12964&filterSelections=
+  table_sha256: 588b327add844ffffeac16779bb34a840a2b473e7e27f1edbb0f94c7414157ab
+  note: Edmund family 12964, stock 67-162. Radii, apertures, thicknesses and reference focal lengths from export.
+    Coating is identified by band only. Per-surface AR losses are not specified in this model.
+lens_check:
+  tier: prescription
+  digest: 8b8500cb906ae2bb91f64d215762b75deeba21ec0703a6ed07d641ccde0db153
+  bfl_error_mm: -0.000803
+  bfl_tolerance_mm: 0.5895

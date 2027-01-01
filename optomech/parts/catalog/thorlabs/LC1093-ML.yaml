@@ -1,0 +1,37 @@
+part_number: LC1093-ML
+vendor: Thorlabs
+description: Ø2" N-BK7 Plano-Concave Lens, SM2-Threaded Mount, f = -100 mm, Uncoated
+kind: lens
+optical:
+  material: N-BK7
+  r1: -51.46
+  r2: .inf
+  thickness: 4.0
+  clear_aperture: 45.72
+  coating: uncoated
+  wavelength_range_nm:
+  - 350
+  - 2000
+mechanical:
+  diameter: 50.8
+  cell_thread: SM2
+nominal:
+  wavelength_nm: 587.6
+  efl: -99.6
+  bfl: -102.2
+commercial:
+  url: https://www.thorlabs.com/item/LC1093-ML
+  checked: '2027-01-01'
+source:
+  url: https://www.thorlabs.com/item/LC1093-ML
+  checked: '2027-01-01'
+  geometry_from:
+  - LC1093
+  note: Prescription, glass diameter, clear aperture and nominal focal data inferred from LC1093. The listing specifies
+    a SM2 threaded cell. Its shape, seating position and clipping are not modeled. Per-surface coating losses are
+    omitted.
+lens_check:
+  tier: prescription
+  digest: b5e1bd3371c54116591df38d009795dcb326fd10f284585d3dc4a0caa094f09f
+  bfl_error_mm: -0.011737
+  bfl_tolerance_mm: 1.022

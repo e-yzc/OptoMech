@@ -1,0 +1,36 @@
+part_number: 47-870
+vendor: Edmund Optics
+description: 5.0mm Dia. x 12.0mm FL, VIS 0° Coated, Plano-Convex Lens
+kind: lens
+optical:
+  wavelength_range_nm:
+  - 425.0
+  - 675.0
+  coating: VIS 0° (425-675nm)
+  r1: 6.22
+  r2: .inf
+  thickness: 1.77
+  material: N-BK7
+  clear_aperture: 4.5
+mechanical:
+  diameter: 5.0
+  edge_thickness: 1.25
+nominal:
+  wavelength_nm: 587.6
+  efl: 12.0
+  bfl: 10.83
+commercial:
+  url: https://www.edmundoptics.eu/p/50mm-dia-x-120mm-fl-vis-0deg-coated-plano-convex-lens/8035/
+  checked: '2027-01-01'
+source:
+  url: https://www.edmundoptics.eu/p/50mm-dia-x-120mm-fl-vis-0deg-coated-plano-convex-lens/8035/
+  checked: '2027-01-01'
+  table_url: https://www.edmundoptics.eu/Catalog/productfamily/exportproductgridtoexcel?productFamilyID=12964&filterSelections=
+  table_sha256: 588b327add844ffffeac16779bb34a840a2b473e7e27f1edbb0f94c7414157ab
+  note: Edmund family 12964, stock 47-870. Radii, apertures, thicknesses and reference focal lengths from export.
+    Coating is identified by band only. Per-surface AR losses are not specified in this model.
+lens_check:
+  tier: prescription
+  digest: 0fa848905f60c556ae4c55e4327018715e3bfcfe364a7e4dcd2a4066cc6276c0
+  bfl_error_mm: 0.038703
+  bfl_tolerance_mm: 0.10830000000000001

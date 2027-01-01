@@ -1,0 +1,37 @@
+part_number: LA1050-C
+vendor: Thorlabs
+description: 'N-BK7 Plano-Convex Lens, Ø2", f = 100 mm, AR Coating: 1050 - 1700 nm'
+kind: lens
+optical:
+  material: N-BK7
+  r1: 51.51
+  r2: .inf
+  thickness: 9.69
+  clear_aperture: 45.72
+  coating: C broadband AR
+  wavelength_range_nm:
+  - 1050
+  - 1700
+mechanical:
+  diameter: 50.8
+nominal:
+  wavelength_nm: 587.6
+  efl: 99.7
+  bfl: 93.3
+commercial:
+  url: https://www.thorlabs.com/item/LA1050-C
+  checked: '2027-01-01'
+source:
+  url: https://www.thorlabs.com/item/LA1050-C
+  checked: '2027-01-01'
+  geometry_from:
+  - LA1050-A
+  - LA1050-B
+  note: Geometry and nominal EFL/BFL inferred from matching LA1050-A and LA1050-B prescriptions. The target listing
+    confirms shape, substrate, diameter, nominal focal length and coating band. Check the target drawing before
+    assembly. Per-surface coating losses are omitted.
+lens_check:
+  tier: prescription
+  digest: 9380925fc74cb2c13dcf32e66d4aaf399a9c145506efbe10164343067b9b154f
+  bfl_error_mm: -0.017103
+  bfl_tolerance_mm: 0.9329999999999999

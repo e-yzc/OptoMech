@@ -1,0 +1,36 @@
+part_number: 48-048
+vendor: Edmund Optics
+description: 12.0mm Dia. x -40 FL, Uncoated, UV Plano-Concave Lens
+kind: lens
+optical:
+  wavelength_range_nm:
+  - 200.0
+  - 2200.0
+  coating: Uncoated
+  r1: -18.33
+  r2: .inf
+  thickness: 2.0
+  material: FUSED_SILICA
+  clear_aperture: 11.0
+mechanical:
+  diameter: 12.0
+nominal:
+  wavelength_nm: 587.6
+  efl: -40.0
+  bfl: -41.37
+  edge_thickness: 2.91
+commercial:
+  url: https://www.edmundoptics.eu/p/120mm-dia-x40-fl-uncoated-uv-plano-concave-lens/8249/
+  checked: '2027-01-01'
+source:
+  url: https://www.edmundoptics.eu/p/120mm-dia-x40-fl-uncoated-uv-plano-concave-lens/8249/
+  checked: '2027-01-01'
+  table_url: https://www.edmundoptics.eu/Catalog/productfamily/exportproductgridtoexcel?productFamilyID=12414&filterSelections=
+  table_sha256: 23c42358eaf08aadf05bec3113068846d484b81f0bd4ffd855b135f80edb8bea
+  note: Edmund family 12414, stock 48-048. Radii, apertures, thicknesses and reference focal lengths from export.
+    Published edge differs from the prescription by 0.100 mm. Verify retention.
+lens_check:
+  tier: prescription
+  digest: b8d2e48793409f2f761b3c9d65ded774feff9aab573db381e69f89222de17477
+  bfl_error_mm: 0.017222
+  bfl_tolerance_mm: 0.41369999999999996

@@ -1,0 +1,35 @@
+part_number: 45-087
+vendor: Edmund Optics
+description: 12mm Dia. x 30mm FL Uncoated, Double-Convex Lens
+kind: lens
+optical:
+  wavelength_range_nm:
+  - 350.0
+  - 2200.0
+  coating: Uncoated
+  r1: 30.36
+  r2: -30.36
+  thickness: 3.7
+  material: N-BK7
+  clear_aperture: 11.0
+mechanical:
+  diameter: 12.0
+  edge_thickness: 2.5
+nominal:
+  wavelength_nm: 587.6
+  efl: 30.0
+  bfl: 28.75
+commercial:
+  url: https://www.edmundoptics.eu/p/12mm-dia-x-30mm-fl-uncoated-double-convex-lens/5578/
+  checked: '2027-01-01'
+source:
+  url: https://www.edmundoptics.eu/p/12mm-dia-x-30mm-fl-uncoated-double-convex-lens/5578/
+  checked: '2027-01-01'
+  table_url: https://www.edmundoptics.eu/Catalog/productfamily/exportproductgridtoexcel?productFamilyID=12004&filterSelections=
+  table_sha256: b2802a85fd91339c33f907ca49291d25494687b3a281f90d36d8c01e6444baff
+  note: Edmund family 12004, stock 45-087. Radii, apertures, thicknesses and reference focal lengths from export.
+lens_check:
+  tier: prescription
+  digest: 24a9f44d553fdbebc4d5b50f0b8c34de47a0a98b5d173af4f0fe1b1f275236f4
+  bfl_error_mm: 0.000384
+  bfl_tolerance_mm: 0.28750000000000003

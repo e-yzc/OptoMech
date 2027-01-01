@@ -1,0 +1,35 @@
+part_number: 70-954
+vendor: Edmund Optics
+description: 100.0mm Dia. x 400.0mm FL, Uncoated, Plano-Convex Lens
+kind: lens
+optical:
+  wavelength_range_nm:
+  - 350.0
+  - 2200.0
+  coating: Uncoated
+  r1: 206.72
+  r2: .inf
+  thickness: 10.0
+  material: N-BK7
+  clear_aperture: 90.0
+mechanical:
+  diameter: 100.0
+  edge_thickness: 3.86
+nominal:
+  wavelength_nm: 587.6
+  efl: 400.0
+  bfl: 393.41
+commercial:
+  url: https://www.edmundoptics.eu/p/1000mm-dia-x-4000mm-fl-uncoated-plano-convex-lens/53873/
+  checked: '2027-01-01'
+source:
+  url: https://www.edmundoptics.eu/p/1000mm-dia-x-4000mm-fl-uncoated-plano-convex-lens/53873/
+  checked: '2027-01-01'
+  table_url: https://www.edmundoptics.eu/Catalog/productfamily/exportproductgridtoexcel?productFamilyID=12002&filterSelections=
+  table_sha256: 35abe962ffee24f0c74ae4d2d91287c085a61b60bb5ee11aad55ba332dcfcd4f
+  note: Edmund family 12002, stock 70-954. Radii, apertures, thicknesses and reference focal lengths from export.
+lens_check:
+  tier: prescription
+  digest: fdd58e47fa9d108bea909b5c7e61ec7bc8d07c145755899bf1a4b8e8330ab90f
+  bfl_error_mm: -0.001625
+  bfl_tolerance_mm: 3.9341000000000004

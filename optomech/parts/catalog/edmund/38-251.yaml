@@ -1,0 +1,36 @@
+part_number: 38-251
+vendor: Edmund Optics
+description: 18.0mm Dia. x 25.0mm FL, MgF2 Coated, Plano-Convex Lens
+kind: lens
+optical:
+  wavelength_range_nm:
+  - 400.0
+  - 700.0
+  coating: MgF2 (400-700nm)
+  r1: 12.92
+  r2: .inf
+  thickness: 5.3
+  material: N-BK7
+  clear_aperture: 17.0
+mechanical:
+  diameter: 18.0
+  edge_thickness: 1.65
+nominal:
+  wavelength_nm: 587.6
+  efl: 25.0
+  bfl: 21.51
+commercial:
+  url: https://www.edmundoptics.eu/p/38251/39197/
+  checked: '2027-01-01'
+source:
+  url: https://www.edmundoptics.eu/p/38251/39197/
+  checked: '2027-01-01'
+  table_url: https://www.edmundoptics.eu/Catalog/productfamily/exportproductgridtoexcel?productFamilyID=13462&filterSelections=
+  table_sha256: 252eccebe309b41b5c2c1506271ee3291e27428cd0a23b5ea5daa7d5580c3687
+  note: Edmund family 13462, stock 38-251. Radii, apertures, thicknesses and reference focal lengths from export.
+    Coating is identified by band only. Per-surface AR losses are not specified in this model.
+lens_check:
+  tier: prescription
+  digest: fbb5f4cc92c7241c22d15a2e89a2c541b9a27a983b4cf6f939f360ba18f83624
+  bfl_error_mm: -0.004129
+  bfl_tolerance_mm: 0.2151

@@ -1,5 +1,8 @@
 # Importing supplier tables
 
+Start with [family discovery and lens verification](discovery/README.md) for automatic inventory,
+prescription drafts and the current review queue.
+
 Run one supplier per batch. The importer reads local CSV tables and individual
 [catalog YAML records](catalog-schema.md). Directories are scanned recursively.
 Use a fresh output directory outside both the input tree and the live catalog.
@@ -11,7 +14,7 @@ uv run python scripts/ingest_catalog.py --vendor Thorlabs optomech/parts/catalog
 
 These offline checks use recorded measurements where available. An unchanged row
 means the supplied fields match the installed record. Only a measured run checks
-the current CAD file. No command in this workflow downloads data.
+the current CAD file. The ingestion command never downloads data.
 
 ## Preparing a batch
 
@@ -60,7 +63,7 @@ Inspect `manifest.json` and the staged YAML. The manifest records source hashes,
 line numbers, issues, candidate hashes and, where available, STEP hashes, compared
 dimensions and unchecked fields. The example can show as changed because CSV
 provenance differs from the existing note. A new lens with nominal focal data
-must agree within 0.06 mm in the paraxial back focal length check. The dimension
+must agree within the larger of 0.06 mm or 1% of the absolute published BFL in the paraxial check. The dimension
 audit uses a 0.05 mm default tolerance. Those tolerances are separate from the
 [assembled contact tests](edmund-catalog.md).
 
@@ -72,7 +75,9 @@ drawing has been read. Run the approved inputs again with a fresh output path.
 uv run python scripts/ingest_catalog.py --vendor Thorlabs build/approved-tl --measure --install -o build/tl-published
 ```
 
-Only new, freshly measured, agreeing records marked ready can be installed.
+By default only freshly measured, agreeing records can be installed. The explicit
+`--minimum-tier prescription` and `--minimum-tier drawing` options also admit
+new lenses without STEP data at or above the selected evidence level.
 Publication is per part. Existing files are never overwritten. Changed records
 need a manual diff. Review rows include missing evidence, uncertain measurements,
 specialized parts and new quotes. Rejected rows include invalid identifiers,
@@ -106,10 +111,10 @@ The [STEP report](thorlabs-step.csv) records the inspected file and part digests
 With the reviewed files cached, regenerate it with
 `uv run python scripts/check_thorlabs_step.py > build/thorlabs-step.csv`.
 The full batch has 577 agreeing measurements, 20 fibres with no solid model, 15
-excluded STEP bodies and three lenses with only a V21 prescription. Two of the
+excluded STEP bodies, three legacy V21 prescriptions and 332 inferred prescriptions. Two of the
 577 are [FC adapter plates](fc-adapter-step.md) and two are
-[FC patch cords](fc-cable-step.md) added after the original review. The latest
-batch adds 22 Thorlabs singlets, four Mitutoyo [objectives](objectives.md)
+[FC patch cords](fc-cable-step.md) added after the original review. An earlier
+batch added 22 Thorlabs singlets, four Mitutoyo [objectives](objectives.md)
 and two [objective adapters](objective-hardware.md). See the
 [singlet checks](uncoated-singlets.csv) for the associated 24 Edmund lenses.
 Objective STEP audits measure exterior size. Separate tests check shoulder contact.

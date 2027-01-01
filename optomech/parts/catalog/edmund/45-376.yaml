@@ -1,0 +1,36 @@
+part_number: 45-376
+vendor: Edmund Optics
+description: 3.0mm Dia. x -9 FL, Uncoated, Plano-Concave Lens
+kind: lens
+optical:
+  wavelength_range_nm:
+  - 400.0
+  - 2500.0
+  coating: Uncoated
+  r1: -7.06
+  r2: .inf
+  thickness: 1.0
+  material: N-SF11
+  clear_aperture: 2.7
+mechanical:
+  diameter: 3.0
+nominal:
+  wavelength_nm: 587.6
+  efl: -9.0
+  bfl: -9.56
+  edge_thickness: 1.11
+commercial:
+  url: https://www.edmundoptics.eu/p/30mm-dia-x9-fl-uncoated-plano-concave-lens/5846/
+  checked: '2027-01-01'
+source:
+  url: https://www.edmundoptics.eu/p/30mm-dia-x9-fl-uncoated-plano-concave-lens/5846/
+  checked: '2027-01-01'
+  table_url: https://www.edmundoptics.eu/Catalog/productfamily/exportproductgridtoexcel?productFamilyID=12263&filterSelections=
+  table_sha256: eb07719073e4a7044e84a7246dd1d6507e203aa558b6a8050b7a28c11fe4e49c
+  note: Edmund family 12263, stock 45-376. Radii, apertures, thicknesses and reference focal lengths from export.
+    Published edge differs from the prescription by 0.051 mm. Verify retention.
+lens_check:
+  tier: prescription
+  digest: fedb46bf28166ce3521e14e15dc4124010462b5bada9eec6a0a2c847c86413ea
+  bfl_error_mm: 0.002784
+  bfl_tolerance_mm: 0.0956

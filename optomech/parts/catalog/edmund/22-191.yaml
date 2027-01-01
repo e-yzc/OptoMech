@@ -1,0 +1,36 @@
+part_number: 22-191
+vendor: Edmund Optics
+description: 25mm Dia. x 100mm FL, NIR II Coated, UV Double-Convex Lens
+kind: lens
+optical:
+  wavelength_range_nm:
+  - 750.0
+  - 1550.0
+  coating: NIR II (750-1550nm)
+  r1: 91.09
+  r2: -91.09
+  thickness: 3.78
+  material: FUSED_SILICA
+  clear_aperture: 24.0
+mechanical:
+  diameter: 25.0
+  edge_thickness: 2.06
+nominal:
+  wavelength_nm: 587.6
+  efl: 100.0
+  bfl: 98.7
+commercial:
+  url: https://www.edmundoptics.eu/p/25mm-dia-x-100mm-fl-nir-ii-coated-uv-double-convex-lens/48222/
+  checked: '2027-01-01'
+source:
+  url: https://www.edmundoptics.eu/p/25mm-dia-x-100mm-fl-nir-ii-coated-uv-double-convex-lens/48222/
+  checked: '2027-01-01'
+  table_url: https://www.edmundoptics.eu/Catalog/productfamily/exportproductgridtoexcel?productFamilyID=12412&filterSelections=
+  table_sha256: 6a5f5be14385fa39172dd494dfedcdd62ef7deca621412ce786176cdd9c2ae77
+  note: Edmund family 12412, stock 22-191. Radii, apertures, thicknesses and reference focal lengths from export.
+    Coating is identified by band only. Per-surface AR losses are not specified in this model.
+lens_check:
+  tier: prescription
+  digest: 76f38943fd634a7e5494552ff7dc7ac84b40a596957461d4495ba43a295857fb
+  bfl_error_mm: -0.009251
+  bfl_tolerance_mm: 0.9870000000000001

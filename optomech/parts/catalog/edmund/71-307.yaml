@@ -1,0 +1,36 @@
+part_number: 71-307
+vendor: Edmund Optics
+description: 7.0mm Dia. x 12.0mm FL, MgF2 Coated, Plano-Convex Lens
+kind: lens
+optical:
+  wavelength_range_nm:
+  - 400.0
+  - 700.0
+  coating: MgF2 (400-700nm)
+  r1: 6.2
+  r2: .inf
+  thickness: 2.6
+  material: N-BK7
+  clear_aperture: 6.3
+mechanical:
+  diameter: 7.0
+  edge_thickness: 1.52
+nominal:
+  wavelength_nm: 587.6
+  efl: 12.0
+  bfl: 10.3
+commercial:
+  url: https://www.edmundoptics.eu/p/70mm-dia-x-120mm-fl-mgf2-coated-plano-convex-lens/53908/
+  checked: '2027-01-01'
+source:
+  url: https://www.edmundoptics.eu/p/70mm-dia-x-120mm-fl-mgf2-coated-plano-convex-lens/53908/
+  checked: '2027-01-01'
+  table_url: https://www.edmundoptics.eu/Catalog/productfamily/exportproductgridtoexcel?productFamilyID=13462&filterSelections=
+  table_sha256: 252eccebe309b41b5c2c1506271ee3291e27428cd0a23b5ea5daa7d5580c3687
+  note: Edmund family 13462, stock 71-307. Radii, apertures, thicknesses and reference focal lengths from export.
+    Coating is identified by band only. Per-surface AR losses are not specified in this model.
+lens_check:
+  tier: prescription
+  digest: 21990a2aa8f1f795a2f039e809d0f83bf964263131cdc2c65f661c5bfabb447f
+  bfl_error_mm: -0.017202
+  bfl_tolerance_mm: 0.10300000000000001

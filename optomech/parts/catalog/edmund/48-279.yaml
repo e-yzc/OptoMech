@@ -1,0 +1,35 @@
+part_number: 48-279
+vendor: Edmund Optics
+description: 25mm Dia.  x 175mm FL Uncoated, UV Plano-Convex Lens
+kind: lens
+optical:
+  wavelength_range_nm:
+  - 200.0
+  - 2200.0
+  coating: Uncoated
+  r1: 80.23
+  r2: .inf
+  thickness: 3.01
+  material: FUSED_SILICA
+  clear_aperture: 24.0
+mechanical:
+  diameter: 25.0
+  edge_thickness: 2.03
+nominal:
+  wavelength_nm: 587.6
+  efl: 175.0
+  bfl: 172.94
+commercial:
+  url: https://www.edmundoptics.eu/p/25mm-diax-175mm-fl-uncoated-uv-plano-convex-lens/8519/
+  checked: '2027-01-01'
+source:
+  url: https://www.edmundoptics.eu/p/25mm-diax-175mm-fl-uncoated-uv-plano-convex-lens/8519/
+  checked: '2027-01-01'
+  table_url: https://www.edmundoptics.eu/Catalog/productfamily/exportproductgridtoexcel?productFamilyID=12410&filterSelections=
+  table_sha256: 1fbe3b087b2a805694978ea7eecaef503628a3f87f509df80f8ce2d00dc96064
+  note: Edmund family 12410, stock 48-279. Radii, apertures, thicknesses and reference focal lengths from export.
+lens_check:
+  tier: prescription
+  digest: ad352ae58975d6420e6cfaca45f7b6ec8196271e30ab8ab5a80b8690b7bc7211
+  bfl_error_mm: -0.005803
+  bfl_tolerance_mm: 1.7294

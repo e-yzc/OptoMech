@@ -1,0 +1,37 @@
+part_number: LA1908-A-ML
+vendor: Thorlabs
+description: 'Ø1" N-BK7 Plano-Convex Lens, SM1-Threaded Mount, f = 500 mm, ARC: 350 - 700 nm'
+kind: lens
+optical:
+  material: N-BK7
+  r1: 257.54
+  r2: .inf
+  thickness: 2.31
+  clear_aperture: 22.86
+  coating: 'A: broadband AR 350-700 nm'
+  wavelength_range_nm:
+  - 350
+  - 700
+mechanical:
+  diameter: 25.4
+  cell_thread: SM1
+nominal:
+  wavelength_nm: 587.6
+  efl: 498.3
+  bfl: 496.8
+commercial:
+  url: https://www.thorlabs.com/item/LA1908-A-ML
+  checked: '2027-01-01'
+source:
+  url: https://www.thorlabs.com/item/LA1908-A-ML
+  checked: '2027-01-01'
+  geometry_from:
+  - LA1908-A
+  note: Prescription, glass diameter, clear aperture and nominal focal data inferred from LA1908-A. The listing
+    specifies a SM1 threaded cell. Its shape, seating position and clipping are not modeled. Per-surface coating
+    losses are omitted.
+lens_check:
+  tier: prescription
+  digest: 2ee0a5de8439238bb4f5a052d59e5efd09b0e7aa82f89874ce749369090c60ba
+  bfl_error_mm: 0.014475
+  bfl_tolerance_mm: 4.968

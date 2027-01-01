@@ -1,0 +1,36 @@
+part_number: 45-701
+vendor: Edmund Optics
+description: 9.0mm Dia. x -18 FL, Uncoated, UV Plano-Concave Lens
+kind: lens
+optical:
+  wavelength_range_nm:
+  - 200.0
+  - 2200.0
+  coating: Uncoated
+  r1: -8.25
+  r2: .inf
+  thickness: 2.0
+  material: FUSED_SILICA
+  clear_aperture: 8.1
+mechanical:
+  diameter: 9.0
+nominal:
+  wavelength_nm: 587.6
+  efl: -18.0
+  bfl: -19.37
+  edge_thickness: 3.15
+commercial:
+  url: https://www.edmundoptics.eu/p/90mm-dia-x18-fl-uncoated-uv-plano-concave-lens/6165/
+  checked: '2027-01-01'
+source:
+  url: https://www.edmundoptics.eu/p/90mm-dia-x18-fl-uncoated-uv-plano-concave-lens/6165/
+  checked: '2027-01-01'
+  table_url: https://www.edmundoptics.eu/Catalog/productfamily/exportproductgridtoexcel?productFamilyID=12414&filterSelections=
+  table_sha256: 23c42358eaf08aadf05bec3113068846d484b81f0bd4ffd855b135f80edb8bea
+  note: Edmund family 12414, stock 45-701. Radii, apertures, thicknesses and reference focal lengths from export.
+    Published edge differs from the prescription by 0.185 mm. Verify retention.
+lens_check:
+  tier: prescription
+  digest: 31f1bc37bf7371674849948e0c18229c40786298a30a5344b4794dd5090e9c2d
+  bfl_error_mm: 0.003763
+  bfl_tolerance_mm: 0.1937

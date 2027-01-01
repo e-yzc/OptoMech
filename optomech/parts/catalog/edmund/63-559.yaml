@@ -1,0 +1,35 @@
+part_number: 63-559
+vendor: Edmund Optics
+description: 30mm Dia. x 120mm FL, Uncoated, Double-Convex Lens
+kind: lens
+optical:
+  wavelength_range_nm:
+  - 350.0
+  - 2200.0
+  coating: Uncoated
+  r1: 123.17
+  r2: -123.17
+  thickness: 5.0
+  material: N-BK7
+  clear_aperture: 29.0
+mechanical:
+  diameter: 30.0
+  edge_thickness: 3.17
+nominal:
+  wavelength_nm: 587.6
+  efl: 120.0
+  bfl: 118.34
+commercial:
+  url: https://www.edmundoptics.eu/p/30mm-dia-x-120mm-fl-uncoated-double-convex-lens/18194/
+  checked: '2027-01-01'
+source:
+  url: https://www.edmundoptics.eu/p/30mm-dia-x-120mm-fl-uncoated-double-convex-lens/18194/
+  checked: '2027-01-01'
+  table_url: https://www.edmundoptics.eu/Catalog/productfamily/exportproductgridtoexcel?productFamilyID=12004&filterSelections=
+  table_sha256: b2802a85fd91339c33f907ca49291d25494687b3a281f90d36d8c01e6444baff
+  note: Edmund family 12004, stock 63-559. Radii, apertures, thicknesses and reference focal lengths from export.
+lens_check:
+  tier: prescription
+  digest: c87a75c6a1adfc902992be79da579e6f95e8b28fbbe0b52391d0def6e8446c73
+  bfl_error_mm: -0.003462
+  bfl_tolerance_mm: 1.1834

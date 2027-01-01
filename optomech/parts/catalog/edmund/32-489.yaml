@@ -1,0 +1,35 @@
+part_number: 32-489
+vendor: Edmund Optics
+description: 25mm Dia. x 25mm FL Uncoated, Double-Convex Lens
+kind: lens
+optical:
+  wavelength_range_nm:
+  - 380.0
+  - 2500.0
+  coating: Uncoated
+  r1: 31.94
+  r2: -31.94
+  thickness: 8.0
+  material: N-SF5
+  clear_aperture: 24.0
+mechanical:
+  diameter: 25.0
+  edge_thickness: 2.9
+nominal:
+  wavelength_nm: 587.6
+  efl: 25.0
+  bfl: 22.47
+commercial:
+  url: https://www.edmundoptics.eu/p/25mm-dia-x-25mm-fl-uncoated-double-convex-lens/2374/
+  checked: '2027-01-01'
+source:
+  url: https://www.edmundoptics.eu/p/25mm-dia-x-25mm-fl-uncoated-double-convex-lens/2374/
+  checked: '2027-01-01'
+  table_url: https://www.edmundoptics.eu/Catalog/productfamily/exportproductgridtoexcel?productFamilyID=12004&filterSelections=
+  table_sha256: b2802a85fd91339c33f907ca49291d25494687b3a281f90d36d8c01e6444baff
+  note: Edmund family 12004, stock 32-489. Radii, apertures, thicknesses and reference focal lengths from export.
+lens_check:
+  tier: prescription
+  digest: 836e436dc7de9bcbb326368f2b58634882bbed9d4fb5a1fa67881af7ce8d96f5
+  bfl_error_mm: 0.010959
+  bfl_tolerance_mm: 0.22469999999999998

@@ -1,0 +1,36 @@
+part_number: 38-288
+vendor: Edmund Optics
+description: 12.5mm Dia. x 20mm FL, VIS 0° Coated, Plano-Convex Lens
+kind: lens
+optical:
+  wavelength_range_nm:
+  - 425.0
+  - 675.0
+  coating: VIS 0° (425-675nm)
+  r1: 10.34
+  r2: .inf
+  thickness: 3.5
+  material: N-BK7
+  clear_aperture: 11.5
+mechanical:
+  diameter: 12.5
+  edge_thickness: 1.4
+nominal:
+  wavelength_nm: 587.6
+  efl: 20.0
+  bfl: 17.69
+commercial:
+  url: https://www.edmundoptics.eu/p/125mm-dia-x-20mm-fl-vis-0-coated-plano-convex-lens/39043/
+  checked: '2027-01-01'
+source:
+  url: https://www.edmundoptics.eu/p/125mm-dia-x-20mm-fl-vis-0-coated-plano-convex-lens/39043/
+  checked: '2027-01-01'
+  table_url: https://www.edmundoptics.eu/Catalog/productfamily/exportproductgridtoexcel?productFamilyID=12964&filterSelections=
+  table_sha256: 588b327add844ffffeac16779bb34a840a2b473e7e27f1edbb0f94c7414157ab
+  note: Edmund family 12964, stock 38-288. Radii, apertures, thicknesses and reference focal lengths from export.
+    Coating is identified by band only. Per-surface AR losses are not specified in this model.
+lens_check:
+  tier: prescription
+  digest: 78ec6b5c0d50f3e93c39c1f5f01542cc9ddc2fafc4b9757f9334a20b12f9c61e
+  bfl_error_mm: 0.010305
+  bfl_tolerance_mm: 0.17690000000000003

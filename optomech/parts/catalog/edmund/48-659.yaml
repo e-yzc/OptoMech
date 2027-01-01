@@ -1,0 +1,36 @@
+part_number: 48-659
+vendor: Edmund Optics
+description: 30.0mm Dia. x 30.0mm FL, VIS 0° Coated, Plano-Convex Lens
+kind: lens
+optical:
+  wavelength_range_nm:
+  - 425.0
+  - 675.0
+  coating: VIS 0° (425-675nm)
+  r1: 23.54
+  r2: .inf
+  thickness: 6.9
+  material: N-SF11
+  clear_aperture: 29.0
+mechanical:
+  diameter: 30.0
+  edge_thickness: 1.5
+nominal:
+  wavelength_nm: 587.6
+  efl: 30.0
+  bfl: 26.13
+commercial:
+  url: https://www.edmundoptics.eu/p/300mm-dia-x-300mm-fl-vis-0deg-coated-plano-convex-lens/8906/
+  checked: '2027-01-01'
+source:
+  url: https://www.edmundoptics.eu/p/300mm-dia-x-300mm-fl-vis-0deg-coated-plano-convex-lens/8906/
+  checked: '2027-01-01'
+  table_url: https://www.edmundoptics.eu/Catalog/productfamily/exportproductgridtoexcel?productFamilyID=12964&filterSelections=
+  table_sha256: 588b327add844ffffeac16779bb34a840a2b473e7e27f1edbb0f94c7414157ab
+  note: Edmund family 12964, stock 48-659. Radii, apertures, thicknesses and reference focal lengths from export.
+    Coating is identified by band only. Per-surface AR losses are not specified in this model.
+lens_check:
+  tier: prescription
+  digest: bb8670853bd9e9e17e3b7aded035e6efca8546be3ce7f0c54fbbc266ef07b546
+  bfl_error_mm: 0.00202
+  bfl_tolerance_mm: 0.2613

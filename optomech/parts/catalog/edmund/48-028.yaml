@@ -1,0 +1,35 @@
+part_number: 48-028
+vendor: Edmund Optics
+description: 12mm Dia. x 100mm FL Uncoated, UV Plano-Convex Lens
+kind: lens
+optical:
+  wavelength_range_nm:
+  - 200.0
+  - 2200.0
+  coating: Uncoated
+  r1: 45.85
+  r2: .inf
+  thickness: 2.44
+  material: FUSED_SILICA
+  clear_aperture: 11.0
+mechanical:
+  diameter: 12.0
+  edge_thickness: 2.05
+nominal:
+  wavelength_nm: 587.6
+  efl: 100.0
+  bfl: 98.33
+commercial:
+  url: https://www.edmundoptics.eu/p/12mm-dia-x-100mm-fl-uncoated-uv-plano-convex-lens-/8229/
+  checked: '2027-01-01'
+source:
+  url: https://www.edmundoptics.eu/p/12mm-dia-x-100mm-fl-uncoated-uv-plano-convex-lens-/8229/
+  checked: '2027-01-01'
+  table_url: https://www.edmundoptics.eu/Catalog/productfamily/exportproductgridtoexcel?productFamilyID=12410&filterSelections=
+  table_sha256: 1fbe3b087b2a805694978ea7eecaef503628a3f87f509df80f8ce2d00dc96064
+  note: Edmund family 12410, stock 48-028. Radii, apertures, thicknesses and reference focal lengths from export.
+lens_check:
+  tier: prescription
+  digest: 5c91a5ac059fa089dc9e1620cce4c5b84c4d82ccddb490eb8b8c64ec1432a50b
+  bfl_error_mm: 0.005218
+  bfl_tolerance_mm: 0.9833

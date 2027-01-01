@@ -1,0 +1,37 @@
+part_number: LA1509-AB-ML
+vendor: Thorlabs
+description: 'Ø1" N-BK7 Plano-Convex Lens, SM1-Threaded Mount, f = 100 mm, ARC: 400-1100 nm'
+kind: lens
+optical:
+  material: N-BK7
+  r1: 51.5
+  r2: .inf
+  thickness: 3.59
+  clear_aperture: 22.86
+  coating: AB broadband AR
+  wavelength_range_nm:
+  - 400
+  - 1100
+mechanical:
+  diameter: 25.4
+  cell_thread: SM1
+nominal:
+  wavelength_nm: 587.6
+  efl: 99.7
+  bfl: 97.3
+commercial:
+  url: https://www.thorlabs.com/item/LA1509-AB-ML
+  checked: '2027-01-01'
+source:
+  url: https://www.thorlabs.com/item/LA1509-AB-ML
+  checked: '2027-01-01'
+  geometry_from:
+  - LA1509-AB
+  note: Prescription, glass diameter, clear aperture and nominal focal data inferred from LA1509-AB. The listing
+    specifies a SM1 threaded cell. Its shape, seating position and clipping are not modeled. Per-surface coating
+    losses are omitted.
+lens_check:
+  tier: prescription
+  digest: b558dde0ee2ce2912f3b65bec5f13cfbfbeb2862859546c0e02ccda9f00f1edc
+  bfl_error_mm: -0.014824
+  bfl_tolerance_mm: 0.973

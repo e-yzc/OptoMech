@@ -1,0 +1,35 @@
+part_number: 45-223
+vendor: Edmund Optics
+description: 4.0mm Dia. x 4.0mm FL, Uncoated, Plano-Convex Lens
+kind: lens
+optical:
+  wavelength_range_nm:
+  - 350.0
+  - 2300.0
+  coating: Uncoated
+  r1: 3.21
+  r2: .inf
+  thickness: 1.7
+  material: N-LASF44
+  clear_aperture: 3.6
+mechanical:
+  diameter: 4.0
+  edge_thickness: 1.0
+nominal:
+  wavelength_nm: 587.6
+  efl: 4.0
+  bfl: 3.06
+commercial:
+  url: https://www.edmundoptics.eu/p/40mm-dia-x-40mm-fl-uncoated-plano-convex-lens/5705/
+  checked: '2027-01-01'
+source:
+  url: https://www.edmundoptics.eu/p/40mm-dia-x-40mm-fl-uncoated-plano-convex-lens/5705/
+  checked: '2027-01-01'
+  table_url: https://www.edmundoptics.eu/Catalog/productfamily/exportproductgridtoexcel?productFamilyID=12002&filterSelections=
+  table_sha256: 35abe962ffee24f0c74ae4d2d91287c085a61b60bb5ee11aad55ba332dcfcd4f
+  note: Edmund family 12002, stock 45-223. Radii, apertures, thicknesses and reference focal lengths from export.
+lens_check:
+  tier: prescription
+  digest: 94c9c4f17e3c1dbe371c984807cdff3edaece2555f240f5bc8e4be7684036ad8
+  bfl_error_mm: -0.010694
+  bfl_tolerance_mm: 0.06

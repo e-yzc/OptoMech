@@ -1,0 +1,37 @@
+part_number: LB1844-AB
+vendor: Thorlabs
+description: 'N-BK7 Bi-Convex Lens, Ø1/2", f = 50 mm, AR Coated: 400 - 1100 nm'
+kind: lens
+optical:
+  material: N-BK7
+  r1: 51.06
+  r2: -51.06
+  thickness: 2.59
+  clear_aperture: 11.43
+  coating: AB broadband AR
+  wavelength_range_nm:
+  - 400
+  - 1100
+mechanical:
+  diameter: 12.7
+nominal:
+  wavelength_nm: 632.8
+  efl: 50.0
+  bfl: 49.1
+commercial:
+  url: https://www.thorlabs.com/item/LB1844-AB
+  checked: '2027-01-01'
+source:
+  url: https://www.thorlabs.com/item/LB1844-AB
+  checked: '2027-01-01'
+  geometry_from:
+  - LB1844-A
+  - LB1844-B
+  note: Geometry and nominal EFL/BFL inferred from matching LB1844-A and LB1844-B prescriptions. The target listing
+    confirms shape, substrate, diameter, nominal focal length and coating band. Check the target drawing before
+    assembly. Per-surface coating losses are omitted.
+lens_check:
+  tier: prescription
+  digest: 7218147c054747e32cacd04da57d5d2a879fbf23071cd72e1a40b1a6a7dc2526
+  bfl_error_mm: 0.033144
+  bfl_tolerance_mm: 0.49100000000000005

@@ -1,0 +1,37 @@
+part_number: LA1207-C-ML
+vendor: Thorlabs
+description: 'Ø1/2" N-BK7 Plano-Convex Lens, SM05-Threaded Mount, f = 100 mm, ARC: 1050 - 1700 nm'
+kind: lens
+optical:
+  material: N-BK7
+  r1: 51.51
+  r2: .inf
+  thickness: 2.19
+  clear_aperture: 11.43
+  coating: C broadband AR
+  wavelength_range_nm:
+  - 1050
+  - 1700
+mechanical:
+  diameter: 12.7
+  cell_thread: SM05
+nominal:
+  wavelength_nm: 587.6
+  efl: 99.7
+  bfl: 98.2
+commercial:
+  url: https://www.thorlabs.com/item/LA1207-C-ML
+  checked: '2027-01-01'
+source:
+  url: https://www.thorlabs.com/item/LA1207-C-ML
+  checked: '2027-01-01'
+  geometry_from:
+  - LA1207-C
+  note: Prescription, glass diameter, clear aperture and nominal focal data inferred from LA1207-C. The listing
+    specifies a SM05 threaded cell. Its shape, seating position and clipping are not modeled. Per-surface coating
+    losses are omitted.
+lens_check:
+  tier: prescription
+  digest: 3478cff27230d05b7370c621ac620ad6cdf699d81e419baac109a121715c92f8
+  bfl_error_mm: 0.027523
+  bfl_tolerance_mm: 0.9820000000000001

@@ -1,0 +1,35 @@
+part_number: 37-793
+vendor: Edmund Optics
+description: 12.5mm Dia. x 45.0mm FL, Uncoated, Plano-Convex Lens
+kind: lens
+optical:
+  wavelength_range_nm:
+  - 350.0
+  - 2200.0
+  coating: Uncoated
+  r1: 23.26
+  r2: .inf
+  thickness: 2.0
+  material: N-BK7
+  clear_aperture: 11.5
+mechanical:
+  diameter: 12.5
+  edge_thickness: 1.14
+nominal:
+  wavelength_nm: 587.6
+  efl: 45.0
+  bfl: 43.68
+commercial:
+  url: https://www.edmundoptics.eu/p/37793/38880/
+  checked: '2027-01-01'
+source:
+  url: https://www.edmundoptics.eu/p/37793/38880/
+  checked: '2027-01-01'
+  table_url: https://www.edmundoptics.eu/Catalog/productfamily/exportproductgridtoexcel?productFamilyID=12002&filterSelections=
+  table_sha256: 35abe962ffee24f0c74ae4d2d91287c085a61b60bb5ee11aad55ba332dcfcd4f
+  note: Edmund family 12002, stock 37-793. Radii, apertures, thicknesses and reference focal lengths from export.
+lens_check:
+  tier: prescription
+  digest: ac18b2682d20a0c7866956bc88c1e599e5b8744d2df0ee0072532f77e7296a87
+  bfl_error_mm: 0.009308
+  bfl_tolerance_mm: 0.4368

@@ -1,0 +1,35 @@
+part_number: 84-281
+vendor: Edmund Optics
+description: 15mm Dia. x 75mm FL Uncoated, UV Plano-Convex Lens
+kind: lens
+optical:
+  wavelength_range_nm:
+  - 200.0
+  - 2200.0
+  coating: Uncoated
+  r1: 34.39
+  r2: .inf
+  thickness: 3.0
+  material: FUSED_SILICA
+  clear_aperture: 14.0
+mechanical:
+  diameter: 15.0
+  edge_thickness: 2.17
+nominal:
+  wavelength_nm: 587.6
+  efl: 75.0
+  bfl: 72.94
+commercial:
+  url: https://www.edmundoptics.eu/p/15mm-dia-x-75mm-fl-uncoated-uv-plano-convex-lens/27388/
+  checked: '2027-01-01'
+source:
+  url: https://www.edmundoptics.eu/p/15mm-dia-x-75mm-fl-uncoated-uv-plano-convex-lens/27388/
+  checked: '2027-01-01'
+  table_url: https://www.edmundoptics.eu/Catalog/productfamily/exportproductgridtoexcel?productFamilyID=12410&filterSelections=
+  table_sha256: 1fbe3b087b2a805694978ea7eecaef503628a3f87f509df80f8ce2d00dc96064
+  note: Edmund family 12410, stock 84-281. Radii, apertures, thicknesses and reference focal lengths from export.
+lens_check:
+  tier: prescription
+  digest: 954564943a6cc9d74a3386ed62f6bbdb36901337624e3f425f50254a2d0cc740
+  bfl_error_mm: 0.014651
+  bfl_tolerance_mm: 0.7293999999999999

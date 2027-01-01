@@ -1,0 +1,35 @@
+part_number: 63-542
+vendor: Edmund Optics
+description: 10mm Dia. x 100mm FL, Uncoated, Double-Convex Lens
+kind: lens
+optical:
+  wavelength_range_nm:
+  - 350.0
+  - 2200.0
+  coating: Uncoated
+  r1: 102.93
+  r2: -102.93
+  thickness: 2.5
+  material: N-BK7
+  clear_aperture: 9.0
+mechanical:
+  diameter: 10.0
+  edge_thickness: 2.26
+nominal:
+  wavelength_nm: 587.6
+  efl: 100.0
+  bfl: 99.17
+commercial:
+  url: https://www.edmundoptics.eu/p/10mm-dia-x-100mm-fl-uncoated-double-convex-lens/18179/
+  checked: '2027-01-01'
+source:
+  url: https://www.edmundoptics.eu/p/10mm-dia-x-100mm-fl-uncoated-double-convex-lens/18179/
+  checked: '2027-01-01'
+  table_url: https://www.edmundoptics.eu/Catalog/productfamily/exportproductgridtoexcel?productFamilyID=12004&filterSelections=
+  table_sha256: b2802a85fd91339c33f907ca49291d25494687b3a281f90d36d8c01e6444baff
+  note: Edmund family 12004, stock 63-542. Radii, apertures, thicknesses and reference focal lengths from export.
+lens_check:
+  tier: prescription
+  digest: fdaccffe0a284777aaed7fda6a07196937fed0ab71fd6cba5ed4f9b332731bf0
+  bfl_error_mm: 0.000514
+  bfl_tolerance_mm: 0.9917

@@ -1,0 +1,35 @@
+part_number: 17-899
+vendor: Edmund Optics
+description: 100.0mm Dia. x 200.0mm FL, Uncoated, Plano-Convex Lens
+kind: lens
+optical:
+  wavelength_range_nm:
+  - 350.0
+  - 2200.0
+  coating: Uncoated
+  r1: 103.36
+  r2: .inf
+  thickness: 14.0
+  material: N-BK7
+  clear_aperture: 90.0
+mechanical:
+  diameter: 100.0
+  edge_thickness: 1.1
+nominal:
+  wavelength_nm: 587.6
+  efl: 200.0
+  bfl: 190.77
+commercial:
+  url: https://www.edmundoptics.eu/p/1000mm-dia-x-2000mm-fl-uncoated-plano-convex-lens/49199/
+  checked: '2027-01-01'
+source:
+  url: https://www.edmundoptics.eu/p/1000mm-dia-x-2000mm-fl-uncoated-plano-convex-lens/49199/
+  checked: '2027-01-01'
+  table_url: https://www.edmundoptics.eu/Catalog/productfamily/exportproductgridtoexcel?productFamilyID=12002&filterSelections=
+  table_sha256: 35abe962ffee24f0c74ae4d2d91287c085a61b60bb5ee11aad55ba332dcfcd4f
+  note: Edmund family 12002, stock 17-899. Radii, apertures, thicknesses and reference focal lengths from export.
+lens_check:
+  tier: prescription
+  digest: 25a1ed2b4dcdc4fb6bb31a06831eaa2e3b157e93887780a8555c162c19c87d7e
+  bfl_error_mm: 0.000637
+  bfl_tolerance_mm: 1.9077000000000002

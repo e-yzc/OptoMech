@@ -1,0 +1,35 @@
+part_number: 48-280
+vendor: Edmund Optics
+description: 25mm Dia. x 200mm FL Uncoated, UV Plano-Convex Lens
+kind: lens
+optical:
+  wavelength_range_nm:
+  - 200.0
+  - 2200.0
+  coating: Uncoated
+  r1: 91.68
+  r2: .inf
+  thickness: 2.88
+  material: FUSED_SILICA
+  clear_aperture: 24.0
+mechanical:
+  diameter: 25.0
+  edge_thickness: 2.02
+nominal:
+  wavelength_nm: 587.6
+  efl: 200.0
+  bfl: 198.02
+commercial:
+  url: https://www.edmundoptics.eu/p/25mm-dia-x-200mm-fl-uncoated-uv-plano-convex-lens/8520/
+  checked: '2027-01-01'
+source:
+  url: https://www.edmundoptics.eu/p/25mm-dia-x-200mm-fl-uncoated-uv-plano-convex-lens/8520/
+  checked: '2027-01-01'
+  table_url: https://www.edmundoptics.eu/Catalog/productfamily/exportproductgridtoexcel?productFamilyID=12410&filterSelections=
+  table_sha256: 1fbe3b087b2a805694978ea7eecaef503628a3f87f509df80f8ce2d00dc96064
+  note: Edmund family 12410, stock 48-280. Radii, apertures, thicknesses and reference focal lengths from export.
+lens_check:
+  tier: prescription
+  digest: 98cd387d4aeffa25fc867e6ef32b1364018e39c15532ae12bd0adb7c0958e468
+  bfl_error_mm: -0.021879
+  bfl_tolerance_mm: 1.9802000000000002

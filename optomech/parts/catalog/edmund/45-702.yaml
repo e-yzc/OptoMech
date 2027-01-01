@@ -1,0 +1,36 @@
+part_number: 45-702
+vendor: Edmund Optics
+description: 9.0mm Dia. x -27 FL, Uncoated, UV Plano-Concave Lens
+kind: lens
+optical:
+  wavelength_range_nm:
+  - 200.0
+  - 2200.0
+  coating: Uncoated
+  r1: -12.4
+  r2: .inf
+  thickness: 2.0
+  material: FUSED_SILICA
+  clear_aperture: 8.1
+mechanical:
+  diameter: 9.0
+nominal:
+  wavelength_nm: 587.6
+  efl: -27.0
+  bfl: -28.42
+  edge_thickness: 2.73
+commercial:
+  url: https://www.edmundoptics.eu/p/90mm-dia-x27-fl-uncoated-uv-plano-concave-lens/6166/
+  checked: '2027-01-01'
+source:
+  url: https://www.edmundoptics.eu/p/90mm-dia-x27-fl-uncoated-uv-plano-concave-lens/6166/
+  checked: '2027-01-01'
+  table_url: https://www.edmundoptics.eu/Catalog/productfamily/exportproductgridtoexcel?productFamilyID=12414&filterSelections=
+  table_sha256: 23c42358eaf08aadf05bec3113068846d484b81f0bd4ffd855b135f80edb8bea
+  note: Edmund family 12414, stock 45-702. Radii, apertures, thicknesses and reference focal lengths from export.
+    Published edge differs from the prescription by 0.115 mm. Verify retention.
+lens_check:
+  tier: prescription
+  digest: 02b91525ca1d83e2a227d7a4606df4372f58f5b6917c1625fd1012f7eb12238c
+  bfl_error_mm: 0.001764
+  bfl_tolerance_mm: 0.2842

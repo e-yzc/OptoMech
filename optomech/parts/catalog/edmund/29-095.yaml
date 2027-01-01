@@ -1,0 +1,35 @@
+part_number: 29-095
+vendor: Edmund Optics
+description: 50.8mm Dia. x 76.2mm FL, Uncoated, Plano-Convex Lens
+kind: lens
+optical:
+  wavelength_range_nm:
+  - 350.0
+  - 2200.0
+  coating: Uncoated
+  r1: 39.38
+  r2: .inf
+  thickness: 11.0
+  material: N-BK7
+  clear_aperture: 49.3
+mechanical:
+  diameter: 50.8
+  edge_thickness: 1.71
+nominal:
+  wavelength_nm: 587.6
+  efl: 76.2
+  bfl: 68.95
+commercial:
+  url: https://www.edmundoptics.eu/p/508mm-dia-x-762mm-fl-uncoated-plano-convex-lens/52715/
+  checked: '2027-01-01'
+source:
+  url: https://www.edmundoptics.eu/p/508mm-dia-x-762mm-fl-uncoated-plano-convex-lens/52715/
+  checked: '2027-01-01'
+  table_url: https://www.edmundoptics.eu/Catalog/productfamily/exportproductgridtoexcel?productFamilyID=12002&filterSelections=
+  table_sha256: 35abe962ffee24f0c74ae4d2d91287c085a61b60bb5ee11aad55ba332dcfcd4f
+  note: Edmund family 12002, stock 29-095. Radii, apertures, thicknesses and reference focal lengths from export.
+lens_check:
+  tier: prescription
+  digest: 91ae3309b07257169431072414731d611d379efc0b28d527574804c5593f81cc
+  bfl_error_mm: -0.002197
+  bfl_tolerance_mm: 0.6895

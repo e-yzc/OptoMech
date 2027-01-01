@@ -1,0 +1,36 @@
+part_number: 49-990
+vendor: Edmund Optics
+description: 9mm Dia. x 36mm FL, UV-AR Coated, UV Double-Convex Lens
+kind: lens
+optical:
+  wavelength_range_nm:
+  - 250.0
+  - 425.0
+  coating: UV-AR (250-425nm)
+  r1: 32.69
+  r2: -32.69
+  thickness: 2.0
+  material: FUSED_SILICA
+  clear_aperture: 8.1
+mechanical:
+  diameter: 9.0
+  edge_thickness: 1.38
+nominal:
+  wavelength_nm: 587.6
+  efl: 36.0
+  bfl: 35.31
+commercial:
+  url: https://www.edmundoptics.eu/p/9mm-dia-x-36mm-fl-uv-ar-coated-uv-double-convex-lens/10517/
+  checked: '2027-01-01'
+source:
+  url: https://www.edmundoptics.eu/p/9mm-dia-x-36mm-fl-uv-ar-coated-uv-double-convex-lens/10517/
+  checked: '2027-01-01'
+  table_url: https://www.edmundoptics.eu/Catalog/productfamily/exportproductgridtoexcel?productFamilyID=12412&filterSelections=
+  table_sha256: 6a5f5be14385fa39172dd494dfedcdd62ef7deca621412ce786176cdd9c2ae77
+  note: Edmund family 12412, stock 49-990. Radii, apertures, thicknesses and reference focal lengths from export.
+    Coating is identified by band only. Per-surface AR losses are not specified in this model.
+lens_check:
+  tier: prescription
+  digest: 2a7b2587e00baad0950a1e461b0d02e121585fc7d903bcc609d427fdb1352d7f
+  bfl_error_mm: -0.004376
+  bfl_tolerance_mm: 0.3531

@@ -1,0 +1,36 @@
+part_number: 38-246
+vendor: Edmund Optics
+description: 12.7mm Dia. x 40.0mm FL, MgF2 Coated, Plano-Convex Lens
+kind: lens
+optical:
+  wavelength_range_nm:
+  - 400.0
+  - 700.0
+  coating: MgF2 (400-700nm)
+  r1: 20.67
+  r2: .inf
+  thickness: 2.3
+  material: N-BK7
+  clear_aperture: 11.7
+mechanical:
+  diameter: 12.7
+  edge_thickness: 1.3
+nominal:
+  wavelength_nm: 587.6
+  efl: 40.0
+  bfl: 38.48
+commercial:
+  url: https://www.edmundoptics.eu/p/127mm-dia-x-400mm-fl-mgf2-coated-plano-convex-lens/39192/
+  checked: '2027-01-01'
+source:
+  url: https://www.edmundoptics.eu/p/127mm-dia-x-400mm-fl-mgf2-coated-plano-convex-lens/39192/
+  checked: '2027-01-01'
+  table_url: https://www.edmundoptics.eu/Catalog/productfamily/exportproductgridtoexcel?productFamilyID=13462&filterSelections=
+  table_sha256: 252eccebe309b41b5c2c1506271ee3291e27428cd0a23b5ea5daa7d5580c3687
+  note: Edmund family 13462, stock 38-246. Radii, apertures, thicknesses and reference focal lengths from export.
+    Coating is identified by band only. Per-surface AR losses are not specified in this model.
+lens_check:
+  tier: prescription
+  digest: c7e607e41d8da85666124d0252c03228c8527973e5e0f5f545124ee464fe475b
+  bfl_error_mm: -0.000103
+  bfl_tolerance_mm: 0.3848

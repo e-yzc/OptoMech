@@ -1,0 +1,36 @@
+part_number: 22-198
+vendor: Edmund Optics
+description: 9mm Dia. x 18mm FL, VIS-EXT Coated, UV Double-Convex Lens
+kind: lens
+optical:
+  wavelength_range_nm:
+  - 350.0
+  - 700.0
+  coating: VIS-EXT (350-700nm)
+  r1: 16.09
+  r2: -16.09
+  thickness: 2.6
+  material: FUSED_SILICA
+  clear_aperture: 8.1
+mechanical:
+  diameter: 9.0
+  edge_thickness: 1.32
+nominal:
+  wavelength_nm: 587.6
+  efl: 18.0
+  bfl: 17.09
+commercial:
+  url: https://www.edmundoptics.eu/p/9mm-dia-x-18mm-fl-vis-ext-coated-uv-double-convex-lens/48229/
+  checked: '2027-01-01'
+source:
+  url: https://www.edmundoptics.eu/p/9mm-dia-x-18mm-fl-vis-ext-coated-uv-double-convex-lens/48229/
+  checked: '2027-01-01'
+  table_url: https://www.edmundoptics.eu/Catalog/productfamily/exportproductgridtoexcel?productFamilyID=12412&filterSelections=
+  table_sha256: 6a5f5be14385fa39172dd494dfedcdd62ef7deca621412ce786176cdd9c2ae77
+  note: Edmund family 12412, stock 22-198. Radii, apertures, thicknesses and reference focal lengths from export.
+    Coating is identified by band only. Per-surface AR losses are not specified in this model.
+lens_check:
+  tier: prescription
+  digest: 90ac8bb89bf92b1349e269d024e83d910cb977ffefad77b5edee7376df4b18d7
+  bfl_error_mm: 0.000493
+  bfl_tolerance_mm: 0.1709

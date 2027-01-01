@@ -1,0 +1,35 @@
+part_number: 63-558
+vendor: Edmund Optics
+description: 30mm Dia. x 100mm FL, Uncoated, Double-Convex Lens
+kind: lens
+optical:
+  wavelength_range_nm:
+  - 350.0
+  - 2200.0
+  coating: Uncoated
+  r1: 102.5
+  r2: -102.5
+  thickness: 5.0
+  material: N-BK7
+  clear_aperture: 29.0
+mechanical:
+  diameter: 30.0
+  edge_thickness: 2.79
+nominal:
+  wavelength_nm: 587.6
+  efl: 100.0
+  bfl: 98.34
+commercial:
+  url: https://www.edmundoptics.eu/p/30mm-dia-x-100mm-fl-uncoated-double-convex-lens/18193/
+  checked: '2027-01-01'
+source:
+  url: https://www.edmundoptics.eu/p/30mm-dia-x-100mm-fl-uncoated-double-convex-lens/18193/
+  checked: '2027-01-01'
+  table_url: https://www.edmundoptics.eu/Catalog/productfamily/exportproductgridtoexcel?productFamilyID=12004&filterSelections=
+  table_sha256: b2802a85fd91339c33f907ca49291d25494687b3a281f90d36d8c01e6444baff
+  note: Edmund family 12004, stock 63-558. Radii, apertures, thicknesses and reference focal lengths from export.
+lens_check:
+  tier: prescription
+  digest: 5847cbd8412216f9ad3e3de3ba9960627f3bfe9f3658266ddcfeb3ed858c51e0
+  bfl_error_mm: -0.002755
+  bfl_tolerance_mm: 0.9834

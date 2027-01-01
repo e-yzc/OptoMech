@@ -1,0 +1,36 @@
+part_number: LA1433-633
+vendor: Thorlabs
+description: f = 150.0 mm, Ø1", N-BK7 Plano-Convex Lens, 633 nm V-Coat
+kind: lens
+optical:
+  material: N-BK7
+  r1: 77.3
+  r2: .inf
+  thickness: 3.05
+  clear_aperture: 22.86
+  coating: 633 V-Coat
+  coating_lines_nm:
+  - 633
+mechanical:
+  diameter: 25.4
+nominal:
+  wavelength_nm: 587.6
+  efl: 149.5
+  bfl: 147.5
+commercial:
+  url: https://www.thorlabs.com/item/LA1433-633
+  checked: '2027-01-01'
+source:
+  url: https://www.thorlabs.com/item/LA1433-633
+  checked: '2027-01-01'
+  geometry_from:
+  - LA1433-A
+  - LA1433-B
+  note: Geometry and nominal EFL/BFL inferred from matching LA1433-A and LA1433-B prescriptions. The target listing
+    confirms shape, substrate, diameter, nominal focal length and coating lines. Check the target drawing before
+    assembly. Per-surface coating losses are omitted.
+lens_check:
+  tier: prescription
+  digest: 10bba4ca28c259826049dfbd7cd14feddab94ac763fc22a77d19abdca1da5ce9
+  bfl_error_mm: 0.063941
+  bfl_tolerance_mm: 1.475

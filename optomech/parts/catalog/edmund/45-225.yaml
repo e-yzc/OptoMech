@@ -1,0 +1,35 @@
+part_number: 45-225
+vendor: Edmund Optics
+description: 4.0mm Dia. x 8.0mm FL, Uncoated, Plano-Convex Lens
+kind: lens
+optical:
+  wavelength_range_nm:
+  - 390.0
+  - 2000.0
+  coating: Uncoated
+  r1: 5.36
+  r2: .inf
+  thickness: 1.39
+  material: N-BAF10
+  clear_aperture: 3.6
+mechanical:
+  diameter: 4.0
+  edge_thickness: 1.0
+nominal:
+  wavelength_nm: 587.6
+  efl: 8.0
+  bfl: 7.17
+commercial:
+  url: https://www.edmundoptics.eu/p/40mm-dia-x-80mm-fl-uncoated-plano-convex-lens/5707/
+  checked: '2027-01-01'
+source:
+  url: https://www.edmundoptics.eu/p/40mm-dia-x-80mm-fl-uncoated-plano-convex-lens/5707/
+  checked: '2027-01-01'
+  table_url: https://www.edmundoptics.eu/Catalog/productfamily/exportproductgridtoexcel?productFamilyID=12002&filterSelections=
+  table_sha256: 35abe962ffee24f0c74ae4d2d91287c085a61b60bb5ee11aad55ba332dcfcd4f
+  note: Edmund family 12002, stock 45-225. Radii, apertures, thicknesses and reference focal lengths from export.
+lens_check:
+  tier: prescription
+  digest: 2a1a5fb0dbb94841a1d205a7dab0b5cef91f0f3fbf78f85b87da24bd191c9ffc
+  bfl_error_mm: -0.002651
+  bfl_tolerance_mm: 0.0717

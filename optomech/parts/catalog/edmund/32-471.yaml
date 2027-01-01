@@ -1,0 +1,35 @@
+part_number: 32-471
+vendor: Edmund Optics
+description: 6.0mm Dia. x 12.0mm FL Uncoated, Plano-Convex Lens
+kind: lens
+optical:
+  wavelength_range_nm:
+  - 350.0
+  - 2200.0
+  coating: Uncoated
+  r1: 6.2
+  r2: .inf
+  thickness: 1.6
+  material: N-BK7
+  clear_aperture: 5.4
+mechanical:
+  diameter: 6.0
+  edge_thickness: 0.83
+nominal:
+  wavelength_nm: 587.6
+  efl: 12.0
+  bfl: 10.94
+commercial:
+  url: https://www.edmundoptics.eu/p/60mm-dia-x-120mm-fl-uncoated-plano-convex-lens/2356/
+  checked: '2027-01-01'
+source:
+  url: https://www.edmundoptics.eu/p/60mm-dia-x-120mm-fl-uncoated-plano-convex-lens/2356/
+  checked: '2027-01-01'
+  table_url: https://www.edmundoptics.eu/Catalog/productfamily/exportproductgridtoexcel?productFamilyID=12002&filterSelections=
+  table_sha256: 35abe962ffee24f0c74ae4d2d91287c085a61b60bb5ee11aad55ba332dcfcd4f
+  note: Edmund family 12002, stock 32-471. Radii, apertures, thicknesses and reference focal lengths from export.
+lens_check:
+  tier: prescription
+  digest: 7dcf22a09e9b8b88bf44fe8001121be81dd3337bbcd21f97ffa933c55b04aef5
+  bfl_error_mm: 0.002081
+  bfl_tolerance_mm: 0.1094

@@ -1,0 +1,35 @@
+part_number: 65-254
+vendor: Edmund Optics
+description: 1.5mm Dia. x 2.0mm FL, Uncoated, Plano-Convex Lens
+kind: lens
+optical:
+  wavelength_range_nm:
+  - 380.0
+  - 2500.0
+  coating: Uncoated
+  r1: 1.7
+  r2: .inf
+  thickness: 0.8
+  material: N-LASF9
+  clear_aperture: 1.0
+mechanical:
+  diameter: 1.5
+  edge_thickness: 0.63
+nominal:
+  wavelength_nm: 587.6
+  efl: 2.0
+  bfl: 1.57
+commercial:
+  url: https://www.edmundoptics.eu/p/15mm-dia-x-20mm-fl-uncoated-plano-convex-lens/19896/
+  checked: '2027-01-01'
+source:
+  url: https://www.edmundoptics.eu/p/15mm-dia-x-20mm-fl-uncoated-plano-convex-lens/19896/
+  checked: '2027-01-01'
+  table_url: https://www.edmundoptics.eu/Catalog/productfamily/exportproductgridtoexcel?productFamilyID=12002&filterSelections=
+  table_sha256: 35abe962ffee24f0c74ae4d2d91287c085a61b60bb5ee11aad55ba332dcfcd4f
+  note: Edmund family 12002, stock 65-254. Radii, apertures, thicknesses and reference focal lengths from export.
+lens_check:
+  tier: prescription
+  digest: bc8b135ade3dd146ceb5b3736f04958ace7615df4e3d770f493995f68db896cc
+  bfl_error_mm: -0.002966
+  bfl_tolerance_mm: 0.06

@@ -196,6 +196,14 @@ def build(scene, *, frozen_bases: dict | None = None, assembly_hardware: bool = 
                                       anchor=(o["center"][0], o["center"][1], o["center"][2] - o["size"][2] / 2)))
     out["shapes"].extend(replace(s) for s in scene.extra_blockers)
     for el in scene.elements:
+        if el.type == "lens" and el.part and "lens_check" in catalog.load_part(el.part):
+            lens = catalog.load_part(el.part)
+            lens_warning = ("models glass only. The threaded cell, its clipping and its clearances are omitted."
+                       if "cell_thread" in lens["mechanical"] else
+                       "has no verified STEP geometry. Check rim dimensions and retention before assembly.")
+            out["diagnostics"].append(f"'{el.name}': {el.part} {lens_warning}")
+            if "geometry_from" in lens["source"]:
+                out["diagnostics"].append(f"'{el.name}': prescription inferred from related SKUs. Check the target drawing.")
         if el.type == "ideal_lens" and el.part:
             out["diagnostics"].append(f"'{el.name}': ideal objective pupil. Position is the thin lens plane. "
                                       "Aberrations and internal barrel clipping are omitted.")
