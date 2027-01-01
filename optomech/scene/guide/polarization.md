@@ -25,10 +25,15 @@ A source without a `polarization` key in such a scene is unpolarized: it is trac
 polarized along its local x and along its local y, each with half the power. The two copies never interfere: their
 powers add, at a detector as in a field.
 
-A ray that leaves its source off the axis carries the source's polarization in the source's local x and y made
+By default a ray that leaves its source off the axis carries the source's polarization in the source's local x and y made
 square to it: x projected across the ray, y = ray x x. A ray along local x itself (a `rays` source's `direction:
 [1, 0, 0]`, within 1e-6 rad) takes y projected across it instead, and x' = y x ray: E along local x becomes E along
 -z (the source's axis reversed) for a ray along +x.
+
+Gaussian sources with `polarization_basis: lp01` and FC launches instead use
+the shortest rotation from local z to each ray. This preserves the radial and
+azimuthal polarization directions and reverses the detector rotation below.
+Use this convention for reciprocal single-mode launch and collection.
 
 The polarization elements are thin ideal planes, as a `filter`: no glass thickness, index or Fresnel reflection in
 the trace. Their angles are in the element's local x (horizontal) and y (up), from x toward y, as for a source:

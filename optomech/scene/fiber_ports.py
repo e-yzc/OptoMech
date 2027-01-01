@@ -96,7 +96,8 @@ def fiber_source(spec: dict, defaults: dict) -> Source:
     if "mount" in spec:
         port.plate.mount = {**defaults, **_part_numbers(spec["mount"], who)}
     beam = {k: v for k, v in spec.items() if k in _SOURCE_KEYS - {"yaw_deg", "pitch_deg"}}
-    beam.update(position=port.tip, axis=port.end.launch_axis, waist_diameter=port.end.waist_diameter_mm)
+    beam.update(position=port.tip, axis=port.end.launch_axis, waist_diameter=port.end.waist_diameter_mm,
+                polarization_basis="lp01")
     src = _build_source(beam)
     src.power *= port.end.transmission
     src.fiber_port = port

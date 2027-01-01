@@ -74,7 +74,22 @@ std::optional<Jones> source_polarization(const Value& spec) {
     return Jones{x/norm, y/norm};
 }
 
-std::pair<Vec, Vec> launch_basis(const Vec& direction, const Frame& frame) {
+std::pair<Vec, Vec> launch_basis(const Vec& direction, const Frame& frame, bool reciprocal) {
+    if (reciprocal) {
+        // Invert detector_jones on the forward Gaussian hemisphere. The shortest
+        // rotation from z to d takes transverse u to u - (u.d)(z+d)/(1+z.d).
+        const Vec& z = frame[2];
+        auto dot = [&](const Vec& v) {
+            return v[0]*direction[0] + v[1]*direction[1] + v[2]*direction[2];
+        };
+        const double denom = 1 + dot(z);
+        auto rotate = [&](Vec u) {
+            const double a = dot(u) / denom;
+            for (int i = 0; i < 3; ++i) u[i] -= a * (z[i] + direction[i]);
+            return u;
+        };
+        return {rotate(frame[0]), rotate(frame[1])};
+    }
     Vec x = across(frame[0], direction);
     const double sine = length(x);
     if (sine < 1e-6) {
@@ -112,7 +127,7 @@ void polarize_launch(Scene& scene, const std::vector<bool>& selected) {
                 r.id = physics::I(i);
                 r.copy = std::int8_t(copy);
                 if (!s.polarization) r.power *= .5;
-                auto basis = launch_basis(r.dir, frame);
+                auto basis = launch_basis(r.dir, frame, s.reciprocal_basis);
                 auto field = [&](int k) { return j[0]*basis.first[k] + j[1]*basis.second[k]; };
                 Complex a = field(0), b = field(1), c = field(2);
                 r.field = {a.real(), a.imag(), b.real(), b.imag(), c.real(), c.imag()};

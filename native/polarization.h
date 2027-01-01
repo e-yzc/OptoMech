@@ -5,7 +5,7 @@ namespace optomech {
 using Complex = std::complex<double>;
 
 // Local transverse axes, rotated into the plane perpendicular to this launch.
-std::pair<Vec, Vec> launch_basis(const Vec& direction, const Frame& frame);
+std::pair<Vec, Vec> launch_basis(const Vec& direction, const Frame& frame, bool reciprocal);
 std::array<double, 4> pbs_shares(double transmission_ratio, double reflection_ratio);
 std::pair<double, double> phase_components(double deg);
 Jones detector_jones(const std::array<Complex, 3>& local_field, const Vec& direction);

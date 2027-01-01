@@ -116,7 +116,7 @@ def test_native_ghost_paths_are_separate():
 
 
 def test_native_polarization_and_incoherent_copies():
-    for name in ("polarization", "michelson"):
+    for name in ("polarization", "michelson", "jones_confocal", "jones_circular"):
         path = EXAMPLES / f"{name}.yaml"
         report = geometric_trace(path, hits=True)
         reference = trace(load_scene(path), wave=False, record_paths=True)

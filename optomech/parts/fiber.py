@@ -185,7 +185,7 @@ class FiberEnd:
 
         power = _positive({"guided_power": guided_power}, "guided_power", "fibre end")
         return dict(name=name, type="gaussian", position=self._scene_position(position), axis=list(self.launch_axis),
-                    wavelength_nm=self.wavelength_nm, waist_diameter=self.waist_diameter_mm,
+                    wavelength_nm=self.wavelength_nm, waist_diameter=self.waist_diameter_mm, polarization_basis="lp01",
                     rays=rays, power=power * self.transmission)
 
     def detector(self, name: str, position, *, diameter_mm: float | None = None) -> dict:

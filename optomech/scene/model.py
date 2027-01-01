@@ -221,6 +221,9 @@ class Source:
     bundle_rows: np.ndarray | None = field(default=None, repr=False, compare=False)
     aim: PupilAim | None = None
     fiber_port: FiberPort | None = None
+    # LP01 fibre launch. Undo the receiver's shortest rotation
+    # onto the detector plane instead of projecting x across the ray.
+    reciprocal_basis: bool = False
 
     @property
     def coherence_length_mm(self) -> float | None:

@@ -24,7 +24,7 @@ struct Source {
     std::size_t first_ray = 0, count = 0;
     physics::I wavelength_index = 0;
     double waist_diameter = 0, waist_position = 0, power = 1;
-    bool wave = false, monitor_only = false;
+    bool wave = false, monitor_only = false, reciprocal_basis = false;
     std::optional<Jones> polarization;
     field::Launch launch;
     double coherence_mm = 0;
