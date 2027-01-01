@@ -76,7 +76,7 @@ void Study::prepare_ordered(const Value& root, const Value& spec, Records& recor
     const double count=spec.num("rays_per_wavelength",200);
     require(count>=1 && count<=1000000 && std::floor(count)==count,"invalid rays_per_wavelength");
     rays=size_t(count);
-    const auto& angles=system && !spec.has("fields_deg") ? root : spec;
+    const auto& angles=spec.has("fields_deg") ? spec : root;
     if (angles.has("fields_deg")) {
         for (const auto& field:angles.get("fields_deg").list()) {
             const auto& xy=field.list();

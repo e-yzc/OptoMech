@@ -119,6 +119,11 @@ def check(folder: Path, *, cad: bool = True, native: bool = False, split: bool =
     refocus = json.loads(run("tolerance", prescription, "--compensate"))
     assert refocus["kind"] == "sequential" and refocus["rays_per_trial"] == 1200
     assert refocus["passed"] < refocus["aligned"]["passed"] and not refocus["invalid_geometry"]
+    inherited = folder / "inherited.yaml"
+    inherited.write_text(prescription.read_text(encoding="utf-8").replace(
+        "  fields_deg: [[0, 0], [1, 0]]\n", "") + "\nfields_deg: [[0, 0], [4, 2]]\n", encoding="utf-8")
+    coverage = json.loads(run("tolerance", inherited))
+    assert coverage["rays_per_trial"] == 1200 and not coverage["nominal"]["passed"]
     fixed_pair = json.loads(run("sequential", prescription))
     assert abs(fixed_pair["by_source"]["source_1"]["rms_radius_mm"] -
                refocus["nominal"]["measurements"][0]["value"]) < 1e-10
@@ -181,6 +186,24 @@ optimize:
                           "--rays", "512", "--draft-rays", "64"))["optimization"]
     assert warm["draft"]["used"] and warm["draft"]["candidate_merit"] < warm["draft"]["original_merit"]
     assert warm["converged"]
+    run("sequential", EXAMPLES / "sequential/pair.yaml", "--optimize", "grid.yaml",
+        "--trace-field-deg", "0", "0", "--trace-field-deg", "-1", "2")
+    grid = json.loads(run("sequential", "grid.yaml"))
+    assert [row["field_deg"] for row in grid["fields"]] == [[0, 0], [-1, 2]]
+    run("sequential", EXAMPLES / "thermal/barrel.yaml", "--optimize", "barrel-solved.yaml",
+        "--rays", "64", "--trace-field-deg", "0", "0", "--trace-field-deg", "1", "0")
+    barrel = json.loads((folder / "barrel-solved.yaml").read_text(encoding="utf-8"))
+    assert barrel["fields_deg"] == [[0, 0], [1, 0]]
+    assert barrel["tolerancing"]["errors"] and barrel["thermal"]["cases"] and barrel["barrel"]["spacers"]
+    combined = folder / "combined.yaml"
+    combined.write_text(prescription.read_text(encoding="utf-8") + """
+optimize:
+  variables:
+    - {of: rear, vary: gap_after, bounds: [40, 48]}
+""", encoding="utf-8")
+    solve = ("sequential", combined, "--optimize", "with-study.yaml", "--rays", "64")
+    assert "tolerancing study" in json.loads(run(*solve, status=2))["error"]
+    assert not (folder / "with-study.yaml").exists()
     chosen = json.loads(run("sequential", "pair-solved.yaml", "--geometry-only"))
     assert chosen["geometry_only"] and chosen["image_gap_mm"] == design["image_gap_mm"]
     image = json.loads(run("irradiance", scene, "cam_reflected", "--bins", "8", "8", "--batch-size", "17"))
@@ -234,6 +257,15 @@ elements:
         return
     assert "error" in json.loads(run("trace", scene, "--cad", status=2))
     (root / "offline").rename(runtime)
+    loss = run("sequential", prescription, "--optimize", "lost.yaml", "--focus-gap-mm", "39", "45",
+               "--aiming", "iterative", "--rays", "32", status=2)
+    assert "tolerancing" in json.loads(loss)["error"] and not (folder / "lost.yaml").exists()
+    conflict = run("sequential", EXAMPLES / "sequential/pair.yaml", "--optimize", "conflict.yaml",
+                   "--focus-gap-mm", "39", "45", "--rays", "32", status=2)
+    assert "optimize plan" in json.loads(conflict)["error"] and not (folder / "conflict.yaml").exists()
+    run(*solve)
+    assert "tolerancing:" in (folder / "with-study.yaml").read_text(encoding="utf-8")
+    assert json.loads(run("tolerance", "with-study.yaml"))["kind"] == "sequential"
     env["OPTOMECH_REQUIRE_NATIVE"] = "1"
     assert json.loads(run("trace", EXAMPLES / "michelson.yaml", "--no-cad"))["detectors"]["cam"]
     assert "native execution required" in json.loads(run("trace", scene, "--png", "plot.png", status=2))["error"]

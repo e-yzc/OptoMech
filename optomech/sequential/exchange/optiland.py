@@ -17,6 +17,8 @@ def _meridian_radius(value: float) -> float:
 
 
 def to_optiland(system: System) -> dict:
+    if any(s.coordinate_break and s.comment for s in system.surfaces):
+        raise SceneError("Optiland cannot preserve coordinate break comments")
     if not system.entrance_pupil_mm or not any(s.stop for s in system.surfaces):
         raise SceneError("Optiland export needs entrance_pupil_mm and a stop")
     rows: list[dict] = []

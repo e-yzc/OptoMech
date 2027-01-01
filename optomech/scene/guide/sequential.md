@@ -249,7 +249,16 @@ Optimization requires an unvignetted pupil at every sampled field.
 In Python, use `pair.trace_fields([(0, 0), (2, 0)])` and
 `pair.optimize(fields_deg=[(0, 0), (2, 0)])`. For MCP, pass
 `fields_deg=[[0, 0], [2, 0]]`. The report gives the fields in request order.
-The bench export describes the axial setup.
+Saved singlet and surface solutions retain the evaluated `fields_deg` and
+`field_weights`. A fresh geometric trace or optimization uses that grid.
+Explicit runtime pairs replace the entire grid with equally weighted fields,
+even when the angles match. To optimize with unequal weights, put both lists
+in YAML and omit the runtime override. For example, use
+`fields_deg: [[1, -3], [-2, 1]]` and `field_weights: [0.25, 2]`. Objective
+weights are shared in proportion to these weights. All sampled fields
+still need to pass the pupil checks. Imaging uses its own single field.
+A legacy singlet file without a grid remains axial. Earlier readers may
+reject the new keys. Bench export describes only the axial setup.
 
 For each field, look under `by_source` for each colour's `aberrations`.
 
@@ -462,11 +471,42 @@ MCP `sequential_design` accepts `configurations` or `optimize=true` with
 Surface YAML and Optiland JSON support biconics, annuli and spiders for
 geometric tracing and irradiance. Singlet, ZMX and SEQ export, surface
 optimization, tolerancing and diffraction do not support these rows.
-Use `--strict` to reject conversion warnings. Vendor macros, solves,
+The Python and CAD drivers retain tolerancing studies when saving
+optimized prescriptions in the same schema. The standalone core CLI
+rejects a combined study and optimization save before creating output.
+Iterative focus of a singlet changes to a surface table, so it rejects a
+save with lens-based tolerancing targets. Use a surface study for iterative
+focus. Singlet studies inherit the saved grid unless `tolerancing.fields_deg`
+overrides it. Recheck study limits against the new nominal geometry.
+Surface YAML retains warnings from unrecognized vendor commands. Strict
+export rejects a subsequent conversion that would discard these warnings.
+
+A tolerancing study survives YAML conversion within the same schema
+(use `--native` for a singlet input). Changing schemas can change the
+identifiers used by study variables. Cross-schema and vendor conversions
+warn about omitted studies. Recreate errors, compensators and requirements.
+Conversion reports include `diagnostics` with the property, disposition,
+source and exported values, reason and required action alongside `warnings`.
+Use `--strict` to reject conversion warnings before writing a file.
+See [reference packets](../../../docs/exchange-verification.md) for a repeatable comparison. Vendor macros, solves,
 configuration tables, arbitrary coating stacks, other noncircular apertures
 and non-sequential objects remain outside this exchange. CODE V export
 supports even terms from A4 through A20. Check glass names, apertures and
 ray results in the destination program before relying on a conversion.
+
+Zemax import checks named catalog glasses against `GCAT`. If multiple
+catalogs match a glass such as SF4, narrow the list to the intended catalog.
+Zemax export also rejects ambiguous glass names. CODE V qualifies each
+catalog glass separately, for example `SF4_HIKARI` and `SF4_SCHOTT`.
+Import rejects ambiguous bare CODE V names and unavailable catalog
+qualifiers. Use the catalog that supplied the actual glass.
+
+Optiland JSON identifies fused silica by the Malitson SiO2 data and BGG
+by the Zelmon data in the misc catalog. CODE V and Optiland fold coordinate
+breaks into physical placements. If a break carries a comment, strict
+conversion refuses to write. Otherwise the conversion diagnostics list
+each omitted comment with its original surface number. Surface YAML and
+ZMX keep the annotated breaks.
 
 ## Aim at the physical stop
 
@@ -477,6 +517,9 @@ stop disk uniformly in area. With `aiming_reference: stop` the physical
 the on-axis primary ray at the positive y edge of the entrance pupil
 sets `aiming_radius_mm` at the stop for every wavelength. Optiland imports
 use this reference for implicit stops and explicit iterative imports.
+Surface YAML and Optiland metadata keep the reference even with paraxial
+aiming. Singlet YAML, ZMX and SEQ omit a marginal reference with a warning.
+Use strict conversion to reject that loss.
 This calculation leaves physical clipping apertures unchanged.
 Native tolerancing requires a fixed pupil and physical stop reference.
 The native solver starts at the paraxial pupil, traces to the stop in its
@@ -528,7 +571,9 @@ With an `optimize` block, `--optimize` applies the
 Inspect the stop reason, convergence, selected values and active bounds.
 Keep the saved YAML to retain the plan and aiming choice. Conversion to
 vendor formats exports fixed geometry and warns about omitted settings.
-To vary just the image gap on a table without a plan, use `--focus-gap-mm`.
+Use `--focus-gap-mm` only on a prescription without an optimization plan.
+For either singlets or surface tables, make a separate copy without the
+`optimize` block before running a focus-only sweep.
 
 Imaging uses a scalar reference sphere and an FFT of the complex pupil.
 The PSF is computed before sensor cropping. The first field supplies the

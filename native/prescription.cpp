@@ -127,12 +127,33 @@ void Prescription::check_clearance() const {
 }
 
 Prescription prescription(const Value& root) {
-    root.keys({"kind","name","entrance_pupil_mm","wavelengths_nm","lenses","optimize","tolerancing","barrel","thermal"});
+    root.keys({"kind","name","entrance_pupil_mm","wavelengths_nm","lenses","optimize","tolerancing","barrel","thermal","fields_deg","field_weights"});
     if (root.has("thermal")) check(root.has("barrel") && root.get("thermal").is_map(),
                                    "use thermal command for a thermal prescription without a barrel");
     if (root.has("tolerancing")) check(root.get("tolerancing").is_map(),"expected tolerancing mapping");
     check(root.str("kind") == "sequential", "expected kind: sequential");
     Prescription p{name_of(root), positive(root.get("entrance_pupil_mm")), {}, {}};
+    if (root.has("fields_deg")) {
+        for (const auto& row:root.get("fields_deg").list()) {
+            const auto& pair=row.list();
+            check(pair.size()==2,"expected two angles per field");
+            double x=pair[0].number(), y=pair[1].number();
+            check(std::abs(x)<90 && std::abs(y)<90,"field angles must be between -90 and 90 degrees");
+            p.fields.push_back({x,y});
+        }
+        check(!p.fields.empty(),"expected nonempty fields_deg");
+    }
+    if (root.has("field_weights")) {
+        double total=0;
+        for (const auto& value:root.get("field_weights").list()) {
+            double weight=value.number();
+            check(weight>=0,"negative field weight");
+            p.field_weights.push_back(weight);
+            total+=weight;
+        }
+        check(p.fields.size()==p.field_weights.size() && total>0 && std::isfinite(total),
+              "expected one field weight per field and positive finite total");
+    } else p.field_weights.assign(p.fields.size(),1.);
     std::set<double> wavelengths;
     for (auto& v : root.get("wavelengths_nm").list()) {
         double w = positive(v);
@@ -543,6 +564,13 @@ std::string Prescription::json() const {
     out << std::showpoint << R"({"kind":"sequential","name":)" << quote(name)
         << R"(,"entrance_pupil_mm":)" << pupil << R"(,"wavelengths_nm":[)";
     for (std::size_t i=0;i<wavelengths.size();++i) out << (i ? "," : "") << wavelengths[i];
+    if (!fields.empty()) {
+        out << R"(],"fields_deg":[)";
+        for (std::size_t i=0;i<fields.size();++i)
+            out << (i ? ",[" : "[") << fields[i][0] << ',' << fields[i][1] << ']';
+        out << R"(],"field_weights":[)";
+        for (std::size_t i=0;i<field_weights.size();++i) out << (i ? "," : "") << field_weights[i];
+    }
     out << R"(],"lenses":[)";
     for (std::size_t i=0;i<lenses.size();++i) {
         if (i) out << ',';

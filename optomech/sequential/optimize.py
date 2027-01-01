@@ -21,7 +21,6 @@ class _Trials:
     def __init__(self, prepared: PreparedPrescription, batch_size: int, fields_deg=None):
         from .design import normalize_fields, prescription_data
 
-        fields = [] if fields_deg is None else normalize_fields(fields_deg)
         if type(batch_size) is not int or batch_size <= 0:
             raise SceneError("batch_size must be a positive integer")
         from .model import Prescription
@@ -29,6 +28,10 @@ class _Trials:
         if not isinstance(prepared.spec, Prescription):
             raise SceneError("surface optimization requires explicit focus_gap_mm bounds")
         self.spec = prepared.spec
+        if fields_deg is not None:
+            grid = normalize_fields(fields_deg)
+            self.spec = replace(self.spec, fields_deg=grid, field_weights=(1.,) * len(grid))
+        fields = self.spec.fields_deg
         try:
             self.engine = native.OrderedDesign(
                 json.dumps(prescription_data(self.spec)), list(prepared._tables.values()),

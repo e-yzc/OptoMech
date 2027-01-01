@@ -61,6 +61,10 @@ class Prescription:
     wavelengths_nm: tuple[float, ...]
     entrance_pupil_mm: float
     optimize: Optimization | None = None
+    fields_deg: tuple[tuple[float, float], ...] = ()
+    field_weights: tuple[float, ...] = ()
+    # Study targets are names in this schema. Keep an immutable copy across geometry trials.
+    _study_json: str | None = field(default=None, repr=False)
     # Immutable inputs survive dataclasses.replace during optimization.
     _barrel_inputs: str | None = field(default=None, repr=False)
     # The parser already computed this immutable representation. Geometry

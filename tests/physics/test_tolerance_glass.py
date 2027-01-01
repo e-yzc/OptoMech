@@ -237,3 +237,24 @@ def test_random_glass_melt_and_refocus_match_independently_rebuilt_colours():
                 row = prepared.trace(field_deg=field)["by_source"]["source_1"]
                 assert actual[3*j+i]["value"] == pytest.approx(row["rms_radius_mm"], abs=1e-11)
                 assert actual[6+3*j+i]["value"] == pytest.approx(row["power"], abs=1e-11)
+
+
+def test_study_grid_precedence():
+    data = yaml.safe_load(PAIR.read_text())
+    data["tolerancing"].pop("fields_deg")
+
+    def evaluate():
+        return ToleranceStudy(yaml.safe_dump(data)).sensitivity()
+
+    axial = evaluate()
+    data.update(fields_deg=[[0, 0], [4, 2]], field_weights=[1, 0])
+    inherited = evaluate()
+    data["tolerancing"]["fields_deg"] = [[0, 0], [4, 2]]
+    explicit = evaluate()
+    assert inherited["rays_per_trial"] == explicit["rays_per_trial"] == 1200
+    assert not inherited["nominal"]["passed"] and inherited["passed"] == explicit["passed"] == 0
+    assert inherited["requirements"] == explicit["requirements"]
+    data["tolerancing"]["fields_deg"] = [[0, 0]]
+    override = evaluate()
+    assert override["rays_per_trial"] == axial["rays_per_trial"] == 600
+    assert override["nominal"]["passed"] and override["passed"] == axial["passed"] == 8
