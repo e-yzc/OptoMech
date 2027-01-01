@@ -229,9 +229,9 @@ KM05/M,mount,STEP measurement,agrees,axis_height | thickness | width,clear_apert
 KM100,mount,STEP measurement,agrees,axis_height | thickness | width,clear_aperture | front_plate_thickness | max_optic_thickness | optic_diameter | post_offset | seat_depth,434641ca6d509502,1e93ada28a3ca69455bb189c920cb181dcbdcb3ea3e31e66f33c1e281c6e8b82
 KM100T,mount,STEP measurement,agrees,axis_height | thickness | width,clear_aperture | front_plate_thickness | max_optic_thickness | optic_diameter | post_offset | seat_depth,ee9ec21803ae305f,8df10022783105e40fa2d3ecfe84e08403dae13e09cd426a7e67c645e1fd9cc3
 KM200,mount,STEP measurement,agrees,axis_height | thickness | width,clear_aperture | front_plate_thickness | optic_diameter | post_offset | seat_depth,d2b91b7add1e52a1,33e97f4d38836b25ad6511fdf214d3db080797ac9d2d2d5b70e19f8e795181b1
-KS05K/M,mount,STEP measurement,agrees,axis_height | thickness | width,clear_aperture | front_plate_thickness | optic_diameter | post_offset | seat_depth,aa94216ba0522d7d,c86395b3be850cc5c7e3f7eee15020d1189ad74880dad790b9844f079e2b8f21
-KS05T/M,mount,STEP measurement,agrees,axis_height | thickness | width,clear_aperture | front_plate_thickness | max_optic_thickness | optic_diameter | post_offset | seat_depth,c1d04caaea7285dd,e8667b788cc6faa4c5fd55c9f812779042856fe96d92530a82d046263f9bd662
-KS05/M,mount,STEP measurement,agrees,axis_height | thickness | width,clear_aperture | front_plate_thickness | optic_diameter | post_offset | seat_depth,aa94216ba0522d7d,f21649a8c28dd09fb265ca61af5be0e6753296b58b541b8e6be6c4da41f1ce46
+KS05K/M,mount,STEP measurement,agrees,axis_height | thickness | width,clear_aperture | front_plate_thickness | optic_diameter | post_offset | screw_from_shoulder | screw_tip_diameter | seat_depth | shoulder_aperture | shoulder_x,decaa9c358511317,c86395b3be850cc5c7e3f7eee15020d1189ad74880dad790b9844f079e2b8f21
+KS05T/M,mount,STEP measurement,agrees,axis_height | thickness | width,clear_aperture | front_plate_thickness | max_optic_thickness | optic_diameter | post_offset | ring_aperture | ring_thickness | seat_depth | shoulder_aperture | shoulder_x,6475662ccea7139f,e8667b788cc6faa4c5fd55c9f812779042856fe96d92530a82d046263f9bd662
+KS05/M,mount,STEP measurement,agrees,axis_height | thickness | width,clear_aperture | front_plate_thickness | optic_diameter | post_offset | screw_from_shoulder | screw_tip_diameter | seat_depth | shoulder_aperture | shoulder_x,decaa9c358511317,f21649a8c28dd09fb265ca61af5be0e6753296b58b541b8e6be6c4da41f1ce46
 KS1,mount,STEP measurement,agrees,axis_height | thickness | width,clear_aperture | front_plate_thickness | optic_diameter | post_offset | screw_from_shoulder | screw_tip_diameter | seat_depth | shoulder_aperture | shoulder_x,95079a9f61ba4660,c93141a61cd459aaab3e1528bc5820309f160e82fa14f7e44c1e553425f70113
 KS1D,mount,STEP measurement,agrees,axis_height | thickness | width,clear_aperture | front_plate_thickness | optic_diameter | post_offset | screw_from_shoulder | screw_tip_diameter | seat_depth | shoulder_aperture | shoulder_x,459cef44194d21c6,2596ddd238950d764735fac0e48c4f17cec78dba139832c08595695a033c97d5
 KS1T,mount,STEP measurement,agrees,axis_height | thickness | width,clear_aperture | front_plate_thickness | max_optic_thickness | optic_diameter | post_offset | ring_aperture | ring_thickness | seat_depth | shoulder_aperture | shoulder_x,d53838717a31c27c,e2dd2baee8927d257ea5c77280b7c44d50500be529bb5e2cda98573018378233
@@ -359,12 +359,15 @@ LA4042,lens,STEP measurement,agrees,diameter | edge_thickness | r1 | r2 | thickn
 LA4545,lens,STEP measurement,agrees,diameter | edge_thickness | r1 | r2 | rim_lands | thickness,clear_aperture,6c60ad8ed8249c4a,160db637bd36a9b268c985c2a6625a1d1ab52c88403eb7e7cf2eb689678e1d5d
 LB1014-A,lens,STEP measurement,agrees,diameter | edge_thickness | r1 | r2 | thickness,clear_aperture,646d014bdae1eb1a,8420018ffedd3638ef86167b1f0ba1701f8a4e8d3486f35ea718c3fad4b5d5a5
 LB1014-B,lens,STEP measurement,agrees,diameter | edge_thickness | r1 | r2 | thickness,clear_aperture,7548b1f6e879ab5e,b20d8929cdc69320e3d7a955a19b90b59289b29df80741bc97b5cd9af43c5754
+LB1014,lens,STEP measurement,agrees,diameter | edge_thickness | r1 | r2 | thickness,clear_aperture,f0bfb935804b71a1,5eb1e017fdcef4395227068c9924fab1491d95312f000a8b27085753bef92d29
 LB1056-A,lens,STEP measurement,agrees,diameter | edge_thickness | r1 | r2 | thickness,clear_aperture,8b54c20c0bf436ef,24406201a6a10ead99fef08a294ab1a826df64f0357ba1e668dfc53ebbb30027
 LB1056-B,lens,STEP measurement,agrees,diameter | edge_thickness | r1 | r2 | thickness,clear_aperture,bbe1ce1b2fe1df16,164de76afd007e2f2c72c5e4135cb639c7d615d90cebd16f06078ccfe6df3bf9
 LB1187-A,lens,STEP measurement,agrees,diameter | edge_thickness | r1 | r2 | thickness,clear_aperture,4b7aa55fa88bec8c,3a6cdd58e47ca82f3216aa58e1be6a7763b9b98630a9af0f6e59956a44d8fa54
 LB1187-B,lens,STEP measurement,agrees,diameter | edge_thickness | r1 | r2 | thickness,clear_aperture,7f13bf03b66484df,f1fd4eef3318291c2f12f3488bc3a17f33de77320792f521d9ae0537b5620728
+LB1187,lens,STEP measurement,agrees,diameter | edge_thickness | r1 | r2 | thickness,clear_aperture,76f5744a16f8fc28,602f2e258e276c1f14237133437c29fb9ff955ded82c7a6bf3bdcdb0965c6ae9
 LB1199-A,lens,STEP measurement,agrees,diameter | edge_thickness | r1 | r2 | thickness,clear_aperture,2f9ea589a98a0790,ae58949a9ed0142eec5d1c690f2889d78cd96c89c0e5f1e10b70cc6633e34cde
 LB1199-B,lens,STEP measurement,agrees,diameter | edge_thickness | r1 | r2 | thickness,clear_aperture,e8d9a94cfda34514,bc1de36b95957d36813d7ed210a9d2490f56f89a00e1ed048be2e4530c09f506
+LB1199,lens,STEP measurement,agrees,diameter | edge_thickness | r1 | r2 | thickness,clear_aperture,91022c7a6f7a5773,717b0329c32f5f849b5d69eb950b2405c2f394980e3d299ceb637bb475fe7659
 LB1437-A,lens,STEP measurement,agrees,diameter | edge_thickness | r1 | r2 | thickness,clear_aperture,03125966dd4af0eb,76064d24037a0d5cf9013e6b02d7031e14caa1eb91a51ffb0ee51044d71aac0e
 LB1437-B,lens,STEP measurement,agrees,diameter | edge_thickness | r1 | r2 | thickness,clear_aperture,a48933aeb1298a2b,0e97b6dc297ab8a9812aaa8163d4f1dc3d856d4c7320f42ff81dd316ba0ed2aa
 LB1471-A,lens,STEP measurement,agrees,diameter | edge_thickness | r1 | r2 | thickness,clear_aperture,85c4a0c562131f1d,89ca9d60f1bf3cad1fa6db9f50f2d4fbd7cdc85bce5a1dd2d134600d54df66be
@@ -372,6 +375,7 @@ LB1471-B,lens,STEP measurement,agrees,diameter | edge_thickness | r1 | r2 | thic
 LB1471,lens,STEP measurement,agrees,diameter | edge_thickness | r1 | r2 | thickness,clear_aperture,55bee4851ad9cb7c,51a7ca68c363bad1e19771fdaf9ac717e0423f3724ebe93a99d37ee29d0f8aec
 LB1630-A,lens,STEP measurement,agrees,diameter | edge_thickness | r1 | r2 | thickness,clear_aperture,8ec80d8ac4565dbc,e7b679189e2afc306aeb92f32c068ad3f9d9a2e46db1f0bed460daa33b196708
 LB1630-B,lens,STEP measurement,agrees,diameter | edge_thickness | r1 | r2 | thickness,clear_aperture,a5854e37ff962265,68ef04f19e0a1b553e173faa4c302afbe3000242029cf3d7c8ea28d6c7eb0f87
+LB1630,lens,STEP measurement,agrees,diameter | edge_thickness | r1 | r2 | thickness,clear_aperture,baf11bfb27dde5bd,3091e00c136c62f8bc93720bb01d305e3847bf9db9975d5a2fb905b656844431
 LB1676-A,lens,STEP measurement,agrees,diameter | edge_thickness | r1 | r2 | thickness,clear_aperture,300a66224353270c,d94c2d0c45badc3a812756cb8c89ceae69f7aaf6fa27db1871864692c6e47b40
 LB1676-B,lens,STEP measurement,agrees,diameter | edge_thickness | r1 | r2 | thickness,clear_aperture,9a2190d350472058,ee63548ac95d894fda89c1c61636d27c7985a527ed754d5b09333bd2a2de6d0d
 LB1676,lens,STEP measurement,agrees,diameter | edge_thickness | r1 | r2 | thickness,clear_aperture,f20c309a17f8a089,1b693f6c28df9888a9214579c9c90a662a4510527bb69f09cc48adb15dcc046c
@@ -381,6 +385,7 @@ LB1811-A,lens,STEP measurement,agrees,diameter | edge_thickness | r1 | r2 | thic
 LB1811-B,lens,STEP measurement,agrees,diameter | edge_thickness | r1 | r2 | thickness,clear_aperture,a0b42749eb280335,3ff65dfd4a28b3fca8206606de1349b8665b753afb4a659c0739844a833c105e
 LB1844-A,lens,STEP measurement,agrees,diameter | edge_thickness | r1 | r2 | thickness,clear_aperture,6477c634c40f34f8,0f2fa2be4d8d38d23f58d4cec556f6c949fc996422e56452c3934494ead7cf34
 LB1844-B,lens,STEP measurement,agrees,diameter | edge_thickness | r1 | r2 | thickness,clear_aperture,c914ebf7beaa13da,d7ce1932c5bc07c9a12cbdbc4cdd5c81cf0e5b0b36fdbc8454b005ba9b08cba8
+LB1844,lens,STEP measurement,agrees,diameter | edge_thickness | r1 | r2 | thickness,clear_aperture,95ff398649dc8b43,15a9d20711c2ac56e7ae6b55ef8fe22acc4bfabfed13117d2940e69e1cbc49a3
 LB1945-A,lens,STEP measurement,agrees,diameter | edge_thickness | r1 | r2 | thickness,clear_aperture,4d91f29cef2067ce,1f828aa61020d144579151fede741cfca05e64bea1b02c80d56d552c4062fb7f
 LB1945-B,lens,STEP measurement,agrees,diameter | edge_thickness | r1 | r2 | thickness,clear_aperture,64441867ce63a2b9,4b1e158cfb73ee657be9411bf45cdc6b93146fe47973aa7fda5e4174a5623c8b
 LC1054-A,lens,STEP measurement,agrees,diameter | edge_thickness | r1 | r2 | thickness,clear_aperture,9407e8ee3404b64f,eb1e39da79aefb389b43aa1dbca3d6653c8efae459ae7b72077a139daf3f943b
@@ -526,6 +531,10 @@ PS915,prism,STEP measurement,agrees,height,size,6383081be838c337,d6e5969f096a838
 PS991,prism,Excluded from CAD,differs,height | size,,b5290480652a1d00,22a399a2684bc52f2c9b181f0720d4bc63fe86f4a75ea19d886c4493b9e447a7
 PS992,prism,Excluded from CAD,differs,height | size,,d556111416115dae,2e545d3cb16a3184de6c9d5b0a3bca1a4b8a8d991ac34876e401f106a3620d97
 PS995,prism,STEP measurement,agrees,height,size,9d995737a15cee61,7db9c758cbb0343e92116f2ce6a105704ebf4641876d6509bbf36254361bbb2b
+RMS10X,objective,STEP measurement,agrees,diameter | length,,a919a8fc3108c2ad,666d2e54e6bd3491c38de8946048febb7786fc0522fe737b2f95625d079f1db1
+RMS20X,objective,STEP measurement,agrees,diameter | length,,342646b71a046af5,b910ef48cff338b69aad6edd59f6ff8149e0e755bb057c6299b27d9fab86a9a5
+RMS40X,objective,STEP measurement,agrees,diameter | length,,5eb4a2e178563493,18ce2268d6333252b80c8e6f0d630fdfceb230ef9c1a712ef90c4c939f9550a7
+RMS4X,objective,STEP measurement,agrees,diameter | length,,b9591632f4c42e3e,d016320410e173dae7a3989f2b03fe15ffede52c18c7db565d116d7042e634d5
 RSP1D/M,mount,STEP measurement,agrees,axis_height | thickness | width,clear_aperture | max_optic_thickness | optic_diameter,16cd872392844dbe,2d7cc131c0be41088e57f8fac3b72ab65832bf6cdc5a996956f9807895fd8168
 RSP1X15/M,mount,STEP measurement,agrees,axis_height | thickness | width,clear_aperture | max_optic_thickness | optic_diameter,5f9e588fa1d53bbc,52a8cc49634ab37de94970395c33cb4beee8ee22f77f1928f94081152eb057f9
 RSP1X225/M,mount,STEP measurement,agrees,axis_height | thickness | width,clear_aperture | max_optic_thickness | optic_diameter,bd4a7df55d30f2d8,383e0be154b95df33f37258ea13d0e3c25e0330b8298ffb733be59cd9d14cc4c

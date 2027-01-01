@@ -195,6 +195,9 @@ def build(scene, *, frozen_bases: dict | None = None, assembly_hardware: bool = 
                                       anchor=(o["center"][0], o["center"][1], o["center"][2] - o["size"][2] / 2)))
     out["shapes"].extend(replace(s) for s in scene.extra_blockers)
     for el in scene.elements:
+        if el.type == "ideal_lens" and el.part:
+            out["diagnostics"].append(f"'{el.name}': ideal objective pupil. Position is the thin lens plane. "
+                                      "Barrel placement and aberrations are omitted.")
         if el.fiber_port and el.fiber_port.cable:
             from .fiber import port_shapes
 

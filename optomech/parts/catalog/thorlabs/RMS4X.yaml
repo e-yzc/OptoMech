@@ -1,0 +1,50 @@
+part_number: RMS4X
+vendor: Thorlabs
+description: Evident Plan Achromat 4X air objective, NA 0.1, ideal pupil model
+kind: objective
+optical:
+  focal_length: 45.0
+  magnification: 4
+  tube_lens_focal_length: 180
+  na: 0.1
+  pupil_diameter: 9.0
+  working_distance: 18.5
+  parfocal_length: 45.06
+  immersion: air
+mechanical:
+  diameter: 24
+  length: 30.9
+  external_thread: RMS
+  step:
+    url: https://media.thorlabs.com/globalassets/items/r/rm/rms/rms4x/rms4x-e0w.step
+    origin:
+    - 0
+    - 0
+    - 10.9419
+    x:
+    - 1
+    - 0
+    - 0
+    z:
+    - 0
+    - 0
+    - 1
+    audit:
+      checked: 2027-01-01
+      status: agrees
+      decimals: 6
+      sha256: d016320410e173dae7a3989f2b03fe15ffede52c18c7db565d116d7042e634d5
+      bytes: 4288502
+      record: b9591632f4c42e3e
+      measured:
+        diameter: 24.003
+        length: 30.8838
+commercial:
+  checked: 2027-01-01
+  url: https://www.thorlabs.com/item/RMS4X
+source:
+  checked: 2027-01-01
+  url: https://media.thorlabs.com/globalassets/items/r/rm/rms/rms4x/rms4x-e0w.pdf
+  note: Drawing rev D. Air, WD, NA, parfocal length and barrel dimensions from drawing. Focal length from the Evident
+    180 mm tube lens convention. Pupil estimated as 2 f NA. No internal prescription or installed barrel model.
+  drawing_sha256: 275ff35760451503b414a5483cf9600a525126e81fa936747aaa518ab6317115

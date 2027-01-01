@@ -34,6 +34,7 @@ missing details, especially mounting interfaces, coatings and application limits
 | CSV kind | Main fields |
 | --- | --- |
 | lens | Diameter, Thickness, R1, R2, Material, Wavelength Range (nm). Use plano for a flat face. Include BFL and Design Wavelength (nm) for the focal check. |
+| objective | Diameter, Working Distance, Parfocal Length and Tube Lens Focal Length in mm, Magnification, NA, Immersion (air), Conjugate (infinity). Optional Focal Length in mm must agree with tube focal length divided by magnification. See [objectives](objectives.md). |
 | mirror | Diameter, Thickness, Reflectance (%), Wavelength Range (nm) |
 | mount | Optic diameter, Axis height, Width, Thickness, Shoulder X, Shoulder aperture, Post thread if tapped. Include Ring thickness and Ring aperture or Screw tip diameter and Screw from shoulder when applicable. |
 | post | Diameter, Length, Stud thread. Set Length between shoulders to true when studs project beyond the specified length. |
@@ -79,15 +80,37 @@ duplicate targets and malformed records. The command exits 1 for any rejection
 or an empty batch and 2 for setup errors. Check the status counts even on exit 0.
 Rerun catalog tests and the relevant assembled contact checks before committing.
 
+## Uncoated double-convex lenses
+
+These seven N-BK7 singlets have two spherical surfaces. The STEP checks compare both
+radii, outside diameter and centre and edge thickness. Thorlabs drawings round
+radii and thickness to tenths of a millimetre, so those prescriptions use STEP
+precision. The Edmund prescriptions retain the drawing radii. The table gives
+the signed difference between traced and published back focal length at 587.6 nm.
+All pass the 0.06 mm limit. See [mount fit and retention](edmund-catalog.md)
+for the separate assembly checks.
+
+| Record | Outside diameter (mm) | Published BFL (mm) | Difference (mm) |
+| --- | ---: | ---: | ---: |
+| [LB1014](../optomech/parts/catalog/thorlabs/LB1014.yaml) | 12.7 | 23.8 | −0.046283 |
+| [LB1844](../optomech/parts/catalog/thorlabs/LB1844.yaml) | 12.7 | 49.0 | −0.030305 |
+| [LB1187](../optomech/parts/catalog/thorlabs/LB1187.yaml) | 12.7 | 98.9 | +0.041430 |
+| [LB1630](../optomech/parts/catalog/thorlabs/LB1630.yaml) | 50.8 | 96.5 | −0.001433 |
+| [LB1199](../optomech/parts/catalog/thorlabs/LB1199.yaml) | 50.8 | 197.3 | −0.003359 |
+| [33-388](../optomech/parts/catalog/edmund/33-388.yaml) | 12 | 22.65 | −0.002154 |
+| [33-406](../optomech/parts/catalog/edmund/33-406.yaml) | 40 | 97.33 | −0.001269 |
+
 ## Thorlabs evidence
 
 The [STEP report](thorlabs-step.csv) records the inspected file and part digests.
 With the reviewed files cached, regenerate it with
 `uv run python scripts/check_thorlabs_step.py > build/thorlabs-step.csv`.
-The full batch has 540 agreeing measurements, 20 fibres with no solid model, 15
+The full batch has 549 agreeing measurements, 20 fibres with no solid model, 15
 excluded STEP bodies and three lenses with only a V21 prescription. Two of the
-540 are [FC adapter plates](fc-adapter-step.md) and two are
-[FC patch cords](fc-cable-step.md) added after the original review.
+549 are [FC adapter plates](fc-adapter-step.md) and two are
+[FC patch cords](fc-cable-step.md) added after the original review. The latest
+batch adds five uncoated bi-convex lenses and four [objective barrels](objectives.md).
+Objective STEP measurements verify exterior size only.
 
 The original 211 review rows break down as follows.
 

@@ -490,7 +490,16 @@ void element(Scene& scene, Records& records, const Value& spec, std::vector<Surf
         e.part = spec.get("part").text();
         const auto& part = records.part(e.part);
         e.type = part.get("kind").text();
-        if (e.type == "fiber_mount") {
+        const bool objective = e.type == "objective";
+        if (objective) {
+            require(!spec.has("mount"), "objective thread placement requires a separate mechanical model");
+            require(!spec.has("fiber") && !spec.has("fiber_end") && !spec.has("cable"), "invalid objective fields");
+            e.type = "ideal_lens";
+            const auto& optical = part.get("optical");
+            params.kind = Value::Mapping;
+            params.fields["focal_length"] = optical.get("focal_length");
+            params.fields["housing_diameter"] = part.get("mechanical").get("diameter");
+        } else if (e.type == "fiber_mount") {
             require(spec.has("fiber"), "a fibre mount needs a catalog fiber");
             fiber_adapter(e,spec,records);
             e.type = "detector";
@@ -522,6 +531,7 @@ void element(Scene& scene, Records& records, const Value& spec, std::vector<Surf
         const auto& mech = part.get("mechanical");
         for (const char* key : {"diameter", "cube_side"})
             if (mech.has(key)) params.fields[key] = mech.get(key);
+        if (objective) params.fields["diameter"] = part.get("optical").get("pupil_diameter");
         params.fields.erase("coating");
         if ((e.type == "lens" || e.type == "prism") && params.has("ar_reflectance") &&
             params.has("wavelength_range_nm"))

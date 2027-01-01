@@ -1,0 +1,8 @@
+# Ideal objective pupil at x = 0, with collimated light arriving from the tube side.
+# The focus is one effective focal length away. This is not a housing datum.
+name: 10X Mitutoyo NIR objective, ideal pupil
+sources:
+  - {name: beam, type: collimated, diameter: 6, wavelength_nm: 1064, position: [-50, 0, 75], axis: [1, 0, 0], rays: 100}
+elements:
+  - {name: objective, part: "46-403", position: [0, 0, 75], axis: [1, 0, 0]}
+  - {name: sample, type: detector, diameter: 5, position: [20, 0, 75], axis: [1, 0, 0]}

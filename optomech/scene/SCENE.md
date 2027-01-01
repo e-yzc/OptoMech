@@ -253,6 +253,13 @@ See [seating and routing](../../docs/fiber-end.md) and the
 
 ## Elements
 
+A catalog `objective` part uses an ideal thin lens at the specified position.
+Use the effective focal length to locate the focus from this plane. Working distance
+is referenced to the physical nose and cannot locate this plane. The estimated
+pupil diameter is twice focal length times NA. Threaded supports, barrel clearance,
+cover glass and aberrations are outside this model. See the
+[example](../../examples/infinity_objective.yaml) and [scope](../../docs/objectives.md).
+
 Use a catalog part wherever one exists: the part supplies the optical prescription and its size.
 Thorlabs and Edmund Optics records describe commercial parts. Check availability and fit before ordering. Generic parts (numbers starting with G,
 such as GPX25-099 or GKM-25) are generated: they trace, mount and cost like any other, but no

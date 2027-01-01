@@ -388,6 +388,9 @@ std::vector<Assembly> pack_mechanics(Scene& scene, Records& records, om::transpo
     scene.support_notes.clear();
     std::map<std::string,std::string> cables;
     const auto bench = scene.bench_elements();
+    for (const auto* el : bench) if (el->type == "ideal_lens" && !el->part.empty())
+        scene.support_notes.push_back("'" + el->name +
+            "': ideal objective pupil. Position is the thin lens plane. Barrel placement and aberrations are omitted.");
     for (const auto* el : bench) if (!el->cable.empty()) {
         const auto& m = mechanical(records,el->cable,"fiber_cable");
         if (m.has("fit_note")) scene.support_notes.push_back("'" + el->name + "': " + m.str("fit_note"));

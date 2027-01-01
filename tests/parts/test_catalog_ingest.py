@@ -199,3 +199,26 @@ def test_thorlabs_dispositions_match_current_records():
         elif row["Evidence"] == "Excluded from CAD":
             assert row["Outcome"] in {"differs", "not_measured"}
             assert not vendor.has_body(record)
+
+
+def test_objective_without_step_needs_independent_review(tmp_path, monkeypatch):
+    record = catalog.load_part("46-403")
+    src = write(tmp_path, "objective.yaml", record)
+    root = tmp_path / "catalog"
+    monkeypatch.setattr(catalog, "CATALOG_DIR", root)
+    monkeypatch.setattr(catalog, "list_parts", lambda: [])
+    result = ingest.run([src], "Edmund Optics", tmp_path / "stage", measure=True, install=True)
+    assert result["counts"] == {"review": 1}
+    assert "mechanical review" in result["rows"][0]["issues"][0]
+    assert not list(root.rglob("*.yaml"))
+
+
+@pytest.mark.parametrize("number", ["RMS4X", "RMS10X", "RMS20X", "RMS40X"])
+def test_cached_objective_envelope(number):
+    record = catalog.load_part(number)
+    if not vendor.has_body(record):
+        pytest.skip("Needs the objective barrel STEP")
+    assert vendor.file_sha256(vendor.step_path(record)) == audit.recorded(record)["sha256"]
+    box = vendor.load_body(record).bounding_box()
+    assert tuple(box.center()) == pytest.approx((0, 0, 0), abs=.001)
+    assert tuple(box.size) == pytest.approx((24, 24, record["mechanical"]["length"]), abs=.05)

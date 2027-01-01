@@ -283,6 +283,8 @@ def _build_element(spec: dict) -> Element:
             raise SceneError(f"{who}: {e}") from None
         # A cylindrical lens's part sets its shape; the way its curve is turned about the axis is placement.
         clash = set(spec) - _PLACEMENT - {"flip"} - ({"cylinder_deg"} if "cylinder_deg" in params else set())
+        if params["type"] == "ideal_lens" and "mount" in spec:
+            raise SceneError(f"{who}: objective thread placement requires a separate mechanical model")
         if params["type"] == "detector" and catalog.load_part(part)["kind"] == "fiber_mount":
             if "fiber" not in spec:
                 raise SceneError(f"{who}: a fibre mount needs a catalog fiber")

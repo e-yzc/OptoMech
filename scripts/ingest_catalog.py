@@ -27,7 +27,7 @@ else:
 
 FOLDERS = {"Thorlabs": "thorlabs", "Edmund Optics": "edmund"}
 HOSTS = {"Thorlabs": ("thorlabs.com",), "Edmund Optics": ("edmundoptics.com", "edmundoptics.eu")}
-KINDS = {"lens", "mirror", "post", "post_holder", "mount", "base", "breadboard", "adapter", "fiber_mount", "fiber_cable"}
+KINDS = {"lens", "objective", "mirror", "post", "post_holder", "mount", "base", "breadboard", "adapter", "fiber_mount", "fiber_cable"}
 PART = re.compile(r"[A-Za-z0-9][A-Za-z0-9_.+-]*(?:/[A-Za-z0-9_-]+)?")
 
 
@@ -86,7 +86,7 @@ def validate(record, supplier):
         raise ValueError("Missing mechanical mapping")
     if kind in KINDS and kind in catalog.OPTIC_KINDS:
         optical = record["optical"]
-        if "wavelength_range_nm" not in optical:
+        if kind != "objective" and "wavelength_range_nm" not in optical:
             raise ValueError("Missing wavelength band")
         if kind == "lens" and not ({"r1", "r2", "thickness", "material"} <= optical.keys()
                                    or {"radii", "thicknesses", "materials"} <= optical.keys()):
@@ -215,6 +215,12 @@ def inspect(record, supplier, existing, measure, row):
     elif kind not in KINDS or style != "ring":
         row["issues"].append("Unsupported part or mount style")
         return "review"
+    if kind == "objective" and not step:
+        row["dimensions"] = "not_recorded"
+        if old and record == old and not row["issues"]:
+            return "unchanged"
+        row["issues"].append("Objective barrel needs independent mechanical review")
+        return "changed" if old else "review"
     if kind == "fiber":
         row["dimensions"] = "no_body"
         if old and record != old:

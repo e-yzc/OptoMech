@@ -346,6 +346,11 @@ These records describe the real refractive index only. Verify current glass avai
 
 ## Connector plates and measured lens rims
 
+An [infinity objective](objectives.md) stores its air NA, magnification, tube lens
+focal length, effective focal length, estimated pupil diameter, working distance
+and parfocal length under `optical`. The physical outside diameter belongs under
+`mechanical.diameter`. A catalog objective traces as `ideal_lens`.
+
 A `fiber_mount` takes the part slot of a detector or Gaussian source with a separate `fiber` field.
 A `fiber_cable` names a matching optical fibre, operating band and polish angle.
 Mechanical dimensions include the connector, nominal key width, tip-to-tip length,

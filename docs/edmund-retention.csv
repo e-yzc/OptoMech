@@ -65,6 +65,8 @@ Lens,Mount,Lens geometry,Seat X mm,Seat gap mm,Tip X mm,Tip width mm,Rim start X
 33-364,58-854,STEP,6.125,0.0,7.875,1.4,6.185927,9.007655,1.132655,1.4,Full,-1.0,0.3,0.0,Check seating and interference. Verify centring. Verify travel and preload
 33-364,KS1,STEP,5.009611,0.0,7.676611,2.38125,5.042888,7.864616,0.188005,1.37863,Partial,0.405882,0.30155,4e-06,Incomplete tip coverage. Verify centring. Verify travel and preload
 33-364,KS1D,STEP,6.459207,3e-06,9.126207,2.38125,6.492487,9.314215,0.188008,1.378633,Partial,0.41485,0.3016,0.0,Check seating and interference. Incomplete tip coverage. Verify centring. Verify travel and preload
+33-388,KS05/M,STEP,3.873426,0.0,5.651426,2.38125,3.881434,6.36435,0.712924,1.903549,Partial,0.476951,0.476528,4e-06,Incomplete tip coverage. Verify centring. Verify travel and preload
+33-388,KS05K/M,STEP,3.873426,0.0,5.651426,2.38125,3.881434,6.36435,0.712924,1.903549,Partial,0.476951,0.476528,4e-06,Incomplete tip coverage. Verify centring. Verify travel and preload
 33-394,15-866,STEP,5.5,8e-06,7.3,1.6,5.558398,9.798714,1.741602,1.6,Full,0.6,0.2,0.0,Check seating and interference. Verify centring. Verify travel and preload
 33-394,58-851,STEP,6.125,8e-06,7.875,1.4,6.186189,10.426505,1.688811,1.4,Full,-1.0,0.3,0.0,Check seating and interference. Verify centring. Verify travel and preload
 33-394,58-854,STEP,6.125,8e-06,7.875,1.4,6.186189,10.426505,1.688811,1.4,Full,-1.0,0.3,0.0,Check seating and interference. Verify centring. Verify travel and preload
@@ -625,6 +627,8 @@ LB1199-A,17-712,STEP,-4.0,0.0,-2.2,1.4,-3.830061,-0.829666,1.370334,1.4,Full,1.9
 LB1199-A,17-713,STEP,-4.0,0.0,-2.2,1.4,-3.830061,-0.829666,1.370334,1.4,Full,1.9,0.000139,0.0,Check seating and interference. Verify travel and preload
 LB1199-B,17-712,STEP,-4.0,0.0,-2.2,1.4,-3.830061,-0.829666,1.370334,1.4,Full,1.9,0.000139,0.0,Check seating and interference. Verify travel and preload
 LB1199-B,17-713,STEP,-4.0,0.0,-2.2,1.4,-3.830061,-0.829666,1.370334,1.4,Full,1.9,0.000139,0.0,Check seating and interference. Verify travel and preload
+LB1199,17-712,STEP,-4.0,0.0,-2.2,1.4,-3.830061,-0.829666,1.370334,1.4,Full,1.9,0.000139,0.0,Verify travel and preload
+LB1199,17-713,STEP,-4.0,0.0,-2.2,1.4,-3.830061,-0.829666,1.370334,1.4,Full,1.9,0.000139,0.0,Verify travel and preload
 LB1437-A,15-866,STEP,5.5,0.0,7.3,1.6,5.594579,7.595454,0.295454,1.095454,Partial,0.4,0.0,0.0,Check seating and interference. Incomplete tip coverage. Verify travel and preload
 LB1437-A,58-851,STEP,6.125,0.0,7.875,1.4,6.223315,8.22419,0.34919,1.04919,Partial,-1.2,0.1,0.0,Check seating and interference. Incomplete tip coverage. Verify centring. Verify travel and preload
 LB1437-A,58-854,STEP,6.125,0.0,7.875,1.4,6.223315,8.22419,0.34919,1.04919,Partial,-1.2,0.1,0.0,Check seating and interference. Incomplete tip coverage. Verify centring. Verify travel and preload
@@ -644,6 +648,8 @@ LB1630-A,17-712,STEP,-4.0,0.0,-2.2,1.4,-3.6483,-0.645209,1.4483,1.4,Full,1.9,0.0
 LB1630-A,17-713,STEP,-4.0,0.0,-2.2,1.4,-3.6483,-0.645209,1.4483,1.4,Full,1.9,0.000139,0.0,Check seating and interference. Verify travel and preload
 LB1630-B,17-712,STEP,-4.0,0.0,-2.2,1.4,-3.6483,-0.645209,1.4483,1.4,Full,1.9,0.000139,0.0,Check seating and interference. Verify travel and preload
 LB1630-B,17-713,STEP,-4.0,0.0,-2.2,1.4,-3.6483,-0.645209,1.4483,1.4,Full,1.9,0.000139,0.0,Check seating and interference. Verify travel and preload
+LB1630,17-712,STEP,-4.0,0.0,-2.2,1.4,-3.6483,-0.645209,1.4483,1.4,Full,1.9,0.000139,0.0,Verify travel and preload
+LB1630,17-713,STEP,-4.0,0.0,-2.2,1.4,-3.6483,-0.645209,1.4483,1.4,Full,1.9,0.000139,0.0,Verify travel and preload
 LB1676-A,15-866,STEP,5.5,0.0,7.3,1.6,5.6428,7.641598,0.341598,1.141598,Partial,0.4,0.0,0.0,Check seating and interference. Incomplete tip coverage. Verify travel and preload
 LB1676-A,58-851,STEP,6.125,0.0,7.875,1.4,6.273438,8.272237,0.397237,1.097237,Partial,-1.2,0.1,0.0,Check seating and interference. Incomplete tip coverage. Verify centring. Verify travel and preload
 LB1676-A,58-854,STEP,6.125,0.0,7.875,1.4,6.273438,8.272237,0.397237,1.097237,Partial,-1.2,0.1,0.0,Check seating and interference. Incomplete tip coverage. Verify centring. Verify travel and preload

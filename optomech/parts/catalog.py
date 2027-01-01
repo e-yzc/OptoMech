@@ -25,7 +25,7 @@ CATALOG_DIR = Path(__file__).parent / "catalog"
 # libyaml's safe loader where PyYAML was built with it (about 8x faster on the records, the same data), else PyYAML's.
 _LOADER = getattr(yaml, "CSafeLoader", yaml.SafeLoader)
 
-OPTIC_KINDS = {"lens", "mirror", "beamsplitter", "filter", "grating", "detector", "block", "polarizer", "waveplate",
+OPTIC_KINDS = {"lens", "objective", "mirror", "beamsplitter", "filter", "grating", "detector", "block", "polarizer", "waveplate",
                "faraday_rotator", "prism", "phase_plate"}
 # A prism's optics are its outline and height (scene/prism.py), not a diameter.
 PRISM_OPTICAL = {"profile", "height", "material"}
@@ -95,6 +95,16 @@ def _check(record: dict, path: Path) -> None:
         if record["kind"] not in ("lens", "prism") or not isinstance(r, (int, float)) or isinstance(r, bool) or not 0 <= r < 1:
             raise CatalogError(f"{path.name}: optical.ar_reflectance is a lens coating's residual reflectance per "
                                f"face (0 to 1), got {r!r} on a {record['kind']}")
+    if kind == "objective":
+        required = ("focal_length", "tube_lens_focal_length", "magnification", "na", "working_distance",
+                    "pupil_diameter", "parfocal_length")
+        if (not all(_positive_number(optical.get(k)) for k in required)
+                or not _positive_number(mech.get("diameter")) or optical.get("immersion") != "air"
+                or optical["na"] >= 1 or optical["working_distance"] >= optical["parfocal_length"]
+                or optical["pupil_diameter"] >= mech["diameter"]
+                or not math.isclose(optical["focal_length"] * optical["magnification"], optical["tube_lens_focal_length"])
+                or not math.isclose(optical["pupil_diameter"], 2 * optical["na"] * optical["focal_length"])):
+            raise CatalogError(f"{path.name}: inconsistent infinity objective specifications")
     if kind == "fiber_cable":
         if (mech.get("connector") not in ("FC/PC", "FC/APC")
                 or not all(_positive_number(mech.get(k)) for k in ("key_width", "length", "jacket_diameter",
@@ -447,6 +457,10 @@ def element_params(part_number: str) -> dict:
 def optic_params(record: dict) -> dict:
     """Use the same scene fields for both proposed and installed optics."""
     part_number = record["part_number"]
+    if record["kind"] == "objective":
+        o = record["optical"]
+        return {"type": "ideal_lens", "focal_length": o["focal_length"], "diameter": o["pupil_diameter"],
+                "housing_diameter": record["mechanical"]["diameter"]}
     if record["kind"] == "fiber_mount":
         m = record["mechanical"]
         return {"type": "detector", "diameter": m["diameter"], "clear_aperture": m["clear_aperture"]}

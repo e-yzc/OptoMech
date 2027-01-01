@@ -104,6 +104,9 @@ Edmund Optics,33-364,25.0,24.0,Edmund Optics,58-854,#8 or M4 counterbore,22.9,2.
 Edmund Optics,33-364,25.0,24.0,Thorlabs,KS1,#8 or M4 counterbore,23.9,2.855,,Mount limits aperture. The set screw tip only partly covers the lens rim. Check bevel clearance. Check seat and edge contact. Verify through screw and remove stud
 Edmund Optics,33-364,25.0,24.0,Thorlabs,KS1D,#8 or M4 counterbore,23.9,2.855,,Mount limits aperture. The set screw tip only partly covers the lens rim. Check bevel clearance. Check seat and edge contact. Verify through screw and remove stud
 Edmund Optics,33-364,25.0,24.0,Thorlabs,KS1T,#8 or M4 counterbore,22.9,2.8681,3.6,Mount limits aperture. Check seat and edge contact. Verify through screw and remove stud
+Edmund Optics,33-388,12.0,11,Thorlabs,KS05/M,M4,11.9,2.50371,,The set screw tip only partly covers the lens rim. Check bevel clearance. Check seat and edge contact
+Edmund Optics,33-388,12.0,11,Thorlabs,KS05K/M,M4,11.9,2.50371,,The set screw tip only partly covers the lens rim. Check bevel clearance. Check seat and edge contact
+Edmund Optics,33-388,12.0,11,Thorlabs,KS05T/M,M4,11.2,2.71706,4.1,Check seat and edge contact
 Edmund Optics,33-394,25.0,24.0,Edmund Optics,13-787,M4,22.0,4.38447,8.0,Mount limits aperture
 Edmund Optics,33-394,25.0,24.0,Edmund Optics,13-788,8-32,22.0,4.38447,8.0,Mount limits aperture
 Edmund Optics,33-394,25.0,24.0,Edmund Optics,15-866,#8 or M4 counterbore,23.0,4.3571,,Mount limits aperture. Check seat and edge contact. Verify through screw and remove stud
@@ -995,6 +998,8 @@ Thorlabs,LB1014-A,12.7,11.43,Edmund Optics,13-789,M4,10.0,2.37391,8.0,Mount limi
 Thorlabs,LB1014-A,12.7,11.43,Edmund Optics,13-790,8-32,10.0,2.37391,8.0,Mount limits aperture
 Thorlabs,LB1014-B,12.7,11.43,Edmund Optics,13-789,M4,10.0,2.37391,8.0,Mount limits aperture
 Thorlabs,LB1014-B,12.7,11.43,Edmund Optics,13-790,8-32,10.0,2.37391,8.0,Mount limits aperture
+Thorlabs,LB1014,12.7,11.43,Edmund Optics,13-789,M4,10.0,2.37391,8.0,Mount limits aperture
+Thorlabs,LB1014,12.7,11.43,Edmund Optics,13-790,8-32,10.0,2.37391,8.0,Mount limits aperture
 Thorlabs,LB1056-A,25.4,22.86,Edmund Optics,13-787,M4,22.0,2.13723,8.0,Mount limits aperture
 Thorlabs,LB1056-A,25.4,22.86,Edmund Optics,13-788,8-32,22.0,2.13723,8.0,Mount limits aperture
 Thorlabs,LB1056-A,25.4,22.86,Edmund Optics,15-866,#8 or M4 counterbore,23.0,2.11533,,The set screw tip only partly covers the lens rim. Check bevel clearance. Check seat and edge contact. Verify through screw and remove stud
@@ -1009,12 +1014,17 @@ Thorlabs,LB1187-A,12.7,11.43,Edmund Optics,13-789,M4,10.0,1.93379,8.0,Mount limi
 Thorlabs,LB1187-A,12.7,11.43,Edmund Optics,13-790,8-32,10.0,1.93379,8.0,Mount limits aperture
 Thorlabs,LB1187-B,12.7,11.43,Edmund Optics,13-789,M4,10.0,1.93379,8.0,Mount limits aperture
 Thorlabs,LB1187-B,12.7,11.43,Edmund Optics,13-790,8-32,10.0,1.93379,8.0,Mount limits aperture
+Thorlabs,LB1187,12.7,11.43,Edmund Optics,13-789,M4,10.0,1.93379,8.0,Mount limits aperture
+Thorlabs,LB1187,12.7,11.43,Edmund Optics,13-790,8-32,10.0,1.93379,8.0,Mount limits aperture
 Thorlabs,LB1199-A,50.8,45.72,Edmund Optics,17-712,M4,48.0,3.34027,,Check seat and edge contact
 Thorlabs,LB1199-A,50.8,45.72,Edmund Optics,17-713,8-32,48.0,3.34027,,Check seat and edge contact
 Thorlabs,LB1199-A,50.8,45.72,Edmund Optics,17-716,M4,46.0,3.45568,8.7,
 Thorlabs,LB1199-B,50.8,45.72,Edmund Optics,17-712,M4,48.0,3.34027,,Check seat and edge contact
 Thorlabs,LB1199-B,50.8,45.72,Edmund Optics,17-713,8-32,48.0,3.34027,,Check seat and edge contact
 Thorlabs,LB1199-B,50.8,45.72,Edmund Optics,17-716,M4,46.0,3.45568,8.7,
+Thorlabs,LB1199,50.8,45.72,Edmund Optics,17-712,M4,48.0,3.34027,,Check seat and edge contact
+Thorlabs,LB1199,50.8,45.72,Edmund Optics,17-713,8-32,48.0,3.34027,,Check seat and edge contact
+Thorlabs,LB1199,50.8,45.72,Edmund Optics,17-716,M4,46.0,3.45568,8.7,
 Thorlabs,LB1437-A,25.4,22.86,Edmund Optics,13-787,M4,22.0,2.22666,8.0,Mount limits aperture
 Thorlabs,LB1437-A,25.4,22.86,Edmund Optics,13-788,8-32,22.0,2.22666,8.0,Mount limits aperture
 Thorlabs,LB1437-A,25.4,22.86,Edmund Optics,15-866,#8 or M4 counterbore,23.0,2.19003,,The set screw tip only partly covers the lens rim. Check bevel clearance. Check seat and edge contact. Verify through screw and remove stud
@@ -1046,6 +1056,9 @@ Thorlabs,LB1630-A,50.8,45.72,Edmund Optics,17-716,M4,46.0,3.94479,8.7,
 Thorlabs,LB1630-B,50.8,45.72,Edmund Optics,17-712,M4,48.0,3.70649,,Check seat and edge contact
 Thorlabs,LB1630-B,50.8,45.72,Edmund Optics,17-713,8-32,48.0,3.70649,,Check seat and edge contact
 Thorlabs,LB1630-B,50.8,45.72,Edmund Optics,17-716,M4,46.0,3.94479,8.7,
+Thorlabs,LB1630,50.8,45.72,Edmund Optics,17-712,M4,48.0,3.70649,,Check seat and edge contact
+Thorlabs,LB1630,50.8,45.72,Edmund Optics,17-713,8-32,48.0,3.70649,,Check seat and edge contact
+Thorlabs,LB1630,50.8,45.72,Edmund Optics,17-716,M4,46.0,3.94479,8.7,
 Thorlabs,LB1676-A,25.4,22.86,Edmund Optics,13-787,M4,22.0,2.33966,8.0,Mount limits aperture
 Thorlabs,LB1676-A,25.4,22.86,Edmund Optics,13-788,8-32,22.0,2.33966,8.0,Mount limits aperture
 Thorlabs,LB1676-A,25.4,22.86,Edmund Optics,15-866,#8 or M4 counterbore,23.0,2.2844,,The set screw tip only partly covers the lens rim. Check bevel clearance. Check seat and edge contact. Verify through screw and remove stud
@@ -1083,6 +1096,8 @@ Thorlabs,LB1844-A,12.7,11.43,Edmund Optics,13-789,M4,10.0,2.07398,8.0,Mount limi
 Thorlabs,LB1844-A,12.7,11.43,Edmund Optics,13-790,8-32,10.0,2.07398,8.0,Mount limits aperture
 Thorlabs,LB1844-B,12.7,11.43,Edmund Optics,13-789,M4,10.0,2.07398,8.0,Mount limits aperture
 Thorlabs,LB1844-B,12.7,11.43,Edmund Optics,13-790,8-32,10.0,2.07398,8.0,Mount limits aperture
+Thorlabs,LB1844,12.7,11.43,Edmund Optics,13-789,M4,10.0,2.07398,8.0,Mount limits aperture
+Thorlabs,LB1844,12.7,11.43,Edmund Optics,13-790,8-32,10.0,2.07398,8.0,Mount limits aperture
 Thorlabs,LB1945-A,25.4,22.86,Edmund Optics,13-787,M4,22.0,2.17351,8.0,Mount limits aperture
 Thorlabs,LB1945-A,25.4,22.86,Edmund Optics,13-788,8-32,22.0,2.17351,8.0,Mount limits aperture
 Thorlabs,LB1945-A,25.4,22.86,Edmund Optics,15-866,#8 or M4 counterbore,23.0,2.1461,,The set screw tip only partly covers the lens rim. Check bevel clearance. Check seat and edge contact. Verify through screw and remove stud

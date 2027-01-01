@@ -141,3 +141,17 @@ def test_post_length_datum(tmp_path, datum):
     else:
         assert not errors
         assert rec["mechanical"]["length_between_shoulders"] is (datum == "true")
+
+
+@pytest.mark.parametrize("vendor,identifier", [(EO, "Stock Number"), (TL, "Item #")])
+def test_infinity_objective_csv(tmp_path, vendor, identifier):
+    row = {identifier: "TEST", "Kind": "objective", "Maximum Diameter (mm)": 34, "Working Distance (mm)": 20,
+           "Magnification": "20X", "Numerical Aperture NA": .4, "Parfocal Length (mm)": 95,
+           "Tube Lens Focal Length (mm)": 200, "Conjugate": "Infinity", "Immersion": "Air"}
+    rec, errors = table(tmp_path, vendor, **row)
+    assert not errors
+    assert rec["optical"]["focal_length"] == 10
+    assert rec["optical"]["pupil_diameter"] == 8
+    assert rec["mechanical"]["diameter"] == 34
+    for change in ({"Conjugate": "finite"}, {"Immersion": "oil"}, {"NA": 1.2}, {"Focal Length (mm)": 20}):
+        assert table(tmp_path, vendor, **(row | change))[1]

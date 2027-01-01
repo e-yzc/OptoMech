@@ -28,6 +28,7 @@ _PAGE = Path(__file__).parents[1] / "view" / "static" / "catalog.html"
 
 # Where the part frame sits, by kind.
 FRAMES = {
+    "objective": "Standalone barrel centred on the axial envelope. +z points toward the specimen.",
     "fiber_cable": "Origin at the first facet core, x along the plug into the boot. Only the seated end is used.",
     "fiber_mount": "x along the adapter axis into the connector, z toward the top. See the drawing datum in source.note.",
     "lens": "Origin midway between the two vertices. z is the optical axis, from the r1 surface to the r2 surface.",
@@ -292,6 +293,8 @@ def part_audit(part_number: str, meshes: bool = False) -> dict:
                               else "engine model (the traced geometry)",
         "checks": [], "status": "no vendor body",
     }
+    if record["kind"] == "objective":
+        out["used_in_assemblies"] = "ideal pupil only (barrel and mounting shoulder not placed)"
     if record["source"].get("synthetic"):  # a generated part: the record is the part, there is nothing to hold it to
         out["status"], out["used_in_assemblies"] = "synthetic", "engine model (the record is the part)"
         out["hint"] = "A generated part (optomech.parts.generic): no vendor body exists. tests/parts/test_generic.py holds the generator."
