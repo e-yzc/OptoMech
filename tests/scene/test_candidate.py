@@ -473,3 +473,89 @@ def test_zemax_catalog_selection(tmp_path):
     with pytest.raises(SceneError, match="catalog"):
         convert(source, tmp_path / "ambiguous.zmx")
     assert not (tmp_path / "ambiguous.zmx").exists()
+
+
+@pytest.mark.parametrize("token", ["SF4_HOYA", "NBK7_HIKARI", "SF4_OHARA"])
+@pytest.mark.parametrize("ext", ["zmx", "seq", "yaml"])
+def test_unavailable_catalog_cannot_fall_back(tmp_path, token, ext):
+    data = _fixed_pair()
+    source = tmp_path / "source.yaml"
+    source.write_text(yaml.safe_dump(data))
+    if ext == "yaml":
+        data["surfaces"][1]["material"] = token
+        source.write_text(yaml.safe_dump(data))
+    else:
+        vendor = tmp_path / f"in.{ext}"
+        convert(source, vendor, strict=True)
+        vendor.write_text(vendor.read_text().replace("N-BK7" if ext == "zmx" else "NBK7_SCHOTT", token))
+        source = vendor
+    target = tmp_path / "target.json"
+    with pytest.raises(SceneError, match="catalog"):
+        convert(source, target, strict=True)
+    assert not target.exists()
+
+
+def test_codev_unqualified_ambiguous_glass(tmp_path):
+    source = tmp_path / "source.yaml"
+    source.write_text(yaml.safe_dump(_fixed_pair()))
+    vendor = tmp_path / "input.seq"
+    convert(source, vendor, strict=True)
+    vendor.write_text(vendor.read_text().replace("NBK7_SCHOTT", "SF4"))
+    with pytest.raises(SceneError, match="ambiguous"):
+        read_system(vendor, [])
+
+
+@pytest.mark.parametrize("name", ["UVFS", "FUSED_SILICA", "SiO2", "BGG"])
+def test_optiland_material_selectors(tmp_path, name):
+    data = _fixed_pair()
+    data["surfaces"][1]["material"] = name
+    source = tmp_path / "source.yaml"
+    source.write_text(yaml.safe_dump(data))
+    out = tmp_path / "export.json"
+    convert(source, out, strict=True)
+    row = json.loads(out.read_text())["surface_group"]["surfaces"][1]["material_post"]
+    expected = ("BGG", "misc", "Zelmon") if name == "BGG" else ("SiO2", "SiO2", "Malitson")
+    assert (row["name"], row["catalog"], row["reference"]) == expected
+    before = read_system(source, []).surfaces[1]
+    after = read_system(out, []).surfaces[1]
+    for wave in data["wavelengths_nm"]:
+        assert after.index(wave) == before.index(wave)
+
+
+@pytest.mark.parametrize("ext", ["seq", "json"])
+def test_folded_break_annotations(tmp_path, ext):
+    data = _fixed_pair()
+    data["surfaces"].insert(2, {"coordinate_break": True, "decenter_mm": [0.5, 0], "comment": "datum"})
+    data["surfaces"].insert(3, {"coordinate_break": True, "comment": "second"})
+    source = tmp_path / "input.yaml"
+    source.write_text(yaml.safe_dump(data))
+    target = tmp_path / f"out.{ext}"
+    with pytest.raises(SceneError, match="coordinate.break"):
+        convert(source, target, strict=True)
+    assert not target.exists()
+    report = convert(source, target)
+    assert report["warnings"]
+    omitted = [d for d in report["diagnostics"] if d["disposition"] == "omitted"]
+    assert omitted[0]["source_value"] == {"S2": "datum", "S3": "second"}
+    assert read_system(target, []).surfaces[2].decenter_mm == [0.5, 0]
+    zmx = tmp_path / "keep.zmx"
+    convert(source, zmx, strict=True)
+    assert [face.comment for face in read_system(zmx, []).surfaces[2:4]] == ["datum", "second"]
+
+
+@pytest.mark.parametrize("name", ["FUSED_SILICA", "BGG"])
+def test_optiland_external_material_readback(tmp_path, name):
+    io = pytest.importorskip("optiland.fileio")
+    data = _fixed_pair()
+    data["surfaces"][1]["material"] = name
+    source = tmp_path / "source.yaml"
+    source.write_text(yaml.safe_dump(data))
+    out = tmp_path / "export.json"
+    convert(source, out, strict=True)
+    optic = io.load_optiland_file(str(out))
+    saved = tmp_path / "saved.json"
+    io.save_optiland_file(optic, str(saved))
+    before = read_system(source, []).surfaces[1]
+    after = read_system(saved, []).surfaces[1]
+    for wave in data["wavelengths_nm"]:
+        assert after.index(wave) == before.index(wave)

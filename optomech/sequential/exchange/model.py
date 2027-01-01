@@ -12,7 +12,7 @@ from ...parts.lensfile.lenses import glass_name
 from ...scene.values import SceneError
 from ..model import Lens, Prescription
 from .dispersion import buchdahl_index
-from .materials import glass_catalog
+from .materials import glass_catalog, qualified_glass
 
 
 @dataclass
@@ -191,6 +191,8 @@ class System:
                     raise SceneError(f"surface {i}: use null for air or mirror: true for a mirror")
                 if not re.fullmatch(r"[A-Za-z0-9_+.-]+", s.material):
                     raise SceneError(f"surface {i}: invalid glass name")
+                if (qualified := qualified_glass(s.material)) is not None:
+                    s.material = qualified
             elif s.material is not None:
                 if s.material <= 0:
                     raise SceneError(f"surface {i}: invalid refractive index")

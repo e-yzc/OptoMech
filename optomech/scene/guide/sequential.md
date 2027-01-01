@@ -456,6 +456,15 @@ Zemax import checks named catalog glasses against `GCAT`. If multiple
 catalogs match a glass such as SF4, narrow the list to the intended catalog.
 Zemax export also rejects ambiguous glass names. CODE V qualifies each
 catalog glass separately, for example `SF4_HIKARI` and `SF4_SCHOTT`.
+Import rejects ambiguous bare CODE V names and unavailable catalog
+qualifiers. Use the catalog that supplied the actual glass.
+
+Optiland JSON identifies fused silica by the Malitson SiO2 data and BGG
+by the Zelmon data in the misc catalog. CODE V and Optiland fold coordinate
+breaks into physical placements. If a break carries a comment, strict
+conversion refuses to write. Otherwise the conversion diagnostics list
+each omitted comment with its original surface number. Surface YAML and
+ZMX keep the annotated breaks.
 
 ## Aim at the physical stop
 

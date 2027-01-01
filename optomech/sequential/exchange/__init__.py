@@ -133,6 +133,16 @@ def convert(
     reference = system.aiming_reference
     path = Path(output)
     suffix = path.suffix.lower()
+    if suffix in (".seq", ".json"):
+        comments = {f"S{i}": face.comment for i, face in enumerate(system.surfaces)
+                    if face.coordinate_break and face.comment}
+        if comments:
+            record("coordinate_break_comments", "omitted", comments, None,
+                   "folding coordinate breaks omits comments on " + ", ".join(comments),
+                   "Keep the annotated surface YAML or ZMX file")
+            system = replace(system, surfaces=[
+                replace(face, comment="") if face.coordinate_break else face for face in system.surfaces
+            ])
     order = list(range(len(system.wavelengths_nm)))
     if suffix == ".seq":
         order.sort(key=system.wavelengths_nm.__getitem__, reverse=True)
