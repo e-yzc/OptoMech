@@ -13,6 +13,7 @@ from ..scene.values import SceneError, _check_keys, _is_number
 from .design import PreparedPrescription, normalize_fields
 from .exchange.model import Face, System
 from .path_derivatives import opd_columns
+from .surface_apertures import fit_apertures, validate_apertures
 from .surface_derivatives import SurfaceDerivatives, spot_columns
 from .surface_paraxial import focal as _focal
 from .surface_paraxial import paraxial as _paraxial
@@ -80,7 +81,8 @@ def validate(system: System) -> None:
     _keys(
         plan,
         {"variables", "objectives", "max_iterations", "focal_constraint", "min_power_fraction",
-         "pupil", "min_ray_fraction", "vignetting_penalty_mm", "verification_rays", "min_clearance_mm", "jacobian"},
+         "pupil", "min_ray_fraction", "vignetting_penalty_mm", "verification_rays", "min_clearance_mm", "jacobian",
+         "adaptive_apertures"},
         {"variables"},
         "optimize",
     )
@@ -95,6 +97,10 @@ def validate(system: System) -> None:
     if plan.get("jacobian", "auto") not in ("auto", "finite-difference"):
         raise SceneError("jacobian must be auto or finite-difference")
     validate_pupil(plan)
+    if "adaptive_apertures" in plan:
+        validate_apertures(system, plan["adaptive_apertures"])
+        if "pupil" in plan or plan.get("min_ray_fraction", 1.0) != 1:
+            raise SceneError("adaptive apertures require an unvignetted full disk")
     fraction = plan.get("min_ray_fraction", 1.0)
     if not _is_number(fraction) or not 0 < fraction <= 1:
         raise SceneError("min_ray_fraction must be in (0, 1]")
@@ -381,7 +387,8 @@ class _Problem:
 
         self.samples = pupil_samples(self.plan, self.rays)
         self.derivatives = SurfaceDerivatives(self, count)
-        if verify:
+        self.apertures = None if verify else self.plan.get("adaptive_apertures")
+        if verify or self.apertures:
             self.derivatives.cacheable = False
 
     def values(self, x):
@@ -394,6 +401,8 @@ class _Problem:
         for row, value in zip(self.variables, self.values(x), strict=True):
             _parameter(spec.surfaces[row["surface"]], row["vary"], float(value))
         constraint = _constrain(spec, self.plan["focal_constraint"]) if "focal_constraint" in self.plan else None
+        if self.apertures:
+            fit_apertures(spec, self.apertures, self.rays, self.fields)
         clearance = _check_glass(spec, self.plan.get("min_clearance_mm", 0.0))
         # Keep the reference sphere continuous when a pose passes through zero.
         trace = SurfaceTrace(spec, self.rays, force_frames=self.derivatives.posed)
@@ -804,6 +813,10 @@ def solve(
         pupil=dict(rays=problem.rays, **deepcopy(problem.plan.get("pupil", {}))),
     )
     if verification is not None:
+        # Verify the actual solved apertures, never refit them to the verification rays.
+        if problem.apertures:
+            for i in problem.apertures["surfaces"]:
+                verification.spec.surfaces[i].semi_diameter = solved.surfaces[i].semi_diameter
         report["verification"] = _verify(verification, x, stop == "stationary")
         if stop == "stationary" and not report["verification"]["requested"].get("stationary"):
             report["converged"] = False

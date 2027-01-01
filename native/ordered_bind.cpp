@@ -147,6 +147,41 @@ void bind_ordered(nb::module_& m) {
     m.def("ordered_pupil_z", [table](Table data, std::size_t stop, const Column& a2,const Mirrors& mirror) {
         return pupil_z(table(data,true,a2,mirror),stop);
     }, "faces"_a.noconvert(), "stop_index"_a=0, "a2"_a=Column{}, "mirror"_a=Mirrors{});
+    // Measure unobstructed footprints before applying any physical aperture.
+    // Stream the same disk as the merit trace, plus boundary probes aligned
+    // with the field meridian. No per-ray histories are retained.
+    m.def("ordered_footprint", [table](Table data, std::size_t stop, double launch,
+            double pupil, std::array<double,2> field, std::size_t rays) {
+        if (!rays || rays>100000000 || !(pupil>0 && std::isfinite(pupil) && std::isfinite(launch)))
+            throw nb::value_error("Invalid footprint sampling");
+        auto faces=table(data,true);
+        const auto entrance=pupil_z(faces,stop);
+        const Illumination beam(field,launch-entrance,false,faces.front().index);
+        std::vector<double> radii(faces.size()-1);
+        nb::gil_scoped_release release;
+        auto probe=[&](double u,double v) {
+            double z=launch;
+            Ray ray=beam.start(u*pupil/2,v*pupil/2,1.);
+            for (std::size_t j=0;j<faces.size();++j) {
+                ray=step<true>(faces[j],j,j+1==faces.size(),z,ray);
+                if (ray.status!=detected || !std::isfinite(ray.x) || !std::isfinite(ray.y))
+                    throw std::invalid_argument("S"+std::to_string(j+1)+
+                        (ray.status==tir ? " total internal reflection" : " no valid intersection"));
+                if (j<radii.size()) radii[j]=std::max(radii[j],ray.x*ray.x+ray.y*ray.y);
+            }
+        };
+        for (std::size_t i=0;i<rays;++i) {
+            auto [x,y]=optomech::sunflower(i,rays);
+            probe(x,y);
+        }
+        const double offset=std::atan2(beam.dy,beam.dx);
+        for (int i=0;i<256;++i) {
+            const double angle=offset+i*(2*3.14159265358979323846/256);
+            probe(std::cos(angle),std::sin(angle));
+        }
+        for (double& r:radii) r=std::sqrt(r);
+        return radii;
+    }, "faces"_a.noconvert(), "stop_index"_a, "launch"_a, "pupil"_a, "field"_a, "rays"_a);
     // An Optiland imageFNO or EPD is a launch condition. The on-axis
     // marginal ray supplies target coordinates without creating a mask.
     m.def("ordered_stop_radius", [table](Table data, std::size_t stop, const Column& a2,

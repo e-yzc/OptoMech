@@ -48,8 +48,18 @@ def pupil_samples(plan, rays, *, verify=False):
         return None
     if rays > 5_000_000:
         raise SceneError("generated pupil supports at most 5000000 rays")
+    return _disk_samples(rays, 0, rays, inner, verify)
+
+
+def independent_pupil_batches(rays: int, batch_size: int = 65536):
+    """Stream the same rotated full-disk verification pupil at any trace size."""
+    for start in range(0, rays, batch_size):
+        yield _disk_samples(rays, start, min(start + batch_size, rays), 0.0, True)
+
+
+def _disk_samples(rays, start, end, inner, verify):
     # Equal-area bins in squared radius. The obscured area carries no launch power.
-    index = np.arange(rays, dtype=float)
+    index = np.arange(start, end, dtype=float)
     radius = np.sqrt(inner**2 + (1 - inner**2) * ((index + 0.5) / rays))
     angle = (index + (0.5 if verify else 0.0)) * (math.pi * (3 - math.sqrt(5)))
     return np.column_stack((radius * np.cos(angle), radius * np.sin(angle)))

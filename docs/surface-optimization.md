@@ -89,6 +89,39 @@ For a curvature exactly on a bound, the solver accepts a one-representable-step
 round-trip difference from converting the radius back to curvature. It snaps
 that value to the bound before scaling.
 
+## Adaptive clear apertures
+
+To keep the entrance pupil fixed and size selected faces on every trial,
+add this block alongside `variables` under `optimize`.
+
+```yaml
+  adaptive_apertures:
+    surfaces: [1, 2, 3]
+    margin_mm: 0.05
+    link_groups: true
+```
+
+With `link_groups: true`, each lens or cemented group shares the largest
+required radius among its faces, plus one margin. A material after a surface
+links it to the next surface. Air separates groups. Include every surface
+of each adaptive group in `surfaces`. Omitted groups remain fixed. Leave
+`link_groups` out for independent sizing.
+
+Surface numbers start at one after the object. The solver traces the full
+launch disk and 256 extra rim points per field and wavelength, including
+zero-weight channels. Each listed face takes its largest intercepted
+radius plus the radial margin (zero by default). For example, 0.05 mm
+adds 0.10 mm to the clear diameter. Unlisted apertures stay fixed. A
+fixed aperture that clips the disk, a missed surface, total internal
+reflection or a failed clearance check invalidates the trial.
+
+Use this with centered refractive planes, spheres and conics, an object
+at infinity, an explicit entrance pupil, paraxial aiming and an unrestricted
+image plane. Leave out custom pupil sampling and clipping allowances.
+The solved prescription contains the resulting semi-diameters. Verification
+keeps them fixed. Use denser verification sampling to check for losses
+between probes and specify mechanical edge allowances separately.
+
 ## Pupil and transmission
 
 The default uses a full disk and requires all active rays to arrive with
