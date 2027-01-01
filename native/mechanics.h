@@ -55,6 +55,7 @@ inline constexpr std::array<const char*, 2> mated_roles[] = {
     {"optic","axial_carriage"}, {"post","axial_rail"}, {"axial_rail","axial_carriage"}, {"xyz_back","xy_foot"},
     {"optic","xy_carriage"}, {"post","xy_foot"}, {"xy_back","xy_foot"}, {"post","post_holder"},
     {"post_holder","base"}, {"laser","stand"}, {"mount","mount"}, {"optic","placeholder"}, {"post","placeholder"},
+    {"lens_cell","optic"}, {"lens_cell","lens_cell"},
     {"objective_adapter","mount"}, {"objective_adapter","optic"},
     {"fiber_plug","optic"}, {"fiber_plug","mount"}, {"fiber_plug","fiber_cable"}, {"fiber_cable","fiber_cable"}
 };

@@ -15,6 +15,20 @@ optical:
 mechanical:
   diameter: 50.8
   cell_thread: SM2
+  cell:
+    front: -6.594
+    back: 6.36
+    diameter: 55.88
+    thread_start: 3.312
+    thread_diameter: 51.689
+    exit_bore: 48.26
+    seat: 2.55
+    ring_front: -3.12408352
+    ring_back: -0.58408352
+    ring_bore: 48.26
+    ring_land: 49.139882
+    ring_bevel: 0.254
+    ring_shift: 0.0
 nominal:
   wavelength_nm: 587.6
   efl: 299.0
@@ -25,13 +39,22 @@ commercial:
 source:
   url: https://www.thorlabs.com/item/LA1256-ML
   checked: '2027-01-01'
-  geometry_from:
-  - LA1256
-  note: Prescription, glass diameter, clear aperture and nominal focal data inferred from LA1256. The listing specifies
-    a SM2 threaded cell. Its shape, seating position and clipping are not modeled. Per-surface coating losses are
-    omitted.
+  note: Glass and cell measured from the mounted STEP. Ring seated against the curved face. Per-surface coating
+    losses omitted.
+  drawing_url: https://media.thorlabs.com/globalassets/items/l/la/la1/la1256-ml/ttn039532-e0w.pdf
+  drawing_sha256: 39513e2a42fb516ada6be55aa3904f976e74ee58ad4b8747f5f66c4443c4f40d
+  step_url: https://media.thorlabs.com/globalassets/items/l/la/la1/la1256-ml/ttn039532-e0w.step
+  step_sha256: cd76c559c57b2fdf8a368c71f9173003d79410e807208bc3e2698ef6e4601135
+  step_origin:
+  - -0.117
+  - 0.0
+  - 0.0
+  step_axis:
+  - -1
+  - 0
+  - 0
 lens_check:
   tier: prescription
-  digest: 8958882c3a9d8d367a1102cc7581a696cde4dc9c7d79a0399d04d88e70a304f4
+  digest: 6d2660f30a5a5b84aee19d5035ce9ed46bf034f133e21003dc9bc645caedb2ca
   bfl_error_mm: 0.032366
   bfl_tolerance_mm: 2.9560000000000004

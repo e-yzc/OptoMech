@@ -4,7 +4,7 @@ description: 'Ø1/2" N-BK7 Plano-Convex Lens, SM05-Threaded Mount, f = 75 mm, AR
 kind: lens
 optical:
   material: N-BK7
-  r1: 38.759883
+  r1: 38.76
   r2: .inf
   thickness: 2.5
   clear_aperture: 11.43
@@ -15,6 +15,20 @@ optical:
 mechanical:
   diameter: 12.7
   cell_thread: SM05
+  cell:
+    front: -6.3700002
+    back: 4.0439998
+    diameter: 17.78
+    thread_start: 2.0119998
+    thread_diameter: 13.589
+    exit_bore: 11.43
+    seat: 1.25
+    ring_front: -2.50527474
+    ring_back: -0.85427374
+    ring_bore: 11.049
+    ring_land: 11.049
+    ring_bevel: 0.0
+    ring_shift: 0.0
 nominal:
   wavelength_nm: 587.6
   efl: 75.0
@@ -25,13 +39,22 @@ commercial:
 source:
   url: https://www.thorlabs.com/item/LA1612-C-ML
   checked: '2027-01-01'
-  geometry_from:
-  - LA1612-C
-  note: Prescription, glass diameter, clear aperture and nominal focal data inferred from LA1612-C. The listing
-    specifies a SM05 threaded cell. Its shape, seating position and clipping are not modeled. Per-surface coating
-    losses are omitted.
+  note: Glass and cell measured from the mounted STEP. Ring seated against the curved face. Per-surface coating
+    losses omitted.
+  drawing_url: https://media.thorlabs.com/globalassets/items/l/la/la1/la1612-c-ml/la1612-c-ml-e0w.pdf
+  drawing_sha256: 8dea8b43a6f0f84676ee44736752bd55335a41e12f6bba109c993e0c5fe5289f
+  step_url: https://media.thorlabs.com/globalassets/items/l/la/la1/la1612-c-ml/la1612-c-ml-e0w.step
+  step_sha256: 89ba7512faa1303a392a9c685b421d5277a9050031806cd7b7158854acd4aa48
+  step_origin:
+  - 657.06277409
+  - 740.98472534
+  - 1362.41877616
+  step_axis:
+  - 0
+  - 0
+  - 1
 lens_check:
   tier: prescription
-  digest: e8e1199f164a4d8d539e8272efaafdfd76522b825b8ab730ddf19fbabbe07748
-  bfl_error_mm: -0.048209
+  digest: 051c7078fe616fd4d1f6ce6eced26a81cd0dcd21af53f46255c00fbccf84abef
+  bfl_error_mm: -0.047983
   bfl_tolerance_mm: 0.7340000000000001

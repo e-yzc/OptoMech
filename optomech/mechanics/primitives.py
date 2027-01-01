@@ -102,7 +102,13 @@ def optic_envelope(el) -> Shape | None:
     mech = catalog.load_part(el.part)["mechanical"] if el.part else {}
     a = el.outer_radius
     s0 = el.surfaces[0]
-    if objectives.is_objective(el):
+    if el.type == "lens" and (cell := mech.get("cell")):
+        a = cell["diameter"]/2
+        z0, z1 = cell["front"], cell["back"]
+        if el.lens_flipped:
+            z0, z1 = -z1, -z0
+        z0, z1 = min(z0, -cell["seat"]), max(z1, cell["seat"])
+    elif objectives.is_objective(el):
         a = mech["diameter"]/2
         z0 = objectives.shoulder(el) - mech["thread_length"]
         z1 = objectives.shoulder(el) + mech["shoulder_to_nose"]
@@ -203,7 +209,7 @@ def primitive_bodies(scene, built: dict | None = None, keepouts=()) -> list[Shap
             if body.owner in chips:
                 w, h = chips[body.owner]
                 body.size = (body.size[0], 2 * w, 2 * h)
-    bodies += [upright(s) for s in built["shapes"] if s.role != "adapter"]
+    bodies += [upright(s) for s in built["shapes"] if s.role not in ("adapter", "lens_cell")]
     names = {s.owner for s in bodies if s.role == "obstacle"}
     bodies += [k for k in _keepout_shapes(keepouts) if k.owner not in names]
     return bodies

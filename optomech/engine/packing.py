@@ -331,7 +331,7 @@ def _object_boxes(sf: np.ndarray, bf: np.ndarray) -> tuple[np.ndarray, np.ndarra
         c = bf[:, B_C:B_C + 3]
         rb = np.sqrt(bf[:, B_BR2])[:, None]
         half = bf[:, B_H:B_H + 3].copy()
-        rnd = bf[:, B_ROUND] != 0
+        rnd = bf[:, B_ROUND] == 1
         half[rnd, 1] = half[rnd, 0]
         axes = np.abs(bf[:, B_AX:B_AX + 9].reshape(n_b, 3, 3))  # axis a, world component i
         ext = np.einsum("ba,bai->bi", half, axes)

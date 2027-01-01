@@ -4,9 +4,9 @@ description: 'Ø1" N-BK7 Plano-Convex Lens, SM1-Threaded Mount, f = 35 mm, ARC: 
 kind: lens
 optical:
   material: N-BK7
-  r1: 18.0
+  r1: 18.02
   r2: .inf
-  thickness: 7.2
+  thickness: 7.23
   clear_aperture: 22.86
   coating: 'C: broadband AR 1050-1700 nm'
   wavelength_range_nm:
@@ -15,6 +15,20 @@ optical:
 mechanical:
   diameter: 25.4
   cell_thread: SM1
+  cell:
+    front: -4.767
+    back: 7.425
+    diameter: 30.48
+    thread_start: 4.377
+    thread_diameter: 26.289
+    exit_bore: 24.003
+    seat: 3.615
+    ring_front: -1.32409282
+    ring_back: 0.70790718
+    ring_bore: 22.9108
+    ring_land: 23.4188
+    ring_bevel: 0.254
+    ring_shift: 0.0
 nominal:
   wavelength_nm: 587.6
   efl: 34.9
@@ -25,13 +39,22 @@ commercial:
 source:
   url: https://www.thorlabs.com/item/LA1027-C-ML
   checked: '2027-01-01'
-  geometry_from:
-  - LA1027-C
-  note: Prescription, glass diameter, clear aperture and nominal focal data inferred from LA1027-C. The listing
-    specifies a SM1 threaded cell. Its shape, seating position and clipping are not modeled. Per-surface coating
-    losses are omitted.
+  note: Glass and cell measured from the mounted STEP. Ring seated against the curved face. Per-surface coating
+    losses omitted.
+  drawing_url: https://media.thorlabs.com/globalassets/items/l/la/la1/la1027-c-ml/ttn039480-e0w.pdf
+  drawing_sha256: c0ae5b4531df8ac940f236aa923a8f97a504272ed63e74f43b9b5f60cd933229
+  step_url: https://media.thorlabs.com/globalassets/items/l/la/la1/la1027-c-ml/ttn039480-e0w.step
+  step_sha256: 60213406e0a6800c78e6787b28cd8977b3d770211b4abcc84ddd0bbdc1f7c0cd
+  step_origin:
+  - 7.425
+  - 0.0
+  - 0.0
+  step_axis:
+  - -1
+  - 0
+  - 0
 lens_check:
   tier: prescription
-  digest: 6c75e54b4e87e8107df7578cb574e43e838da42c7b26137375f201d7f4cf4162
-  bfl_error_mm: -0.017016
+  digest: 564492c610aef37fb17540429f01e9faa6f013d630c41d25c52b85f9d7dfaced
+  bfl_error_mm: 0.001906
   bfl_tolerance_mm: 0.30100000000000005

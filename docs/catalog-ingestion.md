@@ -111,7 +111,7 @@ The [STEP report](thorlabs-step.csv) records the inspected file and part digests
 With the reviewed files cached, regenerate it with
 `uv run python scripts/check_thorlabs_step.py > build/thorlabs-step.csv`.
 The full batch has 577 agreeing measurements, 20 fibres with no solid model, 15
-excluded STEP bodies, three legacy V21 prescriptions and 332 inferred prescriptions. Two of the
+excluded STEP bodies, three legacy V21 prescriptions and 139 inferred prescriptions. Another 193 [mounted singlets](discovery/mounted-lenses.md) have a separate assembly audit. Two of the
 577 are [FC adapter plates](fc-adapter-step.md) and two are
 [FC patch cords](fc-cable-step.md) added after the original review. An earlier
 batch added 22 Thorlabs singlets, four Mitutoyo [objectives](objectives.md)

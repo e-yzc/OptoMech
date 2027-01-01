@@ -383,11 +383,13 @@ a gap. The measured interval endpoints are compared to STEP within 0.001 mm.
 ## Lens verification and line coatings
 
 The [discovery workflow](discovery/README.md) records a `lens_check` for lenses admitted
-without solid models. Its `tier`, `bfl_error_mm`, `bfl_tolerance_mm` and `digest` describe
+through an optical prescription check. Its `tier`, `bfl_error_mm`, `bfl_tolerance_mm` and `digest` describe
 the admission check. The digest covers the SKU, supplier, source, nominal data and
 optical and mechanical parameters. `source.geometry_from` identifies related SKUs used
 for an inferred prescription. On a lens with `mechanical.cell_thread`, the diameter and
-profile describe only the glass. The cell cannot be used for CAD, mounting or cage placement.
+profile describe only the glass. For a [measured assembly](discovery/mounted-lenses.md),
+`mechanical.cell` supplies the housing, thread shoulder and ring offsets for blocking and CAD.
+A cell without measured geometry is limited to optical simulation. Neither accepts a bare holder.
 
 `optical.coating_lines_nm` lists individual wavelengths in strictly increasing order,
 for example `[532, 1064]`. A laser-line model has no continuous `wavelength_range_nm`

@@ -1,0 +1,39 @@
+part_number: 26-618
+vendor: Edmund Optics
+description: 30mm Dia. x 30mm FL, VIS-NIR Coated, UV Double-Convex Lens
+kind: lens
+optical:
+  wavelength_range_nm:
+  - 400.0
+  - 1000.0
+  coating: VIS-NIR (400-1000nm)
+  r1: 25.27
+  r2: -25.27
+  thickness: 13.08
+  material: fused silica
+  clear_aperture: 29.0
+mechanical:
+  diameter: 30.0
+  edge_thickness: 3.21
+nominal:
+  wavelength_nm: 587.6
+  efl: 30.0
+  bfl: 25.12
+commercial:
+  url: https://www.edmundoptics.eu/p/30mm-dia-x-30mm-fl-vis-nir-coated-uv-double-convex-lens/51775/
+  checked: '2027-01-01'
+source:
+  url: https://www.edmundoptics.eu/p/30mm-dia-x-30mm-fl-vis-nir-coated-uv-double-convex-lens/51775/
+  checked: '2027-01-01'
+  table_url: https://www.edmundoptics.eu/Catalog/productfamily/exportproductgridtoexcel?productFamilyID=12412&filterSelections=
+  table_sha256: 6a5f5be14385fa39172dd494dfedcdd62ef7deca621412ce786176cdd9c2ae77
+  note: Drawing supersedes conflicting family export for both radii and edge thickness. Coating losses omitted.
+  drawing_url: https://www.edmundoptics.com/ViewDocument/prnt_26618.pdf
+  drawing_sha256: 2bf1cddf170c6f74b96141ce8d2a7397a0fe257b2ad05f929aa186ce487d0532
+  table_radius: 45.61
+  table_edge: 1.43
+lens_check:
+  tier: drawing
+  digest: 2e043947664a87ccc0bb59a822333a76f5aafef398678d7f6f70749237f7d1a8
+  bfl_error_mm: -0.001132
+  bfl_tolerance_mm: 0.25120000000000003

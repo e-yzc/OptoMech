@@ -4,7 +4,7 @@ description: 'Ø1" N-BK7 Plano-Concave Lens, SM1-Threaded Mount, f = -50.0 mm, A
 kind: lens
 optical:
   material: N-BK7
-  r1: -25.7
+  r1: -25.73
   r2: .inf
   thickness: 3.5
   clear_aperture: 22.86
@@ -15,6 +15,20 @@ optical:
 mechanical:
   diameter: 25.4
   cell_thread: SM1
+  cell:
+    front: -10.95
+    back: 5.56
+    diameter: 30.48
+    thread_start: 2.512
+    thread_diameter: 26.289
+    exit_bore: 24.003
+    seat: 1.75
+    ring_front: -7.13471464
+    ring_back: -5.10271464
+    ring_bore: 22.9108
+    ring_land: 23.4188
+    ring_bevel: 0.254
+    ring_shift: 0.0
 nominal:
   wavelength_nm: 587.6
   efl: -49.8
@@ -25,13 +39,22 @@ commercial:
 source:
   url: https://www.thorlabs.com/item/LC1715-C-ML
   checked: '2027-01-01'
-  geometry_from:
-  - LC1715-C
-  note: Prescription, glass diameter, clear aperture and nominal focal data inferred from LC1715-C. The listing
-    specifies a SM1 threaded cell. Its shape, seating position and clipping are not modeled. Per-surface coating
-    losses are omitted.
+  note: Glass and cell measured from the mounted STEP. Ring seated against the curved face. Per-surface coating
+    losses omitted.
+  drawing_url: https://media.thorlabs.com/globalassets/items/l/lc/lc1/lc1715-c-ml/ttn045284-e0w.pdf
+  drawing_sha256: b87d540517a99f42c3f3345fe04d56acb28b63845d0808e4ab910baf78e61cef
+  step_url: https://media.thorlabs.com/globalassets/items/l/lc/lc1/lc1715-c-ml/ttn045284-e0w.step
+  step_sha256: fca1ed4aad425a0beb154148ec09c5a28909dc1af4d76ba912bcb70fe2fc9ea6
+  step_origin:
+  - -2.695
+  - -0.0
+  - 0.0
+  step_axis:
+  - -1
+  - 0
+  - 0
 lens_check:
   tier: prescription
-  digest: 40f914f815aa4ba70b1e88d2dbb6eb09aa07e2f9d0810eb334fd58cfdf2a5277
-  bfl_error_mm: 0.063257
+  digest: 726e02815403c89e621b930967b126d3ff3958ea0f3530f8a81f1d33b48c1e45
+  bfl_error_mm: 0.005207
   bfl_tolerance_mm: 0.521

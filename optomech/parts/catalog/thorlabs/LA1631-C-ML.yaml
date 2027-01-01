@@ -4,7 +4,7 @@ description: 'Ø1" N-BK7 Plano-Convex Lens, SM1-Threaded Mount, f = 450 mm, ARC:
 kind: lens
 optical:
   material: N-BK7
-  r1: 232.559297
+  r1: 232.559
   r2: .inf
   thickness: 2.4
   clear_aperture: 22.86
@@ -15,6 +15,20 @@ optical:
 mechanical:
   diameter: 25.4
   cell_thread: SM1
+  cell:
+    front: -6.4199998
+    back: 5.0100002
+    diameter: 30.48
+    thread_start: 1.9620002
+    thread_diameter: 26.289
+    exit_bore: 24.003
+    seat: 1.2
+    ring_front: -2.93702742
+    ring_back: -0.90502742
+    ring_bore: 22.9108
+    ring_land: 23.4188
+    ring_bevel: 0.254
+    ring_shift: 0.0
 nominal:
   wavelength_nm: 587.6
   efl: 450.0
@@ -25,13 +39,22 @@ commercial:
 source:
   url: https://www.thorlabs.com/item/LA1631-C-ML
   checked: '2027-01-01'
-  geometry_from:
-  - LA1631-C
-  note: Prescription, glass diameter, clear aperture and nominal focal data inferred from LA1631-C. The listing
-    specifies a SM1 threaded cell. Its shape, seating position and clipping are not modeled. Per-surface coating
-    losses are omitted.
+  note: Glass and cell measured from the mounted STEP. Ring seated against the curved face. Per-surface coating
+    losses omitted.
+  drawing_url: https://media.thorlabs.com/globalassets/items/l/la/la1/la1631-c-ml/la1631-c-ml-e0w.pdf
+  drawing_sha256: 2233d2819b946ea6985d265d5ed919382b11510382fa3fc0c98881f1cdb2e869
+  step_url: https://media.thorlabs.com/globalassets/items/l/la/la1/la1631-c-ml/la1631-c-ml-e0w.step
+  step_sha256: 23971a3c24fba0f1a11af628a76ead126f05be155196d97ee4ffc00eb31df0de
+  step_origin:
+  - 550.75612635
+  - 946.40339163
+  - 1280.06557384
+  step_axis:
+  - 0
+  - 0
+  - 1
 lens_check:
   tier: prescription
-  digest: 3e9cbb1e42071434ae1f75244e3264c976138015900038e34dffe0b46072facb
-  bfl_error_mm: 0.01772
+  digest: d28af76be89a7831ff6a41ef445210ea51127e1e720b32b052c190328b6dadf5
+  bfl_error_mm: 0.017145
   bfl_tolerance_mm: 4.484

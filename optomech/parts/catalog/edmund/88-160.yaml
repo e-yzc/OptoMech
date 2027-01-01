@@ -1,0 +1,40 @@
+part_number: 88-160
+vendor: Edmund Optics
+description: 12.5mm Dia. x 18mm FL Uncoated Calcium Fluoride PCX Lens
+kind: lens
+optical:
+  wavelength_range_nm:
+  - 200.0
+  - 7000.0
+  coating: Uncoated
+  r1: 8.32
+  r2: .inf
+  thickness: 4.0
+  material: CaF2
+  clear_aperture: 11.25
+mechanical:
+  diameter: 12.5
+  edge_thickness: 1.17
+nominal:
+  wavelength_nm: 266.0
+  efl: 18.0
+  bfl: 15.26419645
+commercial:
+  url: https://www.edmundoptics.eu/p/125mm-dia-x-18mm-fl-calcium-fluoride-pcx-lens/30437/
+  checked: '2027-01-01'
+source:
+  url: https://www.edmundoptics.eu/p/125mm-dia-x-18mm-fl-calcium-fluoride-pcx-lens/30437/
+  checked: '2027-01-01'
+  table_url: https://www.edmundoptics.eu/Catalog/productfamily/exportproductgridtoexcel?productFamilyID=14808&filterSelections=
+  table_sha256: 740d80bdec6b0c601ca9f6e60a6feae790c40730c88017e1bab3c6c13344e32c
+  note: Published BFL conflicts with the plano-convex prescription. Nominal BFL derived from the published EFL and
+    thickness. Confirm focus independently. Coating losses omitted.
+  drawing_url: https://www.edmundoptics.com/ViewDocument/prnt_88160.pdf
+  drawing_sha256: 15cbb66512963364bacbeb17d6cd042d461cc7dbf3918760ec7438ddb3538ca9
+  published_bfl: 14.92
+  bfl_basis: EFL minus CT/n at the reference wavelength
+lens_check:
+  tier: drawing
+  digest: 742472b1a909ad919ec0be07031220dc89d0cccfa656baaf1b1107021d3d6216
+  bfl_error_mm: 0.005018
+  bfl_tolerance_mm: 0.1526419645

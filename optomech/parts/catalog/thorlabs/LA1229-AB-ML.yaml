@@ -15,6 +15,20 @@ optical:
 mechanical:
   diameter: 25.4
   cell_thread: SM1
+  cell:
+    front: -6.175
+    back: 5.255
+    diameter: 30.48
+    thread_start: 2.207
+    thread_diameter: 26.289
+    exit_bore: 24.003
+    seat: 1.445
+    ring_front: -2.71314029
+    ring_back: -0.68113929
+    ring_bore: 22.9108
+    ring_land: 23.4188
+    ring_bevel: 0.254
+    ring_shift: -0.11040729
 nominal:
   wavelength_nm: 587.6
   efl: 174.4
@@ -25,13 +39,23 @@ commercial:
 source:
   url: https://www.thorlabs.com/item/LA1229-AB-ML
   checked: '2027-01-01'
-  geometry_from:
-  - LA1229-AB
-  note: Prescription, glass diameter, clear aperture and nominal focal data inferred from LA1229-AB. The listing
-    specifies a SM1 threaded cell. Its shape, seating position and clipping are not modeled. Per-surface coating
-    losses are omitted.
+  note: Glass and cell measured from the mounted STEP. Ring seated against the curved face. Per-surface coating
+    losses omitted.
+  drawing_url: https://media.thorlabs.com/globalassets/items/l/la/la1/la1229-ab-ml/ttn320068-e0w.pdf
+  drawing_sha256: 885c9f762a178ec4c03e5e2d052b7b42a7e1c9eb937fb7ab848aa01d2d992bf6
+  step_url: https://media.thorlabs.com/globalassets/items/l/la/la1/la1229-ab-ml/ttn320068-e0w.step
+  step_sha256: b10b28ab828a3df86579286f3a66052c76ba0fa361f0b0cc8605da560c2a6a67
+  step_origin:
+  - -6.175
+  - 0.0
+  - 0.0
+  step_axis:
+  - -1
+  - 0
+  - 0
+  cell_review: ring reset
 lens_check:
   tier: prescription
-  digest: ee08b02420ff5f689ce2d5175875c1242bcb1e483f7ea1eb9c337dcda3b5e77f
+  digest: 6767a5e2e2fc5846881595302f058fc031f70d6cfa2d415b5c3c18d0785b8f5c
   bfl_error_mm: -0.004647
   bfl_tolerance_mm: 1.725

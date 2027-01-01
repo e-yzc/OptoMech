@@ -4,7 +4,7 @@ description: 'Ø1/2" N-BK7 Plano-Convex Lens, SM05-Threaded Mount, f = 100 mm, A
 kind: lens
 optical:
   material: N-BK7
-  r1: 51.51
+  r1: 51.5
   r2: .inf
   thickness: 2.19
   clear_aperture: 11.43
@@ -15,6 +15,20 @@ optical:
 mechanical:
   diameter: 12.7
   cell_thread: SM05
+  cell:
+    front: -6.525
+    back: 3.889
+    diameter: 17.78
+    thread_start: 1.857
+    thread_diameter: 13.589
+    exit_bore: 11.43
+    seat: 1.095
+    ring_front: -2.44883097
+    ring_back: -0.79783097
+    ring_bore: 11.049
+    ring_land: 11.049
+    ring_bevel: 0.0
+    ring_shift: 0.0
 nominal:
   wavelength_nm: 587.6
   efl: 99.7
@@ -25,13 +39,22 @@ commercial:
 source:
   url: https://www.thorlabs.com/item/LA1207-B-ML
   checked: '2027-01-01'
-  geometry_from:
-  - LA1207-B
-  note: Prescription, glass diameter, clear aperture and nominal focal data inferred from LA1207-B. The listing
-    specifies a SM05 threaded cell. Its shape, seating position and clipping are not modeled. Per-surface coating
-    losses are omitted.
+  note: Glass and cell measured from the mounted STEP. Ring seated against the curved face. Per-surface coating
+    losses omitted.
+  drawing_url: https://media.thorlabs.com/globalassets/items/l/la/la1/la1207-b-ml/ttn039526-e0w.pdf
+  drawing_sha256: 52819985222ae7faf8f01732a40533eaf43e6f4e1ce6713b90a06848b6b84671
+  step_url: https://media.thorlabs.com/globalassets/items/l/la/la1/la1207-b-ml/ttn039526-e0w.step
+  step_sha256: 12ba1e03e7c58d4acea7986d9e780f8af7ce5d0967da4476bf870a5301cc525f
+  step_origin:
+  - -1.318
+  - 0.0
+  - 0.0
+  step_axis:
+  - -1
+  - 0
+  - 0
 lens_check:
   tier: prescription
-  digest: db0da3e77d5fb8cfeb9284d1f3ce8b9450041c7500d895b5cc8c432a54dfdc8e
-  bfl_error_mm: 0.027523
+  digest: 346958fb5447c292c911f99db0dfedb13e6a732b1a6683edaa0edd7ebe9d6e11
+  bfl_error_mm: 0.008173
   bfl_tolerance_mm: 0.9820000000000001

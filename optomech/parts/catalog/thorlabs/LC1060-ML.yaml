@@ -15,6 +15,21 @@ optical:
 mechanical:
   diameter: 12.7
   cell_thread: SM05
+  cell:
+    front: -8.66
+    back: 4.294
+    diameter: 17.78
+    thread_start: 2.262
+    thread_diameter: 13.589
+    exit_bore: 11.43
+    seat: 1.5
+    ring_front: -4.45519202
+    ring_back: -2.80419202
+    ring_bore: 11.049
+    ring_land: 11.049
+    ring_bevel: 0.0
+    ring_shift: 0.0
+  flat_rim_width: 0.141421356
 nominal:
   wavelength_nm: 587.6
   efl: -29.9
@@ -25,13 +40,22 @@ commercial:
 source:
   url: https://www.thorlabs.com/item/LC1060-ML
   checked: '2027-01-01'
-  geometry_from:
-  - LC1060
-  note: Prescription, glass diameter, clear aperture and nominal focal data inferred from LC1060. The listing specifies
-    a SM05 threaded cell. Its shape, seating position and clipping are not modeled. Per-surface coating losses are
-    omitted.
+  note: Glass and cell measured from the mounted STEP. Ring seated against the curved face. Per-surface coating
+    losses omitted. STEP bevel limits spherical contact to radius 6.208579 mm. Model rim flattened beyond contact.
+  drawing_url: https://media.thorlabs.com/globalassets/items/l/lc/lc1/lc1060-ml/ttn045245-e0w.pdf
+  drawing_sha256: 1e04b3c31b9c90cca396c7b003e8fc8f3351575e8c92e47963f6995e6612bc99
+  step_url: https://media.thorlabs.com/globalassets/items/l/lc/lc1/lc1060-ml/ttn045245-e0w.step
+  step_sha256: 1d06f5555939f5a7d0719f61c13f27d913942f65365efe964fecda64cf6ca972
+  step_origin:
+  - -2.183
+  - 0.0
+  - 0.0
+  step_axis:
+  - -1
+  - 0
+  - 0
 lens_check:
   tier: prescription
-  digest: b47309d91f1648f6cc03f158c4ad17c5bc34f9494830789cb09348ca23728949
+  digest: b69303aba25f6f1ae41c91819d70e6ad67405a2cd833bdd16fdd3077085ac2c6
   bfl_error_mm: -0.034749
   bfl_tolerance_mm: 0.318

@@ -15,6 +15,20 @@ optical:
 mechanical:
   diameter: 50.8
   cell_thread: SM2
+  cell:
+    front: -6.44
+    back: 10.07
+    diameter: 55.88
+    thread_start: 7.022
+    thread_diameter: 51.689
+    exit_bore: 48.26
+    seat: 6.26
+    ring_front: -0.08253775
+    ring_back: 2.45746225
+    ring_bore: 48.26
+    ring_land: 49.139882
+    ring_bevel: 0.254
+    ring_shift: -0.10322875
 nominal:
   wavelength_nm: 587.6
   efl: 74.8
@@ -25,13 +39,23 @@ commercial:
 source:
   url: https://www.thorlabs.com/item/LA1145-ML
   checked: '2027-01-01'
-  geometry_from:
-  - LA1145
-  note: Prescription, glass diameter, clear aperture and nominal focal data inferred from LA1145. The listing specifies
-    a SM2 threaded cell. Its shape, seating position and clipping are not modeled. Per-surface coating losses are
-    omitted.
+  note: Glass and cell measured from the mounted STEP. Ring seated against the curved face. Per-surface coating
+    losses omitted.
+  drawing_url: https://media.thorlabs.com/globalassets/items/l/la/la1/la1145-ml/ttn039503-e0w.pdf
+  drawing_sha256: 18f627cd5e953b3e0696d0751bf665e36045c57ab5e82f0ec56c8c8654398efe
+  step_url: https://media.thorlabs.com/globalassets/items/l/la/la1/la1145-ml/ttn039503-e0w.step
+  step_sha256: 3717aaab1d15a9e5cea0a4b65a28e0cca796c9cb97029c1ec98a24b319119815
+  step_origin:
+  - 0.0
+  - 0.0
+  - -1.815
+  step_axis:
+  - 0
+  - 0
+  - 1
+  cell_review: ring reset
 lens_check:
   tier: prescription
-  digest: 6ef3cb00fc203750bf058cd6943457b51e019accd05544f1ac4bc355ba14db94
+  digest: 630016cf10396fda7ca79f99e2ba4aca0ce0057413170b05ed4d28874da854dd
   bfl_error_mm: -0.005551
   bfl_tolerance_mm: 0.665

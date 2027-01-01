@@ -15,6 +15,20 @@ optical:
 mechanical:
   diameter: 50.8
   cell_thread: SM2
+  cell:
+    front: -14.764
+    back: 5.81
+    diameter: 55.88
+    thread_start: 2.762
+    thread_diameter: 51.689
+    exit_bore: 48.26
+    seat: 2.0
+    ring_front: -11.24542928
+    ring_back: -8.70542928
+    ring_bore: 48.26
+    ring_land: 49.139882
+    ring_bevel: 0.254
+    ring_shift: 0.0
 nominal:
   wavelength_nm: 587.6
   efl: -99.6
@@ -25,13 +39,22 @@ commercial:
 source:
   url: https://www.thorlabs.com/item/LC1093-ML
   checked: '2027-01-01'
-  geometry_from:
-  - LC1093
-  note: Prescription, glass diameter, clear aperture and nominal focal data inferred from LC1093. The listing specifies
-    a SM2 threaded cell. Its shape, seating position and clipping are not modeled. Per-surface coating losses are
-    omitted.
+  note: Glass and cell measured from the mounted STEP. Ring seated against the curved face. Per-surface coating
+    losses omitted.
+  drawing_url: https://media.thorlabs.com/globalassets/items/l/lc/lc1/lc1093-ml/ttn045349-e0w.pdf
+  drawing_sha256: f910caf92c2a81c57efc8ba8e5efeba142bd2af88fd3912240228d5eebfd9a50
+  step_url: https://media.thorlabs.com/globalassets/items/l/lc/lc1/lc1093-ml/ttn045349-e0w.step
+  step_sha256: c4c6e987d09c6f9eeef3266c093eaf506b79a9ffc1e826e032235416ba47e144
+  step_origin:
+  - -4.477
+  - -0.0
+  - 0.0
+  step_axis:
+  - -1
+  - 0
+  - 0
 lens_check:
   tier: prescription
-  digest: b5e1bd3371c54116591df38d009795dcb326fd10f284585d3dc4a0caa094f09f
+  digest: 6689ed8929a0d4868ac9005b4e54fdc298201e7061c0eca4aad5185b210fe9ad
   bfl_error_mm: -0.011737
   bfl_tolerance_mm: 1.022

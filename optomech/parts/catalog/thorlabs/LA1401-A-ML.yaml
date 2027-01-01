@@ -15,6 +15,20 @@ optical:
 mechanical:
   diameter: 50.8
   cell_thread: SM2
+  cell:
+    front: -8.619
+    back: 11.955
+    diameter: 55.88
+    thread_start: 8.907
+    thread_diameter: 51.689
+    exit_bore: 48.26
+    seat: 8.145
+    ring_front: 1.16736535
+    ring_back: 3.70736535
+    ring_bore: 48.26
+    ring_land: 49.139882
+    ring_bevel: 0.254
+    ring_shift: 0.0
 nominal:
   wavelength_nm: 587.6
   efl: 59.8
@@ -25,13 +39,22 @@ commercial:
 source:
   url: https://www.thorlabs.com/item/LA1401-A-ML
   checked: '2027-01-01'
-  geometry_from:
-  - LA1401-A
-  note: Prescription, glass diameter, clear aperture and nominal focal data inferred from LA1401-A. The listing
-    specifies a SM2 threaded cell. Its shape, seating position and clipping are not modeled. Per-surface coating
-    losses are omitted.
+  note: Glass and cell measured from the mounted STEP. Ring seated against the curved face. Per-surface coating
+    losses omitted.
+  drawing_url: https://media.thorlabs.com/globalassets/items/l/la/la1/la1401-a-ml/ttn203747-e0w.pdf
+  drawing_sha256: acd67652473506a5899d8b2631983fb92ea18e1cd9fae3be0df857b4a1a228d4
+  step_url: https://media.thorlabs.com/globalassets/items/l/la/la1/la1401-a-ml/ttn203747-e0w.step
+  step_sha256: 9fa7a39df02e8a8c71ff99a082852c04b8b63eb89c7cd25bd2158fc2fd964beb
+  step_origin:
+  - 1.668
+  - 0.0
+  - 0.0
+  step_axis:
+  - -1
+  - 0
+  - 0
 lens_check:
   tier: prescription
-  digest: 1ef50598b834c80bf194b531a05d473a28e2e4a3d15ebe18d92bf2c42a32bc04
+  digest: d370f17ba7ab1712797e58610ddbf71c1fb3c20a9b4a8c1cf11ee1ad98cdf026
   bfl_error_mm: -0.048525
   bfl_tolerance_mm: 0.49100000000000005

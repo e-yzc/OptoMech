@@ -15,6 +15,20 @@ optical:
 mechanical:
   diameter: 12.7
   cell_thread: SM05
+  cell:
+    front: -5.885
+    back: 4.529
+    diameter: 17.78
+    thread_start: 2.497
+    thread_diameter: 13.589
+    exit_bore: 11.43
+    seat: 1.735
+    ring_front: -2.13997521
+    ring_back: -0.48897521
+    ring_bore: 11.049
+    ring_land: 11.049
+    ring_bevel: 0.0
+    ring_shift: 0.0
 nominal:
   wavelength_nm: 587.6
   efl: 24.9
@@ -25,13 +39,22 @@ commercial:
 source:
   url: https://www.thorlabs.com/item/LA1560-AB-ML
   checked: '2027-01-01'
-  geometry_from:
-  - LA1560-AB
-  note: Prescription, glass diameter, clear aperture and nominal focal data inferred from LA1560-AB. The listing
-    specifies a SM05 threaded cell. Its shape, seating position and clipping are not modeled. Per-surface coating
-    losses are omitted.
+  note: Glass and cell measured from the mounted STEP. Ring seated against the curved face. Per-surface coating
+    losses omitted.
+  drawing_url: https://media.thorlabs.com/globalassets/items/l/la/la1/la1560-ab-ml/ttn320067-e0w.pdf
+  drawing_sha256: 7b8d57b42084109441d92e98e4cee68653ecdb8a4bb348a3aa43c2b02ebd00d8
+  step_url: https://media.thorlabs.com/globalassets/items/l/la/la1/la1560-ab-ml/ttn320067-e0w.step
+  step_sha256: 2a1ca1cbfc9b6cb2daf07b7015289da212fae8bc5ff546aed5ded5566f5b727b
+  step_origin:
+  - -0.678
+  - 0.0
+  - 0.0
+  step_axis:
+  - -1
+  - 0
+  - 0
 lens_check:
   tier: prescription
-  digest: a401e77678424c7a6a8213ad3a8525e0029274e5e6ba3f62d0838dc246ba34a3
+  digest: 6262c7eb75618869876ee21bfd3eb7692ae0b993e015a407aaa56fd12164b94a
   bfl_error_mm: 0.01561
   bfl_tolerance_mm: 0.226

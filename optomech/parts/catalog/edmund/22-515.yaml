@@ -1,0 +1,40 @@
+part_number: 22-515
+vendor: Edmund Optics
+description: 12.5mm Dia. x 18mm FL VIS-NIR Coated Calcium Fluoride PCX Lens
+kind: lens
+optical:
+  wavelength_range_nm:
+  - 200.0
+  - 7000.0
+  coating: VIS-NIR (400-1000nm)
+  r1: 8.32
+  r2: .inf
+  thickness: 4.0
+  material: CaF2
+  clear_aperture: 11.5
+mechanical:
+  diameter: 12.5
+  edge_thickness: 1.17
+nominal:
+  wavelength_nm: 266.0
+  efl: 18.0
+  bfl: 15.26419645
+commercial:
+  url: https://www.edmundoptics.eu/p/125mm-dia-x-18mm-fl-vis-nir-coated-calcium-fluoride-pcx-lens/48978/
+  checked: '2027-01-01'
+source:
+  url: https://www.edmundoptics.eu/p/125mm-dia-x-18mm-fl-vis-nir-coated-calcium-fluoride-pcx-lens/48978/
+  checked: '2027-01-01'
+  table_url: https://www.edmundoptics.eu/Catalog/productfamily/exportproductgridtoexcel?productFamilyID=14808&filterSelections=
+  table_sha256: 740d80bdec6b0c601ca9f6e60a6feae790c40730c88017e1bab3c6c13344e32c
+  note: Published BFL conflicts with the plano-convex prescription. Nominal BFL derived from the published EFL and
+    thickness. Confirm focus independently. Coating losses omitted.
+  drawing_url: https://www.edmundoptics.com/ViewDocument/prnt_22515.pdf
+  drawing_sha256: 3510b6054e643f4a63771a336cef506c2ef576817cfd9f860baaa49ac1c4fc62
+  published_bfl: 14.92
+  bfl_basis: EFL minus CT/n at the reference wavelength
+lens_check:
+  tier: drawing
+  digest: 4ce3bb6c71af3091877e42ee9c58917ca1a8be2458aac07ac293ff42b8c891fa
+  bfl_error_mm: 0.005018
+  bfl_tolerance_mm: 0.1526419645

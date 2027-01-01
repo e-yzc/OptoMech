@@ -348,7 +348,11 @@ inline double body_hit(I j, double px, double py, double pz, double dx, double d
     std::tie(x, y, z) = body_local(j, rx, ry, rz, bf);
     std::tie(ux, uy, uz) = body_local(j, dx, dy, dz, bf);
     std::tie(lo_z, hi_z) = span(z, uz, bf(j, B_H + 2));
-    if (bf(j, B_ROUND) != 0.0) {
+    if (bf(j, B_ROUND) == 2.0) {  // cylindrical cell, local x along the bore
+        std::tie(lo_x, hi_x) = span(x, ux, bf(j, B_H));
+        std::tie(lo_r, hi_r) = disc_span(y, z, uy, uz, bf(j, B_H+1));
+        std::tie(enter, leave) = std::make_tuple(larger(lo_r, lo_x), smaller(hi_r, hi_x));
+    } else if (bf(j, B_ROUND) != 0.0) {
         std::tie(lo_r, hi_r) = disc_span(x, y, ux, uy, bf(j, B_H));
         std::tie(enter, leave) = std::make_tuple(larger(lo_r, lo_z), smaller(hi_r, hi_z));
     } else {

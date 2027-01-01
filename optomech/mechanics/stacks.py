@@ -59,7 +59,7 @@ def validate(scene) -> None:
             continue
         who = f"element '{el.name}' mount"
         if cell_lens(el):
-            raise SceneError(f"{who}: {el.part} is supplied in a cell. Its mounting geometry is unverified.")
+            raise SceneError(f"{who}: {el.part} is supplied in a cell. A separate bare-lens holder cannot be attached.")
         if objectives.is_objective(el):
             if not {"objective_adapter", "optic_mount"} <= set(el.mount):
                 raise SceneError(f"{who}: objective thread requires objective_adapter and optic_mount")

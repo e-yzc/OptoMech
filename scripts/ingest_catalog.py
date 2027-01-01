@@ -289,8 +289,11 @@ def inspect(record, supplier, existing, measure, row, *, minimum_tier="step", dr
         return "review" if row["issues"] else "unchanged"
     if kind == "lens" and not step and (not old or old.get("lens_check")):
         row["dimensions"] = "not_recorded"
-        if old and old == record and not drawings and audit.lens_tier(record) in ("prescription", "drawing"):
+        if old and old == record and not drawings and audit.lens_tier(record) in ("prescription", "drawing", "cell"):
             return "unchanged"
+        if "cell" in record["mechanical"]:
+            row["issues"].append("Mounted assembly requires independent seating verification")
+            return "review"
         screen_prescription(record, row, drawings)
         if old:
             return "unchanged" if old == record and not row["issues"] else "changed"

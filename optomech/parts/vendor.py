@@ -28,6 +28,14 @@ def cache_dir() -> Path:
     return Path(os.environ.get("OPTOMECH_CACHE", Path.home() / ".cache" / "optomech"))
 
 
+def cell_record(record: dict) -> dict:
+    """Use an assembly frame without submitting a barrel to the bare-glass STEP audit."""
+    s = record["source"]
+    z = s["step_axis"]
+    step = dict(url=s["step_url"], origin=s["step_origin"], z=z, x=[0, 1, 0] if z[0] else [1, 0, 0])
+    return dict(record, mechanical=dict(record["mechanical"], step=step))
+
+
 def step_path(record: dict) -> Path | None:
     """Where this part's vendor STEP file lives in the cache, or None if the record names no file."""
     step = record["mechanical"].get("step")
@@ -138,6 +146,8 @@ def fetch(part_numbers: list[str], force: bool = False, delay_s: float = DELAY_S
         requested = record["part_number"]
         if requested not in given:
             record = barrel_record(record)
+        if "cell" in record["mechanical"]:
+            record = cell_record(record)
         path = step_path(record)
         row = {"part_number": requested, "path": str(path) if path else None}
         if requested != record["part_number"]:

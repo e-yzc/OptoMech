@@ -15,6 +15,20 @@ optical:
 mechanical:
   diameter: 12.7
   cell_thread: SM05
+  cell:
+    front: -6.22
+    back: 4.194
+    diameter: 17.78
+    thread_start: 2.162
+    thread_diameter: 13.589
+    exit_bore: 11.43
+    seat: 1.4
+    ring_front: -2.29639996
+    ring_back: -0.64539996
+    ring_bore: 11.049
+    ring_land: 11.049
+    ring_bevel: 0.0
+    ring_shift: 0.0
 nominal:
   wavelength_nm: 587.6
   efl: 39.9
@@ -25,13 +39,22 @@ commercial:
 source:
   url: https://www.thorlabs.com/item/LA1304-A-ML
   checked: '2027-01-01'
-  geometry_from:
-  - LA1304-A
-  note: Prescription, glass diameter, clear aperture and nominal focal data inferred from LA1304-A. The listing
-    specifies a SM05 threaded cell. Its shape, seating position and clipping are not modeled. Per-surface coating
-    losses are omitted.
+  note: Glass and cell measured from the mounted STEP. Ring seated against the curved face. Per-surface coating
+    losses omitted.
+  drawing_url: https://media.thorlabs.com/globalassets/items/l/la/la1/la1304-a-ml/24407-e0w.pdf
+  drawing_sha256: b3a182ef2d826587c626071434ef14397d8b503dcf3f03de08e22960e4dfaf67
+  step_url: https://media.thorlabs.com/globalassets/items/l/la/la1/la1304-a-ml/24407-e0w.step
+  step_sha256: db62f9a45c340863ec4fdbda17245e5c4cdf261fb085575559da9429c2c41cdf
+  step_origin:
+  - -1.013
+  - 0.0
+  - 0.0
+  step_axis:
+  - -1
+  - 0
+  - 0
 lens_check:
   tier: prescription
-  digest: 0fff261edc43dc8b85531e0f26d54c18222158efc4128d0b48aa2e290b829ba9
+  digest: c02de63e457bb46121cf277290fd2131133cbd7bf77c9f5b000141550b25ed1e
   bfl_error_mm: 0.014806
   bfl_tolerance_mm: 0.38

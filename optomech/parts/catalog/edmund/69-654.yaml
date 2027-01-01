@@ -1,0 +1,40 @@
+part_number: 69-654
+vendor: Edmund Optics
+description: 25mm Dia. x 75mm FL, 3 - 5μm Coated, Ge Plano-Convex Lens
+kind: lens
+optical:
+  wavelength_range_nm:
+  - 3000.0
+  - 5000.0
+  coating: BBAR (3000-5000nm)
+  r1: 225.29
+  r2: .inf
+  thickness: 3.0
+  material: Ge
+  clear_aperture: 24.0
+mechanical:
+  diameter: 25.0
+  edge_thickness: 2.65
+nominal:
+  wavelength_nm: 10600.0
+  efl: 75.0
+  bfl: 74.25066621
+commercial:
+  url: https://www.edmundoptics.eu/p/25mm-dia-x-75mm-fl-3-5mum-coated-ge-plano-convex-lens/23935/
+  checked: '2027-01-01'
+source:
+  url: https://www.edmundoptics.eu/p/25mm-dia-x-75mm-fl-3-5mum-coated-ge-plano-convex-lens/23935/
+  checked: '2027-01-01'
+  table_url: https://www.edmundoptics.eu/Catalog/productfamily/exportproductgridtoexcel?productFamilyID=14233&filterSelections=
+  table_sha256: 356c31a115e4241dc40877b0d4f4da03fdb5076399fc2bb5b68e3f1e38854b67
+  note: Published BFL conflicts with the plano-convex prescription. Nominal BFL derived from the published EFL and
+    thickness. Confirm focus independently. Coating losses omitted.
+  drawing_url: https://www.edmundoptics.com/ViewDocument/prnt_69654.pdf
+  drawing_sha256: afce0cd8794a3c7ea283deecaf8307835416466ae77296f314b346dd01c91b48
+  published_bfl: 75.25
+  bfl_basis: EFL minus CT/n at the reference wavelength
+lens_check:
+  tier: drawing
+  digest: 1efbe995d563e88d16cc148adfbdf58ac60e885188d6ae702d4a4d087c449474
+  bfl_error_mm: 0.00775
+  bfl_tolerance_mm: 0.7425066621

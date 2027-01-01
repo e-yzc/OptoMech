@@ -77,7 +77,21 @@ def _check(record: dict, path: Path) -> None:
     kind, mech = record["kind"], record["mechanical"]
     if "cell_thread" in mech and (kind != "lens" or not isinstance(mech["cell_thread"], str)
                                   or not mech["cell_thread"].strip() or "lens_check" not in record or "step" in mech):
-        raise CatalogError(f"{path.name}: cell_thread requires a glass-only lens prescription")
+        raise CatalogError(f"{path.name}: cell_thread requires a mounted lens prescription")
+    if "cell" in mech:
+        cell = mech["cell"]
+        if "cell_thread" not in mech or not isinstance(cell, dict):
+            raise CatalogError(f"{path.name}: invalid lens cell")
+        order = ("front", "ring_front", "ring_back", "seat", "thread_start", "back")
+        sizes = ("diameter", "thread_diameter", "exit_bore", "ring_bore", "ring_land")
+        if (not all(type(cell.get(k)) in (float, int) and math.isfinite(cell[k])
+                    for k in (*order, *sizes, "ring_shift", "ring_bevel"))
+                or any(cell[a] >= cell[b] for a, b in zip(order, order[1:]))
+                or not 0 < cell["ring_bore"] <= cell["ring_land"] < mech["diameter"]
+                or not 0 < cell["exit_bore"] < mech["diameter"] < cell["thread_diameter"] < cell["diameter"]
+                or cell["seat"] != record["optical"]["thickness"]/2
+                or not 0 <= cell["ring_bevel"] < cell["ring_back"]-cell["ring_front"]):
+            raise CatalogError(f"{path.name}: invalid cell dimensions")
     if "lens_check" in record:
         check = record["lens_check"]
         if (kind != "lens" or not isinstance(check, dict)
@@ -356,7 +370,7 @@ def _fingerprint(files: dict[str, bytes]) -> str:
 
 
 # Bump for changes to validation or encoding. Each snapshot is built from a fully checked catalog.
-_SCHEMA = 3
+_SCHEMA = 4
 
 
 def _json(value) -> bytes:

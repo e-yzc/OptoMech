@@ -1,0 +1,38 @@
+part_number: 65-257
+vendor: Edmund Optics
+description: 1.0mm Dia. x 0.6mm FL, MgF2 Coated, Plano-Convex Lens
+kind: lens
+optical:
+  wavelength_range_nm:
+  - 400.0
+  - 700.0
+  coating: MgF2 (400-700nm)
+  r1: 0.5
+  r2: .inf
+  thickness: 0.8
+  material: N-LASF9
+  clear_aperture: 0.5
+mechanical:
+  diameter: 1.0
+  edge_thickness: 0.3
+nominal:
+  wavelength_nm: 587.6
+  efl: 0.6
+  bfl: 0.17
+commercial:
+  url: https://www.edmundoptics.eu/p/10mm-dia-x-06mm-fl-mgfsub2sub-coated-plano-convex-lens/19899/
+  checked: '2027-01-01'
+source:
+  url: https://www.edmundoptics.eu/p/10mm-dia-x-06mm-fl-mgfsub2sub-coated-plano-convex-lens/19899/
+  checked: '2027-01-01'
+  table_url: https://www.edmundoptics.eu/Catalog/productfamily/exportproductgridtoexcel?productFamilyID=13462&filterSelections=
+  table_sha256: 252eccebe309b41b5c2c1506271ee3291e27428cd0a23b5ea5daa7d5580c3687
+  note: Drawing confirms a hemispherical rim with a 0.50 mm clear aperture and 0.30 mm edge. Coating losses omitted.
+  drawing_url: https://www.edmundoptics.com/ViewDocument/prnt_65257.pdf
+  drawing_sha256: 36f1572cf85900c547812e79452a93b9a93251efcf5f9eefc168baaa298eba8e
+  table_edge: 0.39
+lens_check:
+  tier: drawing
+  digest: 1a8f146ee066e68a8aecc42dbaf1f9638555528d33b7e90a9c3406462d7372ec
+  bfl_error_mm: -0.014343
+  bfl_tolerance_mm: 0.06

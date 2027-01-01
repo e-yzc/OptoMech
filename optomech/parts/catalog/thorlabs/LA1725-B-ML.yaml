@@ -15,6 +15,20 @@ optical:
 mechanical:
   diameter: 50.8
   cell_thread: SM2
+  cell:
+    front: -6.859
+    back: 6.095
+    diameter: 55.88
+    thread_start: 3.047
+    thread_diameter: 51.689
+    exit_bore: 48.26
+    seat: 2.285
+    ring_front: -3.35471964
+    ring_back: -0.81471964
+    ring_bore: 48.26
+    ring_land: 49.139882
+    ring_bevel: 0.254
+    ring_shift: 0.0
 nominal:
   wavelength_nm: 587.6
   efl: 398.7
@@ -25,13 +39,22 @@ commercial:
 source:
   url: https://www.thorlabs.com/item/LA1725-B-ML
   checked: '2027-01-01'
-  geometry_from:
-  - LA1725-B
-  note: Prescription, glass diameter, clear aperture and nominal focal data inferred from LA1725-B. The listing
-    specifies a SM2 threaded cell. Its shape, seating position and clipping are not modeled. Per-surface coating
-    losses are omitted.
+  note: Glass and cell measured from the mounted STEP. Ring seated against the curved face. Per-surface coating
+    losses omitted.
+  drawing_url: https://media.thorlabs.com/globalassets/items/l/la/la1/la1725-b-ml/ttn039612-e0w.pdf
+  drawing_sha256: 8038d83d48d7edfd9c046660c7c3058ae16c340e5899552993248b9fd7c13526
+  step_url: https://media.thorlabs.com/globalassets/items/l/la/la1/la1725-b-ml/ttn039612-e0w.step
+  step_sha256: 7c3a427aa78bf79951773c3a2bfc63cf0ddcd0c9e410eb97a76bff0982768c99
+  step_origin:
+  - -0.382
+  - 0.0
+  - -0.0
+  step_axis:
+  - -1
+  - 0
+  - 0
 lens_check:
   tier: prescription
-  digest: c11eae9bc46d9f95727c8e73ca22f4a3e91fc2c4c9a0019fce66fb4005fc0552
+  digest: e3758e6e4b0d402e79b854dfd49e2d00f9046f7582e861a60ede16154c1d8bd0
   bfl_error_mm: -0.04686
   bfl_tolerance_mm: 3.957

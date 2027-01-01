@@ -4,16 +4,16 @@ The original 191 gaps (local `initial.csv`) are fixed at commit `f1cc0d9`. The
 status by SKU (local `initial-status.csv`) tracks them through subsequent imports.
 All 55 Edmund and 136 Thorlabs gaps now have traceable glass models.
 
-| Supplier | Discovered | New prescriptions without STEP | New with STEP and assembly checks | Installed in snapshot |
+| Supplier | Discovered | Added without mounted or bare STEP | Added with STEP | Installed in snapshot |
 | --- | ---: | ---: | ---: | ---: |
-| Edmund Optics | 1,930 | 1,196 | 3 | 1,247 |
-| Thorlabs | 6,475 | 332 | 0 | 614 |
+| Edmund Optics | 1,930 | 1,210 | 3 | 1,261 |
+| Thorlabs | 6,475 | 139 | 193 | 614 |
 
 The family counts (local `summary.json`) cover 21 Edmund product grids and the
 lens categories selected from the paginated Thorlabs Lens search. Coverage
 can change with the suppliers' listings. One existing Edmund lens, 38-290-INK,
-falls outside this snapshot, bringing the commercial lens catalog to 1,862.
-The expansion adds 1,076 plano-convex, 113 plano-concave, 318 double-convex
+falls outside this snapshot, bringing the commercial lens catalog to 1,876.
+The expansion adds 1,085 plano-convex, 113 plano-concave, 323 double-convex
 and 24 double-concave lenses. More complex families such as achromats and
 aspheres are searchable in the inventory even when their surface data is missing.
 
@@ -71,8 +71,7 @@ Existing records require a separate diff.
   at the design wavelength. Compare signed BFL values using an absolute error
   limit of `max(0.06 mm, 0.01 × |published BFL|)`. This allows 0.30 mm at
   ±30 mm and 3 mm at ±300 mm. Mechanical limits stay independent.
-  The review queue (local `review.csv`) holds 13 focal discrepancies and one invalid
-  aperture. In 108 installed Edmund prescriptions the reported edge differs
+  The original 14 Edmund reviews (local `edmund-resolved.csv`) have been resolved. In 108 installed Edmund prescriptions the reported edge differs
   from the modeled rim by more than 0.05 mm. Those edge values are nominal
   only and cannot establish retention.
 - **Drawing** adds a reviewed drawing. Supply `--minimum-tier drawing --drawings PATH`
@@ -89,9 +88,24 @@ Existing records require a separate diff.
   seat and ring contact, solid overlap and protrusion in the tested orientation.
   Check the [retention report](../edmund-retention.csv) before relying on other combinations.
 
-All 332 new Thorlabs models inherit geometry from the SKUs listed in
-`source.geometry_from`. The 139 bare variants use matching reference lenses.
-The 193 mounted variants, including 91 original gaps, model the glass only.
-Cell clipping, seating and clearance remain unknown. Mechanical mounting and
-CAD export are blocked for those variants. Coating wavelength checks do not
-establish transmission or reflectance.
+The 139 bare Thorlabs variants use matching reference lenses listed in
+`source.geometry_from`. The **cell** tier covers the 193 mounted singlets with
+SKU-specific [cell geometry and seating checks](mounted-lenses.md), including
+91 original gaps. Coating wavelength checks do not establish transmission or reflectance.
+
+### Edmund drawing review
+
+The resolution table (local `edmund-resolved.csv`) preserves the published values.
+For 26-600, 26-606, 26-612 and 26-618 the drawings specify radii of ±25.27 mm
+and a 3.21 mm edge. For 26-617 the drawing gives ±182.65 mm and a 1.23 mm
+edge. Those dimensions supersede the family export. The 65-257 drawing
+confirms a 0.50 mm spherical radius and a 1.00 mm blank with a 0.30 mm edge.
+The clear aperture is just 0.50 mm, excluding the equator from the optical surface.
+
+For six CaF₂ and two Ge plano-convex lenses, the curved-first paraxial EFL
+from the drawing radius and material agrees with the published EFL within
+0.01 mm. The published BFL is inconsistent. The catalog keeps it in
+`source.published_bfl` and uses the reference BFL derived from published
+EFL minus center thickness divided by refractive index at the reference
+wavelength. These eight checks validate EFL and geometry. They do not confirm
+the supplier's BFL. Trace the intended wavelength and verify focus before use.

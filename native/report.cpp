@@ -372,7 +372,7 @@ string blocker_label(const om::transport::Packed& p, size_t i) {
     static const std::map<string,string> labels{{"mount","optic mount"},{"post","post"},
         {"post_holder","post holder"},{"base","base"},{"placeholder","placeholder holder"},
         {"camera","camera body"},{"laser","laser box"},{"stand","laser stand"},
-        {"objective_adapter","objective adapter"},{"fiber_plug","fibre plug"},{"fiber_cable","fibre cable"}};
+        {"lens_cell","threaded lens cell"},{"objective_adapter","objective adapter"},{"fiber_plug","fibre plug"},{"fiber_cable","fibre cable"}};
     const auto& role=p.body_roles[i];
     const auto& part=p.body_parts[i];
     if (role=="obstacle") return "the keep-out obstacle '"+p.body_names[i]+"'";

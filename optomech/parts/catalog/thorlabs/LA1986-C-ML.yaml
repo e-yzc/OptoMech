@@ -15,6 +15,20 @@ optical:
 mechanical:
   diameter: 25.4
   cell_thread: SM1
+  cell:
+    front: -5.99
+    back: 5.44
+    diameter: 30.48
+    thread_start: 2.392
+    thread_diameter: 26.289
+    exit_bore: 24.003
+    seat: 1.63
+    ring_front: -2.58819521
+    ring_back: -0.55619521
+    ring_bore: 22.9108
+    ring_land: 23.4188
+    ring_bevel: 0.254
+    ring_shift: 0.0
 nominal:
   wavelength_nm: 587.6
   efl: 124.6
@@ -25,13 +39,22 @@ commercial:
 source:
   url: https://www.thorlabs.com/item/LA1986-C-ML
   checked: '2027-01-01'
-  geometry_from:
-  - LA1986-C
-  note: Prescription, glass diameter, clear aperture and nominal focal data inferred from LA1986-C. The listing
-    specifies a SM1 threaded cell. Its shape, seating position and clipping are not modeled. Per-surface coating
-    losses are omitted.
+  note: Glass and cell measured from the mounted STEP. Ring seated against the curved face. Per-surface coating
+    losses omitted.
+  drawing_url: https://media.thorlabs.com/globalassets/items/l/la/la1/la1986-c-ml/24445-e0w.pdf
+  drawing_sha256: 834bba53c6d467af92b2eb9a1836104bb8bc8771746df3a40c032297b91bfdd5
+  step_url: https://media.thorlabs.com/globalassets/items/l/la/la1/la1986-c-ml/24445-e0w.step
+  step_sha256: 0b511c560f0e1fcd7244f7ab4ba3f69fc992e5379016f8ed2309e30401fc52f8
+  step_origin:
+  - -5.99
+  - 0.0
+  - 0.0
+  step_axis:
+  - -1
+  - 0
+  - 0
 lens_check:
   tier: prescription
-  digest: 6391a3913e74d59fcf1a3c9be98998721c92ad6e591e4fef85dc61195107e813
+  digest: ac6cce74c8f3a41b350c9699e6e41e8507d5ee2b6e94db9cf554f6829c871e25
   bfl_error_mm: 0.025416
   bfl_tolerance_mm: 1.224

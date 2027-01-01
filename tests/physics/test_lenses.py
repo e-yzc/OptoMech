@@ -51,9 +51,7 @@ def test_catalog_lens_matches_vendor_focal_length(part):
            "diameter": 0.02, "wavelength_nm": part["nominal"]["wavelength_nm"], "rays": 50}
     scene = scene_from_dict({"sources": [src], "elements": [
         {"name": "L", "part": part["part_number"], "position": [20, 0, 0], "axis": [1, 0, 0]}, det(60)]})
-    # Threaded variants provide a prescription but no cell solid for CAD collision checks.
-    checks = "skipped" if "cell_thread" in part["mechanical"] else "cad"
-    out = summarize(scene, trace(scene), collisions=checks)
+    out = summarize(scene, trace(scene))
     bfl = 60 + out["detectors"]["det"]["best_focus_shift_mm"] - (20 + t / 2)
     # Compare at the design wavelength using the precision of the published prescription.
     target = part["nominal"]["bfl"]
@@ -252,3 +250,16 @@ def test_lens_faces_must_not_cross_between_centre_and_rim():
     assert 1 - sag(10) > 0 and min(1 - sag(r / 10) for r in range(101)) < 0
     with pytest.raises(SceneError, match="faces cross"):
         scene_from_dict({"sources": [CHIEF_ONLY], "elements": [lens, det(100)]})
+
+def test_edmund_pcx_conflicts_use_independent_effective_focal_length():
+    from optomech.parts.materials import refractive_index
+
+    parts = [p for p in list_parts() if "published_bfl" in p["source"]]
+    assert len(parts) == 8
+    for part in parts:
+        o, n = part["optical"], part["nominal"]
+        index = float(refractive_index(o["material"], n["wavelength_nm"]/1000))
+        assert math.isinf(o["r2"])
+        assert o["r1"]/(index-1) == pytest.approx(n["efl"], abs=.01)
+        assert n["efl"] - o["thickness"]/index == pytest.approx(n["bfl"])
+        assert abs(n["bfl"] - part["source"]["published_bfl"]) > bfl_tolerance_mm(n["bfl"])

@@ -4,7 +4,7 @@ description: 'Ø2" N-BK7 Plano-Concave Lens, SM2-Threaded Mount, f = -75 mm, ARC
 kind: lens
 optical:
   material: N-BK7
-  r1: -38.63
+  r1: -38.59
   r2: .inf
   thickness: 3.5
   clear_aperture: 45.72
@@ -15,6 +15,20 @@ optical:
 mechanical:
   diameter: 50.8
   cell_thread: SM2
+  cell:
+    front: -17.3
+    back: 5.56
+    diameter: 55.88
+    thread_start: 2.512
+    thread_diameter: 51.689
+    exit_bore: 48.26
+    seat: 1.75
+    ring_front: -13.82783829
+    ring_back: -11.28783829
+    ring_bore: 48.26
+    ring_land: 49.139882
+    ring_bevel: 0.254
+    ring_shift: 0.0
 nominal:
   wavelength_nm: 587.6
   efl: -74.7
@@ -25,13 +39,22 @@ commercial:
 source:
   url: https://www.thorlabs.com/item/LC1315-B-ML
   checked: '2027-01-01'
-  geometry_from:
-  - LC1315-B
-  note: Prescription, glass diameter, clear aperture and nominal focal data inferred from LC1315-B. The listing
-    specifies a SM2 threaded cell. Its shape, seating position and clipping are not modeled. Per-surface coating
-    losses are omitted.
+  note: Glass and cell measured from the mounted STEP. Ring seated against the curved face. Per-surface coating
+    losses omitted.
+  drawing_url: https://media.thorlabs.com/globalassets/items/l/lc/lc1/lc1315-b-ml/ttn045326-e0w.pdf
+  drawing_sha256: 62a4db92e90abbf84ca947060b715881effd4b585fe3cb75ddd67d5112bc1811
+  step_url: https://media.thorlabs.com/globalassets/items/l/lc/lc1/lc1315-b-ml/ttn045326-e0w.step
+  step_sha256: a2995ee8ef31b2e7845fd2c31e9e16d169c0a298e8f32f70ae0e3152677f2090
+  step_origin:
+  - -5.87
+  - -0.0
+  - 0.0
+  step_axis:
+  - -1
+  - 0
+  - 0
 lens_check:
   tier: prescription
-  digest: 742b10fa55c2f1a9e04ab1350ef57cadd147413e475f94372c51a1f6be741623
-  bfl_error_mm: -0.056169
+  digest: 050226c2ccb9100eb4997ce8567a7f6bd8f8a7ed28ed5e723db0234c83ecfa55
+  bfl_error_mm: 0.021231
   bfl_tolerance_mm: 0.77

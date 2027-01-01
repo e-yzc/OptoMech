@@ -15,6 +15,20 @@ optical:
 mechanical:
   diameter: 50.8
   cell_thread: SM2
+  cell:
+    front: -5.315
+    back: 8.655
+    diameter: 55.88
+    thread_start: 5.607
+    thread_diameter: 51.689
+    exit_bore: 48.26
+    seat: 4.845
+    ring_front: -1.14610913
+    ring_back: 1.39389087
+    ring_bore: 48.26
+    ring_land: 49.139882
+    ring_bevel: 0.254
+    ring_shift: 0.0
 nominal:
   wavelength_nm: 587.6
   efl: 99.7
@@ -25,13 +39,23 @@ commercial:
 source:
   url: https://www.thorlabs.com/item/LA1050-ML
   checked: '2027-01-01'
-  geometry_from:
-  - LA1050
-  note: Prescription, glass diameter, clear aperture and nominal focal data inferred from LA1050. The listing specifies
-    a SM2 threaded cell. Its shape, seating position and clipping are not modeled. Per-surface coating losses are
-    omitted.
+  note: Glass and cell measured from the mounted STEP. Ring seated against the curved face. Per-surface coating
+    losses omitted.
+  drawing_url: https://media.thorlabs.com/globalassets/items/l/la/la1/la1050-ml/ttn039484-e0w.pdf
+  drawing_sha256: 9f16cc482705f97922539cac83598bb13b4efb6d9d54b0b793305af8d7b1a62e
+  step_url: https://media.thorlabs.com/globalassets/items/l/la/la1/la1050-ml/ttn039484-e0w.step
+  step_sha256: 8af67c7975870be0309a811c9df2903eca1c892628e8f5ca7006654725e9f579
+  step_origin:
+  - 1.67
+  - 0.0
+  - 0.0
+  step_axis:
+  - -1
+  - 0
+  - 0
+  cell_review: exit
 lens_check:
   tier: prescription
-  digest: f01ee87c2f12981c0f7d2db8f5c4b32a74aeadedd2c5b82b2ae997f1d4d9bf57
+  digest: 724d6275ac8f19db71a96d1ed04f19aa7aee24edcd1815dccf34792ece6bd265
   bfl_error_mm: -0.036453
   bfl_tolerance_mm: 0.9329999999999999

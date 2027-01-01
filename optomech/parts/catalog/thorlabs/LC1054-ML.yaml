@@ -15,6 +15,20 @@ optical:
 mechanical:
   diameter: 12.7
   cell_thread: SM05
+  cell:
+    front: -8.66
+    back: 4.294
+    diameter: 17.78
+    thread_start: 2.262
+    thread_diameter: 13.589
+    exit_bore: 11.43
+    seat: 1.5
+    ring_front: -4.82810681
+    ring_back: -3.17710681
+    ring_bore: 11.049
+    ring_land: 11.049
+    ring_bevel: 0.0
+    ring_shift: 0.0
 nominal:
   wavelength_nm: 587.6
   efl: -24.9
@@ -25,13 +39,22 @@ commercial:
 source:
   url: https://www.thorlabs.com/item/LC1054-ML
   checked: '2027-01-01'
-  geometry_from:
-  - LC1054
-  note: Prescription, glass diameter, clear aperture and nominal focal data inferred from LC1054. The listing specifies
-    a SM05 threaded cell. Its shape, seating position and clipping are not modeled. Per-surface coating losses are
-    omitted.
+  note: Glass and cell measured from the mounted STEP. Ring seated against the curved face. Per-surface coating
+    losses omitted.
+  drawing_url: https://media.thorlabs.com/globalassets/items/l/lc/lc1/lc1054-ml/ttn045233-e0w.pdf
+  drawing_sha256: e873d1ae4d186aabc3aa09370e05957d504a61836889978da762f2e95599986f
+  step_url: https://media.thorlabs.com/globalassets/items/l/lc/lc1/lc1054-ml/ttn045233-e0w.step
+  step_sha256: 266c38a4bfdea12058519c6c160c56047ad121501a991d4b7e271dba32bd64ee
+  step_origin:
+  - -2.183
+  - 0.0
+  - -0.0
+  step_axis:
+  - -1
+  - 0
+  - 0
 lens_check:
   tier: prescription
-  digest: 0a415780ab7b3be28b48e12a0c03534bc1ac425678faa2078d48181364624be7
+  digest: 6a3ccf8017a1f38f678904ade2f2a4a2abd8a5bbab2b6c682498cb6e249d4482
   bfl_error_mm: 0.038177
   bfl_tolerance_mm: 0.269

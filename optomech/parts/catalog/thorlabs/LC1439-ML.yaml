@@ -15,6 +15,20 @@ optical:
 mechanical:
   diameter: 12.7
   cell_thread: SM05
+  cell:
+    front: -7.394
+    back: 4.544
+    diameter: 17.78
+    thread_start: 2.512
+    thread_diameter: 13.589
+    exit_bore: 11.43
+    seat: 1.75
+    ring_front: -4.1968788
+    ring_back: -2.5458788
+    ring_bore: 11.049
+    ring_land: 11.049
+    ring_bevel: 0.0
+    ring_shift: 0.0
 nominal:
   wavelength_nm: 587.6
   efl: -49.8
@@ -25,13 +39,22 @@ commercial:
 source:
   url: https://www.thorlabs.com/item/LC1439-ML
   checked: '2027-01-01'
-  geometry_from:
-  - LC1439
-  note: Prescription, glass diameter, clear aperture and nominal focal data inferred from LC1439. The listing specifies
-    a SM05 threaded cell. Its shape, seating position and clipping are not modeled. Per-surface coating losses are
-    omitted.
+  note: Glass and cell measured from the mounted STEP. Ring seated against the curved face. Per-surface coating
+    losses omitted.
+  drawing_url: https://media.thorlabs.com/globalassets/items/l/lc/lc1/lc1439-ml/ttn045257-e0w.pdf
+  drawing_sha256: 9f6ad43a38043e62623a126034ac4b64813681b46efd7895ec71df76592efcd5
+  step_url: https://media.thorlabs.com/globalassets/items/l/lc/lc1/lc1439-ml/ttn045257-e0w.step
+  step_sha256: e1d02b71bea794877d1f28e683dfc932510c7ef12ea76e49b6e219b6b64faf26
+  step_origin:
+  - -1.425
+  - 0.0
+  - -0.0
+  step_axis:
+  - -1
+  - 0
+  - 0
 lens_check:
   tier: prescription
-  digest: 8f9c68e0763d154bc2ac2c2372cc843372a799b2438d6ecb5d7b49b7c5497614
+  digest: b4b7bd0dc25c9d10feb10d64d2aa4a13f5da87126f9b4910ab7f822f7424a1a4
   bfl_error_mm: 0.005207
   bfl_tolerance_mm: 0.521

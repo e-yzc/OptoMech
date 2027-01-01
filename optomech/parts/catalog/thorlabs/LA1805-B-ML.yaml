@@ -15,6 +15,20 @@ optical:
 mechanical:
   diameter: 25.4
   cell_thread: SM1
+  cell:
+    front: -4.824
+    back: 8.13
+    diameter: 30.48
+    thread_start: 5.082
+    thread_diameter: 26.289
+    exit_bore: 24.003
+    seat: 4.32
+    ring_front: -1.01507822
+    ring_back: 1.01692178
+    ring_bore: 22.9108
+    ring_land: 23.4188
+    ring_bevel: 0.254
+    ring_shift: -0.03377022
 nominal:
   wavelength_nm: 587.6
   efl: 29.9
@@ -25,13 +39,23 @@ commercial:
 source:
   url: https://www.thorlabs.com/item/LA1805-B-ML
   checked: '2027-01-01'
-  geometry_from:
-  - LA1805-B
-  note: Prescription, glass diameter, clear aperture and nominal focal data inferred from LA1805-B. The listing
-    specifies a SM1 threaded cell. Its shape, seating position and clipping are not modeled. Per-surface coating
-    losses are omitted.
+  note: Glass and cell measured from the mounted STEP. Ring seated against the curved face. Per-surface coating
+    losses omitted.
+  drawing_url: https://media.thorlabs.com/globalassets/items/l/la/la1/la1805-b-ml/ttn203734-e0w.pdf
+  drawing_sha256: 33f1589144155a676640e17712fac20f17a6821804fb55bcc48b0e3d736eb220
+  step_url: https://media.thorlabs.com/globalassets/items/l/la/la1/la1805-b-ml/ttn203734-e0w.step
+  step_sha256: adfbb12467026d1220307bcfec2a8db8290158dde14ebfb1139d572f12fda2c1
+  step_origin:
+  - 1.653
+  - -0.0
+  - -0.0
+  step_axis:
+  - -1
+  - 0
+  - 0
+  cell_review: ring reset
 lens_check:
   tier: prescription
-  digest: 24ccdd768d0af35fba0b27eca1cbb2e525f9422619e3bbb61bc4074b2f8dfd4a
+  digest: ac4cb3f04463d6a21481d5b4d03b5a21c11fcd4e6ff9f69eeb60531e892d6b7d
   bfl_error_mm: -0.00061
   bfl_tolerance_mm: 0.242

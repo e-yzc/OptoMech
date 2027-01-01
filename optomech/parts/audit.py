@@ -130,6 +130,8 @@ def lens_tier(record: dict) -> str:
         return "unverified"
     if evidence.get("digest") != prescription_digest(record):
         return "stale"
+    if "cell" in record["mechanical"]:
+        return "cell"
     tier = evidence.get("tier")
     if tier not in ("prescription", "drawing"):
         return "review"
@@ -158,6 +160,11 @@ def checks(record: dict) -> dict:
             result["prescription_basis"] = "inferred from " + ", ".join(src["geometry_from"])
         if cell := record["mechanical"].get("cell_thread"):
             result["cell"] = f"{cell}, glass only"
+            if "cell" in record["mechanical"]:
+                result["cell"] = f"{cell}, seated"
+                result["body_audit"] = "mounted STEP and drawing checked"
+                if src.get("cell_review"):
+                    result["cell_review"] = src["cell_review"]
     return result
 
 

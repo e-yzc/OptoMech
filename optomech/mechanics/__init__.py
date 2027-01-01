@@ -198,6 +198,16 @@ def build(scene, *, frozen_bases: dict | None = None, assembly_hardware: bool = 
     for el in scene.elements:
         if el.type == "lens" and el.part and "lens_check" in catalog.load_part(el.part):
             lens = catalog.load_part(el.part)
+            if cell := lens["mechanical"].get("cell"):
+                from .cells import shapes as cell_shapes
+
+                out["shapes"].extend(cell_shapes(el, cell))
+                if note := lens["source"].get("cell_review"):
+                    out["diagnostics"].append(f"'{el.name}': {el.part} cell review: {note}.")
+                continue
+            if "published_bfl" in lens["source"]:
+                out["diagnostics"].append(f"'{el.name}': {el.part} published BFL conflicts with EFL. "
+                                          "Check focus using the traced prescription.")
             lens_warning = ("models glass only. The threaded cell, its clipping and its clearances are omitted."
                        if "cell_thread" in lens["mechanical"] else
                        "has no verified STEP geometry. Check rim dimensions and retention before assembly.")

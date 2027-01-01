@@ -103,7 +103,9 @@ def reconcile(products, initial, records, receipts=(), issues=None):
             action = {"assembly": "confirm aperture, retention and application tolerances",
                       "step": "verify specific mount", "drawing": "measure STEP",
                       "prescription": "check drawing and STEP"}.get(tier, "review existing evidence")
-            if cell:
+            if tier == "cell":
+                action = record["source"].get("cell_review", "verify external threaded support")
+            elif cell:
                 action = "verify target prescription and threaded cell geometry"
             elif geometry_from:
                 action = "verify inferred geometry against target drawing"
@@ -176,7 +178,7 @@ def run(output, *, snapshots=DATA, refresh=False, cache=Path("build/lens-discove
         subset = [r for r in rows if r["vendor"] == supplier]
         stats[supplier] = {"products": len(subset), "installed": sum(r["installed"] for r in subset),
                            "inferred": sum(bool(r["geometry_from"]) for r in subset),
-                           "glass_only_cells": sum(bool(r["cell_thread"]) for r in subset), "initial": Counter(r["tier"] for r in subset if r["initial_gap"]),
+                           "glass_only_cells": sum(bool(r["cell_thread"]) and r["tier"] != "cell" for r in subset), "initial": Counter(r["tier"] for r in subset if r["initial_gap"]),
                            "tiers": Counter(r["tier"] for r in subset), "families": Counter(r["family"] for r in subset)}
     output.mkdir(parents=True)
     if refresh:

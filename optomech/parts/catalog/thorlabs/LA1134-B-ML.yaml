@@ -6,7 +6,7 @@ optical:
   material: N-BK7
   r1: 30.9
   r2: .inf
-  thickness: 4.7
+  thickness: 4.73
   clear_aperture: 22.86
   coating: 'B: broadband AR 650-1050 nm'
   wavelength_range_nm:
@@ -15,6 +15,20 @@ optical:
 mechanical:
   diameter: 25.4
   cell_thread: SM1
+  cell:
+    front: -5.255
+    back: 6.175
+    diameter: 30.48
+    thread_start: 3.127
+    thread_diameter: 26.289
+    exit_bore: 24.003
+    seat: 2.365
+    ring_front: -2.09245334
+    ring_back: -0.06045334
+    ring_bore: 22.9108
+    ring_land: 23.4188
+    ring_bevel: 0.254
+    ring_shift: 0.0
 nominal:
   wavelength_nm: 587.6
   efl: 59.8
@@ -25,13 +39,22 @@ commercial:
 source:
   url: https://www.thorlabs.com/item/LA1134-B-ML
   checked: '2027-01-01'
-  geometry_from:
-  - LA1134-B
-  note: Prescription, glass diameter, clear aperture and nominal focal data inferred from LA1134-B. The listing
-    specifies a SM1 threaded cell. Its shape, seating position and clipping are not modeled. Per-surface coating
-    losses are omitted.
+  note: Glass and cell measured from the mounted STEP. Ring seated against the curved face. Per-surface coating
+    losses omitted.
+  drawing_url: https://media.thorlabs.com/globalassets/items/l/la/la1/la1134-b-ml/ttn203743-e0w.pdf
+  drawing_sha256: dfde09fc0e5fffa6cb53ab3582611c659649b65ae0142bf657321c9654e15505
+  step_url: https://media.thorlabs.com/globalassets/items/l/la/la1/la1134-b-ml/ttn203743-e0w.step
+  step_sha256: e656882adbce63e98075e48a17b0ccb16ee0649301cd21798856ed5efcfad16b
+  step_origin:
+  - 0.46
+  - -0.0
+  - 0.0
+  step_axis:
+  - -1
+  - 0
+  - 0
 lens_check:
   tier: prescription
-  digest: d52b52a190fc2c69b5888e6227f8968d15206b627aa16b30400442cb79a3d2ab
-  bfl_error_mm: -0.007431
+  digest: 430edf213da720f3675f550afd40ef6213a428e478cc97c1d809c4f27357471e
+  bfl_error_mm: -0.027209
   bfl_tolerance_mm: 0.5670000000000001

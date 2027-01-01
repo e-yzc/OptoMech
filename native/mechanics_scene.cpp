@@ -415,12 +415,38 @@ std::vector<Assembly> pack_mechanics(Scene& scene, Records& records, om::transpo
             const auto& lens = records.part(el->part);
             if (lens.get("mechanical").has("cell_thread")) {
                 if (!el->mount.is_null()) throw std::invalid_argument(el->name + ": the lens is supplied in a cell");
+                const auto& m = lens.get("mechanical");
+                if (m.has("cell")) {
+                    const auto& c = m.get("cell");
+                    const auto& u = el->axis;
+                    auto section = [&](const char* lo, const char* hi, const char* od, const char* id) {
+                        double a = c.get(lo).number(), b = c.get(hi).number(), d = c.get(od).number();
+                        Body body{el->position, {b-a,d,d}, std::atan2(u[1],u[0])};
+                        for (int j=0;j<3;++j)
+                            body.center[j] += u[j]*(el->lens_flipped ? -.5 : .5)*(a+b);
+                        body.anchor = body.center;
+                        body.pitch = std::atan2(u[2],std::hypot(u[0],u[1]));
+                        body.bore = c.get(id).number()/2;
+                        fixed.push_back(body);
+                        labels.emplace_back(el->name,"lens_cell");
+                    };
+                    section("front","ring_front","diameter","thread_diameter");
+                    section("ring_front","ring_back","diameter","ring_bore");
+                    section("ring_back","seat","diameter","thread_diameter");
+                    section("seat","thread_start","diameter","exit_bore");
+                    section("thread_start","back","thread_diameter","exit_bore");
+                    if (lens.get("source").has("cell_review"))
+                        scene.support_notes.push_back(el->part + ": cell review: " + lens.get("source").str("cell_review"));
+                    continue;
+                }
                 scene.support_notes.push_back("'" + el->name + "': " + el->part +
                     " models glass only. The threaded cell, its clipping and its clearances are omitted.");
             } else if (lens.has("lens_check")) {
                 scene.support_notes.push_back("'" + el->name + "': " + el->part +
                     " has no verified STEP geometry. Check rim dimensions and retention before assembly.");
             }
+            if (lens.get("source").has("published_bfl"))
+                scene.support_notes.push_back(el->part + ": published BFL conflicts with EFL. Check focus using the traced prescription.");
             if (lens.get("source").has("geometry_from"))
                 scene.support_notes.push_back("'" + el->name + "': prescription inferred from related SKUs. Check the target drawing.");
         }
@@ -485,6 +511,7 @@ std::vector<Assembly> pack_mechanics(Scene& scene, Records& records, om::transpo
         auto offset = packed.bf.size();
         packed.bf.resize(offset + physics::NB);
         pack_body(packed.bf.data()+offset, body, frame(body.yaw, body.pitch));
+        if (role == "lens_cell") packed.bf[offset+physics::B_ROUND] = 2.;
         scene.hardware.push_back(body);
         packed.body_names.push_back(owner);
         packed.body_roles.push_back(role);

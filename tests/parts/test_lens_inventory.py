@@ -105,7 +105,7 @@ def test_offline_coverage_and_pair_scope(tmp_path):
     assert len(rows) == 191 and all(r["installed"] == "True" for r in rows)
     assert sum(bool(r["cell_thread"]) for r in rows) == 91
     assert sum(r["vendor"] == "Edmund Optics" for r in rows) == 55
-    assert all(r["tier"] in {"prescription", "drawing", "step", "assembly"} for r in rows)
+    assert all(r["tier"] in {"prescription", "drawing", "step", "assembly", "cell"} for r in rows)
     pair = receipts[0]
     records = {k.casefold(): copy.deepcopy(catalog.load_part(k)) for k in [pair["mount"], pair["lens"]]}
     assert inventory.current_pairs([pair], records)
@@ -132,16 +132,57 @@ def test_line_coatings_do_not_imply_a_band(nm, off):
     assert "coating_lines_nm" not in catalog.element_params("LA1074-YAG")
 
 
-def test_mounted_variant_is_optical_only():
+def test_mounted_variant_has_its_own_cell():
     data = scene_data("LA1074-A-ML", 532)
     scene = scene_from_dict(data)
     report = summarize(scene, trace(scene), collisions="skipped")
     assert report["detectors"]["D"]["rays"] == 10
-    assert any("glass only" in note for note in report["diagnostics"])
+    assert not any("glass only" in note for note in report["diagnostics"])
     data["table"] = {"part": "MB4560/M"}
     data["elements"][0]["mount"] = {"optic_mount": "LMR1/M", "post": "TR30/M", "post_holder": "PH30/M"}
     with pytest.raises(SceneError, match="supplied in a cell"):
         scene_from_dict(data)
     pytest.importorskip("build123d")
-    with pytest.raises(SceneError, match="cell geometry"):
-        cad.build_bodies(scene, use_vendor=False)
+    body, = cad.build_bodies(scene, use_vendor=False)
+    assert len(body.solid.solids()) == 3
+    assert body.solid.bounding_box().size.X == pytest.approx(10.414, abs=1e-5)
+
+
+@pytest.mark.parametrize("flip", [False, True])
+def test_cell_blocks_at_ring_and_tracks_glass_flip(flip):
+    from optomech.mechanics import build
+    data = scene_data("LA1074-A-ML", 532)
+    data["elements"][0]["flip"] = flip
+    data["sources"][0].update(diameter=.01, position=[-20, 5.6, 75])
+    scene = scene_from_dict(data)
+    pieces = [s for s in build(scene)["shapes"] if s.role == "lens_cell"]
+    assert len(pieces) == 5
+    cell = catalog.load_part("LA1074-A-ML")["mechanical"]["cell"]
+    assert pieces[1].center[0] == pytest.approx((cell["ring_front"]+cell["ring_back"])/2 * (-1 if flip else 1))
+    if not flip:
+        report = summarize(scene, trace(scene), collisions="primitives")
+        assert report["rays_blocked"] == 10
+        assert not report["collisions"]
+
+
+def test_mounted_catalog_seating():
+    from optomech.mechanics.cells import contact
+    records = [p for p in catalog.list_parts(vendor="Thorlabs") if "cell_thread" in p["mechanical"]]
+    assert len(records) == 193
+    for p in records:
+        assert audit.lens_tier(p) == "cell"
+        m, o = p["mechanical"], p["optical"]
+        c = m["cell"]
+        assert c["seat"] == o["thickness"]/2
+        assert c["ring_back"] == pytest.approx(contact(o["r1"], o["thickness"],
+                                                       m["diameter"]-2*m.get("flat_rim_width", 0),
+                                                       c["ring_bore"], c["ring_land"], c["ring_bevel"]), abs=1e-6)
+        assert len(p["source"]["step_sha256"]) == len(p["source"]["drawing_sha256"]) == 64
+
+def test_mounted_lens_outside_round_barrel_is_clear():
+    data = scene_data("LA1074-A-ML", 532)
+    data["sources"][0].update(diameter=.01, position=[-20, 7, 82])
+    scene = scene_from_dict(data)
+    report = summarize(scene, trace(scene), collisions="skipped")
+    assert report["rays_blocked"] == 0
+    assert report["detectors"]["D"]["rays"] == 10
