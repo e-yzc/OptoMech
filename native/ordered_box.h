@@ -188,12 +188,38 @@ bool audit(const Model& model,double merit,Column& recovery) {
 }
 } // namespace variant
 
+// For a normalized Gram matrix, interlacing bounds the second eigenvalue
+// below by the smaller eigenvalue of any principal 2x2 block. The trace
+// bounds the largest above. A single witness rules out spectral damping.
+// Probe only pairs with the strongest diagonal, leaving uncertain cases to
+// the original eigensolver (including a 1% margin at the ratio threshold).
+inline bool excludes_spectral_target(const Column& h,const Column& w) {
+    const auto n=w.size();
+    double trace=0.,largest=0.;
+    std::size_t anchor=0;
+    for (std::size_t i=0;i<n;++i) {
+        const double x=h[i*n+i]/w[i]/w[i];
+        trace+=x;
+        if (x>largest) {largest=x;anchor=i;}
+    }
+    if (!(trace>0. && std::isfinite(trace))) return false;
+    for (std::size_t j=0;j<n;++j) if (j!=anchor) {
+        const double y=h[j*n+j]/w[j]/w[j];
+        const double z=h[anchor*n+j]/w[anchor]/w[j];
+        const double lower=.5*(largest+y-std::hypot(largest-y,2*z));
+        if (lower>1.01e-5*trace) return true;
+    }
+    return false;
+}
+
 inline double spectral_target(const Column& h,const Column& d,const Column& g,double merit) {
     constexpr double skip=std::numeric_limits<double>::infinity();
     const auto n=g.size();
     if (n<3) return skip;
-    Column w(n),a(n*n);
+    Column w(n);
     for (std::size_t i=0;i<n;++i) w[i]=std::sqrt(d[i]);
+    if (excludes_spectral_target(h,w)) return skip;
+    Column a(n*n);
     for (std::size_t i=0;i<n;++i) for (std::size_t j=i;j<n;++j)
         a[i*n+j]=h[j*n+i]/w[j]/w[i];
     const auto v=symmetric_axes(a,n);
@@ -214,7 +240,8 @@ inline double spectral_target(const Column& h,const Column& d,const Column& g,do
 }
 
 inline Column box_step(const Column& h,const Column& d,const Column& g,
-                       const Column& lo,const Column& hi,double damping,bool equilibrate=false) {
+                       const Column& lo,const Column& hi,double damping,bool equilibrate=false,
+                       bool limit_rank_work=false) {
     const auto n=g.size();
     Column p(n),matrix,gradient;
     std::vector<int> fixed(n);
@@ -241,8 +268,14 @@ inline Column box_step(const Column& h,const Column& d,const Column& g,
             }
             // Use Cholesky only when its condition bound guarantees that
             // every singular value clears the rank cutoff by a factor of ten.
-            const auto fallback=equilibrate ? equilibrated_step : symmetric_step;
+            // Large speculative active sets can trigger a cubic eigensolve
+            // on every bound hit. Decline only that optional candidate, never
+            // return a partially solved step. Keep small rank solves available.
+            auto fallback=equilibrate ? equilibrated_step : symmetric_step;
+            if (limit_rank_work && free.size()>=32)
+                fallback=[](Column,const Column&) {return Column{};};
             const auto z=optomech::optimization::damped_step(matrix,gradient,damping,fallback,.1);
+            if (z.empty()) return {};
             double alpha=std::numeric_limits<double>::infinity();
             std::size_t hit=n;
             for (std::size_t k=0;k<free.size();++k) {

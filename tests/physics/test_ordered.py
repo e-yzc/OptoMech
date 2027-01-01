@@ -321,6 +321,24 @@ def test_off_axis_chief_and_tangential_frame():
     assert 0 < image["by_source"]["source_1"]["opd_rms_waves"] < .1
 
 
+def test_large_weakly_constrained_train_keeps_low_damping():
+    from optomech.sequential.model import Lens, Optimization, Prescription
+
+    # The ordinary step predicts nearly perfect focus, but skipping the low
+    # damping comparison here stalls refinement beyond twenty iterations.
+    lenses = tuple(Lens(f"L{i}", 800., -800., 3., 20., 1.5, 100. if i == 7 else 3.) for i in range(8))
+    bounds = tuple((lens.name, key, value - .2 * abs(value), value + .2 * abs(value))
+                   for lens in lenses for key in ("r1", "r2", "thickness", "gap_after")
+                   for value in [getattr(lens, key)])
+    spec = Prescription("Weak train", lenses, (587.6,), 6., Optimization(bounds, 20))
+    _, result = PreparedPrescription(spec, rays=64).optimize(history=True)
+    first = next(e for e in result["history"] if e["event"] == "raw")
+    assert first["damping"] == pytest.approx(1e-10)
+    assert result["converged"] and result["iterations"] <= 5
+    assert result["merit"] == pytest.approx(3.1520993458e-8, rel=1e-6)
+    assert all(lo <= row["value"] <= hi for row, (_, _, lo, hi) in zip(result["variables"], bounds, strict=True))
+
+
 def test_variant_v_guarded_first_step_and_bound_release():
     from optomech.sequential.model import Lens, Optimization, Prescription
 
