@@ -1,75 +1,19 @@
 """Custom merit functions, bounded search and verified optimization."""
 
-import ast
 import math
-import operator
+from time import perf_counter
 
 import numpy as np
 
 from optomech.sequential.design import PreparedPrescription
 
-from .lens_model import count, indices, parameter_value, parameters, resized, system, trace, with_parameters
+from .lens_conditions import ConditionError, joint_search, operating_environment
+from .lens_formula import Formula as objective
+from .lens_model import count, parameter_value, parameters, resized, system, trace, with_parameters
 from .lens_pupil import custom_channels, pupil_limits, pupil_report, review_trace, trace_request
 
 
-def objective(expr, limits):
-    if len(expr) > 240:
-        raise ValueError("Formula is limited to 240 characters")
-    tree = ast.parse(expr, mode="eval").body
-    operations = {ast.Add: operator.add, ast.Sub: operator.sub, ast.Mult: operator.mul, ast.Div: operator.truediv}
-
-    def compute(n, env):
-        if isinstance(n, ast.Name) and n.id in env:
-            return env[n.id]
-        if isinstance(n, ast.Constant) and type(n.value) in (int, float):
-            return float(n.value)
-        if isinstance(n, ast.UnaryOp) and isinstance(n.op, ast.USub):
-            return -compute(n.operand, env)
-        if isinstance(n, ast.BinOp) and type(n.op) in operations:
-            return operations[type(n.op)](compute(n.left, env), compute(n.right, env))
-        if (
-            isinstance(n, ast.Call)
-            and isinstance(n.func, ast.Name)
-            and n.func.id in ("min", "max", "abs")
-            and not n.keywords
-        ):
-            args = [compute(a, env) for a in n.args]
-            return {"min": min, "max": max, "abs": abs}[n.func.id](*args)
-        raise ValueError("Unsupported formula. Use the listed operands and arithmetic functions.")
-
-    def score(p):
-        # A custom expression addresses every spot by index, including zero-weight
-        # wavelengths. Use unit incident power for the geometric spot measurements.
-        rows = trace(custom_channels(p), False)["rows"]
-        for r in rows:
-            if r["miss"] or r["tir"]:
-                raise ValueError("Only aperture clipping is permitted.")
-            if r["hits"] < 2 or r["hits"] / count(p) < limits.get("min_ray_fraction", 1):
-                raise ValueError("Below min_ray_fraction or fewer than two hits.")
-            if not r["trans"] or r["trans"] + 1e-14 < limits.get("min_power_fraction", 0):
-                raise ValueError("Below min_power_fraction or no positive power.")
-        spots = [a["r"] for a in rows]
-        v = compute(
-            tree,
-            dict(
-                **{k: parameter_value(p, k) for k in parameters(p)},
-                **dict(zip("ABCDEFGHIJKLMNOPQRSTUVWXYZ", spots)),
-                **{f"S{j}": v for j, v in enumerate(spots, 1)},
-                coverage=min(r["hits"] / count(p) for r in rows),
-                worst=max(spots),
-                mean=sum(spots) / len(spots),
-                track=sum(p["T" + str(i)] for i in indices(p)),
-                power=min((r["trans"] for r in rows if r["trans"] is not None), default=0),
-            ),
-        )
-        if not math.isfinite(v):
-            raise ValueError("Non-finite merit")
-        return v
-
-    return score
-
-
-def native_search(p, variables, strategy, score):
+def native_search(p, variables, strategy, score, gradient=None):
     """Minimize a scalar callback using the existing bounded native drivers."""
     from optomech._native import native
     from optomech.optimize.solver import _damped_step
@@ -83,6 +27,7 @@ def native_search(p, variables, strategy, score):
         return with_parameters(p, dict(zip(names, values.tolist())))
 
     cache = {}
+    jacobians = dict(analytical=0, numerical=0)
 
     def value(u):
         t = tuple(u)
@@ -124,6 +69,15 @@ def native_search(p, variables, strategy, score):
             return math.hypot(z, 1) + z if z >= 0 else 1 / (math.hypot(z, 1) - z)
 
         def slopes(u):
+            if gradient is not None:
+                raw = gradient(u, params(u))
+                if raw is not None:
+                    # d exp(asinh(f / scale)) / df
+                    j = raw * (norm(u) / math.hypot(value(u), scale))
+                    if np.isfinite(j).all():
+                        jacobians["analytical"] += 1
+                        return j
+            jacobians["numerical"] += 1
             j = np.empty_like(u)
             for i in range(len(u)):
                 a, b = u.copy(), u.copy()
@@ -197,12 +151,19 @@ def native_search(p, variables, strategy, score):
         merit=checked,
         converged=status in ("converged", "stationary"),
         evaluations=len(cache) + 1,
+        jacobians=jacobians,
     )
 
 
-def solve(p, d):
+def candidate(p, d):
+    return solve(p, d, preview=True)
+
+
+def solve(p, d, *, preview=False):
     try:
-        return run_solver(p, d)
+        return run_solver(p, d, preview=preview)
+    except ConditionError:
+        raise
     except ValueError as e:
         if not any(
             word in str(e).lower()
@@ -236,7 +197,8 @@ def solve(p, d):
         return dict(error=msg, pupil=report, reason=str(e))
 
 
-def run_solver(p, d):
+def run_solver(p, d, *, preview=False):
+    started = perf_counter()
     original = p
     p = {**original, "rays": d["optimization"]}
     verification = d["verification"]
@@ -272,17 +234,25 @@ def run_solver(p, d):
     strategy = d.get("strategy", "active-set")
     if strategy not in ("active-set", "projected", "poll"):
         raise ValueError("Unknown solver")
-    from optomech.sequential.surface_optimize import _check_glass, _Problem, validate
+    from optomech.sequential.surface_optimize import _Problem, validate
 
-    if d["custom"]:
+    env = operating_environment(d)
+    if env:
+        formula = objective(d["formula"], limits) if d["custom"] else None
+        q, result = joint_search(p, d, env, variables, limits, strategy, native_search, formula)
+    elif d["custom"]:
+        from .lens_environment import aperture_fitter
+
         formula = objective(d["formula"], limits)
+        fit = aperture_fitter(p, None, d["bounds"])
 
         def score(u, candidate):
-            candidate = resized(candidate)
-            _check_glass(system(candidate))
-            return formula(candidate)
+            return formula(fit(candidate))
 
-        q, result = native_search(p, d["bounds"], strategy, score)
+        def gradient(u, candidate):
+            return formula.gradient(fit(candidate), variables)
+
+        q, result = native_search(p, d["bounds"], strategy, score, gradient)
     else:
         goals = d["goals"]
         if not 1 <= len(goals) <= 12:
@@ -318,16 +288,37 @@ def run_solver(p, d):
                     "evaluations",
                 )
             }
-    q = resized(q)
+    if not env:
+        q = resized(q)
     result.update(strategy=strategy, rays=count(p), custom=d["custom"])
+    if preview:
+        result["elapsed_ms"] = (perf_counter() - started) * 1000
+        # Display the solved physical apertures, even at lower preview sampling.
+        shown = {**q, "rays": count(original)}
+        design = trace(custom_channels(shown) if d["custom"] else shown)
+        design["p"] = shown
+        return dict(design=design, run=result)
+    return verify_solution(original, dict(d, candidate=q, run=result))
+
+
+def verify_solution(original, d):
+    """Stateless verification of the exact candidate shown to the user."""
+    verification = d["verification"]
+    env = operating_environment(d)
+    q = d["candidate"]
+    result = dict(d["run"])
     # Trace both geometries at identical verification sampling. The solver's
     # merit and convergence still refer to its own optimization sampling.
     baseline = review_trace({**original, "rays": verification}, d)
-    verified = trace_request({**q, "rays": verification}, {**d, "verify": True})
+    verified = trace_request({**q, "rays": verification}, {**d, "verify": True}, baseline=baseline)
     baseline["p"] = original
     verified["p"] = {**q, "rays": count(original)}
     result["verification"] = verification
     result["pupil"] = verified["pupil"]
+    if env:
+        result["referencePupil"] = verified["referencePupil"]
+        result["verificationConditions"] = verified["verificationConditions"]
+        result["feasible"] = result["pupil"]["ok"]
     if not result["pupil"]["ok"]:
         result["feasible"] = False
     result["lost"] = sum(verification - z["hits"] for z in verified["rows"])

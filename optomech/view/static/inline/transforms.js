@@ -445,6 +445,7 @@ function workbench(data) {
   updateSelectionTools();
   $('arrange').hidden = $('distributeTools').hidden = !data.editor;
   loadOptimizer(data);
+  loadBenchTolerance(data);
   analysis.load(data);
   profile.load(data);
   refreshLive(true);

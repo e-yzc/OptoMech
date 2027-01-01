@@ -13,6 +13,7 @@ import { designKeys, focusDrag, installDrag, selectHit, wavelengths } from './in
 import { diagramTriangles, schematicPaths, splitWaists, lensProfile } from './schematic.js';
 import { docks } from './docks.js';
 import { optimizerPanel } from './optimizer.js';
+import { benchTolerance } from "./bench-tolerance.js";
 import { analysisPanel, detectorPanel, lengthLabel } from './analysis.js';
 import { interfaceWatcher, liveMeasurements, liveRays, readReply, traceProgress } from './live.js';
 import { arrangement, mountPitchError, pitchBounds, previewPose, placementScene } from './arrange.js';

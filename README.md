@@ -133,6 +133,26 @@ Recalculate study results after reopening. Download YAML includes the same setti
 when editing the file externally. They carry the editor settings and leave the command-line solver unchanged.
 Keep or discard a trial before saving.
 
+**Environment** defines the assembly reference and operating temperatures in °C. The
+**Cold / Nominal / Hot** preset optimizes the two extremes with equal weights and verifies
+all three. Adjust the weights or choose worst case. Every candidate uses one reference
+prescription and a shared set of clear apertures. The linear glass, spacer and detector
+coefficients are illustrative. Enter values for your materials and operating range.
+Glass dn/dT adds a uniform offset to the dispersive index. The detector gap expands
+relative to the final face. This model assumes uniform temperature and fixed focus.
+
+Select a temperature under **Condition** to inspect the section and results. The prescription
+table stays at the reference temperature. **Thermal → Trace conditions** compares the
+verification cases. **Tolerance** applies the same manufacturing errors to each case.
+Combined yield counts assemblies that pass all selected verification cases. Optional
+refocus uses one shared adjustment per assembly. Save retains the environment in editor
+metadata. For native CLI thermal studies see [Thermal analysis](docs/thermal.md).
+
+In **Bench Builder**, the **Tolerance** dock runs a saved YAML study or a temporary
+detector displacement study against saved geometry. A saved thermal model supplies its
+own conditions. The ordinary bench view shows the reference geometry. Temporary detector
+settings are local to the dock and do not modify the scene.
+
 Drop YAML on Home or choose **Import YAML** in either creation dialog to work on a copy.
 The lens editor accepts its own centered, collimated `sequential-surfaces` files with one explicit stop.
 Empty prescriptions use `lens-draft` until the first surface is saved.
@@ -140,16 +160,36 @@ Select a numeric or medium cell and type to replace its value. F2 edits the curr
 Enter, Tab and arrow keys commit and retrace. Escape cancels. **Medium after** suggests catalog
 matches as you type. Click a match or use ↑/↓ and Enter. A numeric index or Air also works.
 Delete clears the cell for editing. Use **Delete surface** to remove a row. **Keys** lists shortcuts.
-**Hide section** gives the table more room. **Widen panel** expands the desktop analysis and solver.
+**Hide section** gives the table more room. Drag the vertical divider to resize the desktop panel. Double-click to reset it.
+Use **Refocus** to adjust only the last image gap for weighted RMS focus at the assembly reference.
+**Verify** beside the ray count checks the pupil at verification sampling. Click the result for details.
 
 The Type column offers Plane, Sphere, Conic and Even asphere. Sphere and Conic start at a positive
 radius of at least 50 mm when switching from Plane. Conic starts at K = −1. Choosing Plane clears
 the radius and conic variables. Even asphere adds A2 through A16 to the current base profile.
 Use **…** beside its type to reopen coefficients. Adaptive apertures also work on even aspheres.
 For a previously fixed design, choose **Apertures… → All adaptive → Apply**.
-Under **Optimize → Variables**, select any coefficient and set its limits. In a custom merit function
+Use **Optimize → + Variables** to select parameters, including asphere coefficients, then set their limits.
+Press **V** on a radius, thickness or conic cell to toggle it directly. In a custom merit function
 `A4_1` denotes A4 on S1. After **Keep changes**, automatic limits move with the accepted value.
 Each manually edited limit stays fixed. Click **Manual ↺** below a limit to restore its automatic range.
+
+Choose **Quick**, **Progressive** or **Full resolution** above **Run optimization**.
+Click the ray count beside Run or open **Ray sampling** to set the Quick and Full resolution
+counts per field and wavelength. Full resolution is the default. Progressive starts with Quick
+and refines that result at full resolution with the original bounds. You can keep the Quick
+result while refinement runs. The reported solver time excludes preview and verification.
+
+**Verify** is optional. It retraces the draft and trial at full resolution and checks the
+trial pupil with independent samples at the reference and selected temperatures. Once requested,
+these checks must pass before you can keep the trial. **Retry verification** repeats a failed request.
+
+For weighted mean optimization across temperatures, Active-set and Projected combine the
+residuals and derivatives from each condition using the specified weights. Hover over the joint
+evaluation count to see individual condition evaluations and numerical derivative probes.
+Custom expressions use analytical derivatives where available. Clipping, coverage and ambiguous
+ties can require numerical differences. Poll and worst-case temperature searches compare scalar scores.
+
 New clear apertures follow the beam footprint. **+ Surface** inherits the surrounding medium.
 Use **Insert rows…** to type radius, thickness and medium columns. Pasting tab-separated cells
 directly into the prescription opens the same sheet for review.

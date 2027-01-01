@@ -68,7 +68,7 @@ function optimize() {
 }
 
 function keep() {
-  if (failedTrial()) return;
+  if (!review || failedTrial()) return;
   let sol = draft.solution;
   const next = {}
   for (const [id, pair] of Object.entries(bounds)) {
@@ -76,10 +76,25 @@ function keep() {
     next[id] = pair.map((value, j) => manualBounds[id]?.[j] ? value : defaults[j])
   }
   side = 'Optimize'
+  clearTrial()
   change(sol, {bounds:next}, 'accepted optimization')
 }
 
+function clearTrial() {
+  draft.verifying?.controller.abort()
+  draft.refining?.abort()
+  delete draft.refining
+  delete draft.refineError
+  delete draft.solveRequest
+  delete draft.verifying
+  delete draft.solution
+  delete draft.baseline
+  delete draft.run
+}
+
 function discard() {
+  delete db[draft.solution]
+  clearTrial()
   trial = review = false;
   side = 'Analysis';
   mobile = false;
@@ -146,8 +161,8 @@ function pack(rows, base) {
   return p
 }
 
-function track() {
-  return getRows(cur.p).reduce((x, f) => x + f.T, 0)
+function track(p = cur.p) {
+  return getRows(p).reduce((x, f) => x + f.T, 0)
 }
 
 function parameterValue(p, id) {
@@ -222,6 +237,7 @@ function defaultPlan() {
     custom: false,
     formula: 'worst + 0.2 * mean',
     strategy: 'active-set',
+    solveMode: 'full',
     pupilPlan: {
       allowClip: false,
       minHits: 90,
@@ -232,7 +248,7 @@ function defaultPlan() {
 }
 
 function optimizer() {
-  return {bounds, manualBounds, formula, goals, custom, strategy, pupilPlan, tol}
+  return {bounds, manualBounds, formula, goals, custom, strategy, solveMode, pupilPlan, tol, environment}
 }
 
 function snapshot() {
@@ -249,8 +265,10 @@ function restore(state) {
     goals,
     custom,
     strategy,
+    solveMode,
     pupilPlan,
     tol,
+    environment,
     counts,
     r,
     c
@@ -303,6 +321,7 @@ function undo(redo = false) {
     const {key:id, counts:nextCounts} = a.at(-1)
     const old = db[id]
     if (old.p.rays !== nextCounts[0] || old.checked && old.rays !== nextCounts[2]) db[id] = await api('trace', {
+      environment: a.at(-1).environment,
       p: {
         ...old.p,
         rays: nextCounts[0]
@@ -407,7 +426,7 @@ function spots() {
 function span() {
   if (scale || spotWidth) return scale || spotWidth
   let width = .01
-  for (let design of review ? [draft.baseline, db[draft.solution]] : [cur])
+  for (let design of review && conditionNumber() < 0 ? [draft.baseline ?? draft, db[draft.solution]] : [displayedTrace()])
     for (let row of design.rows) {
       for (let [x, y] of row.pts) width = Math.max(width, 2.25 * Math.abs(x), 2.25 * Math.abs(y))
       if (!row.pts.length) width = Math.max(width, 3 * row.r)

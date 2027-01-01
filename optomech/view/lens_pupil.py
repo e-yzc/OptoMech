@@ -27,6 +27,29 @@ def pupil_limits(d):
 
 
 def pupil_report(p, d):
+    from .lens_conditions import operating_environment
+    from .lens_environment import at_temperature
+
+    env = operating_environment(d)
+    report = _pupil_report(p, d)
+    if not env:
+        return report
+    for row in report["rows"]:
+        row.update(condition="Reference", temperature=env["reference"])
+    for case in env["cases"]:
+        if not case["optimize"]:
+            continue
+        try:
+            current = _pupil_report(at_temperature(p, env, case), d)
+        except (ValueError, ArithmeticError) as exc:
+            raise ValueError(f"{case['name']}: {exc}") from exc
+        for row in current["rows"]:
+            row.update(condition=case["name"], temperature=case["temperature"])
+            report["rows"].append(row)
+    return report
+
+
+def _pupil_report(p, d):
     sys = system(p)
     n = count({"rays": d["optimization"]})
     tracer = PreparedPrescription(sys, rays=n).surface_trace
@@ -161,9 +184,29 @@ def review_trace(p, d):
     return traced
 
 
-def trace_request(p, d):
+def trace_request(p, d, *, baseline=None):
+    if "environment" in d and not d.get("freeze") and not d.get("verify"):
+        from .lens_environment import resized_environment, validate_environment
+
+        env = d["environment"]
+        validate_environment(env)
+        if p["N"] and p.get("adaptive"):
+            try:
+                return draft(resized_environment(p, env), freeze=True)
+            except (ValueError, ArithmeticError) as exc:
+                return dict(p=p, rows=[], issue=str(exc))
     if not d.get("verify"):
         return draft(p, d.get("freeze", False))
+    from .lens_conditions import operating_environment, verify_conditions
+
     result = review_trace(p, d)
     result["pupil"] = verification_pupil(p, d, result["rows"])
+    if env := operating_environment(d):
+        checks = verify_conditions(p, d, env, result, baseline)
+        result["referencePupil"] = result["pupil"]
+        result["verificationConditions"] = checks
+        failed = next((row for row in checks if not row["ok"]), None)
+        if failed and result["pupil"]["ok"]:
+            reason = f"{failed['name']} ({failed['temperature']:g} °C): {failed['reason']}"
+            result["pupil"] = dict(result["pupil"], ok=False, reason=reason)
     return result

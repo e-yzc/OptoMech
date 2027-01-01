@@ -75,7 +75,7 @@ function errorChoices() {
 }
 
 function addError() {
-  let id = document.querySelector('#tol select').value
+  let id = document.querySelector('#tol [aria-label="Add tolerance"]').value
   updateTolerance(id, errorChoices()[id][1])
 }
 
@@ -93,28 +93,43 @@ function tolerance() {
   })[id[0]] || 'mm', b('×', "updateTolerance('" + id + "')", '', false, 'Remove tolerance ' + id)])
   let add = Object.entries(choices).filter(([id]) => !(id in tol.errors)).map(([id, v]) => [id, v[0]])
   const number = (k, label, min = 1e-10, step = 'any') => tolInput(k, label, tol[k], min, step)
-  return '<div id="tol"><div class="strip">Manufacturing errors</div><div class="line">' + options(add, '', '',
-      'Add tolerance') + b('Add', 'addError()', 'solid', !add.length) + '</div>' + table(['Parameter', '± half-width',
-      'Unit', ''
-    ], rows, 'metrics') +
-    (unavailable ? '<div class="info gold" role="alert">Remove unavailable errors or restore the surface settings before running this study.</div>' : '') +
-    '<div class="info">Decenter and tilt apply to surfaces after the stop.</div><div class="strip">Requirements per field and wavelength</div><div class="line">Max RMS (µm) ' +
-    number('maximum', 'Maximum RMS') + '</div><div class="line">Min transmission (%) ' + number('minimum',
-      'Minimum transmission', 0) + '</div><div class="line"><label><input type="checkbox" ' + (tol.refocus ? 'checked' :
-    '') + ' onchange="updateTolerance(\'refocus\',this.checked)">Allow image refocus</label></div>' + (tol.refocus ?
-      '<div class="line">± travel (mm) ' + number('travel', 'Travel') + '</div><div class="line">Step (mm) ' + number(
-        'resolution', 'Resolution') + '</div><div class="line">Max evaluations ' + number('budget', 'Evaluation budget', 1,
-        1) + '</div>' : '') + '<div class="strip">Study</div><div class="line">Rays / bundle ' + options([0, 2].map(i => [i,
-      stages[i] + ' / ' + fmtCount(counts[i])
-    ]), tol.stage, "updateTolerance('stage',+this.value)", 'Tolerance rays') + '</div><div class="line">' + options([
-      'Sensitivity', 'Monte Carlo'
-    ].map(m => [m, m]), tol.mode, "updateTolerance('mode',this.value)", 'Study method') + b('Run study', 'runStudy()',
-      'action push', !rows.length || unavailable || counts[tol.stage] < 2) + '</div>' + (tol.mode === 'Sensitivity' ?
-      '<div class="info">One error at a time, both limits.</div>' : '<div class="line">Trials ' + number('samples',
-        'Trials', 1, 1) + ' Seed ' + number('seed', 'Seed', 0, 1) +
-      '</div><div class="info">Independent uniform errors within each interval.</div>') + (counts[tol.stage] < 2 ?
-      '<div class="info gold">Tolerancing needs at least 2 rays per bundle. Select Verification or increase Preview sampling.</div>' :
-      '') + '<div id="tolResult">' + (report && report.n === counts[tol.stage] ? studyResult(report) : '') + '</div></div>'
+  const conditions = environment.cases.filter(c => c.verify)
+  const sampling = counts[tol.stage]
+  const disabled = !rows.length || unavailable || sampling < 2
+  const hint = tol.mode === 'Sensitivity' ? 'Apply both limits of each error separately.' :
+    'Draw errors independently and uniformly within each interval. Each assembly is tested at every selected temperature.'
+  return '<div id="tol"><div class="strip" title="' + hint + '">Study' +
+    options(['Sensitivity', 'Monte Carlo'].map(m => [m, m]), tol.mode, "updateTolerance('mode',this.value)", 'Study method') +
+    '<span class="push" title="Rays per field and wavelength">' + options([0, 2].map(i => [i, stages[i] + ' / ' +
+      fmtCount(counts[i])]), tol.stage, "updateTolerance('stage',+this.value)", 'Tolerance rays') + '</span></div>' +
+    (tol.mode === 'Sensitivity' ? '' : '<div class="line">Trials ' + number('samples', 'Trials', 1, 1) +
+      ' Seed ' + number('seed', 'Seed', 0, 1) + '</div>') +
+    '<div class="strip" title="Decenter and tilt apply only after the stop.">Manufacturing errors</div>' +
+    '<div class="line">' + options(add, '', '', 'Add tolerance') +
+    b('Add', 'addError()', 'solid', !add.length, 'Add this manufacturing error') + '</div>' +
+    (rows.length ? table(['Parameter', '± half-width', 'Unit', ''], rows, 'metrics') : '') +
+    (unavailable ? '<div class="info gold" role="alert">Remove unavailable errors or restore the surface settings.</div>' : '') +
+    '<div class="strip" title="Each field and wavelength must meet both limits.">Acceptance limits</div>' +
+    '<div class="line">Max RMS (µm) ' + number('maximum','Maximum RMS') + '</div>' +
+    '<div class="line">Min transmission (%) ' + number('minimum','Minimum transmission',0) + '</div>' +
+    '<div class="line"><label title="One focus adjustment per assembly, shared by all verification temperatures.">' +
+    '<input type="checkbox" ' + (tol.refocus ? 'checked' : '') +
+    ' onchange="updateTolerance(\'refocus\',this.checked)">Allow shared image refocus</label></div>' +
+    (tol.refocus ? '<div class="line">± travel (mm) ' + number('travel','Travel') + '</div><div class="line">Step (mm) ' +
+      number('resolution','Resolution') + '</div><div class="line">Max evaluations ' +
+      number('budget','Evaluation budget',1,1) + '</div>' : '') +
+    '<div class="info" title="Each assembly must pass every verification condition. Optimization weights do not affect yield.">' +
+    conditions.map(c => escapeHTML(c.name) + ' (' + c.temperature + ' °C)').join(', ') + '</div>' +
+    '<div id="tolResult">' + (report?.id === studyId() ? studyResult(report) : '') + '</div></div>' +
+    '<div class="line review studyRun"><span' + (disabled ? ' class="gold"' : '') + '>' +
+    (!rows.length ? 'Add an error to run.' : unavailable ? 'Check errors.' : sampling < 2 ? 'Use at least 2 rays per bundle.' :
+      (tol.mode === 'Sensitivity' ? 2 * rows.length + ' extremes' : 'Monte Carlo') + ' / ' +
+      conditions.length + (conditions.length === 1 ? ' condition' : ' conditions')) + '</span>' +
+    b('Run study', 'runStudy()', 'action push', disabled, hint) + '</div>'
+}
+
+function studyId() {
+  return JSON.stringify([key, tol, environment, counts[tol.stage]])
 }
 
 function runStudy() {
@@ -124,19 +139,20 @@ function runStudy() {
     if (!el.reportValidity()) return
   resetReport();
   let n = counts[tol.stage],
-    id = JSON.stringify([key, tol])
+    id = studyId()
   work(async () => {
     let out = await api('tolerance', {
       p: {
         ...cur.p,
         rays: n
       },
-      ...tol
+      ...tol,
+      environment
     })
-    if (id === JSON.stringify([key, tol])) {
+    if (id === studyId()) {
       report = {
         ...out,
-        n
+        id
       };
       draw();
       $('tolResult')?.scrollIntoView({
@@ -147,12 +163,31 @@ function runStudy() {
 }
 
 function studyResult(a) {
-  function stat(r, measure) {
-    let rms = measure === 'rms_radius_mm'
-    let v = a.requirements.map((q, i) => q.measure === measure ? r?.measurements?.[i]?.value : undefined).filter(x => x !==
-      undefined)
-    return v.length && v.every(x => x != null) ? fixed((rms ? 1000 : 100) * (rms ? Math.max : Math.min)(...v), rms ? 3 :
-      2) : '—'
+  const conditions = environment.cases.filter(c => c.verify)
+  const names = new Map(conditions.map(c => [c.name, escapeHTML(c.name) + ' (' + c.temperature + ' °C)']))
+  const condition = name => names.get(name ?? conditions[0].name)
+  const field = q => q.field_deg.map(v => v + '°').join(', ')
+  const channel = q => condition(q.case) + ' / (' + field(q) + ') / ' + q.wavelength_nm + ' nm'
+  const status = passed => passed ? 'Pass' : '<span class="gold">Fail</span>'
+
+  function stat(result, measure, detail = false) {
+    const rms = measure === 'rms_radius_mm'
+    let limit, value
+    for (const [i, q] of a.requirements.entries()) {
+      if (q.measure !== measure) continue
+      const v = result.measurements[i].value
+      // A missing channel must never be hidden behind a valid extremum.
+      if (!limit || v == null || (rms ? v > value : v < value)) {
+        limit = q
+        value = v
+        if (value == null) break
+      }
+    }
+    if (!limit) return '—'
+    const number = value == null ? '—' : fixed((rms ? 1000 : 100) * value, rms ? 3 : 2)
+    if (!detail) return number
+    return '<div class="info">' + (rms ? 'Worst RMS radius ' : 'Minimum transmission ') +
+      '<b>' + number + (value == null ? '' : rms ? ' µm' : '%') + '</b><br>' + channel(limit) + '</div>'
   }
 
   function summary(v, label) {
@@ -160,45 +195,64 @@ function studyResult(a) {
       (v.yield != null ? '<div class="info">Yield ' + fixed(100 * v.yield, 2) + '%<br>95% Wilson interval ' + v.wilson_95
         .map(x => fixed(100 * x, 2) + '%').join(' – ') + '</div>' : '')
   }
-  let h = summary(a, 'As built') + '<div class="info">Nominal worst RMS ' + stat(a.nominal, 'rms_radius_mm') +
-    ' µm<br>Minimum transmission ' + stat(a.nominal, 'throughput') + '%<br>Invalid geometries ' + a.invalid_geometry +
-    '</div>'
+  let h = ''
+  if (a.thermal_cases) {
+    const rate = row => row.yield == null ? row.passed + '/' + a.samples : fixed(100 * row.yield, 2) + '%'
+    const outcome = (label, row) => [label, rate(row), ...(row.aligned ? [rate(row.aligned)] : [])]
+    h += '<div class="strip">' + (a.yield == null ? 'Extremes passed' : 'Manufacturing yield') + '</div>' +
+      table(['Condition', 'As built', ...(a.aligned ? ['Refocused'] : [])], [
+        ...a.thermal_cases.map(c => outcome(condition(c.name), c)),
+        outcome('<b>All conditions</b>', a)
+      ], 'metrics')
+  }
+  h += summary(a, 'As built') + '<div class="info">Invalid geometries ' + a.invalid_geometry + '</div>'
   if (a.aligned) {
     let m = a.aligned.compensators[0]
-    h += summary(a.aligned, 'After refocus') + '<div class="info">Recovered ' + a.aligned.recovered + ' &emsp; At limit ' +
+    h += summary(a.aligned, 'After shared refocus') + '<div class="info">Recovered ' + a.aligned.recovered + ' &emsp; At limit ' +
       m.at_limit + '<br>Max travel ' + fixed(m.max_abs_travel) + ' mm</div>'
   }
+  h += '<div class="strip">Zero-error assembly<small class="push">' + status(a.nominal.passed) + '</small></div>' +
+    '<div class="info">Across all verification conditions, fields and wavelengths</div>' +
+    stat(a.nominal, 'rms_radius_mm', true) + stat(a.nominal, 'throughput', true)
   if (a.yield == null) {
     let ids = Object.keys(tol.errors),
       choices = errorChoices()
-    h += '<div class="strip">As-built extremes</div>' + table(['Error', 'µm', 'T %', 'Pass'], a.trials.map(t => {
+    h += '<div class="strip">As-built extremes</div>' + table(['Error', 'RMS µm', 'T %', 'Built', ...(a.aligned ?
+      ['Adj.'] : [])], a.trials.map(t => {
       let i = t.offsets.findIndex(x => x !== 0),
         id = ids[i]
       return [choices[id][0] + (t.offsets[i] > 0 ? ' +' : ' −'), stat(t.result, 'rms_radius_mm'), stat(t.result,
-        'throughput'), t.result?.passed ? 'Yes' : '<span class="gold">No</span>']
+        'throughput'), status(t.result.passed), ...(a.aligned ? [status(t.alignment.result.passed)] : [])]
     }), 'metrics')
   }
-  let failed = a.requirements.filter(q => q.failures).sort((x, y) => y.failures - x.failures)
+  let failed = a.requirements.filter(q => q.failures || q.aligned_failures).sort((x, y) => y.failures - x.failures)
   if (failed.length) h += '<div class="strip">Failures by requirement</div>' + table(['Field', 'nm', 'Test', 'Built', ...(a
-    .aligned ? ['Adj.'] : [])], failed.map(q => [q.field_deg.join(', '), q.wavelength_nm, q.measure === 'throughput' ?
+    .aligned ? ['Adj.'] : [])], failed.map(q => [(q.case ? condition(q.case) + '<br>' : '') + field(q), q.wavelength_nm, q.measure === 'throughput' ?
     'T' : 'RMS', q.failures, ...(a.aligned ? [q.aligned_failures] : [])
   ]), 'metrics')
   return h
 }
 
 function firstOrder() {
-  if (!cur.first) return '<div class="info">Trace a valid prescription to see paraxial data.</div>'
-  return '<div class="sheet">' + table(['λ (nm)', 'EFL', 'BFL', 'f/#', 'Pupil Z', 'BFL − gap', 'Rear H′'], cur.first.map(({
+  const view = displayedTrace()
+  if (!view.first) return '<div class="info">Trace a valid prescription to see paraxial data.</div>'
+  const columns = [
+    ['λ (nm)', 'An asterisk marks the primary wavelength.'], ['EFL', 'Effective focal length (mm)'],
+    ['BFL', 'Back focal length from the last surface (mm)'], ['f/#', 'Effective focal length divided by entrance pupil diameter'],
+    ['Pupil Z', 'Entrance pupil position from S1 (mm)'], ['BFL − gap', 'Positive values move the image farther away (mm).'],
+    ['Rear H′', 'Rear principal plane from the last surface (mm)']
+  ].map(([title, hint]) => '<span title="' + hint + '">' + title + '</span>')
+  return '<div class="sheet">' + table(columns, view.first.map(({
       efl,
       bfl
     }, i) => [
       b(waves[i] + (i + 1 === spec.primary ? ' *' : ''), 'choose(sample-sample%waves.length+' + i + ')', sample % waves
         .length === i ? 'on' : 'solid'),
-      efl == null ? 'Afocal' : fixed(efl), fixed(bfl), efl == null ? '—' : fixed(Math.abs(efl) / cur.p.pupil, 3), fixed(
-        cur.pupil_z[i]), bfl == null ? '—' : fixed(bfl - cur.p['T' + cur.p.N]), efl == null || cur.p['M' + cur.p.N] !==
+      efl == null ? 'Afocal' : fixed(efl), fixed(bfl), efl == null ? '—' : fixed(Math.abs(efl) / view.p.pupil, 3), fixed(
+        view.pupil_z[i]), bfl == null ? '—' : fixed(bfl - view.p['T' + view.p.N]), efl == null || view.p['M' + view.p.N] !==
       'Air' ? '—' : fixed(bfl - efl)
     ]), 'metrics') +
-    '<div class="info">Paraxial values in mm &emsp; * Primary wavelength<br>Entrance pupil Z from S1. Back focal length and rear principal plane H′ from the last surface. Positive focus shift moves the image farther away.</div></div>'
+    '<div class="info">Lengths in mm &emsp; * Primary wavelength</div></div>'
 }
 let scan = {
     width: .2,
@@ -209,7 +263,7 @@ let scan = {
   scanData = null
 
 function scanKey() {
-  return JSON.stringify([trial ? draft.solution : key, nRays(), scan, samples])
+  return JSON.stringify([trial ? draft.solution : key, conditionNumber(), nRays(), scan, samples])
 }
 
 function scanInput(k, title) {
@@ -233,7 +287,7 @@ function focusUI() {
       'action push', rms && nRays() < 2) + '</div>' + (rms && nRays() < 2 ?
       '<div class="info gold">An RMS sweep needs at least 2 rays per bundle. Increase Preview sampling or verify the prescription.</div>' :
       '') + '<div id="scanResult">' + (scanData?.id === scanKey() ? scanPlot(scanData) :
-      '<div class="info">Sweep the image gap around its current value of ' + fixed(cur.p['T' + cur.p.N]) +
+      '<div class="info">Sweep the image gap around its current value of ' + fixed(displayedTrace().p['T' + cur.p.N]) +
       ' mm using system wavelengths and weights.</div>') + '</div></div>'
 }
 
@@ -245,7 +299,7 @@ function runScan() {
   work(async () => {
     let a = await api('focus', {
       p: {
-        ...cur.p,
+        ...displayedTrace().p,
         rays: nRays()
       },
       samples,
@@ -262,7 +316,7 @@ function runScan() {
 }
 
 function applyFocus() {
-  if (review || scanData?.id !== scanKey()) return
+  if (review || conditionNumber() >= 0 || scanData?.id !== scanKey()) return
   let id = 'T' + cur.p.N
   liveEdit(id, Math.max(0, cur.p[id] + scanData.shift))
 }
@@ -293,7 +347,7 @@ function scanPlot(a) {
   return g + '</svg><div class="strip">' + (rms ? 'Best weighted RMS' : 'Best weighted sample') + '<span class="push">' +
     fixed(a.score, 4) + (rms ? ' µm' : '') + '</span></div><div class="line"><span class="' + (a.limit ? 'gold' : '') +
     '">' + fixed(a.shift, 6) + ' mm' + (a.limit ? ' at limit' : '') + '</span>' + b('Apply shift', 'applyFocus()',
-      'solid push', review || Math.abs(a.shift) < 1e-12) + '</div>' + table(['Field', 'Current', 'Best sample', 'Shift mm'],
+      'solid push', review || conditionNumber() >= 0 || Math.abs(a.shift) < 1e-12, 'Apply at the reference temperature') + '</div>' + table(['Field', 'Current', 'Best sample', 'Shift mm'],
       a.curves.map((ys, i) => {
         let best = (rms ? Math.min : Math.max)(...ys);
         return ['<span style="color:' + fieldColor(i) + '">' + fieldLabel(i) + '</span>', fixed(ys[(ys.length - 1) / 2]),
@@ -309,7 +363,7 @@ let faceIndex = 1,
 function fresnel() {
   let w = sample % waves.length,
     j = Math.min(faceIndex, cur.p.N),
-    indices = cur.n[w],
+    indices = displayedTrace().n[w],
     n = indices[j - 2] ?? 1,
     m = indices[j - 1]
 
@@ -340,6 +394,5 @@ function fresnel() {
       ['Unpolarized', fixed(50 * (s + p), 3) + '%'],
       ['Brewster angle', n === m ? '—' : fixed(Math.atan(m / n) * 180 / Math.PI, 2) + '°'],
       ['Critical angle', n > m ? fixed(Math.asin(m / n) * 180 / Math.PI, 2) + '°' : '—']
-    ], 'metrics') +
-    '<div class="info">Single uncoated interface at the selected incidence. The system trace assumes unpolarized light.</div>'
+    ], 'metrics')
 }

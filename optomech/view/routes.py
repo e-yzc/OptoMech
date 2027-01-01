@@ -279,6 +279,11 @@ def _handler(library: Workspace | None, single: _SceneDoc | _SessionDoc | None,
 
                     self._json(_clean(align(doc, request, version)))
                     return
+                if route == "/api/tolerance" and isinstance(doc, _SceneDoc):
+                    from .bench_tolerance import run_bench_study
+
+                    self._json(run_bench_study(doc, request, version))
+                    return
                 if route == "/api/optimize" and isinstance(doc, _SceneDoc):
                     self._json(_clean(doc.optimize(request, version)))
                     return

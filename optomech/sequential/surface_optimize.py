@@ -107,25 +107,8 @@ def _verify(problem, x, check_stationarity):
     return report
 
 
-def solve(
-    prepared: PreparedPrescription, batch_size: int, fields_deg=None, strategy: str = "active-set", callback=None
-) -> tuple[System, dict]:
-    """Rebuild the physical tables at each trial, leaving the prepared input unchanged."""
-    if not isinstance(prepared.spec, System) or prepared.spec.optimize is None:
-        raise SceneError("surface optimization requires an optimize block with bounded variables")
-    strategy = {"v": "active-set", "classic": "projected"}.get(strategy, strategy)
-    if strategy not in ("active-set", "projected", "trust-region"):
-        raise SceneError("expected sequential strategy active-set, projected or trust-region")
-    validate(prepared.spec)
-    problem = _Problem(prepared, batch_size, fields_deg, stream=True)
-    x = (problem.initial - problem.lo) / (problem.hi - problem.lo)
-    if "verification_rays" in problem.plan and problem.plan["verification_rays"] <= problem.rays:
-        raise SceneError("verification_rays must exceed the optimization ray count")
-    # Snapshot verification inputs before a callback can change the prepared prescription.
-    verification = (_Problem(prepared, batch_size, fields_deg, verify=True, stream=True)
-                    if "verification_rays" in problem.plan else None)
-    current = problem.evaluate(x)
-    initial_merit, initial_rms = current.merit, current.rms_mm
+def _minimize(problem, x, current, strategy, callback=None, *, solve_step=_step):
+    """Shared bounded LM iteration for single and joint surface problems."""
     iterations = 0
     damping = 1e-4
     trust = strategy == "trust-region"
@@ -160,7 +143,7 @@ def solve(
         for attempt in range(1, 17):
             lower, upper = np.maximum(-x, -radius), np.minimum(1 - x, radius)
             lo, hi = lower * scale, upper * scale
-            delta = _step(model, slope, damping, lo, hi, strategy == "projected")
+            delta = solve_step(model, slope, damping, lo, hi, strategy == "projected")
             # Preserve exact bound contact across the scale round trip.
             step = np.where(delta == lo, lower, np.where(delta == hi, upper, delta / scale))
             prediction = -float(step @ (2 * gradient + hessian @ step))
@@ -187,6 +170,29 @@ def solve(
             break
     if current.met():
         stop = "target_met"
+    return x, current, stop, iterations, emit
+
+
+def solve(
+    prepared: PreparedPrescription, batch_size: int, fields_deg=None, strategy: str = "active-set", callback=None
+) -> tuple[System, dict]:
+    """Rebuild the physical tables at each trial, leaving the prepared input unchanged."""
+    if not isinstance(prepared.spec, System) or prepared.spec.optimize is None:
+        raise SceneError("surface optimization requires an optimize block with bounded variables")
+    strategy = {"v": "active-set", "classic": "projected"}.get(strategy, strategy)
+    if strategy not in ("active-set", "projected", "trust-region"):
+        raise SceneError("expected sequential strategy active-set, projected or trust-region")
+    validate(prepared.spec)
+    problem = _Problem(prepared, batch_size, fields_deg, stream=True)
+    x = (problem.initial - problem.lo) / (problem.hi - problem.lo)
+    if "verification_rays" in problem.plan and problem.plan["verification_rays"] <= problem.rays:
+        raise SceneError("verification_rays must exceed the optimization ray count")
+    # Snapshot verification inputs before a callback can change the prepared prescription.
+    verification = (_Problem(prepared, batch_size, fields_deg, verify=True, stream=True)
+                    if "verification_rays" in problem.plan else None)
+    current = problem.evaluate(x)
+    initial_merit, initial_rms = current.merit, current.rms_mm
+    x, current, stop, iterations, emit = _minimize(problem, x, current, strategy, callback)
     solved = replace(current.system, optimize=deepcopy(problem.plan))
     variables = [
         dict(**v, initial=float(start), value=float(value))

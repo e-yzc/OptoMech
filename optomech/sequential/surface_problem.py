@@ -135,6 +135,8 @@ class _Problem:
         self.samples = pupil_samples(self.plan, self.rays)
         self.derivatives = SurfaceDerivatives(self, count)
         self.apertures = None if verify else self.plan.get("adaptive_apertures")
+        self._fit_key = None
+        self._openings = {}
         if verify or self.apertures:
             self.derivatives.cacheable = False
 
@@ -145,11 +147,22 @@ class _Problem:
     def evaluate(self, x, *, derivatives=True):
         self.evaluations += 1
         spec = deepcopy(self.spec)
-        for row, value in zip(self.variables, self.values(x), strict=True):
+        values = self.values(x)
+        for row, value in zip(self.variables, values, strict=True):
             _parameter(spec.surfaces[row["surface"]], row["vary"], float(value))
         constraint = _constrain(spec, self.plan["focal_constraint"]) if "focal_constraint" in self.plan else None
         if self.apertures:
-            fit_apertures(spec, self.apertures, self.rays, self.fields)
+            # Motion of the unrestricted image plane cannot change upstream
+            # footprints. A focal constraint can change a dependent surface.
+            key = tuple(v for row, v in zip(self.variables, values, strict=True)
+                        if row["vary"] != "thickness" or row["surface"] != len(spec.surfaces) - 2)
+            if constraint is not None or key != self._fit_key:
+                fit_apertures(spec, self.apertures, self.rays, self.fields)
+                self._openings = {i: spec.surfaces[i].semi_diameter for i in self.apertures["surfaces"]}
+                self._fit_key = key
+            else:
+                for i, opening in self._openings.items():
+                    spec.surfaces[i].semi_diameter = opening
         clearance = _check_glass(spec, self.plan.get("min_clearance_mm", 0.0))
         # Keep the reference sphere continuous when a pose passes through zero.
         trace = SurfaceTrace(spec, self.rays, force_frames=self.derivatives.posed)

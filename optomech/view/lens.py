@@ -16,6 +16,7 @@ from .lens_model import system as system
 from .lens_model import trace as trace
 from .lens_pupil import pupil_report
 from .lens_pupil import trace_request as trace_request
+from .lens_search import candidate, verify_solution
 from .lens_search import solve as solve
 
 ADAPTIVE_HEADER = "# OptoMech adaptive apertures "
@@ -65,10 +66,16 @@ def validate_optimizer(plan, p):
         return type(value) in (float, int) and math.isfinite(value)
 
     keys = {"bounds", "custom", "formula", "goals", "strategy", "pupilPlan", "counts"}
-    if not isinstance(plan, dict) or plan.keys() - {"manualBounds", "tol"} != keys:
+    if not isinstance(plan, dict) or plan.keys() - {"manualBounds", "tol", "environment", "solveMode"} != keys:
         raise ValueError("Incomplete optimizer settings.")
+    if "environment" in plan:
+        from .lens_environment import validate_environment
+
+        validate_environment(plan["environment"])
     if "tol" in plan:
         validate_tolerance_settings(plan["tol"], p)
+    if plan.get("solveMode", "full") not in ("quick", "progressive", "full"):
+        raise ValueError("Unknown optimization mode.")
     if plan["strategy"] not in ("active-set", "projected", "poll"):
         raise ValueError("Unknown solver.")
     if type(plan["custom"]) is not bool or not isinstance(plan["formula"], str):
@@ -254,6 +261,56 @@ def _read_prescription(text):
     return p
 
 
+def refocus(p, d):
+    """Solve only the reference image gap, preserving the shared physical apertures."""
+    from optomech._native import native
+    from optomech.scene.values import NUMBER_MAX
+    from optomech.sequential.surface_validation import _check_glass
+
+    from .lens_environment import resized_environment, validate_environment
+    from .lens_model import resized
+
+    if not p["N"]:
+        raise ValueError("Add a surface before refocusing.")
+    if count(p) < 2:
+        raise ValueError("Refocus requires at least two preview rays per field and wavelength.")
+    if "environment" in d:
+        validate_environment(d["environment"])
+        p = resized_environment(p, d["environment"])
+    else:
+        p = resized(p)
+    key = f"T{p['N']}"
+    gap = p[key]
+    # The analytic solver needs a strictly positive starting plane. Its
+    # minimum is independent of the probe distance for a fixed pupil.
+    spec = system({**p, key: gap or 1.0})
+    _check_glass(spec)
+    prepared = PreparedPrescription(spec, rays=count(p))
+    _, result = prepared.focus([math.ulp(0.0), NUMBER_MAX])
+    best = result["gap_mm"]
+    if not math.isfinite(best) or result["at_bound"]:
+        raise ValueError("No real best focus beyond the final surface. Check the optical power and spacings.")
+
+    # An image plane can clear the axial vertex but still intersect the edge
+    # of a concave exit face. Count any intervening free stops in the gap.
+    distance = best
+    for i in reversed(indices(p)):
+        face = spec.surfaces[i]
+        if i < p["N"]:
+            distance += face.thickness
+        if face.material is None and spec.surfaces[i - 1].material is None:
+            continue
+        clearance = native.profile_clearance(
+            distance, face.semi_diameter, 1 / face.radius, face.conic, face.asphere, 0, 0, [], -face.a2
+        )
+        if not math.isfinite(clearance) or clearance <= 0:
+            raise ValueError(f"The best-focus image plane intersects S{i}. Check the final surface and aperture.")
+        break
+    # Detector translation leaves all upstream ray footprints unchanged.
+    design = trace({**p, key: best})
+    return dict(design=design, shift=best - gap, rms=1000 * result["rms_mm"])
+
+
 def focus_scan(p, d):
     sys = system(p)
     rays = count(p)
@@ -352,6 +409,12 @@ def tolerance(p, d):
             max_evaluations=d["budget"],
         )
     raw["tolerancing"] = plan
+    if d.get("environment") is not None:
+        from .lens_environment import tolerance_environment
+
+        thermal = tolerance_environment(p, d["environment"])
+        if thermal:
+            raw["thermal"] = thermal
     study = ToleranceStudy(yaml.safe_dump(raw, sort_keys=False))
     if d["mode"] == "Sensitivity":
         return study.sensitivity(compensate=d["refocus"])
@@ -400,6 +463,30 @@ def image(p, d):
     )
 
 
+def thermal_analysis(p, d):
+    from .lens_environment import at_temperature, validate_environment
+    from .lens_model import first_order
+
+    env = d["environment"]
+    validate_environment(env)
+    if count(p) < 2:
+        raise ValueError("Use at least two rays per bundle for thermal analysis.")
+    results = []
+    for case in env["cases"]:
+        if not case["verify"]:
+            continue
+        row = dict(name=case["name"], temperature=case["temperature"])
+        try:
+            q = at_temperature(p, env, case)
+            sys = system(q)
+            rays = trace(q, False)["rows"]
+            row.update(first=first_order(sys), rows=rays, gap=q[f"T{p['N']}"])
+        except (ValueError, ArithmeticError) as exc:
+            row["error"] = str(exc)
+        results.append(row)
+    return {"conditions": results}
+
+
 def calculate(action: str, request: dict):
     """Dispatch stateless lens requests without accessing workspace files."""
     if action == "glasses":
@@ -408,14 +495,27 @@ def calculate(action: str, request: dict):
         return sorted(known_materials())
     if action == "export":
         return export(request["p"], request.get("optimizer"))
+    if action == "condition":
+        from .lens_environment import at_temperature, validate_environment
+
+        env = request["environment"]
+        validate_environment(env)
+        index = request["index"]
+        if type(index) is not int or not 0 <= index < len(env["cases"]):
+            raise ValueError("Select an operating condition.")
+        return trace(at_temperature(request["p"], env, env["cases"][index]))
     handlers = {
         "trace": trace_request,
         "apertures": fit_once,
         "solve": solve,
+        "candidate": candidate,
+        "verify_solution": verify_solution,
         "pupil": pupil_report,
         "image": image,
         "focus": focus_scan,
+        "refocus": refocus,
         "tolerance": tolerance,
+        "thermal": thermal_analysis,
     }
     if action not in handlers:
         raise ValueError("Unknown lens operation.")

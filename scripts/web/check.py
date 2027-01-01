@@ -244,7 +244,9 @@ def check(engine):
         lens.locator(".grid tbody tr").nth(1).locator("td").nth(7).get_by_text("-1.0000").wait_for()
         optimize = lens.get_by_role("button", name="Optimize", exact=True).first
         optimize.click()
+        lens.get_by_role("button", name="+ Variables", exact=True).click()
         lens.get_by_label("Vary R1", exact=True).check()
+        lens.get_by_role("button", name="Apply variables", exact=True).click()
         lens.get_by_label("R1 lower").fill("39")
         lens.get_by_label("Solver", exact=True).select_option("projected")
         lens.get_by_label("Weight 1", exact=True).fill("27")

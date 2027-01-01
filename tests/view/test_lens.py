@@ -100,6 +100,9 @@ def test_custom_zero_weight_review_matches_objective(singlet, plan):
     spec = dict(singlet["spec"], waves=[587.6, 486.1], ww=[1, 0])
     p = dict(singlet, D2=8, spec=spec)
     cfg = dict(plan, custom=True, formula="S2", optimization=200, verification=200)
+    preview = editor.calculate("candidate", dict(cfg, p=p))
+    assert preview["design"]["rows"][1]["r"] == pytest.approx(preview["run"]["merit"])
+    assert preview["design"]["p"]["spec"]["ww"] == [1, 0]
     result = editor.solve(p, cfg)
     assert result["run"]["pupil"]["ok"]
     assert result["baseline"]["rows"][1]["r"] == pytest.approx(result["run"]["initial_merit"])
@@ -173,6 +176,11 @@ def test_optimizer_round_trip(singlet, custom):
     assert editor.load(text, 2)["p"]["rays"] == 2
     opened = editor.load(text, 2, restore_sampling=True)
     assert opened["optimizer"] == settings
+    for mode in ("quick", "progressive", "full"):
+        plan = dict(settings, solveMode=mode)
+        assert editor.load(editor.export(singlet, plan)["text"], 2)["optimizer"] == plan
+    with pytest.raises(ValueError, match="optimization mode"):
+        editor.export(singlet, dict(settings, solveMode="unknown"))
     assert opened["p"]["rays"] == 31
     with pytest.raises(ValueError, match="limits"):
         editor.export(singlet, dict(settings, bounds={"R2": [1, 2]}))
@@ -236,3 +244,124 @@ def test_invalid_geometry_names_both_surfaces(singlet):
     p = dict(singlet, T1=.001, A1=[0, .001])
     assert "surfaces 1 and 2" in editor.draft(p)["issue"]
     assert "surfaces 1 and 2" in editor.draft(dict(p, adaptive=dict(surfaces=[1, 2])))["issue"]
+
+
+def test_environment_round_trip_and_verification(singlet):
+    env = dict(reference=20, aggregation="mean", glassCTE=7, spacerCTE=23, detectorCTE=20, dnDT=2,
+               cases=[dict(name="Hot", temperature=80, weight=2, optimize=True, verify=True),
+                      dict(name="Cold", temperature=-20, weight=1, optimize=True, verify=False)])
+    settings = dict(bounds={}, formula="worst", goals=[dict(measure="rms_radius_mm", target=0, weight=1)],
+                    custom=True, strategy="poll",
+                    pupilPlan=dict(allowClip=False, minHits=90, minPower=80, penalty=.02),
+                    counts=[31, 501, 2003], environment=env)
+    opened = editor.load(editor.export(singlet, settings)["text"], 31)
+    assert opened["optimizer"]["environment"] == env
+    result = editor.calculate("thermal", dict(p=opened["p"], environment=env))
+    hot, = result["conditions"]
+    assert hot["gap"] == pytest.approx(95 * (1 + 60 * 20e-6))
+    assert hot["rows"][0]["hits"] > 0
+    assert hot["first"][0]["efl"] != opened["first"][0]["efl"]
+    selected = editor.calculate("condition", dict(p=opened["p"], environment=env, index=0))
+    assert selected["first"] == hot["first"]
+    assert selected["rows"][0]["r"] == hot["rows"][0]["r"]
+    assert opened["p"]["T2"] == 95
+    with pytest.raises(ValueError, match="operating condition"):
+        editor.calculate("condition", dict(p=opened["p"], environment=env, index=-1))
+
+
+def test_refocus_matches_weighted_focus_scan_without_changing_reference(singlet):
+    spec = dict(fields=[[0, 0], [7, 0]], waves=[486.1, 587.6, 656.3], primary=2, fw=[1, 4], ww=[3, 1, 2])
+    p = dict(singlet, spec=spec, D2=6, T2=110)
+    expected = editor.focus_scan(p, dict(width=40, steps=5, metric="RMS"))
+    out = editor.calculate("refocus", dict(p=p))
+    assert out["shift"] == pytest.approx(expected["shift"])
+    assert out["rms"] == pytest.approx(expected["score"])
+    assert p["T2"] == 110
+    focused = out["design"]["p"]
+    assert focused == dict(p, T2=110 + out["shift"])
+    assert editor.calculate("refocus", dict(p=focused))["shift"] == pytest.approx(0, abs=1e-10)
+    zero = editor.calculate("refocus", dict(p=dict(p, T2=0)))
+    assert zero["shift"] == pytest.approx(focused["T2"])
+
+
+def test_refocus_shared_apertures_and_preview(singlet):
+    p = dict(singlet, adaptive=dict(surfaces=[1, 2], margin_mm=.05, link_groups=True), rays=83)
+    env = dict(reference=20, aggregation="mean", glassCTE=100, spacerCTE=20, detectorCTE=30, dnDT=5,
+               cases=[dict(name="Cold", temperature=-80, weight=1, optimize=True, verify=True)])
+    out = editor.calculate("refocus", dict(p=p, environment=env))
+    design = out["design"]
+    assert design["rays"] == 83
+    assert design["p"]["D1"] == design["p"]["D2"]
+    assert design["p"]["D1"] > editor.calculate("refocus", dict(p=p))["design"]["p"]["D1"]
+    assert design["rows"][0]["r"] == pytest.approx(out["rms"])
+
+
+@pytest.mark.parametrize(("changes", "reason"), [
+    (dict(R1=None), "no measurable focus"),
+    (dict(R1=-50), "No real best focus"),
+    (dict(D2=1), "requires all weighted rays"),
+    (dict(rays=1), "two preview rays"),
+    (dict(T1=.001), "intersect"),
+])
+def test_refocus_rejects_invalid_systems(singlet, changes, reason):
+    p = dict(singlet, spec={}, D2=6)
+    with pytest.raises(ValueError, match=reason):
+        editor.calculate("refocus", dict(p={**p, **changes}))
+
+
+def test_preview_then_verification_preserves_rim_failure(singlet, plan, monkeypatch):
+    from optomech.view import lens_search
+
+    request = dict(plan, p=singlet)
+    expected = editor.calculate("solve", request)
+    with monkeypatch.context() as patch:
+        patch.setattr(lens_search, "review_trace", lambda *_: pytest.fail("verification ran too early"))
+        preview = json.loads(json.dumps(editor.calculate("candidate", request), allow_nan=False))
+    assert preview["design"]["rays"] == singlet["rays"]
+    assert "pupil" not in preview["run"]
+    assert "baseline" not in preview
+    verified = editor.calculate("verify_solution", dict(request, candidate=preview["design"]["p"], run=preview["run"]))
+    assert verified["run"].pop("elapsed_ms") >= 0
+    assert verified == expected
+    assert not verified["run"]["pupil"]["ok"]
+
+
+def test_aperture_fit_cache_is_local_and_geometry_aware(singlet, monkeypatch):
+    from optomech.view import lens_environment as env
+
+    p = dict(singlet, adaptive=dict(surfaces=[1, 2], margin_mm=.05, link_groups=True))
+    calls = []
+    resize = env.resized
+
+    def fit_recording(candidate):
+        calls.append(candidate["T1"])
+        return resize(candidate)
+
+    monkeypatch.setattr(env, "resized", fit_recording)
+    fit = env.aperture_fitter(p, None, ["T1", "T2"])
+    first = fit(p)
+    moved = fit(dict(p, T2=98))
+    assert moved == dict(first, T2=98)
+    thicker = fit(dict(p, T1=5))
+    assert thicker["D1"] == thicker["D2"] > first["D2"]
+    assert fit(p) == first
+    assert calls == [3, 5]
+    env.aperture_fitter(p, None, ["T2"])(p)
+    assert calls == [3, 5, 3]
+
+
+def test_native_focus_reuses_fit(singlet, plan, monkeypatch):
+    from optomech.sequential import surface_problem
+
+    p = dict(singlet, adaptive=dict(surfaces=[1, 2], margin_mm=.05, link_groups=True))
+    calls = []
+    fit = surface_problem.fit_apertures
+
+    def record(spec, *args):
+        calls.append(spec.surfaces[2].thickness)
+        return fit(spec, *args)
+
+    monkeypatch.setattr(surface_problem, "fit_apertures", record)
+    preview = editor.calculate("candidate", dict(plan, p=p))
+    assert preview["run"]["evaluations"] > 1
+    assert len(calls) == 1

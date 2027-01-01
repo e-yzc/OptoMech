@@ -182,6 +182,7 @@ function optimizationSnapshot(entries) {
   }
   return next;
 }
+const loadBenchTolerance = benchTolerance({$, h, getJSON, ready:base => base === version && base === shownVersion && !saving && !drag && !drafts.size && !trialDrafts && !mountUI.isOpen()});
 const loadOptimizer = optimizerPanel({$,h,num,setIssues,getJSON,locks,draftEntries,selectionNames:()=>selectionNames,
   highlight(names) { optimizerNames = names; outlineOptimizer(); },
   ready:base => lastData && base === version && base === shownVersion && !saving && !drag && !mountUI.isOpen(),

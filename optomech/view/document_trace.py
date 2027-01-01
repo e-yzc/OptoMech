@@ -90,6 +90,8 @@ class Traced:
         self.payload = build_payload(scene, res, raw=raw, defer_collisions=defer_collisions)
         if raw and "optimize" in raw:
             self.payload["optimization"] = _clean(raw["optimize"])
+        if raw and ("thermal" in raw or "tolerancing" in raw):
+            self.payload["benchStudies"] = {"thermal": "thermal" in raw, "saved": "tolerancing" in raw}
         self.frames = notes.element_frames(scene)
         self.beams: dict[str, bytes] = {}
         self.measurements: dict[str, tuple[tuple, dict]] = {}

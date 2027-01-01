@@ -102,3 +102,22 @@
   #optVars .limit input, #optimizer .optSettings select { min-width:0; margin:0; }
   #optimizer .optSettings { align-items:center; }
 }
+
+#tab-tolerance form { max-width:960px; margin:auto; line-height:1.55; }
+#tab-tolerance .tolRow:not([hidden]) { display:flex; flex-wrap:wrap; gap:6px 10px; align-items:end; margin:5px 0; }
+#tab-tolerance label { flex:1 1 120px; color:var(--muted); }
+#tab-tolerance :is(select,input) {
+  display:block; box-sizing:border-box; width:100%; min-width:0; height:24px;
+  background:var(--bg); color:var(--text); border:1px solid var(--line); border-radius:2px;
+  padding:1px 5px; font:inherit; color-scheme:dark;
+}
+#tab-tolerance :is(input,select):focus-visible { outline:1px solid var(--sel); }
+#tab-tolerance table { font-variant-numeric:tabular-nums; width:100%; border-collapse:collapse; margin-bottom:4px; }
+#tab-tolerance :is(td,th) { text-align:right; padding:1px 5px; border-bottom:1px solid var(--line); }
+#tab-tolerance :is(td,th):first-child { text-align:left; }
+#tab-tolerance th { background:var(--panel2); color:var(--muted); font-weight:500; }
+#tab-tolerance tbody tr:first-child { background:var(--active); font-weight:600; }
+#tab-tolerance .tolMiss { color:#ffbf75; }
+#tab-tolerance summary { color:var(--sel); cursor:pointer; }
+#tab-tolerance button { background:var(--sel); color:var(--bg); font-weight:600; }
+#tab-tolerance [role=status] { margin-top:6px; padding-top:6px; border-top:1px solid var(--line); overflow-wrap:anywhere; }

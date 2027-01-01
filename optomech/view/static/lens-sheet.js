@@ -54,6 +54,7 @@ let {
   custom,
   formula,
   strategy,
+  solveMode,
   pupilPlan
 } = defaultPlan()
 let kind = 'Spots',
@@ -83,9 +84,11 @@ function pop(v) {
 function closeDialog() {
   $('dlg').close()
 }
-async function api(route, data) {
+async function api(route, data, signal) {
+  if (route === 'trace') data = {environment, ...data}
   let res = await parent.fetch('/api/lens/' + route, {
     method: 'POST',
+    signal,
     headers: {
       'Content-Type': 'application/json'
     },

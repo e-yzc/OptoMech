@@ -4,7 +4,7 @@ import { raiseWindow, windowLeft } from './floating.js';
 const defaults = {
   right:['scene','inspect','layers'],
   right2:['monitors','analysis'],
-  bottom:['optimizer','errors','notes','session']
+  bottom:['optimizer','tolerance','errors','notes','session']
 };
 
 function dockLayout(tabs,saved,slots) {

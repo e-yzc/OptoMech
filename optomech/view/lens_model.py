@@ -1,6 +1,7 @@
 """Convert lens editor fields into sequential systems and trace them."""
 
 import math
+from dataclasses import dataclass
 
 import numpy as np
 
@@ -9,6 +10,16 @@ from optomech.sequential.exchange import Face, System
 
 waves = [486.1, 587.6, 656.3]
 fields = [[0, 0], [2, 0]]
+
+
+@dataclass
+class _ThermalFace(Face):
+    """Apply a uniform dn/dT after resolving dispersion at each wavelength."""
+
+    dn: float = 0.0
+
+    def index(self, wavelength_nm: float) -> float:
+        return super().index(wavelength_nm) + self.dn
 
 
 def indices(p):
@@ -79,6 +90,8 @@ def system(p, plan=None):
                 stop=i == p["stop"],
             )
         )
+        if mat is not None and p.get("_thermal_dn"):
+            faces[-1] = _ThermalFace(**vars(faces[-1]), dn=p["_thermal_dn"])
     spec = p.get("spec", {})
     return System(
         p["name"],
@@ -142,6 +155,7 @@ def trace(p, detail=True):
             )
     if (
         detail
+        and not p.get("_thermal_dn")
         and not p.get("adaptive")
         and not any(s.asphere or s.a2 for s in sys.surfaces)
         and sys.primary == 2
@@ -196,10 +210,26 @@ def resized(p):
 
 
 def fit_once(p, d):
-    result = resized({**p, "adaptive": d["settings"], "rays": count({"rays": d["rays"]})})
-    checked = trace(result, False)
-    if any(z["hits"] != count(result) for z in checked["rows"]):
-        raise ValueError("The fitted prescription still loses rays. Check geometry or increase radial margin.")
+    from .lens_conditions import operating_environment
+    from .lens_environment import at_temperature, resized_environment
+
+    env = operating_environment(d)
+    request = {**p, "adaptive": d["settings"], "rays": count({"rays": d["rays"]})}
+    result = resized_environment(request, env) if env else resized(request)
+
+    def check(current, name):
+        try:
+            checked = trace(current, False)
+            if any(z["hits"] != count(current) for z in checked["rows"]):
+                raise ValueError("The fitted prescription still loses rays. Check geometry or increase radial margin.")
+        except (ValueError, ArithmeticError) as exc:
+            raise ValueError(f"{name}: {exc}") from exc
+
+    check(result, "Reference")
+    if env:
+        for case in env["cases"]:
+            if case["temperature"] != env["reference"] and (case["optimize"] or case["verify"]):
+                check(at_temperature(result, env, case), case["name"])
     result["adaptive"] = None if d["once"] else d["settings"]
     result["rays"] = count(p)
     return trace(result)

@@ -1,8 +1,9 @@
 let gridPitch = ''
 
 function section() {
+  const view = displayedTrace()
   if (!cur.p.N) return blank()
-  let p = cur.p,
+  let p = view.p,
     list = getRows(p),
     pos = [0],
     sag = (f, y) => (f.R === null ? 0 : (y * y / f.R) / (1 + Math.sqrt(Math.max(0, 1 - (1 + f.K) * (y / f.R) ** 2)))) +
@@ -10,14 +11,14 @@ function section() {
   for (let f of list) pos.push(pos.at(-1) + f.T)
   // Fit the visible detector footprint as well as the glass.
   let footprint = 0
-  if (rays) cur.rows.forEach((row, i) => {
+  if (rays) displayedTrace().rows.forEach((row, i) => {
     if (i % waves.length !== sample % waves.length || fields !== 'Both' && i !== sample) return
     let h = Math.hypot(row.x, row.y)
     footprint = Math.max(footprint, h)
     for (let [x, y] of row.pts) footprint = Math.max(footprint, h + Math.hypot(x, y) / 1000)
   })
   let radius = Math.max(...list.map(f => f.D / 2), p.pupil / 2, footprint),
-    sc = Math.min(730 / Math.max(track(), 1), 102 / radius),
+    sc = Math.min(730 / Math.max(track(p), 1), 102 / radius),
     X = x => 90 + x * sc,
     Y = y => 151 - y * sc
   let pitch = 10 ** Math.floor(Math.log10(36 / sc))
@@ -100,18 +101,18 @@ function section() {
       if (right - offset > String(f.M).length * .65 * font + 12) html += text(mid, 262, f.M)
     }
   }
-  label(ids, X(track()), 31, -1, 'Image', '#f1f4f6', true)
-  html += '<path stroke="white" d="M' + X(track()) + ' 44V258"/>'
+  label(ids, X(track(p)), 31, -1, 'Image', '#f1f4f6', true)
+  html += '<path stroke="white" d="M' + X(track(p)) + ' 44V258"/>'
   html +=
     '<defs><clipPath id="sectionRays"><rect y="39" width="900" height="222"/></clipPath></defs><g clip-path="url(#sectionRays)">'
-  if (rays && cur.n)
+  if (rays && view.n)
     for (let field of angles.keys())
       if (fields === 'Both' || field === Math.floor(sample / waves.length))
         for (let m = 0; m < displayRays; m++) {
           let angle = meridian(field),
             x = 0,
-            y = (m / (displayRays - 1) - .5) * p.pupil - (cur.pupil_z?.[sample % waves.length] || 0) * Math.tan(angle),
-            idx = cur.n[sample % waves.length],
+            y = (m / (displayRays - 1) - .5) * p.pupil - (view.pupil_z?.[sample % waves.length] || 0) * Math.tan(angle),
+            idx = view.n[sample % waves.length],
             n = 1,
             pass = true,
             pts = [
@@ -150,7 +151,7 @@ function section() {
             angle = normal + Math.asin(a);
             n = idx[i]
           }
-          if (pass) pts.push([X(track()), Y(y + (track() - x) * Math.tan(angle))])
+          if (pass) pts.push([X(track(p)), Y(y + (track(p) - x) * Math.tan(angle))])
           html += '<polyline fill="none" stroke="' + fieldColor(field) + '" pointer-events="none" points="' + pts.join(
             ' ') + '"/>'
         }
@@ -163,10 +164,11 @@ function section() {
 }
 
 function losses() {
-  let sum = k => cur.rows.reduce((n, z) => n + z[k], 0)
+  let sum = k => displayedTrace().rows.reduce((n, z) => n + z[k], 0)
   if (cur.issue) return '<span class="gold">' + (cur.p.N ? 'Trace unavailable' : 'No surfaces') + '</span>'
-  let undersampled = cur.rows.filter(z => z.hits < 2).length
-  return (cur.pupil?.ok === false || failedTrial() ? '<span class="gold failedCheck">Verification failed</span>' : '') +
+  let undersampled = displayedTrace().rows.filter(z => z.hits < 2).length
+  return (!draft.verifying && (cur.pupil?.ok === false || failedTrial()) ?
+    '<span class="gold failedCheck">Verification failed</span>' : '') +
     (undersampled ? '<span class="gold">RMS unavailable for ' + undersampled + ' bundle' + (undersampled === 1 ? '' : 's') +
       ' with fewer than 2 hits</span>' : '') +
     '<span class="' + (sum('hits') < bundles() * nRays() ? 'gold' : '') + '">' + sum('hits').toLocaleString('en-US') +

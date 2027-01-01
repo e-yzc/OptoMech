@@ -1,0 +1,214 @@
+header .tools {
+  flex: 0 1 auto;
+  padding-inline: 4px;
+  background: transparent;
+  border: 0;
+  overflow-x: auto;
+  min-width: 0
+}
+
+header .tools button {
+  flex: none
+}
+
+header .tools label {
+  padding-inline: 5px
+}
+
+.solverContext {
+  justify-content: space-between
+}
+
+.studyRun {
+  z-index: 3
+}
+
+aside[data-side="Tolerance"] .ana {
+  flex-grow: 1
+}
+
+#tol select[aria-label="Add tolerance"] {
+  flex: 1;
+  min-width: 0
+}
+
+article > .sectionTools {
+  flex-wrap: wrap;
+  min-height: 29px;
+  height: auto;
+  row-gap: 2px;
+  padding-block: 2px
+}
+
+.sectionTools .conditions {
+  padding: 0;
+  background: transparent;
+  border: 0;
+  max-width: 100%;
+  flex: 0 1 auto
+}
+
+.sectionTools .conditions select {
+  width: 145px;
+  flex: 0 1 auto
+}
+
+@media(max-width:540px) {
+  .sectionTools .conditions {
+    flex-basis: 100%
+  }
+}
+
+#tol > .strip select {
+  min-width: 0
+}
+
+#verifyControl .ok {
+  color: #7ed695
+}
+
+#verifyControl .gold {
+  color: #ffbd69
+}
+
+header .menu {
+  max-height: 72vh;
+  overflow-y: auto
+}
+
+#panelGrip {
+  display: none
+}
+
+@media (min-width:901px) {
+  main {
+    grid-template-columns: minmax(0,1fr) 7px var(--panel-width, clamp(342px,28vw,450px));
+    gap: 0
+  }
+
+  #panelGrip {
+    display: block;
+    cursor: col-resize;
+    background: linear-gradient(var(--muted),var(--muted)) center/1px 38px no-repeat;
+    touch-action: none;
+    user-select: none
+  }
+
+  #panelGrip:is(:hover,:focus-visible,:active) {
+    outline: none;
+    background-color: var(--blue)
+  }
+
+  main:has(#panelGrip:active) {
+    user-select: none
+  }
+}
+
+.ana > .analysisTabs {
+  padding-inline: 1px;
+  display: grid;
+  grid-template-columns: repeat(3, .84fr) 1.1fr .84fr 1fr 1.12fr 1.29fr
+}
+
+.ana > .analysisTabs button {
+  font-size: 11px;
+  padding-inline: 1px
+}
+
+footer {
+  height: 30px;
+  gap: 8px
+}
+
+#verifyControl, .losses {
+  display: flex;
+  gap: 8px;
+  align-items: center
+}
+
+.losses {
+  min-width: 0;
+  overflow-x: auto
+}
+
+#verifyControl {
+  padding-right: 9px;
+  border-right: 1px solid var(--line)
+}
+
+#verifyControl:empty {
+  display: none
+}
+
+#verifyControl button {
+  color: var(--accent);
+  padding: 2px 7px
+}
+
+#verifyControl button:disabled {
+  color: var(--muted);
+  opacity: .65
+}
+
+@media(max-width:740px) {
+  header {
+    gap: 1px;
+    padding-inline: 4px
+  }
+
+  header .tools {
+    gap: 3px
+  }
+
+  header .tools button {
+    padding-inline: 4px
+  }
+
+  header .sep, header .docname {
+    display: none
+  }
+}
+
+@media(max-width:540px) {
+  footer {
+    height: auto;
+    min-height: 30px;
+    gap: 3px 6px;
+    white-space: nowrap
+  }
+
+  #verifyControl {
+    padding-right: 0;
+    border: 0;
+    gap: 4px
+  }
+
+  #verifyControl small {
+    display: none
+  }
+
+  .losses {
+    flex: 1 0 max-content;
+    flex-wrap: wrap;
+    max-width: 100%
+  }
+}
+
+@media(max-width:440px) {
+  header {
+    height: auto;
+    flex-wrap: wrap
+  }
+
+  header .docname {
+    display: block;
+    max-width: calc(100% - 140px);
+    order: 1
+  }
+
+  header .tools {
+    order: 2;
+    flex-basis: 100%
+  }
+
+}

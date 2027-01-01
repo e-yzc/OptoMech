@@ -1,0 +1,134 @@
+.optimizer .strip select {
+  margin-left: auto;
+  min-width: 0;
+  font-weight: normal
+}
+
+.optimizer .strip [aria-label="Solver"] {
+  margin-left: 4px
+}
+
+.optimizer .conditionCount {
+  overflow: hidden;
+  text-overflow: ellipsis
+}
+
+.optimizer .line button {
+  flex-shrink: 0
+}
+
+.optimizer > .solid {
+  margin: 4px 8px
+}
+
+.optimizer .operand .line {
+  gap: 4px;
+  padding-inline: 8px;
+  height: 29px
+}
+
+.optimizer .operand select {
+  flex: 1 1 25%;
+  min-width: 0;
+  padding-inline: 2px
+}
+
+.optimizer .operand select:first-child {
+  flex-basis: 41%
+}
+
+.optimizer .operand button {
+  order: 1;
+  font-size: 16px;
+  padding: 0 4px
+}
+
+.optimizer .operand input {
+  flex: 1;
+  min-width: 0
+}
+
+.optimizer .variables th:first-child {
+  width: 25px
+}
+
+.optimizer .variables td:first-child button {
+  width: 100%;
+  font: 16px var(--num);
+  padding: 2px 0
+}
+
+aside[data-side="Optimize"] > .review {
+  z-index: 3
+}
+
+#variablePicker fieldset {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(170px, 1fr));
+  gap: 3px 14px;
+  margin: 10px 0;
+  border: 1px solid var(--line)
+}
+
+#variablePicker legend {
+  color: var(--accent)
+}
+
+#variablePicker label {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  padding: 4px;
+  cursor: pointer
+}
+
+#variablePicker label:hover {
+  background: #384653
+}
+
+#variablePicker label:has(input:checked) {
+  background: #20303d
+}
+
+#variablePicker label small {
+  margin-left: auto;
+  font: 11px var(--num)
+}
+
+#variablePicker .line {
+  position: sticky;
+  bottom: 0
+}
+
+aside[data-side="Optimize"] > .solveActions {
+  height: auto;
+  flex-wrap: wrap;
+  padding: 6px 8px;
+  gap: 6px
+}
+
+.solveActions [role="group"] {
+  display: grid;
+  grid-template-columns: .7fr 1fr 1.2fr;
+  width: 100%;
+  border: 1px solid var(--line);
+  border-radius: 3px;
+  overflow: hidden
+}
+
+.solveActions [aria-pressed] {
+  border: 0;
+  border-radius: 0;
+  padding: 5px 2px;
+  font-size: 12px
+}
+
+.solveActions [aria-pressed] + button {
+  border-left: 1px solid var(--line)
+}
+
+.solveActions [aria-pressed="true"] {
+  background: #29475e;
+  color: #e5f5ff;
+  box-shadow: inset 0 -2px var(--accent)
+}

@@ -432,7 +432,7 @@ function apertures() {
     '</div><div class="line"><label><input type="checkbox" id="linkGroups" ' + (cfg?.link_groups ? 'checked' : '') +
     ' onchange="apertureRows()">Link adaptive diameters by lens or cemented group</label></div><div id="diamodes"></div><label class="line">Radial margin (mm) <input type="number" id="rimMargin" min="0" step="any" required value="' +
     (cfg?.margin_mm ?? .05) +
-    '"></label><p>Linked surfaces share the largest required diameter in each group. Air separates groups. Fixed diameters stay unchanged. Pending surfaces adopt the lens mode when glass is assigned.</p><p>Fit uses all fields and wavelengths, ' +
+    '"></label><p>Linked surfaces share the largest required diameter in each group. Air separates groups. Fixed diameters stay unchanged. Pending surfaces adopt the lens mode when glass is assigned.</p><p>Fit covers the reference and all optimization and verification conditions, all fields and wavelengths, ' +
     fmtCount(counts[2]) +
     ' rays per bundle and 256 rim probes. Apply keeps sizing active during edits and optimization. Fit once freezes the result.</p><p class="gold" id="rimError"></p><div class="line">' +
     b('Cancel', 'closeDialog()', 'solid') + b('Fit once', 'applyModes(true)', 'solid push') + b('Apply',
@@ -463,8 +463,6 @@ function applyModes(once) {
       link_groups: $('linkGroups').checked
     },
     p = cur.p
-  if (!once && unchanged && settings.margin_mm === p.adaptive?.margin_mm && settings.link_groups === !!p.adaptive
-    ?.link_groups) return closeDialog()
   work(async () => {
     let form = $('dlg');
     form.inert = true
@@ -472,6 +470,7 @@ function applyModes(once) {
     try {
       let x = await api('apertures', {
         p,
+        environment,
         settings,
         once,
         rays: counts[2]
