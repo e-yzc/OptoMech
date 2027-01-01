@@ -1,6 +1,7 @@
 // Exercise internal solver decisions without timing thresholds or Python bindings.
 #include "ordered_box.h"
-#include "ordered_tangent.h"
+#include "ordered_normal.h"
+#include "ordered_derivatives.h"
 #include <stdexcept>
 
 using namespace om::ordered;
@@ -10,6 +11,41 @@ static void check(bool ok,const char* message) {
 }
 
 int main() {
+    // A larger team must not turn an analytical model into differences.
+    constexpr std::size_t mib=1024*1024;
+    const auto tight=spot_work(16*mib,17000,100,10,9);
+    check(tight.spectra==1 && tight.strips==8 && tight.columns==100,"scratch team limit");
+    const auto tiled=spot_work(8*mib,32768,100,10,9);
+    check(tiled.spectra==1 && tiled.strips==10 && tiled.columns>0 && tiled.columns<100,
+          "expected analytical column tiles");
+    const auto desktop=spot_work(512*mib,32768,100,10,9);
+    check(desktop.spectra==9 && desktop.strips==10 && desktop.columns==100,"desktop budget");
+    const auto limited=spot_work(16*mib,8192,100,10,9);
+    check(limited.spectra==1 && limited.strips==10,"memory starved strip pool");
+
+    // Deliberately split the pairwise reduction tree inside leaves.
+    constexpr std::size_t rows=16403;
+    Column data(4*rows);
+    for (std::size_t i=0;i<data.size();++i) data[i]=std::sin(i*.01);
+    NormalTree model(rows,3,4,true),transpose(rows,3,4,false);
+    for (std::size_t i=0;i<rows;) {
+        auto count=std::min<std::size_t>(3333,rows-i);
+        Column panel(4*count);
+        for (std::size_t j=0;j<4;++j)
+            std::copy_n(data.data()+j*rows+i,count,panel.data()+j*count);
+        model.add(panel.data(),count);
+        transpose.add(panel.data(),count,data.data()+rows+i);
+        i+=count;
+    }
+    auto normal=model.finish(),product=transpose.finish();
+    for (std::size_t i=0;i<3;++i) {
+        for (std::size_t j=0;j<4;++j) {
+            auto expected=optomech::reduction::dot(data.data()+(i+1)*rows,data.data()+j*rows,rows);
+            check(normal[j ? 3+i*3+j-1 : i]==expected,"streamed Gram reduction order");
+            if (j==1) check(product[i]==expected,"streamed transpose product");
+        }
+    }
+
     // Cover the scalar tail and both sides of the pairwise split.
     Column left(2051),right(2051),other(2051);
     for (std::size_t i=0;i<left.size();++i) {

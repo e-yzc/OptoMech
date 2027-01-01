@@ -78,7 +78,7 @@ focus. These objectives can be combined. Native forward-mode derivatives
 follow a dependent radius through each wavelength and field. Spot derivatives
 include refraction, Fresnel power and the weighted centroid. The solver falls
 back to finite differences for aspheric lens lists, OPD, nonzero spot targets,
-near-singular rays or when the derivative workspace exceeds its budget.
+near-singular rays and pupils larger than the 131,072-ray launch cache.
 
 For an experimental alternative, use `--strategy trust-region` or
 `strategy="trust-region"` in Python and MCP. When numerical derivatives
@@ -140,6 +140,48 @@ it targets zero geometric RMS spot radius at every wavelength. To specify
 `weight`. Add `wavelength_nm` to select one colour. Choose `rms_radius_mm`,
 `opd_rms_mm`, `focal_position_mm` (paraxial back focal distance from the last
 vertex) or `effective_focal_length_mm`.
+
+### Sequential optimizer memory
+
+On 64-bit desktops, the solver chooses two per-solve budgets when a problem
+is created. Set these environment variables to override the defaults in MiB.
+
+| Variable | Default | Accepted range |
+|---|---|---|
+| `OPTOMECH_WORKSPACE_MIB` | 1/32 of physical memory, from 8 to 512 MiB | 8–8192 |
+| `OPTOMECH_JACOBIAN_MIB` | 1/8 of physical memory, from 1 to 2048 MiB | 1–8192 |
+
+For example, on a 32 GiB machine the defaults are 512 MiB and 2 GiB.
+The solver allocates only the arrays needed by the problem. The workspace
+budget covers analytical spot scratch across simultaneous spectra. The
+solver can reduce concurrency and replay the same rays for smaller groups
+of variable columns, retaining analytical derivatives. Surface tables also
+limit the size of their tangent windows and retain a separate native
+per-call limit.
+
+The second budget bounds one dense residual and Jacobian, including space
+for a possible numerical fallback. A lens list with R residual rows and V
+variables needs 8 × R × (V + 1) bytes. Each zero-target spot contributes
+two rows per ray. For example, 100 variables, three fields, three wavelengths
+and 32,768 rays need 454.5 MiB for the dense model.
+
+For spherical lens lists with 24–256 variables and a cached pupil (up to
+131,072 rays), the active-set solver can split an oversized analytical model
+into groups of fields and wavelengths. Each field and wavelength pair must
+fit individually, and the complete residual must fit. The solver combines
+the groups in the usual summation order and can retrace them during step
+correction. Lowering the budget can therefore increase runtime. Numerical
+differences, explicit Jacobian requests and the projected and trust-region
+solvers still require the dense model to fit. Other arrays, cached rays,
+solver copies and concurrent solves require additional memory.
+
+Workers share strips of rays across fields and wavelengths. For at least
+24 variables, when workspace permits, the analytical spot calculation
+propagates sensitivities of detector coordinates and transmitted power
+backwards through the lens train. Smaller models use forward derivatives.
+
+WebAssembly and 32-bit builds keep fixed limits of 16 MiB and 32 million
+double values. These are also the defaults if RAM detection fails.
 
 ### Hold the focal length and stop at a specified spot size
 

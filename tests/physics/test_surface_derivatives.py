@@ -12,6 +12,22 @@ from optomech.sequential.exchange import Face, System
 from optomech.sequential.surface_optimize import _Problem
 
 
+def test_parallel_surface_products():
+    from optomech._native import native
+
+    rng = np.random.default_rng(121)
+    rays = rng.random((4097, 9))
+    slopes = rng.normal(size=(100, len(rays), 3))
+    power = rays[:, 5].sum()
+    args = rays, slopes, (0.5, 0.5), power
+    mean = native.surface_reduce(*args, None, False, 1)
+    np.testing.assert_array_equal(native.surface_reduce(*args, None, False, 4), mean)
+    mean /= power
+    for gram in (False, True):
+        single = native.surface_reduce(*args, mean, gram, 1)
+        np.testing.assert_array_equal(native.surface_reduce(*args, mean, gram, 4), single)
+
+
 def var(i, key, lo, hi):
     return dict(surface=i, vary=key, bounds=[lo, hi])
 
@@ -210,6 +226,20 @@ def test_streamed_normal_equations_match_dense(monkeypatch, window, custom):
         np.testing.assert_allclose(h, j.T @ j, rtol=2e-11, atol=1e-14)
         np.testing.assert_allclose(g, j.T @ expected.residual, rtol=2e-11, atol=1e-14)
     assert streamed.derivatives.reuses == (0 if window else 6)
+
+
+def test_surface_memory_budget_counts_signed_spot_rows(monkeypatch):
+    from optomech.scene import SceneError
+
+    spec = load_prescription("examples/sequential/optimize_doublet.yaml")
+    prepared = PreparedPrescription(spec, rays=8192)
+    monkeypatch.setenv("OPTOMECH_JACOBIAN_MIB", "1")
+    with pytest.raises(SceneError, match="OPTOMECH_JACOBIAN_MIB"):
+        _Problem(prepared, 8192, None, stream=True)
+    monkeypatch.setenv("OPTOMECH_JACOBIAN_MIB", "64")
+    monkeypatch.setenv("OPTOMECH_WORKSPACE_MIB", "8")
+    p = _Problem(prepared, 8192, None, stream=True)
+    assert p.derivatives.capacity() == (8 << 20) // 24
 
 
 def test_large_asphere_retains_analytical_equations():

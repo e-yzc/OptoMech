@@ -13,7 +13,7 @@ target_compile_definitions(om_yaml PUBLIC YAML_DECLARE_STATIC PRIVATE
 
 add_library(om_core STATIC bill.cpp image_core.cpp fft.cpp barrel.cpp barrel_design.cpp prescription.cpp report.cpp transport.cpp value.cpp records.cpp dispersion.cpp scene.cpp mechanics.cpp
     mechanics_scene.cpp thermal.cpp thermal_materials.cpp thermal_paths.cpp tolerance.cpp tolerance_robust.cpp tolerance_cost.cpp tolerance_report.cpp tolerance_alignment.cpp tolerance_glass.cpp tolerance_surfaces.cpp geometric.cpp spot.cpp polarization.cpp field_core.cpp wave_scene.cpp
-    attach.cpp beam_power.cpp differentials.cpp)
+    attach.cpp beam_power.cpp differentials.cpp ordered_memory.cpp)
 set_target_properties(om_core PROPERTIES POSITION_INDEPENDENT_CODE ON CXX_VISIBILITY_PRESET hidden)
 target_link_libraries(om_core PRIVATE om_yaml)
 option(OPTOMECH_LAPACK "Use LP64 LAPACK for large rank-deficient ordered steps" ${APPLE})
