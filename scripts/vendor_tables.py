@@ -22,6 +22,9 @@ _IDS = {"Edmund Optics": ("stock number", "stock #", "stock no", "sku"),
         "Thorlabs": ("item #", "item number", "item no", "item")}
 _LENGTHS = {
     "diameter": "diameter|dia|outer diameter|maximum diameter",
+    "thread_length": "thread length|mounting projection",
+    "thread_diameter": "thread diameter",
+    "shoulder_to_nose": "shoulder to nose|length excluding threads",
     "working_distance": "working distance|wd",
     "tube_lens_focal_length": "tube lens focal length|compatible tube lens focal length",
     "parfocal_length": "parfocal length|parfocal distance",
@@ -243,7 +246,8 @@ def _row(data: dict[str, str], vendor: str, pn: str, path: Path, line: int) -> t
         if thread := field("external thread|mounting threads"):
             mech["external_thread"] = thread
 
-    optional = {"objective": "length focal_length", "lens": "clear_aperture edge_thickness efl bfl", "mirror": "clear_aperture",
+    optional = {"objective": "length focal_length shoulder_to_nose thread_length thread_diameter",
+                "lens": "clear_aperture edge_thickness efl bfl", "mirror": "clear_aperture",
                 "mount": ("clear_aperture min_optic_thickness max_optic_thickness shoulder_x shoulder_aperture "
                           "ring_aperture ring_thickness screw_tip_diameter screw_from_shoulder post_offset seat_depth"),
                 "post_holder": "post_diameter bore_diameter"}
@@ -298,7 +302,7 @@ def _row(data: dict[str, str], vendor: str, pn: str, path: Path, line: int) -> t
             target = mech
             if key in ("efl", "bfl"):
                 target = nominal
-            if kind == "objective" and key not in ("diameter", "length"):
+            if kind == "objective" and key in ("working_distance", "tube_lens_focal_length", "parfocal_length", "focal_length"):
                 target = optical
             if (key in ("r1", "r2") or (kind == "lens" and key == "thickness")
                     or (key == "clear_aperture" and kind in ("lens", "mirror"))):
@@ -307,6 +311,15 @@ def _row(data: dict[str, str], vendor: str, pn: str, path: Path, line: int) -> t
         except ValueError as exc:
             errors.append(f"{key}: {exc}")
     if kind == "objective" and not errors:
+        datums = {"shoulder_to_nose", "thread_length", "thread_diameter"}
+        if step or datums.intersection(mech):
+            missing = (datums | {"external_thread"}) - mech.keys()
+            if missing:
+                errors.append(f"missing objective barrel fields: {sorted(missing)}")
+            else:
+                length = mech["thread_length"] + mech["shoulder_to_nose"]
+                if not math.isclose(mech.setdefault("length", length), length, abs_tol=.001):
+                    errors.append("objective length disagrees with mounting projection and shoulder to nose")
         f = optical["tube_lens_focal_length"] / optical["magnification"]
         if not math.isclose(optical.setdefault("focal_length", f), f):
             errors.append("objective focal length disagrees with magnification and tube lens")

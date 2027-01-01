@@ -366,6 +366,8 @@ LA1050-A,17-712,STEP,-4.0,0.001152,-2.2,1.4,-3.23337,-0.242812,1.03337,1.4,Full,
 LA1050-A,17-713,STEP,-4.0,0.001152,-2.2,1.4,-3.23337,-0.242812,1.03337,1.4,Full,1.9,0.000139,0.0,Check seating and interference. Verify travel and preload
 LA1050-B,17-712,STEP,-4.0,0.001152,-2.2,1.4,-3.23337,-0.242812,1.03337,1.4,Full,1.9,0.000139,0.0,Check seating and interference. Verify travel and preload
 LA1050-B,17-713,STEP,-4.0,0.001152,-2.2,1.4,-3.23337,-0.242812,1.03337,1.4,Full,1.9,0.000139,0.0,Check seating and interference. Verify travel and preload
+LA1050,17-712,STEP,-4.0,0.0,-2.2,1.4,-3.234672,-0.244114,1.034672,1.4,Full,1.9,0.000139,0.0,Verify travel and preload
+LA1050,17-713,STEP,-4.0,0.0,-2.2,1.4,-3.234672,-0.244114,1.034672,1.4,Full,1.9,0.000139,0.0,Verify travel and preload
 LA1131-A,15-866,STEP,5.5,0.0,7.3,1.6,6.139089,8.129368,0.829368,1.6,Full,0.4,0.0,0.0,Check seating and interference. Verify travel and preload
 LA1131-A,58-851,STEP,6.125,0.0,7.875,1.4,6.788979,8.779258,0.904258,1.4,Full,-1.2,0.1,0.0,Check seating and interference. Verify centring. Verify travel and preload
 LA1131-A,58-854,STEP,6.125,0.0,7.875,1.4,6.788979,8.779258,0.904258,1.4,Full,-1.2,0.1,0.0,Check seating and interference. Verify centring. Verify travel and preload
@@ -394,6 +396,8 @@ LA1145-A,17-712,STEP,-4.0,0.0,-2.2,1.4,-2.835207,0.160066,0.635207,1.335207,Part
 LA1145-A,17-713,STEP,-4.0,0.0,-2.2,1.4,-2.835207,0.160066,0.635207,1.335207,Partial,1.9,0.000139,0.0,Check seating and interference. Incomplete tip coverage. Verify travel and preload
 LA1145-B,17-712,STEP,-4.0,0.0,-2.2,1.4,-2.835207,0.160066,0.635207,1.335207,Partial,1.9,0.000139,0.0,Check seating and interference. Incomplete tip coverage. Verify travel and preload
 LA1145-B,17-713,STEP,-4.0,0.0,-2.2,1.4,-2.835207,0.160066,0.635207,1.335207,Partial,1.9,0.000139,0.0,Check seating and interference. Incomplete tip coverage. Verify travel and preload
+LA1145,17-712,STEP,-4.0,0.0,-2.2,1.4,-2.835207,0.160066,0.635207,1.335207,Partial,1.9,0.000139,0.0,Incomplete tip coverage. Verify travel and preload
+LA1145,17-713,STEP,-4.0,0.0,-2.2,1.4,-2.835207,0.160066,0.635207,1.335207,Partial,1.9,0.000139,0.0,Incomplete tip coverage. Verify travel and preload
 LA1172-A,15-866,STEP,5.5,0.0,7.3,1.6,5.570597,7.568801,0.268801,1.068801,Partial,0.4,0.0,0.0,Check seating and interference. Incomplete tip coverage. Verify travel and preload
 LA1172-A,58-851,STEP,6.125,0.0,7.875,1.4,6.198386,8.19659,0.32159,1.02159,Partial,-1.2,0.1,0.0,Check seating and interference. Incomplete tip coverage. Verify centring. Verify travel and preload
 LA1172-A,58-854,STEP,6.125,0.0,7.875,1.4,6.198386,8.19659,0.32159,1.02159,Partial,-1.2,0.1,0.0,Check seating and interference. Incomplete tip coverage. Verify centring. Verify travel and preload
@@ -410,22 +414,32 @@ LA1256-A,17-712,STEP,-4.0,0.0,-2.2,1.4,-3.773293,-0.775215,1.424785,1.4,Full,1.9
 LA1256-A,17-713,STEP,-4.0,0.0,-2.2,1.4,-3.773293,-0.775215,1.424785,1.4,Full,1.9,0.000139,0.0,Check seating and interference. Verify travel and preload
 LA1256-B,17-712,STEP,-4.0,0.0,-2.2,1.4,-3.773293,-0.775215,1.424785,1.4,Full,1.9,0.000139,0.0,Check seating and interference. Verify travel and preload
 LA1256-B,17-713,STEP,-4.0,0.0,-2.2,1.4,-3.773293,-0.775215,1.424785,1.4,Full,1.9,0.000139,0.0,Check seating and interference. Verify travel and preload
+LA1256,17-712,STEP,-4.0,0.0,-2.2,1.4,-3.773293,-0.775215,1.424785,1.4,Full,1.9,0.000139,0.0,Verify travel and preload
+LA1256,17-713,STEP,-4.0,0.0,-2.2,1.4,-3.773293,-0.775215,1.424785,1.4,Full,1.9,0.000139,0.0,Verify travel and preload
 LA1301-A,17-712,STEP,-4.0,0.0,-2.2,1.4,-3.726374,-0.736313,1.463687,1.4,Full,1.9,0.000139,0.0,Check seating and interference. Verify travel and preload
 LA1301-A,17-713,STEP,-4.0,0.0,-2.2,1.4,-3.726374,-0.736313,1.463687,1.4,Full,1.9,0.000139,0.0,Check seating and interference. Verify travel and preload
 LA1301-B,17-712,STEP,-4.0,0.0,-2.2,1.4,-3.726374,-0.736313,1.463687,1.4,Full,1.9,0.000139,0.0,Check seating and interference. Verify travel and preload
 LA1301-B,17-713,STEP,-4.0,0.0,-2.2,1.4,-3.726374,-0.736313,1.463687,1.4,Full,1.9,0.000139,0.0,Check seating and interference. Verify travel and preload
+LA1301,17-712,STEP,-4.0,0.0,-2.2,1.4,-3.726374,-0.736313,1.463687,1.4,Full,1.9,0.000139,0.0,Verify travel and preload
+LA1301,17-713,STEP,-4.0,0.0,-2.2,1.4,-3.726374,-0.736313,1.463687,1.4,Full,1.9,0.000139,0.0,Verify travel and preload
 LA1384-A,17-712,STEP,-4.0,0.0,-2.2,1.4,-3.41832,-0.420696,1.21832,1.4,Full,1.9,0.000139,0.0,Check seating and interference. Verify travel and preload
 LA1384-A,17-713,STEP,-4.0,0.0,-2.2,1.4,-3.41832,-0.420696,1.21832,1.4,Full,1.9,0.000139,0.0,Check seating and interference. Verify travel and preload
 LA1384-B,17-712,STEP,-4.0,0.0,-2.2,1.4,-3.41832,-0.420696,1.21832,1.4,Full,1.9,0.000139,0.0,Check seating and interference. Verify travel and preload
 LA1384-B,17-713,STEP,-4.0,0.0,-2.2,1.4,-3.41832,-0.420696,1.21832,1.4,Full,1.9,0.000139,0.0,Check seating and interference. Verify travel and preload
+LA1384,17-712,STEP,-4.0,0.0,-2.2,1.4,-3.41832,-0.420696,1.21832,1.4,Full,1.9,0.000139,0.0,Verify travel and preload
+LA1384,17-713,STEP,-4.0,0.0,-2.2,1.4,-3.41832,-0.420696,1.21832,1.4,Full,1.9,0.000139,0.0,Verify travel and preload
 LA1401-A,17-712,STEP,-4.0,0.0,-2.2,1.4,-2.133833,0.853042,-0.066167,0.633833,Centre misses,1.9,0.000139,0.0,Check seating and interference. Incomplete tip coverage. Verify travel and preload
 LA1401-A,17-713,STEP,-4.0,0.0,-2.2,1.4,-2.133833,0.853042,-0.066167,0.633833,Centre misses,1.9,0.000139,0.0,Check seating and interference. Incomplete tip coverage. Verify travel and preload
 LA1401-B,17-712,STEP,-4.0,0.0,-2.2,1.4,-2.133833,0.853042,-0.066167,0.633833,Centre misses,1.9,0.000139,0.0,Check seating and interference. Incomplete tip coverage. Verify travel and preload
 LA1401-B,17-713,STEP,-4.0,0.0,-2.2,1.4,-2.133833,0.853042,-0.066167,0.633833,Centre misses,1.9,0.000139,0.0,Check seating and interference. Incomplete tip coverage. Verify travel and preload
+LA1401,17-712,STEP,-4.0,0.0,-2.2,1.4,-2.133833,0.853042,-0.066167,0.633833,Centre misses,1.9,0.000139,0.0,Incomplete tip coverage. Verify travel and preload
+LA1401,17-713,STEP,-4.0,0.0,-2.2,1.4,-2.133833,0.853042,-0.066167,0.633833,Centre misses,1.9,0.000139,0.0,Incomplete tip coverage. Verify travel and preload
 LA1417-A,17-712,STEP,-4.0,0.0,-2.2,1.4,-3.527606,-0.53222,1.327606,1.4,Full,1.9,0.000139,0.0,Check seating and interference. Verify travel and preload
 LA1417-A,17-713,STEP,-4.0,0.0,-2.2,1.4,-3.527606,-0.53222,1.327606,1.4,Full,1.9,0.000139,0.0,Check seating and interference. Verify travel and preload
 LA1417-B,17-712,STEP,-4.0,0.0,-2.2,1.4,-3.527606,-0.53222,1.327606,1.4,Full,1.9,0.000139,0.0,Check seating and interference. Verify travel and preload
 LA1417-B,17-713,STEP,-4.0,0.0,-2.2,1.4,-3.527606,-0.53222,1.327606,1.4,Full,1.9,0.000139,0.0,Check seating and interference. Verify travel and preload
+LA1417,17-712,STEP,-4.0,0.0,-2.2,1.4,-3.527606,-0.53222,1.327606,1.4,Full,1.9,0.000139,0.0,Verify travel and preload
+LA1417,17-713,STEP,-4.0,0.0,-2.2,1.4,-3.527606,-0.53222,1.327606,1.4,Full,1.9,0.000139,0.0,Verify travel and preload
 LA1422-A,15-866,STEP,5.5,0.0,7.3,1.6,6.371793,8.361226,0.928207,1.6,Full,0.4,0.0,0.0,Check seating and interference. Verify travel and preload
 LA1422-A,58-851,STEP,6.125,0.0,7.875,1.4,7.03033,9.019763,0.84467,1.4,Full,-1.2,0.1,0.0,Check seating and interference. Verify centring. Verify travel and preload
 LA1422-A,58-854,STEP,6.125,0.0,7.875,1.4,7.03033,9.019763,0.84467,1.4,Full,-1.2,0.1,0.0,Check seating and interference. Verify centring. Verify travel and preload
@@ -509,10 +523,16 @@ LA1612-B,13-598,STEP,-2.175,0.0,-0.425,1.6,-1.818711,-0.142405,0.282595,1.082595
 LA1612-B,13-599,STEP,-2.175,0.0,-0.425,1.6,-1.818711,-0.142405,0.282595,1.082595,Partial,0.246451,0.0,2e-06,Incomplete tip coverage. Verify travel and preload
 LA1612-B,34-720,STEP,5.730021,0.0,7.430021,1.6,6.015058,7.691364,0.261343,1.061343,Partial,0.356263,0.249972,0.0,Check seating and interference. Incomplete tip coverage. Verify centring. Tip fused in STEP. Verify travel and preload
 LA1612-B,34-721,STEP,5.15,0.0,6.85,1.6,5.435037,7.111343,0.261343,1.061343,Partial,0.356239,0.25,0.0,Check seating and interference. Incomplete tip coverage. Verify centring. Tip fused in STEP. Verify travel and preload
+LA1612,13-598,STEP,-2.175,0.0,-0.425,1.6,-1.818685,-0.142379,0.282621,1.082621,Partial,0.246451,0.0,0.0,Incomplete tip coverage. Verify travel and preload
+LA1612,13-599,STEP,-2.175,0.0,-0.425,1.6,-1.818685,-0.142379,0.282621,1.082621,Partial,0.246451,0.0,0.0,Incomplete tip coverage. Verify travel and preload
+LA1612,34-720,STEP,5.730021,0.0,7.430021,1.6,6.015084,7.69139,0.261369,1.061369,Partial,0.356263,0.249972,0.0,Incomplete tip coverage. Verify centring. Tip fused in STEP. Verify travel and preload
+LA1612,34-721,STEP,5.15,0.0,6.85,1.6,5.435063,7.111369,0.261369,1.061369,Partial,0.356239,0.25,0.0,Incomplete tip coverage. Verify centring. Tip fused in STEP. Verify travel and preload
 LA1614-A,34-720,STEP,5.730021,1.6e-05,7.430021,1.6,5.946971,7.586455,0.156434,0.956434,Partial,0.356263,0.249972,0.0,Check seating and interference. Incomplete tip coverage. Verify centring. Tip fused in STEP. Verify travel and preload
 LA1614-A,34-721,STEP,5.15,1.4e-05,6.85,1.6,5.36695,7.006434,0.156434,0.956434,Partial,0.356239,0.25,0.0,Check seating and interference. Incomplete tip coverage. Verify centring. Tip fused in STEP. Verify travel and preload
 LA1614-B,34-720,STEP,5.730021,3.6e-05,7.430021,1.6,5.946993,7.586477,0.156456,0.956456,Partial,0.356263,0.249972,0.0,Check seating and interference. Incomplete tip coverage. Verify centring. Tip fused in STEP. Verify travel and preload
 LA1614-B,34-721,STEP,5.15,3.5e-05,6.85,1.6,5.366972,7.006456,0.156456,0.956456,Partial,0.356239,0.25,0.0,Check seating and interference. Incomplete tip coverage. Verify centring. Tip fused in STEP. Verify travel and preload
+LA1614,34-720,STEP,5.730021,0.0,7.430021,1.6,5.946954,7.586438,0.156417,0.956417,Partial,0.356263,0.249972,0.0,Incomplete tip coverage. Verify centring. Tip fused in STEP. Verify travel and preload
+LA1614,34-721,STEP,5.15,0.0,6.85,1.6,5.366933,7.006417,0.156417,0.956417,Partial,0.356239,0.25,0.0,Incomplete tip coverage. Verify centring. Tip fused in STEP. Verify travel and preload
 LA1616-A,13-598,STEP,-2.175,7e-06,-0.425,1.6,-1.948346,-0.243589,0.181411,0.981411,Partial,0.246451,0.0,1e-06,Incomplete tip coverage. Verify travel and preload
 LA1616-A,13-599,STEP,-2.175,7e-06,-0.425,1.6,-1.948346,-0.243589,0.181411,0.981411,Partial,0.246451,0.0,1e-06,Incomplete tip coverage. Verify travel and preload
 LA1616-A,34-720,STEP,5.730021,5e-06,7.430021,1.6,5.930165,7.634922,0.204901,1.004901,Partial,0.356263,0.249972,0.0,Check seating and interference. Incomplete tip coverage. Verify centring. Tip fused in STEP. Verify travel and preload
@@ -521,6 +541,10 @@ LA1616-B,13-598,STEP,-2.175,0.0,-0.425,1.6,-1.94836,-0.243603,0.181397,0.981397,
 LA1616-B,13-599,STEP,-2.175,0.0,-0.425,1.6,-1.94836,-0.243603,0.181397,0.981397,Partial,0.246451,0.0,0.0,Check seating and interference. Incomplete tip coverage. Verify travel and preload
 LA1616-B,34-720,STEP,5.730021,0.0,7.430021,1.6,5.930151,7.634908,0.204887,1.004887,Partial,0.356263,0.249972,6.42009,Check seating and interference. Incomplete tip coverage. Verify centring. Tip fused in STEP. Verify travel and preload
 LA1616-B,34-721,STEP,5.15,0.0,6.85,1.6,5.35013,7.054887,0.204887,1.004887,Partial,0.356239,0.25,6.40037,Check seating and interference. Incomplete tip coverage. Verify centring. Tip fused in STEP. Verify travel and preload
+LA1616,13-598,STEP,-2.175,0.0,-0.425,1.6,-1.948355,-0.243598,0.181402,0.981402,Partial,0.246451,0.0,0.0,Incomplete tip coverage. Verify travel and preload
+LA1616,13-599,STEP,-2.175,0.0,-0.425,1.6,-1.948355,-0.243598,0.181402,0.981402,Partial,0.246451,0.0,0.0,Incomplete tip coverage. Verify travel and preload
+LA1616,34-720,STEP,5.730021,0.0,7.430021,1.6,5.930156,7.634913,0.204892,1.004892,Partial,0.356263,0.249972,0.0,Incomplete tip coverage. Verify centring. Tip fused in STEP. Verify travel and preload
+LA1616,34-721,STEP,5.15,0.0,6.85,1.6,5.350135,7.054892,0.204892,1.004892,Partial,0.356239,0.25,0.0,Incomplete tip coverage. Verify centring. Tip fused in STEP. Verify travel and preload
 LA1630-A,15-866,STEP,5.5,1.7e-05,7.3,1.6,5.730474,7.484073,0.184073,0.984073,Partial,0.4,0.0,1e-06,Incomplete tip coverage. Verify travel and preload
 LA1630-A,58-851,STEP,6.125,1.7e-05,7.875,1.4,6.358652,8.112251,0.237251,0.937251,Partial,-1.2,0.1,0.0,Check seating and interference. Incomplete tip coverage. Verify centring. Verify travel and preload
 LA1630-A,58-854,STEP,6.125,1.7e-05,7.875,1.4,6.358652,8.112251,0.237251,0.937251,Partial,-1.2,0.1,0.0,Check seating and interference. Incomplete tip coverage. Verify centring. Verify travel and preload
@@ -559,6 +583,8 @@ LA1725-A,17-712,STEP,-4.0,0.0,-2.2,1.4,-3.83094,-0.832629,1.367371,1.4,Full,1.9,
 LA1725-A,17-713,STEP,-4.0,0.0,-2.2,1.4,-3.83094,-0.832629,1.367371,1.4,Full,1.9,0.000139,0.0,Check seating and interference. Verify travel and preload
 LA1725-B,17-712,STEP,-4.0,0.0,-2.2,1.4,-3.83094,-0.832629,1.367371,1.4,Full,1.9,0.000139,0.0,Check seating and interference. Verify travel and preload
 LA1725-B,17-713,STEP,-4.0,0.0,-2.2,1.4,-3.83094,-0.832629,1.367371,1.4,Full,1.9,0.000139,0.0,Check seating and interference. Verify travel and preload
+LA1725,17-712,STEP,-4.0,0.0,-2.2,1.4,-3.83094,-0.832629,1.367371,1.4,Full,1.9,0.000139,0.0,Verify travel and preload
+LA1725,17-713,STEP,-4.0,0.0,-2.2,1.4,-3.83094,-0.832629,1.367371,1.4,Full,1.9,0.000139,0.0,Verify travel and preload
 LA1805-A,15-866,STEP,5.5,0.0,7.3,1.6,7.019145,9.007582,0.280855,1.080855,Partial,0.4,0.0,0.0,Check seating and interference. Incomplete tip coverage. Verify travel and preload
 LA1805-A,58-851,STEP,6.125,0.0,7.875,1.4,7.699605,9.688042,0.175395,0.875395,Partial,-1.2,0.1,0.0,Check seating and interference. Incomplete tip coverage. Verify centring. Verify travel and preload
 LA1805-A,58-854,STEP,6.125,0.0,7.875,1.4,7.699605,9.688042,0.175395,0.875395,Partial,-1.2,0.1,0.0,Check seating and interference. Incomplete tip coverage. Verify centring. Verify travel and preload
@@ -592,6 +618,8 @@ LA1979-A,17-712,STEP,-4.0,0.0,-2.2,1.4,-3.654208,-0.654853,1.454208,1.4,Full,1.9
 LA1979-A,17-713,STEP,-4.0,0.0,-2.2,1.4,-3.654208,-0.654853,1.454208,1.4,Full,1.9,0.000139,0.0,Check seating and interference. Verify travel and preload
 LA1979-B,17-712,STEP,-4.0,0.0,-2.2,1.4,-3.654208,-0.654853,1.454208,1.4,Full,1.9,0.000139,0.0,Check seating and interference. Verify travel and preload
 LA1979-B,17-713,STEP,-4.0,0.0,-2.2,1.4,-3.654208,-0.654853,1.454208,1.4,Full,1.9,0.000139,0.0,Check seating and interference. Verify travel and preload
+LA1979,17-712,STEP,-4.0,0.0,-2.2,1.4,-3.654208,-0.654853,1.454208,1.4,Full,1.9,0.000139,0.0,Verify travel and preload
+LA1979,17-713,STEP,-4.0,0.0,-2.2,1.4,-3.654208,-0.654853,1.454208,1.4,Full,1.9,0.000139,0.0,Verify travel and preload
 LA1986-A,15-866,STEP,5.5,0.0,7.3,1.6,5.729639,7.724569,0.424569,1.224569,Partial,0.4,0.0,0.0,Check seating and interference. Incomplete tip coverage. Verify travel and preload
 LA1986-A,58-851,STEP,6.125,0.0,7.875,1.4,6.363696,8.358626,0.483626,1.183626,Partial,-1.2,0.1,0.0,Check seating and interference. Incomplete tip coverage. Verify centring. Verify travel and preload
 LA1986-A,58-854,STEP,6.125,0.0,7.875,1.4,6.363696,8.358626,0.483626,1.183626,Partial,-1.2,0.1,0.0,Check seating and interference. Incomplete tip coverage. Verify centring. Verify travel and preload
@@ -683,6 +711,10 @@ LC1054-B,13-598,STEP,-2.175,0.0,-0.425,1.6,-2.175047,2.50206,1.750047,1.6,Full,0
 LC1054-B,13-599,STEP,-2.175,0.0,-0.425,1.6,-2.175047,2.50206,1.750047,1.6,Full,0.246451,0.0,7e-06,Verify travel and preload
 LC1054-B,34-720,STEP,5.730021,0.0,7.430021,1.6,5.729974,10.407081,1.700047,1.6,Full,0.356263,0.249972,7e-06,Verify centring. Tip fused in STEP. Verify travel and preload
 LC1054-B,34-721,STEP,5.15,0.0,6.85,1.6,5.149953,9.82706,1.700047,1.6,Full,0.356239,0.25,7e-06,Verify centring. Tip fused in STEP. Verify travel and preload
+LC1054,13-598,STEP,-2.175,0.0,-0.425,1.6,-2.175,2.502107,1.75,1.6,Full,0.246451,0.0,0.0,Verify travel and preload
+LC1054,13-599,STEP,-2.175,0.0,-0.425,1.6,-2.175,2.502107,1.75,1.6,Full,0.246451,0.0,0.0,Verify travel and preload
+LC1054,34-720,STEP,5.730021,0.0,7.430021,1.6,5.730021,10.407128,1.7,1.6,Full,0.356263,0.249972,0.0,Verify centring. Tip fused in STEP. Verify travel and preload
+LC1054,34-721,STEP,5.15,0.0,6.85,1.6,5.15,9.827107,1.7,1.6,Full,0.356239,0.25,0.0,Verify centring. Tip fused in STEP. Verify travel and preload
 LC1060-A,13-598,STEP,-2.175,0.0,-0.425,1.6,-2.175001,2.192197,1.750001,1.6,Full,0.246451,0.0,5e-06,Verify travel and preload
 LC1060-A,13-599,STEP,-2.175,0.0,-0.425,1.6,-2.175001,2.192197,1.750001,1.6,Full,0.246451,0.0,5e-06,Verify travel and preload
 LC1060-A,34-720,STEP,5.730021,0.0,7.430021,1.6,5.73002,10.097218,1.700001,1.6,Full,0.356263,0.249972,5e-06,Verify centring. Tip fused in STEP. Verify travel and preload
@@ -691,10 +723,16 @@ LC1060-B,13-598,STEP,-2.175,0.0,-0.425,1.6,-2.175001,2.192197,1.750001,1.6,Full,
 LC1060-B,13-599,STEP,-2.175,0.0,-0.425,1.6,-2.175001,2.192197,1.750001,1.6,Full,0.246451,0.0,5e-06,Verify travel and preload
 LC1060-B,34-720,STEP,5.730021,0.0,7.430021,1.6,5.73002,10.097218,1.700001,1.6,Full,0.356263,0.249972,5e-06,Verify centring. Tip fused in STEP. Verify travel and preload
 LC1060-B,34-721,STEP,5.15,0.0,6.85,1.6,5.149999,9.517197,1.700001,1.6,Full,0.356239,0.25,5e-06,Verify centring. Tip fused in STEP. Verify travel and preload
+LC1060,13-598,STEP,-2.175,0.0,-0.425,1.6,-2.175,2.192198,1.75,1.6,Full,0.246451,0.0,0.0,Verify travel and preload
+LC1060,13-599,STEP,-2.175,0.0,-0.425,1.6,-2.175,2.192198,1.75,1.6,Full,0.246451,0.0,0.0,Verify travel and preload
+LC1060,34-720,STEP,5.730021,0.0,7.430021,1.6,5.730021,10.097219,1.7,1.6,Full,0.356263,0.249972,0.0,Verify centring. Tip fused in STEP. Verify travel and preload
+LC1060,34-721,STEP,5.15,0.0,6.85,1.6,5.15,9.517198,1.7,1.6,Full,0.356239,0.25,0.0,Verify centring. Tip fused in STEP. Verify travel and preload
 LC1093-A,17-712,STEP,-4.0,1.5e-05,-2.2,1.4,-3.999985,6.705444,1.799985,1.4,Full,1.9,0.000139,0.0,Check seating and interference. Verify travel and preload
 LC1093-A,17-713,STEP,-4.0,1.5e-05,-2.2,1.4,-3.999985,6.705444,1.799985,1.4,Full,1.9,0.000139,0.0,Check seating and interference. Verify travel and preload
 LC1093-B,17-712,STEP,-4.0,1.5e-05,-2.2,1.4,-3.999985,6.705444,1.799985,1.4,Full,1.9,0.000139,0.0,Check seating and interference. Verify travel and preload
 LC1093-B,17-713,STEP,-4.0,1.5e-05,-2.2,1.4,-3.999985,6.705444,1.799985,1.4,Full,1.9,0.000139,0.0,Check seating and interference. Verify travel and preload
+LC1093,17-712,STEP,-4.0,0.0,-2.2,1.4,-4.0,6.705429,1.8,1.4,Full,1.9,0.000139,0.0,Verify travel and preload
+LC1093,17-713,STEP,-4.0,0.0,-2.2,1.4,-4.0,6.705429,1.8,1.4,Full,1.9,0.000139,0.0,Verify travel and preload
 LC1120-A,13-590,STEP,-2.175,0.0,-0.425,1.6,-2.176297,3.415461,1.751297,1.6,Full,0.46773,0.0,0.000245,Verify travel and preload
 LC1120-A,13-591,STEP,-2.175,0.0,-0.425,1.6,-2.176297,3.415461,1.751297,1.6,Full,0.442803,0.0,0.000245,Verify travel and preload
 LC1120-A,15-866,STEP,5.5,0.0,7.3,1.6,5.498703,11.090461,1.801297,1.6,Full,0.4,0.0,0.000245,Verify travel and preload
@@ -719,6 +757,8 @@ LC1315-A,17-712,STEP,-4.0,0.0,-2.2,1.4,-4.013092,9.024746,1.813092,1.4,Full,1.9,
 LC1315-A,17-713,STEP,-4.0,0.0,-2.2,1.4,-4.013092,9.024746,1.813092,1.4,Full,1.9,0.000139,0.014342,Check seating and interference. Verify travel and preload
 LC1315-B,17-712,STEP,-4.0,0.0,-2.2,1.4,-4.013092,9.024746,1.813092,1.4,Full,1.9,0.000139,0.014342,Check seating and interference. Verify travel and preload
 LC1315-B,17-713,STEP,-4.0,0.0,-2.2,1.4,-4.013092,9.024746,1.813092,1.4,Full,1.9,0.000139,0.014342,Check seating and interference. Verify travel and preload
+LC1315,17-712,STEP,-4.0,0.0,-2.2,1.4,-4.0,9.037838,1.8,1.4,Full,1.9,0.000139,0.0,Verify travel and preload
+LC1315,17-713,STEP,-4.0,0.0,-2.2,1.4,-4.0,9.037838,1.8,1.4,Full,1.9,0.000139,0.0,Verify travel and preload
 LC1439-A,13-598,STEP,-2.175,3.9e-05,-0.425,1.6,-2.174961,2.120918,1.749961,1.6,Full,0.246451,0.0,0.0,Check seating and interference. Verify travel and preload
 LC1439-A,13-599,STEP,-2.175,3.9e-05,-0.425,1.6,-2.174961,2.120918,1.749961,1.6,Full,0.246451,0.0,0.0,Check seating and interference. Verify travel and preload
 LC1439-A,34-720,STEP,5.730021,3.9e-05,7.430021,1.6,5.73006,10.025939,1.699961,1.6,Full,0.356263,0.249972,0.0,Check seating and interference. Verify centring. Tip fused in STEP. Verify travel and preload
@@ -727,6 +767,10 @@ LC1439-B,13-598,STEP,-2.175,3.9e-05,-0.425,1.6,-2.174961,2.120918,1.749961,1.6,F
 LC1439-B,13-599,STEP,-2.175,3.9e-05,-0.425,1.6,-2.174961,2.120918,1.749961,1.6,Full,0.246451,0.0,0.0,Check seating and interference. Verify travel and preload
 LC1439-B,34-720,STEP,5.730021,3.9e-05,7.430021,1.6,5.73006,10.025939,1.699961,1.6,Full,0.356263,0.249972,0.0,Check seating and interference. Verify centring. Tip fused in STEP. Verify travel and preload
 LC1439-B,34-721,STEP,5.15,3.9e-05,6.85,1.6,5.150039,9.445918,1.699961,1.6,Full,0.356239,0.25,0.0,Check seating and interference. Verify centring. Tip fused in STEP. Verify travel and preload
+LC1439,13-598,STEP,-2.175,0.0,-0.425,1.6,-2.175,2.120879,1.75,1.6,Full,0.246451,0.0,0.0,Verify travel and preload
+LC1439,13-599,STEP,-2.175,0.0,-0.425,1.6,-2.175,2.120879,1.75,1.6,Full,0.246451,0.0,0.0,Verify travel and preload
+LC1439,34-720,STEP,5.730021,0.0,7.430021,1.6,5.730021,10.0259,1.7,1.6,Full,0.356263,0.249972,0.0,Verify centring. Tip fused in STEP. Verify travel and preload
+LC1439,34-721,STEP,5.15,0.0,6.85,1.6,5.15,9.445879,1.7,1.6,Full,0.356239,0.25,0.0,Verify centring. Tip fused in STEP. Verify travel and preload
 LC1582-A,13-590,STEP,-2.175,0.0,-0.425,1.6,-2.175558,3.474106,1.750558,1.6,Full,0.46773,0.0,9e-06,Verify travel and preload
 LC1582-A,13-591,STEP,-2.175,0.0,-0.425,1.6,-2.175558,3.474106,1.750558,1.6,Full,0.442803,0.0,9e-06,Verify travel and preload
 LC1582-A,15-866,STEP,5.5,0.0,7.3,1.6,5.499442,11.149106,1.800558,1.6,Full,0.4,0.0,9e-06,Verify travel and preload
@@ -751,6 +795,8 @@ LC1611-A,17-712,STEP,-4.0,0.0,-2.2,1.4,-4.000031,4.298707,1.800031,1.4,Full,1.9,
 LC1611-A,17-713,STEP,-4.0,0.0,-2.2,1.4,-4.000031,4.298707,1.800031,1.4,Full,1.9,0.000139,0.000212,Verify travel and preload
 LC1611-B,17-712,STEP,-4.0,0.0,-2.2,1.4,-4.000031,4.298707,1.800031,1.4,Full,1.9,0.000139,0.000212,Verify travel and preload
 LC1611-B,17-713,STEP,-4.0,0.0,-2.2,1.4,-4.000031,4.298707,1.800031,1.4,Full,1.9,0.000139,0.000212,Verify travel and preload
+LC1611,17-712,STEP,-4.0,0.0,-2.2,1.4,-4.0,4.298738,1.8,1.4,Full,1.9,0.000139,0.0,Verify travel and preload
+LC1611,17-713,STEP,-4.0,0.0,-2.2,1.4,-4.0,4.298738,1.8,1.4,Full,1.9,0.000139,0.0,Verify travel and preload
 LC1715-A,13-590,STEP,-2.175,0.004459,-0.425,1.6,-2.170541,4.682173,1.745541,1.6,Full,0.46773,0.0,0.0,Check seating and interference. Verify travel and preload
 LC1715-A,13-591,STEP,-2.175,0.004459,-0.425,1.6,-2.170541,4.682173,1.745541,1.6,Full,0.442803,0.0,0.0,Check seating and interference. Verify travel and preload
 LC1715-A,15-866,STEP,5.5,0.004459,7.3,1.6,5.504459,12.357173,1.795541,1.6,Full,0.4,0.0,0.0,Check seating and interference. Verify travel and preload

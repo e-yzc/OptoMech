@@ -18,7 +18,8 @@ from .._native import native
 from ..geometry import Frame, Vec
 from ..parts import catalog
 
-_ROLE_WORDS = {"fiber_plug": "FC connector", "fiber_cable": "cable jacket",
+_ROLE_WORDS = {"objective_adapter": "objective adapter",
+               "fiber_plug": "FC connector", "fiber_cable": "cable jacket",
                "cage_rod": "cage rod", "cage_clamp": "cage clamp", "cage_base": "cage base", "cage_pad": "cage seating pad",
                "xyz_back": "axially sliding XY guide",
                "xy_back": "fixed XY backing", "xy_foot": "fixed XY foot", "xy_carriage": "moving XY carriage",

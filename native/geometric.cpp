@@ -29,7 +29,7 @@ std::string quote(const std::string& text) {
     return s + '"';
 }
 
-std::string fiber_ports_json(const Scene& scene) {
+std::string interface_datums_json(const Scene& scene) {
     std::ostringstream out;
     out.imbue(std::locale::classic());
     out << std::setprecision(17);
@@ -37,6 +37,24 @@ std::string fiber_ports_json(const Scene& scene) {
         out << ',' << quote(key) << ":[" << v[0] << ',' << v[1] << ',' << v[2] << ']';
     };
     bool first = true;
+    for (const auto* e : scene.bench_elements()) if (e->objective) {
+        const auto& o = *e->objective;
+        out << (first ? R"(,"objectives":{)" : ",") << quote(e->name) << R"(:{"part":)" << quote(e->part);
+        first = false;
+        auto point = [&](const char* key, double distance) {
+            Vec v = e->position;
+            for (int j=0;j<3;++j) v[j] += distance*e->axis[j];
+            vec(key,v);
+        };
+        point("shoulder_mm",o.shoulder);
+        point("nose_mm",o.nose);
+        point("focus_mm",o.focus);
+        if (o.seat) point("adapter_seat_mm",*o.seat);
+        out << R"(,"working_distance_mm":)" << o.wd << R"(,"nose_to_focus_mm":)" << o.focus-o.nose
+            << R"(,"clearance_minus_wd_mm":)" << o.focus-o.nose-o.wd << '}';
+    }
+    if (!first) out << '}';
+    first = true;
     for (const auto* e : scene.bench_elements()) if (e->facet) {
         const auto& f = *e->facet;
         out << (first ? R"(,"fiber_ports":{)" : ",") << quote(e->name)
@@ -238,7 +256,7 @@ std::string geometric_report(Scene&& scene, const ReportOptions& options, std::s
     out << std::setprecision(17) << std::boolalpha;
     out << R"({"mode":)" << (direct ? R"("free_space_gaussian")" : params.wave_history ? R"("beamlets")" : R"("geometric")")
         << R"(,"scene":)" << quote(scene.name);
-    out << fiber_ports_json(scene);
+    out << interface_datums_json(scene);
     if (scene.wave) out << R"(,"field_calculated":)" << params.wave_history;
     if (params.ghost_order) out << R"(,"ghost_order":)" << params.ghost_order;
     out << R"(,"rays_launched":)" << scene.rays_launched

@@ -13,7 +13,7 @@ optical:
   immersion: air
 mechanical:
   diameter: 24
-  length: 38.8
+  length: 38.77056
   external_thread: RMS
   step:
     url: https://media.thorlabs.com/globalassets/items/r/rm/rms/rms10x/rms10x-e0w.step
@@ -35,10 +35,28 @@ mechanical:
       decimals: 6
       sha256: 666d2e54e6bd3491c38de8946048febb7786fc0522fe737b2f95625d079f1db1
       bytes: 4990932
-      record: a919a8fc3108c2ad
+      record: d406d459ccdb91fe
       measured:
         diameter: 24.003
         length: 38.77056
+  thread_length: 4.4958
+  thread_diameter: 20.32
+  shoulder_to_nose: 34.27476
+  barrel_profile:
+  - - 0
+    - 23.00224
+  - - 0.50038
+    - 24.003
+  - - 28.77566
+    - 24.003
+  - - 32.77616
+    - 16.002
+  - - 32.77616
+    - 11.9888
+  - - 33.507172
+    - 11.9888
+  - - 34.27476
+    - 10.45362
 commercial:
   checked: 2027-01-01
   url: https://www.thorlabs.com/item/RMS10X
@@ -46,5 +64,6 @@ source:
   checked: 2027-01-01
   url: https://media.thorlabs.com/globalassets/items/r/rm/rms/rms10x/rms10x-e0w.pdf
   note: Drawing rev D. Air, WD, NA, parfocal length and barrel dimensions from drawing. Focal length from the Evident
-    180 mm tube lens convention. Pupil estimated as 2 f NA. No internal prescription or installed barrel model.
+    180 mm tube lens convention. Pupil estimated as 2 f NA. STEP defines shoulder and nose positions. No internal
+    prescription.
   drawing_sha256: 1d9cce03eac7cbf25aede94af08d41dacc505e4be4ee8097b710f5f783fc9060

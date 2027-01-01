@@ -14,7 +14,7 @@ optical:
   coverglass_thickness: 0.17
 mechanical:
   diameter: 24
-  length: 48.5
+  length: 48.49
   external_thread: RMS
   step:
     url: https://media.thorlabs.com/globalassets/items/r/rm/rms/rms20x/rms20x-e0w.step
@@ -36,10 +36,28 @@ mechanical:
       decimals: 6
       sha256: b910ef48cff338b69aad6edd59f6ff8149e0e755bb057c6299b27d9fab86a9a5
       bytes: 5902505
-      record: 342646b71a046af5
+      record: b82e2f426f128415
       measured:
         diameter: 24.003
         length: 48.49
+  thread_length: 4.8
+  thread_diameter: 20.32
+  shoulder_to_nose: 43.69
+  barrel_profile:
+  - - 0
+    - 23.2918
+  - - 0.3556
+    - 24.003
+  - - 37.0598
+    - 24.003
+  - - 41.2
+    - 15.7226
+  - - 41.2
+    - 11.94
+  - - 42.1152
+    - 11.94
+  - - 43.69
+    - 6.0783
 commercial:
   checked: 2027-01-01
   url: https://www.thorlabs.com/item/RMS20X
@@ -47,5 +65,6 @@ source:
   checked: 2027-01-01
   url: https://media.thorlabs.com/globalassets/items/r/rm/rms/rms20x/rms20x-e0w.pdf
   note: Drawing rev D. Air, WD, NA, parfocal length and barrel dimensions from drawing. Focal length from the Evident
-    180 mm tube lens convention. Pupil estimated as 2 f NA. No internal prescription or installed barrel model.
+    180 mm tube lens convention. Pupil estimated as 2 f NA. STEP defines shoulder and nose positions. No internal
+    prescription.
   drawing_sha256: 03fb922bddbe31ab7146bc8b720214a79d09e1e1579dbd10ce9929b67e6ed0a9

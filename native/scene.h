@@ -47,7 +47,13 @@ struct FiberFacet {
     double diameter_scale, transmission;
 };
 
+struct Objective {
+    double shoulder, nose, thread_length, diameter, focus, wd;
+    std::optional<double> seat;
+};
+
 struct Element {
+    std::optional<Objective> objective;
     std::string name, type, part, fiber, cable;
     std::optional<FiberFacet> facet;
     std::vector<mech::Body> cable_bodies;

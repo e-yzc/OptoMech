@@ -492,11 +492,23 @@ void element(Scene& scene, Records& records, const Value& spec, std::vector<Surf
         e.type = part.get("kind").text();
         const bool objective = e.type == "objective";
         if (objective) {
-            require(!spec.has("mount"), "objective thread placement requires a separate mechanical model");
             require(!spec.has("fiber") && !spec.has("fiber_end") && !spec.has("cable"), "invalid objective fields");
             e.type = "ideal_lens";
             const auto& optical = part.get("optical");
             params.kind = Value::Mapping;
+            const auto& barrel = part.get("mechanical");
+            const double f = optical.get("focal_length").number();
+            const double s = f - optical.get("parfocal_length").number();
+            e.objective = Objective{s, s + barrel.get("shoulder_to_nose").number(),
+                barrel.get("thread_length").number(), barrel.get("diameter").number(),
+                f, optical.get("working_distance").number(), {}};
+            if (spec.has("mount")) {
+                require(e.mount.has("objective_adapter") && e.mount.has("optic_mount"),
+                        "objective thread requires objective_adapter and optic_mount");
+                const auto& a = records.part(e.mount.str("objective_adapter"));
+                require(a.str("kind") == "objective_adapter", "expected objective adapter");
+                e.objective->seat = s - a.get("mechanical").get("shoulder_to_seat").number();
+            }
             params.fields["focal_length"] = optical.get("focal_length");
             params.fields["housing_diameter"] = part.get("mechanical").get("diameter");
         } else if (e.type == "fiber_mount") {

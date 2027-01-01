@@ -1119,4 +1119,9 @@ def summarize(scene: Scene, res: TraceResult, use_vendor: bool = False, collisio
                if src.fiber_port and src.spectral_parent in (None, src.name)})
     if fc:
         report["fiber_ports"] = fc
+    from ..mechanics import objectives
+
+    barrels = {el.name: objectives.report(el) for el in scene.elements if objectives.is_objective(el)}
+    if barrels:
+        report["objectives"] = barrels
     return report

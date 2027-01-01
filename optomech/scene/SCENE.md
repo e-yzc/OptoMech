@@ -254,11 +254,14 @@ See [seating and routing](../../docs/fiber-end.md) and the
 ## Elements
 
 A catalog `objective` part uses an ideal thin lens at the specified position.
-Use the effective focal length to locate the focus from this plane. Working distance
-is referenced to the physical nose and cannot locate this plane. The estimated
-pupil diameter is twice focal length times NA. Threaded supports, barrel clearance,
-cover glass and aberrations are outside this model. See the
-[example](../../examples/infinity_objective.yaml) and [scope](../../docs/objectives.md).
+The axis points toward the specimen. The focus is one focal length along that
+axis. The shoulder sits one parfocal length behind the focus. Read the report's
+`objectives` entry for world coordinates, working distance and nose clearance.
+Use `mount: {optic_mount: LMR1/M, objective_adapter: SM1A3, post: TR30/M, post_holder: PH30/M, base: BA1S/M}`
+for RMS with a table. Use 19-398 for a front flange or SM1A27 for W26.
+The pupil diameter is twice focal length times NA. Cover glass and aberrations
+are omitted. See the [mounted example](../../examples/mounted_objective.yaml)
+and [scope](../../docs/objectives.md).
 
 Use a catalog part wherever one exists: the part supplies the optical prescription and its size.
 Thorlabs and Edmund Optics records describe commercial parts. Check availability and fit before ordering. Generic parts (numbers starting with G,

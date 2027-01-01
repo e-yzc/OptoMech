@@ -11,6 +11,7 @@ import numpy as np
 
 from .._native import native
 from ..parts import catalog
+from . import objectives
 from .shapes import _TOL, TOUCH_MM, PartRef, Shape, _corners, _segment_hits, describe, upright
 
 # Parts of one element that are made to touch, shared by the primitive and CAD collision checks: the optic
@@ -101,7 +102,11 @@ def optic_envelope(el) -> Shape | None:
     mech = catalog.load_part(el.part)["mechanical"] if el.part else {}
     a = el.outer_radius
     s0 = el.surfaces[0]
-    if el.type == "lens":
+    if objectives.is_objective(el):
+        a = mech["diameter"]/2
+        z0 = objectives.shoulder(el) - mech["thread_length"]
+        z1 = objectives.shoulder(el) + mech["shoulder_to_nose"]
+    elif el.type == "lens":
         s1, s2 = el.surfaces[0], el.surfaces[-1]
         t = math.dist(s1.origin, s2.origin)
         z0, z1 = el.edge.edge_span

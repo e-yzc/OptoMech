@@ -1,0 +1,78 @@
+part_number: MY5X-822
+vendor: Thorlabs
+description: Mitutoyo Plan Apo NIR 5X air objective, NA 0.14, ideal pupil model
+kind: objective
+optical:
+  focal_length: 40.0
+  magnification: 5
+  tube_lens_focal_length: 200
+  na: 0.14
+  pupil_diameter: 11.2
+  working_distance: 37.5
+  parfocal_length: 95
+  immersion: air
+  wavelength_range_nm:
+  - 480
+  - 1800
+mechanical:
+  diameter: 34
+  length_excluding_threads: 57.5
+  length: 62.5
+  external_thread: M26 x 36 TPI
+  thread_length: 5
+  thread_diameter: 26
+  shoulder_to_nose: 57.5
+  barrel_profile:
+  - - 0
+    - 30.6
+  - - 0.8
+    - 32.2
+  - - 23
+    - 32.2
+  - - 23.9
+    - 34
+  - - 37
+    - 34
+  - - 38.1
+    - 32.2
+  - - 55
+    - 32.2
+  - - 57
+    - 28.2
+  - - 57
+    - 23
+  - - 57.5
+    - 23
+  step:
+    url: https://media.thorlabs.com/globalassets/items/m/my/my5/my5x-822/ttn189221-e0w.step
+    origin:
+    - 120
+    - -361.25
+    - 0
+    x:
+    - 1
+    - 0
+    - 0
+    z:
+    - 0
+    - -1
+    - 0
+    audit:
+      checked: 2027-01-01
+      status: agrees
+      decimals: 6
+      sha256: c39961b2e2d933a1f1a0ae02bfa1ff77fd1982af216c6afed0fb763f739171a9
+      bytes: 455691
+      record: 7cdad56c4d49e049
+      measured:
+        diameter: 34.0
+        length: 62.500009
+commercial:
+  checked: 2027-01-01
+  url: https://www.thorlabs.com/item/MY5X-822
+source:
+  checked: 2027-01-01
+  url: https://media.thorlabs.com/globalassets/items/m/my/my5/my5x-822/ttn189221-e0w.pdf
+  drawing_sha256: 93da5014f5b60d2fd10e185cdf892df323ee51d8f68d7607a635faef581f10c6
+  note: Thorlabs drawing and STEP for barrel and W26 x 0.706 thread. Mitutoyo E14020 p. 30 for M Plan Apo NIR optical
+    data and M26 x 36 TPI designation. Entrance pupil estimated as 2 f NA. No internal prescription.

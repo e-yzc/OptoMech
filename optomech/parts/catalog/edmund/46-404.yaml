@@ -18,11 +18,18 @@ mechanical:
   diameter: 34.0
   length_excluding_threads: 75.0
   external_thread: M26 x 36 TPI
+  length: 80.0
+  thread_length: 5
+  thread_diameter: 26
+  shoulder_to_nose: 75.0
 commercial:
   checked: 2027-01-01
   url: https://www.edmundoptics.eu/p/20x-mitutoyo-plan-apo-nir-infinity-corrected-objective/6834/
 source:
   checked: 2027-01-01
   url: https://www.edmundoptics.eu/p/20x-mitutoyo-plan-apo-nir-infinity-corrected-objective/6834/
-  note: Edmund specifications. Entrance pupil estimated as 2 f NA. No internal prescription,
-    STEP verification or installed barrel model.
+  note: Edmund specifications. Mitutoyo E14020 p. 30 supplies the 5 mm mounting projection. Entrance pupil estimated
+    as 2 f NA. No internal prescription. No exact STEP verified.
+  manufacturer_part_number: 378-824-16
+  drawing_url: https://www2.mitutoyo.co.jp/eng/support/service/catalog/04/E14020.pdf#page=16
+  drawing_sha256: 52809eda5ae160735d173f87a40b5ff01e717cda6464a80cea48301f4b69ff81

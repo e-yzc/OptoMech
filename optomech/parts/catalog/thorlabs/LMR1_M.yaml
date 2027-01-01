@@ -16,6 +16,7 @@ mechanical:
   # STEP thread envelope and stop for SM1 adapter plates, in the mount frame.
   internal_thread: SM1
   thread_diameter: 26.289
+  thread_front_x: 5.08
   thread_seat_x: -4.064
   thread_ring_thickness: 2.032
   step:
@@ -29,7 +30,7 @@ mechanical:
       decimals: 6
       sha256: cf779637f670686cc4b315f554d23d065e3a7ea55fdc3d188ffb21050cea832b
       bytes: 1378363
-      record: a7235650dfbb3e5b
+      record: 1f9f198188a4e568
       measured:
         axis_height: 22.098
         width: 30.48

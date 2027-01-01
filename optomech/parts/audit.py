@@ -28,6 +28,7 @@ _PAGE = Path(__file__).parents[1] / "view" / "static" / "catalog.html"
 
 # Where the part frame sits, by kind.
 FRAMES = {
+    "objective_adapter": "Origin at the carrier seating face, +z toward the specimen.",
     "objective": "Standalone barrel centred on the axial envelope. +z points toward the specimen.",
     "fiber_cable": "Origin at the first facet core, x along the plug into the boot. Only the seated end is used.",
     "fiber_mount": "x along the adapter axis into the connector, z toward the top. See the drawing datum in source.note.",
@@ -121,6 +122,7 @@ def checks(record: dict) -> dict:
 
 
 _DIMENSIONS = frozenset("""
+    body_front_z shoulder_to_seat shoulder_to_nose thread_length
     plug_length plug_front_x plug_diameter jacket_diameter
     diameter edge_thickness thickness width axis_height clear_aperture optic_diameter size cube_side
     min_optic_thickness max_optic_thickness optic_diameter_range post_diameter height seat_depth post_offset front_plate_thickness pitch hole_inset length
@@ -294,7 +296,7 @@ def part_audit(part_number: str, meshes: bool = False) -> dict:
         "checks": [], "status": "no vendor body",
     }
     if record["kind"] == "objective":
-        out["used_in_assemblies"] = "ideal pupil only (barrel and mounting shoulder not placed)"
+        out["used_in_assemblies"] = "ideal pupil with barrel placed from the parfocal shoulder"
     if record["source"].get("synthetic"):  # a generated part: the record is the part, there is nothing to hold it to
         out["status"], out["used_in_assemblies"] = "synthetic", "engine model (the record is the part)"
         out["hint"] = "A generated part (optomech.parts.generic): no vendor body exists. tests/parts/test_generic.py holds the generator."

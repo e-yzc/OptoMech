@@ -21,6 +21,7 @@ from .._native import native
 from ..geometry import Frame
 from ..parts import catalog, vendor
 from ..scene import Element, Scene, SceneError, Surface, _build_element, sag, surface_sag
+from . import objectives
 from .fiber import Bend
 from .primitives import _MIRROR_THICKNESS, _THIN
 from .primitives import _checked as _checked
@@ -513,6 +514,10 @@ def model_body(record: dict, table_holes: bool = True):
     kind, m = record["kind"], record["mechanical"]
     if kind == "detector" and "axis_height" in m:  # a camera body: x along the light, z up, origin at the sensor
         return bd.Pos(m.get("body_offset", 0.0), 0, m["height"] / 2 - m["axis_height"]) * bd.Box(m["thickness"], m["width"], m["height"])
+    if kind in ("objective", "objective_adapter"):
+        from .objective_cad import model_body as housing_body
+
+        return housing_body(record)
     if kind == "fiber_cable":
         # Catalog preview shows both terminations and the nominal straight cord.
         plug = _plug(record, False)
@@ -551,7 +556,8 @@ def model_body(record: dict, table_holes: bool = True):
 
 def part_body(record: dict, use_vendor: bool = True, table_holes: bool = True) -> tuple[object, str]:
     """(body in the part frame, 'vendor' or 'model')."""
-    housing = record["kind"] not in catalog.OPTIC_KINDS or "axis_height" in record["mechanical"]  # hardware, or a camera body
+    record = vendor.barrel_record(record)
+    housing = record["kind"] == "objective" or record["kind"] not in catalog.OPTIC_KINDS or "axis_height" in record["mechanical"]  # hardware, or a camera body
     if use_vendor and housing and vendor.has_body(record):
         return vendor.load_body(record), "vendor"
     return model_body(record, table_holes), "model"
@@ -910,6 +916,18 @@ def _items(scene: Scene, table_holes: bool = True, use_vendor: bool = True, buil
     items = []
     threaded = set()
 
+    def axial_body(record, source, origin, x, z):
+        import build123d as bd
+
+        return bd.Plane(origin=origin, x_dir=x, z_dir=z).location * part_body(record, source == "vendor")[0]
+
+    def barrel(el, record, source):
+        from ..scene.values import _offset
+
+        m = record["mechanical"]
+        center = objectives.shoulder(el) + (m["shoulder_to_nose"] - m["thread_length"])/2
+        return axial_body(record, source, _offset(el.position, el.axis, center), el.surfaces[0].frame[0], el.axis)
+
     def fc_body(el, record, source):
         import build123d as bd
 
@@ -917,6 +935,17 @@ def _items(scene: Scene, table_holes: bool = True, use_vendor: bool = True, buil
         return plane.location * part_body(record, source == "vendor")[0]
 
     for el in scene.elements:
+        if objectives.is_objective(el):
+            assert el.part is not None
+            record = vendor.barrel_record(catalog.load_part(el.part))
+            source = "vendor" if use_vendor and vendor.has_body(record) else "model"
+            if el.mount:
+                threaded.add(el.name)
+            bounds = mechanics.optic_envelope(el)
+            assert bounds is not None
+            items.append(_Item(el.name, "optic", el.part, "objective", source, bounds,
+                               lambda el=el, rec=record, src=source: barrel(el, rec, src)))
+            continue
         if el.type == "detector" and el.part and catalog.load_part(el.part)["kind"] == "fiber_mount":
             record = catalog.load_part(el.part)
             source = "vendor" if use_vendor and vendor.has_body(record) else "model"
@@ -947,6 +976,12 @@ def _items(scene: Scene, table_holes: bool = True, use_vendor: bool = True, buil
         yaw = s.yaw if s.role not in ("post", "adapter") else 0.0
         housing = record["kind"] not in catalog.OPTIC_KINDS or "axis_height" in record["mechanical"]  # hardware, or a camera body
         source = "vendor" if use_vendor and housing and vendor.has_body(record) else "model"
+        if s.role == "objective_adapter":
+            axis, transverse, _ = mechanics.frame(s)
+            items.append(_Item(s.owner, s.role, s.part, s.role, source, mechanics.upright(s),
+                               lambda rec=record, src=source, origin=s.anchor, x=transverse, z=axis:
+                               axial_body(rec, src, origin, x, z)))
+            continue
         if s.role == "fiber_plug":
             def plug_body(s=s, yaw=yaw, rec=record, src=source):
                 key = rec["part_number"], src
@@ -1134,9 +1169,9 @@ def missing_vendor_bodies(scene: Scene, built: dict | None = None) -> list[str]:
     from ..scene.fiber_ports import hardware_scene
 
     for el in hardware_scene(scene).elements:
-        if el.part and el.type == "detector":
-            record = catalog.load_part(el.part)
-            if record["kind"] == "fiber_mount" and not vendor.has_body(record):
+        if el.part and el.type in ("detector", "ideal_lens"):
+            record = vendor.barrel_record(catalog.load_part(el.part))
+            if record["kind"] in ("fiber_mount", "objective") and not vendor.has_body(record):
                 out.add(el.part)
     for s in mech["shapes"]:
         if s.part is None or s.role in _ADJUSTABLE:  # an adjustable mount's pieces are their boxes
@@ -1192,7 +1227,7 @@ def scene_collisions(scene: Scene, use_vendor: bool = True, items: list[_Item] |
                     found.append(hit)
     found += _table_collisions(scene, items, solid, schedule)
     hardware = [i for i in items if i.part and i.role != "fiber_cable"
-                and (i.role != "optic" or catalog.load_part(i.part)["kind"] == "fiber_mount")]
+                and (i.role != "optic" or catalog.load_part(i.part)["kind"] in ("fiber_mount", "objective"))]
     return {"collisions": found,
             "bodies": {"vendor": sum(i.source == "vendor" for i in hardware), "modelled": sum(i.source == "model" for i in hardware),
                        "modelled_parts": sorted({i.part for i in hardware if i.source == "model"})}}
@@ -1261,7 +1296,7 @@ def export_step(scene: Scene, path: str | Path, table_holes: bool = True, use_ve
         raise RuntimeError(f"could not write the STEP file to {path}")
     hits = scene_collisions(scene, use_vendor, items, {mechanics.instance(b): b.solid for b in bodies})["collisions"]
     missing = sorted({b.part for b in bodies if b.source == "model" and b.part and b.role != "fiber_cable"
-                      and (b.role != "optic" or catalog.load_part(b.part)["kind"] == "fiber_mount")})
+                      and (b.role != "optic" or catalog.load_part(b.part)["kind"] in ("fiber_mount", "objective"))})
     return {
         "step": str(path),
         "bodies": rows,

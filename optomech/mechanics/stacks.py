@@ -19,11 +19,13 @@ from ..parts.interfaces import (
     post_thread,
     support_error,
 )
+from . import objectives
 from .primitives import HOUSED, POLARIZATION_BODIES, optic_envelope, optic_thickness, profile_span
 from .shapes import _TOL, Shape, upright
 
 MIN_ENGAGEMENT_MM = 10.0  # least post length that must sit inside the holder
-MOUNT_KEYS = {"optic_mount": "mount", "post": "post", "post_holder": "post_holder", "base": "base", "adapter": "adapter"}
+MOUNT_KEYS = {"optic_mount": "mount", "post": "post", "post_holder": "post_holder", "base": "base", "adapter": "adapter",
+              "objective_adapter": "objective_adapter"}
 _REQUIRED_MOUNT_KEYS = {"post", "post_holder"}
 
 
@@ -56,6 +58,11 @@ def validate(scene) -> None:
         if el.mount is None:
             continue
         who = f"element '{el.name}' mount"
+        if objectives.is_objective(el):
+            if not {"objective_adapter", "optic_mount"} <= set(el.mount):
+                raise SceneError(f"{who}: objective thread requires objective_adapter and optic_mount")
+        elif "objective_adapter" in el.mount:
+            raise SceneError(f"{who}: objective_adapter requires a catalog objective")
         if table is None:
             raise SceneError(f"{who}: mounts need a 'table' in the scene")
         unknown = set(el.mount) - set(MOUNT_KEYS)
@@ -91,9 +98,12 @@ def _check_optic_mount(el, pn: str, m: dict, who: str) -> None:
     """Raise SceneError where optic mount `pn` (record mechanical `m`) cannot hold the element."""
     from ..scene import SceneError
 
+    if objectives.is_objective(el):
+        objectives.check_carrier(el, m, who)
+        return
     if el.type == "detector" and el.part and catalog.load_part(el.part)["kind"] == "fiber_mount":
         plate = catalog.load_part(el.part)["mechanical"]
-        if (plate["external_thread"] != m.get("internal_thread") or "thread_seat_x" not in m
+        if ("thread_ring_thickness" not in m or plate["external_thread"] != m.get("internal_thread") or "thread_seat_x" not in m
                 or plate["plate_thickness"] > m["thickness"]/2 - m["thread_seat_x"] + ROUNDING_MM):
             raise SceneError(f"{who}: {pn} needs a verified {plate['external_thread']} thread and seat for {el.part}")
         return
@@ -292,6 +302,9 @@ def _mount_offsets(el, mount: dict) -> tuple[float, float]:
     body and to the post axis. A mount with `seat_depth` holds the optic in a bore at its front;
     a camera gives both offsets from its sensor."""
     thickness = mount.get("thickness", 0.)
+    if objectives.is_objective(el):
+        body = objectives.carrier_offset(el, mount)
+        return body, body + thickness/2 - mount.get("post_offset", thickness/2)
     if el.type == "detector" and el.part and "thread_seat_x" in mount:
         plate = catalog.load_part(el.part)
         if plate["kind"] == "fiber_mount":

@@ -114,6 +114,12 @@ def _download(url: str) -> bytes:
         return r.read()
 
 
+def barrel_record(record: dict) -> dict:
+    """An identical manufacturer's part may have CAD distributed by another supplier."""
+    equivalent = record["mechanical"].get("step_equivalent")
+    return catalog.load_part(equivalent, "objective") if equivalent else record
+
+
 def fetch(part_numbers: list[str], force: bool = False, delay_s: float = DELAY_S, progress=None,
           local: dict[str, str | Path] | None = None) -> list[dict]:
     """Download the STEP files of the named parts, one at a time with a pause between downloads.
@@ -129,8 +135,13 @@ def fetch(part_numbers: list[str], force: bool = False, delay_s: float = DELAY_S
     given = {catalog.load_part(pn)["part_number"]: Path(f) for pn, f in (local or {}).items()}
     out, downloaded = [], 0
     for record in [catalog.load_part(pn) for pn in dict.fromkeys([*part_numbers, *given])]:
+        requested = record["part_number"]
+        if requested not in given:
+            record = barrel_record(record)
         path = step_path(record)
-        row = {"part_number": record["part_number"], "path": str(path) if path else None}
+        row = {"part_number": requested, "path": str(path) if path else None}
+        if requested != record["part_number"]:
+            row["step_equivalent"] = record["part_number"]
         if record["source"].get("synthetic"):
             row["status"] = "synthetic part: there is no vendor file, its model is its body"
         elif path is None:
@@ -365,6 +376,9 @@ def _measure_body(record: dict, body) -> dict[str, Any]:
         return {"axis_height": -lo[2], "width": size[1], "thickness": size[0], "height": size[2]}
     if kind == "detector":  # a camera body, in the hardware frame: x along the light, z up
         return {"axis_height": -lo[2], "width": size[1], "thickness": size[0], "height": size[2], "body_offset": (lo[0] + hi[0]) / 2}
+    if kind == "objective_adapter":
+        lo, hi = _extent(body, main_only=False)
+        return {"diameter": max(hi[i] - lo[i] for i in (0, 1)), "length": hi[2] - lo[2], "body_front_z": lo[2]}
     if kind == "objective":
         return {"diameter": max(size[:2]), "length": size[2]}
     if kind == "fiber_cable":

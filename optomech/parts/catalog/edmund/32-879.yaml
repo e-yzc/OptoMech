@@ -1,0 +1,63 @@
+part_number: 32-879
+vendor: Edmund Optics
+description: N-BK7 double-convex lens, 35 mm diameter, f = 70 mm at 587.6 nm, uncoated
+kind: lens
+optical:
+  wavelength_range_nm:
+  - 350
+  - 2200
+  coating: uncoated
+  r1: 71.08
+  r2: -71.08
+  thickness: 7.5
+  material: N-BK7
+  clear_aperture: 34.0
+mechanical:
+  diameter: 35.0
+  edge_thickness: 3.12
+  step:
+    url: https://www.edmundoptics.eu/document/download/380690
+    origin:
+    - 0
+    - 0
+    - 3.75
+    x:
+    - 1
+    - 0
+    - 0
+    z:
+    - 0
+    - 0
+    - 1
+    audit:
+      checked: 2027-01-01
+      status: agrees
+      decimals: 6
+      sha256: 86698a4311aa44ff4c30d978ad60a1998577f79a5a7dd75731183797384355fd
+      bytes: 9640
+      record: 8a15a7088fb29735
+      measured:
+        diameter: 35.0
+        thickness: 7.5
+        r1: 71.08
+        r2: -71.08
+        edge_thickness: 3.124127
+        rim_lands:
+        - - -1.562064
+          - 1.562064
+  rim_lands:
+  - - -1.562064
+    - 1.562064
+nominal:
+  wavelength_nm: 587.6
+  efl: 70.0
+  bfl: 67.48
+commercial:
+  checked: 2027-01-01
+  url: https://www.edmundoptics.eu/p/35mm-dia-x-70mm-fl-uncoated-double-convex-lens/2665/
+source:
+  checked: 2027-01-01
+  url: https://www.edmundoptics.eu/document/download/374086
+  note: Uncoated singlet. Prescription, reference edge thickness and focal lengths from drawing at 587.6 nm.
+    Product page supplies the wavelength range.
+  drawing_sha256: 6ad6f48e0a62c35bafdd281b4ae87c85f85f271d4d06929e5ad8c2cd913d7028

@@ -34,7 +34,7 @@ missing details, especially mounting interfaces, coatings and application limits
 | CSV kind | Main fields |
 | --- | --- |
 | lens | Diameter, Thickness, R1, R2, Material, Wavelength Range (nm). Use plano for a flat face. Include BFL and Design Wavelength (nm) for the focal check. |
-| objective | Diameter, Working Distance, Parfocal Length and Tube Lens Focal Length in mm, Magnification, NA, Immersion (air), Conjugate (infinity). Optional Focal Length in mm must agree with tube focal length divided by magnification. See [objectives](objectives.md). |
+| objective | Diameter, Working Distance, Parfocal Length and Tube Lens Focal Length in mm, Magnification, NA, Immersion (air), Conjugate (infinity). Optional Focal Length in mm must agree with tube focal length divided by magnification. For a barrel with STEP include External Thread, Thread Diameter, Mounting Projection and Shoulder to Nose. The last three take length units. Total Length (column `Length`) includes the projection and may be calculated from the two axial dimensions. See [objectives](objectives.md). |
 | mirror | Diameter, Thickness, Reflectance (%), Wavelength Range (nm) |
 | mount | Optic diameter, Axis height, Width, Thickness, Shoulder X, Shoulder aperture, Post thread if tapped. Include Ring thickness and Ring aperture or Screw tip diameter and Screw from shoulder when applicable. |
 | post | Diameter, Length, Stud thread. Set Length between shoulders to true when studs project beyond the specified length. |
@@ -105,12 +105,14 @@ for the separate assembly checks.
 The [STEP report](thorlabs-step.csv) records the inspected file and part digests.
 With the reviewed files cached, regenerate it with
 `uv run python scripts/check_thorlabs_step.py > build/thorlabs-step.csv`.
-The full batch has 549 agreeing measurements, 20 fibres with no solid model, 15
+The full batch has 577 agreeing measurements, 20 fibres with no solid model, 15
 excluded STEP bodies and three lenses with only a V21 prescription. Two of the
-549 are [FC adapter plates](fc-adapter-step.md) and two are
+577 are [FC adapter plates](fc-adapter-step.md) and two are
 [FC patch cords](fc-cable-step.md) added after the original review. The latest
-batch adds five uncoated bi-convex lenses and four [objective barrels](objectives.md).
-Objective STEP measurements verify exterior size only.
+batch adds 22 Thorlabs singlets, four Mitutoyo [objectives](objectives.md)
+and two [objective adapters](objective-hardware.md). See the
+[singlet checks](uncoated-singlets.csv) for the associated 24 Edmund lenses.
+Objective STEP audits measure exterior size. Separate tests check shoulder contact.
 
 The original 211 review rows break down as follows.
 

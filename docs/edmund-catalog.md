@@ -3,7 +3,9 @@
 Use `uv run optomech parts --vendor "Edmund Optics"` for the current inventory. Each STEP-verified [record](../optomech/parts/catalog/edmund/)
 links the drawing under `source.url` and the STEP download under `mechanical.step.url`.
 The stored audit includes the vendor file hash, part frame, measured dimensions and a digest of the model.
-The four [Mitutoyo NIR objectives](objectives.md) have specification records only.
+For [Mitutoyo NIR objectives](objectives.md), 46-402 and 46-405 use Thorlabs STEP models
+of the same manufacturer part numbers. The 46-403 and 46-404 barrels use drawing dimensions.
+The audit table covers direct Edmund STEP downloads.
 Recheck the current vendor specifications before ordering. Drawing and CAD versions can change independently.
 
 The [audit table](edmund-audit.csv) lists the drawing and STEP hashes, checked dimensions and remaining checks.
@@ -13,15 +15,30 @@ Regenerate it with `uv run python scripts/check_edmund_mounts.py > docs/edmund-m
 The screen uses the unflipped catalog orientation and does not test the lens against a specific beam,
 post height or assembled CAD model. A counterbore requires a through screw and may require removing a stud.
 
-Of 1,283 candidates, 1,115 pair a Thorlabs lens with an Edmund mount and 63 pair an Edmund lens
-with a Thorlabs mount. The other 105 use Edmund parts throughout. Of the 1,178 mixed pairs,
-659 mounts reduce the lens clear aperture. For example, the 22 mm ring in 13-787 limits
+Of 1,359 candidates, 1,191 pair a Thorlabs lens with an Edmund mount and 63 pair an Edmund lens
+with a Thorlabs mount. The other 105 use Edmund parts throughout. Of the 1,254 mixed pairs,
+701 mounts reduce the lens clear aperture. For example, the 22 mm ring in 13-787 limits
 the 24 mm clear aperture of 32-477. Trace the intended beam to check clipping.
+
+## Uncoated singlets
+
+The [singlet table](uncoated-singlets.csv) compares traced and published back focal lengths
+at 587.6 nm. The 24 Edmund double-convex lenses use the drawing prescriptions. None of
+the 5, 6, 9, 35 or 40 mm diameters has a matching holder in this screen. For the 16 Thorlabs
+plano-convex and six plano-concave lenses, the STEP sphere resolves rounded drawing
+radii. For both vendors, STEP checks cover the diameter, centre and edge thickness,
+both surfaces and the axial extent of the cylindrical rim. Clear aperture comes from
+the drawing. The largest absolute back focal length difference is 0.051014 mm.
+
+All 76 pairs of these Thorlabs singlets with Edmund mounts passed the contact check.
+Of the 46 screw mounts, 32 cover the full tip and 12 cover only part of it with the
+centre still on the rim. For LA1401 in 17-712 or 17-713, the centre misses the rim by
+0.066 mm. The ring mount 17-716 seats LA1401 with no projecting ring.
 
 ## STEP contact checks
 
 The [contact table](edmund-step.csv) covers the same pairs. Every mount uses the audited vendor STEP.
-Both parts use vendor STEP in 1,253 of 1,283 pairs, including 1,148 of the 1,178 mixed pairs.
+Both parts use vendor STEP in 1,329 of 1,359 pairs, including 1,224 of the 1,254 mixed pairs.
 The remaining 30 pairings use prescriptions for four doublets with disputed edge dimensions
 and three V21 singlets without STEP files. See [Thorlabs evidence](catalog-ingestion.md#thorlabs-evidence).
 
@@ -30,8 +47,8 @@ Omit mount numbers for the full table. Verify the lens geometry column before co
 runs. Missing lenses fall back to the prescription, and a different STEP hash stops the check.
 
 The first pass intersects each unflipped lens with individual mount solids at the runtime
-prescription position. Each shoulder and each of 483 movable rings has its own check.
-At the 0.001 mm gap and 0.001 mm³ overlap limits, 1,100 were clear, 108 showed overlap,
+prescription position. Each shoulder and each of 513 movable rings has its own check.
+At the 0.001 mm gap and 0.001 mm³ overlap limits, 1,176 were clear, 108 showed overlap,
 73 had gaps and two had projecting rings. A catalog radius or thickness rounded to
 0.1 mm can shift a contact by several micrometres.
 
@@ -46,11 +63,11 @@ The second pass is a CAD check only. Scene placement continues to use the optica
 
 The [screw table](edmund-retention.csv) reports the separate retention screen at the
 prescription position. Run `uv run python scripts/check_retention.py > docs/edmund-retention.csv`
-with the same cache. Of 800 pairs, 780 use lens STEP and 20 use prescriptions.
+with the same cache. Of 846 pairs, 826 use lens STEP and 20 use prescriptions.
 The screw covers separate cylindrical lands on a doublet without counting a bevel gap
 as usable glass. The first and last X columns bound the full span. Tip overlap sums the
-actual contact intervals. Of the 800, 355 have full tip coverage, 389 partial coverage
-and 46 some overlap with the centre outside the rim. Ten have zero overlap.
+actual contact intervals. Of the 846, 387 have full tip coverage, 401 partial coverage
+and 48 some overlap with the centre outside the rim. Ten have zero overlap.
 Avoid LA1951 and its A, B and C variants and LA4021 in 58-851 and 58-854.
 Check screw travel, preload and alignment even with full coverage.
 The opposite gap estimates play at a centred position. It does not predict centring under load.

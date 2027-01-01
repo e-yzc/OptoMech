@@ -152,6 +152,14 @@ def test_infinity_objective_csv(tmp_path, vendor, identifier):
     assert not errors
     assert rec["optical"]["focal_length"] == 10
     assert rec["optical"]["pupil_diameter"] == 8
+    barrel = row | {"Shoulder to Nose (mm)": 75, "Mounting Projection (mm)": 5,
+                    "Thread Diameter (mm)": 26, "External Thread": "M26 x 36 TPI"}
+    placed, errors = table(tmp_path, vendor, **barrel)
+    assert not errors
+    assert placed["mechanical"]["length"] == 80
+    assert placed["mechanical"]["shoulder_to_nose"] == 75
+    assert table(tmp_path, vendor, **(barrel | {"Length (mm)": 75}))[1]
+    assert table(tmp_path, vendor, **(row | {"Thread Length (mm)": 5}))[1]
     assert rec["mechanical"]["diameter"] == 34
     for change in ({"Conjugate": "finite"}, {"Immersion": "oil"}, {"NA": 1.2}, {"Focal Length (mm)": 20}):
         assert table(tmp_path, vendor, **(row | change))[1]

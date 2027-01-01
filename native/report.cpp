@@ -372,7 +372,7 @@ string blocker_label(const om::transport::Packed& p, size_t i) {
     static const std::map<string,string> labels{{"mount","optic mount"},{"post","post"},
         {"post_holder","post holder"},{"base","base"},{"placeholder","placeholder holder"},
         {"camera","camera body"},{"laser","laser box"},{"stand","laser stand"},
-        {"fiber_plug","fibre plug"},{"fiber_cable","fibre cable"}};
+        {"objective_adapter","objective adapter"},{"fiber_plug","fibre plug"},{"fiber_cable","fibre cable"}};
     const auto& role=p.body_roles[i];
     const auto& part=p.body_parts[i];
     if (role=="obstacle") return "the keep-out obstacle '"+p.body_names[i]+"'";
@@ -964,7 +964,7 @@ string inline_report(Value root, Records& records, size_t workers, bool primitiv
     auto out=stream();
     out << R"({"scene":)" << quote(scene.name) << R"(,"device":"cpu","dtype":"float64","rays_launched":)"
         << scene.rays_launched << R"(,"rays_escaped":)" << r.escaped << R"(,"rays_blocked":)" << r.blocked
-        << fiber_ports_json(scene) << R"(,"chief_rays":{)";
+        << interface_datums_json(scene) << R"(,"chief_rays":{)";
     double total=0;
     std::map<size_t,std::vector<size_t>> paths;
     for (size_t i=0; i<seg.ray.size(); ++i) paths[seg.ray[i]].push_back(i);

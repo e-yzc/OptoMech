@@ -14,7 +14,7 @@ from typing import TYPE_CHECKING
 
 from ..parts import catalog
 from ..parts.interfaces import adapter_threads, carrier_thread, post_thread, support_error
-from . import build
+from . import build, objectives
 from .primitives import off_table, optic_envelope, primitive_collisions, prism_footprint
 from .shapes import _corners, upright
 from .stacks import MOUNT_KEYS, _check_optic_mount, _height_range, _self_mounting, clamp_extent, retention_warning
@@ -129,7 +129,9 @@ def _candidates(el: Element, options: dict[str, list[dict]], locks: dict[str, st
     nearest: tuple[float, float, float] | None = None
     interfaces = False
     issue = None
-    for rec in carriers:
+    objective_adapters = (_role_options("objective_adapter", options, locks)
+                          if objectives.is_objective(el) else [None])
+    for rec, sleeve in product(carriers, objective_adapters):
         if rec is None:
             if not _self_mounting(el):
                 continue
@@ -140,7 +142,8 @@ def _candidates(el: Element, options: dict[str, list[dict]], locks: dict[str, st
         m = carrier["mechanical"]
         try:
             if rec is not None:
-                _check_optic_mount(el, carrier["part_number"], m, f"element '{el.name}'")
+                trial = replace(el, mount={"objective_adapter": sleeve["part_number"]}) if sleeve else el
+                _check_optic_mount(trial, carrier["part_number"], m, f"element '{el.name}'")
         except SceneError as exc:
             carrier_errors.append(str(exc))
             continue
@@ -185,7 +188,7 @@ def _candidates(el: Element, options: dict[str, list[dict]], locks: dict[str, st
                     nearest = closest if nearest is None else min(nearest, closest)
                     continue
                 for adapter, thread_warnings in threads:
-                    pieces = zip(MOUNT_KEYS, (rec, post, holder, base, adapter))
+                    pieces = zip(MOUNT_KEYS, (rec, post, holder, base, adapter, sleeve), strict=True)
                     records = {role: part for role, part in pieces if part is not None}
                     mount = {role: part["part_number"] for role, part in records.items()}
                     warnings = thread_warnings + carrier_warnings

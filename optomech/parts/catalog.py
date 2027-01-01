@@ -39,6 +39,8 @@ MECHANICAL_FIELDS = {
     "adapter": {"length"},
     "fiber_cable": {"connector", "key_width", "length", "jacket_diameter", "plug_length", "plug_front_x", "plug_diameter",
                     "tip_from_stop"},
+    "objective_adapter": {"diameter", "length", "body_front_z", "internal_thread", "external_thread",
+                          "shoulder_to_seat", "clear_aperture", "carrier_seat", "thread_depth", "thread_diameter", "shank_diameter"},
     "fiber_mount": {"diameter", "thickness", "connector", "key_width", "external_thread", "ferrule_angle_deg",
                     "plate_thickness", "plate_front_x", "body_front_x", "connector_diameter", "clear_aperture"},
     "breadboard": {"size", "thickness", "pitch", "hole_inset"},
@@ -105,6 +107,22 @@ def _check(record: dict, path: Path) -> None:
                 or not math.isclose(optical["focal_length"] * optical["magnification"], optical["tube_lens_focal_length"])
                 or not math.isclose(optical["pupil_diameter"], 2 * optical["na"] * optical["focal_length"])):
             raise CatalogError(f"{path.name}: inconsistent infinity objective specifications")
+        if "step" in mech or "shoulder_to_nose" in mech:
+            if (not all(_positive_number(mech.get(k)) for k in ("thread_length", "thread_diameter", "shoulder_to_nose", "length"))
+                    or not mech.get("external_thread")
+                    or not math.isclose(mech["length"], mech["thread_length"] + mech["shoulder_to_nose"], abs_tol=.001)):
+                raise CatalogError(f"{path.name}: inconsistent objective barrel datums")
+    if kind == "objective_adapter":
+        if (not all(_positive_number(mech.get(k)) for k in ("diameter", "length", "clear_aperture",
+                                                                    "thread_depth", "thread_diameter", "shank_diameter"))
+                or mech["clear_aperture"] >= mech["diameter"]
+                or not all(type(mech.get(k)) in (float, int) and math.isfinite(mech[k])
+                           for k in ("body_front_z", "shoulder_to_seat"))
+                or not math.isclose(mech["shoulder_to_seat"] - mech["body_front_z"], mech["length"], abs_tol=.001)
+                or mech["thread_depth"] > mech["length"] + .001
+                or mech.get("carrier_seat") not in ("front", "internal")
+                or not all(isinstance(mech.get(k), str) and mech[k].strip() for k in ("external_thread", "internal_thread"))):
+            raise CatalogError(f"{path.name}: invalid objective adapter dimensions or thread interface")
     if kind == "fiber_cable":
         if (mech.get("connector") not in ("FC/PC", "FC/APC")
                 or not all(_positive_number(mech.get(k)) for k in ("key_width", "length", "jacket_diameter",
@@ -458,6 +476,8 @@ def optic_params(record: dict) -> dict:
     """Use the same scene fields for both proposed and installed optics."""
     part_number = record["part_number"]
     if record["kind"] == "objective":
+        if "shoulder_to_nose" not in record["mechanical"]:
+            raise CatalogError(f"{part_number}: missing objective barrel datums")
         o = record["optical"]
         return {"type": "ideal_lens", "focal_length": o["focal_length"], "diameter": o["pupil_diameter"],
                 "housing_diameter": record["mechanical"]["diameter"]}

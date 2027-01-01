@@ -344,12 +344,23 @@ The importer preserves curated names and aliases and excludes ambiguous normaliz
 It checks glass indices at the d, F and C lines and tests dispersion across each published interval.
 These records describe the real refractive index only. Verify current glass availability separately.
 
-## Connector plates and measured lens rims
+## Objective barrels, connector plates and measured lens rims
 
 An [infinity objective](objectives.md) stores its air NA, magnification, tube lens
 focal length, effective focal length, estimated pupil diameter, working distance
 and parfocal length under `optical`. The physical outside diameter belongs under
 `mechanical.diameter`. A catalog objective traces as `ideal_lens`.
+Its mechanical frame has +Z toward the specimen. Supply `external_thread`,
+`thread_diameter`, `thread_length`, `shoulder_to_nose` and the total `length`.
+See [barrel profiles and exact OEM matches](objective-barrels.md).
+
+A separate `objective_adapter` provides `internal_thread`, `external_thread`,
+`thread_depth`, `thread_diameter`, `shank_diameter`, `diameter`, `length` and
+`clear_aperture`. Its positive Z axis points toward the specimen. Relative to
+the seating face, `body_front_z` is the rear limit and `shoulder_to_seat` is
+the objective bearing face. Set `carrier_seat` to `internal` for a stop at
+`thread_seat_x` or `front` for a flange at `thread_front_x`. See the
+[carrier measurements](objective-hardware.md).
 
 A `fiber_mount` takes the part slot of a detector or Gaussian source with a separate `fiber` field.
 A `fiber_cable` names a matching optical fibre, operating band and polish angle.

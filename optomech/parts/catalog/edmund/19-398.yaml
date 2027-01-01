@@ -1,0 +1,54 @@
+part_number: 19-398
+vendor: Edmund Optics
+description: External SM1 to internal RMS microscope objective adapter
+kind: objective_adapter
+mechanical:
+  external_thread: SM1
+  internal_thread: RMS
+  carrier_seat: front
+  diameter: 30.0
+  length: 16.0
+  clear_aperture: 15.0
+  body_front_z: -8.0
+  shoulder_to_seat: 8.0
+  thread_depth: 9.0
+  thread_diameter: 20.32
+  shank_diameter: 26.289
+  fit_note: The 19-398 STEP represents the RMS tap at minor diameter. Verify thread
+    engagement and shoulder contact.
+  step:
+    url: https://www.edmundoptics.eu/document/download/519774
+    origin:
+    - 0
+    - 0
+    - 0
+    x:
+    - 1
+    - 0
+    - 0
+    z:
+    - 0
+    - 0
+    - -1
+    audit:
+      checked: 2027-01-01
+      status: agrees
+      decimals: 6
+      sha256: 6a7085149fb2c60e38afb77bd87821344edc4c2088c1ba06deed56d905339db1
+      bytes: 63289
+      record: f4827dcf7c6019e7
+      measured:
+        diameter: 30.0
+        length: 16.0
+        body_front_z: -8.0
+commercial:
+  checked: '2027-01-01'
+  url: https://www.edmundoptics.eu/p/id1-sm1-male-to-olympus-rmsdin-female-step-down-adapter/46952/
+source:
+  checked: '2027-01-01'
+  url: https://www.edmundoptics.eu/document/download/519773
+  note: Drawing 19398. The SM1 end enters the carrier from the front until the central
+    flange seats. The objective bears against the opposite end. The STEP represents
+    the female thread at 19.615 mm, not the 20.32 mm RMS male envelope. Check thread
+    engagement separately.
+  drawing_sha256: 91346827b3eeb5b03e5d6c59be4e8f7aa1bfd722ff6f27daa2cc047629777f15

@@ -30,6 +30,7 @@ from typing import Any
 from .._native import native
 from ..geometry import Frame
 from ..parts import catalog
+from . import objectives
 from .articulation import installed, moving_body
 from .placement import _angle_deg as _angle_deg
 from .placement import _base_shape as _base_shape
@@ -197,7 +198,12 @@ def build(scene, *, frozen_bases: dict | None = None, assembly_hardware: bool = 
     for el in scene.elements:
         if el.type == "ideal_lens" and el.part:
             out["diagnostics"].append(f"'{el.name}': ideal objective pupil. Position is the thin lens plane. "
-                                      "Barrel placement and aberrations are omitted.")
+                                      "Aberrations and internal barrel clipping are omitted.")
+            if el.mount:
+                out["shapes"].append(objectives.adapter_shape(el))
+            for pn in [el.part, (el.mount or {}).get("objective_adapter"), (el.mount or {}).get("optic_mount")]:
+                if pn and (note := catalog.load_part(pn)["mechanical"].get("fit_note")):
+                    out["diagnostics"].append(f"'{el.name}': {note}")
         if el.fiber_port and el.fiber_port.cable:
             from .fiber import port_shapes
 
@@ -285,7 +291,7 @@ def build(scene, *, frozen_bases: dict | None = None, assembly_hardware: bool = 
         if warning := retention_warning(el, mount):
             out["diagnostics"].append(f"'{el.name}': {mount_pn}. {warning}")
         limit = mount.get("max_optic_thickness")
-        if "min_optic_thickness" in mount and contact_thickness(el) is None:
+        if not objectives.is_objective(el) and "min_optic_thickness" in mount and contact_thickness(el) is None:
             out["diagnostics"].append(f"'{el.name}': verify at least {mount['min_optic_thickness']:g} mm "
                                       f"of material at the contact points of {mount_pn}.")
         if limit is not None and el.type in HELD_FLAT and held_thickness(el, mount) is None:
@@ -393,6 +399,9 @@ def build(scene, *, frozen_bases: dict | None = None, assembly_hardware: bool = 
             "post_position_mm": [round(x, 3), round(y, 3)],
             "tilt_deg": round(tilt, 4), "adjust_range_deg": adjust,
         }
+        if objectives.is_objective(el):
+            out["assemblies"][el.name]["mount_offset_mm"] = body_off
+            out["diagnostics"].append(f"'{el.name}': remove the retaining ring and verify both threaded seats.")
         if el.type == "detector" and el.part and catalog.load_part(el.part)["kind"] == "fiber_mount":
             out["assemblies"][el.name]["mount_offset_mm"] = body_off
             out["diagnostics"].append(f"'{el.name}': remove the retaining ring for {el.part}. "
@@ -430,7 +439,7 @@ def build(scene, *, frozen_bases: dict | None = None, assembly_hardware: bool = 
 
 # ---------------------------------------------------------------- what follows from a stack out of reach
 
-_STACK_ROLES = ("base", "post_holder", "post", "adapter", "mount", "camera", "placeholder", "optic")
+_STACK_ROLES = ("base", "post_holder", "post", "adapter", "mount", "objective_adapter", "camera", "placeholder", "optic")
 
 
 def follows_from_reach(collision: dict, built: dict) -> bool:

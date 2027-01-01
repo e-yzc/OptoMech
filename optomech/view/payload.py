@@ -65,6 +65,14 @@ def _depth(el: Element) -> float:
 def _profile(el: Element, steps: int = 24) -> list[list[float]]:
     """Closed (radius, height along the axis) outline, relative to the element position."""
     a = el.outer_radius
+    if el.type == "ideal_lens" and el.part:
+        from ..mechanics.objectives import shoulder
+
+        m = catalog.load_part(el.part)["mechanical"]
+        datum = shoulder(el)
+        rear, r = datum - m["thread_length"], m["thread_diameter"]/2
+        profile = m.get("barrel_profile", [(0, m["diameter"]), (m["shoulder_to_nose"], m["diameter"])])
+        return [[0., rear], [r, rear], [r, datum], *[[d/2, datum+z] for z, d in profile], [0., datum+m["shoulder_to_nose"]]]
     radii = [a * i / steps for i in range(steps + 1)]
     if el.type == "lens":
         s1, s2 = el.surfaces[0], el.surfaces[-1]
@@ -941,7 +949,9 @@ def build_payload(scene: Scene, res: TraceResult, max_rays: int = 400, max_spot:
         "table": {**mech["table"], "vendor": has_cad and _has_body(mech["table"]["part"])} if mech["table"] else None,
         # `vendor` says a vendor body can be drawn in place of the simplified shape, at `anchor` turned by `yaw` (and
         # raised by `pitch`); a `piece` is the part of it on one side of part-frame x = `split`
-        "shapes": [_shape_payload(s, vendor=has_cad) for s in mech["shapes"]],
+        # The complete vendor carrier includes a loose retaining ring removed for an objective.
+        "shapes": [_shape_payload(s, vendor=has_cad and not (
+            s.role == "mount" and "objective_adapter" in mech["assemblies"].get(s.owner, {}))) for s in mech["shapes"]],
     }
 
 
