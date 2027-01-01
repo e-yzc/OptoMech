@@ -127,6 +127,12 @@ class SurfaceDerivatives:
             v["surface"] > stop or (v["surface"] == stop and v["vary"] == "thickness")
             for v in self.variables
         ) and (self.constraint is None or self.constraint["surface"] > stop)
+        # The fixed-launch tangent kernel omits changes in pupil diameter
+        # and in the primary marginal ray's intersection at the stop.
+        if problem.spec.image_fno is not None or (
+            problem.spec.aiming == "iterative" and problem.spec.aiming_reference == "marginal"
+        ):
+            self.enabled = self.cacheable = False
 
     def directions(self, trace):
         waves = trace.system.wavelengths_nm

@@ -49,8 +49,19 @@ def validate_geometry(spec: Prescription) -> Scene:
     return scene_from_dict(to_bench(spec))
 
 
-def load_prescription(path: str | Path) -> Prescription | System:
-    if Path(path).suffix.lower() in (".zmx", ".zar", ".seq", ".json"):
+def load_prescription(
+    path: str | Path, *, aiming: str | None = None, material_overrides: dict[str, str] | None = None,
+) -> Prescription | System:
+    if Path(path).suffix.lower() == ".json":
+        from ..sequential.exchange import read_system
+
+        system = read_system(Path(path), [], aiming=aiming, material_overrides=material_overrides)
+        if system.import_warnings or aiming is not None:
+            return system
+        return _ordered(system)
+    if material_overrides or aiming is not None:
+        raise SceneError("import overrides require Optiland JSON")
+    if Path(path).suffix.lower() in (".zmx", ".zar", ".seq"):
         return _load_system(Path(path))
     try:
         data = load_yaml(Path(path).read_text(encoding="utf-8"))

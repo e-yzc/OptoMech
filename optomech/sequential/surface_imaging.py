@@ -71,6 +71,7 @@ def reference_sphere(trace, i, rays, *, offset=0.0, origin=None, chief=0):
 
 def _unrestricted(prepared):
     trace = prepared.surface_trace
+    trace.system.require_basic_faces("surface diffraction")
     if trace.system.surfaces[-1].semi_diameter is None:
         return trace
     # An image-plane field stop crops a formed image. It cannot vignette

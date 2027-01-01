@@ -1090,7 +1090,7 @@ MCP: `import_lens_file(file_path, part_number, vendor, output_path, element, rev
 ## sequential-convert
 
 ```
-optomech sequential-convert FILE -o OUTPUT [--native] [--strict]
+optomech sequential-convert FILE -o OUTPUT [--native] [--strict] [--aiming paraxial|iterative] [--material NAME=MODEL]
 ```
 
 Select the destination by extension. Use the full CLI for this command.
@@ -1099,7 +1099,24 @@ for supported geometry, units and limits. The default YAML output retains the
 ordered surface table. Use `--native` for traceable singlet YAML and `--strict`
 to reject conversion warnings. Existing files are protected.
 
-MCP uses `convert_sequential(file_path, output_path, native=False, strict=False)`.
+For Optiland 0.7.1 JSON, check the aiming mode in the original design. Its
+serializer can omit the strategy. To solve for stop intercepts through a
+powered front group, use `--aiming iterative`. Repeat `--material` for each
+input name that needs an explicit dispersion model.
+
+```sh
+uv run optomech sequential-convert wide.json -o wide.yaml --aiming iterative --material SF1=SCHOTT-SF1
+uv run optomech sequential wide.yaml --rays 257
+```
+
+Here the local `SCHOTT-SF1` alias selects SCHOTT. Use `SF1=HIKARI-SF1` for HIKARI.
+For calcium fluoride, `CAF2=CaF2-Daimon-20` selects the Daimon model at
+20 °C. Check the reported dispersion sources and indices at the prescription
+wavelengths. An override applies to every occurrence of the input name.
+
+MCP uses `convert_sequential(file_path, output_path, native=False, strict=False,
+aiming=None, material_overrides=None)`. Pass a mapping such as
+`{"CAF2": "CaF2-Daimon-20"}` for `material_overrides`.
 
 ## sequential
 

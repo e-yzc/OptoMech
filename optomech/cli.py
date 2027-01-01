@@ -56,10 +56,21 @@ def _cmd_tolerance(args) -> dict:
         raise SceneError(str(exc)) from exc
 
 
+def _material_overrides(entries):
+    overrides = {}
+    for value in entries or ():
+        name, _, model = value.partition("=")
+        if not name or not model or name in overrides:
+            raise SceneError("use --material NAME=MODEL once per input name")
+        overrides[name] = model
+    return overrides
+
+
 def _cmd_convert(args) -> dict:
     from .sequential.exchange import convert
 
-    return convert(args.source, args.output, native=args.native, strict=args.strict)
+    return convert(args.source, args.output, native=args.native, strict=args.strict,
+                   aiming=args.aiming, material_overrides=_material_overrides(args.material))
 
 
 def _cmd_sequential(args) -> dict:
@@ -91,7 +102,9 @@ def _cmd_sequential(args) -> dict:
             raise SceneError(f"cannot read configurations: {exc}") from None
         if not configurations:
             raise SceneError("expected a nonempty configuration mapping")
-    spec, report = run_design(load_prescription(args.scene), optimize=args.optimize is not None,
+    imported = load_prescription(args.scene, aiming=args.aiming if Path(args.scene).suffix.lower() == ".json" else None,
+                                 material_overrides=_material_overrides(args.material))
+    spec, report = run_design(imported, optimize=args.optimize is not None,
                               imaging=args.imaging or args.png is not None, export_only=args.export_only,
                               rays=args.rays, batch_size=args.batch_size, samples=args.samples,
                               defocus_mm=args.defocus_mm, weights=args.weights, field_deg=args.field_deg,
@@ -518,6 +531,7 @@ def main(argv: list[str] | None = None) -> int:
     conv.add_argument("-o", "--output", required=True)
     conv.add_argument("--native", action="store_true", help="require air-spaced singlet YAML for bench export")
     conv.add_argument("--strict", action="store_true", help="fail on conversion warnings")
+    conv.add_argument("--aiming", choices=("paraxial", "iterative"), help="set the imported aiming mode")
 
     seq = command("sequential", _cmd_sequential, help="trace, optimize or image a lens prescription")
     seq.add_argument("scene")
@@ -532,6 +546,9 @@ def main(argv: list[str] | None = None) -> int:
     seq.add_argument("--configurations", metavar="CASES.yaml", help="trace named surface overrides")
     seq.add_argument("--aiming", choices=("paraxial", "iterative"),
                      help="override pupil aiming, iterative targets the physical stop")
+    for command_parser in (seq, conv):
+        command_parser.add_argument("--material", action="append", metavar="NAME=MODEL",
+                                    help="select a local dispersion model for an Optiland JSON name (repeatable)")
     seq.add_argument("--imaging", action="store_true", help="compute the diffraction PSF and MTF")
     seq.add_argument("--samples", type=int, default=128, help="pupil samples per side for imaging")
     seq.add_argument("--geometry-only", action="store_true",

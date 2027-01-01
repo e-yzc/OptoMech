@@ -23,12 +23,55 @@ def test_window_exact_aiming_and_phase():
     points = np.array([[0, 0], [0, 1], [-1, 0], [0.35, 0.75]])
     info = trace.aim(0, (25.0, 0.0), points)
     assert info["converged"].all() and np.all(info["iterations"] > 0)
+    assert not info["recovered"].any()
     np.testing.assert_allclose(info["entrance_xy_mm"], points * 2 + [delta, 0], atol=3e-12, rtol=0)
     np.testing.assert_allclose(info["stop_xy_mm"], points * 2, atol=3e-12, rtol=0)
     rows = trace.sample(0, (25.0, 0.0), points)
     assert np.all(rows[:, 8] == 0)
     np.testing.assert_allclose(rows[:, :2], points * 2 + [20 * math.tan(angle), 0], atol=3e-12, rtol=0)
     np.testing.assert_allclose(rows[:, 6] - rows[0, 6], 2 * points[:, 0] * math.sin(angle), atol=3e-12, rtol=0)
+
+
+@pytest.mark.parametrize("field", [(0, 85), (-85, 0), (80, -80)])
+def test_grazing_window_curved_stop(field, monkeypatch):
+    # All paraxial starts miss this small sphere. A plane refraction and
+    # index-matched stop give a closed-form inverse including stop sag.
+    system = _system(
+        Face(thickness=6, material=1.5),
+        Face(radius=5, stop=True, semi_diameter=0.5, thickness=20, material=1.5),
+    )
+    trace = SurfaceTrace(system, 1031)
+    slopes = np.tan(np.deg2rad(field))
+    sec = math.hypot(*slopes, 1)
+    incident = slopes / sec
+    transmitted = incident / 1.5
+    cosine = math.sqrt(1 - transmitted @ transmitted)
+    refracted_slopes = transmitted / cosine
+    points = np.array([[0, 0], [1, 0], [0, -1], [-0.3, 0.7]])
+    target = 0.5 * points
+    sag = 5 - np.sqrt(25 - np.sum(target**2, axis=1, keepdims=True))
+    front = target - (6 + sag) * refracted_slopes
+    offsets = front + 4 * slopes
+    info = trace.aim(0, field, points)
+    assert info["recovered"].all() and (info["status"] == "success").all()
+    assert (info["initial_status"] == "invalid_launch").all()
+    assert (info["first_failed_surface"] == 2).all()
+    np.testing.assert_allclose(info["entrance_xy_mm"], offsets, atol=2e-12, rtol=0)
+    np.testing.assert_allclose(info["stop_xy_mm"], target, atol=1e-12, rtol=0)
+    rows = trace.sample(0, field, points)
+    assert (rows[:, 8] == 0).all()
+    np.testing.assert_allclose(rows[:, :2], front + 26 * refracted_slopes, atol=2e-12, rtol=0)
+    opl = offsets @ incident - trace.launch * sec + 1.5 * 26 / cosine
+    np.testing.assert_allclose(rows[:, 6], opl, atol=3e-12, rtol=0)
+
+    def block(batch, workers):
+        monkeypatch.setenv("OPTOMECH_NUM_THREADS", str(workers))
+        report = trace.trace([field], batch_size=batch, detailed=False, geometry_only=False)
+        return report["by_source"]["source_1"]
+
+    row = block(7, 1)
+    assert row == block(1031, 4)
+    assert row["hits"] == row["aiming"]["recovered"] == 1031
 
 
 def test_finite_aiming_curved_stop():
@@ -85,6 +128,10 @@ def test_unreachable_stop_and_invalid_samples():
     assert row["missed"] == row["aiming"]["failed"] == 3
     assert row["hits"] == row["power"] == 0
     assert np.all(row["rays"][:, 8] == 4)
+    failed = trace.aim(0, (0, 0), [[0, 0]])
+    assert failed["status"][0] == "invalid_launch"
+    assert failed["first_failed_surface"][0] == 2
+    assert not failed["recovered"][0]
     with pytest.raises(SceneError, match="unit pupil"):
         trace.sample(0, (0.0, 0.0), [[0.8, 0.8]])
     with pytest.raises(SceneError, match="semi_diameter"):

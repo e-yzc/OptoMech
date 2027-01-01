@@ -241,12 +241,16 @@ def check_scene(scene_yaml: str | None = None, scene_path: str | None = None) ->
             "table": scene.table["part"] if scene.table else None}
 
 
-def _prescription(scene_yaml, scene_path):
+def _prescription(scene_yaml, scene_path, aiming=None, material_overrides=None):
     from .scene import load_prescription, prescription_from_dict
 
     _require_scene_input(scene_yaml, scene_path)
     if scene_path is not None:
-        return load_prescription(_user_path(scene_path))
+        path = _user_path(scene_path)
+        return load_prescription(path, aiming=aiming if Path(path).suffix.lower() == ".json" else None,
+                                 material_overrides=material_overrides)
+    if material_overrides:
+        raise SceneError("material overrides require Optiland JSON input")
     try:
         return prescription_from_dict(load_yaml(scene_yaml))
     except yaml.YAMLError as exc:
@@ -254,12 +258,15 @@ def _prescription(scene_yaml, scene_path):
 
 
 @_tool
-def convert_sequential(file_path: str, output_path: str, native: bool = False, strict: bool = False) -> dict[str, Any]:
+def convert_sequential(file_path: str, output_path: str, native: bool = False, strict: bool = False,
+                       aiming: str | None = None, material_overrides: dict[str, str] | None = None) -> dict[str, Any]:
     """Convert a fixed sequential system between OptoMech YAML, Zemax ZMX, CODE V SEQ and Optiland JSON.
-    Use native for traceable singlet YAML. Strict rejects warnings. The output must be a new file."""
+    Use native for traceable singlet YAML. Strict rejects warnings. The output must be a new file.
+    Set aiming to paraxial or iterative. For Optiland JSON map input names to models with material_overrides."""
     from .sequential.exchange import convert
 
-    return convert(_user_path(file_path), _user_path(output_path), native=native, strict=strict)
+    return convert(_user_path(file_path), _user_path(output_path), native=native, strict=strict,
+                   aiming=aiming, material_overrides=material_overrides)
 
 
 @_tool
@@ -270,6 +277,7 @@ def sequential_design(scene_yaml: str | None = None, scene_path: str | None = No
                       fields_deg: list[list[float]] | None = None, geometry_only: bool = False,
                       strategy: str | None = None, focus_gap_mm: list[float] | None = None,
                       configurations: dict[str, Any] | None = None, aiming: str | None = None,
+                      material_overrides: dict[str, str] | None = None,
                       draft_rays: int | None = None) -> dict[str, Any]:
     """Trace a prescription in surface order. Air-spaced singlets also return bench_yaml.
     For surfaces set aiming="iterative" to aim at the physical stop. Use optimize to apply
@@ -287,7 +295,7 @@ def sequential_design(scene_yaml: str | None = None, scene_path: str | None = No
     from .sequential.design import prescription_data, run_design
     from .sequential.model import Prescription
 
-    spec = _prescription(scene_yaml, scene_path)
+    spec = _prescription(scene_yaml, scene_path, aiming, material_overrides)
     spec, report = run_design(spec, optimize=optimize, imaging=imaging, export_only=export_only,
                               rays=rays, batch_size=batch_size, samples=samples, defocus_mm=defocus_mm,
                               weights=weights, field_deg=field_deg, fields_deg=fields_deg, geometry_only=geometry_only,

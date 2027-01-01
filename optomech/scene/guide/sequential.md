@@ -303,6 +303,36 @@ exchange dictionaries directly via `from_optiland(optic.to_dict())` and
 `Optic.from_dict(to_optiland(system))`. Import the adapters from
 `optomech.sequential.exchange`.
 
+Optiland JSON accepts `EPD` or `imageFNO`. For a centered rotationally
+symmetric system, `image_fno` in surface YAML fixes the image-space F-number.
+The entrance pupil diameter is the magnitude of the image-space effective
+focal length at the primary wavelength divided by that F-number. It is
+recomputed on configuration and optimization changes. An afocal system
+needs an explicit diameter. Surface YAML and JSON retain the definition.
+ZMX, SEQ and singlet exports freeze the diameter and issue a warning.
+
+Optiland can omit its aiming strategy when saving JSON. A field at least
+30° from the axis triggers an import warning if no mode is recorded or
+supplied. Confirm the original mode, especially for wide-angle objectives.
+The JSON extension `optomech_aiming` preserves the mode and reference on
+an OptoMech round trip. Optiland itself may ignore or drop that extension.
+
+```sh
+uv run optomech sequential-convert wide.json -o wide.yaml --aiming iterative --material SF1=SCHOTT-SF1
+uv run optomech sequential objective.json --material CAF2=CaF2-Daimon-20
+```
+
+Python `from_optiland` and `convert`, and MCP `convert_sequential` and
+`sequential_design`, accept `aiming="iterative"` and
+`material_overrides={"CAF2": "CaF2-Daimon-20"}`. Overrides apply to all
+occurrences of the input name. The importer checks catalog and reference
+selectors and reports unresolved glasses together. Unqualified legacy F5,
+LF5, SF1, SF4 and SF15 select SCHOTT with a warning. Select e.g.
+`HIKARI-SF4` for the HIKARI record. Unqualified CaF2 uses Malitson with a
+warning. Strict material matching rejects these ambiguous selections.
+Inspect `dispersion` in conversion and surface trace reports for each model,
+source, valid range and indices in wavelength order.
+
 YAML output defaults to `kind: sequential-surfaces`. The first row is the
 object and the last is the image. Each surface specifies the signed radius,
 distance to the next vertex (`thickness`), medium after refraction (`material`,
@@ -316,8 +346,9 @@ in degrees. Both tables have relative weights. See
 ## Trace a surface table
 
 Use the full CLI (`dist/cli-cad`) or run from source. The same command reads
-surface YAML, ZMX, SEQ and Optiland JSON. Input that raises conversion warnings
-must be reviewed with `sequential-convert` before tracing. The native ordered
+surface YAML, ZMX, SEQ and Optiland JSON. Review JSON `import_warnings`
+in the trace report. Review ZMX or SEQ conversion warnings with
+`sequential-convert` before tracing. The native ordered
 kernel traces each interface directly, including the glass-to-glass boundary
 inside a cemented group. Use `--native` on conversion only when you need
 air-spaced singlet YAML for bench conversion.
@@ -353,6 +384,17 @@ cosines, power, optical path, physical row index and status (0 detected,
 * A numeric material sets a constant index. Adding `abbe` specifies a d-line
   index and Abbe number for the Buchdahl dispersion approximation. A polynomial
   asphere needs a finite circular semi-diameter.
+* Set `radius_y` for an Optiland 0.7.1 biconic. The x meridian uses `radius`
+  and `conic`, and the y meridian uses `radius_y` and `conic_y`. The two conic
+  sags add independently. Use an explicit entrance pupil diameter. A biconic
+  ahead of the stop gives separate pupil positions in `entrance_pupil_z_xy_mm`
+  and the x position in `entrance_pupil_z_mm`.
+* An annulus transmits rays from `inner_radius` to `semi_diameter`, including
+  both rims. A spider uses `spider_vanes` equally spaced opaque arms starting
+  along local +x. Set their full `spider_width` and optional
+  `spider_offset_mm: [x, y]`. A spider alone has no outer edge. To export a
+  circular opening and a spider to Optiland, use two consecutive plane rows
+  with zero separation in the same medium.
 * `decenter_mm: [x, y]` and `tilt_deg: [rx, ry, rz]` transform
   a single face. Changes up to and including the stop require iterative aiming.
   A `coordinate_break: true` row changes the frame for
@@ -375,8 +417,11 @@ an axial system, an unrestricted sensor and all weighted rays reaching it.
 MCP `sequential_design` accepts `configurations` or `optimize=true` with
 `focus_gap_mm=[10, 200]`.
 
+Surface YAML and Optiland JSON support biconics, annuli and spiders for
+geometric tracing and irradiance. Singlet, ZMX and SEQ export, surface
+optimization, tolerancing and diffraction do not support these rows.
 Use `--strict` to reject conversion warnings. Vendor macros, solves,
-configuration tables, arbitrary coating stacks, noncircular apertures
+configuration tables, arbitrary coating stacks, other noncircular apertures
 and non-sequential objects remain outside this exchange. CODE V export
 supports even terms from A4 through A20. Check glass names, apertures and
 ray results in the destination program before relying on a conversion.
@@ -385,16 +430,28 @@ ray results in the destination program before relying on a conversion.
 
 Set `aiming: iterative` on the surface table or pass `--aiming iterative`
 to `sequential`. The default is `paraxial`. Iterative aiming samples the
-physical stop disk uniformly in area. Its finite `semi_diameter` sets the
-target radius even when the entrance pupil diameter suggests another size.
+stop disk uniformly in area. With `aiming_reference: stop` the physical
+`semi_diameter` sets the target radius. With `aiming_reference: marginal`
+the on-axis primary ray at the positive y edge of the entrance pupil
+sets `aiming_radius_mm` at the stop for every wavelength. Optiland imports
+use this reference for implicit stops and explicit iterative imports.
+This calculation leaves physical clipping apertures unchanged.
+Native tolerancing requires a fixed pupil and physical stop reference.
 The native solver starts at the paraxial pupil, traces to the stop in its
 local frame and adjusts each launch by damped Newton iteration. For a finite
 object, this changes ray direction. At infinity it changes the launch point.
-The nominal paraxial pupil must be finite.
+The nominal paraxial pupil must be finite. At wide fields the initial
+chief ray can miss an interface or undergo total internal reflection.
+If the direct solve fails, the solver follows the chief ray from smaller
+field angles in adaptive steps. It uses that solution to retry failed
+pupil samples independently, so sample order and batch size do not
+affect the result.
 
 Inspect `by_source.source_1.aiming` for counts, maximum iteration count and
-maximum residual among successful rays. The solver allows 16 iterations
-and targets a residual in mm of at most 1e-12 times the larger of one and
+maximum residual among successful rays. The `recovered` count includes
+converged rays that needed a retry. Each Newton solve allows 16 iterations.
+Iteration counts include retries and, for the chief ray, intermediate fields.
+The target residual in mm is at most 1e-12 times the larger of one and
 the stop radius in mm. Failed rays count as missed. All clear apertures
 apply on the final trace, so a converged ray can still clip.
 
@@ -403,6 +460,14 @@ reports the real chief and marginal launch offsets, stop hits, iteration
 counts, residuals and convergence for the first wavelength at 6° vertical
 field. Use `sample` with the same arguments for detailed ray rows in the
 configured aiming mode. Pupil coordinates lie in the unit disk.
+
+Compare `initial_status` with `status` to see how each ray fared before
+and after retries. A successful solve reports `success`. Failures can be
+an invalid starting projection (`invalid_launch`), an invalid derivative
+sample (`probe_failed`), a singular Jacobian (`singular`), no improving
+step (`stalled`) or an exhausted iteration budget (`iteration_limit`).
+For a failed initial solve, `first_failed_surface` identifies the first
+surface that rejected a trial projection. Zero means no such rejection.
 
 ## Optimize and image a surface table
 

@@ -43,6 +43,10 @@ def glass_name(name: str | None) -> tuple[str | None, bool]:
         return None, True
     raw = name.strip("'\"").strip()
     upper = raw.upper()
+    # A catalog-qualified record takes precedence over stripping the
+    # suffix, e.g. SF4_HIKARI and SF4_SCHOTT have different dispersions.
+    if "_" in upper and materials.is_known(raw) and upper.rsplit("_", 1)[1] in _CATALOG_SUFFIXES:
+        return materials.resolve(raw), True
     base = upper
     if "_" in upper and upper.rsplit("_", 1)[1] in _CATALOG_SUFFIXES:
         base = upper.rsplit("_", 1)[0]

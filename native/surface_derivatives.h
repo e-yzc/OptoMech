@@ -306,7 +306,7 @@ inline bool bundle(const std::vector<Face>& faces,const std::vector<Variable>& v
             if (aimer) {
                 const auto aim=aimer->solve(point);
                 if (!aim.converged) return false;
-                ray=beam.start(aim.input[0],aim.input[1],incident);
+                ray=aimer->start(aim.input,incident,z);
             } else {
                 const double u=point[0]*pupil*0.5,v=point[1]*pupil*0.5;
                 ray=beam.start(u,v,incident);

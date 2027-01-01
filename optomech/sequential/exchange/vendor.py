@@ -237,6 +237,8 @@ def _zemax_faces(system: System) -> list[Face]:
 
 
 def write_vendor(system: System, zemax: bool) -> str:
+    system.require_basic_faces("vendor export")
+
     def values(nums):
         return " ".join(format(v, ".17g") for v in nums)
 

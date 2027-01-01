@@ -108,6 +108,7 @@ Generated from the [dispersion records](../../parts/materials.yaml). Use these n
 | `BSM9` | 0.3 | 2.4 | glass/ohara |
 | `BSM93` | 0.334 | 2.325 | glass/ohara |
 | `CaF2` | 0.23 | 9.7 | main/CaF2 |
+| `CaF2-Daimon-20` | 0.138 | 2.326 | main/CaF2 |
 | `calcite` | 0.204 | 2.172 | main/CaCO3 |
 | `calcite-e` | 0.204 | 2.172 | main/CaCO3 |
 | `crystal quartz` | 0.198 | 2.0531 | main/SiO2 |
@@ -328,6 +329,7 @@ Generated from the [dispersion records](../../parts/materials.yaml). Use these n
 | `F2G12` | 0.39 | 2.5 | glass/schott |
 | `F2HT` | 0.32 | 2.5 | glass/schott |
 | `F4GTI` | 0.365 | 2.325 | glass/cdgm |
+| `F5` | 0.32 | 2.5 | glass/schott |
 | `F7` | 0.365 | 1.014 | glass/cdgm |
 | `FC5` | 0.36501 | 1.01398 | glass/hoya |
 | `FCD1` | 0.36501 | 1.01398 | glass/hoya |
@@ -563,6 +565,11 @@ Generated from the [dispersion records](../../parts/materials.yaml). Use these n
 | `H-ZPK3` | 0.302 | 2.325 | glass/cdgm |
 | `H-ZPK5` | 0.302 | 2.325 | glass/cdgm |
 | `H-ZPK7` | 0.302 | 2.325 | glass/cdgm |
+| `HIKARI-F5` | 0.4 | 0.7 | glass/hikari |
+| `HIKARI-LF5` | 0.4 | 0.7 | glass/hikari |
+| `HIKARI-SF1` | 0.4 | 0.7 | glass/hikari |
+| `HIKARI-SF15` | 0.4 | 0.7 | glass/hikari |
+| `HIKARI-SF4` | 0.4 | 0.7 | glass/hikari |
 | `J-BAF10` | 0.365015 | 2.05809 | glass/hikari |
 | `J-BAF11` | 0.365015 | 2.05809 | glass/hikari |
 | `J-BAF12` | 0.365015 | 2.05809 | glass/hikari |
@@ -973,6 +980,7 @@ Generated from the [dispersion records](../../parts/materials.yaml). Use these n
 | `LASFH6` | 0.4 | 0.7 | glass/hikari |
 | `LASFN9` | 0.365 | 2.5 | glass/schott |
 | `LBC3N` | 0.36501 | 1.01398 | glass/hoya |
+| `LF5` | 0.32 | 2.325 | glass/schott |
 | `LF5G15` | 0.38 | 2.5 | glass/schott |
 | `LF5G19` | 0.4 | 2.5 | glass/schott |
 | `LF5HTi` | 0.31 | 2.5 | glass/schott |
@@ -1485,11 +1493,14 @@ Generated from the [dispersion records](../../parts/materials.yaml). Use these n
 | `sapphire` | 0.2 | 5.0 | main/Al2O3 |
 | `sapphire-e` | 0.2 | 5.0 | main/Al2O3 |
 | `SF03` | 0.4 | 0.7 | glass/hikari |
+| `SF1` | 0.35 | 2.5 | glass/schott |
 | `SF10` | 0.38 | 2.5 | glass/schott |
 | `SF11` | 0.39 | 2.5 | glass/schott |
 | `SF12` | 0.4 | 0.7 | glass/hikari |
 | `SF13` | 0.4 | 0.7 | glass/hikari |
+| `SF15` | 0.37 | 2.5 | glass/schott |
 | `SF2` | 0.35 | 2.5 | glass/schott |
+| `SF4` | 0.365 | 2.5 | glass/schott |
 | `SF5` | 0.35 | 2.5 | glass/schott |
 | `SF56A` | 0.37 | 2.5 | glass/schott |
 | `SF57` | 0.37 | 2.5 | glass/schott |

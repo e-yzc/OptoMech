@@ -51,6 +51,21 @@ def test_signed_detector_distance_closed_form():
     np.testing.assert_allclose(trial.columns[:, 0], expected, atol=1e-14)
 
 
+def test_grazing_stop_continuation_derivative():
+    # The paraxial launch misses the stop. Following the solved chief
+    # preserves the refracted slope when only the sensor distance changes.
+    spec = System("grazing window", 4, [550], [
+        Face(thickness=math.inf), Face(thickness=6, material=1.5),
+        Face(radius=5, stop=True, semi_diameter=.5, thickness=20, material=1.5), Face(),
+    ], aiming="iterative", fields_deg=[[0, 85]], optimize=dict(
+        variables=[var(2, "thickness", 10, 30)],
+        objectives=[dict(measure="centroid_y_mm")]))
+    p, x = problem(spec)
+    trial = compare(p, x)
+    slope = math.tan(math.asin(math.sin(math.radians(85)) / 1.5))
+    np.testing.assert_allclose(trial.columns[:, 0], [20 * slope], atol=1e-12)
+
+
 @pytest.mark.parametrize("distance", [math.inf, 80.0])
 @pytest.mark.parametrize("aiming", ["iterative", "paraxial"])
 def test_moving_entrance_pupil_and_powered_stop(distance, aiming):

@@ -11,6 +11,7 @@ import numpy as np
 from .._native import native, workers
 from ..scene.model import Aperture, Element, Scene, Source, Surface
 from ..scene.values import SceneError
+from .exchange.materials import dispersion_report
 from .exchange.model import Face, System
 
 
@@ -39,7 +40,8 @@ def _launch_depth(face: Face, pupil: float) -> float:
     # The conic sag denominator is at least one wherever the surface is real.
     # Keeping only negative terms bounds the depth even for a nonmonotonic sag.
     try:
-        depth = max(0.0, -1 / face.radius) * radius**2
+        # For separable biconics, x² + y² <= radius² bounds both terms together.
+        depth = max(0.0, -1 / face.radius, -1 / (face.radius_y or math.inf)) * radius**2
         for order, coefficient in enumerate([face.a2, *face.asphere], 1):
             if coefficient < 0:
                 depth -= coefficient * radius ** (2 * order)
@@ -82,7 +84,7 @@ class SurfaceTrace:
         self.stop = stops[0]
         self.iterative = spec.aiming == "iterative"
         stop_radius = spec.surfaces[self.stop].semi_diameter
-        if self.iterative and not stop_radius:
+        if self.iterative and spec.aiming_reference == "stop" and not stop_radius:
             raise SceneError("iterative aiming requires a finite semi_diameter on the stop")
         self.pupil = spec.entrance_pupil_mm
         if self.pupil is None:
@@ -113,6 +115,12 @@ class SurfaceTrace:
         self.image_frame = frames[-1]
         self.stop_index = self.numbers.index(self.stop)
         faces = [spec.surfaces[i] for i in self.numbers]
+        self.shapes = [
+            (1 / s.radius_y if s.radius_y is not None else None, s.conic_y, s.inner_radius,
+             s.spider_vanes, s.spider_width, *s.spider_offset_mm)
+            for s in faces
+        ] if any(s.extended for s in faces) else []
+        split = any(s.radius_y is not None for s in faces[:self.stop_index])
         self.a2 = [s.a2 for s in faces]
         self.mirror = [s.mirror for s in faces]
         self.throughput = [_weight(s, i) for i, s in zip(self.numbers, faces)]
@@ -122,6 +130,7 @@ class SurfaceTrace:
         geometry = np.array([row + [0.0] * (width - len(row)) for row in rows], dtype=np.float64)
         self.tables = []
         self.pupils = []
+        self.pupils_y = []
         for wavelength in spec.wavelengths_nm:
             table = geometry.copy()
             n = _index(obj, wavelength, 0)
@@ -134,11 +143,31 @@ class SurfaceTrace:
             self.tables.append(table)
             try:
                 self.pupils.append(native.ordered_pupil_z(table, self.stop_index, self.a2, self.mirror))
+                if split:
+                    meridian = table.copy()
+                    for r, s in zip(meridian, faces, strict=True):
+                        if s.radius_y is not None:
+                            r[1] = 1 / s.radius_y
+                    self.pupils_y.append(native.ordered_pupil_z(meridian, self.stop_index, self.a2, self.mirror))
             except ValueError as exc:
                 raise SceneError(f"entrance pupil at {wavelength:g} nm: {exc}") from None
         total = math.fsum(spec.wavelength_weights)
         self.powers = [w / total for w in spec.wavelength_weights]
         self.chief_ray_ids = {f"source_{i + 1}": i * rays for i in range(len(self.tables))}
+        self.aiming_radius_mm = stop_radius if spec.aiming_reference == "stop" else None
+        if self.iterative:
+            self._target_radius()
+
+    def _target_radius(self):
+        if self.aiming_radius_mm is None and self.system.aiming_reference == "marginal":
+            try:
+                self.aiming_radius_mm = native.ordered_stop_radius(
+                    self.tables[self.system.primary - 1], self.stop_index, self.a2, self.mirror,
+                    self.launch, self.distance, self.pupil, self.frames, self.shapes,
+                )
+            except ValueError as exc:
+                raise SceneError(f"marginal aiming reference: {exc}") from None
+        return self.aiming_radius_mm or 0.0
 
     def _points(self, i, field, xy):
         from .design import normalize_fields
@@ -166,12 +195,19 @@ class SurfaceTrace:
         """
         field, points = self._points(i, field, xy)
         data = self.run(i, field, 65536, samples=points, aim_detail=True)
+        statuses = np.array(
+            ["success", "invalid_launch", "probe_failed", "singular", "stalled", "iteration_limit"], dtype=object
+        )
         return dict(
             entrance_xy_mm=data[:, :2],
             stop_xy_mm=data[:, 2:4],
             residual_mm=data[:, 4],
             iterations=data[:, 5].astype(int),
-            converged=data[:, 6].astype(bool),
+            converged=data[:, 6] == 0,
+            status=statuses[data[:, 6].astype(int)],
+            initial_status=statuses[data[:, 7].astype(int)],
+            first_failed_surface=np.array([0, *self.numbers])[data[:, 8].astype(int)],
+            recovered=(data[:, 6] == 0) & (data[:, 7] != 0),
         )
 
     def run(
@@ -217,16 +253,19 @@ class SurfaceTrace:
                 iterative,
                 samples,
                 aim_detail,
+                shapes=self.shapes,
+                aiming_radius=self._target_radius() if iterative else 0.0,
             )
         except ValueError as exc:
             raise SceneError(str(exc)) from None
         if iterative:
-            result, failed, iterations, residual, data = result
+            result, failed, iterations, residual, data, recovered = result
             if aim_detail:
                 return data
             if aim_stats is not None:
                 aim_stats.update(
                     converged=count - failed,
+                    recovered=recovered,
                     failed=failed,
                     max_iterations=iterations,
                     max_residual_mm=residual if failed < count else None,
@@ -258,6 +297,15 @@ class SurfaceTrace:
             object_distance_mm=None if math.isinf(self.distance) else self.distance,
             launch_z_mm=self.launch,
         )
+        if self.system.image_fno is not None:
+            common["image_fno"] = self.system.image_fno
+        if self.system.import_warnings:
+            common["import_warnings"] = list(self.system.import_warnings)
+        if self.iterative:
+            common["aiming_reference"] = self.system.aiming_reference
+            common["aiming_radius_mm"] = self.aiming_radius_mm
+        if dispersion := dispersion_report(self.system):
+            common["dispersion"] = dispersion
         if geometry_only:
             common["geometry_only"] = True
         if self.system.optimize is not None:
@@ -285,6 +333,8 @@ class SurfaceTrace:
                     rms_radius_mm=rms if power else None,
                     mean_opl_mm=opl if power and not geometry_only else None,
                 )
+                if self.pupils_y:
+                    row["entrance_pupil_z_xy_mm"] = [self.pupils[i], self.pupils_y[i]]
                 if detailed:
                     row["rays"] = data
                 if aim_stats:
@@ -356,7 +406,7 @@ class SurfaceTrace:
             raise SceneError("give two increasing finite bounds for the image gap in mm")
         spec = self.system
         last, image = spec.surfaces[-2:]
-        if self.frames or image.semi_diameter is not None:
+        if self.frames or image.semi_diameter is not None or image.spider_vanes:
             raise SceneError("image-gap optimization needs an axial, unrestricted image plane")
         lo, hi = bounds_mm
         if not lo <= last.thickness <= hi or lo * hi <= 0:

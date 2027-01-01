@@ -62,13 +62,14 @@ void bind_ordered(nb::module_& m) {
     using Table = om::Array<const double, -1, -1>;
     using Mirrors=std::vector<bool>;
     using Frames=std::vector<Pose>;
+    using Shapes=std::vector<std::tuple<std::optional<double>,double,double,int,double,double,double>>;
     auto table=[](Table data, bool direct=false, const Column& a2={}, const Mirrors& mirror={},
-                  const Column& throughput={}, const Frames& frames={}) {
+                  const Column& throughput={}, const Frames& frames={},const Shapes& shapes={}) {
         om::check_rows(data.shape(0), data);
         std::vector<Face> faces;
         const auto width=data.shape(1);
         if (width!=5 && width<7) throw nb::value_error("Invalid ordered face columns");
-        for (auto n : {a2.size(),mirror.size(),throughput.size(),frames.size()})
+        for (auto n : {a2.size(),mirror.size(),throughput.size(),frames.size(),shapes.size()})
             if (n && n!=data.shape(0)) throw nb::value_error("Expected one setting per face including the image");
         bool reverse=false;
         for (std::size_t i=0; i<data.shape(0); ++i) {
@@ -117,13 +118,55 @@ void bind_ordered(nb::module_& m) {
                 profile={data(i,5),Column(terms,terms+std::size_t(count))};
                 if (!std::isfinite(profile.conic)) throw nb::value_error("Invalid ordered conic constant");
             }
-            f.shape(profile,quadratic);
+            if (!shapes.empty()) {
+                auto [cy,ky,inner,arms,arm_width,x,y]=shapes[i];
+                if (cy) {
+                    if (!std::isfinite(*cy) || !std::isfinite(ky) || quadratic || !profile.terms.empty()
+                        || i+1==data.shape(0)) throw nb::value_error("Invalid ordered biconic");
+                    using M=Biconic::Meridian;
+                    f.biconic=std::make_shared<Biconic>(Biconic{M(f.curvature,profile.conic),M(*cy,ky)});
+                }
+                if (!(inner>=0 && inner<radius && arms>=0 && arms<=4096 && arm_width>=0 &&
+                      std::isfinite(arm_width) && bool(arms)==bool(arm_width) && std::isfinite(x) && std::isfinite(y)))
+                    throw nb::value_error("Invalid ordered aperture mask");
+                if (inner || arms) {
+                    // Keep the inner rim, including samples projected back to it within rounding error.
+                    const double rim=inner*(1.-64*std::numeric_limits<double>::epsilon());
+                    auto mask=std::make_shared<Obscuration>(Obscuration{rim*rim,arm_width*.5,x,y,{}});
+                    for (int j=0;j<arms;++j) {
+                        const double angle=6.28318530717958647692*j/arms;
+                        mask->arms.push_back({std::cos(angle),std::sin(angle)});
+                    }
+                    f.obscuration=mask;
+                }
+            }
+            if (!f.biconic) f.shape(profile,quadratic);
         }
         return faces;
     };
     m.def("ordered_pupil_z", [table](Table data, std::size_t stop, const Column& a2,const Mirrors& mirror) {
         return pupil_z(table(data,true,a2,mirror),stop);
     }, "faces"_a.noconvert(), "stop_index"_a=0, "a2"_a=Column{}, "mirror"_a=Mirrors{});
+    // An Optiland imageFNO or EPD is a launch condition. The on-axis
+    // marginal ray supplies target coordinates without creating a mask.
+    m.def("ordered_stop_radius", [table](Table data, std::size_t stop, const Column& a2,
+            const Mirrors& mirror, double launch, double distance, double pupil, const Frames& frames,
+            const Shapes& shapes) {
+        const auto faces=table(data,true,a2,mirror,{},frames,shapes);
+        double scale,scale_y;
+        const auto entrance=pupil_z(faces,stop,&scale);
+        const auto entrance_y=pupil_z(faces,stop,&scale_y,true);
+        const Illumination beam({},launch-entrance,std::isfinite(distance),faces.front().index,launch-entrance_y);
+        const StopAimer probe(faces,stop,beam,launch,1.,scale,scale_y);
+        const auto chief=probe.solve({0.,0.});
+        Coordinates hit;
+        if (!chief.converged || !probe.project(beam,chief.input[0],chief.input[1]+pupil/2,hit))
+            throw nb::value_error("Cannot project the primary marginal ray to the stop");
+        const auto radius=std::hypot(hit[0],hit[1]);
+        if (!(radius>0 && std::isfinite(radius)))
+            throw nb::value_error("Invalid marginal ray radius at the stop");
+        return radius;
+    });
     using Meridian=std::tuple<std::string,double,double,double,double,double,Column,double,double,double,bool>;
     m.def("radial_pupil", [](const std::vector<Meridian>& rows,double distance,std::size_t samples) {
         std::vector<om::radial::Face> faces;
@@ -425,21 +468,27 @@ void bind_ordered(nb::module_& m) {
                               std::optional<nb::tuple> image, std::array<double,2> field_deg,bool geometry_only,
                               std::optional<double> object_distance, std::size_t stop_index,
                               const Column& a2,const Mirrors& mirror,const Column& throughput,const Frames& frames,
-                              bool iterative,std::optional<Matrix> samples,bool aim_detail) {
+                              bool iterative,std::optional<Matrix> samples,bool aim_detail,double aiming_radius,
+                              const Shapes& shapes) {
         if (!rays || rays > 100000000 || ((detailed || aim_detail || samples) && rays > 5000000))
             throw nb::value_error("Invalid sequential ray count");
         if (!object_distance && (iterative || stop_index || !a2.empty() || !mirror.empty() || !throughput.empty() || !frames.empty()))
             object_distance=physics::Infinity;
         if (object_distance && !(*object_distance>0))
             throw nb::value_error("Expected a positive object distance or infinity");
-        auto faces=table(data,object_distance.has_value(),a2,mirror,throughput,frames);
+        auto faces=table(data,object_distance.has_value(),a2,mirror,throughput,frames,shapes);
         if (aim_detail && !iterative) throw nb::value_error("Aiming diagnostics require iterative aiming");
         double radius=0.;
         if (iterative) {
             if (faces.size()<2 || stop_index>=faces.size()-1)
                 throw nb::value_error("Expected an optical surface as aperture stop");
-            radius=data(stop_index,2);
-            open_stop(faces,stop_index,radius);
+            const auto aperture=data(stop_index,2);
+            radius=aiming_radius ? aiming_radius : aperture;
+            if (!(radius>0 && std::isfinite(radius)))
+                throw nb::value_error("Expected a finite optical surface as aperture stop");
+            // An inferred pupil defines target coordinates only. Respect
+            // any independent physical stop, including an unrestricted one.
+            if (std::isfinite(aperture)) open_stop(faces,stop_index,aperture);
         }
         std::vector<Coordinates> points;
         if (samples) {
@@ -454,7 +503,7 @@ void bind_ordered(nb::module_& m) {
         }
         auto pixels = image ? optomech::make_image(*image) : optomech::Image{};
         om::Owned<double> detail(detailed ? rays : 0, 9);
-        om::Owned<double> aiming(aim_detail ? rays : 0,7);
+        om::Owned<double> aiming(aim_detail ? rays : 0,9);
         Summary s;
         {
             nb::gil_scoped_release release;
@@ -469,10 +518,10 @@ void bind_ordered(nb::module_& m) {
                               w, x, y, rms, mean_opl, optomech::finish_image(pixels),
                               detail.array());
         if (!iterative) return result;
-        return nb::make_tuple(result,s.failed,s.max_iterations,s.max_residual,aiming.array());
+        return nb::make_tuple(result,s.failed,s.max_iterations,s.max_residual,aiming.array(),s.recovered);
     }, "faces"_a.noconvert(), "launch"_a, "pupil"_a, "power"_a, "wavelength"_a, "rays"_a,
        "batch"_a, "workers"_a, "offset"_a, "detailed"_a=false, "image"_a=nb::none(),
        "field_deg"_a=std::array<double,2>{},"geometry_only"_a=false, "object_distance"_a=nb::none(),
        "stop_index"_a=0,"a2"_a=Column{},"mirror"_a=Mirrors{},"throughput"_a=Column{},"frames"_a=Frames{},
-       "iterative"_a=false,"samples"_a=nb::none(),"aim_detail"_a=false);
+       "iterative"_a=false,"samples"_a=nb::none(),"aim_detail"_a=false,"aiming_radius"_a=0.,"shapes"_a=Shapes{});
 }

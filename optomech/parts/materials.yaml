@@ -1007,7 +1007,7 @@ CaF2:
   formula: 1
   coefficients: [0.0, 0.5675888, 0.050263605, 0.4710914, 0.1003909, 3.8484723, 34.64904]
   range_um: [0.23, 9.7]
-  aliases: [calcium fluoride]
+  aliases: [calcium fluoride, CaF2-Malitson]
   source: refractiveindex.info database, data-nk/main/CaF2/Malitson.yml
   reference: I. H. Malitson. A redetermination of some optical properties of calcium fluoride, Appl. Opt. 2, 1103-1107 (1963)
     [https://doi.org/doi:10.1364/AO.2.001103]
@@ -1233,6 +1233,126 @@ polycarbonate:
   source: refractiveindex.info database, data-nk/organic/(C16H14O3)n - polycarbonate/Sultanova.yml
   reference: 'N. Sultanova, S. Kasarova and I. Nikolov. Dispersion properties of optical polymers, Acta Physica Polonica A
     116, 585-587 (2009); (fit of the experimental data with the Sellmeier dispersion formula: Mikhail Polyanskiy)'
+
+# Explicit selections from the Optiland 0.7.1 CC0 database. Identical legacy names occur in several catalogs.
+F5:
+  formula: 2
+  coefficients: [0.0, 1.3104463, 0.00958633048, 0.19603426, 0.0457627627, 0.96612977, 115.011883]
+  range_um: [0.32, 2.5]
+  n_is_absolute: false
+  wavelength_is_vacuum: false
+  nd: 1.60342
+  vd: 38.03
+  aliases: [F5_SCHOTT, SCHOTT-F5]
+  source: refractiveindex.info database, data-nk/glass/schott/F5.yml
+  reference: SCHOTT Zemax catalog 2017-01-20b (obtained from http://www.schott.com)
+LF5:
+  formula: 2
+  coefficients: [0.0, 1.28035628, 0.00929854416, 0.163505973, 0.0449135769, 0.893930112, 110.493685]
+  range_um: [0.32, 2.325]
+  n_is_absolute: false
+  wavelength_is_vacuum: false
+  nd: 1.58144
+  vd: 40.85
+  aliases: [LF5_SCHOTT, SCHOTT-LF5]
+  source: refractiveindex.info database, data-nk/glass/schott/LF5.yml
+  reference: SCHOTT Zemax catalog 2017-01-20b (obtained from http://www.schott.com)
+SF1:
+  formula: 2
+  coefficients: [0.0, 1.55912923, 0.0121481001, 0.284246288, 0.0534549042, 0.968842926, 112.174809]
+  range_um: [0.35, 2.5]
+  n_is_absolute: false
+  wavelength_is_vacuum: false
+  nd: 1.71736
+  vd: 29.51
+  aliases: [SF1_SCHOTT, SCHOTT-SF1]
+  source: refractiveindex.info database, data-nk/glass/schott/SF1.yml
+  reference: SCHOTT Zemax catalog 2017-01-20b (obtained from http://www.schott.com)
+SF4:
+  formula: 2
+  coefficients: [0.0, 1.61957826, 0.0125502104, 0.339493189, 0.0544559822, 1.02566931, 117.652222]
+  range_um: [0.365, 2.5]
+  n_is_absolute: false
+  wavelength_is_vacuum: false
+  nd: 1.7552
+  vd: 27.58
+  aliases: [SF4_SCHOTT, SCHOTT-SF4]
+  source: refractiveindex.info database, data-nk/glass/schott/SF4.yml
+  reference: SCHOTT Zemax catalog 2017-01-20b (obtained from http://www.schott.com)
+SF15:
+  formula: 2
+  coefficients: [0.0, 1.53925927, 0.0119307961, 0.247620926, 0.0556077536, 1.03816409, 116.416747]
+  range_um: [0.37, 2.5]
+  n_is_absolute: false
+  wavelength_is_vacuum: false
+  nd: 1.69895
+  vd: 30.07
+  aliases: [SF15_SCHOTT, SCHOTT-SF15]
+  source: refractiveindex.info database, data-nk/glass/schott/SF15.yml
+  reference: SCHOTT Zemax catalog 2017-01-20b (obtained from http://www.schott.com)
+HIKARI-SF1:
+  formula: 3
+  coefficients: [2.839803, -0.004469128, 2.0, 0.03464028, -2.0, 0.001334322, -4.0, -5.451762e-05, -6.0, 1.214724e-05, -8.0]
+  range_um: [0.4, 0.7]
+  n_is_absolute: false
+  wavelength_is_vacuum: false
+  nd: 1.71736
+  vd: 29.486634
+  aliases: [SF1_HIKARI]
+  source: refractiveindex.info database, data-nk/glass/hikari/SF1.yml
+  reference: NIKON Zemax catalog 2017-11 (obtained from http://www.nikon.com)
+HIKARI-SF4:
+  formula: 3
+  coefficients: [2.988119, -0.03043514, 2.0, 0.0237723, -2.0, 0.005097428, -4.0, -0.0004379463, -6.0, 3.025835e-05, -8.0]
+  range_um: [0.4, 0.7]
+  n_is_absolute: false
+  wavelength_is_vacuum: false
+  nd: 1.7552
+  vd: 27.641217
+  aliases: [SF4_HIKARI]
+  source: refractiveindex.info database, data-nk/glass/hikari/SF4.yml
+  reference: NIKON Zemax catalog 2017-11 (obtained from http://www.nikon.com)
+HIKARI-SF15:
+  formula: 3
+  coefficients: [2.787118, -0.006950628, 2.0, 0.03016016, -2.0, 0.00207609, -4.0, -0.0001855962, -6.0, 2.047325e-05, -8.0]
+  range_um: [0.4, 0.7]
+  n_is_absolute: false
+  wavelength_is_vacuum: false
+  nd: 1.69895
+  vd: 30.089686
+  aliases: [SF15_HIKARI]
+  source: refractiveindex.info database, data-nk/glass/hikari/SF15.yml
+  reference: NIKON Zemax catalog 2017-11 (obtained from http://www.nikon.com)
+HIKARI-F5:
+  formula: 3
+  coefficients: [2.527725, -0.02381908, 2.0, 0.01020504, -2.0, 0.003480576, -4.0, -0.0003603615, -6.0, 2.057311e-05, -8.0]
+  range_um: [0.4, 0.7]
+  n_is_absolute: false
+  wavelength_is_vacuum: false
+  nd: 1.60342
+  vd: 38.109129
+  aliases: [F5_HIKARI]
+  source: refractiveindex.info database, data-nk/glass/hikari/F5.yml
+  reference: NIKON Zemax catalog 2017-11 (obtained from http://www.nikon.com)
+HIKARI-LF5:
+  formula: 3
+  coefficients: [2.439252, -0.005116676, 2.0, 0.02191912, -2.0, -0.000308089, -4.0, 0.0001181173, -6.0, -4.409047e-06, -8.0]
+  range_um: [0.4, 0.7]
+  n_is_absolute: false
+  wavelength_is_vacuum: false
+  nd: 1.58144
+  vd: 40.777871
+  aliases: [LF5_HIKARI]
+  source: refractiveindex.info database, data-nk/glass/hikari/LF5.yml
+  reference: NIKON Zemax catalog 2017-11 (obtained from http://www.nikon.com)
+CaF2-Daimon-20:
+  formula: 2
+  coefficients: [0.0, 0.443749998, 0.00178027854, 0.444930066, 0.00788536061, 0.150133991, 0.0124119491, 8.85319946, 2752.28175]
+  range_um: [0.138, 2.326]
+  note: 20 °C, Nitrogen atmosphere
+  source: refractiveindex.info database, data-nk/main/CaF2/Daimon-20.yml
+  reference: M. Daimon and A. Masumura. High-accuracy measurements of the refractive index and its temperature coefficient
+    of calcium fluoride in a wide wavelength range from 138 to 2326 nm, Appl. Opt. 41, 5275-5281 (2002)
 
 # Generated by scripts/import_glass.py from optiland 0.6.0
 BAFN6:

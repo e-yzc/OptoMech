@@ -61,6 +61,32 @@ or less.
 Run all three comparisons with
 `uv run --locked --with optiland==0.7.1 pytest -q tests/verification/test_surface_trace_vs_optiland.py tests/verification/test_surface_imaging_vs_optiland.py`.
 
+## Checking imports and extreme fields
+
+The [objective comparison](../tests/verification/test_objectives_vs_optiland.py)
+imports the 15 objective examples shipped with Optiland 0.7.1. It checks
+the primary-wavelength entrance pupil diameter, every transmitted index
+and the original aperture definition after a surface-table round trip.
+Thirteen examples specify image-space F-number.
+
+For the four wide-angle examples, the test samples 257 points from the chief
+ray through the pupil rim at each of three fields and three wavelengths.
+At the outer fields of 50°, 60°, 80° and 85°, it also compares the image
+positions and directions with those from the original Optiland objects.
+Optiland can omit the ray aimer when it writes JSON, so the test retains
+each live reference object and requests iterative aiming on import.
+
+The two solvers have different stopping tolerances. For the image comparison
+the reference pupil extends to 0.99999 of the radius, leaving room for
+Optiland's stop error. OptoMech solves for the measured stop hits. The
+separate convergence and transmission checks include the full rim.
+Additional tests compare oblique rays through a biconic and the individual
+ray IDs transmitted by radial and spider apertures.
+
+```sh
+uv run --locked --with optiland==0.7.1 pytest -q tests/verification/test_objectives_vs_optiland.py
+```
+
 ## Tracing the same rays in Optiland
 
 For a thick lens with an aspheric surface, it's easier to send the same rays through a second implementation. The [Optiland comparison](../tests/verification/test_raytrace_vs_optiland.py) uses 13 lens systems. Each sees a collimated beam on axis, a tilted beam and rays from a point source, at 486.1, 587.6 and 656.3 nm.

@@ -13,6 +13,7 @@ from ...scene.sequential import prescription_from_dict
 from ...scene.values import SceneError
 from ...scene.yaml_input import load_yaml
 from ..design import prescription_data
+from .materials import dispersion_report
 from .model import Face, System
 from .optiland import from_optiland, to_optiland
 from .vendor import read_vendor, write_vendor
@@ -29,18 +30,32 @@ def system_from_dict(data: dict) -> System:
         if "tolerancing" in values and not isinstance(values.pop("tolerancing"), dict):
             raise SceneError("expected tolerancing mapping")
         values["surfaces"] = [Face(**s) for s in values["surfaces"]]
+        if "image_fno" in values:
+            values.setdefault("entrance_pupil_mm", None)
         return System(**values)
     except (ValueError, TypeError, KeyError, AttributeError, ArithmeticError) as exc:
         raise SceneError(f"invalid sequential system: {exc}") from None
 
 
-def read_system(path: Path, warnings: list[str]) -> System:
+def read_system(
+    path: Path, warnings: list[str], *, aiming: str | None = None, material_overrides: dict[str, str] | None = None,
+) -> System:
+    if path.suffix.lower() != ".json":
+        if material_overrides:
+            raise SceneError("material overrides require Optiland JSON input")
+        result = _read(path, warnings)
+        return result if aiming is None else replace(result, aiming=aiming)
+    return _read(path, warnings, aiming, material_overrides)
+
+
+def _read(path: Path, warnings: list[str], aiming=None, material_overrides=None) -> System:
     try:
         suffix = path.suffix.lower()
         if suffix in (".zmx", ".zar", ".seq"):
             return read_vendor(path, warnings)
         if suffix == ".json":
-            return from_optiland(json.loads(path.read_text(encoding="utf-8")))
+            return from_optiland(json.loads(path.read_text(encoding="utf-8")), aiming=aiming,
+                                 warnings=warnings, material_overrides=material_overrides)
         if suffix not in (".yaml", ".yml"):
             raise SceneError("expected .yaml, .zmx, .zar, .seq or Optiland .json")
         data = load_yaml(path.read_text(encoding="utf-8"))
@@ -65,9 +80,15 @@ def read_system(path: Path, warnings: list[str]) -> System:
         raise SceneError(f"cannot read {path}: {exc}") from None
 
 
-def convert(source: str | Path, output: str | Path, *, native: bool = False, strict: bool = False) -> dict:
+def convert(
+    source: str | Path, output: str | Path, *, native: bool = False, strict: bool = False,
+    aiming: str | None = None, material_overrides: dict[str, str] | None = None,
+) -> dict:
     warnings: list[str] = []
-    system = read_system(Path(source), warnings)
+    system = read_system(Path(source), warnings, aiming=aiming, material_overrides=material_overrides)
+    dispersion = dispersion_report(system)
+    image_fno = system.image_fno
+    mode = system.aiming
     path = Path(output)
     suffix = path.suffix.lower()
     if native and suffix not in (".yaml", ".yml"):
@@ -77,7 +98,11 @@ def convert(source: str | Path, output: str | Path, *, native: bool = False, str
             warnings.append("exporting fixed geometry without the OptoMech optimization plan")
         if system.aiming != "paraxial":
             warnings.append("configure iterative aiming separately in the destination program")
-        system = replace(system, optimize=None, aiming="paraxial")
+        system = replace(system, optimize=None)
+        if suffix != ".json":
+            if image_fno is not None:
+                warnings.append("exporting imageFNO as a fixed entrance pupil at the primary wavelength")
+            system = replace(system, aiming="paraxial", image_fno=None)
     if suffix in (".yaml", ".yml"):
         if native:
             if any(face.comment for face in system.surfaces[2:-1:2]):
@@ -105,5 +130,11 @@ def convert(source: str | Path, output: str | Path, *, native: bool = False, str
         surfaces=len(system.surfaces),
         wavelengths_nm=system.wavelengths_nm,
         fields_deg=system.fields_deg,
+        entrance_pupil_mm=system.entrance_pupil_mm,
+        image_fno=image_fno,
+        aiming=mode,
+        aiming_reference=system.aiming_reference,
+        dispersion=dispersion,
+        material_overrides=material_overrides or {},
         warnings=warnings,
     )

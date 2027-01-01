@@ -99,4 +99,10 @@ def test_surface_solver_settings_exchange(tmp_path):
     assert not target.exists()
     assert len(convert(PLAN, target)["warnings"]) == 2
     fixed = load_prescription(target)
-    assert fixed.optimize is None and fixed.aiming == "paraxial"
+    # OptoMech preserves the stop-targeting strategy in its JSON extension.
+    # A third-party serializer may drop it, leaving the legacy default.
+    assert fixed.optimize is None and fixed.aiming == "iterative"
+    data = json.loads(target.read_text())
+    assert data.pop("optomech_aiming") == {"mode": "iterative", "reference": "stop"}
+    target.write_text(json.dumps(data))
+    assert load_prescription(target).aiming == "paraxial"

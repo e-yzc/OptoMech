@@ -33,6 +33,17 @@ class Face:
     coordinate_break: bool = False
     decenter_mm: list[float] = field(default_factory=lambda: [0.0, 0.0])
     tilt_deg: list[float] = field(default_factory=lambda: [0.0, 0.0, 0.0])
+    # With radius_y present, radius and conic specify the x meridian.
+    radius_y: float | None = None
+    conic_y: float = 0.0
+    inner_radius: float = 0.0
+    spider_vanes: int = 0
+    spider_width: float = 0.0
+    spider_offset_mm: list[float] = field(default_factory=lambda: [0.0, 0.0])
+
+    @property
+    def extended(self) -> bool:
+        return self.radius_y is not None or self.inner_radius != 0 or self.spider_vanes != 0
 
     @property
     def transformed(self) -> bool:
@@ -75,8 +86,15 @@ class System:
     field_weights: list[float] = field(default_factory=list)
     aiming: str = "paraxial"
     optimize: dict | None = None
+    image_fno: float | None = None
+    aiming_reference: str = "stop"
+    import_warnings: list[str] = field(default_factory=list, compare=False)
 
     def __post_init__(self):
+        if self.aiming_reference not in ("stop", "marginal"):
+            raise SceneError("aiming_reference must be stop or marginal")
+        if not isinstance(self.import_warnings, list) or not all(isinstance(w, str) for w in self.import_warnings):
+            raise SceneError("import_warnings must be a list of messages")
         if self.aiming not in ("paraxial", "iterative"):
             raise SceneError("aiming must be paraxial or iterative")
         if self.optimize is not None and not isinstance(self.optimize, dict):
@@ -112,6 +130,22 @@ class System:
             if len(s.decenter_mm) != 2 or len(s.tilt_deg) != 3:
                 raise SceneError(f"surface {i}: expected decenter_mm [x,y] and tilt_deg [x,y,z]")
             numbers.extend([*s.decenter_mm, *s.tilt_deg])
+            if s.extended and (not i or s.coordinate_break):
+                raise SceneError(f"surface {i}: object and coordinate breaks cannot carry biconics or masks")
+            if s.radius_y is not None:
+                if (isinstance(s.radius_y, bool) or s.radius_y == 0 or math.isnan(s.radius_y)
+                        or s.a2 or s.asphere or i == len(self.surfaces) - 1):
+                    raise SceneError(f"surface {i}: expected an interior biconic with nonzero radii and no polynomial")
+            elif s.conic_y:
+                raise SceneError(f"surface {i}: conic_y requires radius_y")
+            if s.inner_radius < 0 or (s.inner_radius and (not s.semi_diameter or s.inner_radius >= s.semi_diameter)):
+                raise SceneError(f"surface {i}: expected 0 <= inner_radius < semi_diameter")
+            if (type(s.spider_vanes) is not int or not 0 <= s.spider_vanes <= 4096
+                    or len(s.spider_offset_mm) != 2 or s.spider_width < 0
+                    or bool(s.spider_vanes) != bool(s.spider_width)
+                    or (not s.spider_vanes and any(s.spider_offset_mm))):
+                raise SceneError(f"surface {i}: expected 1 to 4096 spider_vanes, positive spider_width and [x,y] offset")
+            numbers.extend([s.conic_y, s.inner_radius, s.spider_width, *s.spider_offset_mm])
             if i == 0 and s.transformed:
                 raise SceneError("surface 0: object transform is unsupported")
             if s.mirror or s.coordinate_break:
@@ -170,10 +204,28 @@ class System:
         for value in [self.name, *(v for s in self.surfaces for v in (s.comment, s.coating))]:
             if not isinstance(value, str) or not value.isprintable():
                 raise SceneError("expected single-line prescription text")
+        if self.image_fno is not None:
+            from ..surface_paraxial import focal
+
+            if (type(self.image_fno) not in (int, float) or not math.isfinite(self.image_fno)
+                    or self.image_fno <= 0):
+                raise SceneError("imageFNO must be finite and positive")
+            if any(s.transformed or s.coordinate_break or s.radius_y is not None for s in self.surfaces):
+                raise SceneError("imageFNO requires a centered, rotationally symmetric system")
+            wave = self.wavelengths_nm[self.primary - 1]
+            self.entrance_pupil_mm = abs(focal(self, "effective_focal_length_mm", wave)) / self.image_fno
+            if not math.isfinite(self.entrance_pupil_mm) or not self.entrance_pupil_mm > 0:
+                raise SceneError("imageFNO produced an invalid entrance pupil")
         if self.optimize is not None:
             from ..surface_optimize import validate
 
+            self.require_basic_faces("surface optimization")
             validate(self)
+
+    def require_basic_faces(self, operation: str) -> None:
+        for i, face in enumerate(self.surfaces):
+            if face.extended:
+                raise SceneError(f"surface {i}: {operation} does not support biconics, annuli or spider vanes")
 
     def configured(self, overrides: dict) -> System:
         """Apply independent per-surface changes, e.g. {2: {"thickness": 12}}."""
@@ -248,8 +300,21 @@ class System:
 
     def data(self):
         data = {"kind": "sequential-surfaces", **asdict(self)}
+        for row in data["surfaces"]:
+            if row["radius_y"] is None:
+                del row["radius_y"], row["conic_y"]
+            if not row["inner_radius"]:
+                del row["inner_radius"]
+            if not row["spider_vanes"]:
+                del row["spider_vanes"], row["spider_width"], row["spider_offset_mm"]
         if self.aiming == "paraxial":
             del data["aiming"]
+        if self.image_fno is None:
+            del data["image_fno"]
+        if self.aiming_reference == "stop":
+            del data["aiming_reference"]
+        if not self.import_warnings:
+            del data["import_warnings"]
         if self.optimize is None:
             del data["optimize"]
         return data
@@ -277,6 +342,9 @@ class System:
 
     def native(self) -> Prescription:
         """Convert to the restricted singlet YAML representation."""
+        self.require_basic_faces("singlet YAML")
+        if self.image_fno is not None:
+            raise SceneError("singlet YAML cannot preserve imageFNO")
         if self.aiming != "paraxial" or self.optimize is not None:
             raise SceneError("singlet YAML cannot represent surface aiming or optimization settings")
         obj, *faces, image = self.surfaces

@@ -14,6 +14,8 @@ from .design import PreparedPrescription, normalize_fields
 from .exchange.model import Face, System
 from .path_derivatives import opd_columns
 from .surface_derivatives import SurfaceDerivatives, spot_columns
+from .surface_paraxial import focal as _focal
+from .surface_paraxial import paraxial as _paraxial
 from .surface_pupil import pupil_boundaries, pupil_samples, validate_pupil
 from .surfaces import SurfaceTrace
 
@@ -201,30 +203,6 @@ def validate(system: System) -> None:
         raise SceneError("supply tolerance_mm for every objective or none")
     if poses and (constraint or any(g["measure"] in _FOCAL for g in goals)):
         raise SceneError("paraxial focal measures require centered surfaces without coordinate changes")
-
-
-def _paraxial(spec: System, wave: float, dependent=None) -> tuple[float, float, float, float]:
-    """Unit collimated ray and its analytic derivative w.r.t. one dependent curvature."""
-    h, u, dh, du = 1.0, 0.0, 0.0, 0.0
-    n = spec.surfaces[0].index(wave)
-    for i, face in enumerate(spec.surfaces[1:-1], 1):
-        after = n if face.mirror else face.index(wave)
-        ratio = -1.0 if face.mirror else n / after
-        bend = (ratio - 1) * (2 * face.a2 + (0 if i == dependent else 1 / face.radius))
-        u = ratio * u + bend * h
-        du = ratio * du + bend * dh + ((ratio - 1) * h if i == dependent else 0.0)
-        if i != len(spec.surfaces) - 2:
-            h += face.thickness * u
-            dh += face.thickness * du
-        n = after
-    return h, u, dh, du
-
-
-def _focal(spec, name, wave):
-    h, u, _, _ = _paraxial(spec, wave)
-    if not u:
-        raise SceneError("afocal prescription has no finite focal length")
-    return -(h if name == "focal_position_mm" else 1.0) / u
 
 
 def _constrain(spec, constraint):
