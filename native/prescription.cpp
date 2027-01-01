@@ -1,4 +1,5 @@
 #include "prescription.h"
+#include "tolerance.h"
 #include "ordered_design.h"
 #include "ordered_variant.h"
 #include "ordered_tilt.h"
@@ -126,7 +127,9 @@ void Prescription::check_clearance() const {
 }
 
 Prescription prescription(const Value& root) {
-    root.keys({"kind","name","entrance_pupil_mm","wavelengths_nm","lenses","optimize","tolerancing"});
+    root.keys({"kind","name","entrance_pupil_mm","wavelengths_nm","lenses","optimize","tolerancing","barrel","thermal"});
+    if (root.has("thermal")) check(root.has("barrel") && root.get("thermal").is_map(),
+                                   "use thermal command for a thermal prescription without a barrel");
     if (root.has("tolerancing")) check(root.get("tolerancing").is_map(),"expected tolerancing mapping");
     check(root.str("kind") == "sequential", "expected kind: sequential");
     Prescription p{name_of(root), positive(root.get("entrance_pupil_mm")), {}, {}};
@@ -160,9 +163,19 @@ Prescription prescription(const Value& root) {
     check(!p.lenses.empty(), "lenses must be a nonempty list");
     check(p.pupil <= p.lenses.front().diameter, "entrance_pupil_mm exceeds first lens diameter");
     p.check_clearance();
+    if (root.has("barrel")) {
+        p.barrel=Barrel::parse(root,p.lenses);
+        p.barrel->apply(p.lenses,{},{},0,0);
+        // Retain the exact nominal design variables, without contact roundoff.
+        for (size_t i=0;i<p.lenses.size();++i) p.lenses[i].gap=p.barrel->gaps[i];
+    }
     if (!root.has("optimize")) return p;
     const auto& plan = root.get("optimize");
-    plan.keys({"variables","max_iterations","objectives","focal_constraint"});
+    plan.keys({"variables","max_iterations","objectives","focal_constraint","thermal"});
+    if (plan.has("thermal")) {
+        check(p.barrel && !plan.has("objectives") && !plan.has("focal_constraint"),
+              "optimize.thermal requires a barrel and defines its own objective");
+    }
     if (plan.has("max_iterations")) {
         auto& v = plan.get("max_iterations");
         auto end = v.scalar.data()+v.scalar.size();
@@ -187,7 +200,8 @@ Prescription prescription(const Value& root) {
         else check(lo>0 || hi<0,"bounds must exclude zero for "+name+"."+attr);
         p.variables.emplace_back(name,attr,lo,hi);
     }
-    check(!p.variables.empty(),"optimize.variables must be nonempty");
+    if (plan.has("thermal")) validate_barrel_design(root,p);
+    else check(!p.variables.empty(),"optimize.variables must be nonempty");
     if (plan.has("focal_constraint")) {
         const auto& row=plan.get("focal_constraint");
         row.keys({"measure","target","wavelength_nm","of","vary","bounds"});
@@ -269,6 +283,7 @@ std::string Prescription::bench() const {
     for (auto& l : lenses) {
         optic(quote(l.name),"lens", vertex+l.thickness/2);
         lens_parameters(out,l);
+        if (l.clear) out << R"(,"clear_aperture":)" << l.clear;
         out << "},";
         vertex += l.thickness + l.gap;
         diameter = std::max(diameter, l.diameter);
@@ -332,6 +347,7 @@ static std::string field_report(const Prescription& p, const Scene& scene, std::
     auto out = json_stream();
     out << R"({"kind":"sequential","name":)" << quote(p.name) << R"(,"entrance_pupil_mm":)" << p.pupil
         << R"(,"image_gap_mm":)" << p.lenses.back().gap;
+    if (p.barrel) out << R"(,"barrel":)" << p.barrel->report(p.lenses);
     if (export_only) return out.str()+"}";
     if (geometry_only) out << R"(,"geometry_only":true)";
     std::vector<om::ordered::FieldData> data;
@@ -371,7 +387,7 @@ static std::string field_report(const Prescription& p, const Scene& scene, std::
         out << '}';
     }
     out << '}';
-    if (!p.variables.empty()) out << R"(,"warning":"Traced the fixed prescription. The optimize block was not applied.")";
+    if (!p.variables.empty() || (p.barrel && !p.barrel->thermal_plan.empty())) out << R"(,"warning":"Traced the fixed prescription. The optimize block was not applied.")";
     return out.str()+"}";
 }
 
@@ -435,6 +451,11 @@ std::string image_prescription(const Prescription& p,Records& records,std::size_
 std::string optimize_prescription(Prescription& p, Records& records, std::size_t rays, std::size_t batch,
                                   std::size_t workers, const std::vector<std::array<double,2>>& fields, SequentialStrategy strategy,
                                   std::size_t draft_rays) {
+    if (p.barrel && !p.barrel->thermal_plan.empty()) {
+        check(!draft_rays && strategy==SequentialStrategy::active_set,
+              "thermal barrel search uses its own bounded solver without draft rays");
+        return tolerance::Study::design_barrel(p,records,rays,fields,workers);
+    }
     auto scene=build_scene(parse_yaml(p.bench()),records,LaunchMode::Batched);
     om::ordered::Tables tables;
     for (std::size_t i=0;i<scene.sources.size();++i) tables.push_back(colour_faces(scene,i));
@@ -529,7 +550,9 @@ std::string Prescription::json() const {
         lens_parameters(out,lenses[i]);
         out << R"(,"gap_after":)" << lenses[i].gap << '}';
     }
-    out << R"(],"optimize":{"max_iterations":)" << max_iterations << R"(,"variables":[)";
+    out << ']';
+    if (barrel) out << barrel->inputs;
+    out << R"(,"optimize":{"max_iterations":)" << max_iterations << R"(,"variables":[)";
     for (std::size_t i=0;i<variables.size();++i) {
         const auto& [name,attr,lo,hi]=variables[i];
         if (i) out << ',';
@@ -537,6 +560,7 @@ std::string Prescription::json() const {
             << R"(,"bounds":[)" << lo << ',' << hi << "]}";
     }
     out << ']';
+    if (barrel && !barrel->thermal_plan.empty()) out << R"(,"thermal":)" << barrel->thermal_plan;
     if (focal_constraint) write_constraint(out,*this);
     if (!objectives.empty()) {
         out << R"(,"objectives":[)";

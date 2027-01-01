@@ -176,7 +176,7 @@ void Study::add_surface_error(Error& e) {
 
 // Rebuild one immutable prescription per assembly. A cemented interface has
 // one curvature and one outgoing medium, shared by both adjoining elements.
-std::vector<Study::Reading> Study::trace_surfaces(const Point& delta,const Point& settings) const {
+std::vector<Study::Reading> Study::trace_surfaces(const Point& delta,const Point& settings,const Condition* condition) const {
     const auto& sys=*system;
     auto rows=sys.rows;
     for (size_t j=0;j<delta.size();++j) {
@@ -191,6 +191,16 @@ std::vector<Study::Reading> Study::trace_surfaces(const Point& delta,const Point
         else if (e.axis=="index") for (auto& n:s.indices) n+=delta[j];
         else if (e.axis=="decenter_x" || e.axis=="decenter_y") s.decenter[e.axis.back()=='y']+=delta[j];
         else s.tilt[e.axis=="tilt_x_deg" ? 0 : e.axis=="tilt_y_deg" ? 1 : 2]+=delta[j];
+    }
+    if (condition) for (size_t i=0;i<condition->components.size();++i) {
+        auto& s=rows[i];
+        const auto& c=condition->components[i];
+        s.gap*=c.gap;
+        s.radius*=c.scale;
+        s.aperture*=c.scale;
+        s.a2/=c.scale;
+        thermal::expand(s.shape,c.scale);
+        for (size_t w=0;w<c.dn.size();++w) s.indices.at(w)+=c.dn[w];
     }
     if (!settings.empty()) rows[rows.size()-2].gap+=settings.front();
     bool transformed=false;

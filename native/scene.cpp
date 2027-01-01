@@ -414,6 +414,7 @@ void lens(const Value& spec, Element& e, bool flip, double opening, double stop,
         ts = {positive(spec.get("thickness"))};
         media.emplace_back(spec.get("material"));
     }
+    if (media.size()==1) e.glass=media.front().name.empty() ? "numeric" : media.front().name;
     std::vector<Profile> profiles(cs.size());
     if (spec.has("radii")) {
         require(!spec.has("conic1") && !spec.has("conic2") && !spec.has("asphere1") && !spec.has("asphere2"),

@@ -35,6 +35,11 @@ nb::list prescription_lenses(const optomech::Prescription& p) {
 
 void bind_scene(nb::module_& m) {
     using namespace optomech;
+    m.def("barrel_report", [](const std::string& json) {
+        auto p=prescription(parse_yaml(json));
+        if (!p.barrel) throw std::invalid_argument("missing barrel");
+        return p.barrel->report(p.lenses);
+    });
     m.def("prescription", [](const std::string& json) {
         auto p = prescription(parse_yaml(json));
         nb::object focal=nb::none();

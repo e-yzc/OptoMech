@@ -11,6 +11,8 @@ predict interference and fibre coupling, and optimize component positions agains
 Use the Python API or command line, or [connect an AI agent to the MCP server](docs/commands.md#mcp)
 to search the parts catalog, trace and optimize a design, and generate a bill of materials.
 The CAD tools check mechanical clearances and export STEP assemblies.
+[Thermal studies](docs/thermal.md) track how glass, housings and spacers change focus and pointing
+across temperatures and estimate the fraction of assemblies that meet every requirement.
 
 <p align="center">
   <img src="examples/showcase/images/confocal_spectrometer_schematic.png" width="49%" alt="Schematic of the excitation and collection paths through the confocal microscope and spectrometer">

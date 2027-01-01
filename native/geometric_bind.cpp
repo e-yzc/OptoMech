@@ -31,6 +31,22 @@ void bind_geometric(nb::module_& m) {
                         [&](const std::string& key){return nb::cast<std::string>(material(key));});
         return Study(parse_scene_yaml(text), records);
     });
+    m.def("design_barrel", [](const std::string& text,nb::callable part,nb::callable material,
+                              std::size_t rays,const std::vector<std::array<double,2>>& fields,std::size_t workers) {
+        Records records([&](const std::string& key){return nb::cast<std::string>(part(key));},
+                        [&](const std::string& key){return nb::cast<std::string>(material(key));});
+        auto p=prescription(parse_yaml(text));
+        if (!p.barrel || p.barrel->thermal_plan.empty()) throw std::invalid_argument("missing thermal design plan");
+        auto report=Study::design_barrel(p,records,rays,fields,workers);
+        return nb::make_tuple(p.json(),report);
+    });
+    m.def("thermal", [](const std::string& text, nb::callable part, nb::callable material) {
+        Records records([&](const std::string& key){return nb::cast<std::string>(part(key));},
+                        [&](const std::string& key){return nb::cast<std::string>(material(key));});
+        Study study(parse_scene_yaml(text),records,true);
+        nb::gil_scoped_release release;
+        return study.sweep();
+    });
     bind_damped_search(m);
     m.def("default_depths", &default_depths);
     using namespace nb::literals;

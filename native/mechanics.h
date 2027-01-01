@@ -15,6 +15,10 @@ class Records;
 struct CellFit {
     double seat=0, offset=0, engagement=0, adapter=0, margin=0, aperture=0;
 };
+// Contact coordinates resolved by the same placement used for blockers.
+struct Shoulder {
+    double contact, inner, outer, ring_inner, max_thickness;
+};
 struct Assembly {
     std::string name;
     std::array<double, 2> post;
@@ -26,6 +30,7 @@ struct Assembly {
     bool placement_clear = true;
     double base_thickness = 0, axis_height = 0;
     CellFit cell_fit{};
+    std::optional<Shoulder> shoulder;
     double mount_offset = std::numeric_limits<double>::quiet_NaN(), ring_face = std::numeric_limits<double>::quiet_NaN();
 };
 std::vector<Assembly> pack_mechanics(Scene&, Records&, om::transport::Packed&);

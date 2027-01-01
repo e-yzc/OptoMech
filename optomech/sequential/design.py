@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import json
 import math
 from dataclasses import asdict, replace
 from typing import TYPE_CHECKING
@@ -19,6 +20,8 @@ def prescription_data(spec: Prescription | System) -> dict:
         return spec.data()
     data = {"kind": "sequential", **asdict(spec)}
     del data["_bench_json"]
+    if inputs := data.pop("_barrel_inputs"):
+        data.update(json.loads(inputs))
     data["wavelengths_nm"] = list(spec.wavelengths_nm)
     data["lenses"] = list(data["lenses"])
     for row in data["lenses"]:
@@ -31,6 +34,8 @@ def prescription_data(spec: Prescription | System) -> dict:
             if math.isinf(row[key]):
                 row[key] = ".inf"
     if spec.optimize:
+        if plan := data["optimize"].pop("thermal_json"):
+            data["optimize"]["thermal"] = json.loads(plan)
         if spec.optimize.focal_constraint is None:
             del data["optimize"]["focal_constraint"]
         else:
@@ -47,6 +52,14 @@ def prescription_data(spec: Prescription | System) -> dict:
     else:
         del data["optimize"]
     return data
+
+
+def _barrel_report(spec: Prescription) -> dict:
+    if not spec._barrel_inputs:
+        return {}
+    from .._native import native
+
+    return {"barrel": json.loads(native.barrel_report(json.dumps(prescription_data(spec))))}
 
 
 def normalize_fields(fields_deg) -> tuple[tuple[float, float], ...]:
@@ -161,6 +174,20 @@ class PreparedPrescription:
             raise SceneError("callback must be callable")
         if type(history) is not bool:
             raise SceneError("history must be a boolean")
+        if isinstance(self.spec, Prescription) and self.spec.optimize and self.spec.optimize.thermal_json:
+            from .._native import native, workers
+            from ..geometric import _material, _part
+            from ..scene.sequential import prescription_from_dict
+
+            if callback is not None or history or draft_rays is not None or strategy != "active-set":
+                raise SceneError("thermal design uses its own bounded search without callbacks, history or draft rays")
+            fields = [] if fields_deg is None else normalize_fields(fields_deg)
+            try:
+                solved_json, summary = native.design_barrel(
+                    json.dumps(prescription_data(self.spec)), _part, _material, self.rays, fields, workers())
+            except ValueError as exc:
+                raise SceneError(str(exc)) from None
+            return prescription_from_dict(json.loads(solved_json)), json.loads(summary)
         events = []
 
         def observe(event):
@@ -267,6 +294,8 @@ class PreparedPrescription:
             rows[source.name] = block
         report = {"kind": "sequential", "name": self.spec.name, "entrance_pupil_mm": self.spec.entrance_pupil_mm,
                   "image_gap_mm": self.spec.lenses[-1].gap_after, "rays_per_wavelength": self.rays, "by_source": rows}
+        if isinstance(self.spec, Prescription):
+            report.update(_barrel_report(self.spec))
         if geometry_only:
             report["geometry_only"] = True
         if field_deg is not None:
@@ -337,7 +366,7 @@ def run_design(spec: Prescription | System, *, optimize: bool = False, imaging: 
         if optimize or requested_image:
             raise SceneError("export_only cannot be combined with optimization or imaging")
         return spec, {"kind": "sequential", "name": spec.name, "entrance_pupil_mm": spec.entrance_pupil_mm,
-                      "image_gap_mm": spec.lenses[-1].gap_after}
+                      "image_gap_mm": spec.lenses[-1].gap_after, **_barrel_report(spec)}
     prepared = PreparedPrescription(spec, rays=rays)
     if optimize:
         if focus_gap_mm is not None:

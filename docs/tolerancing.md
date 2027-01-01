@@ -1,5 +1,13 @@
 # Bench and sequential tolerancing
 
+For a joint search over process grades, material prices and optical geometry, see [manufacturing yield and cost](thermal.md#manufacturing-yield-and-cost-in-the-design-objective).
+
+To optimize an installed prescription before assessing yield, see [co-design across temperatures](thermal.md#co-design-across-temperatures).
+
+For sequential barrels with annular spacers, retainers and detector flanges, see [barrel mechanics](thermal.md#sequential-lens-barrels).
+
+For housing contraction, glass expansion and yield across temperatures, see [thermal analysis](thermal.md).
+
 Use a two-sided sweep to see which single placement errors can violate a requirement.
 Use Monte Carlo to estimate the fraction of assemblies that meet every requirement
 before adjustment. Start with the [fold mirror](../examples/tolerancing/fold.yaml).
@@ -15,6 +23,8 @@ The mirror is 100 mm from the camera. A rotation of 0.05° moves the spot by
 100 tan(0.1°) = 0.17453 mm. Either extreme fails the 0.1 mm requirement.
 For a uniform error from −0.05° to +0.05°, the expected yield is
 atan(0.1 / 100) in degrees divided by 0.1°, or 57.30%.
+
+For automatic motion from table bolts, mount shoulders, spacers and sensor seats, see [installed hardware](thermal.md#expansion-from-the-installed-hardware).
 
 ## Reports and visualization
 

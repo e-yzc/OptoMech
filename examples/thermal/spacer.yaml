@@ -1,0 +1,44 @@
+# Illustrative manufacturing tolerances on a fixed installed singlet.
+name: Camera linked by a titanium spacer
+table: {part: MB4560/M, corner: [-112.5, -137.5]}
+mount_defaults: {post: TR30/M, post_holder: PH30/M, base: BA1S/M}
+sources:
+  - {name: beam, type: collimated, position: [0, 0, 75], axis: [1, 0, 0], wavelength_nm: 633, diameter: 2, rays: 300}
+elements:
+  - name: lens
+    part: LA1213-A
+    position: [100, 0, 75]
+    axis: [1, 0, 0]
+    mount: {optic_mount: LMR05/M}
+  - name: camera
+    part: CS165MU/M
+    position: [150, 0, 75]
+    axis: [1, 0, 0]
+tolerancing:
+  errors:
+    - {of: lens, vary: r1, half_width_mm: 0.1}
+    - {of: lens, vary: thickness, half_width_mm: 0.05}
+    - {of: lens, vary: index, sigma_index: 0.0002}
+    - {of: lens, vary: wedge_y_deg, half_width_deg: 0.03}
+    - {of: lens, vary: z, sigma_mm: 0.005}
+  requirements:
+    - {at: camera, measure: centroid_displacement_mm, max: 0.015}
+    - {at: camera, measure: rms_radius_mm, max: 0.025}
+
+# Illustrative material assignments, independent of the dimensional catalog.
+thermal:
+  reference_k: 293.15
+  cases:
+    - {name: room, temperature_k: 293.15}
+    - {name: cold, temperature_k: 253.15}
+  assembly:
+    datum_mm: [0, 0, 0]
+    materials:
+      MB4560/M: aluminum_6061_t6
+      BA1S/M: aluminum_6061_t6
+      PH30/M: aluminum_6061_t6
+      TR30/M: stainless_304
+      LMR05/M: aluminum_6061_t6
+      CS165MU/M: aluminum_6061_t6
+    spacers:
+      - {from: lens, to: camera, material: titanium_grade_5}

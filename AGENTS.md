@@ -101,6 +101,20 @@ Both examples use the same six rays. Run them from the repository root.
   `uv run optomech generic --write`.
 - Vendor files (STEP, Zemax) are the vendor's. Never commit them, and never fetch more than a scene needs.
 
+## Independent thermal review
+
+For substantive changes to thermal models, support motion or thermal tolerancing,
+ask a fresh `thermal_reviewer` subagent to review the implementation before handoff.
+Give it the worktree, comparison base, intended behavior and the current executable.
+Include untracked files and pending edits. The reviewer works independently and
+does not edit the checkout or spawn other agents. Review-only tasks do not recurse.
+
+If the named role is unavailable, give a fresh reviewer the instructions in
+`.codex/agents/thermal_reviewer.toml`. If delegation is unavailable, disclose that
+and run the checks locally. Reproduce consequential findings, add regression tests
+for confirmed defects when implementing fixes, and have the reviewer recheck those
+cases. Summarize unresolved risks and any checks that could not run.
+
 ## Updating local distributions
 
 For a routine macOS `dist` update, keep only `OptoMech.app`, `OptoMech.html`, `OptoMech-Optics.html`,

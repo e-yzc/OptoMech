@@ -114,9 +114,13 @@ void Study::add_manufacturing(Error& error) {
     }
 }
 
-void Study::perturb(std::vector<Singlet>& lenses, std::vector<Glass>& glass, const Point& delta) const {
+void Study::perturb(std::vector<Singlet>& lenses, std::vector<Glass>& glass, const Point& delta,
+                    const Condition* condition,double focus,std::ostream* barrel_report,BarrelFit* fit) const {
+    const auto* barrel=ordered && ordered->barrel ? &*ordered->barrel : nullptr;
+    double bore_error=0;
     for (size_t j=0;j<delta.size();++j) {
         const auto& error=errors[j];
+        if (error.axis=="bore_diameter") bore_error+=delta[j];
         if (!error.lens) continue;
         const auto k=*error.lens;
         auto& g=glass[k];
@@ -125,6 +129,22 @@ void Study::perturb(std::vector<Singlet>& lenses, std::vector<Glass>& glass, con
         else if (error.axis=="wedge_y_deg") g.wedge_y+=delta[j];
         else lenses[k].variable(error.axis)+=delta[j];
     }
+    if (condition) for (size_t i=0;i<lenses.size();++i) {
+        auto& l=lenses[i];
+        const auto& c=condition->components[i];
+        // Front seats constrain the pitch, rear seats constrain the clear gap.
+        l.gap*=c.gap;
+        if (c.front_pitch) l.gap+=l.thickness*(c.gap-c.scale);
+        l.thickness*=c.scale;
+        l.r1*=c.scale;
+        l.r2*=c.scale;
+        l.diameter*=c.scale;
+        thermal::expand(l.front,c.scale);
+        thermal::expand(l.back,c.scale);
+    }
+    // Focus is travel in operating mm. Validate the wedge against the
+    // achieved gap, including after thermal expansion and repeatability.
+    if (ordered && !barrel) lenses.back().gap+=focus;
     for (size_t i=0;i<lenses.size();++i) {
         auto& g=glass[i];
         const auto& l=lenses[i];
@@ -134,6 +154,15 @@ void Study::perturb(std::vector<Singlet>& lenses, std::vector<Glass>& glass, con
         require(std::max(std::abs(g.wedge_x),std::abs(g.wedge_y))<90,"invalid wedge");
         g.wedge_x=std::tan(g.wedge_x*rad);
         g.wedge_y=std::tan(g.wedge_y*rad);
+    }
+    if (barrel) {
+        std::vector<double> slopes;
+        for (const auto& g:glass) slopes.push_back(std::hypot(g.wedge_x,g.wedge_y));
+        barrel->apply(lenses,condition ? condition->barrel : BarrelScale{},slopes,focus,bore_error,barrel_report,fit);
+    }
+    for (size_t i=0;i<lenses.size();++i) {
+        const auto& g=glass[i];
+        const auto& l=lenses[i];
         const double rim=std::hypot(g.wedge_x,g.wedge_y)*l.diameter/2;
         if (!ordered || rim) {
             require(profiles_separated(l.thickness-rim,l.diameter/2,l.front,1/l.r1,l.back,1/l.r2),
@@ -151,12 +180,12 @@ std::vector<Study::Reading> Study::invalid_geometry() const {
     return std::vector<Reading>(requirements.size(),Reading{0,0,0,0,0,true});
 }
 
-void Study::manufacture(om::transport::Packed& packed, const Point& delta) const {
+std::vector<Vec> Study::manufacture(om::transport::Packed& packed, const Point& delta,const Condition* condition) const {
     using namespace physics;
     std::vector<Singlet> lenses;
     for (const auto& part:parts) lenses.push_back(part.nominal);
     std::vector<Glass> glass(parts.size());
-    perturb(lenses,glass,delta);
+    perturb(lenses,glass,delta,condition);
     packed.ntab=bench.packed.ntab;
     const size_t colors=packed.ntab.size()/NTAB_COLS/packed.names.size();
     for (size_t i=0;i<parts.size();++i) {
@@ -168,17 +197,25 @@ void Study::manufacture(om::transport::Packed& packed, const Point& delta) const
         const double r=l.diameter/2, half=l.thickness/2;
         for (size_t side=0;side<2;++side) {
             auto* f=packed.sf.data()+rows[side]*NF;
+            if (condition) {
+                double scale=condition->components[i].scale;
+                f[APRAD]*=scale;
+                f[STOPRAD]*=scale;
+                const auto& terms=(side ? l.back : l.front).terms;
+                std::copy(terms.begin(),terms.end(),packed.sa.begin()+rows[side]*packed.n_asph);
+            }
             f[C]=1/(side ? l.r2 : l.r1);
             for (int k=0;k<3;++k) f[O+k]=e.position[k]+(side ? half : -half)*e.axis[k];
             double h=(side ? l.back : l.front).bound(f[C],2*r);
             f[BR2]=square(std::hypot(2*r,h)*(1+1e-9)+1e-6);
             for (size_t w=0;w<colors;++w) {
                 auto& n=packed.ntab[(rows[side]*colors+w)*NTAB_COLS+(1-side)];
-                n+=g.dn;
+                n+=g.dn+(condition ? condition->components[i].dn.at(w) : 0);
                 require(n>0 && std::isfinite(n),"invalid glass index");
             }
         }
         auto* edge=packed.sf.data()+rows[2]*NF;
+        if (condition) edge[APRAD]*=condition->components[i].scale;
         edge[EDGE0]=-half+l.front.height(1/l.r1,r);
         edge[EDGE1]=half+l.back.height(1/l.r2,r);
         if (g.wedge_x || g.wedge_y) {
@@ -198,14 +235,17 @@ void Study::manufacture(om::transport::Packed& packed, const Point& delta) const
         double h=std::max(std::abs(edge[EDGE0]),std::abs(edge[EDGE1]))+r*std::hypot(g.wedge_x,g.wedge_y);
         edge[BR2]=square(std::hypot(r,h)*(1+1e-9)+1e-6);
     }
+    if (!conditions.empty() && !conditions.front().paths.empty())
+        return path_offsets(condition,lenses,glass,delta);
+    return {};
 }
 
-std::vector<Study::Reading> Study::trace_ordered(const Point& delta,const Point& settings) const {
+std::vector<Study::Reading> Study::trace_ordered(const Point& delta,const Point& settings,const Condition* condition,
+                                                       BarrelFit* fit) const {
     auto p=*ordered;
     std::vector<Glass> glass(p.lenses.size());
-    if (!settings.empty()) p.lenses.back().gap+=settings.front();
     try {
-        perturb(p.lenses,glass,delta);
+        perturb(p.lenses,glass,delta,condition,settings.empty() ? 0 : settings.front(),nullptr,fit);
         p.check_clearance();
     } catch (const std::invalid_argument&) {
         return invalid_geometry();
@@ -224,7 +264,8 @@ std::vector<Study::Reading> Study::trace_ordered(const Point& delta,const Point&
     std::vector<Reading> channels(colors*fields.size());
     for (size_t w=0;w<colors;++w) {
         for (size_t j=0;j<glass.size();++j) {
-            const double n=bench.packed.ntab[(2*j*colors+w)*physics::NTAB_COLS+1]+glass[j].dn;
+            const double n=bench.packed.ntab[(2*j*colors+w)*physics::NTAB_COLS+1]+glass[j].dn+
+                (condition ? condition->components[j].dn.at(w) : 0);
             if (!(n>0 && std::isfinite(n))) return invalid_geometry();
             faces[2*j].index=1;
             faces[2*j].ratio=1/n;
@@ -242,6 +283,7 @@ std::vector<Study::Reading> Study::trace_ordered(const Point& delta,const Point&
             channels[f*colors+w]={x,y,rms,power,double(summary.counts[0])/rays};
         }
     }
+    if (fit) return channels; // Design scores every field and wavelength.
     std::vector<Reading> out;
     for (const auto& r:requirements) out.push_back(channels[r.channel]);
     return out;
