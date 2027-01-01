@@ -44,7 +44,8 @@ struct Knob {
 // All prices are user inputs per attempted assembly in a single cost unit.
 // Scale the four losses before weighting to keep units out of the ranking.
 struct Manufacturing {
-    size_t samples,validation;
+    size_t samples,validation,batch=0;
+    double half_width=0;
     std::uint64_t seed;
     bool compensate;
     double fixed,cost_scale,rms_scale,radial_target,axial_target;
@@ -52,7 +53,7 @@ struct Manufacturing {
     string unit;
     explicit Manufacturing(const Value& v) {
         v.keys({"samples","validation_samples","seed","compensate","weights","fixed_cost","cost_unit",
-                "cost_scale","rms_scale_mm","radial_target_mm","axial_target_mm","processes"});
+                "cost_scale","rms_scale_mm","radial_target_mm","axial_target_mm","processes","adaptive"});
         auto integer=[&](const string& key,double lo,double hi) {
             double x=v.get(key).number();
             require(x>=lo && x<=hi && x==std::floor(x),"invalid "+key);
@@ -60,6 +61,16 @@ struct Manufacturing {
         };
         samples=integer("samples",1,100000);
         validation=integer("validation_samples",1,100000);
+        if (v.has("adaptive")) {
+            const auto& a=v.get("adaptive");
+            a.keys({"batch","validation_half_width"});
+            double n=a.get("batch").number();
+            require(n>=1 && n<=std::min(samples,validation) && n==std::floor(n),
+                    "adaptive batch must be an integer within both budgets");
+            batch=size_t(n);
+            half_width=a.get("validation_half_width").number();
+            require(half_width>0 && half_width<.5,"validation_half_width must be between 0 and 0.5");
+        }
         seed=integer("seed",0,4294967295.);
         compensate=v.has("compensate") && v.get("compensate").boolean();
         fixed=v.num("fixed_cost",0);
@@ -81,6 +92,25 @@ struct Manufacturing {
     }
     double total() const { return yield_weight+thermal_weight+margin_weight+cost_weight; }
 };
+// Invert the uniform beta mixture likelihood ratio against Bernoulli(q).
+// Under q its expectation is at most one even at a bounded stopping time.
+// Keep the outer bisection endpoints, including exact all-pass/fail edges.
+std::pair<double,double> yield_interval(size_t passed,size_t n) {
+    const double k=passed,f=n-passed;
+    const double cutoff=std::lgamma(k+1)+std::lgamma(f+1)-std::lgamma(n+2.)-std::log(20.);
+    auto endpoint=[&](double outer) {
+        double inner=k/n;
+        for (int i=0;i<55;++i) {
+            double q=(outer+inner)/2;
+            if (q==inner || q==outer) break;
+            if (k*std::log(q)+f*std::log1p(-q)<cutoff) outer=q;
+            else inner=q;
+        }
+        return outer;
+    };
+    return {endpoint(0),endpoint(1)};
+}
+
 struct ProductionScore {
     double cost=0,margin=0,thermal=0,scrap=0,expense=0;
     size_t passed=0,invalid=0;
@@ -273,6 +303,7 @@ std::string tolerance::Study::design_barrel(Prescription& p,Records& records,siz
     Score best,baseline;
     Numbers selected;
     size_t evaluations=0,iterations=0;
+    size_t search_draws=0,pruned=0,screened=0;
     bool converged=false;
     auto table=stream(),chosen=stream();
     for (size_t combo=0;combo<combinations;++combo) {
@@ -351,7 +382,7 @@ std::string tolerance::Study::design_barrel(Prescription& p,Records& records,siz
             for (size_t i=0;i<trial.lenses.size();++i) trial.lenses[i].gap=b.gaps[i];
             return trial;
         };
-        auto evaluate=[&](const Numbers& x) {
+        auto evaluate=[&](const Numbers& x,const Score* incumbent=nullptr) {
             ++evaluations;
             try { study.ordered=candidate(x); }
             catch (const std::invalid_argument&) { return Score{}; }
@@ -384,19 +415,41 @@ std::string tolerance::Study::design_barrel(Prescription& p,Records& records,siz
             s.valid=true;
             s.merit=s.worst;
             if (production && s.loss==0 && (s.feasible() || evaluations==1)) {
-                // Rebuild the installed reference, tolerance scales and actuator
-                // limits for this candidate. Draw IDs never depend on search order.
+                const auto& m=*production;
+                auto& v=s.production;
+                v.cost=cost;
+                // At each prefix give the challenger every remaining pass.
+                // Use exactly the fixed-budget arithmetic and RMS tie-break.
+                auto cannot_win=[&](size_t failures) {
+                    if (!m.batch || !incumbent || !incumbent->feasible()) return false;
+                    v.passed=m.samples-failures;
+                    s.merit=v.score(m,s.worst,s.radial,s.axial);
+                    if (s.better(*incumbent)) return false;
+                    ++pruned;
+                    return true;
+                };
                 auto trial=parse_yaml(study.ordered->json());
                 std::optional<Study> installed;
                 try { installed.emplace(std::move(trial),records); }
                 catch (const std::invalid_argument&) { return Score{}; }
-                auto results=installed->manufacturing_yield(production->samples,production->seed,0,
-                                                            workers,production->compensate);
-                auto& v=s.production;
-                v.cost=cost;
-                v.passed=results.passed;
-                v.invalid=results.invalid;
-                s.merit=v.score(*production,s.worst,s.radial,s.axial);
+                ++screened;
+                if (cannot_win(0)) return Score{};
+                Yield result{};
+                size_t target=m.batch && incumbent && incumbent->feasible() ? m.batch : m.samples;
+                for (;;) {
+                    auto part=installed->manufacturing_yield(target-result.samples,m.seed,result.samples,
+                                                             workers,m.compensate);
+                    search_draws+=part.samples;
+                    result.samples+=part.samples;
+                    result.passed+=part.passed;
+                    result.invalid+=part.invalid;
+                    if (target==m.samples) break;
+                    if (cannot_win(result.samples-result.passed)) return Score{};
+                    target=std::min(m.samples,2*target);
+                }
+                v.passed=result.passed;
+                v.invalid=result.invalid;
+                s.merit=v.score(m,s.worst,s.radial,s.axial);
             }
             return s;
         };
@@ -436,7 +489,7 @@ std::string tolerance::Study::design_barrel(Prescription& p,Records& records,siz
                 for (int sign:{-1,1}) {
                     x[j]=std::clamp(origin+sign*step*(k.hi-k.lo),k.lo,k.hi);
                     if (x[j]==origin) continue;
-                    auto next=evaluate(x);
+                    auto next=evaluate(x,&score);
                     if (next.better(score)) {
                         improved=true;
                         score=next;
@@ -483,12 +536,34 @@ std::string tolerance::Study::design_barrel(Prescription& p,Records& records,siz
         const auto& m=*production;
         // Never use the independent seed to select or re-rank candidates.
         const auto seed=m.seed+1;
-        auto check=final_study.manufacturing_yield(m.validation,seed,0,workers,m.compensate);
         out<<R"(,"worst_rms_radius_mm":)"<<best.worst<<R"(,"cost_unit":)"<<quote(m.unit)
            <<R"(,"compensated":)"<<m.compensate<<R"(,"manufacturing_rays_per_wavelength":)"<<final_study.rays;
         metrics(out,best);
         out<<R"(,"validation":)";
-        population(out,check.samples,check.passed,check.invalid,seed);
+        if (!m.batch) {
+            auto check=final_study.manufacturing_yield(m.validation,seed,0,workers,m.compensate);
+            population(out,check.samples,check.passed,check.invalid,seed);
+        } else {
+            Yield check{};
+            for (size_t target=m.batch;;target=std::min(m.validation,2*target)) {
+                auto part=final_study.manufacturing_yield(target-check.samples,seed,check.samples,
+                                                         workers,m.compensate);
+                check.samples+=part.samples;
+                check.passed+=part.passed;
+                check.invalid+=part.invalid;
+                auto [lo,hi]=yield_interval(check.passed,check.samples);
+                bool precise=(hi-lo)/2<=m.half_width;
+                if (!precise && target<m.validation) continue;
+                out<<R"({"seed":)"<<seed<<R"(,"samples":)"<<check.samples<<R"(,"passed":)"<<check.passed
+                   <<R"(,"yield":)"<<double(check.passed)/check.samples
+                   <<R"(,"invalid_geometry":)"<<check.invalid<<R"(,"confidence_sequence_95":[)"<<lo<<','<<hi
+                   <<R"(],"precision_reached":)"<<precise<<'}'
+                   <<R"(,"adaptive":{"batch":)"<<m.batch<<R"(,"validation_half_width":)"<<m.half_width
+                   <<R"(,"validation_cap":)"<<m.validation<<R"(,"search_draws":)"<<search_draws
+                   <<R"(,"search_budget":)"<<screened*m.samples<<R"(,"pruned":)"<<pruned<<'}';
+                break;
+            }
+        }
     }
     out<<R"(,"rays_per_wavelength":)"<<count<<R"(,"fields_deg":[)";
     for (size_t i=0;i<sampled.size();++i)

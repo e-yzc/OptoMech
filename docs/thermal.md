@@ -313,7 +313,7 @@ yield. Search and validation use `tolerancing.rays_per_wavelength`, while
 `sequential --rays` sets the nominal RMS sampling. Additional explicit trace
 fields are included in the exported study. Both counts must be at least two.
 
-After selecting the winner the solver evaluates it once with `seed + 1`
+With fixed sampling the solver evaluates it once with `seed + 1`
 and `validation_samples` fresh draws. Validation never changes the ranking.
 Use the saved prescription with this seed, count and compensation setting
 to reproduce the validation result. The model accepts a search seed from
@@ -322,10 +322,53 @@ to reproduce the validation result. The model accepts a search seed from
 Read `optimization.merit` as a dimensionless score. Inspect `losses`, `cost`,
 `worst_rms_radius_mm`, `process_scales`, the two clearance minima and
 `combinations` for the tradeoffs. The `search` and `validation` sections
-include pass and invalid counts, sample size, seed, yield and a 95% Wilson
+by default include pass and invalid counts, sample size, seed, yield and a 95% Wilson
 interval. Use validation to assess the chosen design. With small search
 samples, optimizing the empirical pass count can overstate production yield.
 The local solver can return a feasible incumbent before convergence.
+
+### Adaptive manufacturing sampling
+
+The [adaptive example](../examples/thermal/adaptive.yaml) adds one setting
+to `optimize.thermal.manufacturing`. Leave out `adaptive` for fixed sampling.
+
+```yaml
+samples: 64
+validation_samples: 4096
+adaptive: {batch: 16, validation_half_width: 0.015}
+```
+
+During search the solver first tries a perfect yield for a challenger.
+After each batch it assumes every remaining assembly passes. Once even
+this optimistic score loses to the feasible incumbent, including the RMS
+tie-break, sampling stops. Each surviving design uses all `samples` draws.
+This preserves fixed-budget rankings and the original common draw IDs.
+It does not remove selection bias or refine the search beyond `samples`.
+Increase that budget to resolve smaller differences in empirical yield.
+Inspect `optimization.adaptive` for actual `search_draws`, the corresponding
+fixed `search_budget` and the number of challengers `pruned`. Similar designs
+can need every draw, with some extra batch overhead.
+
+Independent validation starts at `batch` and doubles the cumulative count
+until half the interval width is at most `validation_half_width` (0.015 means
+1.5 percentage points) or it reaches `validation_samples`. Both populations
+clip the final batch to their respective budgets. Choose an integer batch
+from one through the smaller budget and a half-width strictly between zero
+and 0.5. Replay with the **actual** `validation.samples` and `validation.seed`.
+If `precision_reached` is false, the available draws were insufficient.
+
+Adaptive validation reports `confidence_sequence_95` in place of a fixed
+Wilson interval. For k passes in n independent assemblies, retain yields q
+whose binomial probability of exactly k passes is at least 0.05/(n+1).
+The uniform mixture over possible yields assigns probability 1/(n+1) to
+each count. Its likelihood ratio against the true yield starts at one and
+has conditional mean equal to its previous value (at most that value at
+the boundaries). Stopping at the first ratio above 20 or at the cap thus
+gives probability at most 1/20 of ever excluding the true yield. This
+accounts for repeated checks within one validation run. It excludes model
+uncertainty and does not cover choosing among designs using validation data.
+The observed fraction can be biased by stopping. Use the interval endpoints
+when judging a yield target.
 
 
 ## A folded beam at 77 K
