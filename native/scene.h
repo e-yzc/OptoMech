@@ -98,6 +98,7 @@ struct Scene {
     std::vector<std::string> support_notes;
     std::size_t rays_launched = 0;
     bool wave = false, polarized = false;
+    bool has_thermal = false;
     int ghost_order = 0;
     double min_child_power = 0;
 };

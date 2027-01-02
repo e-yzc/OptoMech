@@ -57,10 +57,10 @@ def glass_name(name: str | None) -> tuple[str | None, bool]:
         if not materials.is_known(hyphened) or materials.resolve(hyphened).upper() == hyphened:
             candidates.append(hyphened)
     if base.replace("-", "_").replace(" ", "_") in _SILICA or base in _SILICA:
-        candidates.append("FUSED_SILICA")
+        return "FUSED_SILICA", True
     for c in candidates[::-1]:  # the most normalised spelling first
         if materials.is_known(c):
-            return c, True
+            return materials.resolve(c), True
     return candidates[-1], False
 
 
@@ -150,11 +150,24 @@ def _size(faces) -> list[float] | None:
     return [2 * hy, 2 * hx] if any(s.cylinder or s.radius_x is not None for s in faces) else [2 * hx, 2 * hy]
 
 
+def _diameters(faces: list[Surface]) -> dict:
+    """Keep the optical opening separate when the file also gives a physical edge."""
+    mech = [s.mech_semi_diameter for s in faces if s.mech_semi_diameter]
+    clear = [s.semi_diameter for s in faces if s.semi_diameter]
+    if not mech:
+        return dict(diameter=2 * max(clear) if clear else None,
+                    diameter_from="semi-diameter (DIAM or CIR; may be the clear aperture)" if clear else None)
+    result = dict(diameter=2 * max(mech), diameter_from="mechanical semi-diameter (MEMA or CIR EDG)")
+    # A catalog lens has one common circular aperture. Per-face ray footprints
+    # cannot be used to infer it when they differ.
+    if len(clear) == len(faces) and len(set(clear)) == 1 and not _size(faces):
+        result["clear_aperture"] = 2 * clear[0]
+    return result
+
+
 def group_numbers(el: Element, reverse: bool = False) -> dict:
     """A cemented group in the engine's terms: radii (every face), thicknesses and materials (every glass), diameter."""
     faces = el.surfaces
-    semis = [x for s in faces for x in (s.mech_semi_diameter, s.semi_diameter) if x]
-    mech = [s.mech_semi_diameter for s in faces if s.mech_semi_diameter]
     radii = [math.inf if abs(s.radius) > _FLAT else s.radius for s in faces]
     ts, glasses = [s.thickness for s in faces[:-1]], [s.glass for s in faces[:-1]]
     indices = [s.glass_index for s in faces[:-1]]
@@ -162,9 +175,7 @@ def group_numbers(el: Element, reverse: bool = False) -> dict:
         radii, ts, glasses, indices = [-r for r in reversed(radii)], ts[::-1], glasses[::-1], indices[::-1]
     return {"radii": radii, "thicknesses": ts, "materials": glasses, "glass_indices": indices,
             "cylinder": any(s.cylinder for s in faces), "size": _size(faces),
-            "diameter": 2 * max(mech) if mech else (2 * max(semis) if semis else None),
-            "diameter_from": "mechanical semi-diameter (MEMA)" if mech else
-                             ("semi-diameter (DIAM or CIR; may be the clear aperture)" if semis else None)}
+            **_diameters(faces)}
 
 
 def lens_numbers(el: Element, reverse: bool = False) -> dict:
@@ -172,8 +183,6 @@ def lens_numbers(el: Element, reverse: bool = False) -> dict:
     a toroidal face has it as [radius, radius_x] (its profile's in the file's y-z, the lens's local x once turned by
     cylinder_deg 90, and its radius of rotation), and its other curved face, unless a cylinder, as [r, r]."""
     s1, s2 = el.surfaces[0], el.surfaces[-1]
-    semis = [x for s in (s1, s2) for x in (s.mech_semi_diameter, s.semi_diameter) if x]
-    mech = [s.mech_semi_diameter for s in (s1, s2) if s.mech_semi_diameter]
     toroid = any(s.radius_x is not None for s in (s1, s2))
 
     def radius(s):
@@ -186,9 +195,7 @@ def lens_numbers(el: Element, reverse: bool = False) -> dict:
            "material": s1.glass, "conic1": s1.conic, "conic2": s2.conic,
            "asphere1": list(s1.asphere), "asphere2": list(s2.asphere),
            "cylinder": any(s.cylinder for s in el.surfaces), "toroid": toroid, "size": _size(el.surfaces),
-           "diameter": 2 * max(mech) if mech else (2 * max(semis) if semis else None),
-           "diameter_from": "mechanical semi-diameter (MEMA)" if mech else
-                            ("semi-diameter (DIAM or CIR; may be the clear aperture)" if semis else None)}
+           **_diameters(el.surfaces)}
     if reverse:  # the lens turned around, as scene.py's flip does
         def turned(r):  # a flat face stays .inf
             if isinstance(r, list):

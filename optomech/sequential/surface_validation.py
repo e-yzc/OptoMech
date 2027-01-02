@@ -228,7 +228,27 @@ def _constrain(spec, constraint):
     return dict(**constraint, value=actual, error_mm=actual - target, radius_mm=face.radius if c else None, curvature=c)
 
 
-def _check_glass(spec, margin=0.0):
+def _check_image_plane(spec):
+    """Require a planar sensor to clear each centered glass profile over its full aperture."""
+    # A free stop adds spacing but cannot shield the sensor from a protruding
+    # surface. An upstream lens may also be wider than the final element.
+    gap = 0.0
+    for i in range(len(spec.surfaces) - 2, 0, -1):
+        face = spec.surfaces[i]
+        gap += face.thickness
+        if face.material is None and spec.surfaces[i - 1].material is None:
+            continue
+        radius = face.semi_diameter
+        guard = 64 * math.ulp(max(1.0, gap, radius))
+        clearance = native.profile_clearance(
+            gap - guard, radius, 1 / face.radius, face.conic, face.asphere, 0, 0, [], -face.a2
+        )
+        if not math.isfinite(clearance) or clearance <= 0:
+            raise SceneError(f"The image plane intersects S{i} or clearance cannot be certified "
+                             f"within radius {radius:g} mm. Check the image gap and aperture.")
+
+
+def _check_glass(spec, margin=0.0, *, physical_image=False):
     """Certify centered material boundaries over their common declared apertures."""
 
     limiting = None
@@ -286,4 +306,6 @@ def _check_glass(spec, margin=0.0):
         gap += face.thickness
     if unchecked and margin:
         raise SceneError(f"min_clearance_mm cannot be verified at surfaces {unchecked}")
+    if physical_image:
+        _check_image_plane(spec)
     return dict(limiting=limiting, unchecked_surfaces=unchecked, min_clearance_mm=margin)

@@ -174,7 +174,8 @@ def _minimize(problem, x, current, strategy, callback=None, *, solve_step=_step)
 
 
 def solve(
-    prepared: PreparedPrescription, batch_size: int, fields_deg=None, strategy: str = "active-set", callback=None
+    prepared: PreparedPrescription, batch_size: int, fields_deg=None, strategy: str = "active-set", callback=None,
+    *, physical_image: bool = False,
 ) -> tuple[System, dict]:
     """Rebuild the physical tables at each trial, leaving the prepared input unchanged."""
     if not isinstance(prepared.spec, System) or prepared.spec.optimize is None:
@@ -183,12 +184,12 @@ def solve(
     if strategy not in ("active-set", "projected", "trust-region"):
         raise SceneError("expected sequential strategy active-set, projected or trust-region")
     validate(prepared.spec)
-    problem = _Problem(prepared, batch_size, fields_deg, stream=True)
+    problem = _Problem(prepared, batch_size, fields_deg, stream=True, physical_image=physical_image)
     x = (problem.initial - problem.lo) / (problem.hi - problem.lo)
     if "verification_rays" in problem.plan and problem.plan["verification_rays"] <= problem.rays:
         raise SceneError("verification_rays must exceed the optimization ray count")
     # Snapshot verification inputs before a callback can change the prepared prescription.
-    verification = (_Problem(prepared, batch_size, fields_deg, verify=True, stream=True)
+    verification = (_Problem(prepared, batch_size, fields_deg, verify=True, stream=True, physical_image=physical_image)
                     if "verification_rays" in problem.plan else None)
     current = problem.evaluate(x)
     initial_merit, initial_rms = current.merit, current.rms_mm

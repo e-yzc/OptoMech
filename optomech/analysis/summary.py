@@ -77,6 +77,8 @@ def summarize(scene: Scene, res: TraceResult, use_vendor: bool = False, collisio
     surfaces = scene.traced_surfaces
     launched = res.rays_launched
     diagnostics: list[str] = list(res.notes)
+    if scene.has_thermal:
+        diagnostics.append("Traced reference geometry only. Run optomech thermal to evaluate the temperature cases.")
 
     chief_mask = np.isin(res.seg_ray, list(res.chief_ray_ids.values()))
     chief_a, chief_b = res.seg_start[chief_mask], res.seg_end[chief_mask]

@@ -73,8 +73,9 @@ class _Trial:
 
 
 class _Problem:
-    def __init__(self, prepared, batch_size, fields_deg, *, verify=False, stream=False):
+    def __init__(self, prepared, batch_size, fields_deg, *, verify=False, stream=False, physical_image=False):
         self.stream = stream
+        self.physical_image = physical_image
         # Keep large custom point sets outside per-trial geometry copies.
         if type(batch_size) is not int or batch_size < 1:
             raise SceneError("batch_size must be a positive integer")
@@ -163,7 +164,7 @@ class _Problem:
             else:
                 for i, opening in self._openings.items():
                     spec.surfaces[i].semi_diameter = opening
-        clearance = _check_glass(spec, self.plan.get("min_clearance_mm", 0.0))
+        clearance = _check_glass(spec, self.plan.get("min_clearance_mm", 0.0), physical_image=self.physical_image)
         # Keep the reference sphere continuous when a pose passes through zero.
         trace = SurfaceTrace(spec, self.rays, force_frames=self.derivatives.posed)
         changes = self.derivatives.directions(trace) if derivatives and self.derivatives.enabled else None

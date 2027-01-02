@@ -128,7 +128,12 @@ def read_codev(path: str | Path) -> LensFile:
         elif cmd == "CIR" and len(tok) > 1:
             numbers = [t for t in tok[1:] if re.fullmatch(r"[-+0-9.eE]+", t)]
             if numbers:
-                cur.semi_diameter = float(numbers[0])
+                if tok[1].upper() == "EDG":
+                    cur.mech_semi_diameter = float(numbers[0])
+                elif tok[1].upper() in ("OBS", "HOL"):
+                    cur.unsupported.append(f"circular obscuration or hole (CIR {tok[1]})")
+                else:
+                    cur.semi_diameter = float(numbers[0])
         elif cmd == "CYL":  # a cylinder: RDY (or CUY) is its radius in y-z, and x is flat
             cur.cylinder = True
         elif cmd in _CODEV_FLAG:

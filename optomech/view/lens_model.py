@@ -111,7 +111,7 @@ def trace(p, detail=True):
 
     sys = system(p)
     waves, fields = sys.wavelengths_nm, sys.fields_deg
-    _check_glass(sys)
+    _check_glass(sys, physical_image=True)
     prepared = PreparedPrescription(sys, rays=count(p))
     total = count(p)
     # The numeric trace always uses the entire pupil. Regenerate only

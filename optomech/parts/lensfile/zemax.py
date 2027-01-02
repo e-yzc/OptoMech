@@ -62,6 +62,7 @@ def read_zemax(path: str | Path) -> LensFile:
     text = _zemax_text(path)
     out = LensFile(str(path), "zemax")
     mm, waves, primary = 1.0, {}, 1
+    curvatures: list[float] = []
     cur: Surface | None = None
     for raw in text.splitlines():
         tok = raw.split()
@@ -88,6 +89,7 @@ def read_zemax(path: str | Path) -> LensFile:
         elif op == "SURF":
             cur = Surface(index=int(args[0]) if args else len(out.surfaces))
             out.surfaces.append(cur)
+            curvatures.append(0.0)
         elif cur is None:
             continue
         elif op == "TYPE" and args:
@@ -100,8 +102,7 @@ def read_zemax(path: str | Path) -> LensFile:
                 cur.kind = t
                 cur.unsupported.append(_ZEMAX_TYPES.get(t, f"Zemax surface type {t}"))
         elif op == "CURV" and args:
-            c = _float(args[0], "a curvature", str(path))
-            cur.radius = math.inf if c == 0 else 1 / c
+            curvatures[-1] = _float(args[0], "a curvature", str(path))
         elif op == "DISZ" and args:
             cur.thickness = _float(args[0], "a thickness", str(path))
         elif op == "CONI" and args:
@@ -150,7 +151,11 @@ def read_zemax(path: str | Path) -> LensFile:
             cur.unsupported.append("tilt or decentre (SCBD)")
     if not out.surfaces:
         raise LensFileError(f"{path.name}: no surfaces (no SURF lines); is this a Zemax .zmx lens file?")
-    for s in out.surfaces:
+    for s, curvature in zip(out.surfaces, curvatures, strict=True):
+        _scale(s, mm)
+        # Convert in one division. Rounding the reciprocal before scaling
+        # can put an exact hemispherical edge outside the real surface.
+        s.radius = math.inf if curvature == 0 else mm / curvature
         if s.kind != "even_asphere":
             s.a2, s.asphere = 0.0, []
         # A TOROIDAL surface with no terms of its own is a toroid the engine traces: its y-z curve swept on a circle
@@ -162,7 +167,6 @@ def read_zemax(path: str | Path) -> LensFile:
             if s.radius_x is None:
                 s.cylinder = not math.isinf(s.radius) and abs(s.radius) <= _FLAT  # a flat one is a plane both ways
             s.unsupported.remove(_ZEMAX_TYPES["TOROIDAL"])
-        _scale(s, mm)
     out.surfaces[0].kind = "object"
     out.surfaces[-1].kind = "image"
     if primary in waves:

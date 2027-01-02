@@ -263,7 +263,6 @@ def _read_prescription(text):
 
 def refocus(p, d):
     """Solve only the reference image gap, preserving the shared physical apertures."""
-    from optomech._native import native
     from optomech.scene.values import NUMBER_MAX
     from optomech.sequential.surface_validation import _check_glass
 
@@ -291,22 +290,7 @@ def refocus(p, d):
     if not math.isfinite(best) or result["at_bound"]:
         raise ValueError("No real best focus beyond the final surface. Check the optical power and spacings.")
 
-    # An image plane can clear the axial vertex but still intersect the edge
-    # of a concave exit face. Count any intervening free stops in the gap.
-    distance = best
-    for i in reversed(indices(p)):
-        face = spec.surfaces[i]
-        if i < p["N"]:
-            distance += face.thickness
-        if face.material is None and spec.surfaces[i - 1].material is None:
-            continue
-        clearance = native.profile_clearance(
-            distance, face.semi_diameter, 1 / face.radius, face.conic, face.asphere, 0, 0, [], -face.a2
-        )
-        if not math.isfinite(clearance) or clearance <= 0:
-            raise ValueError(f"The best-focus image plane intersects S{i}. Check the final surface and aperture.")
-        break
-    # Detector translation leaves all upstream ray footprints unchanged.
+    # The final trace checks the physical plane, including the unilluminated rim.
     design = trace({**p, key: best})
     return dict(design=design, shift=best - gap, rms=1000 * result["rms_mm"])
 

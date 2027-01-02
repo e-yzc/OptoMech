@@ -76,7 +76,7 @@ def joint_search(p, d, env, variables, limits, strategy, native_search, formula)
             try:
                 prepared = PreparedPrescription(system(at_temperature(p, env, case), plan), rays=count(p))
                 resize = partial(apertures, case) if p.get("adaptive") else None
-                configurations.append(Configuration(prepared, label, resize, len(cases)))
+                configurations.append(Configuration(prepared, label, resize, len(cases), physical_image=True))
             except (ValueError, ArithmeticError) as exc:
                 raise ConditionError(f"{label}: {exc}") from exc
 
@@ -137,13 +137,13 @@ def joint_search(p, d, env, variables, limits, strategy, native_search, formula)
 
 
 def _spot_radii(p, d, rows):
-    # Match the pupil verifier's channel selection. Zero-weight wavelengths
-    # have no incident power unless a custom expression explicitly uses them.
+    # Adaptive apertures require geometric coverage of every channel, checked
+    # separately by verification_pupil. Weighted RMS needs incident power.
     sys = system(p)
     result = {}
     for k, row in enumerate(rows):
         j, i = divmod(k, len(sys.wavelengths_nm))
-        if not (d.get("custom") or p.get("adaptive") or (sys.field_weights[j] and sys.wavelength_weights[i])):
+        if not (d.get("custom") or (sys.field_weights[j] and sys.wavelength_weights[i])):
             continue
         if row["r"] is None or not math.isfinite(row["r"]):
             return {}

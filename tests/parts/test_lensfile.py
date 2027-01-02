@@ -14,7 +14,7 @@ import pytest
 import yaml
 
 from optomech import cli
-from optomech.parts import catalog
+from optomech.parts import catalog, materials
 from optomech.parts.lensfile import LensFileError, glass_name, lens_audit, lens_record, read_lens_file, record_yaml
 
 FIXTURES = Path(__file__).parents[1] / "data" / "lensfiles"
@@ -29,15 +29,17 @@ SINGLETS = [pn for pn in LENSES if "r1" in catalog.load_part(pn)["optical"]
 def _shape(pn: str) -> tuple:
     """What the writers and readers branch on: each face's sign (or flat), symmetry, conics, asphere orders, units of
     the generated vendor (the inch file scales every order)."""
-    o = catalog.load_part(pn)["optical"]
+    record = catalog.load_part(pn)
+    o = record["optical"]
 
     def face(r):
         return 0 if math.isinf(r) else (1 if r > 0 else -1)
     return (face(o["r1"]), face(o["r2"]), o["r1"] == -o["r2"], "conic1" in o, "conic2" in o,
-            len(o.get("asphere1", [])), len(o.get("asphere2", [])), bool(catalog.load_part(pn)["source"].get("synthetic")))
+            len(o.get("asphere1", [])), len(o.get("asphere2", [])), bool(record["source"].get("synthetic")),
+            o["material"], record["mechanical"]["diameter"] / 2 in (abs(o["r1"]), abs(o["r2"])))
 
 
-# One record of each shape in the default run (7 of 150 today); every record with --slow.
+# Include each shape, material spelling and equatorial rim in the fast run.
 _FIRST_OF_SHAPE = {}
 for _pn in SINGLETS:
     _FIRST_OF_SHAPE.setdefault(_shape(_pn), _pn)
@@ -55,14 +57,16 @@ def zemax_text(optical: dict, diameter: float, reverse: bool = False, unit: str 
     a1, a2 = list(optical.get("asphere1", [])), list(optical.get("asphere2", []))
     if reverse:
         r1, r2, k1, k2, a1, a2 = -r2, -r1, k2, k1, [-a for a in a2], [-a for a in a1]
-    glass = optical["material"]
+    glass = optical["material"].replace(" ", "_")
+    clear = optical.get("clear_aperture", diameter)
 
     def face(n, r, k, a, glas, thickness):
         lines = [f"SURF {n}", f"  TYPE {'EVENASPH' if a else 'STANDARD'}", f"  CURV {_curv(r) * scale!r} 0 0 0 0 \"\""]
         lines += [f"  PARM {i + 2} {c * scale ** (3 + 2 * i)!r}" for i, c in enumerate(a)]
         lines += [f"  CONI {k!r}"] if k else []
         lines += [f"  GLAS {glas} 0 0 1.5168 64.17 0 0 0 0 0 0"] if glas else []
-        return lines + [f"  DISZ {thickness / scale!r}", f"  DIAM {diameter / 2 / scale!r} 1 0 0 1 \"\""]
+        return lines + [f"  DISZ {thickness / scale!r}", f"  DIAM {clear / 2 / scale!r} 1 0 0 1 \"\"",
+                        f"  MEMA {diameter / 2 / scale!r}"]
 
     lines = ["VERS 190513 80 123457 L123457", "MODE SEQ", "NAME TEST lens", f"UNIT {unit} X W X CM MR CPMM",
              "ENPD 5", "WAVM 1 0.5876 1", "PWAV 1", "SURF 0", "  CURV 0.0 0 0 0 0 \"\"", "  DISZ INFINITY",
@@ -75,11 +79,13 @@ def zemax_text(optical: dict, diameter: float, reverse: bool = False, unit: str 
 
 def codev_text(optical: dict, diameter: float) -> str:
     r1, r2 = (0.0 if math.isinf(float(optical[k])) else float(optical[k]) for k in ("r1", "r2"))
+    glass = optical["material"].replace(" ", "_")
+    apertures = [f"  CIR CLR {optical.get('clear_aperture', diameter) / 2!r}", f"  CIR EDG {diameter / 2!r}"]
     lines = ["RDM;LEN \"TEST\"", "DIM M", "WL 587.6", "SO 0 1e18", "S 0 10", "  STO",
-             f"S {r1!r} {float(optical['thickness'])!r} '{optical['material']}'", f"  CIR {diameter / 2!r}"]
+             f"S {r1!r} {float(optical['thickness'])!r} '{glass}'", *apertures]
     for i, side in ((0, "1"), (1, "2")):
         if i == 1:
-            lines += [f"S {r2!r} 50", f"  CIR {diameter / 2!r}"]
+            lines += [f"S {r2!r} 50", *apertures]
         k, a = optical.get("conic" + side, 0.0), optical.get("asphere" + side, [])
         if k or a:
             lines += ["  ASP", f"  K {k!r}"] + [f"  {'ABCDEFGHJ'[j]} {c!r}" for j, c in enumerate(a)]
@@ -109,7 +115,9 @@ def test_every_catalog_lens_round_trips_through_zemax_and_code_v(tmp_path, pn):
             assert draft["optical"].get(key, 0.0) == pytest.approx(opt.get(key, 0.0), rel=1e-9, abs=1e-12), key
         for key in ("asphere1", "asphere2"):
             assert draft["optical"].get(key, []) == pytest.approx(opt.get(key, []), rel=1e-9)
-        assert draft["optical"]["material"] == opt["material"] and draft["mechanical"]["diameter"] == pytest.approx(d)
+        assert materials.resolve(draft["optical"]["material"]) == materials.resolve(opt["material"])
+        assert draft["mechanical"]["diameter"] == pytest.approx(d)
+        assert draft["optical"]["clear_aperture"] == pytest.approx(opt.get("clear_aperture", d))
 
 
 GROUPS = [pn for pn in LENSES if pn not in SINGLETS and catalog.load_part(pn)["source"].get("synthetic") is not True]
@@ -187,6 +195,26 @@ def test_a_wrong_number_is_named_with_both_values(tmp_path):
     assert {r["field"] for r in audit["checks"] if not r["agrees"]} == {"optical.thickness", "mechanical.diameter"}
 
 
+def test_clear_aperture_and_physical_edge_are_independent(tmp_path):
+    opt = catalog.load_part("65-257")["optical"]
+    assert opt["r1"] == 0.5 and opt["clear_aperture"] == 0.5
+    audit = lens_audit("65-257", _write(tmp_path, "x.seq", codev_text(dict(opt, clear_aperture=.6), 1)))
+    assert audit["status"] == "differs: optical.clear_aperture"
+    for data in (dict(opt, clear_aperture=1), dict(opt, r1=.49999)):
+        with pytest.raises(LensFileError, match="larger than the surface allows"):
+            lens_record(_write(tmp_path, "x.zmx", zemax_text(data, 1)))
+
+
+@pytest.mark.parametrize("kind", ["HOL", "OBS"])
+def test_codev_hole_or_obscuration_cannot_replace_the_clear_aperture(tmp_path, kind):
+    text = "SO 0 1e18\nS 25 3 'N-BK7'\nCIR EDG 6\nCIR CLR 5\nCIR " + kind + " 1\nS 0 50\nSI 0 0\n"
+    path = _write(tmp_path, "x.seq", text)
+    face = read_lens_file(path).surfaces[1]
+    assert face.semi_diameter == 5 and face.mech_semi_diameter == 6
+    with pytest.raises(LensFileError, match="CIR " + kind):
+        lens_record(path)
+
+
 def test_what_the_engine_cannot_represent_is_reported_by_surface(tmp_path):
     with pytest.raises(LensFileError, match="surface 1: odd asphere.*surface 2: toroid or cylinder"):
         lens_record(FIXTURES / "odd_cylinder.zmx")
@@ -232,6 +260,8 @@ def test_code_v_stop_and_units(tmp_path):
 
 
 def test_glass_names_map_onto_the_engines_materials():
+    assert glass_name("CAF2") == ("CaF2", True)
+    assert glass_name("GE") == ("Ge", True)
     assert glass_name("N-BK7") == ("N-BK7", True)
     assert glass_name("NBK7_SCHOTT") == ("N-BK7", True)
     assert glass_name("F_SILICA") == ("FUSED_SILICA", True) and glass_name("SILICA_SPECIAL") == ("FUSED_SILICA", True)

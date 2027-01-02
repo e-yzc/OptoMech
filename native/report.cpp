@@ -122,6 +122,7 @@ string inline_report(Value root, Records& records, size_t workers, bool primitiv
             diagnostics.push_back("Only monitors intersect the axis of Gaussian source '"+s.name+"'. The last monitor sets the "
                 "launch distance. Adding a distant monitor can change upstream ray power. Place a fixed "
                 "detector beyond the monitors to keep the launch distance constant.");
+    if (scene.has_thermal) diagnostics.push_back(thermal_reference_note);
     size_t face=0;
     size_t edge=0;
     while (edge<p.names.size() && p.si[edge*physics::NI+physics::I_KIND]!=physics::KIND_EDGE) ++edge;

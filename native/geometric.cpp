@@ -329,6 +329,7 @@ std::string geometric_report(Scene&& scene, const ReportOptions& options, std::s
     }
     out << R"(}},"diagnostics":[)";
     comma = {};
+    if (scene.has_thermal) out << comma() << quote(thermal_reference_note);
     for (const auto& note : scene.support_notes) out << comma() << quote(note);
     out << ']';
     auto crossings = [&](const std::vector<Hit>& rows) {

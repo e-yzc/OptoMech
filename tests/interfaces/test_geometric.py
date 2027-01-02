@@ -11,6 +11,33 @@ from optomech import geometric_trace, load_scene, trace, wave
 EXAMPLES = Path(__file__).resolve().parents[2] / "examples"
 
 
+def test_thermal_bench_traces_only_reference_geometry(tmp_path):
+    from optomech import trace_report
+    from optomech._native import native
+    from optomech.geometric import _material, _part
+
+    path = EXAMPLES / "thermal/housing.yaml"
+    text = path.read_text()
+    fixed = tmp_path / "fixed.yaml"
+    fixed.write_text(text.split("\nthermal:")[0])
+    reference = trace_report(load_scene(fixed), collisions="skipped")
+    report = trace_report(load_scene(path), collisions="skipped")
+    assert report["detectors"] == reference["detectors"]
+    assert report["diagnostics"] == [
+        "Traced reference geometry only. Run optomech thermal to evaluate the temperature cases."
+    ]
+    assert not reference["diagnostics"]
+    assert json.loads(native.inline_report(text, _part, _material, 1, False)) == report
+    compact = geometric_trace(path)
+    assert compact["diagnostics"] == report["diagnostics"]
+    assert compact["detectors"] == geometric_trace(fixed)["detectors"]
+
+    fixed.write_text(fixed.read_text() + "\nthermal: []\n")
+    for read in (load_scene, geometric_trace):
+        with pytest.raises(ValueError, match="expected thermal mapping"):
+            read(fixed)
+
+
 def test_indexed_scene_preserves_clips_and_blockers(tmp_path):
     path = tmp_path / "apertures.yaml"
     scene = {

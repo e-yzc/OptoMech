@@ -85,10 +85,12 @@ def _draft(lf: LensFile, part_number: str | None, vendor: str | None, element: i
     diameter = None if size else round(lens["diameter"], 6)
     if size:
         optical["size"] = size
+    elif "clear_aperture" in lens:
+        optical["clear_aperture"] = round(lens["clear_aperture"], 6)
     name = Path(lf.path).name
     note = (f"Imported from {name} ({'Zemax' if lf.format == 'zemax' else 'CODE V'}, {el.label}"
             f"{', reversed' if reverse else ''}) by optomech lens-import. "
-            f"{_outline_from(size, lens)}. Not checked against the vendor drawing: confirm every number, add "
+            f"{_outline_from(size, lens)}. Confirm every number against the vendor drawing, including "
             "clear_aperture, wavelength_range_nm, coating, nominal efl/bfl and mechanical.step, then audit it.")
     if lf.wavelength_nm:
         note += f" The file's primary wavelength is {lf.wavelength_nm:g} nm."
@@ -138,9 +140,11 @@ def _group_record(lf: LensFile, el: Element, part_number, vendor, reverse: bool)
     diameter = None if size else round(group["diameter"], 6)
     if size:
         optical["size"] = size
+    elif "clear_aperture" in group:
+        optical["clear_aperture"] = round(group["clear_aperture"], 6)
     note = (f"Imported from {name} ({'Zemax' if lf.format == 'zemax' else 'CODE V'}, {el.label}"
             f"{', reversed' if reverse else ''}) by optomech lens-import. "
-            f"{_outline_from(size, group)}. Not checked against the vendor drawing: confirm every number, add "
+            f"{_outline_from(size, group)}. Confirm every number against the vendor drawing, including "
             "clear_aperture, wavelength_range_nm, coating, nominal efl/bfl and mechanical.step, then audit it.")
     if lf.wavelength_nm:
         note += f" The file's primary wavelength is {lf.wavelength_nm:g} nm."

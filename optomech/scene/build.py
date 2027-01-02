@@ -310,7 +310,7 @@ def scene_from_dict(data: dict, *, _installation: Scene | None = None) -> Scene:
     _check_mode_fields(sources, elements)
     _check_spectra(sources, elements)
     scene = Scene(name=str(data.get("name", "untitled")), sources=sources, elements=elements,
-                  table=_table(data.get("table")),
+                  table=_table(data.get("table")), has_thermal="thermal" in data,
                   obstacles=obstacles, ghost_order=_ghost_order(data.get("fresnel")),
                   min_child_power=_min_child_power(data.get("children")),
                   coupling_model=_coupling_model(data.get("coupling")))

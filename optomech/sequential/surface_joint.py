@@ -14,8 +14,8 @@ from .surface_problem import _Problem
 class Configuration(_Problem):
     """Retain the prescription and derivative workspace across trial points."""
 
-    def __init__(self, prepared, label, apertures, case_count):
-        super().__init__(prepared, 65536, None, stream=True)
+    def __init__(self, prepared, label, apertures, case_count, *, physical_image=False):
+        super().__init__(prepared, 65536, None, stream=True, physical_image=physical_image)
         self.label = label
         self.update_apertures = apertures
         # Budget saved ray prefixes across the entire assembly.

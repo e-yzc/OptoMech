@@ -235,6 +235,7 @@ def run_solver(p, d, *, preview=False):
     if strategy not in ("active-set", "projected", "poll"):
         raise ValueError("Unknown solver")
     from optomech.sequential.surface_optimize import _Problem, validate
+    from optomech.sequential.surface_optimize import solve as solve_surfaces
 
     env = operating_environment(d)
     if env:
@@ -263,12 +264,12 @@ def run_solver(p, d, *, preview=False):
         prepared = PreparedPrescription(sys, rays=count(p))
         if strategy == "poll":
             validate(sys)
-            problem = _Problem(prepared, 65536, None)
+            problem = _Problem(prepared, 65536, None, physical_image=True)
             q, result = native_search(
                 p, d["bounds"], strategy, lambda u, candidate: problem.evaluate(u, derivatives=False).merit
             )
         else:
-            solved, report = prepared.optimize(strategy=strategy)
+            solved, report = solve_surfaces(prepared, 65536, strategy=strategy, physical_image=True)
             from optomech.sequential.surface_validation import _parameter
 
             q = with_parameters(p, {

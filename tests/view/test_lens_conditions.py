@@ -54,6 +54,22 @@ def test_worst_case_fixed_detector(setup):
     assert trial["run"]["merit"] == pytest.approx(0.576, abs=0.0002)
 
 
+@pytest.mark.parametrize("custom", [False, True])
+def test_adaptive_thermal_review_with_disabled_wavelength(setup, custom):
+    p, plan = setup
+    p["spec"].update(waves=[587.6, 656.3], ww=[1, 0])
+    p["adaptive"] = dict(surfaces=[1, 2], margin_mm=.5)
+    result = solve(p, dict(plan, custom=custom, formula="worst"))
+    assert result["run"]["feasible"]
+    assert result["design"]["p"]["spec"]["ww"] == [1, 0]
+    checks = result["run"]["verificationConditions"]
+    assert all(c["ok"] and c["lost"] == 0 and c["draftRMS"] is not None for c in checks)
+    rows = result["design"]["rows"]
+    assert (rows[1]["r"] is not None) == custom
+    expected = max(row["r"] for row in rows if row["r"] is not None)
+    assert checks[1]["worstRMS"] == pytest.approx(expected)
+
+
 @pytest.fixture
 def reference_lens(setup):
     p, plan = setup

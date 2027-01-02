@@ -161,8 +161,13 @@ def _outline_rows(opt: dict, mech: dict, lens: dict) -> list[dict]:
                      file_from="rectangular aperture (SQAP)")]
     if lens["diameter"] is not None and "diameter" in mech:
         d = float(mech["diameter"]) - lens["diameter"]
-        return [_row("mechanical.diameter", mech["diameter"], lens["diameter"], d, t["diameter_mm"],
+        rows = [_row("mechanical.diameter", mech["diameter"], lens["diameter"], d, t["diameter_mm"],
                      abs(d) <= t["diameter_mm"], file_from=lens["diameter_from"])]
+        if "clear_aperture" in lens and "clear_aperture" in opt:
+            d = float(opt["clear_aperture"]) - lens["clear_aperture"]
+            rows.append(_row("optical.clear_aperture", opt["clear_aperture"], lens["clear_aperture"], d,
+                             t["diameter_mm"], abs(d) <= t["diameter_mm"]))
+        return rows
     return []
 
 

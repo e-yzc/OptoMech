@@ -31,6 +31,11 @@ def check(engine):
         assert viewer.locator("#tab-scene").evaluate("e => getComputedStyle(e.parentNode).backgroundColor") == panel_color
         viewer.locator('[data-side="right2"] [data-tab="monitors"].on').wait_for()
         assert viewer.locator('[data-side="right2"] [data-tab="analysis"]').is_visible()
+        viewer.locator('[data-tab="tolerance"]').click()
+        study = viewer.locator("#tab-tolerance")
+        study.get_by_role("button", name="Run study").click()
+        study.get_by_role("cell", name="2 / 2", exact=True).wait_for()
+        viewer.locator('[data-tab="optimizer"]').click()
         active_view = viewer.locator('button[data-view][aria-pressed="true"]')
         assert active_view.get_attribute("data-view") == "schematic"
         viewer.locator("#openParts").click()

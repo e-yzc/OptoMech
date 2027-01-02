@@ -2,6 +2,8 @@
 #include "scene.h"
 
 namespace optomech {
+inline constexpr char thermal_reference_note[] =
+    "Traced reference geometry only. Run optomech thermal to evaluate the temperature cases.";
 struct ReportOptions {
     bool hits = false;
     bool no_field = false;

@@ -358,6 +358,8 @@ class Scene:
     physical_field: dict | None = None
     # Installed trials use the actuated nominal supports for blocking, collisions and export.
     hardware_reference: Scene | None = field(default=None, repr=False, compare=False)
+    # Bench traces use reference geometry. Only studies apply the thermal block.
+    has_thermal: bool = False
 
     def detector_direction(self, detector: str, direction: str) -> tuple[Element, str]:
         """Validate a measurement against the crossings this detector or monitor records."""

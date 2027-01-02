@@ -418,14 +418,17 @@ void emit_pupil(const Source& s, std::size_t first, std::size_t stop, std::vecto
 }
 
 Scene build_scene(const Value& root, Records& records, LaunchMode mode) {
-    root.keys({"name", "elements", "sources", "table", "mount_defaults", "optimize", "fresnel", "children", "coupling", "cages", "obstacles", "tolerancing"});
+    root.keys({"name", "elements", "sources", "table", "mount_defaults", "optimize", "fresnel", "children", "coupling",
+               "cages", "obstacles", "tolerancing", "thermal"});
     if (root.has("tolerancing")) require(root.get("tolerancing").is_map(), "expected tolerancing mapping");
+    if (root.has("thermal")) require(root.get("thermal").is_map(), "expected thermal mapping");
     if (root.has("coupling")) {
         const auto& coupling = root.get("coupling");
         coupling.keys({"model"});
         require(coupling.str("model") == "field", "unsupported coupling model: specify field or use optomech trace");
     }
     Scene scene;
+    scene.has_thermal = root.has("thermal");
     trace_settings(scene, root);
     scene.name = root.str("name", "untitled");
     if (root.has("table")) scene.table = root.get("table");
