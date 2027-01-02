@@ -72,8 +72,13 @@ bool intersect_pairs(const Tables &t, I k, const PacketGeometry &rays, size_t co
         const auto [dx, dy, dz] = local(k, r.dx, r.dy, r.dz, sf);
         const Pack d = first_root(x, y, z, dx, dy, dz, c, k1, w);
         if ((!(touches_sphere & (d < Infinity))).any()) return false;
-        const Pack hx = (x + d * dx) * sf(k, AP_COS), hy = y + d * dy;
-        if ((!(hx * hx + hy * hy <= radius2)).any()) return false;
+        const Pack hx = x + d * dx, hy = y + d * dy;
+        if (t.si(k, I_SHAPE) == 0) {
+            if ((!((abs(hx) <= sf(k, AP0)) & (abs(hy) <= sf(k, AP1)))).any()) return false;
+        } else {
+            const Pack projected = hx * sf(k, AP_COS);
+            if ((!(projected * projected + hy * hy <= radius2)).any()) return false;
+        }
         d.store(distances + i);
     }
     return true;
@@ -99,10 +104,16 @@ size_t respond_pairs(const Tables &t, I k, PacketState &rays, const double *dist
         const Pair r(rays, i);
         const Pack d = Pack::load(distances + i);
         const Pack hx = r.x + d * r.dx, hy = r.y + d * r.dy, hz = r.z + d * r.dz;
-        const auto [lx, ly, lz] = local_point(k, hx, hy, hz, sf);
-        const Pack ax = -c * lx, ay = -c * (wy * ly), az = 1. - c * k1 * lz;
-        const Pack length = sqrt(ax * ax + ay * ay + az * az);
-        const auto [nx, ny, nz] = world(k, ax / length, ay / length, az / length, sf);
+        // A plane's unit normal is its frame's third column. Curved faces
+        // still evaluate the gradient and normalize independently per ray.
+        const auto [nx, ny, nz] = [&] {
+            if (c == 0.)
+                return std::make_tuple(Pack(sf(k, R0 + 2)), Pack(sf(k, R0 + 5)), Pack(sf(k, R0 + 8)));
+            const auto [lx, ly, lz] = local_point(k, hx, hy, hz, sf);
+            const Pack ax = -c * lx, ay = -c * (wy * ly), az = 1. - c * k1 * lz;
+            const Pack length = sqrt(ax * ax + ay * ay + az * az);
+            return world(k, ax / length, ay / length, az / length, sf);
+        }();
         const Pack cosine = r.dx * nx + r.dy * ny + r.dz * nz;
         const Pack medium = Pack::load(rays.medium + i);
         const Pack power = Pack::load(rays.power + i);

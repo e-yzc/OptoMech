@@ -110,8 +110,13 @@ def pack_batch(scenes: list[Scene], follows, block, stream, index_enabled, clip_
     # piece is reduced at once to what the trace keeps of it (native.clip_reduce: per entry and surface tallies, each
     # row's first surface passed just outside of). Neither the matrix (400 MB at 400 000 rays and 1 000 surfaces) nor
     # its events (up to rays x surfaces of them, 16 bytes each, where rays pass just outside many apertures) is held.
-    chunk = max(1, clip_bytes // max(S, 1))
-    clip_buf = np.empty((0, S), dtype=np.bool_)
+    # One word per ray avoids scanning all flags for unclipped rays. Keep the
+    # dense representation for smaller rows, wider scenes and older extensions.
+    masked = 8 <= S <= 64 and hasattr(native, "nearest_mask")
+    search = native.nearest_mask if masked else native.nearest
+    reduce_clips = native.clip_reduce_mask if masked else native.clip_reduce
+    chunk = max(1, clip_bytes // (8 if masked else max(S, 1)))
+    clip_buf = np.empty(0, dtype=np.uint64) if masked else np.empty((0, S), dtype=np.bool_)
     solid_ = np.full((1, 1), -1, dtype=np.int64) if solid is None else solid
 
     def nearest(pos, direc, geo, bodies_too=True, clip=None, E=0):
@@ -129,11 +134,11 @@ def pack_batch(scenes: list[Scene], follows, block, stream, index_enabled, clip_
         for a in range(0, n, chunk):
             b = min(n, a + chunk)
             if clip_buf.shape[0] < b - a:
-                clip_buf = np.empty((b - a, S), dtype=np.bool_)
+                clip_buf = np.empty((b - a, *clip_buf.shape[1:]), dtype=clip_buf.dtype)
             buf = clip_buf[:b - a]
-            native.nearest(pos[a:b], direc[a:b], geo[a:b], n_surf, nb_, EPS, cull, SF, SI, SA, SP, BF, XF, XI, XO,
-                           n_nodes, scratch, best_t[a:b], best_k[a:b], buf, hit_scratch, coincident,
-                           clip[1][a:b] if clip is not None else np.empty(0, dtype=np.int64), threads)
+            search(pos[a:b], direc[a:b], geo[a:b], n_surf, nb_, EPS, cull, SF, SI, SA, SP, BF, XF, XI, XO,
+                   n_nodes, scratch, best_t[a:b], best_k[a:b], buf, hit_scratch, coincident,
+                   clip[1][a:b] if clip is not None else np.empty(0, dtype=np.int64), threads)
             if monitors and coincident[:b - a].max() >= 0:
                 row = int(np.argmax(coincident[:b - a] >= 0))
                 g = int(geo[a + row])
@@ -145,8 +150,8 @@ def pack_batch(scenes: list[Scene], follows, block, stream, index_enabled, clip_
                     f"Monitor '{surfaces[g][k].name}' and {what} have coincident hits within "
                     f"{EPS:g} mm along a ray. Move the monitor slightly before or after the surface.")
             if clip is not None and S:
-                kept += native.clip_reduce(buf, a, clip[0], clip[1], clip[2], geo, best_k, solid is not None, solid_,
-                                           n_clip, w_clip, first)
+                kept += reduce_clips(buf, a, clip[0], clip[1], clip[2], geo, best_k, solid is not None, solid_,
+                                     n_clip, w_clip, first)
         if clip is None:
             return best_t, best_k, None
         return best_t, best_k, (n_clip, w_clip, first, kept)

@@ -1,4 +1,5 @@
 #include "transport.h"
+#include "index_bounds.h"
 #include "transport_check.h"
 #include <algorithm>
 #include <cmath>
@@ -25,27 +26,9 @@ void SceneIndex::build(physics::View<const double, 2> sf, physics::View<const do
 
     // Surface spheres cover near-aperture misses too. For bodies, intersect
     // the sphere's box with the world bounds of the oriented box or cylinder.
-    struct Object { Vec center, extent; };
-    std::vector<Object> objects(count);
-    for (I k = 0; k < count; ++k) {
-        auto &[center, extent] = objects[k];
-        const I j = k - n;
-        const double radius = std::sqrt(k < n ? sf(k, BR2) : bf(j, B_BR2));
-        if (!std::isfinite(radius)) return clear(); // Fall back to the linear search.
-        for (I a = 0; a < 3; ++a) {
-            center[a] = k < n ? sf(k, O + a) : bf(j, B_C + a);
-            if (!std::isfinite(center[a])) return clear();
-            extent[a] = radius;
-            if (k >= n) {
-                double half = 0;
-                for (I d = 0; d < 3; ++d) {
-                    const I h = d == 1 && bf(j, B_ROUND) == 1.0 ? 0 : d;
-                    half += std::abs(bf(j, B_AX + 3 * d + a)) * bf(j, B_H + h);
-                }
-                if (half >= 0) extent[a] = std::min(radius, half);
-            }
-        }
-    }
+    std::vector<IndexObject> objects(count);
+    for (I k = 0; k < count; ++k)
+        if (!objects[k].set(k, sf, bf)) return clear();
 
     if (I(order.size()) != count || previous_leaf != leaf) {
         clear();
@@ -144,22 +127,32 @@ Result trace(const std::vector<Ray> &rays, const Packed &p, const Params &params
     std::vector<Polarization> pol;
     if (params.polarized) pol.reserve(rays.size());
     std::unordered_map<std::string, I> chief;
-    std::vector<const std::string *> sources(rays.size());
+    // Pupil launches are normally contiguous runs from the same source.
+    // Only hit-returning calls need a reverse map for explicit launch IDs.
+    const std::string *previous = nullptr;
+    I first = -1;
+    std::vector<const std::string *> sources;
+    if (!params.sink && std::any_of(rays.begin(), rays.end(), [](const Ray &r) { return r.id != -1; }))
+        sources.resize(rays.size());
     for (const auto &r : rays) {
         const I id = r.id == -1 ? I(&r-rays.data()) : r.id;
         require(size_t(id) < rays.size() && (r.copy == 0 || (params.polarized && r.copy == 1)),
                 "Invalid polarization launch id or copy");
         if (selected_ids && !selected_ids->at(id)) continue;
-        sources[id] = &r.source;
+        if (!sources.empty()) sources[id] = &r.source;
+        if (!previous || *previous != r.source) {
+            first = chief.try_emplace(r.source, id).first->second;
+            previous = &r.source;
+        }
         live.push_back({r.pos, r.dir, r.power, r.medium, r.opl, r.wavelength_nm, id, r.wi,
-                        r.copy * copy_seed, -1, chief.emplace(r.source, id).first->second == id,
+                        r.copy * copy_seed, -1, first == id,
                         0, 0, std::int32_t(r.copy * copy_seed)});
         if (params.polarized) pol.push_back({r.field, r.copy});
     }
     Result result = propagate(std::move(live), t, params, std::move(pol));
     for (auto *group : {&result.hits, &result.ghost_hits})
         for (auto &h : *group) {
-            h.source = *sources[h.id];
+            h.source = sources.empty() ? rays[h.id].source : *sources[h.id];
             h.detector = p.names[h.surface];
         }
     return result;

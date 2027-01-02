@@ -3,10 +3,13 @@
 // The traversal order and the focus test follow wave/phases.py.
 #include "buffers.h"
 #include "complex_math.h"
+#include "parallel.h"
 
 #include <cmath>
 #include <complex>
 #include <cstdint>
+#include <exception>
+#include <mutex>
 #include <vector>
 
 namespace nb = nanobind;
@@ -65,9 +68,10 @@ void flood_signs(Indices start, Indices nbr, Array<const Complex, -1> c, Indices
 
 void count_foci(Rays pos, Rays direc, Scalars t, Indices main, Array<const Int, -1, 4> nbr,
                 Array<const bool, -1> found, Scalars curv, double eps_p, double eps_d, double feps,
-                Array<Int, -1> out) {
+                Array<Int, -1> out, size_t workers) {
     const size_t n = pos.shape(0), m = main.size();
     check_buffers(out, pos, direc, t, main, nbr, found, curv);
+    if (!workers) throw nb::value_error("Expected a positive worker count");
     if (direc.shape(0) != n || t.size() != n || curv.size() != n ||
         nbr.shape(0) != m || found.size() != m || out.size() != m)
         throw nb::value_error("Incorrect focus buffer dimensions");
@@ -84,13 +88,25 @@ void count_foci(Rays pos, Rays direc, Scalars t, Indices main, Array<const Int, 
             if (nbr(i,k) < 0 || nbr(i,k) >= n)
                 throw nb::value_error("Invalid neighbouring ray index");
     }
-    for (size_t i = 0; i < m; ++i) {
-        out(i) = 0;
-        if (!present[i]) continue;
-        const Int s = main(i);
-        out(i) = optomech::phase::foci(pos, direc, t, s, [&](int k) { return nbr(i,k); },
-                                        curv, eps_p, eps_d, feps);
-    }
+    // Each output depends only on its own ray and four read-only neighbours.
+    // Keep errors from the transverse-basis calculation inside the worker until join.
+    std::exception_ptr failure;
+    std::mutex lock;
+    om::parallel_for(m, std::min(workers, 1 + m / 2048), [&](size_t begin, size_t end) {
+        try {
+            for (size_t i = begin; i < end; ++i) {
+                out(i) = 0;
+                if (!present[i]) continue;
+                const Int s = main(i);
+                out(i) = optomech::phase::foci(pos, direc, t, s, [&](int k) { return nbr(i,k); },
+                                                curv, eps_p, eps_d, feps);
+            }
+        } catch (...) {
+            std::lock_guard<std::mutex> guard(lock);
+            failure = std::current_exception();
+        }
+    });
+    if (failure) std::rethrow_exception(failure);
 }
 
 // One integer quarter-turn per reflection path, or a sign per focus path.
@@ -126,7 +142,8 @@ void bind_phases(nb::module_ &m) {
           "c"_a.noconvert(), "order"_a.noconvert(), "sign"_a.noconvert());
     m.def("flood_signs", &flood_signs, "start"_a.noconvert(), "nbr"_a.noconvert(), "c"_a.noconvert(),
           "order"_a.noconvert(), "sign"_a.noconvert());
+    m.attr("PARALLEL_FOCI") = true;
     m.def("count_foci", &count_foci, "pos"_a.noconvert(), "direc"_a.noconvert(), "t"_a.noconvert(),
           "main"_a.noconvert(), "nbr"_a.noconvert(), "found"_a.noconvert(), "curv"_a.noconvert(),
-          "eps_p"_a, "eps_d"_a, "feps"_a, "out"_a.noconvert());
+          "eps_p"_a, "eps_d"_a, "feps"_a, "out"_a.noconvert(), "workers"_a = 1);
 }

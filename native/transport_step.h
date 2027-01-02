@@ -16,6 +16,7 @@ void advance(const Tables &t, const Params &params, const State *rays, const Pol
              Step *steps, unsigned char *clipping, double *scratch, I nhits, const PacketSearch &packets) {
     const I n = t.sf.shape[0], b = t.bf.shape[0];
     const size_t workers = rows < 64 ? 1 : std::min(params.workers, rows);
+    std::vector<double> packet_scratch(packets.enabled ? workers * n : 0);
     parallel_for(workers, workers, [&](size_t start, size_t end) {
         const auto &[sf, si, sa, sp, bf, nt, ss, xf, xi, xo, direction] = t;
         for (size_t w = start; w < end; ++w) {
@@ -35,7 +36,7 @@ void advance(const Tables &t, const Params &params, const State *rays, const Pol
                     first = i;
                     next = std::min(end_row, i + packet_size);
                     const PacketGeometry packet(rays + i, next - i);
-                    face = packets.find(t, packet, next - i, distances, hint);
+                    face = packets.find(t, packet, next - i, distances, hint, packet_scratch.data() + w * n);
                 }
                 const auto &r = rays[i];
                 const auto [x, y, z] = r.pos;
