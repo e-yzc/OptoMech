@@ -98,8 +98,8 @@ def test_schematic_measurements_and_note_pins_use_world_coordinates():
 
     bench = yaml.safe_load(EXAMPLE.read_text())
     script = viewer._PAGE.with_name("measures.js").read_text().replace("export ", "")
-    script += "\n".join(function(f) for f in ("num", "schematicPlace", "previewPosition", "physicalPick", "measurePick",
-                                               "reading", "showBench", "startNote"))
+    script += "\n".join(function(f) for f in ("num", "schematicPlace", "previewPosition", "physicalPick", "updateModeHint",
+                                               "measurePick", "reading", "showBench", "startNote"))
     constants = next(line for line in html.splitlines() if line.startswith("const SCHEMATIC_ZONE"))
     script += "\n" + constants + "\nconst bench = " + json.dumps(bench) + ";\n"
     script += """
@@ -175,7 +175,7 @@ assert.deepEqual(physicalPick({name:source.name},true).point.toArray(),[15,22,30
 def test_persistent_measurements_follow_drafts_and_survive_reopen():
     html = page_source("index.html")
     script = viewer._PAGE.with_name("measures.js").read_text()
-    for name in ("num", "previewPosition", "physicalPick", "measurePick", "reading", "history"):
+    for name in ("num", "previewPosition", "physicalPick", "updateModeHint", "measurePick", "reading", "history"):
         start = html.index(f"function {name}(")
         script += html[start:html.index("\n}", start) + 2] + "\n"
     script += html[html.index("const pendingHistory"):html.index("function previewPosition(")]
