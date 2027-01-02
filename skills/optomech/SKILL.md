@@ -65,7 +65,7 @@ the user would need to reproduce your conclusion.
 - For interference use `wave.port_power`. The geometric sum in `power` ignores phase.
 - For fibre coupling give `fiber.model`. Distinguish the fraction coupled from the power in the
   guided mode. With clipping and mode mismatch, compare field estimates at increasing ray counts.
-  For [remapped pupils](https://github.com/e-yzc/OptoMech/blob/main/docs/validation.md#remapped-pupils), check convergence of port power and coupling together.
+  For [remapped pupils](https://github.com/e-yzc/OptoMech/blob/main/docs/validation/validation.md#remapped-pupils), check convergence of port power and coupling together.
 - For scalar diffraction and coherent recombination use `physical_optics` or `optomech physical`.
   Check convergence in window width, samples and padding. On a fibre, distinguish
   `physical.coupled_power` from the fraction `physical.coupling`. Check `coupling_error`.

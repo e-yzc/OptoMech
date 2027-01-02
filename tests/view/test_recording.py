@@ -201,7 +201,7 @@ def test_video_frames_cannot_replace_a_recording(tmp_path, monkeypatch):
     # after starting must clean up only the frames it created.
     import importlib.util
 
-    spec = importlib.util.spec_from_file_location("session_video", ROOT / "scripts/session_video.py")
+    spec = importlib.util.spec_from_file_location("session_video", ROOT / "scripts/docs/session_video.py")
     assert spec and spec.loader
     video = importlib.util.module_from_spec(spec)
     spec.loader.exec_module(video)

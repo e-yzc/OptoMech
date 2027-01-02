@@ -40,7 +40,7 @@ jobs:
       - run: uv run --no-sync pytest -q
       - name: Verify tutorials and skill download for the release tag
         if: github.ref_type == 'tag'
-        run: uv run --locked scripts/build_docs.py
+        run: uv run --locked scripts/docs/build_docs.py
       # Only the external comparison suite needs a second ray tracer.
       - run: uv run --locked --with optiland==0.7.1 pytest -q tests/verification tests/scene/test_exchange.py tests/scene/test_surface_exchange.py tests/physics/test_exchange_asphere.py
 
@@ -113,12 +113,12 @@ jobs:
       - name: Build and run the optical CLI
         shell: bash
         run: |
-          uv run scripts/build_geometric.py --check-simd
+          uv run scripts/packaging/cli/build_geometric.py --check-simd
           build/geometric-install/bin/optomech detectors examples/clipped_beam.yaml | grep '"rays_blocked":323'
           build/geometric-install/bin/optomech detectors examples/michelson.yaml | grep '"port_power":0.87476'
           build/geometric-install/bin/optomech detectors examples/achromat.yaml --ghosts 2 | grep '"order_traced":2'
       - name: Check sequential SIMD widths, bitwise parity and timings
-        run: uv run --no-project --python 3.12 scripts/check_ordered_simd.py
+        run: uv run --no-project --python 3.12 scripts/packaging/cli/check_ordered_simd.py
       - uses: actions/upload-artifact@v7
         if: github.ref_type == 'tag' || matrix.os == 'ubuntu-latest'
         with:

@@ -26,8 +26,8 @@ jobs:
             Windows) executable=dist/OptoMech.exe ;;
             Linux) executable=dist/OptoMech ;;
           esac
-          uv run --locked scripts/check_portable.py "$executable"
-          uv run --locked scripts/cad_sources.py dist/release
+          uv run --locked scripts/packaging/desktop/check_portable.py "$executable"
+          uv run --locked scripts/packaging/cad_sources.py dist/release
           if [[ "$RUNNER_OS" == macOS ]]; then
             mv dist/OptoMech-macOS-*.zip dist/release/
           elif [[ "$RUNNER_OS" == Linux ]]; then

@@ -37,4 +37,4 @@ The optimizer moves the fibre about 30.2 µm back towards the lens and removes b
 
 ## Compare coupling models
 
-`fiber.model` identifies the model used for `fiber.coupling`. In this example it is `paraxial`. The traced field estimate, `wave.coupling`, is approximately 0.99995 at both ray counts after alignment. For a clipped beam, increase the ray count until the field estimate stabilizes. For overlapping pupil regions, evaluate [port power and coupling](https://github.com/e-yzc/OptoMech/blob/main/docs/validation.md#remapped-pupils) together.
+`fiber.model` identifies the model used for `fiber.coupling`. In this example it is `paraxial`. The traced field estimate, `wave.coupling`, is approximately 0.99995 at both ray counts after alignment. For a clipped beam, increase the ray count until the field estimate stabilizes. For overlapping pupil regions, evaluate [port power and coupling](https://github.com/e-yzc/OptoMech/blob/main/docs/validation/validation.md#remapped-pupils) together.

@@ -114,7 +114,7 @@ def measure_record(record: dict) -> dict:
     pn, step = record["part_number"], record["mechanical"].get("step") or {}
     if vendor.step_usable(record) and not all(k in step for k in ("origin", "x", "z")):
         raise catalog.CatalogError(f"the record of '{pn}' has no part-frame datum; give mechanical.step its origin, x and z "
-                                   "(docs/catalog-schema.md) before auditing it")
+                                   "(docs/catalog/catalog-schema.md) before auditing it")
     if not vendor.has_body(record):
         raise catalog.CatalogError(vendor._no_body(record))
     file = vendor.step_path(record)

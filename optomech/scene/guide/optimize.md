@@ -26,7 +26,7 @@ Final refinement and verification use the full counts. The reported merit histor
 placements. Launch totals include warm-up work. In Python use `ray_stages=(250, 750)`.
 
 For `objective`, `starts=4` requests deterministic multi-start search under one iteration budget.
-See [search options](../../../docs/design-optimization.md#choosing-the-search) for details.
+See [search options](../../../docs/reference/design-optimization.md#choosing-the-search) for details.
 
 ### Reading a run
 
@@ -61,7 +61,7 @@ For alignment on an installed mount, write the initial reading on the element, f
 example `adjust_yaw_deg: 0` on a KM100 mirror, then use
 `{of: M, vary: adjust_yaw_deg, min: -1, max: 1}` in `variables`. This keeps the
 base and holder fixed. Bounds must fit the available travel. See the
-[mount settings and worked example](../../../docs/installed-adjustments.md).
+[mount settings and worked example](../../../docs/reference/installed-adjustments.md).
 
 Run `optomech optimize mirror.yaml --installed -o solved.yaml` to enforce
 this distinction. A request to translate or turn an entire mounted element,

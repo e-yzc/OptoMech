@@ -14,14 +14,14 @@ from pathlib import Path
 ROOT = Path(__file__).resolve().parent
 # Each child owns its dependencies. In particular, running the basic CLI builder
 # must not first sync the desktop project's development environment.
-DESKTOP = ("--locked", "--with", "pyinstaller==6.22.3", "scripts/build_portable.py")
-CLI = ("scripts/build_cli.py",)
+DESKTOP = ("--locked", "--with", "pyinstaller==6.22.3", "scripts/packaging/desktop/build_portable.py")
+CLI = ("scripts/packaging/cli/build_cli.py",)
 LEAN = ("--isolated", "--no-dev")
 TARGETS = {
     "desktop": ("Desktop with CAD", DESKTOP),
     "desktop-lite": ("Desktop without CAD", (*LEAN, *DESKTOP, "--without-cad")),
-    "html": ("Offline browser workspace", (*LEAN, "--locked", "scripts/web/build.py")),
-    "html-lite": ("Offline optical inspector", ("scripts/web/build_inspector.py",)),
+    "html": ("Offline browser workspace", (*LEAN, "--locked", "scripts/packaging/web/build.py")),
+    "html-lite": ("Offline optical inspector", ("scripts/packaging/web/build_inspector.py",)),
     "cli": ("Standalone optical CLI", CLI),
     "cli-tools": ("CLI with editor, MCP and diffraction", (*CLI, "--with-tools")),
     "cli-cad": ("CLI with tools and CAD", (*CLI, "--with-cad")),

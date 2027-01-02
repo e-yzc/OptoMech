@@ -200,7 +200,7 @@ class FiberEnd:
 
 def fiber_end(part_number: str, wavelength_nm: float, axis, *, polish: str, fiber_index: float,
               angle_deg: float = 0.0, clock_deg: float = 0.0, external_index: float = 1.0) -> FiberEnd:
-    """Refract the guided axis at an exposed PC or APC facet. See docs/fiber-end.md for conventions.
+    """Refract the guided axis at an exposed PC or APC facet. See docs/reference/fiber-end.md for conventions.
 
     Supply the optical index at wavelength_nm independently of the mode field fit. The clock
     turns the outward normal from local x toward local y about the outward mechanical axis.

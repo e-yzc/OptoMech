@@ -28,7 +28,7 @@ For a local MCP server over stdio, set the command to `uv` and replace the direc
 
 Use `scene_guide` for the YAML format and `list_parts` for catalog searches. Pass the scene to `trace_scene` as YAML text in `scene_yaml` or as an absolute path in `scene_path`.
 
-The trace includes hardware blocking. To check overlaps too, pass `collisions="primitives"` for approximate shapes or `collisions="cad"` for solids. See the [MCP settings](https://github.com/e-yzc/OptoMech/blob/main/docs/commands.md#mcp) for other installations.
+The trace includes hardware blocking. To check overlaps too, pass `collisions="primitives"` for approximate shapes or `collisions="cad"` for solids. See the [MCP settings](https://github.com/e-yzc/OptoMech/blob/main/docs/reference/commands.md#mcp) for other installations.
 
 ## Specify optimization constraints
 

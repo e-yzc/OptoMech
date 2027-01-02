@@ -296,7 +296,7 @@ elements:
                               input=(json.dumps(request) + "\n").encode(), stdout=subprocess.PIPE)
     assert "serverInfo" in json.loads(response.stdout)["result"]
     options = [] if cad else ["--without-cad"]
-    subprocess.run([sys.executable, ROOT / "scripts/check_portable.py", "--cli", *options, exe], check=True, cwd=folder)
+    subprocess.run([sys.executable, ROOT / "scripts/packaging/desktop/check_portable.py", "--cli", *options, exe], check=True, cwd=folder)
 
 
 if __name__ == "__main__":

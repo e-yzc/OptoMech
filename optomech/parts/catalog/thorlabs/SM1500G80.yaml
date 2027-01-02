@@ -10,7 +10,7 @@ optical:
   mode_field_diameter_um:
     - {wavelength_nm: 1550, min: 6.0, max: 6.8}
 mechanical:
-  # a fibre has no solid in an assembly (it is a detector's mode): no step block (docs/catalog-schema.md)
+  # a fibre has no solid in an assembly (it is a detector's mode): no step block (docs/catalog/catalog-schema.md)
   cladding_diameter: 0.08
   coating_diameter: 0.17
 commercial:

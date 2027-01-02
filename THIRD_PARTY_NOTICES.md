@@ -27,7 +27,7 @@ preserving its filename, architecture, dependencies and ABI. On macOS sign
 your replacement locally if required. Run `optomech trace scene.yaml --cad`
 to test it. For a frozen viewer, rebuild from the matching OptoMech revision
 with the modified libraries in the build environment using
-`uv run --locked --with pyinstaller==6.22.3 scripts/build_portable.py`.
+`uv run --locked --with pyinstaller==6.22.3 scripts/packaging/desktop/build_portable.py`.
 
 ## Optics and browser editions
 

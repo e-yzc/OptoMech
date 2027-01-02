@@ -8,7 +8,7 @@ import pytest
 
 from optomech.parts import catalog
 
-sys.path.insert(0, str(Path(__file__).resolve().parents[2] / "scripts"))
+sys.path.insert(0, str(Path(__file__).resolve().parents[2] / "scripts/catalog/shared"))
 try:
     from specialized_parts import SPECIAL_KINDS, SPECIAL_STYLES, validate_specialized
 finally:

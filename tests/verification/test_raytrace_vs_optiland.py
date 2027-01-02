@@ -97,6 +97,6 @@ def test_every_ray_keeps_the_power_the_fresnel_equations_give_it(system, kind, r
 
 # The engine loses the unpolarized mean of the s and p reflectances at each face, as if the light were unpolarized
 # again between faces; carrying the s and p powers through differs by the second order in Rs - Rp: for a window of
-# index 1.5, 3e-6 of the power at 10 degrees, 5e-5 at 20, 3e-3 at 50 (docs/known-limits.md). These systems meet
+# index 1.5, 3e-6 of the power at 10 degrees, 5e-5 at 20, 3e-3 at 50 (docs/validation/known-limits.md). These systems meet
 # their faces within about 25 degrees.
 FRESNEL_MODEL = 2e-4

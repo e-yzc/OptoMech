@@ -102,7 +102,7 @@ def test_contact_scan_matches_current_seats():
     from optomech.mechanics.stacks import _mount_offsets, holders, lens_contacts
     from optomech.scene import _build_element
 
-    docs = Path(__file__).resolve().parents[2] / "docs"
+    docs = Path(__file__).resolve().parents[2] / "docs/catalog/reports"
     with (docs / "edmund-mounts.csv").open() as f:
         pairs = [(r["Lens"], r["Mount"]) for r in csv.DictReader(f)]
     with (docs / "edmund-step.csv").open() as f:

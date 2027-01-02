@@ -56,4 +56,4 @@ source:
     and back focal length (from R3, the flatter side, with the collimated beam entering at R1) from that table; design
     wavelengths 486.1, 587.6 and 656.3 nm, the file''s primary 587.6 nm. Coating 400-700 nm, Ravg < 0.5% per surface at
     0 deg (ar_reflectance 0.005, the bound); clear aperture > 90% of the diameter (0.9 x 25.4 mm). The cemented face is a
-    bare step between the glasses (no cement layer, docs/known-limits.md). The family table names the glasses N-BAF10/N-SF10; the Zemax file has N-BAF10/SF10, which the record follows (the file is the design its focal lengths come from).'
+    bare step between the glasses (no cement layer, docs/validation/known-limits.md). The family table names the glasses N-BAF10/N-SF10; the Zemax file has N-BAF10/SF10, which the record follows (the file is the design its focal lengths come from).'

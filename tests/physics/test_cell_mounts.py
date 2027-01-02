@@ -118,7 +118,7 @@ def test_vendor_stacks():
 
 
 def test_compatibility_matrix(tmp_path):
-    with (ROOT / "docs/cell-mounts.csv").open() as f:
+    with (ROOT / "docs/catalog/reports/cell-mounts.csv").open() as f:
         rows = list(csv.DictReader(f))
     assert len({r["lens"] for r in rows}) == 193
     assert len(rows) == 843
@@ -160,9 +160,9 @@ def test_solid_evidence_covers_all_mating_profiles():
         c = m["cell"]
         return c["step_major"], c["male_first"], round(c["male_last"], 4), female
 
-    with (ROOT / "docs/cell-solids.csv").open() as f:
+    with (ROOT / "docs/catalog/reports/cell-solids.csv").open() as f:
         checks = {profile(r["male"], r["female"]): r for r in csv.DictReader(f)}
-    with (ROOT / "docs/cell-mounts.csv").open() as f:
+    with (ROOT / "docs/catalog/reports/cell-mounts.csv").open() as f:
         for row in csv.DictReader(f):
             a, carrier = row["adapter"], row["carrier"]
             cell = checks[profile(row["lens"], a or carrier)]

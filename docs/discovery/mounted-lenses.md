@@ -1,6 +1,6 @@
 # Thorlabs mounted singlets
 
-The [seating report](../mounted-lenses.csv) covers 49 SM05, 87 SM1 and 57 SM2 assemblies.
+The [seating report](../catalog/reports/mounted-lenses.csv) covers 49 SM05, 87 SM1 and 57 SM2 assemblies.
 Each row identifies a vendor drawing and a STEP revision by SHA-256. The corresponding
 catalog YAML supplies both URLs. Check the six drawing exceptions below before ordering.
 
@@ -30,7 +30,7 @@ The CAD model includes glass, a turned housing and a separate beveled ring.
 Thread diameters are nominal and the model omits thread helices, reliefs, engraving
 and spanner slots. CAD with a matching cached vendor file can use all three original
 solids, with the ring translated axially by `ring_shift`. A stale file cannot be
-used as a verified assembly. See [threaded carriers and adapters](../cell-mounts.md)
+used as a verified assembly. See [threaded carriers and adapters](../catalog/cell-mounts.md)
 for the external shoulder fit, including two STEP diameter exceptions.
 The bare-lens holder and cage paths reject these SKUs.
 
@@ -77,8 +77,8 @@ CAD or drawings. Use an isolated input directory containing these mounted lenses
 ```sh
 mkdir -p build/cell-review
 steps="$OPTOMECH_CACHE/step/thorlabs"
-uv run python scripts/check_mounted_lenses.py "$steps" > build/cell-review/geometry.jsonl
-uv run python scripts/verify_cell_seating.py "$steps" optomech/parts/catalog/thorlabs > build/cell-review/contact.csv
-uv run --with pymupdf python scripts/cell_report.py build/cell-review/geometry.jsonl build/cell-review/contact.csv "$drawings" build/cell-review/report.csv
-diff docs/mounted-lenses.csv build/cell-review/report.csv
+uv run python scripts/catalog/shared/check_mounted_lenses.py "$steps" > build/cell-review/geometry.jsonl
+uv run python scripts/catalog/shared/verify_cell_seating.py "$steps" optomech/parts/catalog/thorlabs > build/cell-review/contact.csv
+uv run --with pymupdf python scripts/catalog/shared/cell_report.py build/cell-review/geometry.jsonl build/cell-review/contact.csv "$drawings" build/cell-review/report.csv
+diff docs/catalog/reports/mounted-lenses.csv build/cell-review/report.csv
 ```

@@ -11,7 +11,7 @@ Both editors save YAML files you can work with from Python or the command line. 
 
 ## Run a scene
 
-Install Git, [uv](https://docs.astral.sh/uv/) and a [C++17 compiler](https://github.com/e-yzc/OptoMech/blob/main/docs/native-backend.md). Then clone the repository and open the example designs.
+Install Git, [uv](https://docs.astral.sh/uv/) and a [C++17 compiler](https://github.com/e-yzc/OptoMech/blob/main/docs/development/native-backend.md). Then clone the repository and open the example designs.
 
 ```sh
 git clone https://github.com/e-yzc/OptoMech.git
@@ -46,9 +46,9 @@ The editor buttons in the top bar reopen the last bench or lens design. Each tab
 
 The checkout uses Python 3.12 or newer and includes CAD by default. In the articles, replace `optomech` with `uv run optomech` when running from source. Commands that use `examples/` assume the repository root.
 
-- **Desktop**. Build the app for your platform and open it from `dist/`. The [desktop guide](https://github.com/e-yzc/OptoMech/blob/main/docs/desktop.md) covers build options and workspace controls.
+- **Desktop**. Build the app for your platform and open it from `dist/`. The [desktop guide](https://github.com/e-yzc/OptoMech/blob/main/docs/development/desktop.md) covers build options and workspace controls.
 - **Offline HTML**. Open `OptoMech.html` in a browser. **Save** uses browser storage. Use **Export YAML** before moving the file or clearing data, then **Import YAML** to reopen the design. Hardware checks use approximate shapes. Use the desktop edition for solid checks.
-- **Standalone CLI**. Extract the [package](https://github.com/e-yzc/OptoMech/blob/main/docs/native-backend.md#complete-standalone-cli) and keep its directory together. Run `bin/optomech` (`bin/optomech.exe` on Windows) or add the bin directory to your path. Use Tools for the editor, MCP, PNG, diffraction and surface prescriptions, or CAD for solid checks and STEP as well.
+- **Standalone CLI**. Extract the [package](https://github.com/e-yzc/OptoMech/blob/main/docs/development/native-backend.md#complete-standalone-cli) and keep its directory together. Run `bin/optomech` (`bin/optomech.exe` on Windows) or add the bin directory to your path. Use Tools for the editor, MCP, PNG, diffraction and surface prescriptions, or CAD for solid checks and STEP as well.
 
 ## Command line, Python and MCP
 
@@ -69,4 +69,4 @@ The checkout uses Python 3.12 or newer and includes CAD by default. In the artic
 | [Confocal spectrometer](confocal_spectrometer.md) | Spectral line positions on the sensor |
 | [Cooke triplet](triplet.md) | Common focus for three fields and three wavelengths |
 
-[Numerical validation](../validation.md) lists reference calculations, independent traces and test tolerances.
+[Numerical validation](../validation/validation.md) lists reference calculations, independent traces and test tolerances.

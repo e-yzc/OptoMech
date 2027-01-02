@@ -31,9 +31,9 @@ the Edmund (local `edmund.csv`) and Thorlabs (local `thorlabs.csv`) tables.
 The second refreshes supplier metadata and saves new snapshots for replay.
 
 ```sh
-uv run python scripts/lens_inventory.py -o build/lens-report
-uv run python scripts/lens_inventory.py --refresh --cache build/lens-discovery -o build/lens-live
-uv run python scripts/lens_inventory.py --snapshots build/lens-live -o build/lens-replay
+uv run python scripts/catalog/lens_inventory.py -o build/lens-report
+uv run python scripts/catalog/lens_inventory.py --refresh --cache build/lens-discovery -o build/lens-live
+uv run python scripts/catalog/lens_inventory.py --snapshots build/lens-live -o build/lens-replay
 ```
 
 Read `inventory.csv` for the evidence and next check for each SKU. Pass
@@ -41,7 +41,7 @@ Read `inventory.csv` for the evidence and next check for each SKU. Pass
 `review.csv` with unresolved candidates and measured errors. Later manifests
 take precedence for the same SKU. The inventory also flags installed records
 with older unresolved audits separately.
-To extend Edmund coverage, use `scripts/discover_edmund.py` with repeated
+To extend Edmund coverage, use `scripts/catalog/edmund/discover_edmund.py` with repeated
 `--category` or `--family` paths and a separate `--output`. Custom selections
 replace the default list. Keep downloaded tables, drawings and CAD outside Git.
 
@@ -53,15 +53,15 @@ For offline use, pass the cached XLSX paths with their corresponding grids
 beside them. Inspect skipped rows and rejected drafts.
 
 ```sh
-uv run python scripts/discovery_prescriptions.py --fetch-edmund build/lens-discovery/edmund/*-grid.html --out build/eo-drafts
-uv run python scripts/discovery_prescriptions.py build/lens-live/thorlabs.csv --out build/tl-drafts
-uv run python scripts/ingest_catalog.py --vendor "Edmund Optics" build/eo-drafts -o build/eo-preview --minimum-tier prescription
+uv run python scripts/catalog/shared/discovery_prescriptions.py --fetch-edmund build/lens-discovery/edmund/*-grid.html --out build/eo-drafts
+uv run python scripts/catalog/shared/discovery_prescriptions.py build/lens-live/thorlabs.csv --out build/tl-drafts
+uv run python scripts/catalog/shared/ingest_catalog.py --vendor "Edmund Optics" build/eo-drafts -o build/eo-preview --minimum-tier prescription
 ```
 
-Follow the [ingestion workflow](../catalog-ingestion.md) to inspect and install
+Follow the [ingestion workflow](../catalog/catalog-ingestion.md) to inspect and install
 approved drafts. Run the same preview with vendor Thorlabs and the Thorlabs
 draft directory. After installing bare lenses, stage mounted variants with
-`uv run python scripts/discovery_prescriptions.py build/lens-live/thorlabs.csv --mounted --out build/cell-drafts`.
+`uv run python scripts/catalog/shared/discovery_prescriptions.py build/lens-live/thorlabs.csv --mounted --out build/cell-drafts`.
 Existing records require a separate diff.
 
 ## Interpret the evidence
@@ -80,13 +80,13 @@ Existing records require a separate diff.
 - **STEP** checks measured part geometry. Use `--measure` with the required
   cached models. This remains the default minimum for installation.
 - **Assembly** applies to a particular lens and mount. Recheck an example with
-  `uv run python scripts/lens_inventory.py --pair 32-626 13-787 -o build/lens-contact`.
+  `uv run python scripts/catalog/lens_inventory.py --pair 32-626 13-787 -o build/lens-contact`.
   The receipts (local `assemblies.json`) tie the checks to both records and STEP files.
   All 18 checks passed for 32-626, 32-865, 32-877, LA1131-A, LA1509-A
   and LA1608 in 13-787, 13-788 and KS1T. Nine pairings cross vendor lines.
   Three of the lenses are existing Thorlabs references. These checks cover
   seat and ring contact, solid overlap and protrusion in the tested orientation.
-  Check the [retention report](../edmund-retention.csv) before relying on other combinations.
+  Check the [retention report](../catalog/reports/edmund-retention.csv) before relying on other combinations.
 
 The 139 bare Thorlabs variants use matching reference lenses listed in
 `source.geometry_from`. The **cell** tier covers the 193 mounted singlets with

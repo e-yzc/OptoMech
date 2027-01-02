@@ -10,13 +10,13 @@ import pytest
 ROOT = Path(__file__).resolve().parents[1]
 BUILD = runpy.run_path(str(ROOT / "build_dist.py"))
 TARGETS = {
-    "desktop": ("scripts/build_portable.py",),
-    "desktop-lite": ("scripts/build_portable.py", "--without-cad"),
-    "html": ("scripts/web/build.py",),
-    "html-lite": ("scripts/web/build_inspector.py",),
-    "cli": ("scripts/build_cli.py",),
-    "cli-tools": ("scripts/build_cli.py", "--with-tools"),
-    "cli-cad": ("scripts/build_cli.py", "--with-cad"),
+    "desktop": ("scripts/packaging/desktop/build_portable.py",),
+    "desktop-lite": ("scripts/packaging/desktop/build_portable.py", "--without-cad"),
+    "html": ("scripts/packaging/web/build.py",),
+    "html-lite": ("scripts/packaging/web/build_inspector.py",),
+    "cli": ("scripts/packaging/cli/build_cli.py",),
+    "cli-tools": ("scripts/packaging/cli/build_cli.py", "--with-tools"),
+    "cli-cad": ("scripts/packaging/cli/build_cli.py", "--with-cad"),
 }
 
 

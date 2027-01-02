@@ -8,7 +8,7 @@ import pytest
 
 from optomech.parts import catalog
 
-sys.path.insert(0, str(Path(__file__).resolve().parents[2] / "scripts"))
+sys.path.insert(0, str(Path(__file__).resolve().parents[2] / "scripts/catalog/shared"))
 try:
     import discovery_prescriptions as drafts
 finally:

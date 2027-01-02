@@ -7,7 +7,7 @@ from optomech.parts import audit, catalog
 
 
 def test_edmund_evidence_matches_stored_audits():
-    path = Path(__file__).parents[2] / "docs" / "edmund-audit.csv"
+    path = Path(__file__).parents[2] / "docs/catalog/reports" / "edmund-audit.csv"
     with path.open(encoding="utf-8") as source:
         rows = list(csv.DictReader(source))
     assert rows and len({r["Part"] for r in rows}) == len(rows)

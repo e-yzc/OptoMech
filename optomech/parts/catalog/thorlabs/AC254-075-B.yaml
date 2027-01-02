@@ -57,4 +57,4 @@ source:
     with the family page table (R1, R2, R3, tc1, tc2). Edge thickness from the vendor body (side and bevels; the table says 4.5), focal length and back focal length (from R3,
     with the collimated beam entering at R1) from that table; the file''s primary wavelength is 855 nm. Coating
     650-1050 nm, Ravg < 0.5% per surface at 0 deg (ar_reflectance 0.005, the bound); clear aperture > 90% of the
-    diameter (0.9 x 25.4 mm). The cemented face is a bare step between the glasses (no cement layer, docs/known-limits.md).'
+    diameter (0.9 x 25.4 mm). The cemented face is a bare step between the glasses (no cement layer, docs/validation/known-limits.md).'

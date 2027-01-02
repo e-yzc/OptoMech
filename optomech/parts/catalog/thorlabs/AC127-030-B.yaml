@@ -59,4 +59,4 @@ source:
     to 0.1 mm. Design wavelengths 706.5, 855 and 1015 nm (General Specifications); nominal values at 855 nm, the
     middle one and the Zemax entry''s primary wavelength. Coating 650-1050 nm, Ravg < 0.5% per surface at 0 deg
     (ar_reflectance 0.005, the bound, as the AC254 records); clear aperture > 90% of the diameter (0.9 x 12.7 mm). The
-    cemented face is a bare step between the glasses (no cement layer, docs/known-limits.md).'
+    cemented face is a bare step between the glasses (no cement layer, docs/validation/known-limits.md).'

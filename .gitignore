@@ -27,7 +27,7 @@ runs/
 # Live logs of a run, wherever they are written
 *.live.jsonl
 
-# Videos of recorded sessions (scripts/session_video.py): large, rendered again from the sessions
+# Videos of recorded sessions (scripts/docs/session_video.py): large, rendered again from the sessions
 examples/sessions/videos/
 # Images an agent drew in a recorded session (beam_profile png_path): 70% of a session's size, and drawn
 # again from the step's scene with `optomech beam`

@@ -1,5 +1,5 @@
 # Nominal receiver at the ferrule stop. Choose SM1FC for FC/PC or SM1FCA2 for FC/APC.
-# For a specified facet index, polish and clock, see docs/fiber-end.md.
+# For a specified facet index, polish and clock, see docs/reference/fiber-end.md.
 name: FC receiver on an SM1 carrier
 table: {part: MB4560/M, corner: [-12.5, -12.5]}
 sources:

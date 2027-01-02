@@ -39,7 +39,7 @@ for trial in design.evaluate_many(positions):
 
 `camera.z` is an absolute position in mm. At z = 8 mm the near field is in focus and the far field has an RMS radius of 0.6532 mm. At z = 12 mm the far field is in focus and the near field radius is 0.3266 mm. The coverage test excludes incomplete bundles that could bias the radius estimate.
 
-Here the only required hit is on the camera. For a folded path, keep full history and use `trial.check_path` to verify the required sequence before scoring. A ray can reach the sensor after missing an intermediate optic. See [ray bundles and hit queries](https://github.com/e-yzc/OptoMech/blob/main/docs/ray-bundles.md).
+Here the only required hit is on the camera. For a folded path, keep full history and use `trial.check_path` to verify the required sequence before scoring. A ray can reach the sensor after missing an intermediate optic. See [ray bundles and hit queries](https://github.com/e-yzc/OptoMech/blob/main/docs/reference/ray-bundles.md).
 
 ## Apply per-field limits to the RMS objective
 
@@ -87,7 +87,7 @@ for trial in bench.evaluate_many([{}, {"L1.y": 0.001}]):
     print(stack["bolt_hole_mm"], stack["base_deg"], stack["optic_offset_mm"])
 ```
 
-The base stays at [50, −25] mm and 270°. The optic offset changes from zero to +1 µm along y. A simulated error can exceed the travel available on a real mount. Check `bench.adjustment_limits` and the [installed adjustment guide](https://github.com/e-yzc/OptoMech/blob/main/docs/installed-adjustments.md) before treating a correction as achievable.
+The base stays at [50, −25] mm and 270°. The optic offset changes from zero to +1 µm along y. A simulated error can exceed the travel available on a real mount. Check `bench.adjustment_limits` and the [installed adjustment guide](https://github.com/e-yzc/OptoMech/blob/main/docs/reference/installed-adjustments.md) before treating a correction as achievable.
 
 ## Test the same build at two temperatures (beta)
 
@@ -118,4 +118,4 @@ assert study.replay(0, seed=73) == population["trials"][0]
 
 For the ±0.05° tilt range and seed 73, 572 of 1,000 simulated assemblies pass at room temperature, 304 pass at 77 K and **81 pass at both temperatures**. The joint pass fraction is 8.1%. Each assembly retains its tilt during cooling, so multiplying the two marginal pass fractions would incorrectly assume independent outcomes.
 
-Keep the scene, seed, software revision and trial index together for replay. These counts describe one sample under illustrative error bounds. A production yield estimate needs measured error distributions and a support model checked against the assembly. See the [thermal model](https://github.com/e-yzc/OptoMech/blob/main/docs/thermal.md) and [tolerancing reference](https://github.com/e-yzc/OptoMech/blob/main/docs/tolerancing.md).
+Keep the scene, seed, software revision and trial index together for replay. These counts describe one sample under illustrative error bounds. A production yield estimate needs measured error distributions and a support model checked against the assembly. See the [thermal model](https://github.com/e-yzc/OptoMech/blob/main/docs/reference/thermal.md) and [tolerancing reference](https://github.com/e-yzc/OptoMech/blob/main/docs/reference/tolerancing.md).

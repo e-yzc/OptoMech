@@ -8,7 +8,7 @@ import pytest
 
 @pytest.fixture
 def audit(monkeypatch):
-    monkeypatch.syspath_prepend(Path(__file__).resolve().parents[2] / "scripts")
+    monkeypatch.syspath_prepend(Path(__file__).resolve().parents[2] / "scripts/catalog/edmund")
     import check_edmund_step
 
     return check_edmund_step
@@ -76,7 +76,7 @@ def test_step_land_span_excludes_spherical_vertex(audit, monkeypatch):
 def test_flagged_pairs_rechecked_on_measured_step_surfaces():
     import csv
 
-    root = Path(__file__).parents[2] / "docs"
+    root = Path(__file__).parents[2] / "docs/catalog/reports"
     with (root / "edmund-step.csv").open() as f:
         flagged = [(r["Lens"], r["Mount STEP"]) for r in csv.DictReader(f) if r["Contact review"] != "Clear"]
     with (root / "edmund-step-reseated.csv").open() as f:

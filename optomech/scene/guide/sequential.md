@@ -488,7 +488,7 @@ warn about omitted studies. Recreate errors, compensators and requirements.
 Conversion reports include `diagnostics` with the property, disposition,
 source and exported values, reason and required action alongside `warnings`.
 Use `--strict` to reject conversion warnings before writing a file.
-See [reference packets](../../../docs/exchange-verification.md) for a repeatable comparison. Vendor macros, solves,
+See [reference packets](../../../docs/validation/exchange-verification.md) for a repeatable comparison. Vendor macros, solves,
 configuration tables, arbitrary coating stacks, other noncircular apertures
 and non-sequential objects remain outside this exchange. CODE V export
 supports even terms from A4 through A20. Check glass names, apertures and
@@ -567,7 +567,7 @@ uv run optomech sequential solved.yaml --field-deg 1 -2 --samples 256 --defocus-
 ```
 
 With an `optimize` block, `--optimize` applies the
-[bounded surface solver](../../../docs/surface-optimization.md).
+[bounded surface solver](../../../docs/reference/surface-optimization.md).
 Inspect the stop reason, convergence, selected values and active bounds.
 Keep the saved YAML to retain the plan and aiming choice. Conversion to
 vendor formats exports fixed geometry and warns about omitted settings.

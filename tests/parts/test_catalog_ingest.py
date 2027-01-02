@@ -10,7 +10,7 @@ import yaml
 
 from optomech.parts import audit, catalog, vendor
 
-sys.path.insert(0, str(Path(__file__).resolve().parents[2] / "scripts"))
+sys.path.insert(0, str(Path(__file__).resolve().parents[2] / "scripts/catalog/shared"))
 try:
     import ingest_catalog as ingest
 finally:
@@ -155,6 +155,8 @@ def test_cached_hardware_batch_in_empty_catalog(tmp_path, monkeypatch, parts):
 @pytest.mark.parametrize(("pn", "status", "dimensions"), [
     ("1060XP", "unchanged", "no_body"), ("PS991", "quarantined", "differs"),
     ("PDP90A", "quarantined", "not_measured"), ("AC254-050-C", "quarantined", "differs"),
+    ("AC254-080-B", "quarantined", "differs"), ("AC254-125-A", "quarantined", "differs"),
+    ("AC254-125-B", "quarantined", "differs"),
     ("LA1289", "prescription_only", "not_recorded"), ("LMR18/M", "unchanged", "agrees"),
     ("CH1A", "unchanged", "agrees"), ("BSH1/M", "unchanged", "agrees"),
 ])
@@ -184,7 +186,7 @@ def test_exclusion_does_not_suppress_revision_or_new_record(tmp_path, monkeypatc
 def test_thorlabs_dispositions_match_current_records():
     import csv
 
-    path = Path(__file__).parents[2] / "docs/thorlabs-step.csv"
+    path = Path(__file__).parents[2] / "docs/catalog/reports/thorlabs-step.csv"
     with path.open() as f:
         rows = list(csv.DictReader(f))
     parts = catalog.list_parts(vendor="Thorlabs")

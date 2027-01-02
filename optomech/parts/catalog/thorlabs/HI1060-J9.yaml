@@ -12,7 +12,7 @@ optical:
     - {wavelength_nm: 980, value: 5.9, tolerance: 0.3}
     - {wavelength_nm: 1060, value: 6.2, tolerance: 0.3}
 mechanical:
-  # a fibre has no solid in an assembly (it is a detector's mode): no step block (docs/catalog-schema.md)
+  # a fibre has no solid in an assembly (it is a detector's mode): no step block (docs/catalog/catalog-schema.md)
   cladding_diameter: 0.125
   coating_diameter: 0.245
 commercial:

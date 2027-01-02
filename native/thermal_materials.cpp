@@ -6,7 +6,7 @@
 namespace optomech::thermal {
 namespace {
 // NIST Cryogenic Material Properties. Integrated strain in units of 1e-5,
-// relative to 293 K. See docs/thermal.md for data sheets and fit errors.
+// relative to 293 K. See docs/reference/thermal.md for data sheets and fit errors.
 struct Fit {
     const char* name;
     double a,b,c,d,e,low,plateau;

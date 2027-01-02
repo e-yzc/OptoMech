@@ -90,4 +90,4 @@ optomech physical examples/soft_aperture.yaml camera --source laser --width-mm 8
 
 Read `path` to locate the power loss. For a beam radius of 1 mm, filter radius of 1.3 mm and peak transmission of 96%, the expected transmitted fraction is **0.96 × 1.3² / (1² + 1.3²) ≈ 0.6031**. Both grids give 60.31% transmission and `d4sigma_mm` of 1.585 mm in both directions, down from 2 mm at the input. Add `--png spot.png` to inspect the profile.
 
-See [Bench analysis](bench_analysis.md) for the corresponding plots and the [command reference](https://github.com/e-yzc/OptoMech/blob/main/docs/commands.md) for options and output formats.
+See [Bench analysis](bench_analysis.md) for the corresponding plots and the [command reference](https://github.com/e-yzc/OptoMech/blob/main/docs/reference/commands.md) for options and output formats.

@@ -9,7 +9,7 @@ the expected results. Files named `examples/...` live in the source repository.
 For one placement across several source positions or tolerances, see [folded imaging](guide/folded.md)
 or request `scene_guide(topic="folded")`. The Python example scores all configurations together.
 
-For manufacturing and placement errors, refocus and yield, see [bench and sequential tolerancing](../../docs/tolerancing.md).
+For manufacturing and placement errors, refocus and yield, see [bench and sequential tolerancing](../../docs/reference/tolerancing.md).
 Use [optimize](guide/optimize.md) for alignment targets, worst-field objectives and feasibility limits.
 Use [aiming](guide/aiming.md) to keep a pupil grid fixed while moving mirrors or to place a backing
 behind an optical face. These bench calculations use the standard installation.
@@ -259,7 +259,7 @@ for APC. The jacket starts at the boot exit. A world-space `route_mm` list
 can replace `length_mm`. The cable sets first contact unless overridden by
 `fiber_end.tip_offset_mm` (positive outward). Source power precedes the facet.
 Read receiver `wave.guided_power` for coupled power after transmission.
-See [seating and routing](../../docs/fiber-end.md) and the
+See [seating and routing](../../docs/reference/fiber-end.md) and the
 [complete relay](../../examples/fiber_ports.yaml).
 
 ## Elements
@@ -270,7 +270,7 @@ when stepping up one thread size. For example, use
 `mount: {optic_mount: 13-787, cell_adapter: SM1A6FW, post: TR30/M, post_holder: PH30/M, base: BA1S/M}`.
 Remove the carrier ring and leave the lens ring installed. Check `cell_fit`
 under the assembly for thread engagement and seating. See the
-[fit matrix and exceptions](../../docs/cell-mounts.md).
+[fit matrix and exceptions](../../docs/catalog/cell-mounts.md).
 
 A catalog `objective` part uses an ideal thin lens at the specified position.
 The axis points toward the specimen. The focus is one focal length along that
@@ -280,7 +280,7 @@ Use `mount: {optic_mount: LMR1/M, objective_adapter: SM1A3, post: TR30/M, post_h
 for RMS with a table. Use 19-398 for a front flange or SM1A27 for W26.
 The pupil diameter is twice focal length times NA. Cover glass and aberrations
 are omitted. See the [mounted example](../../examples/mounted_objective.yaml)
-and [scope](../../docs/objectives.md).
+and [scope](../../docs/catalog/objectives.md).
 
 Use a catalog part wherever one exists: the part supplies the optical prescription and its size.
 Thorlabs and Edmund Optics records describe commercial parts. Check availability and fit before ordering. Generic parts (numbers starting with G,

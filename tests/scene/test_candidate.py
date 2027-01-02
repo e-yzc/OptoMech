@@ -146,7 +146,7 @@ def test_diagnostics(tmp_path):
 
 
 def test_reference_packet(tmp_path):
-    from scripts.exchange_reference import compare, generate
+    from scripts.validation.exchange_reference import compare, generate
 
     data = yaml.safe_load(Path("examples/sequential/optimize_doublet.yaml").read_text())
     data.pop("optimize")
@@ -205,7 +205,7 @@ def test_clean_and_combined(tmp_path):
 def test_packet_clipping(tmp_path):
     import csv
 
-    from scripts.exchange_reference import generate
+    from scripts.validation.exchange_reference import generate
 
     data = yaml.safe_load(Path("examples/sequential/optimize_doublet.yaml").read_text())
     data.pop("optimize")
@@ -224,7 +224,7 @@ def test_packet_clipping(tmp_path):
 def test_packet_integrity(tmp_path):
     from shutil import copytree
 
-    from scripts.exchange_reference import compare, generate
+    from scripts.validation.exchange_reference import compare, generate
 
     ref, candidate = tmp_path / "ref", tmp_path / "candidate"
     generate(Path("examples/sequential/optimize_doublet.yaml"), ref, 16)
@@ -244,7 +244,7 @@ def test_packet_integrity(tmp_path):
 
 
 def test_packet_matches_physical_rows(tmp_path):
-    from scripts.exchange_reference import compare, generate
+    from scripts.validation.exchange_reference import compare, generate
 
     data = yaml.safe_load(Path("examples/sequential/optimize_doublet.yaml").read_text())
     data.pop("optimize")
@@ -350,7 +350,7 @@ def _objective():
 
 @pytest.mark.parametrize("case", ["break", "wavelength"])
 def test_packet_physical_round_trip(tmp_path, case):
-    from scripts.exchange_reference import compare, generate
+    from scripts.validation.exchange_reference import compare, generate
 
     data = _objective()
     if case == "break":
@@ -370,7 +370,7 @@ def test_packet_physical_round_trip(tmp_path, case):
 
 
 def test_packet_channel_matching_boundaries(tmp_path):
-    from scripts.exchange_reference import compare, generate
+    from scripts.validation.exchange_reference import compare, generate
 
     data = _objective()
     source = tmp_path / "input.yaml"

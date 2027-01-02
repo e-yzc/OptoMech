@@ -51,8 +51,8 @@ Both examples use the same six rays. Run them from the repository root.
 - **Bench optimization** — `optomech optimize examples/worst_field.yaml -o solved.yaml`.
   Use `targets` for least-squares alignment. For worst-field blur use `objective` with `aggregation: max`
   and one-sided `constraints`. Check `valid`, `feasible` and `converged` separately. See `scene_guide(topic="optimize")`.
-- **Custom optimization** — `uv run python examples/custom_focus.py`. Use [prepare_scene](docs/repeated-design.md)
-  and [optimize_design](docs/design-optimization.md) for Python callbacks. Pass bounds and constraints explicitly.
+- **Custom optimization** — `uv run python examples/custom_focus.py`. Use [prepare_scene](docs/reference/repeated-design.md)
+  and [optimize_design](docs/reference/design-optimization.md) for Python callbacks. Pass bounds and constraints explicitly.
   For an external search, call `evaluate` or `evaluate_many` and reuse the native trace. MCP does not execute callbacks.
 - **Several configurations** — run `uv run python examples/folded_imaging.py` or request `scene_guide(topic="folded")`.
   Put each flex position or tolerance in a named `PreparedDesignGroup` case. Use `DesignCase` to map shared
@@ -60,10 +60,10 @@ Both examples use the same six rays. Run them from the repository root.
   for quantities spanning cases. Hidden traces in a callback fall outside the optimizer's ray budget.
 - **Moving mirrors** — use `aim` and `target_xy` for fixed pupil samples, or `direction` for fixed emission.
   In Python, `aimed_grid` takes field origins and pupil XY. Read `hits.direction_world` for incident vectors.
-  Append [convex supports](docs/convex-blockers.md) to `scene.extra_blockers` to keep automatic hardware.
+  Append [convex supports](docs/reference/convex-blockers.md) to `scene.extra_blockers` to keep automatic hardware.
   Use `convex_blocker` in Python or `obstacles` with `vertices` and `faces` for the same solid in tracing and STEP.
   See `scene_guide(topic="aiming")` for `audit_aim`, face frames, clear apertures, mirror footprints and blockers.
-- **Missing rays** — use [RayBundle.from_grid and named queries](docs/ray-bundles.md) to keep field, pupil
+- **Missing rays** — use [RayBundle.from_grid and named queries](docs/reference/ray-bundles.md) to keep field, pupil
   and chief IDs. A camera hit can bypass a monitor. Check `trial.check_path` and `trial.hits` before scoring.
   Keep full history for loss diagnostics. Reject incomplete required paths in custom objectives.
 
@@ -90,7 +90,7 @@ Both examples use the same six rays. Run them from the repository root.
 - Parts of vendor Generic are generated and cannot be bought. Use Thorlabs parts for a setup someone will build, and
   do not mix the two vendors in one.
 - The catalog is not guaranteed to be accurate. Tell the person to check critical numbers against the vendor's
-  current specification. What the model leaves out is in `docs/known-limits.md`.
+  current specification. What the model leaves out is in `docs/validation/known-limits.md`.
 
 ## Changing the code
 
@@ -126,13 +126,13 @@ Emscripten SDK activated. Include new source files and pending edits.
 
 ```sh
 set -e
-uv run --locked --with pyinstaller==6.22.3 scripts/build_portable.py
-uv run --locked scripts/check_portable.py dist/OptoMech.app/Contents/MacOS/OptoMech
-uv run --locked scripts/web/build.py
-uv run scripts/web/build_inspector.py
-uv run scripts/build_cli.py
+uv run --locked --with pyinstaller==6.22.3 scripts/packaging/desktop/build_portable.py
+uv run --locked scripts/packaging/desktop/check_portable.py dist/OptoMech.app/Contents/MacOS/OptoMech
+uv run --locked scripts/packaging/web/build.py
+uv run scripts/packaging/web/build_inspector.py
+uv run scripts/packaging/cli/build_cli.py
 uv run --no-project --python 3.12 tests/cli_smoke.py
-uv run scripts/build_cli.py --with-cad
+uv run scripts/packaging/cli/build_cli.py --with-cad
 uv run --no-project --python 3.12 tests/cli_smoke.py --with-cad
 for folder in dist/cli dist/cli-cad; do
     tar -xf "$folder"/OptoMech-CLI-*.tar.* -C "$folder"

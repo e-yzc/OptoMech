@@ -14,14 +14,14 @@ ROOT = Path(__file__).resolve().parents[2]
 @pytest.fixture
 def builder(monkeypatch):
     # Match script execution even when running only the viewer tests.
-    monkeypatch.syspath_prepend(str(ROOT / "scripts"))
-    return runpy.run_path(str(ROOT / "scripts/build_portable.py"))
+    monkeypatch.syspath_prepend(str(ROOT / "scripts/packaging/desktop"))
+    return runpy.run_path(str(ROOT / "scripts/packaging/desktop/build_portable.py"))
 
 
 def test_build_id_tracks_python_native_and_dependency_changes(tmp_path, builder):
     identify = builder["viewer_build_id"]
-    names = ["uv.lock", "scripts/portable.py", "scripts/build_portable.py", "scripts/macos.m",
-             "optomech/kernel.py", "native/physics.h", "native/module.cpp", "scripts/desktop/Viewer.cs",
+    names = ["uv.lock", "scripts/packaging/desktop/portable.py", "scripts/packaging/desktop/build_portable.py", "scripts/packaging/desktop/macos.m",
+             "optomech/kernel.py", "native/physics.h", "native/module.cpp", "scripts/packaging/desktop/platform/Viewer.cs",
              "optomech/view/static/inline/viewport.js"]
     for name in names:
         path = tmp_path / name

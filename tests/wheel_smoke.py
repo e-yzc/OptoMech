@@ -93,7 +93,7 @@ assert {"native/LICENSE.buchdahl", "THIRD_PARTY_NOTICES.md"} <= set(installed.ge
 assert installed["Version"] == manifest["version"] == package["version"]
 description = installed["Description"] or installed.get_payload()
 # The tagged skill and tutorials should launch the version being tested.
-for doc in [checkout / "skills/optomech/SKILL.md", checkout / "docs/commands.md", *(checkout / "docs/site").glob("*.md")]:
+for doc in [checkout / "skills/optomech/SKILL.md", checkout / "docs/reference/commands.md", *(checkout / "docs/site").glob("*.md")]:
     for pin in re.findall(r"optomech(?:\[cad\])?==([\w.+-]+)", doc.read_text(encoding="utf-8")):
         assert pin == installed["Version"], f"{doc} pins OptoMech {pin}"
 assert f"<!-- mcp-name: {manifest['name']} -->" in description

@@ -51,10 +51,10 @@ at 14° than at 20°. Sampling only the axis and the edge would miss the worst f
 
 - C++ engine traces non-sequential rays along branching paths in 3D, accounts for Fresnel losses and identifies any hardware that [clips a beam](docs/site/clipped_beam.md). Sequential tracing follows surfaces in prescription order.
 - Gaussian beam propagation, Jones polarization and coherent field calculations support [fibre coupling](docs/site/fiber_to_fiber.md) and [interference](docs/site/michelson.md). Diffraction analysis gives the point spread function and modulation transfer function.
-- Optimize component positions against detector readings or vary lens parameters within bounds. [Thermal analysis](docs/thermal.md) and [tolerancing](docs/tolerancing.md) are in beta.
-- Check mechanical clearances, generate a [parts list and STEP assembly](docs/site/cad_bom.md), and review the [model limits](docs/known-limits.md) before building.
+- Optimize component positions against detector readings or vary lens parameters within bounds. [Thermal analysis](docs/reference/thermal.md) and [tolerancing](docs/reference/tolerancing.md) are in beta.
+- Check mechanical clearances, generate a [parts list and STEP assembly](docs/site/cad_bom.md), and review the [model limits](docs/validation/known-limits.md) before building.
 
-[Bench CLI](docs/site/workflows.md) · [Python API](docs/site/python.md) · [Sequential workflows](docs/site/sequential.md) · [AI agents and MCP](docs/site/agents.md) · [Numerical validation](docs/validation.md)
+[Bench CLI](docs/site/workflows.md) · [Python API](docs/site/python.md) · [Sequential workflows](docs/site/sequential.md) · [AI agents and MCP](docs/site/agents.md) · [Numerical validation](docs/validation/validation.md)
 
 OptoMech is distributed under the [MIT licence](LICENSE).
 

@@ -15,7 +15,7 @@ ROOT = Path(__file__).resolve().parents[2]
 @pytest.fixture
 def audit(monkeypatch):
     pytest.importorskip("build123d")
-    monkeypatch.syspath_prepend(ROOT / "scripts")
+    monkeypatch.syspath_prepend(ROOT / "scripts/catalog/edmund")
     import check_retention
 
     return check_retention
@@ -53,7 +53,7 @@ def test_measure_a_synthetic_tip_and_opposite_bore(audit, monkeypatch):
 
 def test_recorded_retention_covers_set_screws_and_matches_seats():
     def read(name):
-        with (ROOT / "docs" / name).open(encoding="utf-8") as f:
+        with (ROOT / "docs/catalog/reports" / name).open(encoding="utf-8") as f:
             return list(csv.DictReader(f))
 
     checks = read("edmund-retention.csv")

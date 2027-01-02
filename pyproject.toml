@@ -24,7 +24,7 @@ dependencies = [
 
 [project.urls]
 Repository = "https://github.com/e-yzc/OptoMech"
-Documentation = "https://github.com/e-yzc/OptoMech/blob/main/docs/commands.md"
+Documentation = "https://github.com/e-yzc/OptoMech/blob/main/docs/reference/commands.md"
 Issues = "https://github.com/e-yzc/OptoMech/issues"
 
 [project.optional-dependencies]

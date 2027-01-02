@@ -13,10 +13,10 @@ from optomech.mechanics import cad
 from optomech.parts import audit, catalog, vendor
 from optomech.scene import SceneError
 
-sys.path.insert(0, str(Path(__file__).resolve().parents[2] / "scripts"))
+sys.path.insert(0, str(Path(__file__).resolve().parents[2] / "scripts/catalog/shared"))
 try:
     import ingest_catalog as ingest
-    import lens_inventory as inventory
+    from scripts.catalog import lens_inventory as inventory
 finally:
     sys.path.pop(0)
 

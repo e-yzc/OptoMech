@@ -60,4 +60,4 @@ source:
     middle one and the Zemax entry''s primary wavelength. The family table names the glasses N-BAF10/N-SF10; the Zemax
     entry has N-BAF10/SF10, which the record follows, as AC254-050-A does. Coating 400-700 nm, Ravg < 0.5% per surface
     at 0 deg (ar_reflectance 0.005, the bound, as the AC254 records); clear aperture > 90% of the diameter (0.9 x 50.8
-    mm). The cemented face is a bare step between the glasses (no cement layer, docs/known-limits.md).'
+    mm). The cemented face is a bare step between the glasses (no cement layer, docs/validation/known-limits.md).'
