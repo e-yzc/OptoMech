@@ -1,6 +1,6 @@
 let mode = 'select', snapping = true;
 $('measuresOn').onchange = () => {
-  if (!$('measuresOn').checked && !$('measureOptions').hidden) setMode('select');
+  if (!$('measuresOn').checked && pointCount[mode]) setMode('select');
   drawMeasures();
 };
 const snapKey = 'optomech.snapping';
@@ -25,8 +25,24 @@ addEventListener('keydown', e => {
   e.preventDefault();
   if (!e.repeat) $('snapBtn').click();
 });
-const MODE_HINT = { distance: 'Distance: click two points', angle: 'Angle: click three points (the angle is at the second)',
-  height: 'Height: click a point (z above the table top)', note: 'Note: click an element, a ray or the table to pin a note' };
+function updateModeHint() {
+  const hint = $('modehint');
+  hint.hidden = mode === 'select';
+  $('hint').hidden = !hint.hidden;
+  if (hint.hidden) return;
+  const schematic = view === 'schematic';
+  const point = schematic ? 'centre' : 'point';
+  const prompts = {
+    angle: ['first '+point, 'vertex', 'final '+point],
+    distance: ['first '+point, 'second '+point],
+    height: [point+' above the table'],
+    note: [schematic ? 'element or source' : 'part, ray or table location']
+  };
+  const label = mode[0].toUpperCase()+mode.slice(1);
+  const modifiers = schematic || mode === 'note' ? '' :
+    (snapping ? ' Alt for surface' : '') + ' Ctrl/⌘ for fixed';
+  hint.textContent = label+' — Pick '+prompts[mode][pending.length]+' Esc to exit'+modifiers;
+}
 function updatePickTools() {
   if (!stepped(shown)) {
     const action = view === 'schematic' ? 'Drag to select · drag parts to move' :
@@ -35,15 +51,10 @@ function updatePickTools() {
     $('hint').textContent = (lastData?.editor ? action : view === 'persp' ? 'Drag to orbit' : 'Click cube for plane views') +
       ' Right-drag to pan ? for commands';
   }
-  const schematic = view === 'schematic', snap = $('snapBtn');
+  const snap = $('snapBtn');
   snap.setAttribute('aria-pressed',String(snapping));
   snap.querySelector('span').textContent = snapping ? 'on' : 'off';
-  $('modehint').style.display = mode === 'select' ? 'none' : 'block';
-  $('modehint').textContent = schematic
-    ? (mode === 'note' ? 'Pin to an element or source centre. Switch views for surface, ray or table notes.'
-      : 'Pick element or source centres. Measurements use 3D bench coordinates.')
-    : (MODE_HINT[mode] || '') + (['distance','angle','height'].includes(mode)
-      ? (snapping ? ' Centres · Alt for surface' : ' Linked surfaces') + ' · Ctrl/⌘ for fixed' : '');
+  updateModeHint();
 }
 function setMode(m) {
   mode = m;
@@ -52,7 +63,6 @@ function setMode(m) {
     $('measuresOn').checked = true;
     drawMeasures();
   }
-  $('measureOptions').hidden = !measuring;
   $('measureTools').classList.toggle('on',measuring);
   const modeName = measuring ? m[0].toUpperCase()+m.slice(1) : 'Measure';
   $('measureTools').querySelector('span').textContent = modeName;

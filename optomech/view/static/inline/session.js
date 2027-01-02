@@ -78,6 +78,7 @@ function showBench(data) {
   if ((lastData?.bench_version ?? shownVersion) !== (data.bench_version ?? data.version)) {
     down = null;
     pending = [];
+    updateModeHint();
     rulers.load(data);
   }
   // The scene can omit the ray count. Use the resolved default for editing and draft recovery.
@@ -102,6 +103,7 @@ function clearBench(data) {
   refreshHighlights();
   disposeGroup(noteGroup); noteGroup.clear();
   pending = [];
+  updateModeHint();
   rulers.load({});
   drawMeasures();
   $('traceDevice').textContent = $('partTotal').textContent = '';

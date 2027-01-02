@@ -100,18 +100,15 @@ button:focus-visible { outline:2px solid var(--sel); outline-offset:-2px; }
 }
 .toolMenu button:hover, .toolMenu button.on { background:var(--highlight,#2b465f); }
 .toolMenu kbd { color:var(--quiet,#aec3d9); font:inherit; font-size:12px; }
-#measureOptions { position:absolute; z-index:2; top:12px; left:50%; transform:translateX(-50%); }
 #stage { container-type:inline-size; }
 @container (max-width:650px) {
   #viewGroup svg { display:none; }
   #viewGroup button { padding-inline:5px; }
-  #measureOptions { left:auto; right:12px; transform:none; top:54px; }
 }
 @container (max-width:440px) {
   #stage #opticTools { top:52px; }
   #opticTools .opticPanel { max-height:calc(var(--opticHeight) - 40px); }
   #stage:has(.alignmentTools) #viewStatus { top:94px; }
-  #measureOptions { top:12px; }
 }
 
 #traceBar {
