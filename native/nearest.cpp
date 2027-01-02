@@ -1,6 +1,7 @@
 // Ray runs, monitor ties and aperture clipping.
 #include "buffers.h"
 #include "parallel.h"
+#include "index_bounds.h"
 #include "intersection.h"
 #include "interaction.h"
 
@@ -52,6 +53,8 @@ template <size_t... N, class F> auto query(F fn, std::index_sequence<N...>) {
         return fn(k, values..., table(sf), table(si), table(sa));
     };
 }
+
+#include "nearest_packet.h"
 
 template <bool masked>
 void nearest(Rays pos, Rays dirs, Indices geo, Indices ns, Indices nbodies, double eps, bool cull,
@@ -127,14 +130,32 @@ void nearest(Rays pos, Rays dirs, Indices geo, Indices ns, Indices nbodies, doub
 
     // Fixed runs keep the same hint order independent of how the workers divide the batch.
     const size_t width = n >= 1024 ? 32 : 1;
+    PacketIndex index;
+    const bool share = width > 1 && cull && !nhits && groups == 1 && nodes(0) &&
+                       size_t(ns(0)) == surfaces && surfaces + bodies <= PacketIndex::capacity &&
+                       index.prepare(scene(sf, 0), scene(bf, 0));
     std::atomic<size_t> next_worker{0};
     om::parallel_for((n + width - 1) / width, n < 64 ? 1 : workers, [&](size_t begin, size_t end) {
         const size_t worker = next_worker.fetch_add(1, std::memory_order_relaxed);
         auto clip = scene(scratch, worker);
         auto hits = scene(hit_scratch, worker);
+        PacketWalk walk;
         for (size_t run = begin; run < end; ++run) {
+            const size_t first = run * width, stop = std::min(n, first + width);
+            if (share && walk.hint >= 0 && stop - first == width &&
+                walk.search(first, stop, pos, dirs, eps, index, scene(sf, 0), scene(si, 0),
+                            scene(sa, 0), scene(sp, 0), scene(bf, 0), scene(xf, 0), scene(xi, 0),
+                            scene(xo, 0), nodes(0), ns(0) + nbodies(0), clip, best_t, best_k)) {
+                for (size_t i = first; i < stop; ++i) {
+                    if constexpr (masked) clipped(i) = 0;
+                    else if (gorder.size() && !gorder(i))
+                        std::fill_n(clipped.data() + i * surfaces, surfaces, false);
+                }
+                walk.hint = best_k(stop - 1);
+                continue;
+            }
             I hint = -1, previous = -1;
-            for (size_t i = run * width; i < std::min(n, (run + 1) * width); ++i) {
+            for (size_t i = first; i < stop; ++i) {
                 const I g = geo(i);
                 const bool clipping = gorder.size() && !gorder(i);
                 for (size_t k = 0; k < nhits; ++k)
@@ -173,6 +194,7 @@ void nearest(Rays pos, Rays dirs, Indices geo, Indices ns, Indices nbodies, doub
                 best_t(i) = bt;
                 best_k(i) = bk;
             }
+            walk.hint = hint;
         }
     });
 }

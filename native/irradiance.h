@@ -62,7 +62,7 @@ struct PixelGrid {
     }
 };
 
-struct Image : om::transport::HitSink {
+struct Image : om::transport::BinnedSink {
     using I = om::transport::I;
     I surface{}, direction{};
     std::size_t first{}, stop{};
@@ -84,7 +84,11 @@ struct Image : om::transport::HitSink {
         return index == PixelGrid::outside;
     }
 
-    void accumulate(std::size_t index, double power) {
+    std::size_t locate(I face, std::size_t id, double nm, double dz, double x, double y) const override {
+        return face == surface ? pixel(id, nm, dz, x, y) : skipped;
+    }
+
+    void accumulate(std::size_t index, double power) override {
         if (outside(index, power)) excluded.add(power);
     }
 

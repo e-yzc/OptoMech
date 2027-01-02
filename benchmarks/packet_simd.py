@@ -19,13 +19,19 @@ def serve(binary, case, n):
     module = importlib.util.module_from_spec(spec)
     sys.modules[name] = module
     spec.loader.exec_module(module)
-    from large_traces import check, hit_digest, prepare
+    if case == "confocal_search":
+        from bvh_replay import capture
 
-    run, _, design = prepare(case, n)
-    result = run()
-    checks = check(case, n, result, design)
-    print(json.dumps([hit_digest(result), checks], allow_nan=False), flush=True)
-    del result
+        run, digest, checks = capture(n)
+    else:
+        from large_traces import check, hit_digest, prepare
+
+        run, _, design = prepare(case, n)
+        result = run()
+        checks = check(case, n, result, design)
+        digest = hit_digest(result)
+        del result
+    print(json.dumps([digest, checks], allow_nan=False), flush=True)
     for _ in sys.stdin:
         cpu = process_time_ns()
         start = perf_counter_ns()
@@ -74,7 +80,10 @@ if __name__ == "__main__":
     parser.add_argument("--build", action="append", nargs=2, metavar=("LABEL", "EXTENSION"))
     defaults = ("long-hits", "mirrors")
     parser.add_argument(
-        "--cases", nargs="+", choices=(*defaults, "confocal_spectrometer", "confocal_geometric"), default=defaults
+        "--cases",
+        nargs="+",
+        choices=(*defaults, "confocal_spectrometer", "confocal_geometric", "confocal_search"),
+        default=defaults,
     )
     parser.add_argument("--rays", type=int, nargs="+", default=[100000, 1000000, 2000000])
     parser.add_argument("--repeats", type=int, default=8)

@@ -7,6 +7,7 @@ import numpy as np
 import pytest
 
 from optomech import scene_from_dict, trace
+from optomech.analysis.irradiance import irradiance
 from optomech.scene import load_prescription
 from optomech.sequential.design import PreparedPrescription
 
@@ -185,3 +186,34 @@ def test_competing_plane_in_last_pair_or_tail(monkeypatch, index):
     result = exhaustive(monkeypatch, scene, record_segments=False)
     assert result.surface_hits == [0, 0, 0, 0, 1, 1024]
     np.testing.assert_array_equal(result.detector_hits["tilted"]["ray"], [index])
+
+
+@pytest.mark.parametrize("faces", [63, 64, 65, 129, 257])
+def test_packet_surface_count_independent_of_depth(monkeypatch, faces):
+    # Keep the same nine visits while changing the number of competitors.
+    n = 5123
+    extra = [
+        dict(name=f"side{i}", type="mirror", position=[5 * i, -45, 0], axis=[1, 0, 0], diameter=12)
+        for i in range(faces - 9)
+    ]
+    scene = folded(n, extra)
+    result = exhaustive(monkeypatch, scene, record_segments=False)
+    assert len(result.surface_hits) == faces
+    assert result.surface_hits[-1] == n
+    expected = irradiance(scene, result, "out", bins=(64, 64))
+    for batch in (n, 2051):
+        image = irradiance(scene, None, "out", bins=(64, 64), batch_size=batch)
+        np.testing.assert_array_equal(image["irradiance_per_mm2"], expected["irradiance_per_mm2"])
+        assert image["binned_power"] == pytest.approx(0.98**8, abs=1e-13, rel=0)
+
+
+def test_deferred_pixels_on_late_packet_failure(monkeypatch):
+    # A successful first tile must not deposit power twice on retry.
+    pickoff = dict(name="pickoff", type="detector", position=[135, 121.995, 0], axis=[1, 0, 0], diameter=0.04)
+    scene = folded(33793, [pickoff])
+    opts = dict(bins=(41, 37), size_mm=(3.6, 3.7), batch_size=33793)
+    with monkeypatch.context() as patch:
+        patch.setattr(sys.modules["optomech.engine.trace"], "CULL", False)
+        reference = irradiance(scene, None, "out", **opts)
+    assert reference["excluded_power"] > 0
+    assert irradiance(scene, None, "out", **opts) == reference

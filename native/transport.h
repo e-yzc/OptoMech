@@ -59,6 +59,13 @@ struct HitSink {
     virtual ~HitSink() = default;
 };
 
+// Bin lookup is read-only and may run on a packet worker. Pixel and
+// excluded-power accumulation must stay on the caller in launch order.
+struct BinnedSink : HitSink {
+    virtual std::size_t locate(I face, std::size_t id, double nm, double dz, double x, double y) const = 0;
+    virtual void accumulate(std::size_t bin, double power) = 0;
+};
+
 template <typename F>
 void for_launch_batches(std::size_t rows, std::size_t batch_size, F &&visit) {
     for (std::size_t first = 0; first < rows;) {
