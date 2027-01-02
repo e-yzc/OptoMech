@@ -1,6 +1,14 @@
 # OptoMech wiki
 
-OptoMech has two design editors. [Bench Builder](bench.md) traces free-space optical systems in 3D, including mounts and supports. [Lens Design](lens.md) traces an ordered sequence of optical surfaces. Both editors save YAML files for use with the CLI and Python API.
+**Open-source software for optical design, simulation and optimization with fast, native ray-tracing and optimizer**
+
+Build a free-space setup with real optomechanical components on an optical table or prescribe a lens assembly and optimize surfaces and spaces.
+Both editors save YAML files that you can manipulate from the command line or Python, with AI-integration and scriptable workflows in mind.
+
+<figure>
+<a href="figures/home.png"><img src="figures/home.png" alt="Home screen with Bench Builder on the left and Lens Design on the right" /></a>
+<figcaption><span>Design editors on Home</span><a href="figures/home.png">Full-size screenshot ↗</a></figcaption>
+</figure>
 
 ## Run a scene
 

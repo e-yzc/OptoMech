@@ -41,6 +41,11 @@ For a through-focus comparison, restore the 91 mm gap and open **Analysis → Fo
 3. For Strehl or tangential or sagittal MTF, the optimum is selected from the sampled planes. For MTF, specify the spatial frequency in line pairs per mm. Widen the sweep if the maximum occurs at an endpoint. Otherwise narrow the range around the maximum to refine its position.
 4. Use **Apply shift** at the reference temperature to transfer the common shift to the prescription. Inspect the new gap and all six bundles.
 
+<figure class="capture-panel">
+<a href="figures/singlet-plot.png"><img src="figures/singlet-plot.png" alt="RMS radius versus image shift for the axial and 2° fields with a weighted minimum near +3.47 mm" /></a>
+<figcaption><span>Through-focus sweep over ±5 mm</span><a href="figures/singlet-plot.png">Full-size screenshot ↗</a></figcaption>
+</figure>
+
 **Verify** retraces the prescription at **Full resolution** and checks pupil coverage. Select **Passed** or **Failed** for details. **Return to preview** restores the Preview ray count. To restrict the image gap to the available travel, use [bounded optimization](lens_optimize.md).
 
 ## Diffraction and pupil sampling

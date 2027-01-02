@@ -11,6 +11,11 @@
 5. In **Analysis**, compare the trial radius, throughput and centroid with their saved values. The RMS radius is measured about the centroid and does not constrain its position on the sensor.
 6. Inspect **Motion changes**. Choose **Keep changes** to make the trial one undoable draft edit, then **Save** to write the placement. **Discard** returns to your starting draft. Editing that draft while the trial is open also cancels the trial.
 
+<figure>
+<a href="figures/focus-controls.png"><img src="figures/focus-controls.png" alt="Camera X translation enabled with a travel limit of 5 mm in each direction" /></a>
+<figcaption><span>Camera focus settings for ±5 mm travel</span><a href="figures/focus-controls.png">Full-size screenshot ↗</a></figcaption>
+</figure>
+
 The quick goal minimizes geometric spot size at the plane. If you need a minimum throughput, a specific centroid or fibre coupling, set those requirements in the scene's `optimize` block and choose **Scene targets**. The [fibre alignment example](fiber_to_fiber.md) keeps both lenses fixed and moves only the receiving fibre.
 
 ## Motion types and travel limits
@@ -34,6 +39,11 @@ Select a component and enable each motion to include in the optimization. **Also
 | **Feasible** | The placement satisfied the specified constraints. Inspect the margin at each limit. |
 | **Converged** | The solver met its stopping criterion. Another starting layout can give a different solution. |
 | **Targets met** | The target readings fall within their stated tolerances. Inspect each start and end value. |
+
+<figure>
+<a href="figures/focus-merit.png"><img src="figures/focus-merit.png" alt="Trial preview with a converged RMS radius objective and camera X displacement of −0.59782 mm" /></a>
+<figcaption><span>Camera displacement along X after optimization</span><a href="figures/focus-merit.png">Full-size screenshot ↗</a></figcaption>
+</figure>
 
 The editor rejects invalid or infeasible placements. A feasible placement can miss a target. Compare the initial and final objective values and inspect the trial history when available. A variable at its bound has no remaining travel in that direction.
 

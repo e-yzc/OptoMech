@@ -30,6 +30,11 @@ The optimizer moves the fibre about 30.2 µm back towards the lens and removes b
 | Fraction of that power coupled into the mode, `fiber.coupling` | 0.4084 | 0.99996 |
 | Guided power, `fiber.coupled_power` | 0.4002 | 0.9801 |
 
+<figure>
+<a href="figures/fiber_to_fiber-merit.png"><img src="figures/fiber_to_fiber-merit.png" alt="Fibre coupling increases from 0.40836 to 0.99996 with all three receiving fibre displacements reported" /></a>
+<figcaption><span>Receiving fibre adjustments and paraxial coupling</span><a href="figures/fiber_to_fiber-merit.png">Full-size screenshot ↗</a></figcaption>
+</figure>
+
 ## Compare coupling models
 
 `fiber.model` identifies the model used for `fiber.coupling`. In this example it is `paraxial`. The traced field estimate, `wave.coupling`, is approximately 0.99995 at both ray counts after alignment. For a clipped beam, increase the ray count until the field estimate stabilizes. For overlapping pupil regions, evaluate [port power and coupling](https://github.com/e-yzc/OptoMech/blob/main/docs/validation.md#remapped-pupils) together.

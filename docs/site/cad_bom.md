@@ -18,6 +18,11 @@ In `parts.json`, the `CS165MU/M` entry has a `quantity` of two and lists both ca
 
 The section view shows the thread adapter inside the camera tap and the post inside its holder. The adapter fits entirely within the tap, so its 10 mm length does not increase the stack height.
 
+<figure>
+<a href="figures/beam_expander-camera.png"><img src="figures/beam_expander-camera.png" alt="Mounting panel listing the thread adapter, post, holder and base for cam_reflected" /></a>
+<figcaption><span>Installed supports for the reflected camera</span><a href="figures/beam_expander-camera.png">Full-size screenshot ↗</a></figcaption>
+</figure>
+
 ## Post insertion depth
 
 ```sh

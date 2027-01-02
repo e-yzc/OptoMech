@@ -12,6 +12,11 @@ The [singlet](lens.md) starts with a 91 mm image gap. Vary only this gap to mini
 4. Select **Run optimization**. The trial gap is approximately 94.47 mm, consistent with the [through-focus calculation](lens_analysis.md). A zero target minimizes the radius without requiring a zero-radius spot.
 5. Choose **Verify** and inspect **Review changes**. The minimum transmission across the six bundles is about 91.6%, with no aperture clipping. Compare RMS radii by field and wavelength before selecting **Keep changes** or **Discard**.
 
+<figure>
+<a href="figures/singlet-config.png"><img src="figures/singlet-config.png" alt="S2 image gap selected in the prescription with bounds of 88 and 101 mm and a polychromatic RMS objective" /></a>
+<figcaption><span>Active-set optimization of the S2 image gap</span><a href="figures/singlet-config.png">Full-size screenshot ↗</a></figcaption>
+</figure>
+
 ## Choose variables and bounds
 
 **V** marks a free parameter in the prescription. Enable only adjustments available in the assembly. For example, with a fixed detector, vary an adjustable spacer and hold the final thickness constant. Radii and thicknesses are in mm. Conic constants are dimensionless. Asphere coefficient units depend on the polynomial order.
@@ -57,6 +62,11 @@ Adaptive apertures require full coverage. Review the diameter changes alongside 
 ### Trial verification
 
 Run **Verify** even after a Full resolution solve. It compares both prescriptions at the same ray count, checks an independent pupil sample and tests rim rays for strict coverage. Review the stop reason, convergence status, pupil coverage, lost rays and the largest increase in RMS radius. Minimizing an aggregate objective can increase blur at an individual field.
+
+<figure class="capture-dialog">
+<a href="figures/singlet-trial.png"><img src="figures/singlet-trial.png" alt="Review changes dialog comparing the 91 mm starting gap with a 94.4686 mm trial gap before verification" /></a>
+<figcaption><span>Quick solution before verification</span><a href="figures/singlet-trial.png">Full-size screenshot ↗</a></figcaption>
+</figure>
 
 An unverified trial can be accepted directly. Once verification starts, **Keep changes** requires a pass. Discard a failed trial before revising the bounds, pupil or merit function. Compare the verified spot radii and transmission against the design specifications separately.
 

@@ -13,6 +13,11 @@ uv run optomech trace examples/beam_expander.yaml
 cp examples/beam_expander.yaml tilted.yaml
 ```
 
+<figure>
+<a href="../../examples/showcase/images/beam_expander_3d.png"><img src="../../examples/showcase/images/beam_expander_3d.png" alt="Mounted two-camera beam expander with M1 selected and the initial yaw visible in Properties" /></a>
+<figcaption><span>M1 at the initial yaw of 135°</span><a href="../../examples/showcase/images/beam_expander_3d.png">Full-size screenshot ↗</a></figcaption>
+</figure>
+
 Find M1 in `tilted.yaml` and change its `yaw_deg` from `135` to `135.1`. Leave the beamsplitter and cameras where they are.
 
 ```sh

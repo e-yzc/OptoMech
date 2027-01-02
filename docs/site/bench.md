@@ -10,6 +10,11 @@ Bench Builder models a free-space optical system with sources, optics, detectors
 4. Press **3** for **3D**. Orbit around the grating to see its orientation and supports. If a mount obscures an optic, turn off **Mounts and supports** in **Layers**.
 5. Select `spectrum` in **Scene** and open **Beam Profile**. Use the [measurement guide](bench_analysis.md) to compare the spots. The [confocal walkthrough](confocal_spectrometer.md) explains the optical path and the assumptions behind the model.
 
+<figure>
+<a href="figures/confocal_spectrometer-layers.png"><img src="figures/confocal_spectrometer-layers.png" alt="Confocal excitation and collection paths in Schematic with source visibility controls in Layers" /></a>
+<figcaption><span>Confocal microscope with source labels hidden</span><a href="figures/confocal_spectrometer-layers.png">Full-size screenshot ↗</a></figcaption>
+</figure>
+
 **Focusing lens and camera** opens a single-lens setup. **Blank bench** contains one laser. To edit an existing file directly, run `uv run optomech edit examples/beam_expander.yaml` from the repository root. Save a copy before editing to preserve the original.
 
 ## Find and select components

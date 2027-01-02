@@ -9,8 +9,8 @@ The 575 and 698 nm centroids span **7.59 mm**. Their midpoint lies 23 µm to the
 Open the [scene](https://github.com/e-yzc/OptoMech/blob/main/examples/showcase/confocal_spectrometer.yaml) in [Bench Builder](bench.md) and choose `spectrum` in [Beam Profile](bench_analysis.md).
 
 <figure>
-<a href="../../examples/showcase/images/confocal_workspace.png"><img src="../../examples/showcase/images/confocal_workspace.png" alt="Confocal microscope and spectrometer in Bench Builder with five spots on the sensor" /></a>
-<figcaption><span>Five emission lines in Beam Profile</span><a href="../../examples/showcase/images/confocal_workspace.png">Full-size screenshot ↗</a></figcaption>
+<a href="figures/spectrum-3d.png"><img src="figures/spectrum-3d.png" alt="Confocal microscope and spectrometer in Bench Builder with five spots on the sensor" /></a>
+<figcaption><span>Five emission lines in Beam Profile</span><a href="figures/spectrum-3d.png">Full-size screenshot ↗</a></figcaption>
 </figure>
 
 For the numerical readings, run this from the [repository root](index.md#run-a-scene).

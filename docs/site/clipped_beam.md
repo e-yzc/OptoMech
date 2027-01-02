@@ -22,6 +22,11 @@ Look up the two part numbers under `blocked`. Both percentages refer to the powe
 
 In the side view, the chief ray intersects the exposed section of the TR75/M post between the top of the holder at 40 mm and the bottom of the mirror mount at 104.6 mm.
 
+<figure>
+<a href="figures/clipped_beam-post.png"><img src="figures/clipped_beam-post.png" alt="Beam intersecting the exposed post below high_mirror in 3D and the corresponding gap in the screen irradiance" /></a>
+<figcaption><span>Post obstruction and screen irradiance at 600 rays</span><a href="figures/clipped_beam-post.png">Full-size screenshot ↗</a></figcaption>
+</figure>
+
 ## Detector power and optical losses
 
 At 3,000 rays, the two obstructions account for 50.97% of the launched power. The screen receives about 42.3%. Fresnel reflections at both uncoated lens surfaces and clipping at the lens bezel account for the remaining loss. The lens aperture is slightly smaller than the retaining ring opening, so the trace reports the bezel loss in `diagnostics`.

@@ -18,6 +18,11 @@ Open **Confocal microscope** in [Bench Builder](bench.md). Select `spectrum` and
 | 680 | +2.658 |
 | 698 | +3.773 |
 
+<figure class="capture-panel">
+<a href="figures/confocal_spectrometer-plot.png"><img src="figures/confocal_spectrometer-plot.png" alt="Floating Beam Profile window showing five emission lines on the spectrum detector" /></a>
+<figcaption><span>Ray irradiance from all sources</span><a href="figures/confocal_spectrometer-plot.png">Full-size screenshot ↗</a></figcaption>
+</figure>
+
 The trace also records residual 532 nm excitation near −6.46 mm. To reproduce these values, run `optomech trace examples/showcase/confocal_spectrometer.yaml` and read `detectors.spectrum.by_source`. The RMS radius of all the lines together includes their separation. Select a single line to judge its width.
 
 ## Add a monitor

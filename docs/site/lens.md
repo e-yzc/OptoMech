@@ -18,6 +18,11 @@ Plane&#9;91&#9;Air</code></pre>
 3. In **Apertures…** choose **All fixed** and **Apply**. Enter 8 mm in **Diameter** on both surfaces. These are full clear diameters. The specified entrance pupil admits a 4 mm beam.
 4. In the optical section, verify that the convex face points towards the incoming beam. The plane surface is 3 mm from the first vertex and the image plane is 94 mm from it. Save with **Ctrl/Cmd+S**.
 
+<figure>
+<a href="figures/singlet.png"><img src="figures/singlet.png" alt="Lens Design prescription and six spot diagrams for a plano-convex N-BK7 singlet at a 91 mm image gap" /></a>
+<figcaption><span>Initial prescription at 200 rays per field and wavelength</span><a href="figures/singlet.png">Full-size screenshot ↗</a></figcaption>
+</figure>
+
 Retain a copy with the 91 mm gap to compare [analytical refocus](lens_analysis.md) with [bounded optimization](lens_optimize.md).
 
 ## Surface parameters

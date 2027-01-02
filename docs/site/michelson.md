@@ -14,6 +14,11 @@ uv run optomech optimize examples/michelson.yaml -o dark.yaml
 uv run optomech trace dark.yaml
 ```
 
+<figure>
+<a href="figures/michelson-merit.png"><img src="figures/michelson-merit.png" alt="Optimizer history and M1 translation of 0.000158 mm at the camera port minimum" /></a>
+<figcaption><span>Camera port power after a 158 nm displacement of M1</span><a href="figures/michelson-merit.png">Full-size screenshot ↗</a></figcaption>
+</figure>
+
 ## Coherent and geometric power
 
 The optimized x coordinate of M1 is 200.000158 mm, compared with 200 mm initially. Both readings under `detectors.cam` are fractions of the input power.

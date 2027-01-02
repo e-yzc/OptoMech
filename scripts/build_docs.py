@@ -173,11 +173,14 @@ def trace(source, directory):
 
 def render(source, directory):
     body = markdown.markdown(source.read_text(), extensions=["fenced_code", "tables", "toc"])
-    # Screenshots live beside the README examples. Publish a local copy on the site.
+    # Keep article-specific screenshots separate from the shared README images.
     article = ET.fromstring(f"<article>{body}</article>")
     for image in article.iter("img"):
         src = image.get("src", "")
-        if src.startswith("../../examples/showcase/images/"):
+        if src.startswith("figures/") and src.endswith(".png"):
+            (directory / "figures").mkdir(exist_ok=True)
+            copyfile(CONTENT / src, directory / src)
+        elif src.startswith("../../examples/showcase/images/"):
             filename = Path(src).name
             copyfile(ROOT / "examples/showcase/images" / filename, directory / filename)
             image.set("src", filename)
