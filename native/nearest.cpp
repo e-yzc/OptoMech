@@ -10,6 +10,7 @@
 #include <cmath>
 #include <limits>
 #include <stdexcept>
+#include <type_traits>
 #include <utility>
 
 namespace nb = nanobind;
@@ -52,17 +53,19 @@ template <size_t... N, class F> auto query(F fn, std::index_sequence<N...>) {
     };
 }
 
+template <bool masked>
 void nearest(Rays pos, Rays dirs, Indices geo, Indices ns, Indices nbodies, double eps, bool cull,
              Array<const double, -1, -1, NF> sf, Array<const I, -1, -1, NI> si, Array<const double, -1, -1, -1> sa,
              Array<const double, -1, -1, -1, 2> sp, Array<const double, -1, -1, -1> bf,
              Array<const double, -1, -1, NX> xf, Array<const I, -1, -1, NXI> xi, Array<const I, -1, -1> xo,
              Indices nodes, Scratch scratch, Array<double, -1> best_t, Array<I, -1> best_k,
-             Array<bool, -1, -1> clipped, Scratch hit_scratch, Array<std::int32_t, -1> coincident, Indices gorder,
-             size_t workers) {
+             std::conditional_t<masked, Array<std::uint64_t, -1>, Array<bool, -1, -1>> clipped,
+             Scratch hit_scratch, Array<std::int32_t, -1> coincident, Indices gorder, size_t workers) {
     const size_t n = pos.shape(0), groups = sf.shape(0), surfaces = sf.shape(1), bodies = bf.shape(1);
     const size_t nhits = hit_scratch.shape(1);
     if (dirs.shape(0) != n || geo.size() != n || best_t.size() != n || best_k.size() != n ||
-        (gorder.size() && gorder.size() != n) || clipped.shape(0) != n || clipped.shape(1) != surfaces)
+        (gorder.size() && gorder.size() != n) || clipped.shape(0) != n ||
+        (masked ? surfaces > 64 : clipped.shape(1) != surfaces))
         throw nb::value_error("Expected one row per ray and one clipping column per surface");
     if (ns.size() != groups || nbodies.size() != groups || nodes.size() != groups || si.shape(0) != groups ||
         sa.shape(0) != groups || sp.shape(0) != groups || bf.shape(0) != groups || xf.shape(0) != groups ||
@@ -138,11 +141,15 @@ void nearest(Rays pos, Rays dirs, Indices geo, Indices ns, Indices nbodies, doub
                     hits(k) = Infinity;
                 double bt;
                 I bk;
+                ClipRange range{0, I(surfaces)};
                 if (cull && nodes(g)) {
+                    // Only finite aperture misses can set bits. A tree walk often finds none.
+                    range = {I(surfaces), 0};
                     std::tie(bt, bk) = nearest_indexed(
                         pos(i, 0), pos(i, 1), pos(i, 2), dirs(i, 0), dirs(i, 1), dirs(i, 2), ns(g), nbodies(g), eps,
                         scene(sf, g), scene(si, g), scene(sa, g), scene(sp, g), scene(bf, g), scene(xf, g),
-                        scene(xi, g), scene(xo, g), nodes(g), clip, hits, previous == g ? hint : -1, clipping);
+                        scene(xi, g), scene(xo, g), nodes(g), clip, hits, previous == g ? hint : -1, clipping,
+                        masked ? &range : nullptr);
                     hint = bk;
                     previous = g;
                 } else {
@@ -153,9 +160,16 @@ void nearest(Rays pos, Rays dirs, Indices geo, Indices ns, Indices nbodies, doub
                 if (nhits) {
                     coincident(i) = static_cast<std::int32_t>(monitor_tie(bk, bt, eps, scene(si, g), hits));
                 }
-                if (clipping)
+                if constexpr (masked) {
+                    std::uint64_t mask = 0;
+                    if (clipping)
+                        for (I k = range.first; k < range.end; ++k)
+                            if (clip(k) < bt) mask |= std::uint64_t{1} << k;
+                    clipped(i) = mask;
+                } else if (clipping) {
                     for (size_t k = 0; k < surfaces; ++k)
                         clipped(i, k) = clip(k) < bt;
+                }
                 best_t(i) = bt;
                 best_k(i) = bk;
             }
@@ -187,10 +201,14 @@ void bind_nearest(nb::module_ &m) {
         aligned(planes);
         return convex_span(x, y, z, dx, dy, dz, {planes.data(), {I(planes.size())}}, 0, I(planes.shape(0)));
     });
-    m.def("nearest", &nearest, "pos"_a.noconvert(), "dirs"_a.noconvert(), "geo"_a.noconvert(),
-          "n_surfaces"_a.noconvert(), "n_bodies"_a.noconvert(), "eps"_a, "cull"_a, "SF"_a.noconvert(),
-          "SI"_a.noconvert(), "SA"_a.noconvert(), "SP"_a.noconvert(), "BF"_a.noconvert(), "XF"_a.noconvert(),
-          "XI"_a.noconvert(), "XO"_a.noconvert(), "n_nodes"_a.noconvert(), "scratch"_a.noconvert(),
-          "best_t"_a.noconvert(), "best_k"_a.noconvert(), "clipped"_a.noconvert(), "hit_scratch"_a.noconvert(),
-          "coincident"_a.noconvert(), "gorder"_a.noconvert(), "workers"_a);
+    auto bind = [&](const char *name, auto fn) {
+        m.def(name, fn, "pos"_a.noconvert(), "dirs"_a.noconvert(), "geo"_a.noconvert(),
+              "n_surfaces"_a.noconvert(), "n_bodies"_a.noconvert(), "eps"_a, "cull"_a, "SF"_a.noconvert(),
+              "SI"_a.noconvert(), "SA"_a.noconvert(), "SP"_a.noconvert(), "BF"_a.noconvert(), "XF"_a.noconvert(),
+              "XI"_a.noconvert(), "XO"_a.noconvert(), "n_nodes"_a.noconvert(), "scratch"_a.noconvert(),
+              "best_t"_a.noconvert(), "best_k"_a.noconvert(), "clipped"_a.noconvert(), "hit_scratch"_a.noconvert(),
+              "coincident"_a.noconvert(), "gorder"_a.noconvert(), "workers"_a);
+    };
+    bind("nearest", &nearest<false>);
+    bind("nearest_mask", &nearest<true>);
 }

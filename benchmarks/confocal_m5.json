@@ -1,0 +1,759 @@
+{
+  "platform": "macOS-26.5.2-arm64-arm-64bit",
+  "python": "3.12.13",
+  "workers": 10,
+  "order": [
+    "baseline",
+    "masks",
+    "neighbors",
+    "parallel"
+  ],
+  "results": [
+    {
+      "case": "long-hits",
+      "rays": 100000,
+      "hit_digest": "993137bdcc53a1e700a5c4a7a5ebfdb0889f2a28b134b7afeaa80e38bae9cf8b",
+      "checks": {
+        "max_abs_error": [
+          0.0,
+          0.0,
+          0.0,
+          0.0,
+          0.0,
+          0.0,
+          0.0
+        ],
+        "detector_power": 0.5019441331739819
+      },
+      "samples": {
+        "baseline": {
+          "wall_ms": [
+            9.636125,
+            9.769708,
+            9.4715,
+            9.692083
+          ],
+          "cpu_ms": [
+            52.224,
+            51.336,
+            50.407,
+            49.698
+          ],
+          "median_wall_ms": 9.664104,
+          "median_cpu_ms": 50.8715
+        },
+        "masks": {
+          "wall_ms": [
+            9.324958,
+            8.998208,
+            9.6015,
+            9.246208
+          ],
+          "cpu_ms": [
+            50.899,
+            50.331,
+            47.696,
+            50.842
+          ],
+          "median_wall_ms": 9.285582999999999,
+          "median_cpu_ms": 50.5865
+        },
+        "neighbors": {
+          "wall_ms": [
+            9.136667,
+            9.228166,
+            9.5265,
+            9.328458
+          ],
+          "cpu_ms": [
+            50.038,
+            51.539,
+            48.387,
+            50.099
+          ],
+          "median_wall_ms": 9.278312,
+          "median_cpu_ms": 50.0685
+        },
+        "parallel": {
+          "wall_ms": [
+            9.352334,
+            9.943292,
+            9.438958,
+            9.32775
+          ],
+          "cpu_ms": [
+            51.332,
+            46.42,
+            48.927,
+            52.448
+          ],
+          "median_wall_ms": 9.395646,
+          "median_cpu_ms": 50.1295
+        }
+      }
+    },
+    {
+      "case": "mirrors",
+      "rays": 100000,
+      "hit_digest": "e61995726637b738a12d4e04c221821620480b51670d163cc61fc6a2face2475",
+      "checks": {
+        "power": 0.8507630225817854,
+        "max_opl_error_mm": 5.684341886080802e-14
+      },
+      "samples": {
+        "baseline": {
+          "wall_ms": [
+            5.501459,
+            5.247541,
+            5.340208,
+            5.328291
+          ],
+          "cpu_ms": [
+            20.323,
+            19.41,
+            18.603,
+            18.904
+          ],
+          "median_wall_ms": 5.3342495,
+          "median_cpu_ms": 19.157
+        },
+        "masks": {
+          "wall_ms": [
+            5.345833,
+            5.3455,
+            5.672208,
+            5.3215
+          ],
+          "cpu_ms": [
+            18.561,
+            18.301,
+            19.354,
+            19.236
+          ],
+          "median_wall_ms": 5.3456665,
+          "median_cpu_ms": 18.8985
+        },
+        "neighbors": {
+          "wall_ms": [
+            5.27575,
+            5.759708,
+            5.163417,
+            5.143875
+          ],
+          "cpu_ms": [
+            19.028,
+            19.403,
+            18.776,
+            18.811
+          ],
+          "median_wall_ms": 5.219583500000001,
+          "median_cpu_ms": 18.9195
+        },
+        "parallel": {
+          "wall_ms": [
+            5.352042,
+            5.243875,
+            5.248292,
+            5.194625
+          ],
+          "cpu_ms": [
+            19.01,
+            19.163,
+            19.057,
+            19.21
+          ],
+          "median_wall_ms": 5.2460835,
+          "median_cpu_ms": 19.11
+        }
+      }
+    },
+    {
+      "case": "confocal_geometric",
+      "rays": 100000,
+      "hit_digest": "c30f59bd0afe19fd06caa7200bef528b28c0a19da47f018efd7ce54192e153f6",
+      "checks": {
+        "power_ref": {
+          "hits": 70590,
+          "power": 0.4553081016986081
+        },
+        "camera": {
+          "hits": 100000,
+          "power": 0.2533926962617472
+        },
+        "power_sample": {
+          "hits": 70590,
+          "power": 0.2139948077983458
+        },
+        "spectrum": {
+          "hits": 36253,
+          "power": 0.20404909852874176
+        }
+      },
+      "samples": {
+        "baseline": {
+          "wall_ms": [
+            541.3005,
+            775.649208,
+            789.321417,
+            795.509958
+          ],
+          "cpu_ms": [
+            2120.633,
+            3077.949,
+            2803.964,
+            2871.747
+          ],
+          "median_wall_ms": 782.4853125,
+          "median_cpu_ms": 2837.8554999999997
+        },
+        "masks": {
+          "wall_ms": [
+            890.703959,
+            712.374292,
+            706.730667,
+            712.959167
+          ],
+          "cpu_ms": [
+            3248.784,
+            2798.263,
+            2751.488,
+            2720.86
+          ],
+          "median_wall_ms": 712.6667295,
+          "median_cpu_ms": 2774.8755
+        },
+        "neighbors": {
+          "wall_ms": [
+            1108.335125,
+            722.313167,
+            707.534917,
+            723.954042
+          ],
+          "cpu_ms": [
+            3668.195,
+            2746.106,
+            2930.019,
+            2803.168
+          ],
+          "median_wall_ms": 723.1336045,
+          "median_cpu_ms": 2866.5935
+        },
+        "parallel": {
+          "wall_ms": [
+            765.981417,
+            720.183209,
+            729.739458,
+            723.005917
+          ],
+          "cpu_ms": [
+            3053.805,
+            2817.609,
+            2789.026,
+            2821.994
+          ],
+          "median_wall_ms": 726.3726875,
+          "median_cpu_ms": 2819.8015
+        }
+      }
+    },
+    {
+      "case": "confocal_spectrometer",
+      "rays": 100000,
+      "hit_digest": "368da618d45cba2c99b030023996d4eba346335442f47e348a6eaa6918b1df4c",
+      "checks": {
+        "power_ref": {
+          "hits": 70590,
+          "power": 0.4553081016986081
+        },
+        "camera": {
+          "hits": 100000,
+          "power": 0.2533926962617472
+        },
+        "power_sample": {
+          "hits": 70590,
+          "power": 0.2139948077983458
+        },
+        "spectrum": {
+          "hits": 36253,
+          "power": 0.20404909852874176
+        }
+      },
+      "samples": {
+        "baseline": {
+          "wall_ms": [
+            5223.938458,
+            5906.27325,
+            5902.842708,
+            6086.824166
+          ],
+          "cpu_ms": [
+            14821.778,
+            15614.598,
+            15956.482,
+            16389.924
+          ],
+          "median_wall_ms": 5904.557979,
+          "median_cpu_ms": 15785.54
+        },
+        "masks": {
+          "wall_ms": [
+            4575.850042,
+            4496.859166,
+            5953.089,
+            5763.466041
+          ],
+          "cpu_ms": [
+            14133.968,
+            13640.483,
+            15949.402,
+            15783.327
+          ],
+          "median_wall_ms": 5169.6580415,
+          "median_cpu_ms": 14958.6475
+        },
+        "neighbors": {
+          "wall_ms": [
+            4195.617583,
+            5662.272583,
+            5691.321417,
+            5037.978417
+          ],
+          "cpu_ms": [
+            13781.696,
+            15278.557,
+            15755.689,
+            15455.864
+          ],
+          "median_wall_ms": 5350.1255,
+          "median_cpu_ms": 15367.210500000001
+        },
+        "parallel": {
+          "wall_ms": [
+            4274.844958,
+            5183.891292,
+            5191.498375,
+            5136.093417
+          ],
+          "cpu_ms": [
+            14135.977,
+            15986.664,
+            15568.909,
+            15758.858
+          ],
+          "median_wall_ms": 5159.9923545,
+          "median_cpu_ms": 15663.8835
+        }
+      }
+    },
+    {
+      "case": "long-hits",
+      "rays": 1000000,
+      "hit_digest": "337f0e630eb484285634ac4cb844f969ed90a2a32267efbfe6dd5559c9e3e07e",
+      "checks": {
+        "max_abs_error": [
+          0.0,
+          0.0,
+          0.0,
+          0.0,
+          0.0,
+          0.0,
+          0.0
+        ],
+        "detector_power": 0.5019441331765888
+      },
+      "samples": {
+        "baseline": {
+          "wall_ms": [
+            219.043542,
+            208.1465,
+            218.026417,
+            186.924542,
+            182.974084,
+            172.851667,
+            189.903625,
+            192.8085
+          ],
+          "cpu_ms": [
+            970.811,
+            974.59,
+            990.7,
+            948.27,
+            930.298,
+            904.112,
+            956.211,
+            963.717
+          ],
+          "median_wall_ms": 191.3560625,
+          "median_cpu_ms": 959.9639999999999
+        },
+        "masks": {
+          "wall_ms": [
+            227.795375,
+            213.32825,
+            221.834208,
+            177.022542,
+            177.057458,
+            175.127833,
+            195.228166,
+            190.720084
+          ],
+          "cpu_ms": [
+            985.095,
+            988.539,
+            993.913,
+            905.52,
+            902.992,
+            892.591,
+            957.55,
+            948.778
+          ],
+          "median_wall_ms": 192.97412500000002,
+          "median_cpu_ms": 953.164
+        },
+        "neighbors": {
+          "wall_ms": [
+            219.207958,
+            213.022375,
+            215.54,
+            184.53425,
+            188.396958,
+            174.67175,
+            182.680583,
+            188.72475
+          ],
+          "cpu_ms": [
+            989.419,
+            989.306,
+            977.883,
+            921.4,
+            905.939,
+            902.479,
+            931.889,
+            949.514
+          ],
+          "median_wall_ms": 188.560854,
+          "median_cpu_ms": 940.7015
+        },
+        "parallel": {
+          "wall_ms": [
+            218.510958,
+            210.522125,
+            216.414375,
+            208.391625,
+            187.04425,
+            178.552375,
+            192.235541,
+            188.035875
+          ],
+          "cpu_ms": [
+            998.001,
+            989.628,
+            978.367,
+            990.76,
+            929.247,
+            917.466,
+            965.199,
+            953.378
+          ],
+          "median_wall_ms": 200.313583,
+          "median_cpu_ms": 971.7829999999999
+        }
+      }
+    },
+    {
+      "case": "mirrors",
+      "rays": 1000000,
+      "hit_digest": "d559e8ef8bb318553a6869577cd109761ed391760037f2c3958cd704436bd358",
+      "checks": {
+        "power": 0.8507630225817857,
+        "max_opl_error_mm": 5.684341886080802e-14
+      },
+      "samples": {
+        "baseline": {
+          "wall_ms": [
+            88.442,
+            108.353375,
+            111.091167,
+            109.1945,
+            110.229417,
+            112.492875,
+            119.586625,
+            110.451875
+          ],
+          "cpu_ms": [
+            289.267,
+            342.223,
+            347.317,
+            345.204,
+            348.975,
+            348.058,
+            357.934,
+            346.649
+          ],
+          "median_wall_ms": 110.34064599999999,
+          "median_cpu_ms": 346.983
+        },
+        "masks": {
+          "wall_ms": [
+            94.687625,
+            98.850833,
+            107.48475,
+            111.388167,
+            104.630875,
+            106.229333,
+            112.917167,
+            110.26075
+          ],
+          "cpu_ms": [
+            301.446,
+            326.484,
+            339.839,
+            344.271,
+            332.753,
+            336.216,
+            352.211,
+            340.789
+          ],
+          "median_wall_ms": 106.85704150000001,
+          "median_cpu_ms": 338.02750000000003
+        },
+        "neighbors": {
+          "wall_ms": [
+            97.121708,
+            102.186958,
+            111.806792,
+            109.854834,
+            102.33475,
+            108.071709,
+            113.509083,
+            106.648792
+          ],
+          "cpu_ms": [
+            306.442,
+            329.719,
+            348.773,
+            342.028,
+            330.61,
+            339.563,
+            349.874,
+            337.954
+          ],
+          "median_wall_ms": 107.3602505,
+          "median_cpu_ms": 338.7585
+        },
+        "parallel": {
+          "wall_ms": [
+            100.709708,
+            103.8645,
+            119.345,
+            108.641,
+            124.9235,
+            115.7695,
+            115.537584,
+            109.936917
+          ],
+          "cpu_ms": [
+            324.091,
+            336.417,
+            361.482,
+            347.006,
+            375.993,
+            351.714,
+            357.771,
+            346.027
+          ],
+          "median_wall_ms": 112.73725049999999,
+          "median_cpu_ms": 349.36
+        }
+      }
+    }
+  ],
+  "profile": [
+    {
+      "case": "confocal_spectrometer",
+      "rays": 100000,
+      "workers": 10,
+      "hit_digest": "368da618d45cba2c99b030023996d4eba346335442f47e348a6eaa6918b1df4c",
+      "counts": {
+        "rows": 17255289,
+        "runs": 111,
+        "packets_8": 2156898,
+        "uniform_8": 2156852,
+        "packets_32": 539207,
+        "uniform_32": 539149,
+        "sampled_packets": 33713,
+        "leaf_objects": 525370,
+        "packets_128": 134791,
+        "uniform_128": 134716,
+        "clip_events": 0
+      },
+      "kernel_ms": {
+        "nearest_mask": 1597.097746,
+        "clip_reduce_mask": 80.406164,
+        "focus_neighbours": 263.87925,
+        "count_foci": 75.873417,
+        "interact": 202.377874,
+        "tally": 134.020959,
+        "offspring": 37.77962,
+        "regroup": 176.073874
+      }
+    },
+    {
+      "case": "confocal_geometric",
+      "rays": 100000,
+      "workers": 10,
+      "hit_digest": "c30f59bd0afe19fd06caa7200bef528b28c0a19da47f018efd7ce54192e153f6",
+      "counts": {
+        "rows": 4149969,
+        "runs": 86,
+        "packets_8": 518733,
+        "uniform_8": 518693,
+        "packets_32": 129669,
+        "uniform_32": 129629,
+        "sampled_packets": 8120,
+        "leaf_objects": 127012,
+        "packets_128": 32405,
+        "uniform_128": 32355,
+        "clip_events": 0
+      },
+      "kernel_ms": {
+        "nearest_mask": 407.246708,
+        "clip_reduce_mask": 18.881001,
+        "interact": 45.868501,
+        "tally": 29.853628,
+        "offspring": 8.138832,
+        "regroup": 30.732583
+      }
+    }
+  ],
+  "baseline": "ea75a25",
+  "cpu": "Apple M5",
+  "builds": {
+    "baseline": "a7f9d3c4a66f315595235d8e14e3c8aa4cc3c221d697379cfe1a3f2e9ead6361",
+    "masks": "1029e1111298f2fe5c1c852e3552216142ff1d6c5c6283e4f9f4c2558c92aac4",
+    "neighbors": "e4a3bf8550aa8e2fdd04927d0703d534d037b5639e53c9c83fa7162f8894e099",
+    "parallel": "b0847bb6ef31d51caa4ac1d5db9a79aec3f003b116badd117cc6565184bacde6"
+  },
+  "kernel_comparison": [
+    {
+      "case": "confocal_spectrometer",
+      "rays": 100000,
+      "workers": 10,
+      "hit_digest": "368da618d45cba2c99b030023996d4eba346335442f47e348a6eaa6918b1df4c",
+      "counts": {
+        "rows": 17255289,
+        "runs": 127,
+        "packets_8": 2156884,
+        "uniform_8": 2156837,
+        "packets_32": 539203,
+        "uniform_32": 539145,
+        "sampled_packets": 33724,
+        "leaf_objects": 525581,
+        "packets_128": 134777,
+        "uniform_128": 134702,
+        "clip_events": 0
+      },
+      "kernel_ms": {
+        "nearest": 1668.498124,
+        "clip_reduce": 487.24958,
+        "focus_neighbours": 609.054248,
+        "count_foci": 306.940542,
+        "interact": 281.666461,
+        "tally": 131.821626,
+        "offspring": 36.113125,
+        "regroup": 177.775874
+      },
+      "build": "baseline"
+    },
+    {
+      "case": "confocal_spectrometer",
+      "rays": 100000,
+      "workers": 10,
+      "hit_digest": "368da618d45cba2c99b030023996d4eba346335442f47e348a6eaa6918b1df4c",
+      "counts": {
+        "rows": 17255289,
+        "runs": 111,
+        "packets_8": 2156898,
+        "uniform_8": 2156852,
+        "packets_32": 539207,
+        "uniform_32": 539149,
+        "sampled_packets": 33713,
+        "leaf_objects": 525370,
+        "packets_128": 134791,
+        "uniform_128": 134716,
+        "clip_events": 0
+      },
+      "kernel_ms": {
+        "nearest_mask": 2168.310872,
+        "clip_reduce_mask": 123.695917,
+        "focus_neighbours": 322.938667,
+        "count_foci": 114.867749,
+        "interact": 267.498254,
+        "tally": 167.899955,
+        "offspring": 43.381832,
+        "regroup": 223.926417
+      },
+      "build": "parallel"
+    },
+    {
+      "case": "confocal_spectrometer",
+      "rays": 100000,
+      "workers": 10,
+      "hit_digest": "368da618d45cba2c99b030023996d4eba346335442f47e348a6eaa6918b1df4c",
+      "counts": {
+        "rows": 17255289,
+        "runs": 111,
+        "packets_8": 2156898,
+        "uniform_8": 2156852,
+        "packets_32": 539207,
+        "uniform_32": 539149,
+        "sampled_packets": 33713,
+        "leaf_objects": 525370,
+        "packets_128": 134791,
+        "uniform_128": 134716,
+        "clip_events": 0
+      },
+      "kernel_ms": {
+        "nearest_mask": 1848.19229,
+        "clip_reduce_mask": 97.072744,
+        "focus_neighbours": 301.349415,
+        "count_foci": 94.526501,
+        "interact": 243.622705,
+        "tally": 144.269207,
+        "offspring": 42.086127,
+        "regroup": 195.38754
+      },
+      "build": "parallel"
+    },
+    {
+      "case": "confocal_spectrometer",
+      "rays": 100000,
+      "workers": 10,
+      "hit_digest": "368da618d45cba2c99b030023996d4eba346335442f47e348a6eaa6918b1df4c",
+      "counts": {
+        "rows": 17255289,
+        "runs": 127,
+        "packets_8": 2156884,
+        "uniform_8": 2156837,
+        "packets_32": 539203,
+        "uniform_32": 539145,
+        "sampled_packets": 33724,
+        "leaf_objects": 525581,
+        "packets_128": 134777,
+        "uniform_128": 134702,
+        "clip_events": 0
+      },
+      "kernel_ms": {
+        "nearest": 1840.39671,
+        "clip_reduce": 500.342415,
+        "focus_neighbours": 678.870332,
+        "count_foci": 346.465249,
+        "interact": 235.991793,
+        "tally": 139.446248,
+        "offspring": 43.622001,
+        "regroup": 191.937916
+      },
+      "build": "baseline"
+    }
+  ]
+}

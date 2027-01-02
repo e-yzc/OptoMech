@@ -8,7 +8,7 @@ import math
 
 import numpy as np
 
-from .._native import native
+from .._native import native, workers
 from .launch import Launch, _found
 from .matrices import _C, _F
 
@@ -20,7 +20,10 @@ def _flood_signs(start, nbr, c, order):
     return sign
 
 
-count_foci = native.count_foci
+def count_foci(pos, direc, t, main, nbr, found, curv, eps_p, eps_d, feps, out):
+    # Older ABI-compatible builds accept only the original serial arguments.
+    options = {"workers": workers()} if getattr(native, "PARALLEL_FOCI", False) else {}
+    native.count_foci(pos, direc, t, main, nbr, found, curv, eps_p, eps_d, feps, out, **options)
 
 
 def _branch_signs(L: Launch, local: np.ndarray, keys: np.ndarray, first: int, c: np.ndarray,
