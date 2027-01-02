@@ -67,7 +67,7 @@ def test_only_reachable_hits_within_both_openings_can_conflict():
 
 
 def test_the_confocal_monitor_0_1_um_before_the_sample_leaves_the_mirror_active():
-    scene = load_scene(Path(__file__).parents[2] / "examples" / "example_confocal.yaml")
+    scene = load_scene(Path(__file__).parents[3] / "examples" / "example_confocal.yaml")
     result = trace(scene, wave=False)
     sample = next(i for i, s in enumerate(scene.traced_surfaces) if s.name == "sample")
     assert result.surface_hits[sample] > 0

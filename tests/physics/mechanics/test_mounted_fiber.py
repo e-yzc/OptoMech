@@ -10,7 +10,7 @@ from optomech import mechanics, scene_from_dict, summarize, trace
 from optomech.parts.fiber import mode
 from optomech.scene import SceneError
 
-RELAY = Path(__file__).resolve().parents[2] / "examples/fiber_ports.yaml"
+RELAY = Path(__file__).resolve().parents[3] / "examples/fiber_ports.yaml"
 
 
 def test_seated_apc_launch_pc_reception():

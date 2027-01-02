@@ -1,7 +1,7 @@
 """Polarization in the scene format: source polarization, the
 polarizer, waveplate, Faraday rotator and polarizing beamsplitter, Scene.polarized, the generated parts and their
 mounts, and everything that walks elements (mechanics, parts list, CAD, viewer). The tracing of these is the
-engine's (kernels.py) and is tested in tests/physics/test_polarization_closed_form.py."""
+engine's (kernels.py) and is tested in tests/physics/polarization/test_polarization_closed_form.py."""
 
 import cmath
 import math

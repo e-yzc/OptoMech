@@ -1,4 +1,4 @@
-"""Polarization in the engine against tests/polar_reference.py (a plain-NumPy Jones and Fresnel reference): Fresnel s
+"""Polarization in the engine against tests/helpers/polar_reference.py (a plain-NumPy Jones and Fresnel reference): Fresnel s
 and p, TIR phase, polarizers, waveplates, PBS, Faraday isolator. The reference's own checks run here too.
 
 Polarization is read from the trace's detector hits: "jones" (E in the

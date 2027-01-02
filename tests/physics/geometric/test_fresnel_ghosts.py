@@ -102,7 +102,7 @@ def test_coated_window_ghosts_take_the_coatings_reflectance():
 
 
 def test_ghost_light_is_kept_apart_from_the_light_itself():
-    scene = load_scene_file(Path(__file__).parents[2] / "examples" / "beam_expander.yaml")
+    scene = load_scene_file(Path(__file__).parents[3] / "examples" / "beam_expander.yaml")
     plain, ghosts = trace(scene), trace(scene, ghost_order=2)
     assert plain.ghost_order == 0 and not plain.ghost_hits and not plain.ghost_segments
     assert ghosts.ghost_hits and ghosts.ghost_segments["order"].min() >= 1

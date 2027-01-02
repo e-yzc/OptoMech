@@ -131,9 +131,9 @@ uv run --locked scripts/packaging/desktop/check_portable.py dist/OptoMech.app/Co
 uv run --locked scripts/packaging/web/build.py
 uv run scripts/packaging/web/build_inspector.py
 uv run scripts/packaging/cli/build_cli.py
-uv run --no-project --python 3.12 tests/cli_smoke.py
+uv run --no-project --python 3.12 tests/distribution/cli_smoke.py
 uv run scripts/packaging/cli/build_cli.py --with-cad
-uv run --no-project --python 3.12 tests/cli_smoke.py --with-cad
+uv run --no-project --python 3.12 tests/distribution/cli_smoke.py --with-cad
 for folder in dist/cli dist/cli-cad; do
     tar -xf "$folder"/OptoMech-CLI-*.tar.* -C "$folder"
 done

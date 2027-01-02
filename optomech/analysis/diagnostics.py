@@ -298,7 +298,7 @@ def wavelength_mismatches(scene: Scene, reached: dict[str, set[str]] | None = No
 # A graded filter's profile against the beamlets that carry a source's field through it (graded_filter_beamlets):
 # the narrowest beamlet the rays allow, over the length the profile changes over (its scale_mm), above which the field
 # after it is reported as approximate. At this ratio a Gaussian beam's size after a gaussian profile reads about 1%
-# high (tests/physics/test_apodizers.py).
+# high (tests/physics/geometric/test_apodizers.py).
 PROFILE_BEAMLET_LIMIT = 0.15
 
 

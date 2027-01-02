@@ -140,7 +140,7 @@ def test_a_phase_surface_needs_what_its_phase_is_given_in():
 def test_the_spectrometer_example_resolves_the_sodium_doublet_by_its_linear_dispersion():
     # f m dlambda / (d cos beta): the camera mirror 198 mm from the sensor, order -1 of 1200 lines/mm, 0.6 nm, beta
     # 28.0 deg from the grating normal (yaw 20.875 deg) to the camera mirror (yaw -7.125 deg).
-    scene = load_scene_file(Path(__file__).parents[2] / "examples" / "spectrometer.yaml")
+    scene = load_scene_file(Path(__file__).parents[3] / "examples" / "spectrometer.yaml")
     out = summarize(scene, trace(scene, ghost_order=2), collisions="primitives")
     assert out["diagnostics"] == []
     lines = out["detectors"]["sensor"]["by_source"]
@@ -152,7 +152,7 @@ def test_the_spectrometer_example_resolves_the_sodium_doublet_by_its_linear_disp
 
 def test_the_slm_steering_example_moves_the_spot_by_the_ramp():
     # 2 f_obj tan(asin(lambda / period)) below the axis (the relay turns the image over); order 0 stopped by the block.
-    scene = load_scene_file(Path(__file__).parents[2] / "examples" / "slm_steering.yaml")
+    scene = load_scene_file(Path(__file__).parents[3] / "examples" / "slm_steering.yaml")
     out = summarize(scene, trace(scene, ghost_order=2), collisions="primitives")
     assert out["diagnostics"] == []
     spot = out["detectors"]["focal_plane"]

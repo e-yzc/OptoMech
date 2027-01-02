@@ -109,6 +109,6 @@ def test_a_fold_mirror_before_an_aberrated_focus_leaves_the_coupling_unchanged()
 
 
 def test_the_michelson_example_traces_without_diagnostics():
-    scene = load_scene_file(Path(__file__).parents[2] / "examples" / "michelson.yaml")
+    scene = load_scene_file(Path(__file__).parents[3] / "examples" / "michelson.yaml")
     out = summarize(scene, trace(scene, ghost_order=2), collisions="primitives")
     assert out["diagnostics"] == []

@@ -61,7 +61,7 @@ if(OPTOMECH_X86_DISPATCH)
         set_source_files_properties(ordered_avx2.cpp PROPERTIES COMPILE_OPTIONS /arch:AVX2)
         set_source_files_properties(ordered_avx512.cpp PROPERTIES COMPILE_OPTIONS /arch:AVX512)
     else()
-        set_property(SOURCE prescription_trace.cpp ordered_bind.cpp ordered_dispatch.cpp ../tests/ordered_simd.cpp
+        set_property(SOURCE prescription_trace.cpp ordered_bind.cpp ordered_dispatch.cpp ../tests/native/ordered_simd.cpp
             APPEND PROPERTY COMPILE_OPTIONS -march=x86-64)
         set_source_files_properties(ordered_avx2.cpp PROPERTIES COMPILE_OPTIONS "-march=x86-64;-mavx2")
         set_source_files_properties(ordered_avx512.cpp PROPERTIES COMPILE_OPTIONS "-march=x86-64;-mavx512f")
@@ -71,7 +71,7 @@ if(CMAKE_CXX_COMPILER_ID STREQUAL "GNU")
     # The ordered ray loop uses masked roots and divisions. GCC cannot
     # vectorize these while preserving math errno and synchronous FP traps.
     # Preserve signed zeros, NaN/Inf checks and operation order. Keep FMA contraction off.
-    set_property(SOURCE prescription_trace.cpp ordered_bind.cpp ordered_avx2.cpp ../tests/ordered_simd.cpp APPEND PROPERTY
+    set_property(SOURCE prescription_trace.cpp ordered_bind.cpp ordered_avx2.cpp ../tests/native/ordered_simd.cpp APPEND PROPERTY
         COMPILE_OPTIONS -fno-math-errno -fno-trapping-math)
 endif()
 
@@ -100,16 +100,16 @@ if(OPTOMECH_STANDALONE)
     target_compile_definitions(om_core PUBLIC OPTOMECH_INSPECT_CANCEL)
     if(BUILD_TESTING)
         enable_testing()
-        add_executable(differential_basis ../tests/differential_basis.cpp)
+        add_executable(differential_basis ../tests/native/differential_basis.cpp)
         target_include_directories(differential_basis PRIVATE "${CMAKE_CURRENT_SOURCE_DIR}")
         target_link_libraries(differential_basis PRIVATE om_core)
         add_test(NAME differential_basis COMMAND differential_basis)
     endif()
     if(OPTOMECH_CHECK_SIMD)
-        add_executable(ordered_simd ../tests/ordered_simd.cpp)
+        add_executable(ordered_simd ../tests/native/ordered_simd.cpp)
         target_include_directories(ordered_simd PRIVATE "${CMAKE_CURRENT_SOURCE_DIR}")
         target_link_libraries(ordered_simd PRIVATE om_core)
-        add_executable(ordered_solver ../tests/ordered_solver.cpp)
+        add_executable(ordered_solver ../tests/native/ordered_solver.cpp)
         target_include_directories(ordered_solver PRIVATE "${CMAKE_CURRENT_SOURCE_DIR}")
         target_link_libraries(ordered_solver PRIVATE om_core)
     endif()

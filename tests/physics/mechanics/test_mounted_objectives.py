@@ -11,7 +11,7 @@ from optomech.mechanics.selection import suggest_mounts
 from optomech.parts import catalog, vendor
 from optomech.scene import SceneError
 
-EXAMPLE = Path(__file__).parents[2] / "examples/mounted_objective.yaml"
+EXAMPLE = Path(__file__).parents[3] / "examples/mounted_objective.yaml"
 RMS = ["RMS4X", "RMS10X", "RMS20X", "RMS40X"]
 W26 = ["MY5X-822", "MY10X-823", "MY20X-824", "MY50X-825B", "46-402", "46-403", "46-404", "46-405"]
 PAIRS = [(pn, a) for pn in RMS for a in ["SM1A3", "19-398"]] + [(pn, "SM1A27") for pn in W26]

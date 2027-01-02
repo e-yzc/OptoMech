@@ -8,7 +8,7 @@ import pytest
 
 from optomech import load_scene, summarize, trace
 
-SHOWCASE = Path(__file__).parents[2] / "examples" / "showcase"
+SHOWCASE = Path(__file__).parents[3] / "examples" / "showcase"
 
 
 def test_confocal_spectrometer_lines_land_where_the_grating_equation_puts_them():

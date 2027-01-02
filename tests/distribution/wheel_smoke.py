@@ -85,7 +85,7 @@ else:
 assert report["detectors"]["screen"]["rays"] == 50, report["detectors"]["screen"]
 
 # Launch the installed entry point exactly as a stdio client would, without importing the checkout.
-checkout = Path(__file__).resolve().parents[1]
+checkout = Path(__file__).resolve().parents[2]
 manifest = json.loads((checkout / "server.json").read_text())
 package, = manifest["packages"]
 installed = metadata("optomech")

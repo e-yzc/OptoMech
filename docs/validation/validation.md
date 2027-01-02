@@ -6,11 +6,11 @@ Results correspond to [8dfc55b](https://github.com/e-yzc/OptoMech/commit/8dfc55b
 
 ## Analytical references for clipping, focus and interference
 
-**[Lens mount](../../tests/physics/test_blocking.py).** A uniform beam 26 mm in diameter illuminates a centred opening 22.9 mm across. The ring intercepts a fraction `1 − (22.9 / 26)²` of the light. The ring intercepts 4,485 of 20,000 simulated rays.
+**[Lens mount](../../tests/physics/mechanics/test_blocking.py).** A uniform beam 26 mm in diameter illuminates a centred opening 22.9 mm across. The ring intercepts a fraction `1 − (22.9 / 26)²` of the light. The ring intercepts 4,485 of 20,000 simulated rays.
 
-**[Gaussian focus](../../tests/physics/test_wave_gaussian.py).** Place a waist of radius w = 1 mm at the front focal plane of an ideal lens with f = 100 mm. At λ = 633 nm the new waist has diameter `2 λ f / (π w)`. The trace gives a separate diameter for each transverse axis.
+**[Gaussian focus](../../tests/physics/wave/test_wave_gaussian.py).** Place a waist of radius w = 1 mm at the front focal plane of an ideal lens with f = 100 mm. At λ = 633 nm the new waist has diameter `2 λ f / (π w)`. The trace gives a separate diameter for each transverse axis.
 
-**[Michelson fringe](../../tests/physics/test_interferometers.py).** Divide the power at the output port by the sum of the powers measured with each arm open separately. For equal contributions the ratio is `1 + cos(4 π ΔL / λ)`, where ΔL is the displacement of one mirror. The test samples four positions. The table shows ΔL = 3λ/8, where the cosine vanishes.
+**[Michelson fringe](../../tests/physics/wave/test_interferometers.py).** Divide the power at the output port by the sum of the powers measured with each arm open separately. For equal contributions the ratio is `1 + cos(4 π ΔL / λ)`, where ΔL is the displacement of one mirror. The test samples four positions. The table shows ΔL = 3λ/8, where the cosine vanishes.
 
 | Quantity | Calculated | Simulated | Test tolerance |
 | --- | ---: | ---: | ---: |
@@ -107,9 +107,9 @@ Run this from the repository root. The `--with` option installs Optiland for thi
 
 ```sh
 OPTOMECH_VERIFY_REPORT=build-reference.json uv run --with optiland==0.7.1 pytest -q -rs \
-  tests/physics/test_blocking.py::test_mount_passes_only_its_clear_aperture \
-  tests/physics/test_wave_gaussian.py::test_lens_focuses_a_gaussian_beam_to_its_closed_form_waist \
-  tests/physics/test_interferometers.py::test_michelson_output_port_fringe_is_its_closed_form \
+  tests/physics/mechanics/test_blocking.py::test_mount_passes_only_its_clear_aperture \
+  tests/physics/wave/test_wave_gaussian.py::test_lens_focuses_a_gaussian_beam_to_its_closed_form_waist \
+  tests/physics/wave/test_interferometers.py::test_michelson_output_port_fringe_is_its_closed_form \
   tests/verification/test_raytrace_vs_optiland.py::test_every_ray_lands_where_optiland_puts_it
 ```
 
@@ -117,7 +117,7 @@ The reference run produced 120 passes and no skips. The JSON report records indi
 
 ## Scalar propagation through a pinhole
 
-The [pinhole test](../../tests/physics/test_physical_optics.py) places a 633 nm Gaussian waist
+The [pinhole test](../../tests/physics/wave/test_physical_optics.py) places a 633 nm Gaussian waist
 of radius 0.25 mm one focal length before an ideal 100 mm lens. A pinhole of radius 0.06 mm
 sits one focal length behind it. Every geometric ray passes.
 
@@ -132,7 +132,7 @@ to the pixel centres. Compare several resolutions and check the [sampling diagno
 
 ## Fibre relay
 
-The [relay test](../../tests/physics/test_relay.py) uses two mounted AL1225-B aspheres at
+The [relay test](../../tests/physics/wave/test_relay.py) uses two mounted AL1225-B aspheres at
 780 nm. The receiving mode is displaced by 1 and 2 µm across the beam and 30 µm along it.
 For equal Gaussian waists of radius `w = 2.5 µm`, the paraxial estimate is
 `exp(−(1² + 2²)/(w² s)) / s`, with `s = 1 + (30/(2 zR))²` and
@@ -150,7 +150,7 @@ These checks measure numerical agreement. They do not establish the tolerances o
 
 ## Tilted and displaced lenses
 
-The [mesh tests](../../tests/physics/test_mesh.py) use a plano-convex lens with
+The [mesh tests](../../tests/physics/mechanics/test_mesh.py) use a plano-convex lens with
 a 100 mm focal length, a 9 mm centre thickness and an index of 1.5. Displace
 the midpoint by 25 µm in y and tilt the axis by 1 mrad about the midpoint.
 The front vertex moves by −4.5 µm and refraction through the glass adds
@@ -180,10 +180,10 @@ error. Otherwise the solver retains the detector overlaps and applies the common
 correction. With zero edge loss it uses the detector overlaps directly. The check is
 independent of fibre radius, polarization basis and relative path phase.
 
-The [offset Gaussian test](../../tests/physics/test_coupled_port_power.py) gives the two
+The [offset Gaussian test](../../tests/physics/wave/test_coupled_port_power.py) gives the two
 fields a mutual overlap of 0.5 and a common unresolved power fraction of 0.2.
 It checks visibility, fibre coupling and the residual port power at opposite phase.
-The [half-pupil phase step](../../tests/physics/test_wave_cut_beams.py) checks the other
+The [half-pupil phase step](../../tests/physics/wave/test_wave_cut_beams.py) checks the other
 case, where the overlap comes from smoothing an edge.
 
 ## Checking sampling and runtime
@@ -191,8 +191,8 @@ case, where the overlap comes from smoothing an edge.
 A half-wave plate covers half of a Gaussian pupil. The slow
 component changes sign halfway across the beam, so its overlap with a centred Gaussian
 mode cancels. With linear input at 45° the fast component carries half the power.
-[The split-pupil test](../../tests/physics/test_wave_cut_beams.py) checks field coupling
-against 0.5 to within 0.0001. [The splitter test](../../tests/physics/test_free_power.py)
+[The split-pupil test](../../tests/physics/wave/test_wave_cut_beams.py) checks field coupling
+against 0.5 to within 0.0001. [The splitter test](../../tests/physics/wave/test_free_power.py)
 checks that a 2-unit input with 70% transmission and 10% reflection accounts for
 1.4 transmitted, 0.2 pruned and 0.4 lost when the reflected branch is below threshold.
 

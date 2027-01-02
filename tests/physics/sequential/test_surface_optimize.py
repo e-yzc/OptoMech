@@ -12,7 +12,7 @@ from optomech.scene import SceneError, load_prescription
 from optomech.sequential.design import PreparedPrescription
 from optomech.sequential.exchange import Face, System
 
-EXAMPLE = Path(__file__).parents[2] / "examples/sequential/doublet.yaml"
+EXAMPLE = Path(__file__).parents[3] / "examples/sequential/doublet.yaml"
 
 
 def var(surface, vary, lo, hi):

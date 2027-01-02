@@ -22,7 +22,9 @@ import pytest
 
 # Tests sit in one folder per package area and some import shared pieces from a test module in another folder
 # (`from test_generic import ...`); test file names are unique across folders, so every folder is on the path.
-sys.path[:0] = [str(d) for d in sorted(Path(__file__).parent.iterdir()) if d.is_dir() and d.name.isidentifier()]
+_TESTS = Path(__file__).parent
+sys.path[:0] = [str(d) for root in (_TESTS, _TESTS / "physics") for d in sorted(root.iterdir())
+                if d.is_dir() and d.name.isidentifier() and not d.name.startswith("_")]
 
 SLOW_S = 30.0  # a test that takes longer is named in the terminal as it ends
 REFRESH_S = 0.25

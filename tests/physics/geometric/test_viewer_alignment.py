@@ -11,7 +11,7 @@ from optomech.scene import SceneError
 from optomech.view.alignment import align
 from optomech.view.documents import _SceneDoc
 
-EXAMPLES = Path(__file__).parents[2] / "examples"
+EXAMPLES = Path(__file__).parents[3] / "examples"
 
 
 def _run(tmp_path, scene, name, *, action="aim", motion="turn", **settings):

@@ -11,7 +11,7 @@ from optomech.cli import main
 from optomech.parts.fiber import fiber_end
 from optomech.scene import set_rays
 
-EXAMPLES = Path(__file__).parents[2] / "examples"
+EXAMPLES = Path(__file__).parents[3] / "examples"
 
 
 def test_circular_analyzer_floor_and_refinement():

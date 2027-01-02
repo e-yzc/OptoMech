@@ -88,6 +88,6 @@ The 26 representative vendor STEP assemblies (13 mounting paths in both
 orientations) had shoulder contact and no unintended stack collisions. To
 check 26 representative assembled stacks, also cache TR30/M, 58-960, PH30/M
 and BA1S/M and run
-`uv run pytest -q tests/physics/test_cell_mounts.py -k vendor_stacks`.
+`uv run pytest -q tests/physics/mechanics/test_cell_mounts.py -k vendor_stacks`.
 This checks for unintended collisions from the base up. The separate solid
 checks above measure intended contacts that the scene collision check exempts.

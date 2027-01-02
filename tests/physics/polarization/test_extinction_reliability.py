@@ -8,7 +8,7 @@ import yaml
 from optomech import extinction, scene_from_dict
 from optomech.scene import set_rays
 
-EXAMPLES = Path(__file__).parents[2] / "examples"
+EXAMPLES = Path(__file__).parents[3] / "examples"
 
 
 def test_constant_extinction_does_not_certify_an_unresolved_spot():

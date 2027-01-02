@@ -7,7 +7,7 @@ from pathlib import Path
 
 import pytest
 
-ROOT = Path(__file__).resolve().parents[1]
+ROOT = Path(__file__).resolve().parents[2]
 BUILD = runpy.run_path(str(ROOT / "build_dist.py"))
 TARGETS = {
     "desktop": ("scripts/packaging/desktop/build_portable.py",),

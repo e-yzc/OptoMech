@@ -179,7 +179,7 @@ def part_audit(part_number: str, meshes: bool = False) -> dict:
     if record["kind"] == catalog.FIBER_KIND:  # a mode, not a solid: nothing to hold to a vendor body
         out["status"], out["used_in_assemblies"] = "no body (fiber)", "none (the mode of a detector's face)"
         out["hint"] = ("A fibre has no solid in an assembly. Its numbers are held to the vendor's spec sheet "
-                       "(source.url) and its MFD model to them by tests/physics/test_fibre_modes.py.")
+                       "(source.url) and its MFD model to them by tests/physics/wave/test_fibre_modes.py.")
         return out
     stored = recorded(record)
     if stored:

@@ -112,7 +112,7 @@ def call(tool, arguments=None, over_stdio=False):
     return asyncio.run(go())
 
 
-EXAMPLE = Path(__file__).parent.parent / "examples" / "beam_expander.yaml"
+EXAMPLE = Path(__file__).resolve().parents[2] / "examples" / "beam_expander.yaml"
 
 
 HYPERBOLA = {"r": 25.0, "n": 1.5, "t": 6.0}  # a plano-convex lens whose curved face has conic -n^2: focal distance r / (n - 1)

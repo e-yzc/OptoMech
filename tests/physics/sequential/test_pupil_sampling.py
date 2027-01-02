@@ -13,7 +13,7 @@ from optomech.analysis.diffraction import focus
 from optomech.analysis.pupil import sample_pupil
 from optomech.scene import SceneError
 
-EXAMPLE = Path(__file__).parents[2] / "examples/plates/pupil.yaml"
+EXAMPLE = Path(__file__).parents[3] / "examples/plates/pupil.yaml"
 
 
 def test_power_normalization_and_finite_window_guard():

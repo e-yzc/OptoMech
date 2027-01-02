@@ -13,7 +13,7 @@ from optomech.mechanics.selection import suggest_mounts
 from optomech.parts import catalog
 from optomech.scene import SceneError
 
-ROOT = Path(__file__).parents[2]
+ROOT = Path(__file__).parents[3]
 
 
 def bench(lens, mount, adapter, height, flip=False):

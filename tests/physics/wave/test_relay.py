@@ -9,7 +9,7 @@ from optomech import load_scene, physical_optics
 
 
 def test_fibre_relay_with_transverse_and_axial_mode_offsets():
-    scene = load_scene(Path(__file__).parents[2] / "examples" / "fiber_to_fiber.yaml")
+    scene = load_scene(Path(__file__).parents[3] / "examples" / "fiber_to_fiber.yaml")
     report = physical_optics(scene, "fiber_out", source="fiber_in", samples=256, solver="auto").report
     assert report["solver"] == "surface"
     # Overlap of equal Gaussian waists separated by 30 µm axially and (1, 2) µm laterally.

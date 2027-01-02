@@ -1,6 +1,6 @@
 """Polarization against optiland: its polarization ray trace (a 3x3 matrix P per ray, built from the Fresnel
 amplitudes t_s, t_p of each face in the face's s, p basis) against the engine's Jones vector per ray
-(`hits["jones"]`) and against tests/polar_reference.py.
+(`hits["jones"]`) and against tests/helpers/polar_reference.py.
 
 Rays are followed one by one, skew to the faces and with a polarization that is neither s nor p at any face, so the
 state turns and the transmitted power depends on it. optiland's P does not depend on the input state: the field it
@@ -158,7 +158,7 @@ WINDOW_FACES = [(17.0, np.inf, LOSSLESS_BK7), (23.0, np.inf, "air")]
 
 
 def test_optiland_and_the_reference_agree_on_a_tilted_window(record):
-    # The reference itself (tests/polar_reference.py, world field vectors) against optiland, before the engine has
+    # The reference itself (tests/helpers/polar_reference.py, world field vectors) against optiland, before the engine has
     # any polarization: two oblique faces of a window, elliptical light, skew rays.
     dirs = [_skew(*a) for a in WINDOW_ANGLES]
     P, tube, d_end = _optiland_rays(WINDOW_FACES, 40, [(0, 0, 0)] * len(dirs), dirs)

@@ -15,8 +15,8 @@ Conventions (those of `optomech/wave`):
   Past the critical angle ct = +i sqrt(n1^2 sin^2 / n2^2 - 1), the root whose field decays in the second medium.
 - Powers: R = |r|^2, T = |t|^2 (n2 Re ct) / (n1 ci).
 
-The engine's own tests (`tests/physics/test_polarization_closed_form.py`) import this module; the `test_` functions below check the reference
-itself against textbook values and run with `pytest tests/polar_reference.py` (and, imported, in test_polarization_closed_form).
+The engine's own tests (`tests/physics/polarization/test_polarization_closed_form.py`) import this module; the `test_` functions below check the reference
+itself against textbook values and run with `pytest tests/helpers/polar_reference.py` (and, imported, in test_polarization_closed_form).
 """
 
 from __future__ import annotations

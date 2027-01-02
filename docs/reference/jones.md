@@ -50,7 +50,7 @@ angular spectra. Mixing the two conventions can create apparent spatial
 filtering even for an ideal reflector. The LP01 model assumes a transverse
 Gaussian waist and does not solve the vector eigenmodes of a real fibre.
 
-A useful positive control in [the vector reference](../../tests/physics/test_vectorial_reference.py)
+A useful positive control in [the vector reference](../../tests/physics/polarization/test_vectorial_reference.py)
 rotates the polarization of one tail of a Gaussian using a half-wave plate.
 The analyzer selects the core or the tail. If the tail contains fraction
 `t` of the incident power, the matched fibre accepts powers proportional to
@@ -110,7 +110,7 @@ cross that pupil once toward the fibre. Both APIs reject collected branches that
 bypass the monitor. The extinction command also checks analyzer order.
 The diagnostics identify field quality issues on forward and reverse traces. Disable ghosts and child pruning.
 The beamlet field is transverse and paraxial about the measurement axis.
-The annular reference in `tests/physics/test_jones_reference.py` checks
+The annular reference in `tests/physics/polarization/test_jones_reference.py` checks
 polarization transport and coherent cancellation through NA 0.8 for
 individual rings. The vector reference integrates the reflected pupil over
 the full cone at NA 0.8 and checks all three complex focal-field components

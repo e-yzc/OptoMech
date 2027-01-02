@@ -19,7 +19,7 @@ def fiber_at(elements, source, name="fibre", **scene):
 
 
 def spherical_closed_form(alpha):
-    # |int_0^inf e^-t e^(i alpha t^2) dt|^2, Gauss-Legendre on [0, 12.5] (as tests/physics/test_wave_cut_beams.py).
+    # |int_0^inf e^-t e^(i alpha t^2) dt|^2, Gauss-Legendre on [0, 12.5] (as tests/physics/wave/test_wave_cut_beams.py).
     x, w = np.polynomial.legendre.leggauss(400)
     t = 6.25 * (x + 1)
     return abs(6.25 * np.sum(w * np.exp(-t + 1j * alpha * t * t))) ** 2

@@ -42,7 +42,7 @@ jobs:
         if: github.ref_type == 'tag'
         run: uv run --locked scripts/docs/build_docs.py
       # Only the external comparison suite needs a second ray tracer.
-      - run: uv run --locked --with optiland==0.7.1 pytest -q tests/verification tests/scene/test_exchange.py tests/scene/test_surface_exchange.py tests/physics/test_exchange_asphere.py
+      - run: uv run --locked --with optiland==0.7.1 pytest -q tests/verification tests/scene/test_exchange.py tests/scene/test_surface_exchange.py tests/physics/sequential/test_exchange_asphere.py
 
   # Exercise the optional HCIPy wave backend.
   extras:
@@ -59,9 +59,9 @@ jobs:
       - run: >
           uv run --no-sync pytest -q
           tests/interfaces/test_diffraction.py
-          tests/physics/test_sampled_fiber.py tests/physics/test_sampled_diffraction.py
-          tests/physics/test_angular_fiber.py tests/physics/test_pupil_sampling.py
-          tests/physics/test_fresnel_propagation.py
+          tests/physics/wave/test_sampled_fiber.py tests/physics/wave/test_sampled_diffraction.py
+          tests/physics/wave/test_angular_fiber.py tests/physics/sequential/test_pupil_sampling.py
+          tests/physics/wave/test_fresnel_propagation.py
 
   sdist:
     name: Install the source archive with CAD
@@ -77,7 +77,7 @@ jobs:
           uv pip install --python /tmp/source-env "$(echo dist/*.tar.gz)[cad]"
           cd /tmp
           /tmp/source-env/bin/python -c "import build123d"
-          /tmp/source-env/bin/python "$GITHUB_WORKSPACE/tests/wheel_smoke.py"
+          /tmp/source-env/bin/python "$GITHUB_WORKSPACE/tests/distribution/wheel_smoke.py"
       - name: Check release tag against tested source
         if: github.ref_type == 'tag'
         run: |
@@ -109,7 +109,7 @@ jobs:
         env:
           CIBW_BUILD: "cp312-manylinux_* cp312-macosx_* cp312-win_amd64"
           CIBW_ARCHS: native
-          CIBW_TEST_COMMAND: 'python "{project}/tests/wheel_smoke.py"'
+          CIBW_TEST_COMMAND: 'python "{project}/tests/distribution/wheel_smoke.py"'
       - name: Build and run the optical CLI
         shell: bash
         run: |
@@ -149,4 +149,4 @@ jobs:
           uv venv --python "$(which python)" /tmp/wheel-env
           uv pip install --python /tmp/wheel-env wheelhouse/*.whl
           cd /tmp
-          /tmp/wheel-env/bin/python "$GITHUB_WORKSPACE/tests/wheel_smoke.py"
+          /tmp/wheel-env/bin/python "$GITHUB_WORKSPACE/tests/distribution/wheel_smoke.py"

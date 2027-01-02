@@ -12,7 +12,7 @@ from optomech import scene_from_dict
 from optomech.analysis.axisymmetric import _scan, fiber_scan
 from optomech.scene import SceneError
 
-EXAMPLE = Path(__file__).parents[2] / "examples/plates/fiber_scan.yaml"
+EXAMPLE = Path(__file__).parents[3] / "examples/plates/fiber_scan.yaml"
 optional = pytest.mark.skipif(importlib.util.find_spec("hcipy") is None, reason="optional HCIPy backend")
 
 
