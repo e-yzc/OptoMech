@@ -59,12 +59,15 @@ def test_library_gallery_previews_and_packaged_examples(tmp_path):
     (tmp_path / "invalid.yml").write_text("not: [yaml")
     index = library.listing()
     assert index["designs"][0]["points"] == []
-    assert len(index["examples"]) >= 5
+    assert "cooke_triplet" in {sample["id"] for sample in index["examples"]}
+    assert sum(bool(sample["points"]) for sample in index["examples"]) >= 5
     for sample in index["examples"]:
         key = sample["id"]
-        assert sample["points"]
+        is_lens = key == "cooke_triplet"
+        assert (sample["points"] is None) == is_lens
         created = library.create({"name": key, "template": "example", "example": key})
-        original = (root / "showcase" if key == "confocal_spectrometer" else root) / f"{key}.yaml"
+        assert created["editor"] == ("lens" if is_lens else "bench")
+        original = (root / "showcase" if is_lens or key == "confocal_spectrometer" else root) / f"{key}.yaml"
         assert (tmp_path / created["file"]).read_text() == original.read_text()
     with pytest.raises(SceneError):
         library.create({"name": "Outside", "template": "example", "example": "../home"})

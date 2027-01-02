@@ -47,7 +47,7 @@ main {width:min(990px,92%);margin:clamp(24px,6vh,80px) auto 60px}
 h1 {font:600 26px var(--mono);letter-spacing:-.025em;margin:0}
 .intro {display:flex;align-items:center;justify-content:space-between;gap:12px;margin-bottom:22px}
 #starters {display:flex;align-items:end;gap:8px;flex-wrap:wrap}
-#starters[hidden],#benchTemplates[hidden] {display:none}
+#starters[hidden] {display:none}
 #benchTemplates {margin:0}
 #start {display:block;margin-top:6px;font:inherit;padding:8px;border:1px solid var(--line);background:var(--bg);color:inherit}
 #starters button {padding:8px;color:var(--accent)}
@@ -190,7 +190,7 @@ button:disabled {opacity:.6;cursor:wait}
 </form></dialog>
 <dialog id="gallery" aria-labelledby="galleryTitle">
 <div class="intro"><h2 id="galleryTitle">Browse examples</h2><button id="closeGallery" title="Close examples" aria-label="Close examples">×</button></div>
-<p>Choose an experiment to open an editable copy.</p>
+<p>Choose a design to open an editable copy.</p>
 <div id="examples"></div>
 </dialog>
 <dialog id="closeDesign" aria-labelledby="closeTitle" aria-describedby="closeFile">
@@ -203,7 +203,7 @@ button:disabled {opacity:.6;cursor:wait}
   <button id="saveExit">Save &amp; Exit</button>
 </div>
 </dialog>
-<dialog id="dialog">
+<dialog id="dialog" aria-labelledby="heading" aria-describedby="description">
 <form id="create">
 <h2 id="heading"></h2>
 <p id="description"></p>

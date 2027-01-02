@@ -55,6 +55,11 @@ function updateTabs() {
 }
 setInterval(updateTabs,350);
 window.addEventListener('lens-dirty',updateTabs);
+function lensPreview() {
+  const icon = $('lens').querySelector('svg').cloneNode(true);
+  icon.classList.add('preview');
+  return icon;
+}
 function render() {
   const query = $('filter').value.toLowerCase().trim();
   $('manage').hidePopover();
@@ -64,9 +69,7 @@ function render() {
     if (!file.toLowerCase().includes(query)) continue;
     const row = element('button','design','');
     if (design.editor === 'lens') {
-      const icon = $('lens').querySelector('svg').cloneNode(true);
-      icon.classList.add('preview');
-      row.append(icon,element('span','name',file),element('span','tag lens','Lens'));
+      row.append(lensPreview(),element('span','name',file),element('span','tag lens','Lens'));
     } else row.append(preview(points),element('span','name',file));
     const item = opened.get(file);
     if (item) {
@@ -101,11 +104,13 @@ setInterval(() => {
   for (const date of document.querySelectorAll('.date')) date.textContent = relativeTime(Date.parse(date.dateTime)/1000);
 },60000);
 function examples(items) {
+  const lens = template === 'lens';
   $('examples').replaceChildren();
   for (const sample of items) {
+    if ((sample.points === null) !== lens) continue;
     const button = element('button','',''), text = element('span','','');
     text.append(element('strong','',sample.title),element('small','',sample.hint));
-    button.append(preview(sample.points),text);
+    button.append(lens ? lensPreview() : preview(sample.points),text);
     button.onclick = () => {
       $('gallery').close();
       begin('example',sample);
@@ -113,7 +118,7 @@ function examples(items) {
     $('examples').append(button);
   }
 }
-$('browse').onclick = () => { $('dialog').close(); $('gallery').showModal(); };
+$('browse').disabled = true;
 $('closeGallery').onclick = () => $('gallery').close();
 async function refresh() {
   const id = ++generation;
@@ -130,12 +135,17 @@ async function refresh() {
     $('folder').textContent = $('folder').title = result.folder;
     recoveryKey('');
     designs = result.designs;
-    examples(result.examples);
+    $('browse').onclick = () => {
+      examples(result.examples);
+      // Cancelling the gallery returns to the current design form.
+      $('gallery').showModal();
+    };
     render();
   } catch (error) { $('message').textContent = 'Could not load workspace. ' + error.message; }
 }
 $('filter').oninput = render;
 for (const id of ['blank','lens','import']) $(id).onclick = () => begin(id);
+const benchTemplates = $('benchTemplates');
 $('start').onchange = () => {
   template = $('start').value;
   $('description').textContent = template === 'focus' ? 'Start with a laser, a catalog lens and a camera.' :
@@ -147,7 +157,10 @@ function begin(id, design) {
   const importing = id === 'import';
   const laser = id === 'blank';
   $('starters').hidden = !laser && id !== 'lens';
-  $('benchTemplates').hidden = $('browse').hidden = !laser;
+  // In macOS WebKit a hidden select can hide the rest of the form from
+  // accessibility clients. Only attach the template selector for benches.
+  if (laser) $('starters').prepend(benchTemplates);
+  else benchTemplates.remove();
   const deleting = id === 'delete';
   $('create').reset();
   $('error').textContent = '';

@@ -31,6 +31,7 @@ EXAMPLES = {
     "fiber_to_fiber": ("Fibre coupling", "Inspect coupling between two single-mode fibres."),
     "michelson": ("Michelson interferometer", "Explore interference at the camera."),
     "confocal_spectrometer": ("Confocal microscope", "Follow five wavelengths through the spectrometer."),
+    "cooke_triplet": ("Cooke triplet", "Compare spots at three field angles and adjust the image plane."),
 }
 
 

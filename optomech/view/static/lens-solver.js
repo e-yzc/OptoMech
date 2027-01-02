@@ -63,16 +63,18 @@ function rms(row, digits) {
 }
 
 function spot(i) {
-  let row = displayedTrace().rows[i],
-    h = span() / 2,
-    path = row.pts.map(([x, y]) => 'M' + x + ' ' + (-y) + 'h.001').join('');
+  const row = displayedTrace().rows[i], h = span() / 2;
+  // A subpixel stroke can disappear in the native webview. Draw filled discs
+  // in one path so large spot diagrams don't need thousands of SVG nodes.
+  const r = h * .022, arc = 'a' + r + ' ' + r + ' 0 1 0 ';
+  const disc = arc + (2 * r) + ' 0' + arc + (-2 * r) + ' 0z';
+  const path = row.pts.map(([x, y]) => 'M' + (x - r) + ' ' + (-y) + disc).join('');
   return '<button title="' + waves[i % waves.length] + ' nm, ' + fieldLabel(Math.floor(i / waves.length)) + ', ' + (row
       .hits < 2 ? 'RMS unavailable, fewer than 2 hits' : rms(row, 3) + ' µm RMS') + '" onclick="choose(' + i +
     ')" class="spot ' + (sample === i ? 'on' : '') + '"><svg viewBox="-' + h + ' -' + h + ' ' + 2 * h + ' ' + 2 * h +
     '"><path stroke="var(--grid,#48525c)" vector-effect="non-scaling-stroke" d="M-' + h + ' 0H' + h + 'M0 -' + h + 'V' + h +
     '"/><circle r="' + h * .65 + '" fill="none" stroke="var(--grid,#38404a)" vector-effect="non-scaling-stroke"/><path d="' + path +
-    '" stroke="' + colors[i % waves.length] +
-    '" stroke-linecap="round" stroke-width="1.8" vector-effect="non-scaling-stroke"/></svg>' + rms(row, 2) + '</button>'
+    '" fill="' + colors[i % waves.length] + '"/></svg>' + rms(row, 2) + '</button>'
 }
 
 function metrics() {

@@ -23,6 +23,15 @@ def check(engine):
         panel_color = page.locator("nav").evaluate("e => getComputedStyle(e).backgroundColor")
         assert panel_color == "rgb(24, 27, 31)"
         page.locator("#blank").click()
+        page.locator("#browse").click()
+        assert not page.locator("#examples").get_by_text("Cooke triplet").count()
+        page.locator("#examples button").filter(has_text="Beam expander").click()
+        copy = page.get_by_role("dialog", name="Beam expander")
+        assert not copy.locator("select").count()
+        assert copy.get_by_label("Design name").input_value() == "beam_expander"
+        assert copy.get_by_role("button", name="Create copy").is_visible()
+        copy.get_by_role("button", name="Cancel").click()
+        page.locator("#blank").click()
         page.locator("#start").select_option("focus")
         page.locator("#name").fill("Focus")
         page.locator("#submit").click()
@@ -289,6 +298,19 @@ def check(engine):
         lens.get_by_role("button", name="+ Surface", exact=True).click()
         lens.get_by_label("Surface type S6", exact=True).wait_for()
         assert lens.locator(".grid td:nth-child(7) .tag").all_text_contents() == ["A1", "A1", "A1", "A4", "A4", "A6"]
+        page.locator("#library").click()
+        page.locator("#lens").click()
+        page.locator("#browse").click()
+        page.locator("#examples button").filter(has_text="Cooke triplet").click()
+        assert not page.locator("#examples").get_by_text("Beam expander").count()
+        page.locator("#submit").click()
+        triplet = page.frame_locator('iframe[title="cooke_triplet.yaml"]')
+        triplet.get_by_label("Surface type S6", exact=True).wait_for()
+        # Hit counts alone do not detect a webview dropping the painted points.
+        plot = triplet.locator(".spot.on svg")
+        plot.locator('path:last-child:not([d=""])').wait_for(state="attached")
+        assert triplet.locator(".spot svg").count() == 9
+        assert plot.screenshot() != plot.screenshot(style=".spot svg path:last-child { visibility:hidden }")
         assert not errors, errors
         print(engine, "passed offline trace, preview, edit, undo/redo, reload and export")
         browser.close()

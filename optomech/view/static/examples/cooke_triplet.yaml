@@ -1,0 +1,21 @@
+# Cooke triplet form, using the geometry and glasses of Optiland 0.7.1
+# optiland.samples.objectives.CookeTriplet. See docs/site/triplet.md.
+# Paired clear apertures fitted in OptoMech with 0.25 mm radial margin,
+# rounded up to the next 0.01 mm in radius. Object at infinity.
+kind: sequential-surfaces
+name: Cooke triplet
+entrance_pupil_mm: 10
+wavelengths_nm: [480, 550, 650]
+primary: 2
+wavelength_weights: [1, 1, 1]
+fields_deg: [[0, 0], [0, 14], [0, 20]]
+field_weights: [1, 1, 1]
+surfaces:
+  - {thickness: .inf}
+  - {radius: 22.01359, thickness: 3.25896, material: SK16, semi_diameter: 8.82}
+  - {radius: -435.76044, thickness: 6.00755, semi_diameter: 8.82}
+  - {radius: -22.21328, thickness: 0.99997, material: F2, semi_diameter: 4.25}
+  - {radius: 20.29192, thickness: 4.75041, stop: true, semi_diameter: 4.25}
+  - {radius: 79.68360, thickness: 2.95208, material: SK16, semi_diameter: 7.54}
+  - {radius: -18.39533, thickness: 42.20778, semi_diameter: 7.54}
+  - {}
