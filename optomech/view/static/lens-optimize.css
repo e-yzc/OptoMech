@@ -83,11 +83,11 @@ aside[data-side="Optimize"] > .review {
 }
 
 #variablePicker label:hover {
-  background: #384653
+  background: var(--highlight,#384653)
 }
 
 #variablePicker label:has(input:checked) {
-  background: #20303d
+  background: var(--bar,#20303d)
 }
 
 #variablePicker label small {
@@ -128,7 +128,7 @@ aside[data-side="Optimize"] > .solveActions {
 }
 
 .solveActions [aria-pressed="true"] {
-  background: #29475e;
-  color: #e5f5ff;
+  background: var(--highlight,#29475e);
+  color: var(--ink,#e5f5ff);
   box-shadow: inset 0 -2px var(--accent)
 }

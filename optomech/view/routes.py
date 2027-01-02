@@ -106,7 +106,9 @@ def _handler(library: Workspace | None, single: _SceneDoc | _SessionDoc | None,
                     if url.path == "/lens.html":
                         self._send(_PAGE.with_name("lens.html").read_bytes(), "text/html; charset=utf-8")
                         return
-                    if url.path.startswith("/lens") and (asset := interface_files().get(url.path)):
+                    if (url.path.startswith("/lens") or url.path in ("/studio.js", "/studio.css")) and (
+                        asset := interface_files().get(url.path)
+                    ):
                         mime = "text/css" if url.path.endswith(".css") else "text/javascript"
                         self._send(asset.read_bytes(), mime + "; charset=utf-8")
                         return

@@ -9,7 +9,7 @@ from playwright.sync_api import sync_playwright
 def check(engine):
     with sync_playwright() as pw:
         browser = pw.chromium.launch(channel="chrome") if engine == "chrome" else getattr(pw, engine).launch()
-        page = browser.new_page()
+        page = browser.new_page(color_scheme="light")
         errors = []
         page.on("pageerror", lambda error: errors.append(str(error)))
         # WebKit's offline emulation also blocks file navigation. Block just network requests.
@@ -17,6 +17,9 @@ def check(engine):
         page.set_default_timeout(120_000)
         page.goto((Path(__file__).resolve().parents[2] / "dist/OptoMech.html").as_uri())
         assert page.locator("#brand").evaluate("e => getComputedStyle(e).fontFamily.includes('monospace')")
+        assert page.locator("html").get_attribute("data-theme") == "Chicago95"
+        page.emulate_media(color_scheme="dark")
+        page.locator('html[data-theme="Carbon"]').wait_for()
         panel_color = page.locator("nav").evaluate("e => getComputedStyle(e).backgroundColor")
         assert panel_color == "rgb(24, 27, 31)"
         page.locator("#blank").click()
@@ -240,6 +243,15 @@ def check(engine):
         page.locator('iframe[title="Focus.yaml"]:not([inert])').wait_for()
         page.locator("#lensDesign").click()
         lens.locator(".grid").get_by_text("N-SF5", exact=False).wait_for()
+        picker = page.locator("#studioDialog")
+        bench = page.frame_locator('iframe[title="Focus.yaml"]')
+        page.locator("#designStudio").click()
+        for theme in ("Chicago95", "Modern", "Solarized Light", "Everforest", "Gruvbox Light", "Rosé Pine Dawn", "Carbon"):
+            picker.get_by_role("button", name=theme, exact=True).click()
+            for document in (page, bench, lens):
+                assert document.locator("html").get_attribute("data-theme") == theme
+        picker.get_by_role("button", name="Modern", exact=True).click()
+        picker.get_by_role("button", name="Apply").click()
         lens.get_by_label("Surface type S1", exact=True).select_option("Conic")
         lens.locator(".grid tbody tr").nth(1).locator("td").nth(7).get_by_text("-1.0000").wait_for()
         optimize = lens.get_by_role("button", name="Optimize", exact=True).first
@@ -256,6 +268,7 @@ def check(engine):
         page.locator("#saveExit").click()
         page.locator('iframe[title="Objective.yaml"]').wait_for(state="detached")
         page.reload()
+        assert page.locator("html").get_attribute("data-theme") == "Modern"
         page.locator(".design").filter(has_text="Objective.yaml").click()
         lens.locator(".grid").get_by_text("N-SF5", exact=False).wait_for()
         assert lens.get_by_label("Surface type S1", exact=True).input_value() == "Conic"

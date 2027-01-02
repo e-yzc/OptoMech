@@ -3,14 +3,18 @@
 }
 
 body {
+  --num: ui-monospace, Menlo, Consolas, monospace;
   margin: 0;
-  background: #101214;
+  background: var(--paper,#101214);
   font: 12px -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+}
+
+:root:not(.light):not(.customPalette) body {
   --line: #3b4148;
   --muted: #b1bcc6;
   --blue: #223e52;
   --accent: #8ad6ff;
-  --num: ui-monospace, Menlo, Consolas, monospace
+
 }
 
 #app {
@@ -39,11 +43,11 @@ footer,
 
 header {
   height: 34px;
-  background: #171a1e
+  background: var(--surface,#171a1e)
 }
 
 footer {
-  background: #1b1f23;
+  background: var(--surface,#1b1f23);
   height: 25px;
   border-top: 1px solid var(--line);
   color: var(--muted);
@@ -53,19 +57,19 @@ footer {
 
 .tools {
   height: 32px;
-  background: #202429
+  background: var(--bar,#202429)
 }
 
 .strip {
   height: 28px;
   gap: 8px;
   font-weight: 600;
-  background: #292e34
+  background: var(--bar,#292e34)
 }
 
 .line {
   height: 27px;
-  background: #191d21;
+  background: var(--surface,#191d21);
   color: var(--muted);
   font-size: 11px
 }
@@ -83,10 +87,10 @@ footer {
 }
 
 .tabs .on {
-  background: #181b1f;
+  background: var(--surface,#181b1f);
   border-color: transparent;
   border-top: 2px solid var(--accent);
-  color: white
+  color: var(--ink,white)
 }
 
 button,
@@ -105,11 +109,11 @@ input {
 button:hover,
 select:hover,
 summary:hover {
-  background: #384653
+  background: var(--highlight,#384653)
 }
 
 button:disabled {
-  color: #767e86;
+  color: var(--quiet,#767e86);
   cursor: default;
   background: none
 }
@@ -117,20 +121,20 @@ button:disabled {
 .on,
 .action {
   background: var(--blue);
-  border-color: #43637a;
-  color: #ddf1ff
+  border-color: var(--rule,#43637a);
+  color: var(--link,#ddf1ff)
 }
 
 .action {
   font-weight: 600;
-  background: #245276
+  background: var(--highlight,#245276)
 }
 
 .solid,
 select,
 input {
-  background: #14171b;
-  border: 1px solid #454d56
+  background: var(--surface,#14171b);
+  border: 1px solid var(--rule,#454d56)
 }
 
 button:focus-visible,
@@ -141,7 +145,7 @@ summary:focus-visible {
 }
 
 input[type=checkbox] {
-  accent-color: #81c7f6;
+  accent-color: var(--link,#81c7f6);
   margin: 0 4px 0 0;
   vertical-align: -2px
 }
@@ -174,7 +178,7 @@ small {
 .sep {
   height: 15px;
   width: 1px;
-  background: #474f56;
+  background: var(--highlight,#474f56);
   margin: 0 4px;
   flex-shrink: 0
 }
@@ -184,11 +188,11 @@ small {
 }
 
 .gold {
-  color: #f5c270
+  color: var(--caution,#f5c270)
 }
 
 .ok {
-  color: #72dba8
+  color: var(--positive,#72dba8)
 }
 
 .brand {
@@ -221,9 +225,9 @@ summary::-webkit-details-marker {
   top: 100%;
   left: 0;
   min-width: 182px;
-  background: #242a30;
+  background: var(--bar,#242a30);
   padding: 3px;
-  border: 1px solid #4f5862;
+  border: 1px solid var(--rule,#4f5862);
   box-shadow: 0 5px 14px #0008
 }
 
@@ -245,7 +249,7 @@ main {
   display: grid;
   grid-template-columns: minmax(0, 1fr) clamp(342px, 28vw, 450px);
   gap: 3px;
-  background: #090b0d
+  background: var(--paper,#090b0d)
 }
 
 article,
@@ -302,7 +306,7 @@ aside {
   align-items: center;
   gap: 12px;
   font: 11px var(--num);
-  color: #b9c2cf
+  color: var(--quiet,#b9c2cf)
 }
 
 .key i {
@@ -317,12 +321,12 @@ aside {
   height: 5px;
   flex: none;
   cursor: row-resize;
-  background: #101215;
-  border-block: 1px solid #363c41
+  background: var(--paper,#101215);
+  border-block: 1px solid var(--rule,#363c41)
 }
 
 .grip:hover {
-  background: #487fa2
+  background: var(--highlight,#487fa2)
 }
 
 .dock {
@@ -347,16 +351,16 @@ td,
 th {
   height: 25px;
   padding: 0 9px;
-  border-bottom: 1px solid #32383e;
-  border-right: 1px solid #32383e;
+  border-bottom: 1px solid var(--rule,#32383e);
+  border-right: 1px solid var(--rule,#32383e);
   font-weight: 400
 }
 
 th {
   height: 25px;
   font-size: 11px;
-  background: #21262c;
-  color: #c6d0d8;
+  background: var(--bar,#21262c);
+  color: var(--ink,#c6d0d8);
   position: sticky;
   top: 0;
   z-index: 1
@@ -368,11 +372,11 @@ th:first-child {
 }
 
 tr:nth-child(even) {
-  background: #1c2025
+  background: var(--surface,#1c2025)
 }
 
 tr:hover {
-  background: #252e37
+  background: var(--bar,#252e37)
 }
 
 .grid {
@@ -401,7 +405,7 @@ tr:hover {
   height: 25px;
   padding: 0 5px;
   background: transparent;
-  border: 1px solid #455361;
+  border: 1px solid var(--rule,#455361);
   font: inherit;
 }
 
@@ -421,7 +425,7 @@ tr:hover {
 .grid th:first-child {
   position: sticky;
   left: 0;
-  background: #22282e
+  background: var(--bar,#22282e)
 }
 
 .grid td:first-child {
@@ -429,11 +433,11 @@ tr:hover {
 }
 
 .grid .selected {
-  background: #20303d
+  background: var(--bar,#20303d)
 }
 
 .grid td.focus {
-  background: #224862;
+  background: var(--highlight,#224862);
   outline: 1px solid var(--accent);
   outline-offset: -1px
 }
@@ -445,5 +449,5 @@ tr:hover {
 }
 
 .grid .fixed {
-  color: #98a5b2
+  color: var(--quiet,#98a5b2)
 }

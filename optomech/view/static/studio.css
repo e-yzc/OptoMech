@@ -1,45 +1,119 @@
-/* Keep the color picker legible even during very low-contrast previews. */
-#studioDialog {
-  --bg:#0d1014; --panel:#151a21; --line:#384455; --text:#e6e9ee; --sel:#85cbff;
-  inset:42px 10px auto auto; margin:0; width:min(320px,calc(100vw - 20px));
-  max-height:calc(100vh - 52px); overflow:auto; padding:16px; box-shadow:0 10px 30px #0008;
+/* Carbon uses each component's original fallback colors. Light palettes
+   supply the eight swatches in studio.js and these shared interface roles. */
+:root.light {
+  color-scheme:light;
+  --bg:color-mix(in srgb,var(--canvas) 70%,var(--panel));
+  --muted:color-mix(in srgb,var(--text) 80%,var(--panel));
+  --sel:var(--accent); --edge:var(--line);
+  --ok:#105238; --warn:#683d00; --bad:#932118; --note:#683d00;
+  --hardware:color-mix(in srgb,var(--line) 55%,var(--canvas));
+  --glass:#386b96; --alloy:#526074;
+  --paper:var(--canvas); --surface:var(--panel); --bar:var(--panel2);
+  --highlight:var(--active); --ink:var(--text); --quiet:var(--muted);
+  --rule:var(--line); --blue:var(--active); --link:var(--accent); --positive:var(--ok);
+  --caution:var(--warn); --negative:var(--bad);
+  --warning-bg:color-mix(in srgb,#ffda80 30%,var(--canvas));
+  --error-bg:color-mix(in srgb,#ff9e83 25%,var(--canvas));
+  --grid:color-mix(in srgb,var(--line) 31%,var(--canvas));
+  --field0:#b84c00; --field1:#005bb7; --field2:#13784e; --field3:#ad303c;
+  --field4:#744397; --field5:#007478; --field6:#a62064; --field7:#5d7011;
+  --field-lightness:34%;
+  accent-color:var(--accent);
 }
-#studioDialog::backdrop { background:transparent; }
-#studioDialog h1 { margin:0 0 14px; font-size:15px; }
-.studioPresets { display:grid; grid-template-columns:repeat(4,minmax(0,1fr)); gap:6px; margin-bottom:14px; }
-.studioPresets button {
-  background:#202732; color:#d2deeb; border:1px solid #394453; border-radius:6px;
-  font:inherit; font-size:11px; cursor:pointer; padding:5px 4px;
+.light body { color:var(--text) }
+.light body > nav[aria-label="Open designs"] {
+  background:var(--title);color:white;--sel:white;--muted:white;
+  --active:color-mix(in srgb,var(--title),white 18%);
+  --line:color-mix(in srgb,var(--title),white 45%);
+  --panel2:var(--active)
 }
-.studioPresets button:hover { background:#293545; }
-.studioPresets button[aria-pressed=true] { border-color:var(--sel); color:white; background:#223b52; }
-.studioPresets span { display:flex; height:18px; border-radius:3px; overflow:hidden; margin:0 0 5px; }
-.studioPresets i { flex:1; }
-#studioDialog label {
-  display:grid; grid-template-columns:minmax(0,1fr) 36px 62px; gap:8px; align-items:center;
-  min-height:36px; color:#d2deeb; cursor:pointer; border-top:1px solid #27303b;
+.light #brand svg { --accent:#97e3ff }
+.light body > nav #update {color:#b8ffd1!important}
+.light #hint,.light #scalebar {--muted:var(--quiet)}
+.light .tree-name[style*="color"],.light .label.src {color:var(--text)!important}
+.light .label.src {border-left:3px solid var(--source-color)}
+.light :is(#choices button, .solid):hover {border-color:var(--accent)}
+.light #switches [aria-pressed=true],.light #tabs .active {
+  background:var(--panel);color:var(--title);box-shadow:none
 }
-#studioDialog label span { font:12px ui-monospace,monospace; color:#a6b6c9; }
-#studioDialog input[type=color] { margin:0; height:24px; padding:2px; cursor:pointer; border:1px solid #526175; }
-#studioDialog input::-webkit-color-swatch-wrapper { padding:0; }
-#studioDialog input::-webkit-color-swatch { border:0; border-radius:2px; }
-#studioDialog p { margin:10px 0 14px; color:#a6b6c9; font-size:12px; line-height:1.4; }
-.studioActions { display:flex; gap:6px; }
-.studioActions button:first-child { margin-right:auto; }
-#studioDialog .primary { background:var(--sel); color:#102034; font-weight:600; }
-@media(max-height:410px) {
-  #studioDialog { top:4px; max-height:calc(100vh - 8px); padding:10px 14px; }
-  #studioDialog h1,.studioPresets,#studioDialog p { margin:0 0 6px; }
-  #studioDialog label { min-height:29px; }
+.light #tabs .active button,.light #tabs .active button:first-child::before {color:var(--title)}
+.light #tabs .tab:not(.active) button:first-child::before {color:#dcefff}
+.light #tabs .active button:hover,.light #switches [aria-pressed=true]:hover {background:var(--canvas)}
+nav #designStudio {margin-left:auto;flex:none}
+#designStudio::before {
+  content:"";display:inline-block;width:11px;height:11px;border:1px solid currentColor;
+  border-radius:50%;background:linear-gradient(90deg,currentColor 50%,transparent 50%);vertical-align:-2px;margin-right:5px
 }
+.light #choices button,.light .solid,.light #toolbar .btn {
+  border-radius:1px;color:var(--text);background:var(--panel);
+  box-shadow:inset 1px 1px #fff9,inset -1px -1px #0002
+}
+.light :is(button.solid:hover,#choices button:hover,#toolbar .btn:hover) {background:var(--active)}
+.light :is(select,textarea,input:not([type=checkbox],[type=range],[type=radio],[type=color])) {
+  color:var(--text);background:var(--canvas);border-color:var(--line);box-shadow:inset 1px 1px #0001
+}
+.light #app .action,.light .solveActions button[aria-pressed=true],.light #toolbar #saveAll:not(:disabled) {
+  background:var(--accent);border-color:var(--title);color:white;box-shadow:inset 1px 1px #fff3
+}
+.light #optRun:disabled {background:var(--panel2);color:var(--muted)}
+.light #axisKey button[style*="#8acaff"] {--axis:#164577!important}
+.light #axisKey button[style*="#83e2ac"] {--axis:#146544!important}
+.light #axisKey button[style*="#ff9289"] {--axis:#ab332a!important}
+.light #axisKey button:hover {color:var(--text)}
+.light #app .tabs .on,.light #app .dockTabs button.on {background:var(--canvas);color:var(--title)}
+.light .grid .selected {background:var(--active)}
+.light .grid td.focus,.light .grid td.focus button,.light .grid td.focus .tag {
+  background:var(--accent);color:white
+}
+.light .grid td select {background:transparent;box-shadow:none}
+.light .grid td.focus select {color:white;background:var(--accent)}
+.light .grid td.focus select option {background:var(--canvas);color:var(--text)}
+.light .grid tr:not(.selected,.fixed) td:not(:first-child) {background:var(--canvas)}
+.light .sheet,.light .ana {background:var(--bg)}
+.light .stage {background:var(--canvas)}
+.light .solveActions button[aria-pressed=false] {background:var(--panel)}
+.light .solveActions button[aria-pressed=false]:hover {background:var(--active)}
+.light .grid th {box-shadow:inset 1px 1px #fff9}
+.light .tools,.light .review {background:var(--panel2)}
+.light .tabs,.light .tools,.light .strip {box-shadow:inset 0 1px #fff9}
+.light :disabled {opacity:.7}
 
-/* Tint only interface surfaces. Keep controls dark enough for the editor's
-   light text, and leave the stock theme unchanged on reset. */
+/* The picker stays neutral even when previewing custom colors. */
+#studioDialog {
+  color-scheme:dark;inset:42px 10px auto auto;margin:0;width:min(346px,calc(100vw - 20px));
+  max-height:calc(100dvh - 52px);overflow:auto;padding:14px;box-sizing:border-box;
+  background:#1a2027;color:#f1f4f6;border:1px solid #526175;box-shadow:0 8px 24px #0005;
+  font:13px -apple-system,BlinkMacSystemFont,"Segoe UI",sans-serif
+}
+#studioDialog::backdrop {background:transparent}
+#studioDialog h1 {font:600 15px var(--mono,monospace);margin:0 0 12px}
+#studioDialog .studioPresets {display:grid;grid-template-columns:1fr 1fr;gap:6px;margin:8px 0}
+#studioDialog button {
+  background:#262f39;color:#e4ebf3;border:1px solid #4a5663;border-radius:2px;
+  font:inherit;cursor:pointer;padding:6px 9px;height:auto;text-align:left
+}
+#studioDialog button:hover {background:#354453}
+#studioDialog button:focus-visible {outline:2px solid white;outline-offset:1px}
+#studioDialog button[aria-pressed=true] {border-color:#80d4ff;background:#244363;color:white}
+#studioDialog button[aria-pressed=true]::after {content:"✓" / "";float:right}
+#studioDialog .studioPresets span {display:flex;height:17px;overflow:hidden;margin-bottom:5px}
+#studioDialog .studioPresets i {flex:1}
+#studioDialog summary {cursor:pointer;padding:6px 0}
+#studioDialog details .studioPresets {grid-template-columns:repeat(3,1fr)}
+#studioDialog label {display:grid;grid-template-columns:1fr 40px 66px;align-items:center;margin:4px 0}
+#studioDialog label span {font:12px monospace;color:#bdcedf}
+#studioDialog input[type=color] {width:34px;height:25px;padding:0}
+#studioDialog p {font-size:12px;line-height:1.4;color:#bfd0de}
+.studioActions {display:flex;gap:6px}
+.studioActions button:first-child {margin-right:auto}
+#studioDialog button.primary {background:#91d5ff;color:#102034;font-weight:600}
+
 :root.customPalette {
   --panel:color-mix(in srgb,var(--studio-tint) 30%,black);
   --panel2:color-mix(in srgb,var(--panel) 96%,white);
   --line:color-mix(in srgb,var(--panel) 88%,white);
   --sel:var(--studio-highlight); --accent:var(--studio-source);
+  --blue:var(--studio-active);
   --studio-active:color-mix(in srgb,var(--sel) 24%,var(--panel));
   /* The renderer owns the canvas color. Controls inherit a dark surface. */
   --bg:color-mix(in srgb,var(--panel) 70%,black);

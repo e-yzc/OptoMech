@@ -51,6 +51,7 @@ function schematicPlace(data) {
 const SCHEMATIC_STROKE = 0.7;
 const SCHEMATIC_INCH = 25.4;  // with Real sizes off, every optic is drawn as a 1 inch one would be in its place
 function schematicSymbol(el, isStop) {
+  const light = document.documentElement.classList.contains('light');
   const c = new THREE.Vector3(...el.position), n = new THREE.Vector3(...el.axis);
   let w = new THREE.Vector3(0, 0, 1).cross(n);
   if (w.lengthSq() < 1e-9) w = new THREE.Vector3(1, 0, 0); else w.normalize();
@@ -116,18 +117,18 @@ function schematicSymbol(el, isStop) {
     const left = face(front,-side), right = face(back,side);
     const pts = [...left,...right.slice().reverse()];
     fill(pts, cylinder ? 0x36bcb9 : 0x7fb2e5, 0.55);
-    stroke(pts, cylinder ? 0x8eeee8 : 0xb5d6f7);
+    stroke(pts, cylinder ? (light ? 0x167078 : 0x8eeee8) : (light ? 0x386b96 : 0xb5d6f7));
     // Cemented boundaries curve toward the same side as the physical interface.
     seams.forEach((sign,j) => stroke(left.map((p,i) => p.clone().lerp(right[i],
-      (j+1)/(seams.length+1) + sign*.16*(2*(i/8-1)**2-1)/seams.length)),0x80aacd,false));
+      (j+1)/(seams.length+1) + sign*.16*(2*(i/8-1)**2-1)/seams.length)),(light ? 0x346998 : 0x80aacd),false));
     if (cylinder) for (const i of [3,5,11,13]) {
-      stroke([left[i].clone().lerp(right[i],.15),left[i+1].clone().lerp(right[i+1],.85)],0x8eeee8,false);
+      stroke([left[i].clone().lerp(right[i],.15),left[i+1].clone().lerp(right[i+1],.85)],(light ? 0x167078 : 0x8eeee8),false);
     }
   } else if (el.type === 'ideal_lens') {  // a double arrow
     const head = len * 0.08;
-    stroke([a, b], 0xf2c879, false);
+    stroke([a, b], (light ? 0x885000 : 0xf2c879), false);
     for (const [p, dir] of [[a, u], [b, u.clone().negate()]]) {
-      stroke([p.clone().addScaledVector(dir, head).addScaledVector(across, head), p, p.clone().addScaledVector(dir, head).addScaledVector(across, -head)], 0xf2c879, false);
+      stroke([p.clone().addScaledVector(dir, head).addScaledVector(across, head), p, p.clone().addScaledVector(dir, head).addScaledVector(across, -head)], (light ? 0x885000 : 0xf2c879), false);
     }
   } else if (el.type === 'beamsplitter') {  // the coating as the diagonal of its cube
     if (el.cube_side) {
@@ -137,12 +138,12 @@ function schematicSymbol(el, isStop) {
       const hc = real ? h : SCHEMATIC_INCH / 2;  // Real sizes off: a 1 inch cube in its place, mapped as one
       const corner = (s1, s2) => at(c.clone().addScaledVector(e1, s1 * hc).addScaledVector(e2, s2 * hc));
       const pts = [corner(1, 1), corner(1, -1), corner(-1, -1), corner(-1, 1)];
-      fill(pts, 0x6f9fd0, 0.45); stroke(pts, 0x9cc0e6);
-      stroke([corner(1, 1), corner(-1, -1)], 0x9cc0e6, false);  // e1 + e2 runs along the coating, parallel to w
-    } else stroke([a, b], 0xb5d6f7, false);
-  } else if (el.type === 'mirror') bar(0.06, 0xd8dde6, 0.95);
-  else if (el.type === 'detector') bar(0.1, 0x3fb27f, 0.9);
-  else if (el.type === 'monitor') bar(0.04, 0x3fb27f, 0.45);
+      fill(pts, 0x6f9fd0, 0.45); stroke(pts, (light ? 0x3b6082 : 0x9cc0e6));
+      stroke([corner(1, 1), corner(-1, -1)], (light ? 0x3b6082 : 0x9cc0e6), false);  // e1 + e2 runs along the coating, parallel to w
+    } else stroke([a, b], (light ? 0x386b96 : 0xb5d6f7), false);
+  } else if (el.type === 'mirror') bar(0.06, (light ? 0x47596b : 0xd8dde6), 0.95);
+  else if (el.type === 'detector') bar(0.1, (light ? 0x147653 : 0x3fb27f), 0.9);
+  else if (el.type === 'monitor') bar(0.04, (light ? 0x147653 : 0x3fb27f), 0.45);
   else bar(0.05, 0xaab3c0, 0.75);
   if (isStop) {  // the aperture stop of some beam: amber marks at its real clear aperture, across the symbol
     const r = (el.clear_aperture || el.diameter || 25.4) / 2, tick = Math.max(len * 0.12, 2);

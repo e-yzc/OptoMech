@@ -27,13 +27,13 @@ function section() {
   gridPitch = Number(pitch.toPrecision(4)) + ' mm grid'
   let html = mesh ? '<defs><pattern id="lines" x="90" y="151" width="' + step + '" height="' + step +
     '" patternUnits="userSpaceOnUse"><path d="M0 ' + step + 'V0H' + step +
-    '" fill="none" stroke="#384552" stroke-width="1.7"/></pattern></defs><rect y="-100" width="900" height="520" fill="url(#lines)"/>' :
+    '" fill="none" stroke="var(--grid,#384552)" stroke-width="1.7"/></pattern></defs><rect y="-100" width="900" height="520" fill="url(#lines)"/>' :
     ''
-  html += '<path stroke="#60626e" stroke-dasharray="7 6" d="M0 151H900"/>'
+  html += '<path stroke="var(--quiet,#60626e)" stroke-dasharray="7 6" d="M0 151H900"/>'
   let font = Math.max(13, Math.min(32, Math.ceil(10800 / (innerWidth <= 900 ? innerWidth : Math.max(550, innerWidth *
     .71)))))
   let pad = Math.max((innerWidth <= 540 ? 3 : 2) * font - 21, (font - 13) * 3 + 5)
-  const text = (x, y, v, col = '#b7c9d8') => '<text style="font-size:' + font + 'px" pointer-events="none" x="' + x +
+  const text = (x, y, v, col = 'var(--quiet,#b7c9d8)') => '<text style="font-size:' + font + 'px" pointer-events="none" x="' + x +
     '" y="' + y + '" fill="' + col + '" text-anchor="middle">' + escapeHTML(v) + '</text>'
   const points = (i, dir) => {
     let f = list[i] || face(null, 0, 'Air', radius * 2);
@@ -48,7 +48,7 @@ function section() {
     if (f.M !== 'Air') {
       let col = ['#87c9ff47', '#80dfbd50', '#d4a2ff50'][i % 3]
       html += '<polygon class="pick" onclick="pick(' + (i + 1) + ',4)" fill="' + col +
-        '" stroke="#8fa6b5" stroke-width=".6" points="' + points(i, 1) + ' ' + points(i + 1, -1) + '"/>'
+        '" stroke="var(--quiet,#8fa6b5)" stroke-width=".6" points="' + points(i, 1) + ' ' + points(i + 1, -1) + '"/>'
     }
   // Place selected labels first. Alternate lanes for close vertices and skip labels that cannot fit.
   let labels = [],
@@ -83,15 +83,15 @@ function section() {
       on = j === r,
       offset = X(pos[i]),
       right = X(pos[j]),
-      clr = on ? '#75d6ff' : '#b4c9db'
+      clr = on ? 'var(--link,#75d6ff)' : 'var(--quiet,#b4c9db)'
     html += '<polyline points="' + points(i, 1) + '" stroke="' + clr + '" fill="none" stroke-width="' + (on ? 2.7 : 1.25) +
       '"/><polyline class="pick" onclick="pick(' + j + ')" points="' + points(i, 1) +
       '" stroke="transparent" fill="none" stroke-width="10"/>'
-    if (j === p.stop) html += '<path stroke="#e5c386" stroke-width="3" d="M' + offset + ' ' + Y(f.D / 2) + 'v-9 M' +
+    if (j === p.stop) html += '<path stroke="var(--caution,#e5c386)" stroke-width="3" d="M' + offset + ' ' + Y(f.D / 2) + 'v-9 M' +
       offset + ' ' + Y(-f.D / 2) + 'v9"/>'
     label(ids, offset, 31, -1, 'S' + j + (j === p.stop ? ' *' : ''), clr, on)
     if (dims) {
-      let color = on && c === 4 ? '#75d6ff' : '#89a3b7'
+      let color = on && c === 4 ? 'var(--link,#75d6ff)' : 'var(--quiet,#89a3b7)'
       html += '<path d="M' + offset + ' 269v10m0 -5H' + right + 'm0 -5v10" stroke="' + color + '" stroke-width="' + (on &&
           c === 4 ? 3 : 1) + '"/><path class="pick" onclick="pick(' + j + ',4)" d="M' + offset + ' 274H' + right +
         '" stroke="transparent" stroke-width="15"/>'
@@ -101,8 +101,8 @@ function section() {
       if (right - offset > String(f.M).length * .65 * font + 12) html += text(mid, 262, f.M)
     }
   }
-  label(ids, X(track(p)), 31, -1, 'Image', '#f1f4f6', true)
-  html += '<path stroke="white" d="M' + X(track(p)) + ' 44V258"/>'
+  label(ids, X(track(p)), 31, -1, 'Image', 'var(--ink,#f1f4f6)', true)
+  html += '<path stroke="var(--ink,white)" d="M' + X(track(p)) + ' 44V258"/>'
   html +=
     '<defs><clipPath id="sectionRays"><rect y="39" width="900" height="222"/></clipPath></defs><g clip-path="url(#sectionRays)">'
   if (rays && view.n)
@@ -180,21 +180,21 @@ function graph(xs, ys, ys2, unit) {
   let max = xs.at(-1),
     x = i => 39 + 280 * xs[i] / max,
     y = v => 175 - v * 150;
-  let g = '<svg viewBox="0 0 335 224" width="100%" style="background:#14171b">';
+  let g = '<svg viewBox="0 0 335 224" width="100%" style="background:var(--paper,#14171b)">';
   for (let i = 0; i < 5; i++) {
     let u = 39 + 70 * i,
       v = 175 - i * 37.5;
     g += '<path d="M39 ' + v + 'H319 M' + u +
-      ' 25V175" stroke="#323b43"/><g fill="#c7d3de" font-size="11"><text x="5" y="' + (v + 4) + '">' + fixed(i / 4, 2) +
+      ' 25V175" stroke="var(--grid,#323b43)"/><g fill="var(--quiet,#c7d3de)" font-size="11"><text x="5" y="' + (v + 4) + '">' + fixed(i / 4, 2) +
       '</text><text text-anchor="middle" x="' + u + '" y="192">' + fixed(max * i / 4, 0) + '</text></g>'
   }
   for (let [a, col] of [
-      [ys, '#8ad6ff'],
-      [ys2, '#ffbf69']
+      [ys, 'var(--field1,#8ad6ff)'],
+      [ys2, 'var(--field0,#ffbf69)']
     ])
     if (a) g += '<polyline fill="none" stroke="' + col + '" stroke-width="1.6" points="' + a.map((v, i) => x(i) + ',' + y(
       v)).join(' ') + '"/>'
-  return g + '<text x="175" y="215" fill="#bbcbd5" text-anchor="middle">' + unit + '</text></svg>'
+  return g + '<text x="175" y="215" fill="var(--quiet,#bbcbd5)" text-anchor="middle">' + unit + '</text></svg>'
 }
 let surfaceMode = {
     PSF: true,

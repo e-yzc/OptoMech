@@ -144,17 +144,17 @@ function conditionPlot(xs, series, axis) {
   const y = v => 155 - 137 * (v - lo + pad) / (hi - lo + 2 * pad)
   const num = n => +n.toPrecision(4)
   let svg = '<svg viewBox="0 0 340 198" width="100%" role="img" aria-label="' + axis +
-    '" style="background:#14171b;font:10px var(--num)" fill="#bbcbd5">'
+    '" style="background:var(--paper,#14171b);font:10px var(--num)" fill="var(--quiet,#bbcbd5)">'
   for (let i = 0; i <= 4; i++) {
     const v = lo - pad + (hi - lo + 2 * pad) * i / 4
     const t = xs[0] + (xs.at(-1) - xs[0]) * i / 4
-    svg += '<path stroke="#333b44" d="M65 ' + y(v) + 'H321 M' + x(t) + ' 18V155"/>' +
+    svg += '<path stroke="var(--grid,#333b44)" d="M65 ' + y(v) + 'H321 M' + x(t) + ' 18V155"/>' +
       '<text x="60" y="' + (y(v)+3) + '" text-anchor="end">' + num(v) + '</text>' +
       '<text x="' + x(t) + '" y="172" text-anchor="middle">' + num(t) + '</text>'
   }
   let legend = ''
   series.forEach(([name, ys], i) => {
-    const color = ['#8ad6ff','#ffbd69','#70ddac'][i] || fieldColor(i)
+    const color = ['var(--field1,#8ad6ff)','var(--field0,#ffbd69)','var(--field2,#70ddac)'][i] || fieldColor(i)
     legend += '<span style="color:' + color + '">' + escapeHTML(name) + '</span> '
     svg += '<polyline fill="none" stroke="' + color + '" stroke-width="1.6" points="' +
       ys.map((v,k) => x(xs[k]) + ',' + y(v)).join(' ') + '"/>'

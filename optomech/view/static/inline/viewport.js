@@ -21,7 +21,6 @@ import { profiles, planeAt } from './profile.js';
 import { movableLabels } from './labels.js';
 import { mounting } from './mounts.js';
 import { raiseWindow } from './floating.js';
-import { designStudio } from './studio.js';
 import { picker } from './picker.js';
 import { boxSelection, planeSize, planes, viewCube } from './navigation.js';
 import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
@@ -92,7 +91,10 @@ const css = rgb => new THREE.Color(...rgb).getStyle();
 const $ = id => document.getElementById(id);
 const viewControls = toolbar($);
 $('fitView').append(icon('fit'));
-designStudio({$,h,background:scene.background});
+window.addEventListener('optomech-theme', () => {
+  scene.background.set(getComputedStyle(document.documentElement).getPropertyValue('--canvas').trim());
+  if (lastData && view === 'schematic') draw(lastData);
+});
 $('snapCue').prepend(icon('snapBtn'));
 if (window.frameElement) document.querySelector('header').hidden = true;
 function h(tag, attrs = {}, ...kids) {

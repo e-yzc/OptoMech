@@ -12,7 +12,7 @@
 
 .empty strong {
   font-size: 16px;
-  color: white
+  color: var(--ink,white)
 }
 
 .stage:has(.empty) {
@@ -152,7 +152,7 @@ dialog .line {
 }
 
 .grid tr:not(.fixed) td:nth-child(n+4):nth-child(-n+8):not(.focus) button {
-  box-shadow: inset 0 0 0 1px #465461
+  box-shadow: inset 0 0 0 1px var(--rule,#465461)
 }
 
 .edit input[type=range] {
@@ -241,7 +241,7 @@ dialog .line {
 
 .key .pitch {
   margin-left: auto;
-  color: #97abbc
+  color: var(--quiet,#97abbc)
 }
 
 .spots {
@@ -450,7 +450,7 @@ dialog .line {
   border: 1px solid var(--accent);
   border-radius: 0;
   padding: 0 8px;
-  background: #132a3c
+  background: var(--highlight,#132a3c)
 }
 
 #cellMenu:not(:empty) {
@@ -461,8 +461,8 @@ dialog .line {
   min-width: 170px;
   padding: 3px;
   background: var(--panel);
-  color: #efb264;
-  border: 1px solid #52677a;
+  color: var(--caution,#efb264);
+  border: 1px solid var(--rule,#52677a);
   box-shadow: 0 4px 12px #0006
 }
 
@@ -474,7 +474,7 @@ dialog .line {
 
 #cellMenu button.on,
 #cellMenu button:hover {
-  background: #224862
+  background: var(--highlight,#224862)
 }
 
 .grid td:has(select + button) {
@@ -504,9 +504,9 @@ dialog .line {
   inset: 0 0 auto;
   max-height: 45%;
   overflow: auto;
-  background: #31261c;
-  border-bottom: 1px solid #ac7946;
-  color: #ffca87;
+  background: var(--bar,#31261c);
+  border-bottom: 1px solid var(--rule,#ac7946);
+  color: var(--caution,#ffca87);
   padding: 6px 10px;
   line-height: 1.4
 }
@@ -531,7 +531,7 @@ dialog .line {
 }
 
 .solve.variables td:nth-child(4) {
-  color: #bfdef8;
+  color: var(--link,#bfdef8);
   font: 11px var(--num);
   overflow: hidden;
   text-overflow: ellipsis
@@ -550,7 +550,7 @@ dialog .line {
 }
 
 aside[data-side="Optimize"] [aria-invalid=true] {
-  outline: 1px solid #f4b360
+  outline: 1px solid var(--caution,#f4b360)
 }
 
 .solve.variables .bound {
@@ -578,12 +578,12 @@ aside[data-side="Optimize"] [aria-invalid=true] {
   width: 100%;
   height: 17px;
   font-size: 10px;
-  color: #bfdef8
+  color: var(--link,#bfdef8)
 }
 
 .solve.variables .limitMode:disabled {
   opacity: 1;
-  color: #a6afbb
+  color: var(--quiet,#a6afbb)
 }
 
 #app {
@@ -603,11 +603,11 @@ aside[data-side="Optimize"] [aria-invalid=true] {
 }
 
 .grid tr:not(.fixed) td:nth-child(n+4):nth-child(-n+8):not(.readonly) button {
-  box-shadow: inset 0 0 0 1px #455361
+  box-shadow: inset 0 0 0 1px var(--rule,#455361)
 }
 
 .grid td.readonly button {
-  color: #adbdc9;
+  color: var(--quiet,#adbdc9);
   cursor: help
 }
 
@@ -699,9 +699,9 @@ main.expanded .dock {
 #cellMenu small {
   display: block;
   padding: 5px 8px;
-  color: #efb264
+  color: var(--caution,#efb264)
 }
 
 #cellEdit[aria-invalid=true] {
-  border-color: #efb264
+  border-color: var(--caution,#efb264)
 }

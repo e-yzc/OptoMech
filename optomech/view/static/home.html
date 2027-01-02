@@ -73,7 +73,7 @@ small,#folder,#message,.date {font-size:13px;color:var(--muted)}
 .folderLine {display:flex;gap:10px;align-items:center;margin-top:6px}
 #setHome {flex:none;padding:4px 8px;font-size:12px;color:var(--accent)}
 #homePath {width:100%;box-sizing:border-box;margin:6px 0}
-#homeError {color:#ffaf91;overflow-wrap:anywhere}
+#homeError {color:var(--negative,#ffaf91);overflow-wrap:anywhere}
 input {background:var(--bg);min-width:0}
 #filter {width:36%;max-width:256px;min-width:0}
 #list {border-top:1px solid var(--line)}
@@ -84,27 +84,27 @@ input {background:var(--bg);min-width:0}
 .more {padding:6px 10px;color:var(--muted);font-size:18px;background:transparent;border-color:transparent}
 #manage {position:fixed;inset:auto;margin:0;padding:4px;background:var(--panel);border:1px solid var(--line);border-radius:1px;box-shadow:0 5px 22px #0006}
 #manage button {display:block;color:var(--text);border:0;text-align:left;width:158px}
-#manage [data-operation=delete] {color:#ff998d}
-.tag.dirty::before,.tab button.dirty::after {content:"";display:inline-block;width:7px;height:7px;margin-inline:6px;background:#ffb368;border-radius:50%}
-.tag.dirty {color:#ffb368}
+#manage [data-operation=delete] {color:var(--negative,#ff998d)}
+.tag.dirty::before,.tab button.dirty::after {content:"";display:inline-block;width:7px;height:7px;margin-inline:6px;background:var(--highlight,#ffb368);border-radius:50%}
+.tag.dirty {color:var(--caution,#ffb368)}
 .tag {color:var(--accent);font-size:12px}
 #message {text-align:center;padding:32px 10px;border:1px dashed var(--line);border-top:0;line-height:1.65}
 #message:empty {display:none}
 dialog {background:var(--panel);color:inherit;border:1px solid var(--line);border-radius:1px;padding:25px;width:min(420px,94vw)}
-dialog::backdrop {background:#03060ab0}
+dialog::backdrop {background:var(--highlight,#03060ab0)}
 label {display:block;margin:20px 0 6px;color:var(--muted);font-size:13px}
 dialog input {width:100%}
 .actions {justify-content:flex-end;gap:10px;margin-top:24px}
 #submit,#saveExit {background:var(--sel);font-weight:600;color:var(--bg)}
 #closeDesign .actions {flex-wrap:wrap;gap:8px}
 #closeDesign button {padding:8px 12px}
-#discardExit {color:#ffab9f;margin-right:auto}
+#discardExit {color:var(--negative,#ffab9f);margin-right:auto}
 #closeFile {overflow-wrap:anywhere;color:var(--muted)}
-#closeError {color:#ffab9f;overflow-wrap:anywhere}
-#submit.delete {background:#ff998d}
+#closeError {color:var(--negative,#ffab9f);overflow-wrap:anywhere}
+#submit.delete {background:var(--highlight,#ff998d)}
 #description {overflow-wrap:anywhere}
 button:disabled {opacity:.6;cursor:wait}
-#error {color:#ff998d;overflow-wrap:anywhere}
+#error {color:var(--negative,#ff998d);overflow-wrap:anywhere}
 #description {color:var(--muted);line-height:1.5}
 @media(max-width:670px) {
  #brand span,.date {display:none}
@@ -122,6 +122,8 @@ button:disabled {opacity:.6;cursor:wait}
  .preview {width:54px;height:32px}
 }
 </style>
+<link rel="stylesheet" href="./studio.css">
+<script src="./studio.js"></script>
 </head>
 <body>
 <nav aria-label="Open designs">
@@ -135,7 +137,8 @@ button:disabled {opacity:.6;cursor:wait}
 </div>
 <div id="tabs"></div>
 <button id="plus" hidden aria-label="New design" title="New design">+</button>
-<small id="update" hidden role="status" style="margin-left:auto;color:#99e6ba;white-space:nowrap">Update ready Quit and reopen to apply</small>
+<button id="designStudio" aria-haspopup="dialog" title="Theme Picker">Theme</button>
+<small id="update" hidden role="status" style="margin-left:auto;color:var(--positive,#99e6ba);white-space:nowrap">Update ready Quit and reopen to apply</small>
 <button id="quit" hidden style="margin-left:auto" title="Stop the local workspace server">Quit OptoMech</button>
 </nav>
 <div id="surface">
@@ -145,8 +148,8 @@ button:disabled {opacity:.6;cursor:wait}
 <div id="choices">
 <button id="blank" aria-label="Bench Builder">
 <svg viewBox="0 0 300 110" fill="none" stroke-width="1.6">
-<rect x="30" y="41" width="44" height="28" rx="4" fill="#382a27" stroke="#ff895a"/>
-<path stroke="#ff895a" d="M74 43H145L244 55M74 55H244M74 67H145L244 55"/>
+<rect x="30" y="41" width="44" height="28" rx="4" fill="var(--surface,#382a27)" stroke="var(--field0,#ff895a)"/>
+<path stroke="var(--field0,#ff895a)" d="M74 43H145L244 55M74 55H244M74 67H145L244 55"/>
 <path stroke="var(--glass)" fill="color-mix(in srgb,var(--glass) 20%,transparent)" d="M145 25Q125 55 145 85Q165 55 145 25Z"/>
 <path stroke="var(--ok)" stroke-width="5" d="M245 31V79"/>
 <path stroke="var(--hardware)" d="M52 69V91M32 91H72M145 85V91M125 91H165M245 79V91M225 91H265"/>
@@ -159,7 +162,7 @@ button:disabled {opacity:.6;cursor:wait}
 <path d="M95 13Q65 55 95 97H124Q96 55 124 13Z"/>
 <path d="M124 13Q96 55 124 97H142Q156 55 142 13Z" fill="color-mix(in srgb,var(--ok) 20%,transparent)"/>
 </g>
-<path stroke="#ffca70" d="M25 22H90L115 26L145 31L255 55L145 79L115 84L90 88H25"/>
+<path stroke="var(--field0,#ffca70)" d="M25 22H90L115 26L145 31L255 55L145 79L115 84L90 88H25"/>
 <path stroke="var(--accent)" d="M25 40L90 30L146 32L255 43L147 74L90 80L25 90"/>
 <path stroke="var(--ok)" d="M255 20V90"/>
 </svg>

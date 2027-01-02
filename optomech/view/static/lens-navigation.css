@@ -64,11 +64,11 @@ article > .sectionTools {
 }
 
 #verifyControl .ok {
-  color: #7ed695
+  color: var(--positive,#7ed695)
 }
 
 #verifyControl .gold {
-  color: #ffbd69
+  color: var(--caution,#ffbd69)
 }
 
 header .menu {

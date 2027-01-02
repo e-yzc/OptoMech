@@ -78,12 +78,13 @@ def styled_page(name):
     for stylesheet in STATIC.glob("*.css"):
         css = stylesheet.read_text(encoding="utf8")
         page = page.replace(f'<link rel="stylesheet" href="./{stylesheet.name}">', f"<style>{css}</style>")
-    return page
+    studio = (STATIC / "studio.js").read_text(encoding="utf8")
+    return page.replace('<script src="./studio.js"></script>', f"<script>{studio}</script>")
 
 
 def editor():
     def modules(text):
-        return text.replace("from './", "from 'optomech/")
+        return re.sub(r"""\bfrom\s+(['"])\./""", r"from \1optomech/", text)
 
     page = modules(styled_page("index.html"))
     page = page.replace("</head>", "<style>#preview{display:none}</style></head>")

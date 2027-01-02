@@ -5,29 +5,32 @@
 <link rel="icon" href="data:,">
 <title>OptoMech · Optical inspector</title>
 <style>
-:root {color-scheme:dark;--canvas:#10171f;--edge:#354354;font:14px system-ui,sans-serif;color:#e3edf5;background:#151e29}
+:root {color-scheme:dark;--canvas:#10171f;--edge:#354354;font:14px system-ui,sans-serif;color:var(--link,#e3edf5);background:var(--surface,#151e29)}
 *{box-sizing:border-box}body{margin:0;height:100dvh;display:grid;grid-template-rows:auto 1fr}
 header,nav,footer{display:flex;flex-wrap:wrap;gap:8px;align-items:center;padding:10px 14px}
-header{border-bottom:1px solid var(--edge)} strong{letter-spacing:.4px} #title{flex:auto;color:#afc3d7}
-button,label,select{font:inherit;color:inherit}button,select{border:1px solid #48596b;border-radius:5px;background:#202e3e;padding:5px 10px;cursor:pointer}
-button:hover,button[aria-pressed=true]{background:#254467;border-color:#76ace4}
-button:focus-visible,textarea:focus-visible{outline:2px solid #78baff}
+header{border-bottom:1px solid var(--edge)} strong{letter-spacing:.4px} #title{flex:auto;color:var(--quiet,#afc3d7)}
+button,label,select{font:inherit;color:inherit}button,select{border:1px solid var(--rule,#48596b);border-radius:5px;background:var(--bar,#202e3e);padding:5px 10px;cursor:pointer}
+button:hover,button[aria-pressed=true]{background:var(--highlight,#254467);border-color:var(--link,#76ace4)}
+button:focus-visible,textarea:focus-visible{outline:2px solid var(--link,#78baff)}
 main{display:grid;grid-template-columns:minmax(0,1fr) clamp(310px,32vw,620px);min-height:0}
 article,aside{display:flex;flex-direction:column;min-height:0;min-width:0}
 aside{border-left:1px solid var(--edge)}
 section{position:relative;flex:auto;min-height:0;background:var(--canvas)}
 canvas{position:absolute;inset:0;width:100%;height:100%;display:block}
-textarea,pre{flex:auto;min-height:0;overflow:auto;white-space:pre;tab-size:2;resize:none;border:0;margin:0;padding:14px;background:#0d141d;color:#cce0f4;font:13px/1.6 ui-monospace,monospace}
-footer{color:#a6c1da;border-top:1px solid var(--edge);font-size:12px}
-#state{color:#88dbca;max-height:7em;overflow:auto;overflow-wrap:anywhere}
-#state[data-error]{color:#ffad93}#summary{padding:0 14px 10px;max-height:25vh;overflow:auto;font-variant-numeric:tabular-nums}
+textarea,pre{flex:auto;min-height:0;overflow:auto;white-space:pre;tab-size:2;resize:none;border:0;margin:0;padding:14px;background:var(--paper,#0d141d);color:var(--ink,#cce0f4);font:13px/1.6 ui-monospace,monospace}
+footer{color:var(--quiet,#a6c1da);border-top:1px solid var(--edge);font-size:12px}
+#state{color:var(--positive,#88dbca);max-height:7em;overflow:auto;overflow-wrap:anywhere}
+#state[data-error]{color:var(--negative,#ffad93)}#summary{padding:0 14px 10px;max-height:25vh;overflow:auto;font-variant-numeric:tabular-nums}
 #summary div{display:flex;justify-content:space-between;gap:10px;padding:6px 0;border-bottom:1px solid var(--edge)}
-#summary span{color:#b2d6fd}
-input{accent-color:#88dbca}
+#summary span{color:var(--link,#b2d6fd)}
+input{accent-color:var(--positive,#88dbca)}
 @media(max-width:760px){main{grid-template-columns:1fr;grid-template-rows:52% 48%}aside{border-top:1px solid var(--edge)}footer{padding:5px 10px}}
 </style>
+<link rel="stylesheet" href="./studio.css">
+<script src="./studio.js"></script>
 <script type="importmap">{"imports":{"three":"./three.module.min.js"}}</script>
 <header><strong>OptoMech</strong><span id="title">Optical inspector</span>
+<button id="designStudio" aria-haspopup="dialog" title="Theme Picker">Theme</button>
 <button id="load">Open YAML</button><input type="file" accept=".yaml,.yml" hidden id="file">
 <button id="save">Export YAML</button></header>
 <main>

@@ -331,16 +331,16 @@ function scanPlot(a) {
   hi += pad
   let X = x => 54 + 132 * (1 + x / scan.width),
     Y = y => 178 - (y - lo) * 146 / (hi - lo)
-  let g = '<svg viewBox="0 0 340 218" style="width:100%;background:#14171b;font:10px Menlo,monospace;fill:#bfcbd6">'
+  let g = '<svg viewBox="0 0 340 218" style="width:100%;background:var(--paper,#14171b);font:10px Menlo,monospace;fill:var(--quiet,#bfcbd6)">'
   for (let j = 0; j < 5; j++) {
     let value = lo + (hi - lo) * j / 4,
       x = a.xs[j * (a.xs.length - 1) / 4]
-    g += '<path stroke="#37414b" d="M54 ' + Y(value) + 'H318M' + X(x) + ' 32V178"/><text text-anchor="end" x="49" y="' + (Y(
+    g += '<path stroke="var(--grid,#37414b)" d="M54 ' + Y(value) + 'H318M' + X(x) + ' 32V178"/><text text-anchor="end" x="49" y="' + (Y(
       value) + 3) + '">' + (+value.toPrecision(4)) + '</text><text text-anchor="middle" x="' + X(x) + '" y="194">' + (+x
       .toPrecision(4)) + '</text>'
   }
   g += '<text x="54" y="18">' + (rms ? 'RMS radius (µm)' : scan.metric) +
-    '</text><text x="186" y="211" text-anchor="middle">Image shift (mm)</text><path stroke="#eee" stroke-dasharray="4 4" d="M' +
+    '</text><text x="186" y="211" text-anchor="middle">Image shift (mm)</text><path stroke="var(--ink,#eee)" stroke-dasharray="4 4" d="M' +
     X(a.shift) + ' 32V178"/>'
   a.curves.forEach((ys, i) => g += '<polyline fill="none" stroke="' + fieldColor(i) + '" stroke-width="1.6" points="' + ys
     .map((v, j) => X(a.xs[j]) + ',' + Y(v)).join(' ') + '"/>')

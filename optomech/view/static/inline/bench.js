@@ -222,7 +222,8 @@ function draw(data) {
     content.add(ball); pickables.push(ball); add(s.name, ball); sourceMarkers.push(ball);
     if ($('sourcesOn').checked) {
       const caption = label(`${s.name} ${s.wavelength_nm} nm`, p, 'src');
-      caption.element.style.color = sourceColor(s);
+      caption.element.style.setProperty('--source-color',sourceColor(s));
+      caption.element.style.color = 'var(--source-color)';
       if (view === 'schematic' && s.type === 'collimated') caption.userData.beamRadius = s.diameter / 2;
       componentLabels.attach(caption, s.name, data.file, view);
       content.add(caption);

@@ -394,8 +394,8 @@ let waves, angles, colors, spec, prevSpec, spotWidth
 const bundles = () => angles.length * waves.length,
   fieldLabel = i => angles[i].map(v => v + '°').slice(0, angles[i][1] ? 2 : 1).join(', '),
   fieldOptions = () => angles.map((_, i) => [i, fieldLabel(i)])
-const fieldColor = i => ['#ffca70', '#78d5ff', '#98e1ad', '#fc9a97', '#d8b3ff', '#42ede5', '#ff83c8', '#c4e856'][i] ||
-  'hsl(' + ((i * 137.508) % 360) + ' 86% 74%)'
+const fieldColor = i => ['var(--field0,#ffca70)', 'var(--field1,#78d5ff)', 'var(--field2,#98e1ad)', 'var(--field3,#fc9a97)', 'var(--field4,#d8b3ff)', 'var(--field5,#42ede5)', 'var(--field6,#ff83c8)', 'var(--field7,#c4e856)'][i] ||
+  'hsl(' + ((i * 137.508) % 360) + ' 86% var(--field-lightness,74%))'
 
 function meridian(i) {
   let [a, b] = angles[i].map(v => Math.tan(v * Math.PI / 180))
@@ -406,7 +406,7 @@ function syncSpec() {
   spec = cur.p.spec || defaults;
   waves = spec.waves;
   angles = spec.fields
-  colors = waves.map(w => w < 460 ? '#baa8ff' : w < 505 ? '#77c5ff' : w < 565 ? '#8fe3ad' : w < 610 ? '#ffd177' : '#ff9289')
+  colors = waves.map(w => w < 460 ? 'var(--field4,#baa8ff)' : w < 505 ? 'var(--field1,#77c5ff)' : w < 565 ? 'var(--field2,#8fe3ad)' : w < 610 ? 'var(--field0,#ffd177)' : 'var(--field3,#ff9289)')
   if (JSON.stringify(spec) !== prevSpec) {
     sample = spec.primary - 1;
     channel = -1;

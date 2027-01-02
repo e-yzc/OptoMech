@@ -12,6 +12,10 @@ const controls = new OrbitControls(camera,view.domElement);
 lightScene(scene,T);
 const draw = () => view.render(scene,camera);
 controls.addEventListener('change',draw);
+window.addEventListener('optomech-theme', () => {
+  scene.background.set(getComputedStyle(document.documentElement).getPropertyValue('--canvas').trim());
+  draw();
+});
 new ResizeObserver(() => {
   const w = stage.clientWidth, h = stage.clientHeight;
   if (!w || !h) return;

@@ -1,6 +1,6 @@
 #opticFields #clearFilters {
   float:right; font-size:12px; padding:1px 0 2px 8px; border:0;
-  color:#b6dfff; background:none;
+  color:var(--link,#b6dfff); background:none;
 }
 #opticFields #clearFilters:hover:enabled { text-decoration:underline; }
 #opticFields #clearFilters:disabled { color:var(--muted); cursor:default; }
@@ -10,7 +10,7 @@
 #opticFields #partCount { margin:0 0 0 auto; font-variant-numeric:tabular-nums; }
 #opticFields #partFavourite {
   float:right; margin:0 0 4px 8px; padding:0; width:30px; height:28px;
-  font-size:20px; line-height:1; color:#c4d0dc;
+  font-size:20px; line-height:1; color:var(--ink,#c4d0dc);
 }
 #opticFields #partFavourite[aria-pressed=true],
 #partChoice .favourite > span:first-child::before { color:var(--note); }

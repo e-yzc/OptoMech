@@ -69,8 +69,8 @@ function spot(i) {
   return '<button title="' + waves[i % waves.length] + ' nm, ' + fieldLabel(Math.floor(i / waves.length)) + ', ' + (row
       .hits < 2 ? 'RMS unavailable, fewer than 2 hits' : rms(row, 3) + ' µm RMS') + '" onclick="choose(' + i +
     ')" class="spot ' + (sample === i ? 'on' : '') + '"><svg viewBox="-' + h + ' -' + h + ' ' + 2 * h + ' ' + 2 * h +
-    '"><path stroke="#48525c" vector-effect="non-scaling-stroke" d="M-' + h + ' 0H' + h + 'M0 -' + h + 'V' + h +
-    '"/><circle r="' + h * .65 + '" fill="none" stroke="#38404a" vector-effect="non-scaling-stroke"/><path d="' + path +
+    '"><path stroke="var(--grid,#48525c)" vector-effect="non-scaling-stroke" d="M-' + h + ' 0H' + h + 'M0 -' + h + 'V' + h +
+    '"/><circle r="' + h * .65 + '" fill="none" stroke="var(--grid,#38404a)" vector-effect="non-scaling-stroke"/><path d="' + path +
     '" stroke="' + colors[i % waves.length] +
     '" stroke-linecap="round" stroke-width="1.8" vector-effect="non-scaling-stroke"/></svg>' + rms(row, 2) + '</button>'
 }

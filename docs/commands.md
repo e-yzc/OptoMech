@@ -670,8 +670,16 @@ Dismiss individual warnings or all warnings, then choose **Restore** to bring th
 Drag a tab onto the bench to float it. Each side accepts three stacked panels and the bottom
 accepts three side by side. Drag a divider to resize the panels.
 Use a panel's **⋯** menu to pick a dock position visually, float the panel or reset the layout.
-Open **Theme Picker** from the toolbar's **⋯** menu. Preview a preset or adjust the canvas,
-panels, highlights and logo accent. Reset returns to Carbon. Color preferences stay in your browser.
+Open **Theme** in the workspace header or **Theme Picker** in the Bench Builder **⋯** menu.
+**Follow system** uses Chicago95 in light mode and Carbon in dark mode. Pick a palette to
+override the system setting. Changes preview across open designs. **Apply** remembers the choice
+in this browser, **Cancel** restores the previous theme and **Reset** previews Follow system.
+**Custom dark colors** retains the canvas, panel, highlight and logo controls.
+
+The OptoMech palettes are independent adaptations inspired by [Chicago95](https://github.com/grassmunk/Chicago95),
+[Solarized](https://ethanschoonover.com/solarized/), [Everforest](https://github.com/sainnhe/everforest),
+[Gruvbox](https://github.com/morhetz/gruvbox) and [Rosé Pine](https://rosepinetheme.com/).
+No third-party theme code, fonts or icons are bundled with these palettes.
 Source labels match the rays. In **Layers**, toggle source and component labels independently.
 Schematic and physical views keep their own display options. Use **Ray outcomes** to
 isolate arriving rays or inspect stopped and clipped paths. **Reset layers** restores

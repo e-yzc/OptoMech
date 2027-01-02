@@ -32,6 +32,10 @@ def build():
     data = {"worker": encode(gzip.compress(worker, mtime=0)),
             "source": (ROOT / "examples/beam_expander.yaml").read_text(encoding="utf8")}
     page = (STATIC / "inspect.html").read_text(encoding="utf8")
+    studio = (STATIC / "studio.js").read_text(encoding="utf8")
+    css = (STATIC / "studio.css").read_text(encoding="utf8")
+    page = page.replace('<script src="./studio.js"></script>', f"<script>{studio}</script>")
+    page = page.replace('<link rel="stylesheet" href="./studio.css">', f"<style>{css}</style>")
     ui = (STATIC / "inspect.js").read_text(encoding="utf8")
     for name, file in [("three.module.min.js", "three/three.module.min.js"),
                        ("OrbitControls.js", "three/OrbitControls.js"), ("lighting.js", "lighting.js")]:
