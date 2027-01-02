@@ -3,7 +3,6 @@
 from __future__ import annotations
 
 import json
-import os
 import sys
 from http.server import BaseHTTPRequestHandler
 from pathlib import Path
@@ -137,10 +136,6 @@ def _handler(library: Workspace | None, single: _SceneDoc | _SessionDoc | None,
                         return
                     if url.path == "/api/export":
                         self._send(library._path(arg("file") or "").read_bytes(), "application/octet-stream")
-                        return
-                    if url.path == "/api/update" and getattr(sys, "frozen", False):
-                        notice = os.getenv("OPTOMECH_UPDATE_NOTICE")
-                        self._json({"ready": bool(notice and Path(notice).is_file())})
                         return
                 doc, route = self._route(url.path)
                 if route == "/":

@@ -141,7 +141,7 @@ def _build_obstacle(spec, i: int) -> dict:
     return out
 
 
-GHOST_ORDER_MAX = 8  # the GPU engines' ray flags hold up to 15
+GHOST_ORDER_MAX = 8
 
 
 def _ghost_order(spec) -> int | None:

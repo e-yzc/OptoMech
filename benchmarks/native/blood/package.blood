@@ -1,5 +1,0 @@
-Package {
-    name: "optics"
-    version: "0.1.0"
-    ffi: Ffi { symbols: ["om_*", "sin", "cos", "exp", "sqrt"] }
-}

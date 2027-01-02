@@ -3,8 +3,7 @@
 Every ray is tested against every surface at each bounce and takes the nearest hit,
 so elements can sit at any pose and be met in any order. The bounces run in compiled
 C++ kernels on the CPU, in float64. The surrounding arrays are NumPy arrays.
-That is the only engine: the GPU engines are frozen (kept in frozen/, not part of the package), and a trace asked
-for on another device or in float32 runs here all the same and says so in its notes.
+Requests for other devices or float32 produce a note in the trace report.
 
 Vectors are stored as rows: local = (world - origin) @ R, world = local @ R.T, where
 the columns of R are the surface's local axes in world coordinates.
@@ -75,9 +74,8 @@ def trace(
     With `wave` (the default when a source is gaussian or has diffraction), the hits of those sources at each
     detector also carry a Gaussian beamlet each (see `wave/beamlets.py`), from four more traces of neighbouring rays.
 
-    `device`, `dtype`, `engine`: there is one engine, the compiled kernels on the CPU in float64 ("auto" or "cpu",
-    float64). Any other device, or float32, traces there all the same and the first of the result's notes says so
-    (the GPU engines are frozen); `engine` other than "auto" is an error.
+    The compiled CPU kernels use float64. Other device or precision requests produce a fallback note.
+    Only `engine="auto"` is supported.
 
     `record_segments=False` keeps no ray segments (the seg_* arrays come back empty): what a search needs
     (detector hits, counts, powers and blocker statistics) is the same, and the bookkeeping of every straight piece
@@ -230,16 +228,12 @@ def stream_image(scene: Scene, image: tuple, batch_size: int, blocking: bool) ->
     return math.fsum(partials())
 
 
-FROZEN = ("the GPU engines (Metal, CUDA) are frozen: their code is kept in the source repository under "
-          "optomech/engine/frozen and is not part of an installed package")
-
-
 def _fallback_note(device: str, dtype: str | None, engine: str) -> str | None:
     """There is one engine: the compiled kernels on the CPU, in float64. A note where another device or float type
     was asked for (the trace runs on the CPU in float64 all the same), None otherwise; an error for an engine that is
     not there."""
     if engine in ("metal", "cuda", "torch"):
-        raise SceneError(f"engine {engine!r} is not available: {FROZEN}; leave engine at 'auto'")
+        raise SceneError(f"engine {engine!r} is not available. Use engine='auto' for CPU tracing.")
     if engine != "auto":
         raise ValueError(f"engine must be 'auto', not {engine!r}")
     if dtype not in (None, "float64", "float32"):
@@ -252,7 +246,7 @@ def _fallback_note(device: str, dtype: str | None, engine: str) -> str | None:
         why = "the CPU engine runs in float64 only"
         fix = "leave dtype at its default (float64) to trace there without this note"
     else:
-        why, fix = FROZEN, "pass device 'cpu' to trace there without this note"
+        why, fix = "only CPU tracing is supported", "pass device 'cpu' to trace there without this note"
     return f"device {device!r} in {asked} was asked for, but {why}: traced on the CPU in float64 instead; {fix}"
 
 

@@ -13,7 +13,7 @@ The [wheel workflow](../.github/workflows/ci.yml) builds for standard CPython 3.
 on macOS (Apple silicon and Intel), Windows x64 and Linux (manylinux x86-64 and arm64).
 A matching wheel includes the compiled extension. Install the published package with
 `uv tool install --python 3.12 optomech` or add CAD with `uv tool install --python 3.12 "optomech[cad]"`.
-The [native launcher](native-launcher.md) supplies its own Python runtime.
+The [desktop app](desktop.md) supplies its own Python runtime.
 
 A source archive or checkout needs a compiler. Install Xcode Command Line Tools on macOS,
 Visual Studio Build Tools with the Desktop development with C++ workload on Windows,
@@ -227,7 +227,5 @@ Run `uv run pytest -q` for the standard suite, including the golden traces and
 closed-form physics checks. Use `uv run --with optiland==0.7.1 pytest -q tests/verification`
 for independent comparisons with Optiland. Only the comparison run installs this reference tracer.
 
-For a timing comparison, save the output of `uv run python benchmarks/convergence.py`
-and pass that file to the same command with `--baseline` after the change.
 The [earlier engine comparison](https://github.com/e-yzc/OptoMech/blob/8735c9757f7ce420ff5c878dfdcb82abccedb1ce/docs/native-backend.md)
 records the measurements before the reference engine was retired.

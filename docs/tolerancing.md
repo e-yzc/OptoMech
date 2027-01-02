@@ -79,18 +79,6 @@ html = tolerance_report(result)
 csv_text = tolerance_report(result, "csv")
 ```
 
-### Report benchmark
-
-Run `uv run python benchmarks/tolerance_reports.py`. The following medians
-cover seven warm runs on macOS arm64 using a ten-worker limit. Rendering
-includes conversion of an existing study result and excludes ray tracing.
-
-| Study | HTML (ms) | CSV (ms) |
-|---|---:|---:|
-| Sequential sensitivity with refocus | 0.834 | 0.879 |
-| Alignment summary for 2048 assemblies | 0.038 | 0.036 |
-| Priced allocation | 0.094 | 0.087 |
-
 ## Describe the installation
 
 Append this block to [the beam expander](../examples/beam_expander.yaml)
@@ -295,26 +283,6 @@ allocation from the original file meets the training criterion but passes
 only 3681 of 4096 fresh assemblies (89.87%, interval 88.91–90.76%).
 Its validation target remains unmet. Use fresh trials after any further tuning.
 
-### Native search benchmark
-
-Run `uv run python benchmarks/robust.py --repeats 5`. These macOS arm64
-medians in milliseconds include report conversion and exclude preparation
-and warmup. The bench uses one ray. The ordered pair uses two fields, three
-wavelengths and 64 rays per channel. Both use seed 73 without adjustment.
-Population reports matched exactly across worker limits. Worst-case search
-evaluates one candidate at a time.
-
-| Study | Assemblies | 1 worker | 10 workers |
-|---|---:|---:|---:|
-| Bench correlated Monte Carlo | 2048 | 1.56 | 0.81 |
-| Bench worst case | 48 | 0.05 | — |
-| Bench robust design | 24576 | 18.47 | 9.38 |
-| Bench allocation | 40960 | 29.80 | 17.04 |
-| Ordered correlated Monte Carlo | 2048 | 29.64 | 7.04 |
-| Ordered worst case | 128 | 2.03 | — |
-| Ordered robust design | 1792 | 26.30 | 7.92 |
-| Ordered allocation | 1792 | 25.92 | 8.53 |
-
 ## Cost and yield optimization
 
 Run the [priced bench example](../examples/tolerancing/cost.yaml) with
@@ -402,29 +370,6 @@ for $52 per attempt under a $55 limit. Validation yield rises from 67.81%
 to 85.24% on 8192 fresh draws. The additional yield raises the cost per
 passing unit from $57.51 to $61.00. With `minimize_cost_per_good` the
 original $39 grades win instead.
-
-### Cost search benchmark
-
-Run `uv run python benchmarks/tolerance_cost.py` to compare all three objectives.
-The bench evaluates nine grade pairs with 2048 training draws and two
-8192-draw validation runs. The sequential pair uses the mixed model above
-with 384 rays per assembly, 32 candidates, 64 training draws and two
-128-draw validation runs. Minimum cost uses an 83% target. Maximum yield
-uses a $55 budget. Cost per good has no additional constraints.
-
-Median elapsed milliseconds over five runs after warmup on shared macOS
-arm64 hardware, seed 73, including report conversion and excluding setup.
-Load was high and variable during measurement. Treat these as run times
-for this session. All reports matched exactly across worker counts.
-
-| Study | Objective | Assemblies | 1 worker | 10 workers |
-|---|---|---:|---:|---:|
-| Bench | Minimum cost | 34816 | 214.33 | 44.69 |
-| Bench | Maximum yield | 34816 | 209.18 | 21.17 |
-| Bench | Minimum cost per good | 34816 | 233.22 | 26.66 |
-| Ordered | Minimum cost | 2304 | 303.72 | 59.93 |
-| Ordered | Maximum yield | 2304 | 322.06 | 28.37 |
-| Ordered | Minimum cost per good | 2304 | 310.30 | 35.81 |
 
 ## Manufacturing errors
 
@@ -619,37 +564,6 @@ uses the unpolarized Fresnel equations with directions from Optiland.
 Additional tests cover exact plane-interface losses, internal stop aiming,
 coordinate breaks, a folded paraboloid and discrete refocus.
 
-```sh
-uv run python benchmarks/tolerance_consolidation.py > build/tolerance-baseline.json
-uv run python benchmarks/tolerance_consolidation.py --baseline build/tolerance-baseline.json
-```
-
-Create a baseline on a quiet machine before changing the engine. Repeat
-with the same platform and worker count. Each run compares complete reports
-across workers and checks the per-assembly trace budget. The comparison
-rejects changes in population, pass counts or adjustment traces and fails
-when median elapsed time rises by more than 25% in any case. Change
-`--max-slowdown-pct` for a different local timing limit. Inspect changed
-optical results before accepting a new baseline.
-
-Measured on a shared macOS arm64 machine with seed 73 and 128 assemblies.
-Each cell gives the baseline and repeat median time in milliseconds for
-15 warm samples. Short jobs use batches of calls to reduce scheduling noise.
-The two runs use identical binaries. Preparation is excluded.
-
-| Study | Rays per assembly | As built → adjusted passes | 1 worker (ms) | 10 workers (ms) |
-|---|---:|---:|---:|---:|
-| Mounted mirror | 1 | 8 → 82 | 2.00 / 1.93 | 0.96 / 0.83 |
-| Air-spaced pair | 1200 | 77 → 128 | 29.10 / 25.25 | 9.43 / 5.83 |
-| Cemented doublet | 438 | 67 → 118 | 340.72 / 210.03 | 69.99 / 51.74 |
-
-The repeat stayed inside the slowdown limit. Shorter seven-sample runs
-exceeded it under variable load with identical binaries. Use a quiet,
-dedicated machine to compare releases. These illustrative pass counts
-apply to the sample, the declared adjustment travel and the specified
-thresholds. The doublet searches up to 25 discrete settings. It also
-traces a polynomial exit surface.
-
 ## Recover failed assemblies
 
 Use the [mounted fold mirror](../examples/tolerancing/recovery.yaml) to compare
@@ -756,60 +670,4 @@ negative and positive travel. Compare `alignment.search_status` with
 error. The available statuses are `already_passed`, `target_met`,
 `evaluation_limit`, `iteration_limit`, `no_recovery` and `invalid_geometry`.
 
-## Benchmark
-
-Run `uv run python benchmarks/tolerancing.py` from the checkout. The benchmark
-uses the same sampled lens and mirror offsets for the native study and installed
-`evaluate_many` batches of 64. It checks individual pass decisions before reporting median
-wall time and assemblies per second. Setup and warmup are excluded. The baseline
-receives precomputed placements. Native timing includes sampling. Keep other
-builds and tests idle when comparing machines.
-
-On macOS or Linux, run `uv run python benchmarks/tolerancing.py --memory-only --rays 3000`
-in a fresh process to measure peak resident bytes for a native summary run.
-The total includes Python, imported libraries and the prepared bench. It excludes
-the baseline and detailed trial storage. Change `--trials` to compare populations.
-
-Run `uv run python benchmarks/alignment.py` to measure the extra cost of
-two-axis alignment on the beam expander. The benchmark alternates paired and
-as-built runs, checks thread-independent reports and verifies each final pose
-on both cameras against the installed Python bench outside the timed region.
-It reports the median time, extra trace count and assemblies per second for
-one worker and the configured worker limit.
-
-Run `uv run python benchmarks/manufacturing.py` for an installed singlet, a
-two-field sequential pair and the same pair with exit wedge. Each workload
-compares native as-built and compensated runs on identical draws and checks
-that changing the worker count preserves the complete summary. The Python
-harness times one native call per population. Change `--rays`, `--trials`,
-`--seed` and `--repeats` to explore other workloads.
-
-### Manufacturing benchmark results
-
-The default manufacturing benchmark used 64 assemblies, seed 73 and 200
-rays per field and wavelength. These are median wall times from three runs
-on macOS arm64 with 10 workers and concurrent workloads. Use the script
-to measure local performance. Both worker settings produced the same
-reports. The paired times include the as-built trace and recovery.
-
-| Workload | Rays per assembly | As built | With recovery | Passes before → after |
-|---|---:|---:|---:|---:|
-| Installed singlet | 200 | 6.17 ms | 75.33 ms | 33 → 64 |
-| Centered pair | 1,200 | 2.53 ms | 6.64 ms | 34 → 64 |
-| Pair with rear wedge | 1,200 | 13.84 ms | 37.87 ms | 34 → 64 |
-
-### Beam expander benchmark results
-
-On a macOS 26.5.2 arm64 host with other workloads running, the default seed
-73 produced 3 passes before alignment and 64 after alignment at both ray
-counts. Each of the 61 recoveries used four additional traces. All 64 final
-settings agreed with independent installed-bench measurements at both cameras.
-The times below are medians of three runs per case. Use them as an example of
-the workload, since machine load varied during this run.
-
-| Rays per assembly | Workers | As-built study, 64 units | Paired study, 64 units |
-|---:|---:|---:|---:|
-| 300 | 1 | 191 ms | 666 ms |
-| 300 | 10 | 45 ms | 263 ms |
-| 3,000 | 1 | 845 ms | 5,787 ms |
-| 3,000 | 10 | 335 ms | 2,066 ms |
+[Archived timing results](https://github.com/e-yzc/OptoMech/blob/ff3f0275b379aec262c7c77f13b7b0ea6e1da32e/docs/tolerancing.md#benchmark) cover the earlier tolerance and manufacturing benchmarks.

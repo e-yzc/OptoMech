@@ -48,8 +48,7 @@ from .scene import CAD_MISSING, CAD_MODULES, SceneError
 
 _VENDOR_BODIES = ("check collisions against vendor STEP bodies (requires CAD and all bodies cached). "
                   "Otherwise use catalog solids with CAD, approximate boxes and cylinders without it")
-_DEVICE = ("auto or cpu: the compiled kernels, float64, the one engine. The GPU engines are frozen: gpu, mps or cuda "
-           "trace on the cpu all the same, and the report's diagnostics say so")
+_DEVICE = "Use auto or cpu for float64 CPU tracing. Other devices trigger a diagnostic and run on the CPU."
 
 
 _ALLOW_LARGE = ("trace even where the rays would take more memory than a trace takes without asking (about 4 GB, "

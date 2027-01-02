@@ -58,7 +58,7 @@ def project():
         for path in sorted((ROOT / "optomech").rglob("*")):
             if (ROOT / "optomech/parts/catalog") in path.parents:
                 continue  # The checked, immutable snapshot above contains every record.
-            if path.suffix in (".yaml", ".py") and "frozen" not in path.parts:
+            if path.suffix in (".yaml", ".py"):
                 archive.write(path, path.relative_to(ROOT))
         for path in Path(yaml.__file__).parent.glob("*.py"):
             archive.write(path, "yaml/" + path.name)

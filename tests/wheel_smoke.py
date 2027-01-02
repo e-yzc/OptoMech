@@ -42,7 +42,6 @@ root = files("optomech")
 assert "site-packages" in str(root), f"not an installed package: {root}"
 assert Path(_optomech_native.__file__).parent == Path(str(root)).parent
 assert all(find_spec(package) is None for package in ("numba", "llvmlite"))
-assert not root.joinpath("engine/frozen").is_dir()
 assert root.joinpath("parts/catalog/snapshot.json").is_file()
 assert _optomech_native.read_catalog(str(catalog.CATALOG_DIR)) == catalog._sources()
 for name in ("scene/SCENE.md", "scene/guide/polarization.md", "view/static/index.html", "view/static/catalog.html",

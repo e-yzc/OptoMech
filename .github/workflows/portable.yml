@@ -1,18 +1,9 @@
-name: Native viewer launchers
+name: Native desktop
 on:
   workflow_dispatch:
-    inputs:
-      publish:
-        description: Publish tested assets to the public viewer release
-        type: boolean
-        default: false
 
 permissions:
   contents: read
-
-concurrency:
-  group: native-viewer-${{ inputs.publish && 'release' || github.run_id }}
-  cancel-in-progress: false
 
 jobs:
   package:
@@ -23,58 +14,29 @@ jobs:
     runs-on: ${{ matrix.os }}
     steps:
       - uses: actions/checkout@v7
-      - uses: actions/setup-go@v6
-        with:
-          go-version: '1.26.x'
-          cache: false
       - uses: astral-sh/setup-uv@v10.4.2
         with:
           version: "0.11.1"
-      - run: go test ./...
-        working-directory: launcher
-      - name: Locate OpenSSL on Intel Mac
-        if: matrix.os == 'macos-15-intel'
-        run: echo "OPENSSL_DIR=$(brew --prefix openssl@3)" >> "$GITHUB_ENV"
-      - run: uv run --locked --with pyinstaller==6.22.3 scripts/build_portable.py
-      - run: uv run --locked scripts/build_bootstrap.py --test
-      - if: "!inputs.publish || github.ref != 'refs/heads/main'"
-        run: uv run --locked scripts/build_bootstrap.py
-      - if: inputs.publish && github.ref == 'refs/heads/main'
-        env:
-          OPTOMECH_UPDATE_KEY: ${{ secrets.OPTOMECH_UPDATE_KEY }}
-        run: uv run --locked scripts/build_bootstrap.py --release
-      - run: uv run --locked scripts/cad_sources.py dist/release
+      - run: uv run build_dist.py desktop
+      - name: Check desktop and collect artifacts
+        shell: bash
+        run: |
+          case "$RUNNER_OS" in
+            macOS) executable=dist/OptoMech.app/Contents/MacOS/OptoMech ;;
+            Windows) executable=dist/OptoMech.exe ;;
+            Linux) executable=dist/OptoMech ;;
+          esac
+          uv run --locked scripts/check_portable.py "$executable"
+          uv run --locked scripts/cad_sources.py dist/release
+          if [[ "$RUNNER_OS" == macOS ]]; then
+            mv dist/OptoMech-macOS-*.zip dist/release/
+          elif [[ "$RUNNER_OS" == Linux ]]; then
+            # Preserve executable permissions when downloading the artifact.
+            tar -C dist -czf dist/release/OptoMech-Linux.tar.gz OptoMech
+          else
+            mv "$executable" dist/release/
+          fi
       - uses: actions/upload-artifact@v6
         with:
           name: OptoMech-${{ runner.os }}-${{ runner.arch }}
-          path: dist/release/
-          if-no-files-found: error
-          compression-level: 0
-
-  publish:
-    if: inputs.publish && github.ref == 'refs/heads/main'
-    needs: package
-    runs-on: ubuntu-latest
-    permissions:
-      contents: write
-    steps:
-      - uses: actions/download-artifact@v8
-        with:
-          pattern: OptoMech-*
-          merge-multiple: true
-          path: release
-      - name: Upload runtimes before replacing their launchers
-        working-directory: release
-        env:
-          GH_TOKEN: ${{ github.token }}
-          GH_REPO: ${{ github.repository }}
-        run: |
-          set -eu
-          gh release view viewer || gh release create viewer --target "$GITHUB_SHA" --title "OptoMech native viewer" --notes "Open the launcher for your platform. The first launch downloads the native engine and CAD runtime." --latest=false
-          gh release upload viewer OptoMech-CAD-sources-*.zip --clobber
-          gh release upload viewer runtime-*.bin --clobber
-          for launcher in OptoMech-*; do
-            case "$launcher" in OptoMech-CAD-sources-*) continue ;; esac
-            gh release upload viewer "$launcher" --clobber
-          done
-          gh release upload viewer update-*.json --clobber
+          path: dist/release

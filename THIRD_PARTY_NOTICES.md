@@ -28,7 +28,6 @@ your replacement locally if required. Run `optomech trace scene.yaml --cad`
 to test it. For a frozen viewer, rebuild from the matching OptoMech revision
 with the modified libraries in the build environment using
 `uv run --locked --with pyinstaller==6.22.3 scripts/build_portable.py`.
-Run that build directly to avoid launcher updates replacing your changes.
 
 ## Optics and browser editions
 

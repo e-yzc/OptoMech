@@ -11,21 +11,21 @@ import urllib.request
 from pathlib import Path
 
 
-def check(executable, home=None, *, expect_update=False, with_cad=True, cli=False):
-    with tempfile.TemporaryDirectory() as directory:
+def check(executable, *, with_cad=True, cli=False):
+    with tempfile.TemporaryDirectory() as directory, tempfile.TemporaryDirectory() as profile:
+        home = Path(profile)
         with socket.socket() as sock:
             sock.bind(("127.0.0.1", 0))
             port = sock.getsockname()[1]
         env = os.environ.copy()
-        if home is not None:
-            env.update(HOME=str(home), USERPROFILE=str(home))
-            env["OPTOMECH_SMOKE_TEST"] = "1"
-            if os.name == "nt":
-                # SHGetFolderPath checks that the redirected profile's cache directory exists.
-                for variable, folder in (("LOCALAPPDATA", "Local"), ("APPDATA", "Roaming")):
-                    path = home / "AppData" / folder
-                    path.mkdir(parents=True, exist_ok=True)
-                    env[variable] = str(path)
+        env.update(HOME=str(home), USERPROFILE=str(home))
+        env["OPTOMECH_SMOKE_TEST"] = "1"
+        if os.name == "nt":
+            # SHGetFolderPath checks that the redirected profile's cache directory exists.
+            for variable, folder in (("LOCALAPPDATA", "Local"), ("APPDATA", "Roaming")):
+                path = home / "AppData" / folder
+                path.mkdir(parents=True, exist_ok=True)
+                env[variable] = str(path)
         for name in ("VIRTUAL_ENV", "PYTHONPATH", "PYTHONHOME"):
             env.pop(name, None)
         env["PATH"] = os.path.join(os.environ["SystemRoot"], "System32") if os.name == "nt" else "/usr/bin:/bin"
@@ -50,7 +50,7 @@ def check(executable, home=None, *, expect_update=False, with_cad=True, cli=Fals
             deadline = time.monotonic() + 180
             while time.monotonic() < deadline:
                 if process.poll() is not None:
-                    raise RuntimeError(f"Launcher exited with code {process.returncode}")
+                    raise RuntimeError(f"Packaged viewer exited with code {process.returncode}")
                 try:
                     document = request("/")
                     break
@@ -68,11 +68,10 @@ def check(executable, home=None, *, expect_update=False, with_cad=True, cli=Fals
                     assert b"/" + name + b" ---" in licenses, name
             listing = json.loads(request("/api/designs"))
             assert listing["examples"] and listing["designs"] == []
-            if home is not None:  # Only change preferences in an isolated profile.
-                folder = Path(directory).resolve() / "New home"
-                folder.mkdir()
-                assert json.loads(request("/api/home", {"folder": str(folder)}))["folder"] == str(folder)
-                assert json.loads(request("/api/designs"))["folder"] == str(folder)
+            folder = Path(directory).resolve() / "New home"
+            folder.mkdir()
+            assert json.loads(request("/api/home", {"folder": str(folder)}))["folder"] == str(folder)
+            assert json.loads(request("/api/designs"))["folder"] == str(folder)
             assert b"Lens Design" in request("/lens.html")
             lens = json.loads(request("/api/designs", {"name": "Lens", "template": "lens"}))
             opened = json.loads(request("/api/lens/open", {"file": lens["file"], "preview": 32}))
@@ -97,14 +96,6 @@ def check(executable, home=None, *, expect_update=False, with_cad=True, cli=Fals
                 assert checked["collision_bodies"]["mode"] == "primitives"
                 assert "approximate" in checked["collision_bodies"]["note"]
                 assert not any(shape["vendor"] for shape in scene["shapes"])
-            if expect_update:
-                for _ in range(120):
-                    if json.loads(request("/api/update"))["ready"]:
-                        print("Signed runtime staged and workspace notified.", flush=True)
-                        break
-                    time.sleep(0.5)
-                else:
-                    raise TimeoutError("No update notification")
             mode = "CAD preview" if with_cad else "schematic and approximate collisions"
             if not cli:  # Only the desktop app exposes /api/quit.
                 assert json.loads(request("/api/quit", {}))["stopped"]
@@ -112,10 +103,9 @@ def check(executable, home=None, *, expect_update=False, with_cad=True, cli=Fals
                 mode += " and shutdown"
             print(f"Workspace, ray trace, detector, {mode} passed.")
         except Exception:
-            if home is not None:
-                log = home / ".optomech/viewer.log"
-                if log.exists():
-                    print(log.read_text(encoding="utf-8", errors="replace")[-5000:], flush=True)
+            log = home / ".optomech/viewer.log"
+            if log.exists():
+                print(log.read_text(encoding="utf-8", errors="replace")[-5000:], flush=True)
             raise
         finally:
             if process.poll() is None:

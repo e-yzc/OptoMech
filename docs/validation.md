@@ -196,14 +196,4 @@ against 0.5 to within 0.0001. [The splitter test](../tests/physics/test_free_pow
 checks that a 2-unit input with 70% transmission and 10% reflection accounts for
 1.4 transmitted, 0.2 pruned and 0.4 lost when the reflected branch is below threshold.
 
-For a local performance comparison run the first command before a change and the second
-afterwards on the same machine with the same backend and thread count.
-
-```sh
-uv run python benchmarks/convergence.py > /tmp/optomech-times.json
-uv run python benchmarks/convergence.py --baseline /tmp/optomech-times.json
-```
-
-Each timing covers 500, 1000 and 2000 rays per source for one [convergence check](commands.md#converge).
-The script discards the warm-up and reports the median of seven runs in milliseconds.
-A ratio above 1.25 fails the comparison. Use `--max-ratio` to change that threshold.
+The [archived convergence script](https://github.com/e-yzc/OptoMech/blob/ff3f0275b379aec262c7c77f13b7b0ea6e1da32e/benchmarks/convergence.py) records the timing procedure for earlier versions.

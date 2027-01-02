@@ -12,7 +12,7 @@ from uuid import uuid4
 
 @contextmanager
 def instance(path: Path, *, native: bool = False, silent: bool = False):
-    """Serialize simultaneous Finder/launcher starts, including on ephemeral ports."""
+    """Serialize simultaneous Finder starts, including on ephemeral ports."""
     import fcntl
 
     # Never unlink a locked file. A crash releases the lock, and the next

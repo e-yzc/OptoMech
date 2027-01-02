@@ -40,7 +40,6 @@ wave = ["hcipy>=0.7.1"]
 optomech = "optomech:main"
 
 [tool.pytest.ini_options]
-# optomech/engine/frozen holds the parked GPU engines and their tests: not imported, not collected.
 testpaths = ["tests"]
 cache_dir = ".cache/pytest"
 
@@ -59,7 +58,7 @@ sdist.include = [
     "/native/editable/CMakeLists.txt", "/native/*.cpp", "/native/*.h", "/native/bundle.py", "/native/vendor/yaml/*",
     "/optomech/**/*.py", "/optomech/**/*.yaml", "/optomech/**/*.md", "/optomech/view/static/",
 ]
-sdist.exclude = ["optomech/engine/frozen/", "__pycache__/", ".DS_Store"]
+sdist.exclude = ["__pycache__/", ".DS_Store"]
 
 # Keep local object files between uv syncs. Release wheels still build in a fresh directory.
 [[tool.scikit-build.overrides]]
@@ -86,7 +85,6 @@ dev = [
 [tool.ruff]
 line-length = 120
 target-version = "py312"
-extend-exclude = ["optomech/engine/frozen"]
 cache-dir = ".cache/ruff"
 
 [tool.ruff.lint]
@@ -103,7 +101,6 @@ ignore = ["B023", "B905", "E731", "E741"]
 [tool.mypy]
 python_version = "3.12"
 files = ["optomech"]
-exclude = ["optomech/engine/frozen/"]
 cache_dir = ".cache/mypy"
 ignore_missing_imports = true
 warn_unused_ignores = true

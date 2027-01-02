@@ -326,18 +326,6 @@ async function checkHome() {
 if ($('quit').hidden && !window.bench) {
   checkHome();
   setInterval(checkHome,2000);
-} else if (!$('quit').hidden) {
-  async function checkUpdate() {
-    if (!$('update')) return;
-    try {
-      if (!document.hidden && (await (await fetch('/api/update',{cache:'no-store'})).json()).ready) {
-        $('update').hidden = false;
-        return;
-      }
-    } catch { /* The workspace may be shutting down. */ }
-    setTimeout(checkUpdate,15000);
-  }
-  checkUpdate();
 }
 refresh().then(() => {
   let state;

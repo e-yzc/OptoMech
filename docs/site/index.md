@@ -46,7 +46,7 @@ The editor buttons in the top bar reopen the last bench or lens design. Each tab
 
 The checkout uses Python 3.12 or newer and includes CAD by default. In the articles, replace `optomech` with `uv run optomech` when running from source. Commands that use `examples/` assume the repository root.
 
-- **Desktop**. Build the app for your platform and open it from `dist/`. The [launcher guide](https://github.com/e-yzc/OptoMech/blob/main/docs/native-launcher.md) covers installation and updates.
+- **Desktop**. Build the app for your platform and open it from `dist/`. The [desktop guide](https://github.com/e-yzc/OptoMech/blob/main/docs/desktop.md) covers build options and workspace controls.
 - **Offline HTML**. Open `OptoMech.html` in a browser. **Save** uses browser storage. Use **Export YAML** before moving the file or clearing data, then **Import YAML** to reopen the design. Hardware checks use approximate shapes. Use the desktop edition for solid checks.
 - **Standalone CLI**. Extract the [package](https://github.com/e-yzc/OptoMech/blob/main/docs/native-backend.md#complete-standalone-cli) and keep its directory together. Run `bin/optomech` (`bin/optomech.exe` on Windows) or add the bin directory to your path. Use Tools for the editor, MCP, PNG, diffraction and surface prescriptions, or CAD for solid checks and STEP as well.
 

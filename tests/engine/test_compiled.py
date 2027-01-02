@@ -1,6 +1,4 @@
-"""The native CPU tracer, its bounding-sphere culling against a plain search, a batch
-against each scene traced alone, the segment modes, and where a trace runs when the engine of the device asked for
-cannot (the GPU engines are frozen: optomech/engine/frozen)."""
+"""CPU tracing, culling, batch equivalence, segment modes and device fallback."""
 
 import sys
 from pathlib import Path
@@ -147,19 +145,18 @@ def test_float32_on_the_cpu_runs_the_kernels_in_float64():
 
 
 def test_a_gpu_device_traces_on_the_cpu_and_says_so():
-    """The GPU engines are frozen: any other device traces on the CPU in float64, and the first note names the device
-    and why. An engine by name is an error."""
+    """Unsupported devices produce a fallback note. Explicit unavailable engines raise an error."""
     from optomech.engine.trace import trace_many
 
     scene = load_scene(EXAMPLES[0])
     ref = trace(scene)
     for device in ("mps", "cuda", "gpu", "meta"):
         _same_as_reference(trace(scene, device=device), ref,
-                           f"device {device!r} in float32 was asked for, but the GPU engines (Metal, CUDA) are frozen")
+                           f"device {device!r} in float32 was asked for, but only CPU tracing is supported")
     _same_as_reference(trace_many([scene], device="mps")[0], ref, "device 'mps' in float32 was asked for")
     _same_as_reference(trace(scene, device="cuda", dtype="float64"), ref, "device 'cuda' in float64 was asked for")
     for engine in ("metal", "cuda", "torch"):
-        with pytest.raises(SceneError, match=f"engine '{engine}' is not available.*frozen"):
+        with pytest.raises(SceneError, match=f"engine '{engine}' is not available.*CPU tracing"):
             trace(scene, device="cpu", engine=engine)
 
 
