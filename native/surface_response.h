@@ -2,7 +2,8 @@
 #include "physics.h"
 
 namespace physics {
-inline std::tuple<double, double, double> world(I k, double x, double y, double z, View<const double, 2> sf) {
+template<class T>
+OM_RAY_INLINE std::tuple<T, T, T> world(I k, T x, T y, T z, View<const double, 2> sf) {
     // `world = v @ R.T`.
     return std::make_tuple(x * sf(k, R0) + y * sf(k, R0 + 1) + z * sf(k, R0 + 2),
                            x * sf(k, R0 + 3) + y * sf(k, R0 + 4) + z * sf(k, R0 + 5),
