@@ -3,10 +3,15 @@
 #include "transport.h"
 #include "interaction.h"
 #include "intersection.h"
+// Use explicit two-lane packs for non-sequential packet columns.
+#define OM_TRANSPORT_SIMD
+#include "ordered_simd.h"
+#undef OM_TRANSPORT_SIMD
 #include "parallel.h"
 #include "transport_check.h"
 
 #include <algorithm>
+#include <atomic>
 #include <cmath>
 #include <limits>
 #include <stdexcept>
@@ -68,6 +73,7 @@ void validate(const Tables &t) {
     }
 }
 
+#include "transport_packet.h"
 #include "transport_step.h"
 } // namespace
 
@@ -123,6 +129,8 @@ Result propagate(std::vector<State> live, const Tables &t, const Params &params,
         for (I k = 0, bit = 0; k < n && bit < 63; ++k)
             if (t.si(k, I_KIND) == KIND_POLARIZER) polarizer[k] = I(1) << bit++;
     }
+    const PacketSearch packets(t, params, live.size());
+    if (trace_route(packets, t, params, live, out)) return out;
     Totals totals(n, b, params.polarized);
     if (!holes.empty()) totals.through.resize(n);
     std::vector<std::vector<State>> children(n);
@@ -191,7 +199,7 @@ Result propagate(std::vector<State> live, const Tables &t, const Params &params,
             scratch.resize(std::min(rows, params.workers) * std::max<I>(n + nhits, 1));
             auto run = params.polarized ? advance<true> : advance<false>;
             run(t, params, live.data() + offset, params.polarized ? pol.data() + offset : nullptr,
-                order_limit, rows, steps.data(), clipping.data(), scratch.data(), nhits);
+                order_limit, rows, steps.data(), clipping.data(), scratch.data(), nhits, packets);
             for (size_t i = 0; i < rows; ++i) {
                 const auto &r = live[offset + i];
                 const auto distance = steps[i].distance;

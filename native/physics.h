@@ -219,7 +219,8 @@ inline double smaller(double a, double b) {
     return b < a ? b : a;
 }
 
-inline std::tuple<double, double, double> local(I k, double x, double y, double z, View<const double, 2> sf) {
+template<class T>
+OM_RAY_INLINE std::tuple<T, T, T> local(I k, T x, T y, T z, View<const double, 2> sf) {
     // `local = v @ R` for a direction v (_local_point without the origin).
     return std::make_tuple(x * sf(k, R0) + y * sf(k, R0 + 3) + z * sf(k, R0 + 6),
                            x * sf(k, R0 + 1) + y * sf(k, R0 + 4) + z * sf(k, R0 + 7),
@@ -255,7 +256,8 @@ inline std::tuple<double, double> asphere_terms(I k, double u, View<const double
     return std::make_tuple(z, dz);
 }
 
-inline std::tuple<double, double, double> local_point(I k, double x, double y, double z, View<const double, 2> sf) {
+template<class T>
+OM_RAY_INLINE std::tuple<T, T, T> local_point(I k, T x, T y, T z, View<const double, 2> sf) {
     return local(k, x - sf(k, O), y - sf(k, O + 1), z - sf(k, O + 2), sf);
 }
 

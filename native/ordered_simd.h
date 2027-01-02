@@ -12,11 +12,11 @@
 #include <immintrin.h>
 #elif !defined(OPTOMECH_FORCE_SCALAR)
 #if defined(__aarch64__) && defined(__ARM_NEON) && \
-    (defined(OPTOMECH_FORCE_SIMD) || (!defined(__APPLE__) && (__GNUC__ < 14 || defined(__clang__))))
+    (defined(OM_TRANSPORT_SIMD) || defined(OPTOMECH_FORCE_SIMD) || (!defined(__APPLE__) && (__GNUC__ < 14 || defined(__clang__))))
 #include <arm_neon.h>
 #define OM_ORDERED_NEON
 #elif (defined(_M_X64) || defined(__SSE2__)) && \
-      (defined(_MSC_VER) || (defined(__clang__) && !defined(__APPLE__)) || defined(OPTOMECH_FORCE_SIMD))
+      (defined(OM_TRANSPORT_SIMD) || defined(_MSC_VER) || (defined(__clang__) && !defined(__APPLE__)) || defined(OPTOMECH_FORCE_SIMD))
 #include <emmintrin.h>
 #define OM_ORDERED_SSE2
 #elif defined(OPTOMECH_FORCE_SIMD)

@@ -4,6 +4,7 @@
 
 #include <array>
 #include <cstdint>
+#include <functional>
 #include <string>
 #include <tuple>
 #include <vector>
@@ -77,6 +78,25 @@ struct BatchBudget {
 
 enum class Recording { None, Chief, Report, All };
 
+// Optional output for one scalar detection per launch. The adapter owns
+// the buffers. Only publish them after the entire route has succeeded.
+struct DetectorColumns {
+    I *surface, *ray, *path;
+    double *record, *opl, *power, *wavelength;
+
+    void store(std::size_t i, const Hit &hit) const {
+        surface[i] = hit.surface;
+        ray[i] = I(hit.id);
+        path[i] = hit.path;
+        record[5*i] = hit.x;
+        record[5*i+1] = hit.y;
+        for (int j = 0; j < 3; ++j) record[5*i+2+j] = hit.dir[j];
+        opl[i] = hit.opl;
+        power[i] = hit.power;
+        wavelength[i] = hit.wavelength_nm;
+    }
+};
+
 struct Params {
     I max_bounces = 64, max_rays = 5000000;
     double min_child_power = 0;
@@ -92,6 +112,7 @@ struct Params {
     const Branches* decisions = nullptr;
     HitSink* sink = nullptr;
     BatchBudget* budget = nullptr;
+    std::function<DetectorColumns*(std::size_t)> allocate_columns{};
 };
 
 // All four offset traces match the light by launch id and incoming optical path.
@@ -116,6 +137,7 @@ struct Segments {
 };
 
 struct Result {
+    bool wrote_columns = false;
     std::vector<WaveStep> wave_steps;
     std::vector<I> wave_children;
     Branches decisions;

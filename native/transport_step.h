@@ -13,7 +13,7 @@ struct Step {
 template <bool polarized>
 void advance(const Tables &t, const Params &params, const State *rays, const Polarization *pol,
              I order_limit, size_t rows,
-             Step *steps, unsigned char *clipping, double *scratch, I nhits) {
+             Step *steps, unsigned char *clipping, double *scratch, I nhits, const PacketSearch &packets) {
     const I n = t.sf.shape[0], b = t.bf.shape[0];
     const size_t workers = rows < 64 ? 1 : std::min(params.workers, rows);
     parallel_for(workers, workers, [&](size_t start, size_t end) {
@@ -26,13 +26,28 @@ void advance(const Tables &t, const Params &params, const State *rays, const Pol
             if (indexed)
                 for (I c = 0; c < n; ++c) clip(c) = Infinity;
             I hint = -1;
-            for (size_t i = w * rows / workers; i < (w + 1) * rows / workers; ++i) {
+            const size_t end_row = (w + 1) * rows / workers;
+            double distances[packet_size];
+            size_t first = w * rows / workers, next = first;
+            I face = -1;
+            for (size_t i = first; i < end_row; ++i) {
+                if (packets.enabled && i == next) {
+                    first = i;
+                    next = std::min(end_row, i + packet_size);
+                    const PacketGeometry packet(rays + i, next - i);
+                    face = packets.find(t, packet, next - i, distances, hint);
+                }
                 const auto &r = rays[i];
                 const auto [x, y, z] = r.pos;
                 const auto [dx, dy, dz] = r.dir;
                 auto &[distance, k, hit, clips] = steps[i];
                 for (I j = 0; j < nhits; ++j) hits(j) = Infinity;
-                if (indexed) {
+                if (face >= 0) {
+                    k = face;
+                    distance = distances[i-first];
+                    clips = {n, 0};
+                    hint = face;
+                } else if (indexed) {
                     clips = {n, 0};
                     std::tie(distance, k) = nearest_indexed(x, y, z, dx, dy, dz, n, b, epsilon,
                         sf, si, sa, sp, bf, xf, xi, xo, xi.shape[0], clip, hits, hint, false, &clips);

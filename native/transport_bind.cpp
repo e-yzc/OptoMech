@@ -58,30 +58,34 @@ nb::tuple pack_index(Array<const double, -1, NF> sf, Array<const double, -1, -1>
     return nb::make_tuple(bounds.array(), nodes.array(), order.array());
 }
 
+struct HitArrays {
+    Owned<I> surfaces, rays, paths;
+    Owned<double> records, opl, power, wavelength;
+    DetectorColumns columns;
+
+    explicit HitArrays(size_t n)
+        : surfaces(n), rays(n), paths(n), records(n,5), opl(n), power(n), wavelength(n),
+          columns{surfaces.data(), rays.data(), paths.data(), records.data(), opl.data(),
+                  power.data(), wavelength.data()} {}
+
+    nb::list release() {
+        nb::list result;
+        result.append(surfaces.array());
+        result.append(records.array());
+        result.append(opl.array());
+        result.append(power.array());
+        result.append(rays.array());
+        result.append(wavelength.array());
+        result.append(paths.array());
+        return result;
+    }
+};
+
 nb::tuple detector_columns(const std::vector<Hit> &hits, bool ghost, bool polarized) {
     const size_t n = hits.size();
-    Owned<I> surfaces(n), rays(n), paths(n);
-    Owned<double> records(n, 5), opl(n), power(n), wavelength(n);
-    for (size_t i = 0; i < n; ++i) {
-        const Hit &h = hits[i];
-        surfaces[i] = h.surface;
-        rays[i] = I(h.id);
-        paths[i] = h.path;
-        records[i * 5] = h.x;
-        records[i * 5 + 1] = h.y;
-        std::copy(h.dir.begin(), h.dir.end(), records.data() + i * 5 + 2);
-        opl[i] = h.opl;
-        power[i] = h.power;
-        wavelength[i] = h.wavelength_nm;
-    }
-    nb::list columns;
-    columns.append(surfaces.array());
-    columns.append(records.array());
-    columns.append(opl.array());
-    columns.append(power.array());
-    columns.append(rays.array());
-    columns.append(wavelength.array());
-    columns.append(paths.array());
+    HitArrays arrays(n);
+    for (size_t i = 0; i < n; ++i) arrays.columns.store(i, hits[i]);
+    auto columns = arrays.release();
     if (ghost) {
         Owned<I> order(n), via(n);
         for (size_t i = 0; i < n; ++i) {
@@ -136,8 +140,10 @@ nb::dict transport(Vector pos, Vector dir, Scalar power, Scalar medium, Scalar o
     if (budget_state) local = *budget_state;
     if (sink || budget_state) params.budget = &local;
     Result result;
+    std::optional<HitArrays> direct;
     {
         nb::gil_scoped_release release;
+        params.allocate_columns = [&](size_t rows) { return &direct.emplace(rows).columns; };
         const bool global_keys = polarized || budget_state;
         if (global_keys && !std::is_sorted(chiefs.data(), chiefs.data() + chiefs.size()))
             throw std::invalid_argument("Expected sorted chief ray keys");
@@ -182,7 +188,9 @@ nb::dict transport(Vector pos, Vector dir, Scalar power, Scalar medium, Scalar o
         out["ray_limit"] = false;
         return out;
     }
-    if (!result.hits.empty()) out["hits"] = detector_columns(result.hits, false, polarized);
+    if (!result.wrote_columns) direct.reset();
+    if (result.wrote_columns) out["hits"] = nb::tuple(direct->release());
+    else if (!result.hits.empty()) out["hits"] = detector_columns(result.hits, false, polarized);
     if (!result.ghost_hits.empty()) out["ghost_hits"] = detector_columns(result.ghost_hits, true, polarized);
     out["counts"] = nb::make_tuple(take(result.surface_hits), take(result.surface_wrong_medium),
         take(result.surface_stopped), take(result.surface_from_behind), take(result.surface_clipped));
