@@ -21,7 +21,7 @@ def _notes(scene):
 def test_an_inline_mirror_with_its_thickness_is_checked_and_seated():
     """KM100 holds optics up to 7 mm in a 7 mm seat, its post 16 mm behind the front face: a 4 mm mirror sits 3 mm
     deep, so the post is 13 mm behind its face; its collision box and drawn body are 4 mm deep."""
-    from optomech.view.payload import _span
+    from optomech.view.bench.payload import _span
 
     scene = mounted_scene([inline_mirror(thickness=4.0)])
     built = mechanics.build(scene)

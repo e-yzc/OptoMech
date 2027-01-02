@@ -12,8 +12,9 @@ on:
     paths:
       - '.github/workflows/cli.yml'
       - 'native/**'
-      - 'optomech/view/static/inspect.*'
-      - 'optomech/view/static/lighting.js'
+      - 'optomech/view/static/inspector/**'
+      - 'optomech/view/static/shared/lighting.js'
+      - 'optomech/view/static/shared/studio.*'
       - 'optomech/view/static/three/**'
       - 'scripts/packaging/cli/build_cli.py'
       - 'scripts/packaging/cli/cli_cad.py'

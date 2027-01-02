@@ -11,7 +11,7 @@ STATIC = Path(__file__).parents[2] / "optomech/view/static"
 
 
 def run_catalog(check):
-    script = (STATIC / "catalog.js").read_text() + """
+    script = (STATIC / "bench/catalog.js").read_text() + """
 import assert from 'node:assert/strict';
 const storage = new Map();
 const localStorage = {getItem:key=>storage.get(key) ?? null, setItem:(key,value)=>storage.set(key,value)};
@@ -62,7 +62,7 @@ assert.equal(catalog.filters().partQuery,'lens');
 
 
 def test_restore_current_filter_options_and_drop_unknown_values():
-    picker = (STATIC / "picker.js").read_text()
+    picker = (STATIC / "bench/picker.js").read_text()
     helpers = picker[picker.index("function size(p)"):picker.index("export function picker")]
     restore = picker[picker.index("function setFilters("):picker.index("function openAnalysis(")]
     run_catalog(helpers + restore + """
@@ -88,7 +88,7 @@ assert.equal($('coat').value,'');
 
 
 def test_only_successful_catalog_placements_enter_recent():
-    picker = (STATIC / "picker.js").read_text()
+    picker = (STATIC / "bench/picker.js").read_text()
     submit = picker[picker.index("function partError(message)"):picker.index("async function open(next,item)")]
     run_catalog("""
 const nodes = {}, $ = id=>nodes[id] ??= {value:'name',querySelectorAll:()=>[]};
@@ -138,7 +138,7 @@ assert.equal(favourites.size+recent.size,0);
 
 
 def test_replacement_submits_opening_only_for_adjustable_iris():
-    picker = (STATIC / "picker.js").read_text()
+    picker = (STATIC / "bench/picker.js").read_text()
     submit = picker[picker.index("function partError(message)"):picker.index("async function open(next,item)")]
     run_catalog("""
 const nodes = {}, $ = id=>nodes[id] ??= {};
@@ -157,7 +157,7 @@ assert.deepEqual(sent,[{op:'replace',name:'stop',part:'ID12/M',opening:4},{op:'r
 
 
 def test_lens_filter_and_numeric_sort_keep_unknowns_last():
-    picker = (STATIC / "picker.js").read_text()
+    picker = (STATIC / "bench/picker.js").read_text()
     run_catalog(picker[picker.index("function matchesFocalLength"):picker.index("export function picker")] + """
 const parts = [null,100,25,-25].map(efl=>({kind:'lens',efl}));
 assert.equal(parts.filter(p=>matchesFocalLength(p,25,25)).length,1);
@@ -172,7 +172,7 @@ assert.deepEqual(parts.map(p=>p.efl),[100,25,-25,null]);
 
 
 def test_preview_rechecks_acknowledgment_when_candidate_changes():
-    picker = (STATIC / "picker.js").read_text()
+    picker = (STATIC / "bench/picker.js").read_text()
     run_catalog(picker[picker.index("  let reviewId"):picker.index("  $('specific').oninput")] + """
 const nodes={}, $=id=>nodes[id]??={
   querySelector(){return null}, replaceChildren(...items){this.items=items}, append(item){this.items.push(item)}

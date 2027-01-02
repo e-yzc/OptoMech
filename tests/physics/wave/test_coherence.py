@@ -140,7 +140,7 @@ def test_a_path_whose_own_optical_path_spreads_past_the_coherence_length_is_flag
            {"name": "M2", "type": "mirror", "position": [50, 50, 0], "yaw_deg": 270, "diameter": 25.4},
            {"name": "out", "type": "detector", "position": [50, -50, 0], "yaw_deg": -45, "diameter": 25}]
     scene = scene_from_dict({"sources": [_source(linewidth_mhz=C_MM_MHZ / 1.0)], "elements": els})
-    from optomech.view.render import beam_report
+    from optomech.view.shared.render import beam_report
 
     res = trace(scene)
     out = summarize(scene, res)

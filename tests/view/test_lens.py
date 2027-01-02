@@ -310,7 +310,7 @@ def test_refocus_rejects_invalid_systems(singlet, changes, reason):
 
 
 def test_preview_then_verification_preserves_rim_failure(singlet, plan, monkeypatch):
-    from optomech.view import lens_search
+    from optomech.view.lens import lens_search
 
     request = dict(plan, p=singlet)
     expected = editor.calculate("solve", request)
@@ -327,7 +327,7 @@ def test_preview_then_verification_preserves_rim_failure(singlet, plan, monkeypa
 
 
 def test_aperture_fit_cache_is_local_and_geometry_aware(singlet, monkeypatch):
-    from optomech.view import lens_environment as env
+    from optomech.view.lens import lens_environment as env
 
     p = dict(singlet, adaptive=dict(surfaces=[1, 2], margin_mm=.05, link_groups=True))
     calls = []

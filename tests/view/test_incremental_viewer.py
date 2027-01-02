@@ -9,11 +9,12 @@ import numpy as np
 import pytest
 
 from optomech.scene import SceneError
-from optomech.view import payload, profiles, server
+from optomech.view import server
+from optomech.view.bench import payload, profiles
 from optomech.view.documents import _SceneDoc
 
 ROOT = Path(__file__).parents[2]
-LIVE = ROOT / "optomech/view/static/live.js"
+LIVE = ROOT / "optomech/view/static/bench/live.js"
 
 
 def move(x=51):
@@ -49,7 +50,7 @@ def test_panel_reuse_is_scoped_to_the_trace_and_measurement(doc, monkeypatch):
     launch = server._measurement(preview, "throughput", {})
     with monkeypatch.context() as m:
         m.setattr(profiles, "profile", lambda *a, **kw: pytest.fail("repeated profile"))
-        m.setattr("optomech.view.throughput.throughput", lambda *a, **kw: pytest.fail("repeated power"))
+        m.setattr("optomech.view.bench.throughput.throughput", lambda *a, **kw: pytest.fail("repeated power"))
         assert server._measurement(preview, "profile", query) is image
         plane = server._measurement(preview, "throughput", {"reference": detector})
         assert launch["reference"] is None

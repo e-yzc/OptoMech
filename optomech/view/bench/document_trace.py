@@ -12,11 +12,11 @@ from typing import NamedTuple
 import numpy as np
 import yaml
 
-from ..engine.trace import TraceResult, ghost_orders, trace
-from ..scene import Scene, SceneError, check_rays, scene_from_dict, set_rays
-from ..scene.derive import Nominal, _same
-from ..scene.yaml_input import load_yaml
-from . import notes
+from ...engine.trace import TraceResult, ghost_orders, trace
+from ...scene import Scene, SceneError, check_rays, scene_from_dict, set_rays
+from ...scene.derive import Nominal, _same
+from ...scene.yaml_input import load_yaml
+from ..shared import notes
 from .editing import can_patch_data
 from .payload import _clean, _source_of, build_payload, ray_point
 
@@ -120,7 +120,7 @@ class Traced:
     def beam_png(self, detector: str) -> bytes:
         """The `beam` command's image of the traced field at a detector, drawn once."""
         if detector not in self.beams:
-            from .render import beam_hits, render_beam
+            from ..shared.render import beam_hits, render_beam
 
             hits = beam_hits(self.scene, self.res, detector)
             with tempfile.TemporaryDirectory() as tmp:

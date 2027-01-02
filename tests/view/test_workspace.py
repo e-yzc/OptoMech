@@ -13,7 +13,8 @@ import pytest
 
 from optomech.cli import main
 from optomech.scene import SceneError
-from optomech.view import notes, server
+from optomech.view import server
+from optomech.view.shared import notes
 from optomech.view.workspace import Workspace
 
 

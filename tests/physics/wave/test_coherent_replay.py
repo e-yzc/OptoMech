@@ -104,7 +104,7 @@ def test_auto_polarization_tracks_only_interfering_sources_in_every_command():
     from physics_bench import window
 
     from optomech.optimize.solver import _Problem
-    from optomech.view.irradiance import detector_image
+    from optomech.view.shared.irradiance import detector_image
 
     # Identical beams and bare windows at Brewster incidence. Only the first beam enters a Michelson.
     data = _michelson_data(back=False)
@@ -146,7 +146,7 @@ def test_auto_polarization_ignores_partial_monitors_and_zero_power_returns(field
 
 def test_auto_polarization_preserves_a_scalar_wave_on_the_same_detector():
     from optomech import wave
-    from optomech.view.payload import ray_path
+    from optomech.view.bench.payload import ray_path
 
     data = _michelson_data(back=False)
     data["sources"].append(gaussian(0.5, rays=200, name="direct", position=[50, -20, 0], axis=[0, -1, 0]))

@@ -10,8 +10,8 @@ from optomech.view.assets import page_source
 
 STATIC = Path(__file__).parents[2] / "optomech/view/static"
 PAGE = page_source("index.html")
-PICKER = (STATIC / "picker.js").read_text()
-MOUNTS = (STATIC / "mounts.js").read_text()
+PICKER = (STATIC / "bench/picker.js").read_text()
+MOUNTS = (STATIC / "bench/mounts.js").read_text()
 pytestmark = pytest.mark.skipif(not shutil.which("node"), reason="Node.js needed for viewer interactions")
 
 

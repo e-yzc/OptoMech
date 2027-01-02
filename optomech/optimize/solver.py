@@ -341,7 +341,7 @@ def optimize(text: str, max_iterations: int = 40, use_vendor: bool = False, png:
     report = analysis.summarize(*end, use_vendor=use_vendor, collisions=collision_mode)
     result = _result(problem, solution, values, end, max_iterations, report)
     if png:
-        from ..view.render import render_optimization
+        from ..view.shared.render import render_optimization
 
         result["png"] = str(render_optimization(problem, start, end, history, png))
     return result, solved_text

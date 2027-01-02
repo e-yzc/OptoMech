@@ -21,7 +21,7 @@ def source_checkout() -> bool:
 
 def _sources() -> dict[str, int]:
     directory = Path(__file__).parent
-    return {p.name: p.stat().st_mtime_ns for p in directory.glob("*.py")}
+    return {str(p.relative_to(directory)): p.stat().st_mtime_ns for p in directory.rglob("*.py")}
 
 
 class Watcher:

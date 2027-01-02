@@ -8,12 +8,12 @@ import struct
 import numpy as np
 
 from ..scene import SceneError
-from . import notes
-from .documents import StaleVersion
-from .payload import (
+from .bench.payload import (
     clean_drawing,
     ray_point,
 )
+from .documents import StaleVersion
+from .shared import notes
 
 RAY_FORMAT = "application/vnd.optomech.rays-v1"
 
@@ -36,8 +36,8 @@ def drawing_bytes(drawing: dict) -> tuple[bytes, str]:
 
 def _measurement(traced, kind: str, params: dict, moving: bool = False) -> dict:
     from ..analysis.field_quality import FIELD_QUALITIES
-    from .profiles import physical_profile, profile
-    from .throughput import relative_to, throughput
+    from .bench.profiles import physical_profile, profile
+    from .bench.throughput import relative_to, throughput
 
     source = params.get("source") or None
     name = params.get("detector") or ""

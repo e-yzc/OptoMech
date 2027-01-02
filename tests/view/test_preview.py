@@ -6,10 +6,10 @@ import pytest
 
 from optomech.scene import SceneError
 from optomech.view import documents, server
+from optomech.view.bench.payload import detector_readouts
+from optomech.view.bench.profiles import profile
+from optomech.view.bench.throughput import throughput
 from optomech.view.documents import StaleVersion, _SceneDoc
-from optomech.view.payload import detector_readouts
-from optomech.view.profiles import profile
-from optomech.view.throughput import throughput
 
 SCENE = """sources:
   - {name: S, type: collimated, position: [0, 0, 0], axis: [1, 0, 0], diameter: 1, wavelength_nm: 633, rays: 100, power: 1}

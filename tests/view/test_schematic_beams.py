@@ -18,7 +18,7 @@ def _marginal(scene, source=0):
     """The schematic's marginal rays of one source, as (start, end) pairs of numpy points, in trace order."""
     import numpy as np
 
-    from optomech.view.payload import schematic_rays
+    from optomech.view.bench.payload import schematic_rays
     rows = [r for r in schematic_rays(scene, trace(scene)) if r[7] == source and r[8] == 1]
     return [(np.array(r[:3]), np.array(r[3:6])) for r in rows]
 
@@ -53,7 +53,7 @@ def test_schematic_follows_the_full_anamorphic_prism_pair():
 def test_schematic_transmits_an_oblique_window_without_ghosts():
     from physics_bench import window
 
-    from optomech.view.payload import schematic_rays
+    from optomech.view.bench.payload import schematic_rays
 
     plate = window(1.5, yaw=math.degrees(math.atan(1.5)), thickness=1, position=[20, 0, 0])
     scene = scene_from_dict(dict(sources=[dict(CHIEF_ONLY, diameter=1)], elements=[plate, det(100)]))
@@ -66,7 +66,7 @@ def test_schematic_transmits_an_oblique_window_without_ghosts():
 
 
 def test_schematic_follows_total_internal_reflection_in_a_prism():
-    from optomech.view.payload import schematic_rays
+    from optomech.view.bench.payload import schematic_rays
 
     prism = dict(name="P", type="prism", position=[20, 0, 0], axis=[1, 0, 0], material="N-BK7",
                  profile=[[-5, -5], [5, 5], [-5, 5]], height=10)

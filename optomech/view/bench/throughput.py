@@ -4,11 +4,11 @@ from __future__ import annotations
 
 import math
 
-from ..analysis.irradiance import irradiance
-from ..engine.trace import TraceResult, trace
-from ..scene import Scene, SceneError
+from ...analysis.irradiance import irradiance
+from ...engine.trace import TraceResult, trace
+from ...scene import Scene, SceneError
+from ..shared.render import beam_hits
 from .profiles import field_power_report
-from .render import beam_hits
 
 
 def throughput(scene: Scene, result: TraceResult, source: str | None = None, reference: str | None = None,

@@ -12,7 +12,7 @@ pytestmark = pytest.mark.skipif(not shutil.which("node"), reason="Node.js needed
 
 
 def run_groups(check):
-    module = Path(__file__).parents[2] / "optomech/view/static/groups.js"
+    module = Path(__file__).parents[2] / "optomech/view/static/bench/groups.js"
     script = module.read_text() + """
 import assert from 'node:assert/strict';
 const storage = new Map(), events = [];
@@ -189,7 +189,7 @@ assert.deepEqual(groups.list(),[['A','B'],['C','D']]);
 def test_concurrent_regroup_cancels_stale_delete_and_drag():
     static = Path(__file__).parents[2] / "optomech/view/static"
     viewer = page_source("index.html")
-    code = (static / "components.js").read_text()
+    code = (static / "shared/components.js").read_text()
     code += viewer[viewer.index("const pendingHistory"):viewer.index("function previewPosition(")]
     code += viewer[viewer.index("function restorePending("):viewer.index("function history(op)")]
     code += viewer[viewer.index("function beginTransform()"):viewer.index("const arrange = arrangement(")]

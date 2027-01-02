@@ -16,11 +16,22 @@ THREE_MODULES = {
 
 def interface_files() -> dict[str, Path]:
     """Discover new viewer modules without restarting the workspace."""
-    return {"/" + path.name: path for path in STATIC.iterdir()
-            if path.suffix in (".js", ".css") and not path.name.startswith(".")
-            and not path.is_symlink() and path.is_file()}
+    files: dict[str, Path] = {}
+    for area in ("bench", "lens", "shared", "home"):
+        directory = STATIC / area
+        if directory.is_symlink():
+            continue
+        for path in directory.glob("*"):
+            if path.suffix not in (".js", ".css") or path.name.startswith(".") or path.is_symlink() or not path.is_file():
+                continue
+            key = "/" + path.name
+            if key in files:
+                raise ValueError(f"Duplicate viewer asset {key} in {directory} and {files[key].parent}")
+            files[key] = path
+    return files
 
 
+_PAGES = {"home.html": "home/home.html", "lens.html": "lens/lens.html"}
 _INCLUDE = re.compile(r"^(?:// @include ([\w-]+\.js)|<!-- @include ([\w-]+\.html) -->)$", re.MULTILINE)
 
 
@@ -34,7 +45,7 @@ def page_source(name: str) -> str:
         path = STATIC / "inline" / (match[1] or match[2])
         return path.read_text(encoding="utf8").removesuffix("\n")
 
-    return _INCLUDE.sub(include, (STATIC / name).read_text(encoding="utf8"))
+    return _INCLUDE.sub(include, (STATIC / _PAGES.get(name, name)).read_text(encoding="utf8"))
 
 
 def revision() -> str:

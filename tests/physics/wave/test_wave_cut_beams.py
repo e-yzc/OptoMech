@@ -390,7 +390,7 @@ def test_masked_moments_are_computed_once_per_pupil_geometry():
 
 def test_beam_command_preserves_the_masked_pupil_from_trace():
     from optomech.analysis.report import wave_report
-    from optomech.view.render import beam_hits, beam_report
+    from optomech.view.shared.render import beam_hits, beam_report
     from optomech.wave.masked import PupilHits
 
     els, src = _knife_focus(0.5, 1000)
@@ -434,7 +434,7 @@ def test_clipped_mismatched_fibre_warns_without_changing_the_selected_model():
 
     from optomech import summarize
     from optomech.optimize.solver import optimize, optimize_dict
-    from optomech.view.render import beam_report
+    from optomech.view.shared.render import beam_report
 
     # Twice the matched mode radius at focus means half the matched pupil radius.
     # The paraxial shortcut scales the uncut overlap by throughput. The true overlap

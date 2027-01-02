@@ -2,7 +2,7 @@
 
 from optomech import scene_from_dict
 from optomech.engine.trace import trace
-from optomech.view.payload import schematic_rays
+from optomech.view.bench.payload import schematic_rays
 
 
 def test_blocked_margins_are_local_to_each_beam():

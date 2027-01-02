@@ -38,10 +38,9 @@ from socketserver import TCPServer
 from typing import cast
 
 from ..scene import SceneError
-from .documents import _SceneDoc, _SessionDoc
 
 # The payload (what the page draws and inspects) is built in payload.py; its names are re-exported here.
-from .payload import (  # noqa: F401
+from .bench.payload import (  # noqa: F401
     _BODY,
     SEGMENT_STATUS,
     STOPS,
@@ -69,6 +68,7 @@ from .payload import (  # noqa: F401
     ray_status,
     record_summary,
 )
+from .documents import _SceneDoc, _SessionDoc
 from .responses import RAY_FORMAT as RAY_FORMAT
 from .responses import _edit_notes as _edit_notes
 from .responses import _measurement as _measurement
@@ -154,7 +154,7 @@ def serve(scene_path: str | None, port: int = 8765, rays: int | None = None, dev
         on_ready()
     try:
         if sys.platform == "darwin" and getattr(sys, "frozen", False):
-            from . import macos
+            from .desktop import macos
 
             macos.run(server, address, desktop)
         elif desktop:

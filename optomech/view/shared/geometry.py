@@ -7,10 +7,10 @@ from typing import Any
 
 import numpy as np
 
-from .. import mechanics
-from ..engine.trace import TraceResult
-from ..parts import catalog
-from ..scene import POLARIZING_KINDS, Element, Scene, surface_sag, surface_sag_xy
+from ... import mechanics
+from ...engine.trace import TraceResult
+from ...parts import catalog
+from ...scene import POLARIZING_KINDS, Element, Scene, surface_sag, surface_sag_xy
 
 # Use the CAD defaults for the glass. A monitor has no physical body.
 _BODY = {**mechanics._THIN, "mirror": mechanics._MIRROR_THICKNESS, "monitor": 0.3}
@@ -50,7 +50,7 @@ def _profile(el: Element, steps: int = 24) -> list[list[float]]:
     """Closed (radius, height along the axis) outline, relative to the element position."""
     a = el.outer_radius
     if el.type == "ideal_lens" and el.part:
-        from ..mechanics.objectives import shoulder
+        from ...mechanics.objectives import shoulder
 
         m = catalog.load_part(el.part)["mechanical"]
         datum = shoulder(el)
@@ -153,7 +153,7 @@ def _wedge_mesh(el: Element, steps: int = 72) -> dict | None:
 def _prism_mesh(el: Element) -> dict:
     """A prism as triangles: its two ends (fans from the first corner; the outline is convex) and its sides, in the
     local x, y, z of its first surface (the frame the page draws an element in) relative to its position."""
-    from ..scene import prism_corners
+    from ...scene import prism_corners
 
     corners = prism_corners(el)
     n = len(corners) // 2  # the top end, then the bottom end, corner for corner

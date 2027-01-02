@@ -9,7 +9,7 @@ from physics_bench import CHIEF_ONLY
 from optomech import mechanics, scene_from_dict, trace
 from optomech.mechanics import cad
 from optomech.mechanics.shapes import frame
-from optomech.view.payload import build_payload
+from optomech.view.bench.payload import build_payload
 
 SIDE = 25.4
 POSE = {"name": "B", "position": [50, 0, 0], "axis": [1, -1, 0]}

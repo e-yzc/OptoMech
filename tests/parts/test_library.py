@@ -68,7 +68,7 @@ def test_lens_and_mounts(pn):
 
 
 def test_editor_lists_both_suppliers():
-    from optomech.view.editing import catalog_items
+    from optomech.view.bench.editing import catalog_items
 
     items = {p["part_number"]: p["vendor"] for p in catalog_items()}
     assert items["32-477"] == items["34-720"] == "Edmund Optics"

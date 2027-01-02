@@ -7,7 +7,7 @@ from pathlib import Path
 import pytest
 import yaml
 
-from optomech.view.editing import patch_scene
+from optomech.view.bench.editing import patch_scene
 
 
 @pytest.mark.parametrize("item", ["{name: A, yaw_deg: 0}", "name: A\n    yaw_deg: 0"])
@@ -20,7 +20,7 @@ def test_add_missing_pitch_and_turn(item):
 
 @pytest.mark.skipif(not shutil.which("node"), reason="Node.js needed for the viewer's client-side tools")
 def test_relative_turn_align_and_distribute():
-    module = Path(__file__).parents[2] / "optomech/view/static/arrange.js"
+    module = Path(__file__).parents[2] / "optomech/view/static/bench/arrange.js"
     script = module.read_text().replace("import * as THREE from 'three';", "") + """
 import assert from 'node:assert/strict';
 const buttons = {}, controls = {}, drafts = new Map();
@@ -71,7 +71,7 @@ assert.deepEqual(scene.sources[0].axis,[1,0,0]);
 
 @pytest.mark.skipif(not shutil.which("node"), reason="Node.js needed for the viewer's client-side tools")
 def test_rigid_turn_spacing_and_height_for_grouped_selections():
-    module = Path(__file__).parents[2] / "optomech/view/static/arrange.js"
+    module = Path(__file__).parents[2] / "optomech/view/static/bench/arrange.js"
     script = module.read_text().replace("import * as THREE from 'three';", "") + """
 import assert from 'node:assert/strict';
 const buttons = {}, controls = {}, drafts = new Map();
@@ -174,7 +174,7 @@ assert.equal(begun,finished);
 
 @pytest.mark.skipif(not shutil.which("node"), reason="Node.js needed for the viewer's client-side tools")
 def test_draft_recovery_merges_axes_and_detects_conflicts():
-    module = Path(__file__).parents[2] / "optomech/view/static/recovery.js"
+    module = Path(__file__).parents[2] / "optomech/view/static/shared/recovery.js"
     script = module.read_text() + """
 import assert from 'node:assert/strict';
 const scene = (x,y) => ({elements:[{name:'L1',entry:{position:[x,y,75],yaw_deg:10}}]});

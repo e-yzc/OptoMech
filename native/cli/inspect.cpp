@@ -148,7 +148,9 @@ struct Inspector {
         if (method=="GET") {
             if (path.empty()) client.reply("text/html; charset=utf-8",read_file(assets/"inspect.html"));
             else if (path=="source") client.reply("text/plain; charset=utf-8",yaml);
-            else if (path=="inspect.js" || path=="lighting.js" || path=="three.module.min.js" || path=="OrbitControls.js")
+            else if (path=="studio.css") client.reply("text/css; charset=utf-8",read_file(assets/path));
+            else if (path=="inspect.js" || path=="lighting.js" || path=="studio.js" ||
+                     path=="three.module.min.js" || path=="OrbitControls.js")
                 client.reply("text/javascript; charset=utf-8",read_file(assets/path));
             return;
         }

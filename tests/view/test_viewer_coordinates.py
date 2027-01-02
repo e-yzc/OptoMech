@@ -39,8 +39,8 @@ def test_cylindrical_lens_mesh_extends_beyond_the_clear_aperture():
 @pytest.mark.skipif(not shutil.which("node"), reason="Node.js needed for the viewer's client-side tools")
 def test_catalog_placement_inverts_spacing_and_snaps_to_real_chief_path():
     directory = viewer._PAGE.parent
-    picker = (directory / "projection.js").read_text(encoding="utf-8")
-    drag = (directory / "interaction.js").read_text(encoding="utf-8")
+    picker = (directory / "bench/projection.js").read_text(encoding="utf-8")
+    drag = (directory / "bench/interaction.js").read_text(encoding="utf-8")
     script = drag[drag.index("export function unprojectDiagram"):drag.index("export function installDrag")]
     script += picker[picker.index("function benchPose"):picker.index("export { benchPose")]
     script += """
@@ -97,7 +97,7 @@ def test_schematic_measurements_and_note_pins_use_world_coordinates():
         return html[start:html.index("\n}", start) + 2]
 
     bench = yaml.safe_load(EXAMPLE.read_text())
-    script = viewer._PAGE.with_name("measures.js").read_text().replace("export ", "")
+    script = (viewer._PAGE.parent / "bench/measures.js").read_text().replace("export ", "")
     script += "\n".join(function(f) for f in ("num", "schematicPlace", "previewPosition", "physicalPick", "updateModeHint",
                                                "measurePick", "reading", "showBench", "startNote"))
     constants = next(line for line in html.splitlines() if line.startswith("const SCHEMATIC_ZONE"))
@@ -174,7 +174,7 @@ assert.deepEqual(physicalPick({name:source.name},true).point.toArray(),[15,22,30
 @pytest.mark.skipif(not shutil.which("node"), reason="Node.js needed for the viewer's client-side tools")
 def test_persistent_measurements_follow_drafts_and_survive_reopen():
     html = page_source("index.html")
-    script = viewer._PAGE.with_name("measures.js").read_text()
+    script = (viewer._PAGE.parent / "bench/measures.js").read_text()
     for name in ("num", "previewPosition", "physicalPick", "updateModeHint", "measurePick", "reading", "history"):
         start = html.index(f"function {name}(")
         script += html[start:html.index("\n}", start) + 2] + "\n"

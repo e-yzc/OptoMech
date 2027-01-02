@@ -6,7 +6,7 @@ from viewer_js import _run
 
 
 def test_sampling_modes_manual_verification_and_discard():
-    static = Path(__file__).parents[2] / "optomech/view/static"
+    static = Path(__file__).parents[2] / "optomech/view/static/lens"
     scripts = ["lens.js", "lens-sheet.js", "lens-solver.js"]
     _run("""
 const dlg = {showModal() {this.open = true}, close() {this.open = false}}, app = {}

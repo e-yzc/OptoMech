@@ -55,7 +55,7 @@ def instance(path: Path, *, native: bool = False, silent: bool = False):
 
 
 def _library() -> ctypes.CDLL:
-    return ctypes.CDLL(str(Path(__file__).parents[2] / "viewer.dylib"))
+    return ctypes.CDLL(str(Path(__file__).parents[3] / "viewer.dylib"))
 
 
 def run(server: ThreadingHTTPServer, address: str, desktop: bool) -> None:

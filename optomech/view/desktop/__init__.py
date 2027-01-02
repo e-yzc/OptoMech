@@ -10,7 +10,7 @@ from pathlib import Path
 
 
 def _window(address: str) -> subprocess.Popen:
-    root = Path(__file__).parents[2] / "desktop"
+    root = Path(__file__).parents[3] / "desktop"
     env = os.environ.copy()
     if sys.platform == "win32":
         command = [str(root / "Viewer.exe"), address]

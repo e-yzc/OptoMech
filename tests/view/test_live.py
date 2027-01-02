@@ -9,7 +9,7 @@ import pytest
 
 @pytest.mark.skipif(not shutil.which("node"), reason="Node.js needed for the viewer's client-side tools")
 def test_progress_ignores_fast_polls_and_tracks_overlapping_requests():
-    module = Path(__file__).parents[2] / "optomech/view/static/live.js"
+    module = Path(__file__).parents[2] / "optomech/view/static/bench/live.js"
     script = module.read_text() + """
 import assert from 'node:assert/strict';
 let now = 0, delay, tick;
@@ -46,7 +46,7 @@ assert.equal(tick,null);
 
 @pytest.mark.skipif(not shutil.which("node"), reason="Node.js needed for the viewer's client-side tools")
 def test_live_measurements_defer_until_release_and_reject_stale_traces():
-    module = Path(__file__).parents[2] / "optomech/view/static/live.js"
+    module = Path(__file__).parents[2] / "optomech/view/static/bench/live.js"
     script = module.read_text() + """
 import assert from 'node:assert/strict';
 const callbacks = [], requests = [], delivered = [];
@@ -109,7 +109,7 @@ assert.equal(callbacks.length,0);
 
 @pytest.mark.skipif(not shutil.which("node"), reason="Node.js needed for the viewer's client-side tools")
 def test_field_profile_refines_only_the_current_measurement():
-    module = Path(__file__).parents[2] / "optomech/view/static/live.js"
+    module = Path(__file__).parents[2] / "optomech/view/static/bench/live.js"
     script = module.read_text() + """
 import assert from 'node:assert/strict';
 const timers = new Set(), requests = [], shown = [];
@@ -152,7 +152,7 @@ assert.deepEqual(shown,['fast','full','quick','fast','fast']);
 
 @pytest.mark.skipif(not shutil.which("node"), reason="Node.js needed for the viewer's client-side tools")
 def test_ray_preview_refines_without_delaying_new_motion_or_replacing_undo():
-    module = Path(__file__).parents[2] / "optomech/view/static/live.js"
+    module = Path(__file__).parents[2] / "optomech/view/static/bench/live.js"
     script = module.read_text() + """
 import assert from 'node:assert/strict';
 const timers = new Map(), received = [], requests = [];

@@ -7,10 +7,10 @@ import math
 
 import yaml
 
-from ..parts import catalog
-from ..scene import SceneError
-from ..scene.articulation import ADJUSTMENT_FIELDS
-from ..scene.build import _SOURCE_TYPES
+from ...parts import catalog
+from ...scene import SceneError
+from ...scene.articulation import ADJUSTMENT_FIELDS
+from ...scene.build import _SOURCE_TYPES
 
 OPTIC_KINDS = {"lens", "mirror", "detector", "filter", "beamsplitter", "waveplate", "prism", "grating",
                "block", "faraday_rotator", "polarizer"}

@@ -7,11 +7,11 @@ from typing import NamedTuple
 
 import numpy as np
 
-from ..scene import WAVE_MIN_RAYS, Scene, SceneError, scene_from_dict
-from ..scene.articulation import ADJUSTMENT_FIELDS
-from ..scene.derive import POSE_KEYS
-from ..scene.values import _axis
-from ..scene.yaml_input import load_yaml
+from ...scene import WAVE_MIN_RAYS, Scene, SceneError, scene_from_dict
+from ...scene.articulation import ADJUSTMENT_FIELDS
+from ...scene.derive import POSE_KEYS
+from ...scene.values import _axis
+from ...scene.yaml_input import load_yaml
 from .document_trace import Traced
 from .editing import change_structure, patch_scene
 
@@ -116,7 +116,7 @@ def _resolve_auto_mounts(text: str, moved: set[str]) -> tuple[str, dict | None]:
                  if spec["name"] in moved and "mount_locks" in spec and not ADJUSTMENT_FIELDS.intersection(spec)}
     if not automatic:
         return text, None
-    from ..mechanics.selection import suggest_mounts
+    from ...mechanics.selection import suggest_mounts
 
     scene = _selector_scene(data, automatic)
     locks = {name: {role: spec["mount"].get(role) for role in spec["mount_locks"]}

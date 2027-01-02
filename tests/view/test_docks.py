@@ -11,10 +11,10 @@ pytestmark = pytest.mark.skipif(not shutil.which("node"), reason="Node.js needed
 
 
 def test_dock_layout_defaults_and_saved_positions():
-    script = (STATIC / "docks.js").read_text() + """
+    script = (STATIC / "bench/docks.js").read_text() + """
 import assert from 'node:assert/strict';
 import {readFileSync} from 'node:fs';
-const html = readFileSync('index.html', 'utf8');
+const html = readFileSync('../index.html', 'utf8');
 const tabs = [...html.matchAll(/<button data-tab="(\\w+)"/g)].map(match => match[1]);
 const slots = ['right','right2','bottom','left'];
 const plan = (saved=[]) => dockLayout(tabs,saved,slots);
@@ -33,4 +33,4 @@ assert.equal(plan([{tab:'tolerance',side:'left'}]).find(row => row.tab === 'tole
 assert.equal(restored.find(row => row.tab === 'session').side,'bottom');
 assert.deepEqual(restored.map(row => row.tab).sort(),[...tabs].sort());
 """
-    subprocess.run(["node", "--input-type=module", "-"], cwd=STATIC, input=script, text=True, check=True)
+    subprocess.run(["node", "--input-type=module", "-"], cwd=STATIC / "bench", input=script, text=True, check=True)

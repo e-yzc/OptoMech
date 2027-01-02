@@ -2,7 +2,7 @@
 
 import pytest
 
-from optomech.view.lens_search import solve
+from optomech.view.lens.lens_search import solve
 
 
 @pytest.fixture
@@ -123,8 +123,8 @@ def test_verification_only_cold_case_blocks_trial(reference_lens, setup):
 
 
 def test_review_regressions_match_frozen_temperature_traces(reference_lens, setup):
-    from optomech.view.lens_environment import at_temperature
-    from optomech.view.lens_model import trace
+    from optomech.view.lens.lens_environment import at_temperature
+    from optomech.view.lens.lens_model import trace
 
     p, env = reference_lens
     p.update(D1=8, D2=8)

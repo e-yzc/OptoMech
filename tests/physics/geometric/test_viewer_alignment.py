@@ -8,7 +8,7 @@ import pytest
 import yaml
 
 from optomech.scene import SceneError
-from optomech.view.alignment import align
+from optomech.view.bench.alignment import align
 from optomech.view.documents import _SceneDoc
 
 EXAMPLES = Path(__file__).parents[3] / "examples"

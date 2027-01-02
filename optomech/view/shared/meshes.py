@@ -6,8 +6,8 @@ import json
 import threading
 from collections import OrderedDict
 
-from ..parts import catalog, vendor
-from ..scene import SceneError
+from ...parts import catalog, vendor
+from ...scene import SceneError
 
 
 class MeshStore:
@@ -30,7 +30,7 @@ class MeshStore:
                 if key in self.cache:
                     self.cache.move_to_end(key)
                     return self.cache[key]
-                from ..mechanics import cad
+                from ...mechanics import cad
 
                 if measured:
                     mesh = cad.vendor_mesh(part)

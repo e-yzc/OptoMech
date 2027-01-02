@@ -10,8 +10,8 @@ from optomech import wave
 from optomech.analysis import report
 from optomech.engine.trace import trace
 from optomech.scene import SceneError, scene_from_dict
-from optomech.view.render import beam_hits, beam_report
-from optomech.view.throughput import throughput
+from optomech.view.bench.throughput import throughput
+from optomech.view.shared.render import beam_hits, beam_report
 
 
 def bench():

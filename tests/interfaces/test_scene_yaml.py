@@ -11,7 +11,8 @@ from optomech import SceneError, cli, load_scene
 from optomech.optimize.solver import optimize
 from optomech.scene import load_prescription
 from optomech.scene.yaml_input import load_yaml
-from optomech.view import documents, notes, recording
+from optomech.view import documents, recording
+from optomech.view.shared import notes
 
 _SCENE = """\
 sources:

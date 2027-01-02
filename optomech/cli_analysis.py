@@ -169,7 +169,7 @@ def _cmd_stream(args) -> dict:
 
 def _cmd_trace(args) -> dict:
     if args.png or args.irradiance:
-        from .view.render import png_target, render_irradiance, render_png
+        from .view.shared.render import png_target, render_irradiance, render_png
 
     scene = _load_scene(args.scene, args.rays, args.allow_large)
     png = png_target(args.png, args.scene, args.irradiance[1] if args.irradiance else None) if args.png else None
@@ -215,7 +215,7 @@ def _cmd_fiber_scan(args) -> dict:
 
 
 def _cmd_physical(args) -> dict:
-    from .view.irradiance import physical_image
+    from .view.shared.irradiance import physical_image
 
     widths = {}
     for entry in args.plane_width_mm:
@@ -233,7 +233,7 @@ def _cmd_physical(args) -> dict:
 
 
 def _cmd_diffraction(args) -> dict:
-    from .view.irradiance import diffraction_image
+    from .view.shared.irradiance import diffraction_image
 
     return diffraction_image(_load_scene(args.scene, None, args.allow_large), args.detector, source=args.source, width_mm=args.width_mm,
                              focal_length_mm=args.focal_length_mm, distance_mm=args.distance_mm,
@@ -243,7 +243,7 @@ def _cmd_diffraction(args) -> dict:
 
 
 def _cmd_irradiance(args) -> dict:
-    from .view.irradiance import detector_image
+    from .view.shared.irradiance import detector_image
 
     if args.sequential:
         from .scene import load_prescription
@@ -260,7 +260,7 @@ def _cmd_irradiance(args) -> dict:
 
 
 def _cmd_beam(args) -> dict:
-    from .view.render import beam_hits, beam_report, png_target, render_beam, trace_beam
+    from .view.shared.render import beam_hits, beam_report, png_target, render_beam, trace_beam
 
     scene = _load_scene(args.scene, args.rays, args.allow_large).with_direction(args.detector, args.direction)
     png = png_target(args.png, args.scene) if args.png else None
@@ -275,7 +275,7 @@ def _cmd_beam(args) -> dict:
 def _cmd_optimize(args) -> dict:
     from .optimize.solver import optimize
     from .scene.output import scene_output
-    from .view.render import png_target
+    from .view.shared.render import png_target
 
     try:
         text = Path(args.scene).read_text(encoding="utf-8")

@@ -2,7 +2,7 @@ from pathlib import Path
 
 import pytest
 
-from optomech.view.bench_tolerance import bench_study
+from optomech.view.bench.bench_tolerance import bench_study
 
 TEXT = Path("examples/thermal/housing.yaml").read_text()
 QUICK = dict(mode="detector", method="sensitivity", target="camera", axis="x", halfWidth=.1,

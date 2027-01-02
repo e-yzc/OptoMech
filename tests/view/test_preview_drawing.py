@@ -8,7 +8,7 @@ import pytest
 
 from optomech.engine.trace import trace
 from optomech.scene import load_scene
-from optomech.view import payload
+from optomech.view.bench import payload
 from optomech.view.documents import _SceneDoc
 
 EXAMPLES = Path(__file__).parents[2] / "examples"

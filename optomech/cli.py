@@ -100,7 +100,7 @@ def _workspace_port(args, folder: Path) -> int | None:
 def _cmd_view(args) -> None:
     if (sys.platform == "darwin" and getattr(sys, "frozen", False)
             and sys.argv[1:] in ([], ["--no-browser"], ["--browser"])):
-        from .view.macos import instance
+        from .view.desktop.macos import instance
         from .view.workspace import BUILD_ID
 
         edition = "optics" if BUILD_ID.endswith("-optics") else "full"

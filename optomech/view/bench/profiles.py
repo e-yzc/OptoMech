@@ -4,12 +4,12 @@ from __future__ import annotations
 
 import numpy as np
 
-from .. import wave
-from ..analysis.irradiance import irradiance
-from ..analysis.report import _power, field_limit, fields
-from ..engine.trace import TraceResult, trace
-from ..scene import Scene, SceneError
-from .render import beam_hits, beam_report
+from ... import wave
+from ...analysis.irradiance import irradiance
+from ...analysis.report import _power, field_limit, fields
+from ...engine.trace import TraceResult, trace
+from ...scene import Scene, SceneError
+from ..shared.render import beam_hits, beam_report
 
 
 def field_power_report(hits: dict, *, visibility: bool = False, groups: list[wave.Beamlets] | None = None) -> dict:
@@ -36,7 +36,7 @@ def field_power_report(hits: dict, *, visibility: bool = False, groups: list[wav
 
 def physical_profile(scene: Scene, detector: str, source: str | None, direction: str, *, preview: bool) -> dict:
     """Use the selected plane's physical grid, keeping solver metrics at native resolution."""
-    from ..analysis.physical import physical_optics
+    from ...analysis.physical import physical_optics
 
     if not source:
         raise SceneError("Choose one Gaussian or collimated source for physical optics.")

@@ -2,8 +2,8 @@ from copy import deepcopy
 
 import pytest
 
-from optomech.view.lens_environment import at_temperature, resized_environment, validate_environment
-from optomech.view.lens_model import trace
+from optomech.view.lens.lens_environment import at_temperature, resized_environment, validate_environment
+from optomech.view.lens.lens_model import trace
 
 
 @pytest.fixture
@@ -118,8 +118,8 @@ def test_thermal_least_squares_shared_focus(lens, env, strategy, monkeypatch):
     Their squared spot radius is quadratic in the shared detector gap. Recover
     its exact minimum from three ordinary traces, independent of the solver.
     """
-    from optomech.view import lens_conditions
-    from optomech.view.lens_search import solve
+    from optomech.view.lens import lens_conditions
+    from optomech.view.lens.lens_search import solve
 
     lens.update(T2=90, spec=dict(fields=[[0, 0]], waves=[587.6], primary=1, ww=[1], fw=[1]),
                 adaptive=dict(surfaces=[1, 2], link_groups=True, margin_mm=.02))
@@ -158,7 +158,7 @@ def test_thermal_least_squares_shared_focus(lens, env, strategy, monkeypatch):
 
 
 def test_thermal_multi_variable_bounds_and_aperture_replay(lens, env):
-    from optomech.view.lens_search import solve
+    from optomech.view.lens.lens_search import solve
 
     lens["adaptive"] = dict(surfaces=[1, 2], link_groups=True, margin_mm=.05)
     plan = dict(environment=env, optimization=lens["rays"], verification=61, custom=False,

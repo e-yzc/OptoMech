@@ -12,7 +12,7 @@ def test_coincident_dimension_labels_separate_and_release_their_space(tmp_path):
         pytest.skip("Needs node")
     static = Path(__file__).parents[2] / "optomech/view/static"
     shutil.copyfile(static / "three/three.module.min.js", tmp_path / "three.mjs")
-    script = (static / "labels.js").read_text().replace("from 'three'", "from './three.mjs'")
+    script = (static / "bench/labels.js").read_text().replace("from 'three'", "from './three.mjs'")
     subprocess.run(["node", "--input-type=module", "-"], text=True, check=True, cwd=tmp_path, input=script + """
 import assert from 'node:assert/strict';
 const lines = new Set();

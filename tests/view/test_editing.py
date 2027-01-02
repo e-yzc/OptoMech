@@ -3,8 +3,8 @@ from pathlib import Path
 import pytest
 
 from optomech.scene import SceneError
+from optomech.view.bench.editing import change_structure, patch_scene
 from optomech.view.documents import StaleVersion, _SceneDoc
-from optomech.view.editing import change_structure, patch_scene
 
 SCENE = """# μm
 sources:
@@ -80,7 +80,7 @@ def test_add_tilted_optic(tmp_path):
 def test_grating_fields_and_catalog():
     from optomech.scene import scene_from_dict
     from optomech.scene.yaml_input import load_yaml
-    from optomech.view.editing import catalog_items, change_structure
+    from optomech.view.bench.editing import catalog_items, change_structure
 
     gratings = [item for item in catalog_items() if item["kind"] == "grating"]
     assert gratings
@@ -308,7 +308,7 @@ def test_delete_rejects_dependencies_and_invalid_targets(tmp_path):
 
 
 def test_delete_preserves_unrelated_yaml():
-    from optomech.view.editing import delete_components
+    from optomech.view.bench.editing import delete_components
 
     text = "elements: [{name: A}, {name: B}, {name: C}] # keep\n"
     assert delete_components(text, ["A", "C"]) == "elements: [ {name: B}, ] # keep\n"

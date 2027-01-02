@@ -12,7 +12,7 @@ pytestmark = pytest.mark.skipif(not shutil.which("node"), reason="Node.js needed
 
 def run_panels(check):
     static = viewer._PAGE.parent
-    script = (static / "analysis.js").read_text() + (static / "profile.js").read_text().replace(
+    script = (static / "bench/analysis.js").read_text() + (static / "bench/profile.js").read_text().replace(
         "import { floatingProfile } from './floating.js';", "const floatingProfile = () => () => {};")
     script += """
 import assert from 'node:assert/strict';

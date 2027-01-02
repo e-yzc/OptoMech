@@ -14,11 +14,9 @@ import yaml
 
 from ..parts import catalog
 from ..scene import SceneError
-from . import notes
 from .assets import THREE_MODULES, interface_files, page_source, revision
-from .documents import StaleVersion, _SceneDoc, _SessionDoc
-from .editing import HARDWARE, catalog_items
-from .payload import (
+from .bench.editing import HARDWARE, catalog_items
+from .bench.payload import (
     _clean,
     clean_drawing,
     detector_readouts,
@@ -28,8 +26,10 @@ from .payload import (
     ray_path,
     ray_payload,
 )
+from .documents import StaleVersion, _SceneDoc, _SessionDoc
 from .recording import RecordingError
 from .responses import RAY_FORMAT, _edit_notes, _measurement, _notes_for, drawing_bytes
+from .shared import notes
 from .workspace import BUILD_ID, Workspace
 
 _PAGE = Path(__file__).parent / "static" / "index.html"
@@ -43,7 +43,7 @@ def _local_origins(port: int) -> set[str]:
 def _handler(library: Workspace | None, single: _SceneDoc | _SessionDoc | None,
              device: str, rays: int | None, allow_large: bool):
     """Share workspace routing between the local server and the browser worker."""
-    from .meshes import MeshStore
+    from .shared.meshes import MeshStore
 
     meshes = MeshStore()
 
@@ -103,7 +103,7 @@ def _handler(library: Workspace | None, single: _SceneDoc | _SessionDoc | None,
             try:
                 if library is not None:
                     if url.path == "/lens.html":
-                        self._send(_PAGE.with_name("lens.html").read_bytes(), "text/html; charset=utf-8")
+                        self._send((_PAGE.parent / "lens/lens.html").read_bytes(), "text/html; charset=utf-8")
                         return
                     if (url.path.startswith("/lens") or url.path in ("/studio.js", "/studio.css")) and (
                         asset := interface_files().get(url.path)
@@ -112,7 +112,7 @@ def _handler(library: Workspace | None, single: _SceneDoc | _SessionDoc | None,
                         self._send(asset.read_bytes(), mime + "; charset=utf-8")
                         return
                     if url.path == "/instrument.css":
-                        self._send(_PAGE.with_name("instrument.css").read_bytes(), "text/css; charset=utf-8")
+                        self._send((_PAGE.parent / "shared/instrument.css").read_bytes(), "text/css; charset=utf-8")
                         return
                     notices = _PAGE.with_name("licenses.txt")
                     if url.path == "/licenses.txt" and notices.is_file():
@@ -177,7 +177,7 @@ def _handler(library: Workspace | None, single: _SceneDoc | _SessionDoc | None,
                     self._json(catalog_items())
                 elif route == "/api/lens-foci" and isinstance(doc, _SceneDoc):
                     from ..scene.elements import _build_element
-                    from .payload import focal_offsets
+                    from .bench.payload import focal_offsets
 
                     part = arg("part")
                     if not part or catalog.load_part(part)["kind"] != "lens":
@@ -272,12 +272,12 @@ def _handler(library: Workspace | None, single: _SceneDoc | _SessionDoc | None,
                     return
                 doc, route = self._route(url.path)
                 if route == "/api/align" and isinstance(doc, _SceneDoc):
-                    from .alignment import align
+                    from .bench.alignment import align
 
                     self._json(_clean(align(doc, request, version)))
                     return
                 if route == "/api/tolerance" and isinstance(doc, _SceneDoc):
-                    from .bench_tolerance import run_bench_study
+                    from .bench.bench_tolerance import run_bench_study
 
                     self._json(run_bench_study(doc, request, version))
                     return

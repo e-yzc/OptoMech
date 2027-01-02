@@ -13,7 +13,7 @@ from optomech.view.assets import page_source
 def test_workspace_drafts_and_locks_follow_rename_and_clear_on_delete():
     static = Path(__file__).parents[2] / "optomech/view/static"
     home = page_source("home.html")
-    script = (static / "recovery.js").read_text() + (static / "components.js").read_text()
+    script = (static / "shared/recovery.js").read_text() + (static / "shared/components.js").read_text()
     script += home[home.index("const designBase"):home.index("function openDesign")]
     script += """
 import assert from 'node:assert/strict';
@@ -127,7 +127,7 @@ for (const standalone of [false,true]) {
 def test_lock_changes_sync_and_undo_preserves_other_windows():
     static = Path(__file__).parents[2] / "optomech/view/static"
     viewer = page_source("index.html")
-    script = (static / "components.js").read_text()
+    script = (static / "shared/components.js").read_text()
     script += viewer[viewer.index("const pendingHistory"):viewer.index("function previewPosition(")]
     script += viewer[viewer.index("function restorePending("):viewer.index("function draftEntries(")]
     script += """

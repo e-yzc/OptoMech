@@ -8,7 +8,7 @@ import pytest
 import yaml
 
 from optomech.scene import SceneError
-from optomech.view.editing import editable_defaults, numeric_draft, patch_scene
+from optomech.view.bench.editing import editable_defaults, numeric_draft, patch_scene
 
 
 @pytest.mark.parametrize("group,kind,changes", [
@@ -40,7 +40,7 @@ def test_catalog_specs_are_not_defaults():
 @pytest.mark.skipif(not shutil.which("node"), reason="Node.js needed for client-side alignment")
 def test_incident_rays_and_mount():
     static = Path(__file__).parents[2] / "optomech/view/static"
-    script = (static / "alignment.js").read_text() + """
+    script = (static / "bench/alignment.js").read_text() + """
 import assert from 'node:assert/strict';
 const data = {
   sources:[{name:'laser',first_ray:0}],rays:[[0],[0]],surface_elements:['cube','cube','other'],

@@ -47,7 +47,7 @@ assert _optomech_native.read_catalog(str(catalog.CATALOG_DIR)) == catalog._sourc
 for name in ("scene/SCENE.md", "scene/guide/polarization.md", "view/static/index.html", "view/static/catalog.html",
              "view/static/three/three.module.min.js", "view/static/three/LICENSE",
              "view/static/three/OrbitControls.js", "view/static/three/CSS2DRenderer.js",
-             "view/static/mounts.js", "view/static/mounts.css", "parts/materials.yaml"):
+             "view/static/bench/mounts.js", "view/static/bench/mounts.css", "parts/materials.yaml"):
     assert root.joinpath(name).is_file(), name
 vendors = {v: len(catalog.list_parts(vendor=v)) for v in catalog.vendors()}
 assert vendors.get("Thorlabs", 0) > 500 and vendors.get("Generic", 0) > 900, vendors

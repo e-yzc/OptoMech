@@ -133,7 +133,7 @@ def test_optimization_png_shows_the_same_grouped_wavefront_as_the_target(monkeyp
     import yaml
 
     from optomech.optimize.solver import optimize
-    from optomech.view import render
+    from optomech.view.shared import render
 
     titles = []
 

@@ -3,9 +3,9 @@
 import numpy as np
 import pytest
 
-from optomech.view.lens_formula import Formula
-from optomech.view.lens_model import parameter_value, with_parameters
-from optomech.view.lens_search import solve
+from optomech.view.lens.lens_formula import Formula
+from optomech.view.lens.lens_model import parameter_value, with_parameters
+from optomech.view.lens.lens_search import solve
 
 
 @pytest.fixture

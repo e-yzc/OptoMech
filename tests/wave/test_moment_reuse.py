@@ -7,7 +7,7 @@ import pytest
 
 from optomech import scene_from_dict, trace, wave
 from optomech.analysis.report import fields, wave_report
-from optomech.view.profiles import profile
+from optomech.view.bench.profiles import profile
 
 grids = import_module("optomech.wave.moments")
 

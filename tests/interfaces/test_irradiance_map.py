@@ -9,7 +9,7 @@ from physics_bench import call, gaussian, monitor
 from optomech import scene_from_dict, trace
 from optomech.cli import main
 from optomech.scene import SceneError
-from optomech.view.render import beam_hits
+from optomech.view.shared.render import beam_hits
 
 PLATE = Path(__file__).parents[2] / "examples/plates/splitter.yaml"
 
@@ -181,7 +181,7 @@ def test_dark_port_over_field_budget_has_no_power_estimate_or_image(tmp_path, ca
 
     from optomech import wave
     from optomech.analysis import report
-    from optomech.view.render import render_beam
+    from optomech.view.shared.render import render_beam
 
     path, png = tmp_path / "dark.yaml", tmp_path / "dark.png"
     data = _michelson_data(back=False, d1=LAM / 4)
@@ -218,7 +218,7 @@ def test_dark_port_over_field_budget_has_no_power_estimate_or_image(tmp_path, ca
 def test_backward_profile_plots_the_waist_on_the_positive_axis(tmp_path, monkeypatch):
     import numpy as np
 
-    from optomech.view import render
+    from optomech.view.shared import render
 
     src = gaussian(0.04, rays=500, position=[10, 0, 0], axis=[-1, 0, 0])
     scene = scene_from_dict({"sources": [src], "elements": [monitor(0)]})
@@ -243,8 +243,8 @@ def test_directional_beam_and_irradiance_keep_full_trace_polarization():
     from physics_bench import window
 
     from optomech.analysis.pupil import sample_pupil
-    from optomech.view.irradiance import detector_image
-    from optomech.view.render import beam_report
+    from optomech.view.shared.irradiance import detector_image
+    from optomech.view.shared.render import beam_report
 
     # Successive bare faces at Brewster incidence discriminate between tracking s/p light
     # and averaging their powers independently at each face.
@@ -297,7 +297,7 @@ def test_beam_cli_and_mcp_explain_the_selected_beams_resolution(tmp_path, capsys
 def test_beam_reports_missing_and_degenerate_beamlets_for_the_selected_source():
     from physics_bench import det
 
-    from optomech.view.render import beam_report
+    from optomech.view.shared.render import beam_report
 
     scene = scene_from_dict({"sources": [gaussian(.5, rays=200), gaussian(.5, rays=200, name="other")],
                              "elements": [det(50)]})

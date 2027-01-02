@@ -6,11 +6,11 @@ import math
 
 import numpy as np
 
-from ..engine.trace import TraceResult, trace
-from ..scene import Scene, SceneError, scene_from_dict
-from ..scene.values import _axis, frame_from_axis
-from ..scene.yaml_input import load_yaml
-from .documents import _build_scene, _mount_draft, _resolve_auto_mounts, _SceneDoc
+from ...engine.trace import TraceResult, trace
+from ...scene import Scene, SceneError, scene_from_dict
+from ...scene.values import _axis, frame_from_axis
+from ...scene.yaml_input import load_yaml
+from ..documents import _build_scene, _mount_draft, _resolve_auto_mounts, _SceneDoc
 from .editing import patch_scene
 
 
@@ -147,8 +147,8 @@ def _calculate(data, request, start, direction, wavelength):
     axis = np.array(_axis(entry, "alignment"))
     transverse = np.array(frame_from_axis(direction)[:2])
     if motion in ("tilt", "xy"):
-        from ..mechanics import table_geometry
-        from ..scene.articulation import adjustment_limits
+        from ...mechanics import table_geometry
+        from ...scene.articulation import adjustment_limits
 
         limits = adjustment_limits(el, (table_geometry(base) or {}).get("top_z", 0.))
         keys = ("adjust_yaw_deg", "adjust_pitch_deg") if turning else ("adjust_x_mm", "adjust_y_mm")

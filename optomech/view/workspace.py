@@ -16,9 +16,9 @@ import yaml
 
 from ..scene import SceneError, check_rays, scene_from_dict, set_rays
 from ..scene.yaml_input import load_yaml
-from . import notes
 from .assets import STATIC
 from .documents import _SceneDoc
+from .shared import notes
 
 # Capture the bundled viewer build once. An in-place app update can replace
 # the HTML and stamp on disk while the old server is still running.

@@ -65,24 +65,28 @@ def project():
         archive.write(HERE / "backend.py", "backend.py")
         lens = styled_page("lens.html")
         for src in re.findall(r'<script src="\./([\w-]+\.js)"></script>', lens):
-            script = (STATIC / src).read_text(encoding="utf8")
+            script = (STATIC / "lens" / src).read_text(encoding="utf8")
             lens = lens.replace(f'<script src="./{src}"></script>', f"<script>{script}</script>")
-        archive.writestr("optomech/view/static/lens.html", lens)
+        archive.writestr("optomech/view/static/lens/lens.html", lens)
     return encoded(stream.getvalue())
 
 
 def styled_page(name):
-    from optomech.view.assets import page_source
+    from optomech.view.assets import interface_files, page_source
 
     page = page_source(name)
-    for stylesheet in STATIC.glob("*.css"):
+    for stylesheet in interface_files().values():
+        if stylesheet.suffix != ".css":
+            continue
         css = stylesheet.read_text(encoding="utf8")
         page = page.replace(f'<link rel="stylesheet" href="./{stylesheet.name}">', f"<style>{css}</style>")
-    studio = (STATIC / "studio.js").read_text(encoding="utf8")
+    studio = (STATIC / "shared/studio.js").read_text(encoding="utf8")
     return page.replace('<script src="./studio.js"></script>', f"<script>{studio}</script>")
 
 
 def editor():
+    from optomech.view.assets import interface_files
+
     def modules(text):
         return re.sub(r"""\bfrom\s+(['"])\./""", r"from \1optomech/", text)
 
@@ -90,7 +94,8 @@ def editor():
     page = page.replace("</head>", "<style>#preview{display:none}</style></head>")
     match = re.search('<script type="importmap">(.*?)</script>', page, re.S)
     paths = {key: STATIC / name for key, name in json.loads(match[1])["imports"].items()}
-    paths.update({"optomech/" + path.name: path for path in STATIC.glob("*.js") if not path.stem.startswith("lens")})
+    paths.update({"optomech/" + path.name: path for path in interface_files().values()
+                  if path.suffix == ".js" and path.parent.name in ("bench", "shared")})
     imports = {key: "data:text/javascript;base64," + encoded(modules(path.read_text(encoding="utf8")).encode())
                for key, path in paths.items()}
     return page.replace(match[1], json.dumps({"imports": imports})).replace(

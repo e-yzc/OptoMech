@@ -4,8 +4,8 @@ import pytest
 import yaml
 from physics_bench import CHIEF_ONLY, det
 
-from optomech.view import notes
 from optomech.view import server as viewer
+from optomech.view.shared import notes
 
 
 def _document(path, elements, *, polarized=False):

@@ -22,13 +22,12 @@ from ..parts import catalog
 from ..scene import Scene, SceneError
 from ..scene.articulation import ADJUSTMENT_FIELDS
 from ..scene.yaml_input import load_yaml
-from . import notes
-from .document_trace import Preview as Preview
-from .document_trace import StaleVersion as StaleVersion
-from .document_trace import Traced as Traced
-from .document_trace import _build_scene, _Drawing, _drawing_order, _trace_yaml
-from .document_trace import trace_document as trace_document
-from .draft import (
+from .bench.document_trace import Preview as Preview
+from .bench.document_trace import StaleVersion as StaleVersion
+from .bench.document_trace import Traced as Traced
+from .bench.document_trace import _build_scene, _Drawing, _drawing_order, _trace_yaml
+from .bench.document_trace import trace_document as trace_document
+from .bench.draft import (
     _QUICK_FIELD_RAYS,
     _apply_drafts,
     _detach_draft,
@@ -42,12 +41,13 @@ from .draft import (
     _sample_drawing,
     _selector_scene,
 )
-from .draft import SavedEdit as SavedEdit
-from .editing import change_structure, delete_components, numeric_draft, paste_components, patch_scene
-from .payload import build_payload, complete_collisions
-from .replay import ReplayDoc as ReplayDoc
-from .replay import StepSequence as StepSequence
-from .replay import _SessionDoc as _SessionDoc
+from .bench.draft import SavedEdit as SavedEdit
+from .bench.editing import change_structure, delete_components, numeric_draft, paste_components, patch_scene
+from .bench.payload import build_payload, complete_collisions
+from .shared import notes
+from .shared.replay import ReplayDoc as ReplayDoc
+from .shared.replay import StepSequence as StepSequence
+from .shared.replay import _SessionDoc as _SessionDoc
 
 
 class _SceneDoc:

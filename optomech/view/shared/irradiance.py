@@ -6,12 +6,12 @@ from io import BytesIO
 from pathlib import Path
 from typing import TYPE_CHECKING
 
-from ..analysis.irradiance import irradiance
-from ..engine.trace import trace
-from ..scene import Scene, SceneError
+from ...analysis.irradiance import irradiance
+from ...engine.trace import trace
+from ...scene import Scene, SceneError
 
 if TYPE_CHECKING:
-    from ..sequential.design import PreparedPrescription
+    from ...sequential.design import PreparedPrescription
 
 
 def detector_image(scene: Scene | PreparedPrescription, detector: str, *, png_path: str | None = None, blocking: bool = True,
@@ -51,7 +51,7 @@ def physical_image(scene: Scene, detector: str, *, source: str, width_mm: float 
                    solver: str = "auto", output_width_mm: float | None = None, plane_widths_mm: dict[str, float] | None = None,
                    png_path: str | None = None, tolerance: float | None = None, max_samples: int | None = None) -> dict:
     """Share a compact report across CLI and MCP, keeping the complex grid in Python."""
-    from ..analysis.physical import physical_optics
+    from ...analysis.physical import physical_optics
 
     target = _new_png(png_path)
     image = physical_optics(scene, detector, source=source, width_mm=width_mm, samples=samples, padding=padding,
@@ -80,8 +80,8 @@ def diffraction_image(scene: Scene, detector: str, *, source: str, width_mm: flo
     """Compute central cuts in a virtual Fourier or Fresnel plane downstream of one pupil."""
     import numpy as np
 
-    from ..analysis.diffraction import _backend, _grid_size, focus, fresnel
-    from ..analysis.pupil import sample_pupil
+    from ...analysis.diffraction import _backend, _grid_size, focus, fresnel
+    from ...analysis.pupil import sample_pupil
 
     target = _new_png(png_path)
     if (distance_mm is None) == (focal_length_mm is None):
@@ -123,7 +123,7 @@ def diffraction_image(scene: Scene, detector: str, *, source: str, width_mm: flo
                 f"At '{detector}' + {distance_mm:g} mm the padded boundary contains "
                 f"{image.boundary_power_fraction:.3g} of transmitted power. Increase padding and check for wraparound.")
     if mfd_um is not None:
-        from ..analysis.fiber import fiber_overlap
+        from ...analysis.fiber import fiber_overlap
 
         report["fiber"] = fiber_overlap(image, mfd_um)
     if radius_mm is not None:

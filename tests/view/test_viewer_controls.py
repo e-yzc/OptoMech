@@ -163,7 +163,7 @@ def test_interactive_large_beam_defers_only_grid_measurement(monkeypatch):
 
 
 def test_linked_surface_follows_pose_and_invalidates_on_replacement():
-    script = viewer._PAGE.with_name("measures.js").read_text().replace("export ", "")
+    script = (viewer._PAGE.parent / "bench/measures.js").read_text().replace("export ", "")
     _run(script + """
     const lens = {name:'lens',type:'lens',part:'first',entry:{axis:[1,0,0]},position:[4,0,1]};
     const data = {elements:[lens]}, drafts = new Map();
@@ -186,7 +186,7 @@ def test_linked_surface_follows_pose_and_invalidates_on_replacement():
 
 
 def test_optimizer_checkboxes_preserve_scene_limits_and_selected_motions():
-    script = viewer._PAGE.with_name("optimizer.js").read_text().replace("export ", "")
+    script = (viewer._PAGE.parent / "bench/optimizer.js").read_text().replace("export ", "")
     _run(script + """
     const nodes = {}, checks = new Map();
     const mount={height_range_mm:[70,90],reachable:true,adjust_range_deg:3};
@@ -254,7 +254,7 @@ def test_parts_report_does_not_treat_missing_prices_as_a_total():
 
 @pytest.mark.skipif(not shutil.which("node"), reason="Node.js needed for viewer tools")
 def test_profile_fit_and_independent_line_ranges():
-    script = (viewer._PAGE.parent / "profile.js").read_text()
+    script = (viewer._PAGE.parent / "bench/profile.js").read_text()
     functions = script[script.index("const threshold"):script.index("function heatmap")]
     subprocess.run(["node", "--input-type=module", "-"], input=functions + """
 import assert from 'node:assert/strict';

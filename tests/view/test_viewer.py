@@ -18,8 +18,8 @@ from physics_bench import EXAMPLE
 
 from optomech.engine.trace import ghost_orders, trace
 from optomech.scene import scene_from_dict
-from optomech.view import notes
 from optomech.view import server as viewer
+from optomech.view.shared import notes
 
 CLIPPED = EXAMPLE.with_name("clipped_beam.yaml")
 ISOLATOR = EXAMPLE.with_name("isolator.yaml")
@@ -43,7 +43,7 @@ def expander_payload(expander):
 
 
 def test_schematic_without_cad(expander, expander_payload, monkeypatch):
-    from optomech.view import payload
+    from optomech.view.bench import payload
 
     monkeypatch.setattr(payload.analysis, "cad_available", lambda: False)
     monkeypatch.setattr(payload, "_has_body", lambda _: pytest.fail("unexpected vendor body lookup"))

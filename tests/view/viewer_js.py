@@ -6,7 +6,7 @@ import subprocess
 import pytest
 
 from optomech.view import server as viewer
-from optomech.view.assets import page_source
+from optomech.view.assets import interface_files, page_source
 
 
 def run_js(modules, check):
@@ -19,7 +19,7 @@ const handlers = {};
 const window = {addEventListener(type,fn) { handlers[type] = fn; }};
 """
     for name in modules:
-        script += (directory / name).read_text().replace("import * as THREE from 'three';", "")
+        script += interface_files()["/" + name].read_text().replace("import * as THREE from 'three';", "")
     subprocess.run(["node", "--input-type=module", "-"], input=script + check, text=True, cwd=directory, check=True)
 
 
@@ -33,6 +33,6 @@ def _run(js):
 
 
 def _function(name):
-    source = viewer._PAGE.with_name("lighting.js").read_text(encoding="utf-8") if name == "wavelengthRGB" else HTML
+    source = (viewer._PAGE.parent / "shared/lighting.js").read_text(encoding="utf-8") if name == "wavelengthRGB" else HTML
     start = source.index(f"function {name}(")
     return source[start:source.index("\n}", start) + 2]

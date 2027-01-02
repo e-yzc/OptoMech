@@ -12,11 +12,11 @@ from typing import Any
 
 import numpy as np
 
-from ..analysis.field_quality import FieldReport, Preview
-from ..analysis.irradiance import Irradiance
-from ..engine.trace import TraceResult
-from ..scene import Scene, SceneError, surface_sag_xy
-from ..scene.output import check_output
+from ...analysis.field_quality import FieldReport, Preview
+from ...analysis.irradiance import Irradiance
+from ...engine.trace import TraceResult
+from ...scene import Scene, SceneError, surface_sag_xy
+from ...scene.output import check_output
 
 
 def _wavelength_rgb(nm: float) -> tuple[float, float, float]:
@@ -184,7 +184,7 @@ def render_png(scene: Scene, res: TraceResult, path: str | Path, max_rays: int =
 
 def render_optimization(problem, start, end, history, path: str | Path) -> Path:
     """Before and after of an optimization: where the rays land on each target detector, and the merit per iteration."""
-    from ..optimize.residuals import measure as target_measure
+    from ...optimize.residuals import measure as target_measure
 
     plt = _pyplot()
     detectors = list(dict.fromkeys((t.at, t.source) for t in problem.targets))
@@ -227,10 +227,10 @@ def trace_beam(scene: Scene, batch_size: int | None, memory_mb: int | None, *, b
                device: str = "auto") -> TraceResult:
     """Share the beam command's trace selection with MCP."""
     if batch_size is None and memory_mb is None:
-        from ..engine.trace import trace
+        from ...engine.trace import trace
 
         return trace(scene, device=device, block=block, wave=True)
-    from ..engine.stream import trace_coherent
+    from ...engine.stream import trace_coherent
 
     return trace_coherent(scene, batch_size=2048 if batch_size is None else batch_size,
                           memory_mb=memory_mb, block=block)
@@ -245,7 +245,7 @@ def beam_hits(scene: Scene, res: TraceResult, detector: str, source: str | None 
         raise SceneError(f"'{source}' is not a source of this scene; those are {list(res.chief_ray_ids)}")
     hits = res.detector_hits.get(detector)
     if hits is not None and len(scene.sources) > 1:
-        from .payload import _source_of
+        from ..bench.payload import _source_of
 
         # beam_source identifies only surviving beamlets. Ray ids identify every contributor,
         # including geometric sources and sources that lost their beamlets.
@@ -275,7 +275,7 @@ def beam_hits(scene: Scene, res: TraceResult, detector: str, source: str | None 
 def beam_report(hits: dict, res: TraceResult, detector: str, source: str | None, *,
                 field_quality: str = "full", on_preview: Preview | None = None) -> dict:
     """Report a selected beam. Progressive sends the fast measurements to on_preview before fitting."""
-    from ..analysis.report import _power, fiber_block, field_diagnostics, fields, wave_report
+    from ...analysis.report import _power, fiber_block, field_diagnostics, fields, wave_report
 
     quality = FieldReport(field_quality, on_preview)
     wave = wave_report(hits, fields(res), quality=quality)
@@ -293,9 +293,9 @@ def render_beam(scene: Scene, hits: dict, detector: str, path: str | Path, *, re
                 result: TraceResult | None = None) -> Path:
     """The traced field at a detector: its intensity in the detector plane with the fibre mode if it has one,
     the beam along the detector axis through its waist (in air, without the optics around it), and its profiles."""
-    from .. import wave
-    from ..analysis.measures import fields, measured_beam
-    from ..analysis.report import fiber_report, field_limit
+    from ... import wave
+    from ...analysis.measures import fields, measured_beam
+    from ...analysis.report import fiber_report, field_limit
 
     groups = fields(result).groups(hits) if result is not None else wave.groups(hits)
     reason = field_limit(groups)

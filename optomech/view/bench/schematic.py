@@ -8,10 +8,10 @@ from typing import NamedTuple
 
 import numpy as np
 
-from ..engine import kernels as K
-from ..engine.trace import TraceResult
-from ..parts import materials
-from ..scene import Element, Scene
+from ...engine import kernels as K
+from ...engine.trace import TraceResult
+from ...parts import materials
+from ...scene import Element, Scene
 from .ray_details import _segment_fates
 
 
@@ -31,7 +31,7 @@ def focal_offsets(el: Element, wavelength_nm: float) -> tuple[float, float] | No
     # Neither a line focus nor two different meridional foci are a point.
     if any(s.cylinder or s.curvature_y is not None or s.kind != "refract" for s in el.surfaces):
         return None
-    from ..parts.generic import focal_lengths
+    from ...parts.generic import focal_lengths
 
     radii = [1 / s.curvature if s.curvature else math.inf for s in el.surfaces]
     gaps = [b-a for a, b in zip(el.face_z, el.face_z[1:])]

@@ -128,7 +128,7 @@ def physical_optics(detector: str, source: str, width_mm: float | None = None,
     tolerance to a relative threshold and max_samples to a grid side limit. png_path writes a new
     irradiance image in the reported frame. allow_large overrides the ray memory guard.
     """
-    from .view.irradiance import physical_image
+    from .view.shared.irradiance import physical_image
 
     return physical_image(_traceable(scene_yaml, scene_path, None, allow_large), detector, source=source,
                           width_mm=width_mm, samples=samples, padding=padding, png_path=png_path,
@@ -152,7 +152,7 @@ def pupil_diffraction(detector: str, source: str, width_mm: float, focal_length_
     allow_large=True traces even where the rays would take more memory than a trace takes without asking (about 4 GB,
     estimated from the ray counts); without it such a scene is refused, with the estimate, and nothing is traced.
     """
-    from .view.irradiance import diffraction_image
+    from .view.shared.irradiance import diffraction_image
 
     return diffraction_image(_traceable(scene_yaml, scene_path, None, allow_large), detector, source=source, width_mm=width_mm,
                              focal_length_mm=focal_length_mm, distance_mm=distance_mm, samples=samples, padding=padding,
@@ -178,7 +178,7 @@ def detector_irradiance(detector: str, scene_yaml: str | None = None, scene_path
     allow_large=True traces even where the rays would take more memory than a trace takes without asking (about 4 GB,
     estimated from the ray counts); without it such a scene is refused, with the estimate, and nothing is traced.
     """
-    from .view.irradiance import detector_image
+    from .view.shared.irradiance import detector_image
 
     if sequential:
         from .sequential.design import PreparedPrescription
@@ -218,7 +218,7 @@ def beam_profile(detector: str, scene_yaml: str | None = None, scene_path: str |
     allow_large=True traces even where the rays would take more memory than a trace takes without asking (about 4 GB,
     estimated from the ray counts); without it such a scene is refused, with the estimate, and nothing is traced.
     """
-    from .view.render import beam_hits, beam_report, png_target, render_beam, trace_beam
+    from .view.shared.render import beam_hits, beam_report, png_target, render_beam, trace_beam
 
     check_field_quality(field_quality)
     scene = _traceable(scene_yaml, scene_path, rays, allow_large).with_direction(detector, direction)

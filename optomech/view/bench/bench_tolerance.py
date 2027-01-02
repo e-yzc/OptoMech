@@ -4,8 +4,8 @@ import math
 
 import yaml
 
-from ..scene.yaml_input import load_yaml
-from ..tolerancing import ToleranceStudy
+from ...scene.yaml_input import load_yaml
+from ...tolerancing import ToleranceStudy
 
 
 def _number(request, key, *, floor=-math.inf):

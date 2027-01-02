@@ -6,7 +6,7 @@ import pytest
 
 from optomech import mechanics, scene_from_dict, summarize, trace
 from optomech.scene import SceneError, prism_corners
-from optomech.view.payload import _prism_mesh
+from optomech.view.bench.payload import _prism_mesh
 
 TRIANGLE = [[-10.0, -5.0], [10.0, -5.0], [0.0, 12.0]]
 

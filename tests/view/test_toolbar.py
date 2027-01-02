@@ -11,7 +11,7 @@ pytestmark = pytest.mark.skipif(not shutil.which("node"), reason="Node.js needed
 
 
 def run_js(check):
-    script = "import assert from 'node:assert/strict';\n" + (STATIC / "tools.js").read_text()
+    script = "import assert from 'node:assert/strict';\n" + (STATIC / "bench/tools.js").read_text()
     subprocess.run(["node", "--input-type=module", "-"], input=script + check, text=True, cwd=STATIC, check=True)
 
 

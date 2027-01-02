@@ -9,7 +9,7 @@ import pytest
 
 @pytest.mark.skipif(not shutil.which("node"), reason="Node.js needed for viewer controls")
 def test_trial_requires_keep_and_never_overwrites_newer_edits():
-    script = (Path(__file__).parents[2] / "optomech/view/static/optimizer.js").read_text()
+    script = (Path(__file__).parents[2] / "optomech/view/static/bench/optimizer.js").read_text()
     script += """
 import assert from 'node:assert/strict';
 const nodes={},controls=new Map();
@@ -89,7 +89,7 @@ assert.ok($('optRun').disabled);
 
 @pytest.mark.skipif(not shutil.which("node"), reason="Node.js needed for viewer controls")
 def test_search_chart_tracks_rays_and_handles_missing_measurements():
-    script = (Path(__file__).parents[2] / "optomech/view/static/optimizer.js").read_text()
+    script = (Path(__file__).parents[2] / "optomech/view/static/bench/optimizer.js").read_text()
     script += """
 import assert from 'node:assert/strict';
 function h(tag,attrs={},...children) {

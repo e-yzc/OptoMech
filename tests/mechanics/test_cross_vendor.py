@@ -7,7 +7,7 @@ from optomech import SceneError, mechanics, scene_from_dict
 from optomech.mechanics.selection import installed_scene, suggest_mounts
 from optomech.parts import catalog
 from optomech.parts.interfaces import support_error
-from optomech.view.editing import change_mounts
+from optomech.view.bench.editing import change_mounts
 
 TABLE = {"part": "MB4560/M", "corner": [-12.5, -12.5]}
 STACK = {"optic_mount": "13-787", "post": "TR30/M", "post_holder": "PH30/M", "base": "BA1S/M"}

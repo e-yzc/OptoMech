@@ -8,7 +8,7 @@ from pathlib import Path
 import numpy as np
 import pytest
 
-from optomech.view import payload
+from optomech.view.bench import payload
 from optomech.view.documents import StaleVersion, _SceneDoc
 
 MOVE = {"op": "save", "entries": [{"group": "elements", "name": "L1", "changes": {"position": [51, 0, 75]}}]}

@@ -14,9 +14,10 @@ import yaml
 
 from optomech.engine.trace import trace
 from optomech.scene import scene_from_dict
-from optomech.view import notes, recording
+from optomech.view import recording
 from optomech.view import server as viewer
 from optomech.view.documents import StaleVersion
+from optomech.view.shared import notes
 
 
 def _record(folder, k: int, tool: str = "get_part", ok: bool = True) -> None:

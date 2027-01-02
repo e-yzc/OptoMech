@@ -6,8 +6,8 @@ import numpy as np
 import pytest
 
 from optomech.scene import SceneError
+from optomech.view.bench.profiles import profile
 from optomech.view.documents import _SceneDoc
-from optomech.view.profiles import profile
 from optomech.view.workspace import Workspace
 
 EXAMPLES = Path(__file__).parents[2] / "examples"

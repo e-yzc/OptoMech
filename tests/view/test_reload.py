@@ -1,6 +1,7 @@
 """Viewer code revisions and document revisions have independent lifetimes."""
 
 import json
+import re
 import shutil
 import subprocess
 from pathlib import Path
@@ -14,13 +15,19 @@ from optomech.view.workspace import Workspace
 def test_module_discovery_and_revision(tmp_path, monkeypatch):
     monkeypatch.setattr(assets, "STATIC", tmp_path)
     (tmp_path / "index.html").write_text("first")
+    (tmp_path / "bench").mkdir()
     before = assets.revision()
     (tmp_path / "unrelated.yaml").write_text("private")
-    (tmp_path / "link.js").symlink_to(tmp_path / "unrelated.yaml")
+    (tmp_path / "bench/link.js").symlink_to(tmp_path / "unrelated.yaml")
     assert assets.revision() == before
-    (tmp_path / "component.js").write_text("export const component = true")
+    (tmp_path / "bench/component.js").write_text("export const component = true")
     assert assets.revision() != before
     assert list(assets.interface_files()) == ["/component.js"]
+    (tmp_path / "lens").mkdir()
+    (tmp_path / "lens/component.js").touch()
+    with pytest.raises(ValueError, match="Duplicate viewer asset"):
+        assets.interface_files()
+    (tmp_path / "lens/component.js").unlink()
     (tmp_path / "inline").mkdir()
     (tmp_path / "index.html").write_text("<!-- @include panel.html -->\n// @include events.js")
     (tmp_path / "inline/panel.html").write_text("<button></button>")
@@ -90,7 +97,7 @@ def test_wait_for_stable_python_and_keep_last_working_server(monkeypatch):
 
 @pytest.mark.skipif(not shutil.which("node"), reason="Node.js needed for viewer module checks")
 def test_interface_watcher_waits_for_stable_assets_and_retries_deferred_reload():
-    module = Path(__file__).parents[2] / "optomech/view/static/live.js"
+    module = Path(__file__).parents[2] / "optomech/view/static/bench/live.js"
     script = module.read_text() + """
 import assert from 'node:assert/strict';
 let attempts = 0;
@@ -103,3 +110,12 @@ await check('new');
 assert.equal(attempts,2);
 """
     subprocess.run(["node", "--input-type=module"], input=script, text=True, check=True)
+
+
+def test_pages_and_modules_resolve_local_assets():
+    published = assets.interface_files()
+    sources = {name: assets.page_source(name) for name in ("index.html", "home.html", "lens.html")}
+    sources.update({url: path.read_text(encoding="utf8") for url, path in published.items() if url.endswith(".js")})
+    for source, text in sources.items():
+        for filename in re.findall(r"""['"]\./([\w-]+\.(?:js|css))['"]""", text):
+            assert "/" + filename in published, (source, filename)

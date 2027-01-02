@@ -7,11 +7,11 @@ from typing import Any
 
 import numpy as np
 
-from ..analysis import report as analysis
-from ..engine import kernels as K
-from ..engine.trace import TraceResult
-from ..scene import Scene, SceneError
-from .geometry import _clean
+from ...analysis import report as analysis
+from ...engine import kernels as K
+from ...engine.trace import TraceResult
+from ...scene import Scene, SceneError
+from ..shared.geometry import _clean
 
 
 def _source_of(res: TraceResult) -> tuple[np.ndarray, list[str]]:
@@ -33,7 +33,7 @@ STOPS = (K.BLOCKED, K.RING, K.EDGE_STOP, K.FROM_BEHIND, K.ABSORBED, K.EVANESCENT
 def ray_status(scene: Scene, res: TraceResult, ids) -> dict[int, tuple[str | None, str, bool]]:
     """One summary per launch. Mixed means its children ended in different ways.
     The viewer filters individual paths with _segment_fates, including the shared path to each split."""
-    from .._native import native
+    from ..._native import native
 
     firsts, names = _source_of(res)
     phase = [k for k, s in enumerate(scene.traced_surfaces) if s.kind in ("phase", "phase_mirror")]
@@ -57,7 +57,7 @@ def _segment_fates(res: TraceResult, rows: np.ndarray) -> list[list[str]]:
     only on the common prefix (also for coincident paths). Clipping can happen anywhere along
     an otherwise arriving or escaping path, so carry it forward before walking back.
     """
-    from .._native import native
+    from ..._native import native
 
     masks = native.viewer_fates(res.seg_ray, res.seg_bounce, res.seg_start, res.seg_end,
                                 res.seg_status, res.seg_clipped, rows)
@@ -76,7 +76,7 @@ def _branches(res: TraceResult, rows: np.ndarray, scene: Scene | None = None) ->
     directed endpoints before display rounding, even if just one child survives. Coincident polarization
     copies are the same line. A moved or missing line must orphan the pin, never select a sibling by index.
     """
-    from .._native import native
+    from ..._native import native
 
     # Multi-order gratings may have just one propagating order at this wavelength.
     orders = [] if scene is None else [i for i, s in enumerate(scene.traced_surfaces) if len(s.orders) > 1]
@@ -153,7 +153,7 @@ def ray_path(scene: Scene, res: TraceResult, ray_id: int) -> dict:
         ends_opl.append(start_opl + n * length)
         row["path_opl_mm"] = round(ends_opl[-1], 5)
         rows.append(row)
-    from .._native import native
+    from ..._native import native
 
     starts = res.seg_opl[m]
     parents = native.viewer_parents(res.seg_bounce[m], np.array([r["from_mm"] for r in rows]),

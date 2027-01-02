@@ -7,7 +7,7 @@ import pytest
 from physics_bench import CHIEF_ONLY
 
 from optomech import scene_from_dict, trace
-from optomech.view.payload import build_payload
+from optomech.view.bench.payload import build_payload
 
 
 def _payload(kind, angle, azimuth):

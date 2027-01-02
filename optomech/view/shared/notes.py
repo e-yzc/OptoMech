@@ -41,7 +41,7 @@ from typing import Any
 
 import yaml
 
-from ..scene.yaml_input import load_yaml
+from ...scene.yaml_input import load_yaml
 
 ANCHOR_KINDS = ("element", "point", "ray")
 _TEXT_MAX = 20000

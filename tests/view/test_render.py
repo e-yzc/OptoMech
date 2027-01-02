@@ -14,7 +14,7 @@ from physics_bench import CHIEF_ONLY, call, det, gaussian
 from optomech.cli import main
 from optomech.engine.trace import trace
 from optomech.scene import SceneError, scene_from_dict
-from optomech.view import render
+from optomech.view.shared import render
 
 WINDOW = {"name": "W", "type": "lens", "position": [50, 0, 0], "r1": 1e9, "r2": -1e9, "thickness": 10,
           "diameter": 25, "material": 1.5, "axis": [1, 0, 0]}

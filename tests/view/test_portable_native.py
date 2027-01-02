@@ -90,7 +90,7 @@ assert report["detectors"]["fiber_out"]["wave"]["coupling"] > 0
 
 @pytest.mark.skipif(sys.platform != "darwin", reason="macOS app lifetime")
 def test_menu_app_reuses_live_port_and_recovers_after_exit(tmp_path, monkeypatch):
-    from optomech.view import macos
+    from optomech.view.desktop import macos
 
     path = tmp_path / "viewer.port"
     path.write_text("1234")
@@ -158,7 +158,7 @@ def test_desktop_window_lifetime(monkeypatch, exit_code):
 def test_desktop_reopen_and_silent_duplicate(tmp_path, monkeypatch):
     from unittest.mock import Mock
 
-    from optomech.view import macos
+    from optomech.view.desktop import macos
 
     library = Mock()
     monkeypatch.setattr(macos, "_library", lambda: library)

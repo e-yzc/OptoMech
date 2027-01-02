@@ -11,8 +11,8 @@ pytestmark = pytest.mark.skipif(not shutil.which("node"), reason="Node.js needed
 
 
 def test_scene_tree():
-    script = (STATIC / "scene-tree.js").read_text()
-    script += (STATIC / "components.js").read_text()
+    script = (STATIC / "bench/scene-tree.js").read_text()
+    script += (STATIC / "shared/components.js").read_text()
     script += """
 import assert from 'node:assert/strict';
 const window={addEventListener(){},frameElement:{dataset:{lockKey:'test'}}};

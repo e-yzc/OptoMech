@@ -6,7 +6,7 @@ import pytest
 from physics_bench import CHIEF_ONLY
 
 from optomech import scene_from_dict
-from optomech.view.payload import focal_offsets
+from optomech.view.bench.payload import focal_offsets
 
 
 def _guide(**spec):

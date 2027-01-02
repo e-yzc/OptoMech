@@ -6,7 +6,7 @@ import pytest
 
 from optomech import scene_from_dict
 from optomech.engine.trace import trace
-from optomech.view import payload
+from optomech.view.bench import payload
 
 
 def _draw(rays, position, yaw):

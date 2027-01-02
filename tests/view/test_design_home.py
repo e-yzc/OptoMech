@@ -11,8 +11,8 @@ import yaml
 from optomech import cli
 from optomech.scene import SceneError
 from optomech.view import workspace
+from optomech.view.bench.editing import patch_scene
 from optomech.view.documents import _SceneDoc
-from optomech.view.editing import patch_scene
 
 
 def test_packaged_workspace_reuse(tmp_path, monkeypatch):

@@ -8,7 +8,7 @@ import pytest
 from optomech.engine.trace import ghost_orders, trace
 from optomech.scene import SceneError, scene_from_dict, set_rays
 from optomech.scene.yaml_input import load_yaml
-from optomech.view import document_trace
+from optomech.view.bench import document_trace
 from optomech.view.documents import _SceneDoc
 
 EXAMPLES = Path(__file__).parents[2] / "examples"

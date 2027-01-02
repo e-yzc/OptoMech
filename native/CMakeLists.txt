@@ -123,7 +123,9 @@ if(OPTOMECH_STANDALONE)
         target_link_libraries(optomech-native PRIVATE ws2_32 shell32)
     endif()
     set(static "../optomech/view/static")
-    install(FILES ${static}/inspect.html ${static}/inspect.js ${static}/lighting.js ${static}/three/three.module.min.js
+    install(FILES ${static}/inspector/inspect.html ${static}/inspector/inspect.js
+                  ${static}/shared/lighting.js ${static}/shared/studio.js ${static}/shared/studio.css
+                  ${static}/three/three.module.min.js
                   ${static}/three/OrbitControls.js ${static}/three/LICENSE DESTINATION share/optomech/inspect)
     set_target_properties(optomech-native PROPERTIES OUTPUT_NAME optomech)
     if(CMAKE_SYSTEM_NAME STREQUAL "Linux")

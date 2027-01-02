@@ -15,27 +15,27 @@ from dataclasses import asdict
 
 import numpy as np
 
-from .. import mechanics, wave
-from ..analysis import report as analysis
-from ..analysis.report import collision_check, summarize
-from ..engine.trace import TraceResult
-from ..parts import catalog, vendor
-from ..scene import Scene
-from ..scene.articulation import adjustment_limits
+from ... import mechanics, wave
+from ...analysis import report as analysis
+from ...analysis.report import collision_check, summarize
+from ...engine.trace import TraceResult
+from ...parts import catalog, vendor
+from ...scene import Scene
+from ...scene.articulation import adjustment_limits
+from ..shared.geometry import _BODY as _BODY
+from ..shared.geometry import _clean as _clean
+from ..shared.geometry import _depth as _depth
+from ..shared.geometry import _lens_mesh as _lens_mesh
+from ..shared.geometry import _polarization_of as _polarization_of
+from ..shared.geometry import _prism_mesh as _prism_mesh
+from ..shared.geometry import _profile as _profile
+from ..shared.geometry import _radius as _radius
+from ..shared.geometry import _record_file as _record_file
+from ..shared.geometry import _span as _span
+from ..shared.geometry import _surface_rows as _surface_rows
+from ..shared.geometry import _wedge_mesh as _wedge_mesh
+from ..shared.geometry import record_summary as record_summary
 from .editing import editable_defaults
-from .geometry import _BODY as _BODY
-from .geometry import _clean as _clean
-from .geometry import _depth as _depth
-from .geometry import _lens_mesh as _lens_mesh
-from .geometry import _polarization_of as _polarization_of
-from .geometry import _prism_mesh as _prism_mesh
-from .geometry import _profile as _profile
-from .geometry import _radius as _radius
-from .geometry import _record_file as _record_file
-from .geometry import _span as _span
-from .geometry import _surface_rows as _surface_rows
-from .geometry import _wedge_mesh as _wedge_mesh
-from .geometry import record_summary as record_summary
 from .ray_details import SEGMENT_STATUS as SEGMENT_STATUS
 from .ray_details import STOPS as STOPS
 from .ray_details import _branches, _segment_fates
@@ -110,7 +110,7 @@ def ghost_payload(res: TraceResult, ids: np.ndarray, max_ghosts: int = 2000, *, 
     ghost_info: list[list[int]] = []
     ghosts_drawn = None
     if res.ghost_segments:  # ghost rays of the same rays, drawn apart, up to max_ghosts segments
-        from .._native import native
+        from ..._native import native
 
         g = res.ghost_segments
         lines, info, total, drawn, rays, orders = native.viewer_ghosts(
@@ -135,7 +135,7 @@ def ghost_payload(res: TraceResult, ids: np.ndarray, max_ghosts: int = 2000, *, 
 def ray_payload(scene: Scene, res: TraceResult, max_rays: int = 400, max_ghosts: int = 2000,
                 *, schematic: bool = True, packed: bool = False) -> dict:
     """Ray layers without building the bench or report. Physical-only previews leave diagram layers empty."""
-    from .._native import native
+    from ..._native import native
 
     ids, m, segments, info = native.viewer_segments(
         res.seg_ray, res.seg_surface, res.seg_bounce, res.seg_start, res.seg_end,
@@ -169,7 +169,7 @@ def ray_payload(scene: Scene, res: TraceResult, max_rays: int = 400, max_ghosts:
 
 
 def _spots(res: TraceResult, max_spot: int) -> dict:
-    from .._native import native
+    from ..._native import native
 
     spots = {}
     for name, hits in res.detector_hits.items():
@@ -213,7 +213,7 @@ def _shape_payload(s: mechanics.Shape, *, vendor: bool) -> dict:
 
 def mount_geometry(scene: Scene) -> dict:
     """A complete preview since placing one base can change another's hole or orientation."""
-    from ..mechanics.primitives import primitive_collisions
+    from ...mechanics.primitives import primitive_collisions
 
     built = mechanics.build(scene)
     return {"shapes": [_shape_payload(s, vendor=False) for s in built["shapes"]],

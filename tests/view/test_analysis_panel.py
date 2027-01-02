@@ -6,7 +6,7 @@ from pathlib import Path
 
 import pytest
 
-SCRIPT = (Path(__file__).parents[2] / "optomech/view/static/analysis.js").read_text()
+SCRIPT = (Path(__file__).parents[2] / "optomech/view/static/bench/analysis.js").read_text()
 
 
 @pytest.mark.skipif(not shutil.which("node"), reason="Node.js needed for viewer interactions")

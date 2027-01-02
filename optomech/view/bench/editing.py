@@ -6,10 +6,10 @@ import math
 
 import yaml
 
-from ..parts import catalog
-from ..scene import SceneError
-from ..scene.articulation import ADJUSTMENT_FIELDS
-from ..scene.yaml_input import load_yaml
+from ...parts import catalog
+from ...scene import SceneError
+from ...scene.articulation import ADJUSTMENT_FIELDS
+from ...scene.yaml_input import load_yaml
 from .numeric_edits import HARDWARE as HARDWARE
 from .numeric_edits import OPTIC_KINDS, SOURCE_FIELDS, _literal, _mapping, _put, _root, _value_end
 from .numeric_edits import can_patch_data as can_patch_data

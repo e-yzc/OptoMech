@@ -239,6 +239,10 @@ elements:
         try:
             base = process.stdout.readline().strip()
             assert base.startswith("http://127.0.0.1:")
+            for asset in ("inspect.js", "lighting.js", "studio.js", "studio.css", "three.module.min.js", "OrbitControls.js"):
+                with urlopen(base + asset, timeout=10) as response:
+                    assert response.headers.get_content_type() == ("text/css" if asset.endswith(".css") else "text/javascript")
+                    assert response.read(), asset
             headers = {"Origin": base.rsplit("/", 2)[0], "X-OptoMech": "inspect"}
             for command in ("preview", "evaluate"):
                 req = Request(base + command, data=(EXAMPLES / "fiber_to_fiber.yaml").read_bytes(), headers=headers)

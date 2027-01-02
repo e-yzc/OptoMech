@@ -7,11 +7,11 @@ import threading
 from pathlib import Path
 from typing import Protocol
 
-from ..parts import catalog
-from ..scene import SceneError
-from .document_trace import StaleVersion, Traced, _trace_yaml
-from .payload import _clean
-from .recording import Session
+from ...parts import catalog
+from ...scene import SceneError
+from ..bench.document_trace import StaleVersion, Traced, _trace_yaml
+from ..bench.payload import _clean
+from ..recording import Session
 
 
 class StepSequence(Protocol):

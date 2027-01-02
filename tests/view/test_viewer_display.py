@@ -251,7 +251,7 @@ def test_diagnostic_targets_link_the_post_rather_than_the_missed_mirror():
 
 
 def test_detector_changes_use_saved_radii_and_same_power_basis():
-    source = viewer._PAGE.with_name("analysis.js").read_text(encoding="utf-8")
+    source = (viewer._PAGE.parent / "bench/analysis.js").read_text(encoding="utf-8")
     _run(_function("num") + "\n" + source.replace("export function", "function") + """
     const saved = {power:.8, rms_radius_mm:.004, centroid_mm:[0,1]};
     const draft = {power:.9, rms_radius_mm:.031, centroid_mm:[.1,1]};
@@ -280,7 +280,7 @@ def test_schematic_keeps_the_clipped_chief_and_both_edges_without_a_ray_fan():
     assert any(seg[:6] == row[:6] and surf == -2 for seg, (_, surf, _) in
                zip(data["segments"], data["seg_info"], strict=True))
     sample = {k: data[k] for k in ("schematic_rays", "schematic_fates", "schematic_blocks", "sources")}
-    module = (viewer._PAGE.parent / "schematic.js").read_text(encoding="utf-8")
+    module = (viewer._PAGE.parent / "bench/schematic.js").read_text(encoding="utf-8")
     _run(module.replace("export function", "function") + "\nconst data = " + json.dumps(sample) + """
     const draw = (chief,edges) => schematicPaths(data,chief,edges,new Map(),()=>true);
     const {rows,blocks} = draw(true,true);
@@ -301,7 +301,7 @@ def test_schematic_keeps_the_clipped_chief_and_both_edges_without_a_ray_fan():
 
 
 def test_schematic_one_edge_can_stop_while_the_other_arrives():
-    from optomech.view.payload import schematic_rays
+    from optomech.view.bench.payload import schematic_rays
 
     scene = scene_from_dict({
         "sources": [dict(name="beam", type="collimated", position=[0, 0, 0], axis=[1, 0, 0],
@@ -318,7 +318,7 @@ def test_schematic_one_edge_can_stop_while_the_other_arrives():
 
 @pytest.mark.parametrize("sign", [1, -1])
 def test_schematic_obstacle_stops_only_one_margin_before_the_first_optic(sign):
-    from optomech.view.payload import schematic_rays
+    from optomech.view.bench.payload import schematic_rays
 
     scene = scene_from_dict({
         "sources": [dict(name="beam", type="collimated", position=[0, 0, 0], axis=[1, 0, 0],
@@ -340,7 +340,7 @@ def test_schematic_obstacle_stops_only_one_margin_before_the_first_optic(sign):
 
 
 def test_schematic_beam_tint_crosses_at_the_projected_waist():
-    module = (viewer._PAGE.parent / "schematic.js").read_text(encoding="utf-8")
+    module = (viewer._PAGE.parent / "bench/schematic.js").read_text(encoding="utf-8")
     _run(module.replace("export function", "function") + """
     const rows = [[0,0,0,80,0,0,530,0,0], [0,5,0,80,-5,0,530,0,1], [0,-5,0,80,5,0,530,0,1]];
     const draw = () => diagramTriangles(rows,([x,y,z]) => [x/2,y,z], () => [0,1,0]);
@@ -373,7 +373,7 @@ def test_schematic_beam_tint_crosses_at_the_projected_waist():
 
 
 def test_schematic_lens_profile():
-    module = (viewer._PAGE.parent / "schematic.js").read_text(encoding="utf-8")
+    module = (viewer._PAGE.parent / "bench/schematic.js").read_text(encoding="utf-8")
     _run(module.replace("export function", "function") + """
     const lens = (...radii) => lensProfile(radii.map(radius_mm => ({radius_mm})));
     const doublet = lens(62.75,-45.71,-128.23);
