@@ -100,12 +100,13 @@ def _workspace_port(args, folder: Path) -> int | None:
 
 def _cmd_view(args) -> None:
     if (sys.platform == "darwin" and getattr(sys, "frozen", False)
-            and sys.argv[1:] in ([], ["--no-browser"])):
+            and sys.argv[1:] in ([], ["--no-browser"], ["--browser"])):
         from .view.macos import instance
         from .view.workspace import BUILD_ID
 
         edition = "optics" if BUILD_ID.endswith("-optics") else "full"
-        with instance(Path.home() / ".optomech" / f"{edition}.port") as publish:
+        path = Path.home() / ".optomech" / f"{edition}.port"
+        with instance(path, native=not args.browser, silent=args.no_browser) as publish:
             if publish is not None:
                 _start_view(args, publish)
         return
@@ -141,6 +142,7 @@ def _start_view(args, publish=None) -> None:
     try:
         serve(args.scene, port=port, rays=args.rays, device=args.device, session=args.session,
               allow_large=args.allow_large, workspace=folder, open_browser=folder is not None and not args.no_browser,
+              desktop=bool(getattr(sys, "frozen", False) and folder and not (args.browser or args.no_browser)),
               watch=args.standalone and source_checkout(), on_port=publish, field_quality=args.field_quality)
     except OSError as exc:
         if exc.errno == errno.EADDRINUSE:
@@ -369,7 +371,9 @@ def main(argv: list[str] | None = None) -> int:
     v = sub.add_parser("view", aliases=["edit", "gui"], help="open the design workspace, a scene or a recorded session")
     v.set_defaults(func=_cmd_view)
     v.add_argument("--workspace", type=Path, metavar="DIR", help="design library (default saved home or ~/OptoMech)")
-    v.add_argument("--no-browser", action="store_true", help="serve the workspace without opening a browser")
+    launch = v.add_mutually_exclusive_group()
+    launch.add_argument("--no-browser", action="store_true", help="serve the workspace without opening a window")
+    launch.add_argument("--browser", action="store_true", help="use the default browser instead of the desktop window")
     v.add_argument("scene", nargs="?", default=None)
     v.add_argument("--session", default=None, metavar="DIR",
                    help="replay an agent session recorded by optomech.view.recording, call by call")

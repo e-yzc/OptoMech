@@ -1,10 +1,32 @@
 # OptoMech
 
-**Open-source software for optical design, simulation and optimization with fast, native ray-tracing and optimizer**
-Build a free-space setup with real optomechanical components on an optical table or prescribe a lens assembly and optimize surfaces and spaces.
-Both editors save YAML files that you can manipulate from the command line or Python, with AI-integration and scriptable workflows in mind.
+OptoMech is open-source software for optical design, ray tracing and optimization. Design a lens assembly or build a free-space optical bench with real mounts, posts and detectors. Both editors save YAML files that you can use from Python, the command line or an AI agent.
 
 [Open the wiki](https://e-yzc.github.io/OptoMech/) · [Get started](docs/site/index.md) · [Browse the examples](examples/)
+
+## Downloads and builds
+
+[Download the published v0.1.0 HTML editor](https://github.com/e-yzc/OptoMech/releases/download/v0.1.0/OptoMech.html)
+or [compare editions](https://e-yzc.github.io/OptoMech/download/).
+
+To build the current source, install [uv](https://docs.astral.sh/uv/) and a C++17 compiler.
+From the repository root, run one command for the edition you want.
+
+| Edition | Command | Output |
+| --- | --- | --- |
+| Desktop with CAD | `uv run build.py desktop` | `dist/` |
+| Desktop without CAD | `uv run build.py desktop-lite` | `dist/optics/` |
+| Offline editor | `uv run build.py html` | `dist/OptoMech.html` |
+| Offline optical inspector | `uv run build.py html-lite` | `dist/OptoMech-Optics.html` |
+| Standalone CLI | `uv run build.py cli` | `dist/cli/` |
+| CLI with editor, MCP and diffraction | `uv run build.py cli-tools` | `dist/cli-tools/` |
+| CLI with tools and CAD | `uv run build.py cli-cad` | `dist/cli-cad/` |
+
+Build native editions on the target OS and CPU. Windows desktop builds also need the .NET SDK
+and .NET Framework 4.8 targeting pack. For HTML builds, activate the
+[Emscripten SDK](https://emscripten.org/docs/getting_started/downloads.html) (tested with 5.0.3).
+The first build needs network access for dependencies. Use `uv run build.py all --dry-run` to
+preview the commands or `uv run build.py all` to build all seven locally. Neither publishes releases.
 
 ## Bench Builder
 

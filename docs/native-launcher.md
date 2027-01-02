@@ -1,9 +1,15 @@
 # Native launcher
 
-The download page at `/OptoMech/download/` selects macOS arm64 or Intel, Windows x64,
-or Linux x86-64. It offers manual choices when the browser cannot identify the CPU.
-Both Macs use ZIP archives containing an app. Windows gets an executable and Linux
-gets a tarball preserving the executable permission.
+The [download page](site/download.html) offers the published HTML editor and
+individual source builds. Run `uv run build.py desktop` for the full desktop
+app or `uv run build.py desktop-lite` for the optics-only app. These packages
+run directly. On Windows the builder needs the .NET SDK and .NET Framework 4.8
+targeting pack.
+
+## Optional download launcher
+
+The separate bootstrap launcher is for release packaging and local rehearsals.
+The rest of this section describes its behavior when a runtime is hosted.
 
 Each small launcher contains its runtime URL and SHA-256 digest. On first use it
 downloads the packaged native viewer, verifies it before extraction or execution
@@ -32,10 +38,26 @@ The launcher checks an Ed25519 signature, the platform and the increasing releas
 sequence, then verifies the SHA-256 digest of the downloaded runtime. It installs
 the complete GUI, engine and CAD bundle together in a separate directory.
 
-On macOS the crosshair in the menu bar stays visible while the server runs.
-Choose **Open OptoMech** or double-click the app again to open another tab
-on the same server. **Quit OptoMech** stops the server for all its tabs.
+## Desktop window
+
+The first download shows progress in a browser tab. You can close that tab once
+OptoMech opens. The workspace runs in its own window using WebKit on macOS,
+WebView2 on Windows or WebKitGTK 4.1 on Linux. Linux uses the system
+`/usr/bin/python3` with PyGObject and GTK 3. If the webview or WebGL 2 is
+unavailable, the workspace opens in your default browser.
+
+Pass `--browser` to the packaged executable to use your browser directly.
+Use `--no-browser` to run the server without opening a window. The CLI and
+standalone HTML editions still use the browser. Designs on disk are shared.
+Browser preferences and local storage are separate from the desktop window.
+
+On macOS, double-click the running app or choose **Open OptoMech** from the
+crosshair menu to bring the window forward. **Open in Browser** opens the same
+server in your browser. Save changes in all windows before closing the desktop
+window or choosing **Quit OptoMech**. Both stop the server for all tabs.
 The CAD and optics-only editions each run their own server.
+
+## Restarting after an update
 
 When **Update ready** appears, save edits, choose **Quit OptoMech** and reopen
 the same launcher. Closing a browser tab alone leaves the server running. No

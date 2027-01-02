@@ -169,11 +169,10 @@ def preview(port):
             base = f"http://127.0.0.1:{server.server_port}"
             package = build(site, base, preview_key())
             index = site / "download/index.html"
-            index.parent.mkdir(exist_ok=True)
-            page = (ROOT / "docs/site/download.html").read_text(encoding="utf-8").replace(BASE, base)
-            lines = [line for line in page.splitlines() if base not in line or package.name in line]
-            index.write_text("\n".join(lines).replace("Download OptoMech", "Download OptoMech · Local preview"),
-                             encoding="utf-8")
+            page = index.read_text(encoding="utf-8")
+            link = f'<p><a class="primary" href="../{package.name}">Download local launcher</a></p>'
+            index.write_text(page.replace("<!-- Local launcher preview -->", link)
+                             .replace("Download OptoMech", "Download OptoMech · Local preview"), encoding="utf-8")
             print(f"{base}/download/", flush=True)
             server.serve_forever()
 

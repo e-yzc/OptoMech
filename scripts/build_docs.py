@@ -132,12 +132,12 @@ def contents(current):
         f"<h2>{heading}</h2>" + "".join(link(name) for name in names)
         for heading, names in SECTIONS.items()
     )
-    return f"""<nav aria-label="Documentation">{groups}
+    return f"""<nav aria-label="Documentation"><a href="download/index.html">Download OptoMech ↓</a>
+<a href="{REPO}">GitHub repository ↗</a>{groups}
 <a href="{REPO}/blob/main/optomech/scene/SCENE.md">Scene format ↗</a>
 <a href="{REPO}/blob/main/docs/commands.md">CLI reference ↗</a>
 <a href="{REPO}/blob/main/docs/known-limits.md">Model limits ↗</a>
-<a href="{REPO}/blob/main/docs/known-issues.md">Known issues ↗</a>
-<a href="{REPO}">GitHub ↗</a></nav>"""
+<a href="{REPO}/blob/main/docs/known-issues.md">Known issues ↗</a></nav>"""
 
 
 def diagram(name):
@@ -220,6 +220,10 @@ def render(source, directory):
         download = f"""<a href="{filename}" download="{filename}" title="{filename}">
 <svg width="16" height="16" viewBox="0 0 16 16" aria-hidden="true" fill="none"
 stroke="currentColor" stroke-width="1.5"><path d="M8 1v9m-4-4 4 4 4-4M2 10v4h12v-4"/></svg>Download YAML</a>"""
+        source_url = f"{REPO}/blob/main/examples/{DOWNLOADS[name].as_posix()}"
+        if not any(link.get("href") == source_url for link in article.iter("a")):
+            download = (f'<div class="example-links"><a href="{source_url}">View example on GitHub ↗</a>'
+                        f'{download}</div>')
         if name in SCENES:
             article.insert(2, diagram(name))
     elif name == "index":
@@ -267,6 +271,8 @@ def build(directory):
     (directory / f"{INDEXNOW_KEY}.txt").write_text(INDEXNOW_KEY, encoding="utf-8")
     copyfile(CONTENT / "style.css", directory / "style.css")
     copyfile(CONTENT / "optic.svg", directory / "optic.svg")
+    (directory / "download").mkdir(exist_ok=True)
+    copyfile(CONTENT / "download.html", directory / "download/index.html")
     # Only the portable skill and its example belong in the download.
     with ZipFile(directory / "optomech-skill.zip", "w", compression=ZIP_DEFLATED) as archive:
         for path in ("SKILL.md", "agents/openai.yaml", "assets/clipped_beam.yaml"):
@@ -279,6 +285,7 @@ def build(directory):
     sources = [CONTENT / f"{name}.md" for name in LABELS if name != "validation"]
     pages = dict(render(source, directory) for source in [*sources, ROOT / "docs/validation.md"])
     sitemap = ET.Element("urlset", xmlns="http://www.sitemaps.org/schemas/sitemap/0.9")
+    ET.SubElement(ET.SubElement(sitemap, "url"), "loc").text = BASE + "download/"
     for page, tree in pages.items():
         ET.SubElement(ET.SubElement(sitemap, "url"), "loc").text = BASE + page
         for item in tree.iter():

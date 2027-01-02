@@ -74,7 +74,8 @@ func (page *startup) progress(done, total int64) {
 func (page *startup) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 	w.Header().Set("Cache-Control", "no-store")
 	if page.ready.Load() {
-		http.Redirect(w, r, "http://localhost:8765/", http.StatusFound)
+		fmt.Fprint(w, header, `<p>OptoMech is running. You can close this tab.</p>
+<a style="color:#80caff" href="http://localhost:8765/">Open in browser</a>`)
 		return
 	}
 	done, total := page.done.Load(), page.total.Load()

@@ -1,4 +1,4 @@
-"""Windowless entry point for the bundled browser workspace."""
+"""Entry point for the bundled desktop workspace."""
 
 import multiprocessing
 import os

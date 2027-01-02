@@ -172,7 +172,6 @@ func (c *channel) launch(current release, args []string) error {
 		return err
 	}
 	if page != nil {
-		args = []string{"--no-browser"}
 		go page.waitForWorkspace()
 	}
 	cmd := exec.Command(executable, args...)

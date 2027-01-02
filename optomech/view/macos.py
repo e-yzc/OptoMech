@@ -1,4 +1,4 @@
-"""Process lifetime for the macOS browser app."""
+"""Process lifetime for the macOS desktop app."""
 
 import ctypes
 import threading
@@ -11,7 +11,7 @@ from uuid import uuid4
 
 
 @contextmanager
-def instance(path: Path):
+def instance(path: Path, *, native: bool = False, silent: bool = False):
     """Serialize simultaneous Finder/launcher starts, including on ephemeral ports."""
     import fcntl
 
@@ -27,7 +27,16 @@ def instance(path: Path):
                 handle.seek(0)
                 port = handle.read().strip()
                 if port.isdecimal() and 0 < int(port) <= 65535:
-                    webbrowser.open_new_tab(f"http://localhost:{port}/?tab={uuid4()}")
+                    if silent:
+                        yield None
+                        return
+                    if native:
+                        app = _library()
+                        app.reopen_viewer.argtypes = [ctypes.c_int]
+                        app.reopen_viewer.restype = None
+                        app.reopen_viewer(int(port))
+                    else:
+                        webbrowser.open_new_tab(f"http://localhost:{port}/?tab={uuid4()}")
                     yield None
                     return
                 if time.monotonic() > deadline:
@@ -45,10 +54,14 @@ def instance(path: Path):
             handle.truncate(0)
 
 
-def run(server: ThreadingHTTPServer, address: str) -> None:
+def _library() -> ctypes.CDLL:
+    return ctypes.CDLL(str(Path(__file__).parents[2] / "viewer.dylib"))
+
+
+def run(server: ThreadingHTTPServer, address: str, desktop: bool) -> None:
     # CDLL releases the GIL while AppKit dispatches events on the main thread.
-    app = ctypes.CDLL(str(Path(__file__).parents[2] / "viewer.dylib"))
-    app.run_viewer.argtypes = [ctypes.c_char_p]
+    app = _library()
+    app.run_viewer.argtypes = [ctypes.c_char_p, ctypes.c_int]
     app.run_viewer.restype = None
     app.stop_viewer.argtypes = []
     app.stop_viewer.restype = None
@@ -62,7 +75,7 @@ def run(server: ThreadingHTTPServer, address: str) -> None:
     worker = threading.Thread(target=listen)
     worker.start()
     try:
-        app.run_viewer(address.encode("ascii"))
+        app.run_viewer(address.encode("ascii"), desktop)
     finally:
         server.shutdown()
         worker.join()

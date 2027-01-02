@@ -52,6 +52,17 @@ const controlsO = new OrbitControls(ortho, renderer.domElement);
 controlsP.zoomSpeed = controlsO.zoomSpeed = 3;
 controlsO.enableRotate = false; controlsO.enabled = false; controlsO.screenSpacePanning = true;
 let controls = controlsP;
+// Wheel deltas are CSS units. Cancel OrbitControls' integer display-density
+// divisor so a Retina trackpad travels as far as a standard display.
+function wheelZoomSpeed(mode, density) {
+  const pixels = mode === 1 ? 16 : mode === 2 ? 100 : 1;
+  return 6 * pixels * Math.max(1, Math.floor(density));
+}
+renderer.domElement.addEventListener('wheel', event => {
+  controls.zoomSpeed = wheelZoomSpeed(event.deltaMode, devicePixelRatio);
+}, {capture:true, passive:true});
+// Keep drag and touch sensitivity independent of the wheel and scroll gestures.
+renderer.domElement.addEventListener('wheel', () => { controls.zoomSpeed = 3; }, {passive:true});
 let content = new THREE.Group(); scene.add(content);
 const overlay = new THREE.Group(); scene.add(overlay);      // hover and selection boxes, the picked ray
 const measureGroup = new THREE.Group(); scene.add(measureGroup);

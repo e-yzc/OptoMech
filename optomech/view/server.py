@@ -91,7 +91,7 @@ class _LoopbackServer(ThreadingHTTPServer):
 
 def serve(scene_path: str | None, port: int = 8765, rays: int | None = None, device: str = "auto", on_ready=None,
           session: str | None = None, allow_large: bool = False, on_port=None, workspace: Path | None = None,
-          open_browser: bool = False, watch: bool = False, history: dict | None = None,
+          open_browser: bool = False, desktop: bool = False, watch: bool = False, history: dict | None = None,
           listener: int | None = None, field_quality: str | None = None) -> None:
     """Display a scene file or, with `session` (a folder written by optomech.view.recording), a recorded session.
     allow_large: trace a scene or replay step even where its rays would take more memory than check_rays allows.
@@ -146,7 +146,7 @@ def serve(scene_path: str | None, port: int = 8765, rays: int | None = None, dev
     what = library.root if library else scene_path or f"session {session}"
     address = f"http://localhost:{port}{query}"
     print(f"OptoMech viewer: {address}  (watching {what}; Ctrl+C to stop)", file=sys.stderr, flush=True)
-    if open_browser:
+    if open_browser and not desktop:
         threading.Thread(target=webbrowser.open, args=(address,), daemon=True).start()
     if on_port:
         on_port(port)
@@ -156,7 +156,11 @@ def serve(scene_path: str | None, port: int = 8765, rays: int | None = None, dev
         if sys.platform == "darwin" and getattr(sys, "frozen", False):
             from . import macos
 
-            macos.run(server, address)
+            macos.run(server, address, desktop)
+        elif desktop:
+            from .desktop import run
+
+            run(server, address)
         else:
             server.serve_forever()
         server.server_close()

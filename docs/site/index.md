@@ -1,9 +1,8 @@
 # OptoMech wiki
 
-**Open-source software for optical design, simulation and optimization with fast, native ray-tracing and optimizer**
+OptoMech is open-source software for optical design, ray tracing and optimization. Use Bench Builder to assemble a free-space optical system with real optomechanical components, or use Lens Design to optimize a lens prescription.
 
-Build a free-space setup with real optomechanical components on an optical table or prescribe a lens assembly and optimize surfaces and spaces.
-Both editors save YAML files that you can manipulate from the command line or Python, with AI-integration and scriptable workflows in mind.
+Both editors save YAML files you can work with from Python or the command line. The [OptoMech repository on GitHub](https://github.com/e-yzc/OptoMech) includes the source code and the example designs used in this guide.
 
 <figure>
 <a href="figures/home.png"><img src="figures/home.png" alt="Home screen with Bench Builder on the left and Lens Design on the right" /></a>
@@ -12,7 +11,7 @@ Both editors save YAML files that you can manipulate from the command line or Py
 
 ## Run a scene
 
-The source installation requires Git, [uv](https://docs.astral.sh/uv/) and a [C++17 compiler](https://github.com/e-yzc/OptoMech/blob/main/docs/native-backend.md). The following commands install OptoMech and open the example designs.
+Install Git, [uv](https://docs.astral.sh/uv/) and a [C++17 compiler](https://github.com/e-yzc/OptoMech/blob/main/docs/native-backend.md). Then clone the repository and open the example designs.
 
 ```sh
 git clone https://github.com/e-yzc/OptoMech.git
@@ -43,9 +42,11 @@ The editor buttons in the top bar reopen the last bench or lens design. Each tab
 
 ## Installation options
 
+[Download OptoMech or build a single edition](download/index.html)
+
 The checkout uses Python 3.12 or newer and includes CAD by default. In the articles, replace `optomech` with `uv run optomech` when running from source. Commands that use `examples/` assume the repository root.
 
-- **Desktop**. Open the OptoMech launcher and keep it for future launches. The [launcher guide](https://github.com/e-yzc/OptoMech/blob/main/docs/native-launcher.md) covers installation and updates.
+- **Desktop**. Build the app for your platform and open it from `dist/`. The [launcher guide](https://github.com/e-yzc/OptoMech/blob/main/docs/native-launcher.md) covers installation and updates.
 - **Offline HTML**. Open `OptoMech.html` in a browser. **Save** uses browser storage. Use **Export YAML** before moving the file or clearing data, then **Import YAML** to reopen the design. Hardware checks use approximate shapes. Use the desktop edition for solid checks.
 - **Standalone CLI**. Extract the [package](https://github.com/e-yzc/OptoMech/blob/main/docs/native-backend.md#complete-standalone-cli) and keep its directory together. Run `bin/optomech` (`bin/optomech.exe` on Windows) or add the bin directory to your path. Use Tools for the editor, MCP, PNG, diffraction and surface prescriptions, or CAD for solid checks and STEP as well.
 

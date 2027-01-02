@@ -82,6 +82,7 @@ main { width: 100%; max-width: 51.25rem; padding: 2.2rem 0 3rem; }
 }
 .section { min-height: 2.25rem; margin-bottom: 1.05rem; }
 .section span { color: var(--blue); margin: 0; }
+.example-links { display: flex; align-items: center; flex-wrap: wrap; gap: .5rem 1rem; font-size: .88rem; }
 a[download] {
   display: inline-flex;
   align-items: center;
