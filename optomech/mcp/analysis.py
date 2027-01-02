@@ -9,16 +9,16 @@ from typing import Any
 from anyio import from_thread
 from mcp.server.mcpserver import Context
 
-from .analysis.field_quality import Preview, check_field_quality
-from .analysis.report import collision_mode, summarize
-from .engine.trace import ghost_orders, trace
-from .mcp_runtime import _prescription, _require_scene_input, _scene, _tool, _traceable, _user_path
-from .scene import (
+from ..analysis.field_quality import Preview, check_field_quality
+from ..analysis.report import collision_mode, summarize
+from ..engine.trace import ghost_orders, trace
+from ..scene import (
     GHOST_ORDER_MAX,
     Scene,
     SceneError,
 )
-from .scene.output import scene_output
+from ..scene.output import scene_output
+from .runtime import _prescription, _require_scene_input, _scene, _tool, _traceable, _user_path
 
 
 def _preview(ctx: Context | None) -> Preview | None:
@@ -88,7 +88,7 @@ def check_convergence(detector: str, measure: str, scene_yaml: str | None = None
     """Double rays per sampled source until three readings span at most atol in absolute units.
     Choose power (geometric), port_power (interference) or coupling (always field). Check status and samples.
     """
-    from .analysis.convergence import check_convergence as check
+    from ..analysis.convergence import check_convergence as check
 
     return check(_scene(scene_yaml, scene_path), detector, measure, rays=rays, max_rays=max_rays,
                  atol=atol, allow_large=allow_large)
@@ -105,7 +105,7 @@ def fiber_scan(detector: str, source: str, scene_yaml: str | None = None, scene_
     allow_large=True traces even where the rays would take more memory than a trace takes without asking (about 4 GB,
     estimated from the ray counts); without it such a scene is refused, with the estimate, and nothing is traced.
     """
-    from .analysis.axisymmetric import fiber_scan as scan
+    from ..analysis.axisymmetric import fiber_scan as scan
 
     scene = _traceable(scene_yaml, scene_path, rays, allow_large)
     return scan(scene, detector, source, [0.] if offsets_mm is None else offsets_mm)
@@ -128,7 +128,7 @@ def physical_optics(detector: str, source: str, width_mm: float | None = None,
     tolerance to a relative threshold and max_samples to a grid side limit. png_path writes a new
     irradiance image in the reported frame. allow_large overrides the ray memory guard.
     """
-    from .view.shared.irradiance import physical_image
+    from ..view.shared.irradiance import physical_image
 
     return physical_image(_traceable(scene_yaml, scene_path, None, allow_large), detector, source=source,
                           width_mm=width_mm, samples=samples, padding=padding, png_path=png_path,
@@ -152,7 +152,7 @@ def pupil_diffraction(detector: str, source: str, width_mm: float, focal_length_
     allow_large=True traces even where the rays would take more memory than a trace takes without asking (about 4 GB,
     estimated from the ray counts); without it such a scene is refused, with the estimate, and nothing is traced.
     """
-    from .view.shared.irradiance import diffraction_image
+    from ..view.shared.irradiance import diffraction_image
 
     return diffraction_image(_traceable(scene_yaml, scene_path, None, allow_large), detector, source=source, width_mm=width_mm,
                              focal_length_mm=focal_length_mm, distance_mm=distance_mm, samples=samples, padding=padding,
@@ -178,10 +178,10 @@ def detector_irradiance(detector: str, scene_yaml: str | None = None, scene_path
     allow_large=True traces even where the rays would take more memory than a trace takes without asking (about 4 GB,
     estimated from the ray counts); without it such a scene is refused, with the estimate, and nothing is traced.
     """
-    from .view.shared.irradiance import detector_image
+    from ..view.shared.irradiance import detector_image
 
     if sequential:
-        from .sequential.design import PreparedPrescription
+        from ..sequential.design import PreparedPrescription
 
         scene: Scene | PreparedPrescription = PreparedPrescription(
             _prescription(scene_yaml, scene_path), rays=200 if rays is None else rays)
@@ -218,7 +218,7 @@ def beam_profile(detector: str, scene_yaml: str | None = None, scene_path: str |
     allow_large=True traces even where the rays would take more memory than a trace takes without asking (about 4 GB,
     estimated from the ray counts); without it such a scene is refused, with the estimate, and nothing is traced.
     """
-    from .view.shared.render import beam_hits, beam_report, png_target, render_beam, trace_beam
+    from ..view.shared.render import beam_hits, beam_report, png_target, render_beam, trace_beam
 
     check_field_quality(field_quality)
     scene = _traceable(scene_yaml, scene_path, rays, allow_large).with_direction(detector, direction)
@@ -262,7 +262,7 @@ def optimize_scene(scene_yaml: str | None = None, scene_path: str | None = None,
     allow_large=True traces even where the rays would take more memory than a trace takes without asking (about 4 GB,
     estimated from the ray counts); without it such a scene is refused, with the estimate, and nothing is traced.
     """
-    from .optimize.solver import optimize
+    from ..optimize.solver import optimize
 
     _require_scene_input(scene_yaml, scene_path)
     if output_path is not None and Path(output_path).suffix not in (".yaml", ".yml"):

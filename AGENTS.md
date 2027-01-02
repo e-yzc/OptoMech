@@ -97,7 +97,7 @@ Both examples use the same six rays. Run them from the repository root.
 - Use `uv` for everything. `uv sync --compile-bytecode` once, then `uv run pytest -q` before and after a change;
   `uv run ruff check optomech tests` and `uv run mypy` must stay clean.
 - A physics feature gets a test against a closed-form result in `tests/physics/`.
-- Never edit a record in `optomech/parts/catalog/generic` by hand: change `optomech/parts/generic.py` and run
+- Never edit a record in `optomech/parts/catalog/generic` by hand: change the generators in `optomech/parts/generic/` and run
   `uv run optomech generic --write`.
 - Vendor files (STEP, Zemax) are the vendor's. Never commit them, and never fetch more than a scene needs.
 

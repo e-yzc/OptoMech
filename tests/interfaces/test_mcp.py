@@ -331,7 +331,9 @@ def test_a_trace_too_large_is_refused_unless_allowed(monkeypatch, capsys):
     """Above the memory a trace takes without asking, the CLI and the tool refuse it, naming the source, the rays and
     the estimate and how to go ahead; --allow-large and allow_large trace it. The limit is lowered so that 20 rays
     are over it, and the trace is a stand-in that reports the rays it was given."""
-    from optomech import cli, cli_analysis, mcp_analysis
+    from optomech import cli
+    from optomech.cli import analysis as cli_analysis
+    from optomech.mcp import analysis as mcp_analysis
     from optomech.scene import build
 
     monkeypatch.setattr(build, "TRACE_BYTES_MAX", 1e5)

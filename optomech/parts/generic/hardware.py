@@ -2,7 +2,7 @@
 
 from __future__ import annotations
 
-from .generic_base import VERSION, _part
+from .base import VERSION, _part
 
 # ---------------------------------------------------------------- hardware
 

@@ -5,10 +5,10 @@ from __future__ import annotations
 import math
 import random
 
-from .generic_base import SEED, VERSION, _part, tooling
-from .generic_coatings import _PBS_PRICE, _sp_band, _sp_coated
-from .generic_flats import _BANDS, _BANDS2, _MIRRORS, _N_EFF, _SPLITS, COMBINER_PRICE, COMBINER_SHARES
-from .generic_lenses import SIZE_PRICE
+from .base import SEED, VERSION, _part, tooling
+from .coatings import _PBS_PRICE, _sp_band, _sp_coated
+from .flats import _BANDS, _BANDS2, _MIRRORS, _N_EFF, _SPLITS, COMBINER_PRICE, COMBINER_SHARES
+from .lenses import SIZE_PRICE
 
 # ---------------------------------------------------------------- parabolic mirrors
 

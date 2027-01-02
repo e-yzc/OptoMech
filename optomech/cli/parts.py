@@ -4,34 +4,34 @@ from __future__ import annotations
 
 import sys
 
-from .parts import catalog
-from .scene import SceneError, load_scene
+from ..parts import catalog
+from ..scene import SceneError, load_scene
 
 
 def _cmd_mounts(args) -> dict:
-    from .mechanics.selection import suggest_mounts
+    from ..mechanics.selection import suggest_mounts
 
     return suggest_mounts(load_scene(args.scene), args.names or None, vendor=args.vendor)
 
 
 def _cmd_bom(args) -> dict:
-    from .mechanics import parts_list
+    from ..mechanics import parts_list
 
     return parts_list(load_scene(args.scene))
 
 
 def _cmd_step(args) -> dict:
-    from .mechanics.cad import export_step
+    from ..mechanics.cad import export_step
 
     return export_step(load_scene(args.scene), args.output, table_holes=not args.no_holes, use_vendor=not args.no_vendor)
 
 
 def _cmd_fetch(args) -> dict:
-    from .parts.vendor import cache_dir, fetch
+    from ..parts.vendor import cache_dir, fetch
 
     parts = list(args.parts)
     if args.scene:
-        from .mechanics import parts_list
+        from ..mechanics import parts_list
 
         parts += [item["part_number"] for item in parts_list(load_scene(args.scene))["items"]]
     if not parts:
@@ -47,44 +47,44 @@ def _cmd_fetch(args) -> dict:
 
 
 def _cmd_audit(args) -> dict:
-    from .parts.audit import audit
+    from ..parts.audit import audit
 
     return audit(args.parts or None, record=args.record)
 
 
 def _cmd_lens_audit(args) -> dict:
-    from .parts.lensfile import lens_audit
+    from ..parts.lensfile import lens_audit
 
     return lens_audit(args.part, args.file, element=args.element)
 
 
 def _cmd_lens_library(args) -> dict:
-    from .parts.lensfile.library import scan_library
+    from ..parts.lensfile.library import scan_library
 
     return scan_library(args.directory, args.vendor)
 
 
 def _cmd_lens_import(args) -> dict:
-    from .parts.lensfile import import_lens
+    from ..parts.lensfile import import_lens
 
     return import_lens(args.file, output=args.output, part_number=args.part_number, vendor=args.vendor,
                        element=args.element, reverse=args.reverse, force=args.force)
 
 
 def _cmd_catalog(args) -> None:
-    from .parts.audit import serve
+    from ..parts.audit import serve
 
     serve(port=args.port)
 
 
 def _cmd_mcp(args) -> None:
-    from .mcp_server import run
+    from ..mcp.server import run
 
     run()
 
 
 def _cmd_generic(args) -> dict:
-    from .parts import generic
+    from ..parts import generic
 
     if args.write:
         return generic.write()
@@ -97,13 +97,13 @@ def _cmd_generic(args) -> dict:
 
 
 def _cmd_dimensions(args) -> dict:
-    from .parts.audit import audit_catalog_dimensions
+    from ..parts.audit import audit_catalog_dimensions
 
     return audit_catalog_dimensions(args.parts or None, tolerance_mm=args.tolerance_mm)
 
 
 def _cmd_parts(args) -> dict:
-    from .parts.audit import listing_row
+    from ..parts.audit import listing_row
 
     names = catalog.vendors()
     if args.vendor is not None and args.vendor.lower() not in {v.lower() for v in names}:

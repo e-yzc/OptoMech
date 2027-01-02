@@ -215,7 +215,7 @@ def vendors() -> list[str]:
 
 
 def is_synthetic(part_number: str) -> bool:
-    """True for a generated part (`source.synthetic`, see generic.py): no vendor sells it, so it has no vendor
+    """True for a generated part (`source.synthetic`, see the generic generators): no vendor sells it, so it has no vendor
     body, drawing or item page, and its model is its body."""
     return bool(load_part(part_number)["source"].get("synthetic", False))
 

@@ -6,10 +6,10 @@ import math
 import random
 from typing import cast
 
-from .generic_base import AR_RESIDUAL, COATINGS, SEED, VERSION, _part, index, tooling
-from .generic_flats import _BANDS, _BANDS2, _N_EFF
-from .generic_lenses import SIZE_PRICE
-from .generic_reflectors import MIRROR_SIZE_PRICE, MIRROR_THICKNESS, _edge, laser_lines
+from .base import AR_RESIDUAL, COATINGS, SEED, VERSION, _part, index, tooling
+from .flats import _BANDS, _BANDS2, _N_EFF
+from .lenses import SIZE_PRICE
+from .reflectors import MIRROR_SIZE_PRICE, MIRROR_THICKNESS, _edge, laser_lines
 
 # ---------------------------------------------------------------- soft apertures (graded filters)
 

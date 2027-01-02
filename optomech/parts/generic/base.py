@@ -5,7 +5,7 @@ from __future__ import annotations
 import math
 import random
 
-from . import catalog
+from .. import catalog
 
 VENDOR = "Generic"
 SEED = 1
@@ -35,7 +35,7 @@ LONGEST_RADIUS = {25.4: 330.0, 12.7: 80.0, 50.8: 330.0}
 
 def index(material: str, wavelength_nm: float) -> float:
 
-    from .materials import refractive_index
+    from ..materials import refractive_index
 
     return float(refractive_index(material, wavelength_nm / 1000.0))
 

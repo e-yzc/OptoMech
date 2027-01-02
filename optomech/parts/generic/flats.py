@@ -5,7 +5,7 @@ from __future__ import annotations
 import random
 from typing import Any
 
-from .generic_base import SEED, _part
+from .base import SEED, _part
 
 # ---------------------------------------------------------------- flat optics
 

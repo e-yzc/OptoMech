@@ -1317,9 +1317,9 @@ The page works offline. Drawing solid models requires the `cad` extra. The serve
 optomech generic [--write]
 ```
 
-Checks that every record in `optomech/parts/catalog/generic/` is what `optomech/parts/generic.py` gives. It
+Checks each record in `optomech/parts/catalog/generic/` against the generators in `optomech/parts/generic/`. It
 prints `directory`, `seed`, `parts` and an empty `stale` list, or exits with status 2 naming the records that
-differ. `--write` rewrites them. Run it after any change to `generic.py`.
+differ. `--write` rewrites them. Run it after any change to the generators.
 
 ## mcp
 

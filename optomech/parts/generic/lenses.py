@@ -5,7 +5,7 @@ from __future__ import annotations
 import math
 from typing import cast
 
-from .generic_base import (
+from .base import (
     AR_RESIDUAL,
     COATINGS,
     EDGE,

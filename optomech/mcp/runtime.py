@@ -9,8 +9,8 @@ import yaml
 from mcp.server.mcpserver import MCPServer
 from mcp.server.mcpserver.exceptions import ToolError
 
-from .parts import catalog
-from .scene import (
+from ..parts import catalog
+from ..scene import (
     CAD_MISSING,
     CAD_MODULES,
     Scene,
@@ -20,9 +20,9 @@ from .scene import (
     scene_from_dict,
     set_rays,
 )
-from .scene.yaml_input import load_yaml
+from ..scene.yaml_input import load_yaml
 
-_GUIDE = Path(__file__).parent / "scene" / "SCENE.md"
+_GUIDE = Path(__file__).parents[1] / "scene" / "SCENE.md"
 # The guide's topics, after SCENE.md and in this order (SCENE.md, "The rest of the guide").
 _GUIDE_TOPICS = ("materials", "prisms", "gratings", "acousto_optics", "polarization", "report", "sequential", "diffraction", "imaging",
                  "optimize", "aiming", "design", "folded", "notes")
@@ -135,7 +135,7 @@ def _traceable(scene_yaml: str | None, scene_path: str | None, rays: int | None,
 
 
 def _prescription(scene_yaml, scene_path, aiming=None, material_overrides=None):
-    from .scene import load_prescription, prescription_from_dict
+    from ..scene import load_prescription, prescription_from_dict
 
     _require_scene_input(scene_yaml, scene_path)
     if scene_path is not None:

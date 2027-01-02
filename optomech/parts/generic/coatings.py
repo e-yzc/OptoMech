@@ -4,8 +4,8 @@ from __future__ import annotations
 
 import random
 
-from .generic_base import VERSION, _part
-from .generic_flats import _BANDS, _BANDS2, _N_EFF
+from .base import VERSION, _part
+from .flats import _BANDS, _BANDS2, _N_EFF
 
 # ---------------------------------------------------------------- polarization optics
 

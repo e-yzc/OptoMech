@@ -6,8 +6,8 @@ import math
 import random
 from typing import cast
 
-from .generic_base import AR_RESIDUAL, COATINGS, FIRST, GLASSES, SEED, VERSION, _part, index
-from .generic_flats import _BANDS
+from .base import AR_RESIDUAL, COATINGS, FIRST, GLASSES, SEED, VERSION, _part, index
+from .flats import _BANDS
 
 # ---------------------------------------------------------------- prisms
 
@@ -151,7 +151,7 @@ def _axicons(seed: int) -> list[dict]:
     (axicon_cones(seed)) on the other, AR coated by band (_BANDS). Each is the phase plate of its cone
     (`phase: {axicon: {cone_deg, material}}`, dispersion refractive): every ray turned towards the axis by
     beta = asin(n sin alpha) - alpha, n at the band's AXICON_DESIGN wavelength. They sit in the ring mounts (GLM-25)."""
-    from . import materials
+    from .. import materials
 
     out = []
     for alpha in axicon_cones(seed):

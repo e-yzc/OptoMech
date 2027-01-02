@@ -8,10 +8,12 @@ import json
 import sys
 from pathlib import Path
 
-from .analysis.convergence import READINGS
-from .analysis.field_quality import FIELD_QUALITIES
-from .analysis.report import collision_mode
-from .cli_analysis import (
+from ..analysis.convergence import READINGS
+from ..analysis.field_quality import FIELD_QUALITIES
+from ..analysis.report import collision_mode
+from ..parts import catalog
+from ..scene import CAD_MISSING, CAD_MODULES, SceneError
+from .analysis import (
     _cmd_beam,
     _cmd_converge,
     _cmd_convert,
@@ -28,7 +30,7 @@ from .cli_analysis import (
     _cmd_trace,
     _load_scene,
 )
-from .cli_parts import (
+from .parts import (
     _cmd_audit,
     _cmd_bom,
     _cmd_catalog,
@@ -43,8 +45,6 @@ from .cli_parts import (
     _cmd_parts,
     _cmd_step,
 )
-from .parts import catalog
-from .scene import CAD_MISSING, CAD_MODULES, SceneError
 
 _VENDOR_BODIES = ("check collisions against vendor STEP bodies (requires CAD and all bodies cached). "
                   "Otherwise use catalog solids with CAD, approximate boxes and cylinders without it")
@@ -72,8 +72,8 @@ def _workspace_port(args, folder: Path) -> int | None:
     import urllib.request
     import webbrowser
 
-    from .view import field_query
-    from .view.workspace import BUILD_ID
+    from ..view import field_query
+    from ..view.workspace import BUILD_ID
 
     if not args.port or args.no_browser:
         return args.port
@@ -100,8 +100,8 @@ def _workspace_port(args, folder: Path) -> int | None:
 def _cmd_view(args) -> None:
     if (sys.platform == "darwin" and getattr(sys, "frozen", False)
             and sys.argv[1:] in ([], ["--no-browser"], ["--browser"])):
-        from .view.desktop.macos import instance
-        from .view.workspace import BUILD_ID
+        from ..view.desktop.macos import instance
+        from ..view.workspace import BUILD_ID
 
         edition = "optics" if BUILD_ID.endswith("-optics") else "full"
         path = Path.home() / ".optomech" / f"{edition}.port"
@@ -113,15 +113,15 @@ def _cmd_view(args) -> None:
 
 
 def _start_view(args, publish=None) -> None:
-    from .view.reload import source_checkout
-    from .view.server import serve
+    from ..view.reload import source_checkout
+    from ..view.server import serve
 
     if args.workspace and (args.scene or args.session):
         raise SceneError("Choose a workspace folder, a scene file or a recording.")
     folder = None
     port = args.port
     if args.session:
-        from .view.recording import RecordingError, Session
+        from ..view.recording import RecordingError, Session
 
         if args.scene:
             raise SceneError("give a scene file or --session DIR")
@@ -130,7 +130,7 @@ def _start_view(args, publish=None) -> None:
         except RecordingError as e:
             raise SceneError(str(e)) from None
     elif not args.scene:
-        from .view.workspace import default_workspace
+        from ..view.workspace import default_workspace
 
         folder = args.workspace or default_workspace()
         port = args.port if publish else _workspace_port(args, folder)
@@ -166,7 +166,7 @@ def main(argv: list[str] | None = None) -> int:
                                add_help=False)
     arguments = sys.argv[1:] if argv is None else argv
     if arguments and arguments[0] in ("detectors", "geometric"):
-        from .geometric import main as geometric_main
+        from ..geometric import main as geometric_main
 
         return geometric_main(arguments[1:])
 
@@ -466,7 +466,3 @@ def main(argv: list[str] | None = None) -> int:
     if out is not None:
         print(json.dumps(out, indent=2))
     return 0
-
-
-if __name__ == "__main__":
-    sys.exit(main())

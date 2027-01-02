@@ -5,8 +5,8 @@ from __future__ import annotations
 import math
 import random
 
-from .generic_base import VERSION, _part
-from .generic_flats import _BANDS, _BANDS2
+from .base import VERSION, _part
+from .flats import _BANDS, _BANDS2
 
 # ---------------------------------------------------------------- single-mode fibres
 
@@ -26,7 +26,7 @@ def _fibers(seed: int) -> list[dict]:
     a = 2.405 lambda_c / (2 pi NA), and the mode field diameter fiber.py's model gives (Marcuse's fit) stated at two
     wavelengths of the band, as a vendor states it. The model fitted to those two points (fiber.fit) is the fibre
     the engine uses; it agrees with these numbers to the rounding of the MFD."""
-    from .fiber import V_CUTOFF, mfd_um
+    from ..fiber import V_CUTOFF, mfd_um
 
     rng, out = random.Random(f"fibers {seed}"), []
     for code, ((c_lo, c_hi), (b_lo, b_hi), use) in _FIBERS.items():
@@ -300,7 +300,7 @@ def _sensors2(seed: int) -> list[dict]:
 
 def _fibers2(seed: int) -> list[dict]:
     """More single-mode fibres (_FIBERS2), as _fibers makes them."""
-    from .fiber import V_CUTOFF, mfd_um
+    from ..fiber import V_CUTOFF, mfd_um
 
     v, out, rng = VERSION, [], random.Random(f"fibers2 {seed}")
     for code, ((c_lo, c_hi), (b_lo, b_hi), use) in _FIBERS2.items():

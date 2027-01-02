@@ -21,7 +21,7 @@ DIST = ROOT / "dist"
 # Keep IPython.lib.pretty for CAD shape formatting. The viewer does not need
 # notebook completion, type checkers, or the optional MCP server's dependencies.
 EXCLUDED = (
-    "numba", "llvmlite", "optomech.mcp_server", "pytest", "tkinter",
+    "numba", "llvmlite", "optomech.mcp_server", "optomech.mcp", "pytest", "tkinter",
     "jedi", "mypy", "ast_serialize", "notebook", "jupyter_core", "ipykernel",
     "cryptography", "pydantic", "pydantic_core", "ezdxf", "lib3mf", "sklearn",
 )

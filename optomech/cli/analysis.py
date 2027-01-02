@@ -6,10 +6,10 @@ import json
 import sys
 from pathlib import Path
 
-from .analysis.convergence import check_convergence
-from .analysis.report import summarize
-from .engine.trace import ghost_orders, trace
-from .scene import Scene, SceneError, check_rays, load_scene, set_rays
+from ..analysis.convergence import check_convergence
+from ..analysis.report import summarize
+from ..engine.trace import ghost_orders, trace
+from ..scene import Scene, SceneError, check_rays, load_scene, set_rays
 
 
 def _load_scene(path: str, rays: int | None, allow_large: bool = False) -> Scene:
@@ -21,7 +21,7 @@ def _load_scene(path: str, rays: int | None, allow_large: bool = False) -> Scene
 
 
 def _cmd_thermal(args) -> dict:
-    from .tolerancing import thermal
+    from ..tolerancing import thermal
 
     try:
         return thermal(args.scene)
@@ -30,7 +30,7 @@ def _cmd_thermal(args) -> dict:
 
 
 def _cmd_tolerance(args) -> dict:
-    from .tolerancing import prepare_tolerance, tolerance_report
+    from ..tolerancing import prepare_tolerance, tolerance_report
 
     try:
         study = prepare_tolerance(args.scene)
@@ -63,7 +63,7 @@ def _material_overrides(entries):
 
 
 def _cmd_convert(args) -> dict:
-    from .sequential.exchange import convert
+    from ..sequential.exchange import convert
 
     return convert(args.source, args.output, native=args.native, strict=args.strict,
                    aiming=args.aiming, material_overrides=_material_overrides(args.material))
@@ -72,9 +72,9 @@ def _cmd_convert(args) -> dict:
 def _cmd_sequential(args) -> dict:
     import yaml
 
-    from .scene import load_prescription
-    from .sequential.bench import to_bench
-    from .sequential.design import prescription_data, run_design
+    from ..scene import load_prescription
+    from ..sequential.bench import to_bench
+    from ..sequential.design import prescription_data, run_design
 
     if args.export_only and not args.bench:
         raise SceneError("--export-only needs --bench OUTPUT.yaml")
@@ -88,7 +88,7 @@ def _cmd_sequential(args) -> dict:
             raise SceneError(f"'{path}' already exists or its directory is missing, choose a new writable path")
     configurations = None
     if args.configurations:
-        from .scene.yaml_input import load_yaml
+        from ..scene.yaml_input import load_yaml
 
         if args.bench:
             raise SceneError("a configuration set cannot be exported as one bench")
@@ -113,7 +113,7 @@ def _cmd_sequential(args) -> dict:
     if args.bench:
         outputs["bench"] = yaml.safe_dump(to_bench(spec), sort_keys=False).encode()
     if args.png:
-        from .sequential.imaging import image_png
+        from ..sequential.imaging import image_png
 
         outputs["png"] = image_png(report["imaging"])
     for key, content in outputs.items():
@@ -133,7 +133,7 @@ def _preview(report: dict) -> None:
 
 def _cmd_stream(args) -> dict:
     """Write one complete set of geometric detector columns per launch range."""
-    from .engine.stream import trace_batches
+    from ..engine.stream import trace_batches
 
     scene = _load_scene(args.scene, args.rays, args.allow_large)
     batches = trace_batches(scene, batch_size=args.batch_size, max_rays=args.max_rays, block=not args.no_blocking,
@@ -169,7 +169,7 @@ def _cmd_stream(args) -> dict:
 
 def _cmd_trace(args) -> dict:
     if args.png or args.irradiance:
-        from .view.shared.render import png_target, render_irradiance, render_png
+        from ..view.shared.render import png_target, render_irradiance, render_png
 
     scene = _load_scene(args.scene, args.rays, args.allow_large)
     png = png_target(args.png, args.scene, args.irradiance[1] if args.irradiance else None) if args.png else None
@@ -184,7 +184,7 @@ def _cmd_trace(args) -> dict:
     report = summarize(scene, result, use_vendor=args.vendor_bodies, collisions=args.collision_mode,
                        field_quality=args.field_quality, on_preview=_preview)
     if args.irradiance:
-        from .analysis.irradiance import sensor_irradiance
+        from ..analysis.irradiance import sensor_irradiance
 
         detector, path = args.irradiance
         image = sensor_irradiance(scene, result, detector)
@@ -201,7 +201,7 @@ def _cmd_converge(args) -> dict:
 
 
 def _cmd_extinction(args) -> dict:
-    from .analysis.extinction import extinction
+    from ..analysis.extinction import extinction
 
     return extinction(_load_scene(args.scene, args.rays, args.allow_large), args.source, args.analyzer,
                       args.monitor, args.detector, width_mm=args.width_mm, samples=args.samples,
@@ -209,13 +209,13 @@ def _cmd_extinction(args) -> dict:
 
 
 def _cmd_fiber_scan(args) -> dict:
-    from .analysis.axisymmetric import fiber_scan
+    from ..analysis.axisymmetric import fiber_scan
 
     return fiber_scan(_load_scene(args.scene, args.rays, args.allow_large), args.detector, args.source, args.offsets_mm)
 
 
 def _cmd_physical(args) -> dict:
-    from .view.shared.irradiance import physical_image
+    from ..view.shared.irradiance import physical_image
 
     widths = {}
     for entry in args.plane_width_mm:
@@ -233,7 +233,7 @@ def _cmd_physical(args) -> dict:
 
 
 def _cmd_diffraction(args) -> dict:
-    from .view.shared.irradiance import diffraction_image
+    from ..view.shared.irradiance import diffraction_image
 
     return diffraction_image(_load_scene(args.scene, None, args.allow_large), args.detector, source=args.source, width_mm=args.width_mm,
                              focal_length_mm=args.focal_length_mm, distance_mm=args.distance_mm,
@@ -243,11 +243,11 @@ def _cmd_diffraction(args) -> dict:
 
 
 def _cmd_irradiance(args) -> dict:
-    from .view.shared.irradiance import detector_image
+    from ..view.shared.irradiance import detector_image
 
     if args.sequential:
-        from .scene import load_prescription
-        from .sequential.design import PreparedPrescription
+        from ..scene import load_prescription
+        from ..sequential.design import PreparedPrescription
 
         scene: Scene | PreparedPrescription = PreparedPrescription(
             load_prescription(args.scene), rays=200 if args.rays is None else args.rays)
@@ -260,7 +260,7 @@ def _cmd_irradiance(args) -> dict:
 
 
 def _cmd_beam(args) -> dict:
-    from .view.shared.render import beam_hits, beam_report, png_target, render_beam, trace_beam
+    from ..view.shared.render import beam_hits, beam_report, png_target, render_beam, trace_beam
 
     scene = _load_scene(args.scene, args.rays, args.allow_large).with_direction(args.detector, args.direction)
     png = png_target(args.png, args.scene) if args.png else None
@@ -273,9 +273,9 @@ def _cmd_beam(args) -> dict:
 
 
 def _cmd_optimize(args) -> dict:
-    from .optimize.solver import optimize
-    from .scene.output import scene_output
-    from .view.shared.render import png_target
+    from ..optimize.solver import optimize
+    from ..scene.output import scene_output
+    from ..view.shared.render import png_target
 
     try:
         text = Path(args.scene).read_text(encoding="utf-8")

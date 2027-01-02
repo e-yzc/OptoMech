@@ -176,7 +176,7 @@ def call(folder: Path, tool: str, args: dict, say: str) -> tuple[bool, Any]:
     """Run one tool and record it. Returns (ok, the result or the error text)."""
     from mcp.server.mcpserver.exceptions import ToolError
 
-    from .. import mcp_server
+    from ..mcp import server as mcp_server
 
     meta = _read(folder / "session.json")
     if meta.get("final") is not None:
@@ -276,7 +276,7 @@ def tools_text() -> str:
     """The server's instructions and each offered tool's signature and docstring, as an MCP client sees them."""
     import inspect
 
-    from .. import mcp_server
+    from ..mcp import server as mcp_server
 
     out = [mcp_server.INSTRUCTIONS.strip(), "", "Tools (arguments as JSON on stdin of `call`):"]
     for name in TOOLS:

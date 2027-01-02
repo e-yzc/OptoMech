@@ -54,10 +54,10 @@ from pathlib import Path
 
 import yaml
 
-from . import catalog
+from .. import catalog
 
 # Keep existing imports of design constants and optical helpers working.
-from .generic_base import (  # noqa: F401
+from .base import (  # noqa: F401
     AR_RESIDUAL,
     COATINGS,
     DIRECTORY,
@@ -77,7 +77,7 @@ from .generic_base import (  # noqa: F401
     paraxial,
     tooling,
 )
-from .generic_coatings import (  # noqa: F401
+from .coatings import (  # noqa: F401
     GLAN,
     MULTI_ORDER,
     MULTI_ORDER_AT,
@@ -88,7 +88,7 @@ from .generic_coatings import (  # noqa: F401
     _polarization2,
     _sp_coated,
 )
-from .generic_devices import (  # noqa: F401
+from .devices import (  # noqa: F401
     _FIBERS,
     _FIBERS2,
     AOM_HOUSING,
@@ -104,7 +104,7 @@ from .generic_devices import (  # noqa: F401
     _sensors,
     _sensors2,
 )
-from .generic_filters import (  # noqa: F401
+from .filters import (  # noqa: F401
     FLUORESCENCE_LADDER_NM,
     LONGPASS2_LADDER_NM,
     ND_DENSITIES,
@@ -120,7 +120,7 @@ from .generic_filters import (  # noqa: F401
     _soft_apertures,
     soft_aperture_radii,
 )
-from .generic_flats import (  # noqa: F401
+from .flats import (  # noqa: F401
     _BANDS,
     COMBINER_BAND,
     COMBINER_JITTER_NM,
@@ -133,14 +133,14 @@ from .generic_flats import (  # noqa: F401
     _gratings,
     combiner_edges,
 )
-from .generic_hardware import (  # noqa: F401
+from .hardware import (  # noqa: F401
     HOLDER_HEIGHTS,
     POST_LENGTHS,
     _clamps,
     _hardware,
     _hardware2,
 )
-from .generic_lenses import (  # noqa: F401
+from .lenses import (  # noqa: F401
     ACHROMAT_COLOURS,
     ACHROMAT_GLASSES,
     FLINT_CENTRE,
@@ -153,7 +153,7 @@ from .generic_lenses import (  # noqa: F401
     _lenses2,
     focal_lengths,
 )
-from .generic_prisms import (  # noqa: F401
+from .prisms import (  # noqa: F401
     ANAMORPHIC2_APEX_DEG,
     ANAMORPHIC_APEX_DEG,
     ANAMORPHIC_FACE,
@@ -180,7 +180,7 @@ from .generic_prisms import (  # noqa: F401
     _prisms2,
     axicon_cones,
 )
-from .generic_reflectors import (  # noqa: F401
+from .reflectors import (  # noqa: F401
     DICHROIC2_LADDER_NM,
     LASER_LINE_JITTER_NM,
     LASER_LINE_LADDER_NM,
