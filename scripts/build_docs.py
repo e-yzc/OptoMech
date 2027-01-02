@@ -76,12 +76,12 @@ DESCRIPTIONS = {
     "sequential": "Trace and optimize ordered lenses with the command line and Python API.",
     "triplet": "Compare the paraxial focus of a Cooke triplet with the best image plane for nine ray bundles.",
     "index": (
-        "Open-source, AI-native optical system design, simulation and optimization with OptoMech. "
+        "OptoMech documentation for Bench Builder, Lens Design, the CLI and the Python API. "
         "Trace beams in 3D, optimize alignment and check optomechanical clearances."
     ),
     "agents": (
         "Connect an AI agent to the OptoMech MCP server or use the command line. "
-        "Ask it to trace the beam and explain why only 42% of the light reaches the screen."
+        "Verify detector power and hardware losses against the beam clipping example."
     ),
     "clipped_beam": (
         "A 26 mm beam clears the mirror but hits its post. "
@@ -89,26 +89,26 @@ DESCRIPTIONS = {
     ),
     "beam_expander": (
         "In this beam expander layout, a 0.1° mirror tilt shifts each spot by 0.698 mm. "
-        "Why do the two cameras report opposite signs?"
+        "Compare centroid changes in the transmitted and reflected sensor coordinates."
     ),
     "fiber_to_fiber": (
         "Optimize the position of a single-mode fibre at 780 nm with both aspheres fixed. "
         "Compare the paraxial coupling estimate with the traced field."
     ),
     "michelson": (
-        "The camera port goes dark when one mirror moves 158 nm in this 633 nm Michelson interferometer. "
+        "A 158 nm mirror displacement minimizes camera port power in a 633 nm Michelson interferometer. "
         "Compare wave.port_power with the sum of the ray powers."
     ),
     "cad_bom": (
         "Export an optical bench as a STEP assembly and compare it with the bill of materials. "
-        "Why do 31 catalog units produce 35 CAD bodies?"
+        "Identify the four additional bodies in the two-camera beam expander."
     ),
     "confocal_spectrometer": (
         "Trace five emission lines through a confocal pinhole and a diffraction grating. "
         "Check the simulated sensor positions against the grating equation."
     ),
     "validation": (
-        "Check beam clipping, Gaussian focus and Michelson fringes against hand calculations. "
+        "Check beam clipping, Gaussian focus and Michelson fringes against analytical references. "
         "Compare ray tracing in OptoMech and Optiland for 13 lens systems."
     ),
 }

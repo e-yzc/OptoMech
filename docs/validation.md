@@ -1,12 +1,12 @@
-# Checking the optical calculations
+# Numerical validation of the optical models
 
-The simplest check on the clipping example is to divide the area of the opening by the area of the beam. We can test the ray tracer against that calculation by taking the mirror post out of the problem. The same approach works for a Gaussian focus and a pair of interfering beams.
+The validation suite compares OptoMech results with analytical solutions and independent traces in Optiland. Each comparison specifies the optical configuration, sampling and quantity under test.
 
-These results are for [8dfc55b](https://github.com/e-yzc/OptoMech/commit/8dfc55b529e4f02b8e22d9524921da08b647c6eb). The tolerances in the tables are the thresholds used by the tests. They tell you how closely the calculation agrees with a reference. They don't tell you how precisely you'll be able to align the experiment.
+Results correspond to [8dfc55b](https://github.com/e-yzc/OptoMech/commit/8dfc55b529e4f02b8e22d9524921da08b647c6eb). The tabulated tolerances define the maximum permitted numerical differences in the tests. Mechanical alignment tolerances require a separate analysis.
 
-## Three calculations you can do by hand
+## Analytical references for clipping, focus and interference
 
-**[Lens mount](../tests/physics/test_blocking.py).** A uniform beam 26 mm in diameter illuminates a centred opening 22.9 mm across. The ring intercepts a fraction `1 − (22.9 / 26)²` of the light. With 20,000 rays, the simulation puts 4,485 of them on the ring.
+**[Lens mount](../tests/physics/test_blocking.py).** A uniform beam 26 mm in diameter illuminates a centred opening 22.9 mm across. The ring intercepts a fraction `1 − (22.9 / 26)²` of the light. The ring intercepts 4,485 of 20,000 simulated rays.
 
 **[Gaussian focus](../tests/physics/test_wave_gaussian.py).** Place a waist of radius w = 1 mm at the front focal plane of an ideal lens with f = 100 mm. At λ = 633 nm the new waist has diameter `2 λ f / (π w)`. The trace gives a separate diameter for each transverse axis.
 
@@ -89,7 +89,7 @@ uv run --locked --with optiland==0.7.1 pytest -q tests/verification/test_objecti
 
 ## Tracing the same rays in Optiland
 
-For a thick lens with an aspheric surface, it's easier to send the same rays through a second implementation. The [Optiland comparison](../tests/verification/test_raytrace_vs_optiland.py) uses 13 lens systems. Each sees a collimated beam on axis, a tilted beam and rays from a point source, at 486.1, 587.6 and 656.3 nm.
+The [Optiland comparison](../tests/verification/test_raytrace_vs_optiland.py) traces identical rays through 13 lens systems. Each system is tested with an on-axis collimated beam, a tilted beam and a point source at 486.1, 587.6 and 656.3 nm.
 
 The table gives the largest absolute difference for each quantity across all 117 combinations. The comparison was repeated with Optiland 0.7.1 and reproduced the values below. The [polarization checks](../tests/verification/test_polarization_vs_optiland.py) use the real part of the Optiland glass index at 633 nm for both lossless interface models.
 
@@ -99,7 +99,7 @@ The table gives the largest absolute difference for each quantity across all 117
 | Direction component | 1.89e-15 | 1e-11 |
 | Optical path (mm) | 1.56e-13 | 1e-9 |
 
-Both programs start from the same lens prescription. If a radius in the catalog is wrong, the two programs can still agree to every digit shown.
+Both programs use the same lens prescription. The comparison tests the tracing algorithms and assumes the catalog dimensions are correct.
 
 ## Reproducing the results
 
@@ -113,7 +113,7 @@ OPTOMECH_VERIFY_REPORT=build-reference.json uv run --with optiland==0.7.1 pytest
   tests/verification/test_raytrace_vs_optiland.py::test_every_ray_lands_where_optiland_puts_it
 ```
 
-You should see 120 passes and no skips. The JSON file includes the individual ray comparisons, so you can inspect the case that produced a particular error. For assumptions and workarounds see [model limits](known-limits.md) and [known issues](known-issues.md).
+The reference run produced 120 passes and no skips. The JSON report records individual ray comparisons for each case. See [model limits](known-limits.md) and [known issues](known-issues.md) for assumptions and workarounds.
 
 ## Scalar propagation through a pinhole
 
@@ -188,7 +188,7 @@ case, where the overlap comes from smoothing an edge.
 
 ## Checking sampling and runtime
 
-A half-wave plate covering half a Gaussian pupil gives a useful phase check. The slow
+A half-wave plate covers half of a Gaussian pupil. The slow
 component changes sign halfway across the beam, so its overlap with a centred Gaussian
 mode cancels. With linear input at 45° the fast component carries half the power.
 [The split-pupil test](../tests/physics/test_wave_cut_beams.py) checks field coupling

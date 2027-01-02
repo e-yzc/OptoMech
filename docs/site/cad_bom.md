@@ -1,8 +1,8 @@
 # From a parts list to a STEP assembly
 
-The [two-camera beam expander](beam_expander.md) has 31 parts on its bill of materials. Open the STEP assembly in a CAD viewer and you'll find 35 bodies. To account for the difference, start with the camera in the reflected arm.
+The [two-camera beam expander](beam_expander.md) contains 31 catalog units and 35 STEP bodies. Each camera contributes a separate detector and housing. The laser enclosure and its stand add two more bodies without catalog entries.
 
-## One camera, two bodies
+## Camera geometry and mounting tap
 
 Use the [checkout](index.md#run-a-scene) with its default CAD dependencies. Run these commands from the repository root.
 
@@ -11,14 +11,14 @@ uv run optomech bom examples/beam_expander.yaml > parts.json
 uv run optomech step examples/beam_expander.yaml --no-vendor --no-holes -o bench.step > step.json
 ```
 
-Find `CS165MU/M` in `parts.json`. Its `quantity` is two and `used_by` lists both cameras. Now search the `bodies` array in `step.json` for `cam_reflected`. Two entries carry the same camera part number.
+In `parts.json`, the `CS165MU/M` entry has a `quantity` of two and lists both cameras under `used_by`. In `step.json`, the `bodies` array contains two entries for `cam_reflected` with this part number.
 
 - `cam_reflected CS165MU/M` is the detector. Its sensor plane is at x = 400 mm.
 - `cam_reflected camera body CS165MU/M` is the housing. Its mounting tap puts the post axis at x = 396.96 mm.
 
-The drawing cuts away the housing and holder to show the thread adapter and the length of post inside the holder. The adapter sits inside the camera tap. Adding its 10 mm length to the height of the stack would put the beam well off the sensor.
+The section view shows the thread adapter inside the camera tap and the post inside its holder. The adapter fits entirely within the tap, so its 10 mm length does not increase the stack height.
 
-## Check the height against the trace
+## Post insertion depth
 
 ```sh
 uv run optomech trace examples/beam_expander.yaml --cad > trace.json
@@ -28,9 +28,9 @@ The sensor centre is 23.62 mm above the bottom of the camera. To put it on the 7
 
 In `trace.json`, find `cam_reflected` under `mechanics.assemblies`. Check `post_inserted_mm` against that result and `post_position_mm` against the mounting tap. The second coordinate is y = 100 mm.
 
-## Count the whole bench
+## Catalog quantities and STEP body counts
 
-Sum `quantity` across the 13 rows of `items` in the bill of materials. Compare the sum with `total_parts`, then count the entries in `step.json` under `bodies`. This avoids counting the parent assembly in a CAD viewer.
+Sum `quantity` across the 13 rows in `items` and compare the result with `total_parts`. Count the entries in `bodies` in the STEP report, excluding the parent assembly.
 
 | Component | Catalog units | STEP bodies |
 | --- | ---: | ---: |
@@ -43,6 +43,6 @@ Sum `quantity` across the 13 rows of `items` in the bill of materials. Compare t
 | Laser box and stand | 0 | 2 |
 | **Total** | **31** | **35** |
 
-The two remaining bodies are `HeNe laser box` and `HeNe laser stand`. The scene gives the source a rectangular envelope. OptoMech models the support under it and flags the box in `not_in_catalog`. Choose a laser and a support before ordering. All 13 catalog rows are `unpriced` here, so `total_cost_usd` is unknown.
+The two uncatalogued bodies are `HeNe laser box` and `HeNe laser stand`. The scene gives the source a rectangular envelope. OptoMech models the support under it and flags the box in `not_in_catalog`. Choose a laser and a support before ordering. All 13 catalog rows are `unpriced` here, so `total_cost_usd` is unknown.
 
-The trace reports no collisions. Check `mechanics.collision_bodies` to see what it tested. This run used 26 modelled hardware bodies and no vendor solids. The STEP export uses simplified hardware (`--no-vendor`) and omits breadboard holes (`--no-holes`). Verify the tap, thread engagement, bolt positions and clearances against current vendor drawings and detailed solids before building.
+The solid check returns `collisions: []`. In `mechanics.collision_bodies`, the report lists 26 modelled hardware bodies and no vendor solids. The STEP export uses simplified hardware (`--no-vendor`) and omits breadboard holes (`--no-holes`). Verify the tap, thread engagement, bolt positions and clearances against current vendor drawings and detailed solids before building.

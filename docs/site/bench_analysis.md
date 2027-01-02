@@ -1,8 +1,8 @@
-# Measure a bench and compare outputs
+# Bench detector readings, beam profiles and dimensions
 
-A detector ends a ray path at its sensor. A monitor records a crossing and lets the light continue. Use a monitor to compare the beam before and after an optic without moving the camera.
+A detector terminates a ray at the sensor. A monitor records the crossing and allows the ray to propagate to the next component. Place monitors on either side of an optic to compare incident and transmitted beams in the same trace.
 
-## See the five emission lines
+## Resolve individual sources on the spectrometer camera
 
 Open **Confocal microscope** in [Bench Builder](bench.md). Select `spectrum` and open **Beam Profile**.
 
@@ -26,19 +26,19 @@ Choose **Monitor** on the toolbar. To sample a particular segment, click the ray
 
 Choose a circular or rectangular aperture large enough to cover the beam. Set the plane normal and **Record crossings**.
 
-| Setting | What the monitor records |
+| Setting | Recorded crossings |
 | --- | --- |
 | **Forward along normal** | Rays travelling towards the positive side of the plane |
 | **Backward against normal** | Rays coming back through the plane |
 | **Both directions** | Both passes, which you can separate later with **Crossings** |
 
-If the profile is empty, check the chosen source, the normal, the aperture and where the ray actually crosses the plane. A monitor that recorded only the forward pass needs a new trace to show the return pass.
+For an empty profile, check the source selection, plane normal, aperture and intersection point. Changing a forward-only monitor to include the return path requires a new trace.
 
-## Read a beam profile
+## Beam profile models and display settings
 
 Choose the plane in **Beam Profile**. **Pin profile** keeps it in view when you select another detector. Float the panel to compare it with the optical path and dock it again to recover canvas space.
 
-| Model | What the map shows |
+| Model | Calculation and source requirements |
 | --- | --- |
 | **Ray irradiance** | Weighted geometric hits from all sources or one selected source. Choose this to see clipping and spot positions. |
 | **Field intensity** | Interference between paths of the selected wave source. Use a Gaussian source or enable **Trace diffraction and interference** for a collimated source with at least 200 rays. |
@@ -48,24 +48,24 @@ For field calculations, use **Fast** while aligning, **Progressive** to refine a
 
 **Fit beam** zooms to pixels at or above 1% of peak. Return to **Full map** to look for weak satellites and aperture edges. **Export PNG** saves the displayed map. Open **Measurement details** for the numerical results. Display pixels may be averaged even when the metrics use the full grid.
 
-Distinguish a geometric RMS radius from a wave beam diameter. The former describes the ray distribution and can fall below the diffraction limit. **D4σ diameter** gives four times the standard deviation along each reported axis. For a fibre, compare **Fibre coupling** and **Coupled power** together. Record the [coupling model and ray count](fiber_to_fiber.md) when quoting a result.
+The geometric RMS radius describes the spread of ray hits around their centroid. It can fall below the diffraction limit. **D4σ diameter** is four times the standard deviation along each reported axis. For a fibre, **Fibre coupling** gives the fraction of incident power entering the guided mode and **Coupled power** gives the corresponding power. Include the [coupling model and ray count](fiber_to_fiber.md) with the result.
 
 ## Compare power at two planes
 
 In **Analysis**, open **Compare outputs**. To measure transmission through one optic, place a monitor on each side and use the upstream monitor as **Reference**. Select the same source and propagation direction for both.
 
-- **Geometric rays** counts ray power and omits interference and ghosts. Start here to locate losses.
+- **Geometric rays** sums ray powers, excluding interference and ghost paths.
 - **Coherent field** uses one wave source. Select one direction on a two-way monitor. In an [interferometer](michelson.md), use port power (`wave.port_power` in the report) to identify a dark output. Geometric rays can reach both ports even when the fields cancel at one.
 - **Launched power** measures throughput relative to the source. With a plane as reference, throughput is output power divided by the power at that plane. A zero reference leaves the ratio undefined.
 - **Export CSV** includes the model, source, reference, direction and readings. Changes in throughput are in percentage points.
 
-A folded beam can cross a monitor more than once. Counting both passes can give a reading above 100% of launched power. Separate the directions before interpreting a loss. Adding readings from consecutive monitors also counts the same light repeatedly.
+A folded path can cross the same monitor twice. Summing both directions can produce a reading above 100% of launched power. Select one direction for a transmission calculation. Consecutive monitors sample the same beam, so adding their readings double-counts the power.
 
-### Diagnose a change
+### Compare a draft with the saved trace
 
 1. Open **Detector comparison** and **Choose measurements**. Compare centroid, RMS radius and power. This table combines all sources and recorded crossings, uses port power when available and refers throughput to launch. The filters in **Compare outputs** apply to that panel alone.
-2. Move an optic. Check the trace label before reading changes from the saved design. Allow a reduced preview to finish. A smaller spot with falling throughput can mean the outer rays were lost.
-3. Inspect **Power distribution & loss**. Save the placement you want to investigate before using **Ray hits & clipping** and **Advanced measurements**, which use the saved trace. The latter includes quantities such as focus, divergence, M² and polarization when available.
+2. After moving an optic, check the trace label and wait for the preview to finish. A simultaneous decrease in RMS radius and throughput may indicate clipping of the outer rays.
+3. Inspect **Power distribution & loss**. **Ray hits & clipping** and **Advanced measurements** use the saved trace. Save the new placement to update these panels. Depending on the source, advanced results include focus, divergence, M² and polarization.
 4. Click a suspect ray to inspect successive segments. In the [clipped beam example](clipped_beam.md), a mirror above the beam loses light at its post. Hiding the support leaves the obstruction in place.
 
 ## Measure distances and angles
@@ -80,6 +80,6 @@ In 3D, press **S** to toggle snapping. When snapping is on, hold **Alt** to pick
 | **Angle** (**A**) | Three points, vertex second | Angle between the two arms in 3D |
 | **Height** (**H**) | One point | Height above the tabletop, or world Z without a table |
 
-Open **Measure → Measurements** to see what each endpoint follows. A centre or surface can move with its component. If a trace changes and a path can no longer be located, the reading becomes **Stale**. Pick the endpoints again. Use **×** beside a reading to remove it or choose **Clear all measurements** in the same menu.
+**Measure → Measurements** lists each endpoint and its reference. Endpoints attached to centres or surfaces move with the component. **Stale** indicates that the current trace no longer resolves a referenced path. Select the endpoints again to update the reading. Use **×** to remove one measurement or **Clear all measurements** to remove the entire list.
 
 To work on focus, choose **Use as goal** in **Beam Profile**. This sends the plane to the [Optimizer](bench_optimize.md) with an RMS radius goal.

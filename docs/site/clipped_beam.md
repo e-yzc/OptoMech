@@ -1,8 +1,10 @@
-# Where does the beam get clipped?
+# Beam clipping by a lens mount and a mirror post
 
-The beam runs 75 mm above the breadboard. The centre of the mirror is at 130 mm. There's plenty of room for the beam to pass underneath, yet the mirror assembly accounts for the largest loss in this setup.
+A 26 mm diameter beam propagates 75 mm above the breadboard. The beam clears the mirror centred at 130 mm but intersects its TR75/M support post. The post accounts for the largest power loss in this trace.
 
-We can estimate the loss at the lens first. The source illuminates a uniform disc 26 mm across. The retaining ring of the LMR1/M mount leaves a 22.9 mm opening. From the ratio of the two areas, we'd expect the ring to block **1 − (22.9 / 26)² ≈ 22.4%** of the launched power.
+The LMR1/M retaining ring has a 22.9 mm clear aperture. For a centred beam with uniform irradiance, the expected fraction of launched power blocked by the ring is **1 − (22.9 / 26)² ≈ 22.4%**.
+
+## Blocked power by component
 
 From the [repository root](index.md#run-a-scene), run the example with its original 600 rays and then with 3,000.
 
@@ -18,10 +20,10 @@ Look up the two part numbers under `blocked`. Both percentages refer to the powe
 | LMR1/M lens mount | 22.50% | 22.43% |
 | TR75/M mirror post | 28.72% | 28.54% |
 
-The TR75/M is the post holding up the mirror. In the side view, follow the beam past the focus as it expands again. At the post, the chief ray passes above the holder, which ends at 40 mm, and below the mirror mount, which starts at 104.6 mm. It hits the exposed post.
+In the side view, the chief ray intersects the exposed section of the TR75/M post between the top of the holder at 40 mm and the bottom of the mirror mount at 104.6 mm.
 
-## Accounting for the rest of the power
+## Detector power and optical losses
 
-Subtracting the two blocked fractions leaves about 49%. Only 42.3% reaches the screen. The uncoated lens reflects some light at each face. There's also a small loss at the lens bezel. You'll find it in `diagnostics` because the lens itself has a slightly smaller clear aperture than the retaining ring.
+At 3,000 rays, the two obstructions account for 50.97% of the launched power. The screen receives about 42.3%. Fresnel reflections at both uncoated lens surfaces and clipping at the lens bezel account for the remaining loss. The lens aperture is slightly smaller than the retaining ring opening, so the trace reports the bezel loss in `diagnostics`.
 
-The post can stand there without touching any other piece of hardware. That's why a search for mechanical overlaps in `collisions` can miss the whole problem. To check what geometry the collision calculation used, look at `mechanics.collision_bodies.mode`. The lightweight installation uses simplified shapes. Even with solid models, check the actual supports and clearances before building.
+`blocked` reports ray intersections with hardware. `collisions` reports overlaps between mechanical components when requested. A post can obstruct the beam even when `collisions` is empty. Use `--collisions` for approximate shapes or `--cad` for solids and check `mechanics.collision_bodies.mode` in the report.

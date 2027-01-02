@@ -1,8 +1,8 @@
-# Enter a prescription in Lens Design
+# Lens Design prescription editor
 
-Use **Lens Design** for a centred system with an object at infinity. Light travels from **OBJ** through the numbered surfaces in order to a flat image plane at **IMG**. Each row describes an interface and the space following it. For a folded path with separate sources, mounts and detectors, use [Bench Builder](bench.md).
+**Lens Design** models centred optical systems with an object at infinity and a flat image plane. The prescription lists interfaces in propagation order from **OBJ** to **IMG**. Each row specifies the surface and the medium and thickness that follow it. Use [Bench Builder](bench.md) for folded paths, multiple sources or mounting hardware.
 
-To explore an existing prescription, open the [Cooke triplet](triplet.md). To learn the table, start with a singlet whose image plane is a few millimetres out of focus.
+The [Cooke triplet](triplet.md) provides a complete six-surface prescription. The singlet below uses two surfaces and a fixed initial gap for the focus and optimization examples.
 
 ## Enter a plano-convex singlet
 
@@ -16,11 +16,11 @@ Plane&#9;91&#9;Air</code></pre>
 1. Choose **Insert rows**. Check that S1 carries the stop marker `*`. To move it, select S1 and choose **Set stop**.
 2. In **Fields & λ** set the entrance pupil diameter to 4 mm. Use fields (0°, 0°) and (2°, 0°), wavelengths 486.1, 587.6 and 656.3 nm, and equal weights. Make 587.6 nm primary.
 3. In **Apertures…** choose **All fixed** and **Apply**. Enter 8 mm in **Diameter** on both surfaces. These are full clear diameters. The specified entrance pupil admits a 4 mm beam.
-4. Check the section. The convex face meets the incoming light, the plane face sits at 3 mm and the image plane at 94 mm from the first vertex. Save with **Ctrl/Cmd+S**.
+4. In the optical section, verify that the convex face points towards the incoming beam. The plane surface is 3 mm from the first vertex and the image plane is 94 mm from it. Save with **Ctrl/Cmd+S**.
 
-In [Lens analysis](lens_analysis.md) you can measure the defocus and move the image plane. For a comparison with a bounded solve, keep a copy with the original 91 mm gap.
+Retain a copy with the 91 mm gap to compare [analytical refocus](lens_analysis.md) with [bounded optimization](lens_optimize.md).
 
-## Read and edit the table
+## Surface parameters
 
 | Column | Meaning |
 | --- | --- |
@@ -29,16 +29,20 @@ In [Lens analysis](lens_analysis.md) you can measure the defocus and move the im
 | Type | Plane, sphere, conic or even asphere. |
 | Radius | Signed vertex radius in mm. Positive puts the centre of curvature downstream. In **Insert rows** use `Plane` or `∞` for a flat surface. Zero is invalid. |
 | Thickness | Axial distance in mm to the next vertex. On the last surface this is the image gap. |
-| Medium after | Glass name, Air or a positive constant refractive index. Use a glass with dispersion to study colour. |
+| Medium after | Glass name, Air or a positive constant refractive index. Select a dispersive glass for chromatic aberration calculations. |
 | Diameter | Full clear diameter in mm. An A marks an adaptive aperture. |
 | Conic | Dimensionless conic constant of the base surface. |
 | Vertex X | Axial coordinate in mm, accumulated from the first vertex. |
 
 Two consecutive glass entries give a cemented interface between the glasses. To separate them, enter a rear face with Air after it and set its thickness to the required air gap. A plane with air on both sides can carry a stop in that gap.
 
-Select a cell and type to replace it. **Enter** or **F2** opens the editor, **Esc** cancels and **Tab** advances. Use **+ Surface** to insert after the selection or **Insert rows…** to choose the insertion point. In that dialog **Ctrl/Cmd+Enter** inserts the rows. **Duplicate** copies a surface. **Delete surface** removes its following thickness too, so check the downstream vertex positions. Use **Ctrl/Cmd+Z** to undo.
+### Editing rows and cells
 
-For an even asphere, open **Coefficients…** and enter the even powers A2 through A16 as needed. Each term adds Aₘ times the radial coordinate to power m to the base sag. With coordinates in mm, A4 has units of mm⁻³. Check units before copying coefficients from a prescription in another length system.
+Select a cell and type to replace its value. **Enter** or **F2** opens the editor, **Esc** cancels and **Tab** advances. Use **+ Surface** to insert after the selection or **Insert rows…** to choose the insertion point. In that dialog **Ctrl/Cmd+Enter** inserts the rows. **Duplicate** copies a surface. **Delete surface** removes its following thickness too, so check the downstream vertex positions. Use **Ctrl/Cmd+Z** to undo.
+
+### Even aspheres
+
+Open **Coefficients…** to set A2 through A16. Each term adds Aₘrᵐ to the base sag, where r is the radial coordinate. With r and sag in mm, Aₘ has units of mm raised to the power 1 − m. For example, A4 is in mm⁻³. Convert coefficients to these units before entry.
 
 ## Set the pupil, fields and wavelengths
 
@@ -58,10 +62,10 @@ Link adaptive diameters to give each lens or cemented group a common size. Air g
 
 Inspect edge thickness and the gap to the image plane at the full glass diameter. A narrow bundle can miss a region where two surfaces intersect.
 
-## Navigate and save
+## View controls and YAML files
 
 Use **Fit** or **F** to recover the full section. Drag the dividers to give the table or analysis more space. Use **View** to hide rays or dimensions. On narrow screens choose **Table** to return to the prescription. **System** summarizes the design, **First order** shows the paraxial solution and **Ray report** lists each traced bundle.
 
-**Design → Open design…** returns to saved workspace designs. **Import YAML…** creates a workspace copy. **Download YAML** exports the current draft. Keep that file when moving between browsers or computers. The editor stores additional settings in YAML comments, so a tool that strips comments can discard sampling, solver, tolerance and environment settings.
+**Design → Open design…** lists saved workspace designs. **Import YAML…** creates a workspace copy. **Download YAML** exports the current draft for use in another browser or on another computer. Preserve YAML comments when editing externally. They contain sampling, solver, tolerance and environment settings.
 
 For interchange use a [sequential prescription](sequential.md) with one explicit stop and finite clear semi-diameters. Double each YAML semi-diameter to get the table diameter. The editor supports a subset of the sequential format. For a system outside that subset, use the CLI or Python workflow.

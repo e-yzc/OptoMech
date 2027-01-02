@@ -1,10 +1,10 @@
-# A small tilt of the fold mirror
+# Spot displacement due to fold mirror rotation
 
-The two lenses expand a 1.5 mm beam to about 3 mm. Both cameras see the expanded beam, and both are 200 mm from M1 along the folded paths. A small turn of M1 should move the spots by the same distance on the two sensors. The sign takes a little more thought.
+A two-lens beam expander increases the beam diameter from 1.5 mm to approximately 3 mm. Mirror M1 directs the beam into a beamsplitter cube. Both cameras are 200 mm from M1 along their respective paths.
 
-A mirror rotation of 0.1° turns the reflected beam by 0.2°. At either camera we'd therefore expect a displacement of about **200 mm × tan(0.2°) = 0.698 mm**.
+Increasing the yaw of M1 by 0.1° rotates the reflected beam by 0.2°. The predicted displacement at each sensor is **200 mm × tan(0.2°) = 0.698 mm**. The extra reflection in the cube reverses the sign of the horizontal displacement at the reflected port.
 
-## Which way does each spot move?
+## Compare detector centroids
 
 From the [OptoMech directory](index.md#run-a-scene), trace the original layout and make a working copy.
 
@@ -19,15 +19,15 @@ Find M1 in `tilted.yaml` and change its `yaw_deg` from `135` to `135.1`. Leave t
 uv run optomech trace tilted.yaml
 ```
 
-Under `detectors`, the first number in `centroid_mm` is the horizontal position relative to the centre of that sensor. Here are the simulated readings with the original 300 rays.
+For each entry in `detectors`, subtract the initial `centroid_mm[0]` from the final value. The x coordinate is relative to the centre of each sensor. Both traces below use 300 rays.
 
 | Camera | Before (mm) | After (mm) | Change (mm) |
 | --- | ---: | ---: | ---: |
 | `cam_transmitted` | +0.0015 | +0.6996 | +0.6981 |
 | `cam_reflected` | −0.0015 | −0.6996 | −0.6981 |
 
-The transmitted beam travels straight through the cube. The other beam undergoes one more reflection, reversing the horizontal displacement in the second camera's coordinates.
+## Sampling error
 
-The tiny initial offset is worth checking before you adjust anything else. Repeat both traces with `--rays 3000`. As the sampling gets finer, the initial centroids approach zero while the change stays close to 0.698 mm.
+Repeat both traces with `--rays 3000`. The initial centroids approach zero with finer sampling. The displacement remains approximately ±0.698 mm.
 
-You can use the same scene to [compare the parts list with the STEP assembly](cad_bom.md).
+The [STEP assembly example](cad_bom.md) uses the same bench.

@@ -1,10 +1,10 @@
 # OptoMech wiki
 
-To move a mirror and watch a spot cross a camera, open [Bench Builder](bench.md). To change the curvature of a lens and compare image quality across the field, open [Lens Design](lens.md).
+OptoMech has two design editors. [Bench Builder](bench.md) traces free-space optical systems in 3D, including mounts and supports. [Lens Design](lens.md) traces an ordered sequence of optical surfaces. Both editors save YAML files for use with the CLI and Python API.
 
 ## Run a scene
 
-With Git, [uv](https://docs.astral.sh/uv/) and a [C++17 compiler](https://github.com/e-yzc/OptoMech/blob/main/docs/native-backend.md) installed, run these commands in a terminal.
+The source installation requires Git, [uv](https://docs.astral.sh/uv/) and a [C++17 compiler](https://github.com/e-yzc/OptoMech/blob/main/docs/native-backend.md). The following commands install OptoMech and open the example designs.
 
 ```sh
 git clone https://github.com/e-yzc/OptoMech.git
@@ -13,27 +13,27 @@ uv sync --locked
 uv run optomech gui --workspace examples/showcase
 ```
 
-The workspace opens in your browser. On **Home**, open either file below. This command opens the example directory directly, so make a copy before saving changes. For your own designs, run `uv run optomech gui` to use your saved home directory (initially `~/OptoMech`).
+The workspace opens in a browser. Select a file on **Home**. **Save** writes directly to the example directory. To work in a separate directory, copy the YAML files there and pass its path to `--workspace`. Without this option, `uv run optomech gui` uses the saved home directory (initially `~/OptoMech`).
 
 ### Bench Builder
 
-Open `confocal_spectrometer.yaml`. In **3D**, follow the green beam to the sample. Select **spectrum** in **Beam Profile** to see the five lines. The [confocal experiment](confocal_spectrometer.md) shows how to predict their spacing from the grating angle.
+Open `confocal_spectrometer.yaml` in **3D** to inspect the excitation and collection paths. In **Beam Profile**, select `spectrum` to display the five emission lines. The [confocal spectrometer example](confocal_spectrometer.md) compares their positions with the grating equation.
 
 - [Place optics and supports](bench.md), switch views and measure distances.
-- [Read detector results](bench_analysis.md) and check what blocks a beam.
+- [Compare detector readings](bench_analysis.md) and identify beam obstructions.
 - [Optimize alignment](bench_optimize.md) and test sensitivity to assembly errors.
 
 ### Lens Design
 
-Open `cooke_triplet.yaml`. In **Analysis → Spots**, compare the three rows at 650 nm. In the [Cooke triplet experiment](triplet.md) you can check how far the best image plane lies from the paraxial focus.
+Open `cooke_triplet.yaml` and select **Analysis → Spots**. Each row represents a field angle and each column a wavelength. The [Cooke triplet example](triplet.md) compares the paraxial focus with the image plane that minimizes polychromatic RMS spot radius.
 
 - [Enter a prescription](lens.md) and set fields, wavelengths and apertures.
 - [Compare focus and diffraction](lens_analysis.md) and inspect individual rays.
 - [Optimize a lens](lens_optimize.md) and check tolerances. Thermal analysis and tolerancing are in beta.
 
-Switch editors in the top bar to return to your last design of each kind. Each tab keeps its own view, edits and undo history. The two file formats describe different systems. Switching tabs leaves each file in its original format.
+The editor buttons in the top bar reopen the last bench or lens design. Each tab retains its view, edits and undo history. Switching editors leaves the file format unchanged.
 
-## Choose an installation
+## Installation options
 
 The checkout uses Python 3.12 or newer and includes CAD by default. In the articles, replace `optomech` with `uv run optomech` when running from source. Commands that use `examples/` assume the repository root.
 
@@ -41,10 +41,23 @@ The checkout uses Python 3.12 or newer and includes CAD by default. In the artic
 - **Offline HTML**. Open `OptoMech.html` in a browser. **Save** uses browser storage. Use **Export YAML** before moving the file or clearing data, then **Import YAML** to reopen the design. Hardware checks use approximate shapes. Use the desktop edition for solid checks.
 - **Standalone CLI**. Extract the [package](https://github.com/e-yzc/OptoMech/blob/main/docs/native-backend.md#complete-standalone-cli) and keep its directory together. Run `bin/optomech` (`bin/optomech.exe` on Windows) or add the bin directory to your path. Use Tools for the editor, MCP, PNG, diffraction and surface prescriptions, or CAD for solid checks and STEP as well.
 
-## Work from a script
+## Command line, Python and MCP
 
-Use the [bench CLI](workflows.md) to find missing light and check hardware. For a series of placements, [prepare the scene once in Python](python.md). For ordered lenses, [trace and refocus a prescription](sequential.md). An [agent with MCP](agents.md) can search the catalog and run a trace from the same bench file.
+- [Bench CLI](workflows.md) — trace rays, identify obstructions, optimize focus and export a STEP assembly.
+- [Python API](python.md) — reuse a prepared scene to compare placements and evaluate tolerances.
+- [Sequential lenses](sequential.md) — optimize a prescription, calculate diffraction and convert lens files.
+- [AI agents and MCP](agents.md) — configure a local server, search the parts catalog and trace a scene.
 
-## Check a prediction
+## Worked examples
 
-Try a [mirror tilt](beam_expander.md), identify a [clipping post](clipped_beam.md), maximize [fibre coupling](fiber_to_fiber.md), or find a [dark fringe](michelson.md). The [CAD experiment](cad_bom.md) accounts for each body in a STEP assembly. See [numerical validation](../validation.md) for comparisons with hand calculations and independent traces.
+| Example | Calculation |
+| --- | --- |
+| [Beam clipping](clipped_beam.md) | Power intercepted by a retaining ring and a mirror post |
+| [Mirror tilt](beam_expander.md) | Centroid displacement in two camera coordinate systems |
+| [Fibre coupling](fiber_to_fiber.md) | Mode overlap before and after alignment |
+| [Michelson interferometer](michelson.md) | Camera port power as a function of mirror position |
+| [Parts list and STEP](cad_bom.md) | Catalog quantities and corresponding CAD bodies |
+| [Confocal spectrometer](confocal_spectrometer.md) | Spectral line positions on the sensor |
+| [Cooke triplet](triplet.md) | Common focus for three fields and three wavelengths |
+
+[Numerical validation](../validation.md) lists reference calculations, independent traces and test tolerances.

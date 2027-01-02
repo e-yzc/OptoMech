@@ -1,6 +1,6 @@
 # OptoMech
 
-**Open-source software for optical design, simulation and optimization with native ray-tracing and fast optimizer**
+**Open-source software for optical design, simulation and optimization with fast, native ray-tracing and optimizer**
 Build a free-space setup with real optomechanical components on an optical table or prescribe a lens assembly and optimize surfaces and spaces.
 Both editors save YAML files that you can manipulate from the command line or Python, with AI-integration and scriptable workflows in mind.
 

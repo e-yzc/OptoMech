@@ -1,8 +1,8 @@
 # Coupling two single-mode fibres at 780 nm
 
-About 98% of the launched power reaches the face of the second fibre in this setup. Only 40% enters its guided mode. The difference is easy to miss if you look at the detector power alone.
+Two AL1225-B aspheres couple light between 780HP fibres. The first lens collimates the beam and the second focuses it onto the receiving fibre. The initial trace predicts 98.01% of launched power at the receiving face and 40.02% in the guided mode using the paraxial model.
 
-An AL1225-B asphere collimates the light from the first 780HP fibre. A second, identical lens focuses it onto the receiving fibre. In the scene, the receiving end has two quite different diameters. The ferrule is 2.5 mm across. The mode field diameter is just 5 µm.
+## Initial alignment
 
 Run the first trace from the [repository root](index.md#run-a-scene).
 
@@ -10,11 +10,11 @@ Run the first trace from the [repository root](index.md#run-a-scene).
 uv run optomech trace examples/fiber_to_fiber.yaml
 ```
 
-Look under `detectors.fiber_out`. The spot is about 1 µm off centre horizontally and 2 µm vertically. That's a large offset compared with the 2.5 µm mode radius. The fibre face is also about 30 µm beyond the intended focus.
+In `detectors.fiber_out`, the spot centroid is offset by approximately 1 µm horizontally and 2 µm vertically. These offsets are small relative to the 2.5 mm ferrule diameter but comparable to the 2.5 µm mode radius. The receiving face is about 30 µm beyond focus.
 
-## Moving only the receiving fibre
+## Optimize the receiving fibre position
 
-The `optimize` block lets the receiving fibre move along all three axes while keeping both lenses fixed. The target is a coupling of one. Choose an unused filename for the solution since the optimizer can overwrite it.
+The `optimize` block fixes both lenses and varies the receiving fibre position along three axes. The target coupling fraction is 1. The optimizer writes the solution to `aligned.yaml`, replacing any file at that path.
 
 ```sh
 uv run optomech optimize examples/fiber_to_fiber.yaml -o aligned.yaml
@@ -30,6 +30,6 @@ The optimizer moves the fibre about 30.2 µm back towards the lens and removes b
 | Fraction of that power coupled into the mode, `fiber.coupling` | 0.4084 | 0.99996 |
 | Guided power, `fiber.coupled_power` | 0.4002 | 0.9801 |
 
-The alignment hardly changes how much light lands on the ferrule. It changes the overlap of the focused field with the fibre mode.
+## Compare coupling models
 
-Check `fiber.model` before quoting the result. Here it reads `paraxial`. The independent estimate from the traced field, `wave.coupling`, stays close to 0.99995 at both ray counts after alignment. If an aperture clips the beam, repeat the field calculation at increasing ray counts. When different parts of a pupil overlap, check [port power and coupling](https://github.com/e-yzc/OptoMech/blob/main/docs/validation.md#remapped-pupils) together.
+`fiber.model` identifies the model used for `fiber.coupling`. In this example it is `paraxial`. The traced field estimate, `wave.coupling`, is approximately 0.99995 at both ray counts after alignment. For a clipped beam, increase the ray count until the field estimate stabilizes. For overlapping pupil regions, evaluate [port power and coupling](https://github.com/e-yzc/OptoMech/blob/main/docs/validation.md#remapped-pupils) together.

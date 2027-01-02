@@ -1,10 +1,10 @@
-# Where do five lines fall on a confocal spectrometer?
+# Spectral line positions in a confocal spectrometer
 
-The 50 µm pinhole in this confocal microscope doubles as the entrance aperture of a Czerny–Turner spectrometer. We set the grating angle to put 637 nm at the centre of the camera. How much of the 14.13 mm sensor width do we need to record the emission from 575 to 698 nm?
+The 50 µm pinhole in the confocal microscope serves as the entrance aperture of a Czerny–Turner spectrometer. A 300 lines/mm grating disperses five simulated emission lines from 575 to 698 nm across the 14.13 mm wide sensor. The grating angle centres the 637 nm line.
 
-The two outer centroids span **7.59 mm**. Their midpoint falls about 23 µm to the left of the sensor centre. The wavelength intervals on either side of 637 nm differ by 1 nm, and the dispersion varies slightly across the sensor.
+The 575 and 698 nm centroids span **7.59 mm**. Their midpoint lies 23 µm to the left of the sensor centre because the two wavelength intervals differ by 1 nm and the dispersion varies across the sensor.
 
-## Read the spectrum
+## Detector coordinates
 
 Open the [scene](https://github.com/e-yzc/OptoMech/blob/main/examples/showcase/confocal_spectrometer.yaml) in [Bench Builder](bench.md) and choose `spectrum` in [Beam Profile](bench_analysis.md).
 
@@ -19,7 +19,7 @@ For the numerical readings, run this from the [repository root](index.md#run-a-s
 uv run optomech trace examples/showcase/confocal_spectrometer.yaml
 ```
 
-There are two cameras. `camera` images the sample. For the spectral lines, look under `detectors.spectrum.by_source`. The first number in each `centroid_mm` pair is the horizontal displacement from the centre of that sensor. For example, `NV0 575` lands 3.82 mm to the left.
+`camera` records the sample image. `detectors.spectrum.by_source` reports each source on the spectrometer sensor. `centroid_mm[0]` gives the horizontal coordinate relative to the sensor centre. Negative values indicate positions to the left.
 
 | Source | Traced x (mm) | Grating estimate (mm) |
 | --- | ---: | ---: |
@@ -29,9 +29,9 @@ There are two cameras. `camera` images the sample. For the spectral lines, look 
 | `sideband 680` | +2.6575 | +2.6599 |
 | `sideband 698` | +3.7728 | +3.7770 |
 
-The scene supplies five point sources at the sample. The 532 nm laser illuminates the sample separately. The weak `laser` entry is residual light transmitted by the long-pass filter. The model assumes unpolarized light, omits weak branches below a 1% power threshold and takes the emission powers as inputs. You can't infer the fluorescence yield from these readings.
+Five point sources at the sample specify the emission wavelengths and powers independently of the 532 nm excitation laser. The trace assumes unpolarized light and a 1% branch power threshold. The `laser` entry records residual light transmitted by the long-pass filter. The model takes emission powers as inputs and cannot predict fluorescence yield.
 
-## Check the red edge by hand
+## Grating equation at 698 nm
 
 The GR25-0305 grating has 300 lines/mm. The line from the grating centre to the focusing mirror runs at −2.310° in the table plane. The grating normal is at +14.592°, so the central ray leaves at **β₀ = 16.902°** to the normal.
 
@@ -45,6 +45,8 @@ At 698 nm this gives β = 18.001°. The CM508-200-E02 mirror works 10.155° off 
 
 The table uses unrounded angles. The largest difference from the trace is 4.3 µm at the red edge. The estimate uses a single focal length and a ray through the grating centre. The trace averages the rays that reach the sensor through the full optical train.
 
-Append `--rays 1000` to the command and compare the centroids again. This increases each emission source from 300 to 1,000 rays and reduces the laser from 3,600 to 1,000. Each emission centroid moved by less than 0.05 µm in this check. Finer sampling alone won't bring the two calculations into agreement.
+## Sampling and hardware assumptions
+
+Appending `--rays 1000` increases the sample count for each emission line from 300 to 1,000 and reduces the laser count from 3,600 to 1,000. Each emission centroid changes by less than 0.05 µm, well below the 4.3 µm difference at 698 nm.
 
 The layout uses an achromat in place of the microscope objective. The grating holder is a placeholder and the fibre ferrule has no mount. The default trace skips overlap checks. Append `--collisions` for an approximate check or `--cad` for solids. Choose the hardware and check the fits with solid models before building.
