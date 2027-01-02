@@ -1,6 +1,6 @@
 """Packed table columns, ray status codes and scalar queries for the C++ tracer.
 
-The corresponding native layout is in native/physics.h. Packing adds a leading scene
+The corresponding native layout is in native/core/physics.h. Packing adds a leading scene
 axis to each table so a single kernel call can process several scenes.
 """
 

@@ -1,7 +1,7 @@
 // Exercise internal solver decisions without timing thresholds or Python bindings.
-#include "ordered_box.h"
-#include "ordered_normal.h"
-#include "ordered_derivatives.h"
+#include "sequential/ordered_box.h"
+#include "sequential/ordered_normal.h"
+#include "sequential/ordered_derivatives.h"
 #include <stdexcept>
 
 using namespace om::ordered;

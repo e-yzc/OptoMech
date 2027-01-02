@@ -1,5 +1,5 @@
 // Compare the production strip with the single-ray fallback in the same release build.
-#include "ordered_tangent.h"
+#include "sequential/ordered_tangent.h"
 #include <algorithm>
 #include <chrono>
 #include <cstdio>

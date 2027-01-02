@@ -21,7 +21,7 @@ def builder(monkeypatch):
 def test_build_id_tracks_python_native_and_dependency_changes(tmp_path, builder):
     identify = builder["viewer_build_id"]
     names = ["uv.lock", "scripts/packaging/desktop/portable.py", "scripts/packaging/desktop/build_portable.py", "scripts/packaging/desktop/macos.m",
-             "optomech/kernel.py", "native/physics.h", "native/module.cpp", "scripts/packaging/desktop/platform/Viewer.cs",
+             "optomech/kernel.py", "native/core/physics.h", "native/bindings/module.cpp", "scripts/packaging/desktop/platform/Viewer.cs",
              "optomech/view/static/inline/viewport.js"]
     for name in names:
         path = tmp_path / name

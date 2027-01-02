@@ -1,5 +1,5 @@
-#include "differentials.h"
-#include "polarization.h"
+#include "core/differentials.h"
+#include "wave/polarization.h"
 #include <cmath>
 #include <iostream>
 

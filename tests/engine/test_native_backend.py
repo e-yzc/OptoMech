@@ -25,7 +25,7 @@ def test_packed_physics_constants_match_reference():
 
     from optomech.engine import kernels
 
-    header = (Path(__file__).parents[2] / "native/physics.h").read_text()
+    header = (Path(__file__).parents[2] / "native/core/physics.h").read_text()
     constants = dict(re.findall(r"inline constexpr (?:I|double) (\w+) = ([^;]+);", header))
     assert {"NF", "NI", "NB", "NORD_MAX", "NTAB_COLS", "CONTINUES", "KIND_REFRACT"} <= constants.keys()
     aliases = {"Pi": "_PI", "TwoPi": "_TWO_PI", "Infinity": "_INF"}

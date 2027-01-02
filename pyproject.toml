@@ -55,7 +55,7 @@ sdist.inclusion-mode = "explicit"
 sdist.include = [
     "/pyproject.toml", "/LICENSE", "/THIRD_PARTY_NOTICES.md", "/native/LICENSE.buchdahl", "/docs/pypi.md",
     "/native/LICENSE.nanobind", "/native/LICENSE.pocketfft", "/native/vendor/pocketfft/*.h", "/native/CMakeLists.txt",
-    "/native/editable/CMakeLists.txt", "/native/*.cpp", "/native/*.h", "/native/bundle.py", "/native/vendor/yaml/*",
+    "/native/editable/CMakeLists.txt", "/native/*/*.cpp", "/native/*/*.h", "/native/bundle.py", "/native/vendor/yaml/*",
     "/optomech/**/*.py", "/optomech/**/*.yaml", "/optomech/**/*.md", "/optomech/view/static/",
 ]
 sdist.exclude = ["__pycache__/", ".DS_Store"]
@@ -69,7 +69,7 @@ build-dir = "build/editable/{wheel_tag}/{build_type}"
 [tool.uv]
 cache-keys = [
     {file = "pyproject.toml"}, {file = "native/CMakeLists.txt"}, {file = "native/editable/CMakeLists.txt"},
-    {file = "native/*.cpp"}, {file = "native/*.h"}, {file = "native/vendor/yaml/*"}, {file = "native/vendor/pocketfft/*.h"},
+    {file = "native/*/*.cpp"}, {file = "native/*/*.h"}, {file = "native/vendor/yaml/*"}, {file = "native/vendor/pocketfft/*.h"},
 ]
 
 [dependency-groups]

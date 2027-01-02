@@ -24,7 +24,7 @@ def _near_extent(s) -> float:
 def _sag_bound(s, r: float) -> float:
     """An upper bound on |z| of the hittable part of the surface within distance r of its axis. It holds for a
     cylinder too: there the sag is that of the profile at |x| <= r. A toroid adds its sweep's circle at |y| <= r, as
-    sag_reach in native/intersection.h does."""
+    sag_reach in native/tracing/intersection.h does."""
     c, k1 = s.curvature, 1 + s.conic
     if c == 0:
         z = 0.0

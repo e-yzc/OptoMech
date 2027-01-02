@@ -181,13 +181,13 @@ can always load the YAML directly.
 ## Gaussian field grids
 
 Along a row of equally spaced samples, a Gaussian beamlet's complex phase is quadratic
-in the sample index. The [grid evaluator](../../native/field_grid.h) uses this to step
+in the sample index. The [grid evaluator](../../native/wave/field_grid.h) uses this to step
 from one sample to the next by complex multiplication. It starts again from the
 actual coordinates at least every 24 samples to limit drift. It skips the tails where
 the amplitude has fallen below `exp(-96)` of that beamlet's peak.
 
 The engine checks the spacing, phase and curvature before using this method on a
-scalar field. It uses the [direct sum](../../native/field.cpp) for irregular samples,
+scalar field. It uses the [direct sum](../../native/wave/field.cpp) for irregular samples,
 Jones fields and grids outside the numerical limits. If the field is weak across
 the grid relative to the sum of the beamlet amplitudes, the engine recomputes it
 directly. This matters near a dark port where small phase errors can dominate
@@ -201,25 +201,25 @@ Calling `wave.field` directly still returns the full arrays requested.
 
 | Operation | Implementation |
 | --- | --- |
-| Nearest surface or body, direct and indexed search | [nearest.cpp](../../native/nearest.cpp) and [intersection.h](../../native/intersection.h) |
-| Prism faces and wedged plates | [glass_geometry.h](../../native/glass_geometry.h) |
-| Coating samples and angular shifts | [coating.h](../../native/coating.h) |
-| Phase ramps, axicons and grating geometry | [phase_geometry.h](../../native/phase_geometry.h) |
-| Scalar and polarized surface response and additional diffraction orders | [interact.cpp](../../native/interact.cpp) and [interaction.h](../../native/interaction.h) |
-| Hit counts, power totals and child selection | [bookkeeping.cpp](../../native/bookkeeping.cpp) |
-| Segment history and compact ghost segments | [segments.cpp](../../native/segments.cpp) |
-| Stable next-bounce ordering, fields and ghost routes | [regroup.cpp](../../native/regroup.cpp) |
-| Nearest launch samples and overlapping beamlet pairs | [spatial.cpp](../../native/spatial.cpp) |
-| Plane probes, terminal and unresolved flux | [trace_power.cpp](../../native/trace_power.cpp) |
-| Gaussian field and spatial derivatives, including Jones vectors and incoherent copies | [field.cpp](../../native/field.cpp) |
-| Carried launch axes and reflection counts | [turn.cpp](../../native/turn.cpp) |
-| Beamlet neighbour matching | [focus.cpp](../../native/focus.cpp) |
-| Clipped ray counts, power and first missed aperture | [clip.cpp](../../native/clip.cpp) |
-| Branch signs and line focus counts | [phases.cpp](../../native/phases.cpp) |
-| Beamlet width and complex curvature | [attach.cpp](../../native/attach.cpp) |
-| Differential rays and phase tracking | [differentials.cpp](../../native/differentials.cpp) and [beam_phase.h](../../native/beam_phase.h) |
-| Gaussian pair overlaps, clipping and port power | [beam_power.cpp](../../native/beam_power.cpp) |
-| Fibre mode projection | [beam_mode.h](../../native/beam_mode.h) |
+| Nearest surface or body, direct and indexed search | [nearest.cpp](../../native/tracing/nearest.cpp) and [intersection.h](../../native/tracing/intersection.h) |
+| Prism faces and wedged plates | [glass_geometry.h](../../native/mechanics/glass_geometry.h) |
+| Coating samples and angular shifts | [coating.h](../../native/wave/coating.h) |
+| Phase ramps, axicons and grating geometry | [phase_geometry.h](../../native/wave/phase_geometry.h) |
+| Scalar and polarized surface response and additional diffraction orders | [interact.cpp](../../native/tracing/interact.cpp) and [interaction.h](../../native/tracing/interaction.h) |
+| Hit counts, power totals and child selection | [bookkeeping.cpp](../../native/tracing/bookkeeping.cpp) |
+| Segment history and compact ghost segments | [segments.cpp](../../native/tracing/segments.cpp) |
+| Stable next-bounce ordering, fields and ghost routes | [regroup.cpp](../../native/tracing/regroup.cpp) |
+| Nearest launch samples and overlapping beamlet pairs | [spatial.cpp](../../native/core/spatial.cpp) |
+| Plane probes, terminal and unresolved flux | [trace_power.cpp](../../native/tracing/trace_power.cpp) |
+| Gaussian field and spatial derivatives, including Jones vectors and incoherent copies | [field.cpp](../../native/wave/field.cpp) |
+| Carried launch axes and reflection counts | [turn.cpp](../../native/tracing/turn.cpp) |
+| Beamlet neighbour matching | [focus.cpp](../../native/tracing/focus.cpp) |
+| Clipped ray counts, power and first missed aperture | [clip.cpp](../../native/tracing/clip.cpp) |
+| Branch signs and line focus counts | [phases.cpp](../../native/wave/phases.cpp) |
+| Beamlet width and complex curvature | [attach.cpp](../../native/mechanics/attach.cpp) |
+| Differential rays and phase tracking | [differentials.cpp](../../native/core/differentials.cpp) and [beam_phase.h](../../native/wave/beam_phase.h) |
+| Gaussian pair overlaps, clipping and port power | [beam_power.cpp](../../native/wave/beam_power.cpp) |
+| Fibre mode projection | [beam_mode.h](../../native/wave/beam_mode.h) |
 
 ## Checking changes
 

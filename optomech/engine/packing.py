@@ -5,7 +5,7 @@ and the samples of spectra that move with the angle of incidence (`pack_spectra`
 and wavelength, the indices on both sides, a coating's reflectance, the fractions a mirror, split or filter reflects
 and transmits, and a phase surface's order efficiencies; `stack` puts several scenes' arrays into one batch with a
 leading scene axis. The column layout these fill (O, R0, ..., NF; I_KIND, ..., NI; B_C, ..., NB; NT_REFL, ...) is
-defined in kernels.py and native/physics.h.
+defined in kernels.py and native/core/physics.h.
 
 A copy made by scene.derive (the perturbed copies of a tolerance analysis) names the Nominal it was made from, in its
 traced surfaces (scene.DerivedSurfaces). Packing then starts from the nominal, with results equal bit for bit to
