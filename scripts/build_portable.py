@@ -61,13 +61,29 @@ def viewer_build_id(root: Path) -> str:
     """Distinguish a running viewer from a newer copy at the same location."""
     digest = hashlib.sha256(sys.version.encode())
     files = [root / "uv.lock", root / "scripts/portable.py", root / "scripts/build_portable.py", root / "scripts/macos.m"]
+    files.extend(sorted((root / "scripts/desktop").glob("*.*")))
     files.extend(sorted((root / "optomech").rglob("*.py")))
+    files.extend(sorted(p for p in (root / "optomech/view/static").rglob("*") if p.is_file() and not p.name.startswith(".")))
     files.extend(sorted((root / "optomech/parts/catalog").glob("*/*.yaml")))
     files.extend(sorted(p for p in (root / "native").rglob("*") if p.suffix in {".cpp", ".c", ".h", ".toml", ".txt"}))
     for path in files:
         digest.update(path.relative_to(root).as_posix().encode() + b"\0")
         digest.update(hashlib.sha256(path.read_bytes()).digest())
     return digest.hexdigest()
+
+
+def stage_windows(directory: Path) -> Path:
+    """Compile the WebView2 host for the system .NET Framework, outside the checkout."""
+    from PIL import Image
+
+    project = directory / "desktop"
+    shutil.copytree(ROOT / "scripts/desktop", project)
+    icon = directory / "optic.ico"
+    Image.open(ROOT / "scripts/optic.png").save(icon)
+    output = directory / "window"
+    subprocess.run(["dotnet", "build", "Viewer.csproj", "-c", "Release", "-o", str(output),
+                    f"-p:ViewerIcon={icon}"], cwd=project, check=True)
+    return output
 
 
 def build(*, with_cad=True):
@@ -108,9 +124,13 @@ def build(*, with_cad=True):
         env = os.environ.copy()
         if mac:
             library = Path(stage) / "viewer.dylib"
-            subprocess.run(["xcrun", "clang", "-dynamiclib", "-fobjc-arc", "-framework", "AppKit",
+            subprocess.run(["xcrun", "clang", "-dynamiclib", "-fobjc-arc", "-framework", "AppKit", "-framework", "WebKit",
                             "-mmacosx-version-min=11.0", str(ROOT / "scripts/macos.m"), "-o", str(library)], check=True)
             args.extend(["--add-binary", f"{library}:."])
+        elif sys.platform == "win32":
+            args.extend(["--add-data", f"{stage_windows(Path(stage))}:desktop"])
+        else:
+            args.extend(["--add-data", f"{ROOT / 'scripts/desktop/gtk_viewer.py'}:desktop"])
         if with_cad:
             stage_cad(Path(stage))
             args.extend(["--collect-data", "build123d"])

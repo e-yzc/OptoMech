@@ -57,7 +57,7 @@ func TestProgress(t *testing.T) {
 	page.ready.Store(true)
 	w = httptest.NewRecorder()
 	page.ServeHTTP(w, r)
-	if w.Header().Get("Location") != "http://localhost:8765/" {
-		t.Fatal("missing workspace redirect")
+	if w.Code != 200 || !strings.Contains(w.Body.String(), "Open in browser") {
+		t.Fatal("expected an optional browser link without a redirect")
 	}
 }

@@ -384,3 +384,15 @@ def test_schematic_lens_profile():
     assert.equal(lens(null,-50).front,0);
     assert.ok(lensProfile([{radius_mm:50,cylinder:true},{radius_mm:null}]).cylinder);
     """)
+
+
+def test_wheel_zoom_is_reversible_and_independent_of_display_density():
+    _run(_function("wheelZoomSpeed") + """
+    for (const density of [1, 1.5, 2, 3]) {
+      // Include the normalization performed by the bundled OrbitControls.
+      const zoom = (delta, mode) => Math.pow(.95, delta * wheelZoomSpeed(mode, density) / (100 * (density | 0)));
+      assert.ok(Math.abs(zoom(-100, 0) - 1.36) < .01);
+      assert.ok(Math.abs(zoom(-48, 0) * zoom(3, 1) - 1) < 1e-12);
+      assert.equal(zoom(-1, 2), zoom(-100, 0));
+    }
+    """)

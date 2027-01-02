@@ -4,39 +4,107 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <title>Download OptoMech</title>
+<meta name="description" content="Download the offline OptoMech editor or build a desktop, browser or command-line edition from source.">
+<link rel="canonical" href="https://e-yzc.github.io/OptoMech/download/">
 <link rel="icon" href="../optic.svg">
 <link rel="stylesheet" href="../style.css">
 <style>
-  main {max-width:43rem;margin:auto;padding:clamp(1.25rem,6vh,5rem) 1.25rem}
-  .brand {float:none;margin:0 0 2rem}
-  #choices {display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,16rem),1fr));gap:.8rem}
-  #choices a {padding:.85rem 1rem;border:1px solid var(--rule);border-radius:.45rem;text-decoration:none;
-    font-weight:600;display:flex;align-items:center;justify-content:space-between;gap:.5rem}
-  #choices a::after {content:'↓';font-size:1.4rem}
-  #choices a:hover {border-color:var(--blue);background:var(--wash)}
-  #choices a.selected {background:var(--blue);color:white}
-  #status {margin:1.25rem 0}
-  footer {border-top:1px solid var(--rule);padding-top:1rem;margin-top:2rem;color:var(--muted);font-size:.9rem}
+  main {max-width:64rem;margin:auto;padding:1.5rem clamp(1rem,4vw,2.5rem) 4rem}
+  header, .action, .row, .command, footer {display:flex;align-items:center;gap:1rem;flex-wrap:wrap}
+  header, .row, footer {justify-content:space-between}
+  header {padding-bottom:1rem;border-bottom:1px solid var(--rule)}
+  .brand {float:none;margin:0}
+  header a:not(.brand), footer, .action, .row, .note {font-size:.94rem}
+  .hero {display:grid;grid-template-columns:1.15fr 1fr;align-items:center;gap:2rem;padding:2.6rem 0}
+  .hero img {width:100%}
+  .hero p {font-size:1.06rem}
+  .action {margin-top:1.3rem;gap:.9rem}
+  .primary {background:var(--blue);color:white;text-decoration:none;padding:.65rem 1rem;font-weight:600;border-radius:.3rem}
+  .primary:hover {background:var(--ink);color:white}
+  .setup {background:var(--wash);padding:1.4rem;display:grid;grid-template-columns:1fr 1.1fr;gap:1.5rem}
+  .setup h2, .setup p, pre {margin:0}
+  .setup h2 {font-size:1.35rem;margin-bottom:.55rem}
+  .setup p {font-size:.96rem}
+  pre {border:none;background:var(--ink);color:white;min-width:0;align-self:center;border-radius:.3rem;white-space:pre-wrap;overflow-wrap:anywhere}
+  pre code {font-size:.83rem}
+  article section h2 {font-size:1.42rem;margin:2rem 0 .45rem}
+  .note, .row span, footer {color:var(--muted)}
+  .note {margin:.4rem 0 .85rem;max-width:none}
+  .row {border-top:1px solid var(--rule);padding:.9rem 0;gap:.65rem}
+  .row > div:first-child {flex:1 1 20rem}
+  .row strong, .row span {display:block}
+  .row strong {font-size:1rem}
+  .command {gap:.5rem}
+  .command code {font-size:.84rem;background:none;padding:0;user-select:all}
+  button {border:1px solid var(--rule);padding:.32rem .55rem;color:var(--blue);background:white;cursor:pointer;border-radius:.25rem;font-weight:600}
+  button:hover {background:var(--wash);border-color:var(--blue)}
+  footer {margin-top:2rem;border-top:1px solid var(--rule);padding-top:1rem}
+  @media(max-width:46rem) {
+    .hero,.setup {grid-template-columns:1fr;gap:1rem}
+    .hero {padding:1.6rem 0}
+    .hero img {display:none}
+    .row > div:first-child {flex-basis:100%}
+    .setup {padding:1rem}
+    header {gap:.5rem}
+  }
 </style>
 </head>
 <body>
 <main>
-<a class="brand" href="../"><img src="../optic.svg" width="37" height="37" alt="">OptoMech</a>
+<header>
+<a class="brand" href="../index.html"><img src="../optic.svg" width="37" height="37" alt="">OptoMech</a>
+<a href="../index.html">Getting started</a>
+</header>
 <article>
+<div class="hero">
+<div>
 <h1>Download OptoMech</h1>
-<p id="status" role="status">Choose the launcher for your computer.</p>
-<div id="choices">
-<a id="macos-arm64" href="https://github.com/e-yzc/OptoMech/releases/download/viewer/OptoMech-macos-arm64.zip">macOS · Apple silicon</a>
-<a id="macos-amd64" href="https://github.com/e-yzc/OptoMech/releases/download/viewer/OptoMech-macos-amd64.zip">macOS · Intel</a>
-<a id="windows-amd64" href="https://github.com/e-yzc/OptoMech/releases/download/viewer/OptoMech-windows-amd64.exe">Windows · x64</a>
-<a id="linux-amd64" href="https://github.com/e-yzc/OptoMech/releases/download/viewer/OptoMech-linux-amd64.tar.gz">Linux · x86-64</a>
+<p>Open the offline editor in a browser. The published v0.1.0 workspace runs from a single HTML file.</p>
+<div class="action">
+<a class="primary" href="https://github.com/e-yzc/OptoMech/releases/download/v0.1.0/OptoMech.html">Download HTML ↓</a>
+<a href="#source">Build from source</a>
 </div>
-<h2>First launch</h2>
-<p>Extract the archive on macOS or Linux, then open <strong>OptoMech</strong>. On Windows, open the downloaded <strong>.exe</strong> file.</p>
-<p>Stay online while the launcher downloads the ray tracer and CAD tools. Your workspace opens in your browser. Keep the launcher to start OptoMech offline next time.</p>
-<p>Updates download in the background. When <strong>Update ready</strong> appears, save your designs, quit OptoMech and reopen the same launcher.</p>
-<footer>Unsure which Mac you have? In the Apple menu, open <strong>About This Mac</strong>. An Apple M-series chip uses the Apple silicon download.<br>
-<a href="../">Read the tutorials</a> · <a href="https://github.com/e-yzc/OptoMech">Build from source</a></footer>
+</div>
+<img src="../beam_expander.svg" alt="OptoMech beam expander with a folded beam path and two cameras">
+</div>
+<!-- Local launcher preview -->
+<div class="setup" id="source">
+<div>
+<h2>Build the current version</h2>
+<p>Install <a href="https://docs.astral.sh/uv/">uv</a> and a C++17 compiler. Clone the <a href="https://github.com/e-yzc/OptoMech">OptoMech repository</a> or extract the <a href="https://github.com/e-yzc/OptoMech/archive/refs/heads/main.zip">source ZIP</a>. Run one command below from the project root.</p>
+</div>
+<pre><code>git clone https://github.com/e-yzc/OptoMech.git
+cd OptoMech</code></pre>
+</div>
+<section id="desktop">
+<h2>Desktop</h2>
+<p class="note" id="platform">Build on the target platform. The app opens in its own window. Use <code>--browser</code> to open it in your browser.</p>
+<div class="row"><div><strong>Desktop with CAD</strong><span>Both editors, solid collision checks and STEP export.</span></div>
+<div class="command"><code>uv run build.py desktop</code></div></div>
+<div class="row"><div><strong>Desktop Lite</strong><span>Both editors with approximate hardware checks.</span></div>
+<div class="command"><code>uv run build.py desktop-lite</code></div></div>
+<p class="note">Windows builds need the .NET SDK and .NET Framework 4.8 targeting pack. Linux uses GTK 3, WebKitGTK 4.1 and system Python with PyGObject for the desktop window.</p>
+</section>
+<section id="browser">
+<h2>Offline HTML</h2>
+<p class="note">Activate the <a href="https://emscripten.org/docs/getting_started/downloads.html">Emscripten SDK</a> before building. Open either file directly in a browser with WebGL 2.</p>
+<div class="row"><div><strong>Browser workspace</strong><span>Edit benches and lens prescriptions in OptoMech.html.</span></div>
+<div class="command"><code>uv run build.py html</code></div></div>
+<div class="row"><div><strong>Optical inspector</strong><span>Inspect YAML and trace rays in OptoMech-Optics.html.</span></div>
+<div class="command"><code>uv run build.py html-lite</code></div></div>
+</section>
+<section id="cli">
+<h2>Command line</h2>
+<p class="note">Build on the target platform. Extract the archive and keep the OptoMech folder together.</p>
+<div class="row"><div><strong>CLI</strong><span>Trace and optimize from the terminal without Python.</span></div>
+<div class="command"><code>uv run build.py cli</code></div></div>
+<div class="row"><div><strong>CLI with tools</strong><span>Add the browser editor, MCP, PNG output and diffraction.</span></div>
+<div class="command"><code>uv run build.py cli-tools</code></div></div>
+<div class="row"><div><strong>CLI with CAD</strong><span>Include all tools, solid checks and STEP export.</span></div>
+<div class="command"><code>uv run build.py cli-cad</code></div></div>
+</section>
+<footer><span>Find builds in <code>dist/</code>. Use <code>uv run build.py all</code> for all seven.</span>
+<a href="../index.html#run-a-scene">Run your first scene →</a></footer>
 </article>
 </main>
 <script>
@@ -61,16 +129,35 @@ async function platform(browser) {
   if (mac) return;
   if (/\b(x86_64|amd64|Win64|WOW64)\b/i.test(ua) && !/arm|aarch64/i.test(ua)) return system + '-amd64';
 }
-let chosen = false;
-document.getElementById('choices').addEventListener('click', () => { chosen = true; });
+const systems = {
+  'macos-arm64':'macOS on Apple silicon', 'macos-amd64':'macOS on Intel',
+  'windows-amd64':'Windows x64', 'linux-amd64':'Linux x86-64'
+};
 platform(navigator).then(id => {
-  const link = document.getElementById(id);
-  if (!link || chosen) return;
-  link.classList.add('selected');
-  document.getElementById('status').textContent =
-    'Starting your download for ' + link.textContent + '. If it doesn’t start, use the highlighted link.';
-  link.click();
+  if (systems[id]) document.getElementById('platform').prepend('Detected ' + systems[id] + '. ');
 });
+if (navigator.clipboard?.writeText) {
+  for (const line of document.querySelectorAll('.command')) {
+    const command = line.querySelector('code').textContent;
+    const button = document.createElement('button');
+    button.textContent = 'Copy';
+    button.setAttribute('aria-label', 'Copy ' + command);
+    button.addEventListener('click', async () => {
+      try {
+        await navigator.clipboard.writeText(command);
+        button.textContent = 'Copied';
+      } catch {
+        const range = document.createRange();
+        range.selectNodeContents(line.querySelector('code'));
+        getSelection().removeAllRanges();
+        getSelection().addRange(range);
+        button.textContent = 'Selected';
+      }
+      setTimeout(() => { button.textContent = 'Copy'; }, 1800);
+    });
+    line.append(button);
+  }
+}
 </script>
 </body>
 </html>

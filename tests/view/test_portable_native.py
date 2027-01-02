@@ -21,10 +21,11 @@ def builder(monkeypatch):
 def test_build_id_tracks_python_native_and_dependency_changes(tmp_path, builder):
     identify = builder["viewer_build_id"]
     names = ["uv.lock", "scripts/portable.py", "scripts/build_portable.py", "scripts/macos.m",
-             "optomech/kernel.py", "native/physics.h", "native/module.cpp"]
+             "optomech/kernel.py", "native/physics.h", "native/module.cpp", "scripts/desktop/Viewer.cs",
+             "optomech/view/static/inline/viewport.js"]
     for name in names:
         path = tmp_path / name
-        path.parent.mkdir(exist_ok=True)
+        path.parent.mkdir(parents=True, exist_ok=True)
         path.write_text("old")
     before = identify(tmp_path)
     for name in names:
@@ -42,6 +43,7 @@ def test_builder_excludes_unused_modules(monkeypatch, tmp_path, with_cad, builde
     (tmp_path / "build").mkdir()
     monkeypatch.setitem(builder["build"].__globals__, "ROOT", tmp_path)
     monkeypatch.setitem(builder["build"].__globals__, "viewer_build_id", lambda root: "build")
+    monkeypatch.setitem(builder["build"].__globals__, "stage_windows", lambda _: tmp_path)
     if not with_cad:
         monkeypatch.setitem(builder["build"].__globals__, "stage_cad", lambda _: pytest.fail("unexpected CAD setup"))
     builder["build"](with_cad=with_cad)
@@ -104,3 +106,67 @@ def test_menu_app_reuses_live_port_and_recovers_after_exit(tmp_path, monkeypatch
     with macos.instance(path) as fresh:
         assert fresh is not None
         assert not path.read_text()
+
+
+@pytest.mark.parametrize(("frozen", "option", "desktop", "open_browser"), [
+    (True, [], True, True),
+    (True, ["--browser"], False, True),
+    (True, ["--no-browser"], False, False),
+    (False, [], False, True),
+])
+def test_workspace_launch_mode(monkeypatch, tmp_path, frozen, option, desktop, open_browser):
+    from optomech.cli import main
+    from optomech.view import server
+
+    monkeypatch.setattr(sys, "frozen", frozen, raising=False)
+    monkeypatch.setattr(sys, "argv", ["OptoMech", "--port", "0"])
+    calls = []
+    monkeypatch.setattr(server, "serve", lambda scene, **kwargs: calls.append(kwargs))
+    assert main(["gui", "--port", "0", "--workspace", str(tmp_path), *option]) == 0
+    assert calls[0]["desktop"] is desktop
+    assert calls[0]["open_browser"] is open_browser
+
+
+@pytest.mark.parametrize("exit_code", [None, 0, 1])
+def test_desktop_window_lifetime(monkeypatch, exit_code):
+    import threading
+    from unittest.mock import Mock
+
+    from optomech.view import desktop
+
+    address = "http://localhost:1234"
+    server = Mock()
+    done = threading.Event()
+    server.serve_forever.side_effect = lambda: done.wait(5)
+    server.shutdown.side_effect = done.set
+    browser = Mock(side_effect=lambda url: done.set())
+    monkeypatch.setattr(desktop.webbrowser, "open", browser)
+    window = Mock()
+    window.wait.return_value = exit_code
+    monkeypatch.setattr(desktop, "_window", Mock(return_value=window, side_effect=OSError if exit_code is None else None))
+    desktop.run(server, address)
+    server.serve_forever.assert_called_once()
+    if exit_code == 0:
+        server.shutdown.assert_called_once()
+        browser.assert_not_called()
+    else:
+        browser.assert_called_once_with(address)
+        server.shutdown.assert_not_called()
+
+
+@pytest.mark.skipif(sys.platform != "darwin", reason="macOS app lifetime")
+def test_desktop_reopen_and_silent_duplicate(tmp_path, monkeypatch):
+    from unittest.mock import Mock
+
+    from optomech.view import macos
+
+    library = Mock()
+    monkeypatch.setattr(macos, "_library", lambda: library)
+    monkeypatch.setattr(macos.webbrowser, "open_new_tab", lambda url: pytest.fail(url))
+    path = tmp_path / "desktop.port"
+    with macos.instance(path, native=True) as publish:
+        publish(5555)
+        for silent in (True, False):
+            with macos.instance(path, native=True, silent=silent) as duplicate:
+                assert duplicate is None
+    library.reopen_viewer.assert_called_once_with(5555)

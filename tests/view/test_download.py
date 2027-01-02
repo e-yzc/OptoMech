@@ -1,6 +1,7 @@
-"""Select a native launcher without navigating to a real release."""
+"""The download page offers published files and independently buildable editions."""
 
 import re
+import runpy
 import shutil
 import subprocess
 from pathlib import Path
@@ -10,14 +11,21 @@ import pytest
 PAGE = Path(__file__).resolve().parents[2] / "docs/site/download.html"
 
 
+def test_download_targets_and_links():
+    html = PAGE.read_text(encoding="utf-8")
+    targets = runpy.run_path(str(PAGE.parents[2] / "build.py"))["TARGETS"]
+    assert sorted(re.findall(r'<code>uv run build.py ([a-z-]+)</code>', html)) == sorted([*targets, "all"])
+    assert 'href="https://github.com/e-yzc/OptoMech/releases/download/v0.1.0/OptoMech.html"' in html
+    assert "/releases/download/viewer/" not in html
+    assert ".click()" not in html
+    for name in ("optic.svg", "style.css", "beam_expander.svg"):
+        assert f'"../{name}"' in html
+
+
 @pytest.mark.skipif(not shutil.which("node"), reason="Node.js needed for the browser platform selector")
 def test_download_selector():
     html = PAGE.read_text(encoding="utf-8")
-    for system, extension in [("macos-arm64", "zip"), ("macos-amd64", "zip"),
-                              ("windows-amd64", "exe"), ("linux-amd64", "tar.gz")]:
-        url = f"https://github.com/e-yzc/OptoMech/releases/download/viewer/OptoMech-{system}.{extension}"
-        assert f'id="{system}" href="{url}"' in html
-    selector = re.search(r"<script>(.*?)</script>", html, re.S)[1].split("let chosen")[0]
+    selector = re.search(r"<script>(.*?)</script>", html, re.S)[1].split("const systems")[0]
     checks = """
 import assert from 'node:assert/strict';
 const select = (os, cpu, ua='', bits='64') => platform({
