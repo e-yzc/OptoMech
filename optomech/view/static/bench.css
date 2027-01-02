@@ -81,11 +81,10 @@ html, body { margin: 0; height: 100%; background: var(--bg); color: var(--text);
 .pin.resolved { background: var(--highlight,#6c7380); color: var(--ink,#e6e9ee); }
 .pin.orphan { background: var(--bad); }
 .pin.sel { outline: 2px solid var(--sel); }
-#hint { position: absolute; left: 12px; bottom: 10px; color: var(--muted); font-size: 11px; pointer-events: none; }
+#hint, #modehint { position: absolute; left: 12px; bottom: 10px; color: var(--muted); font-size: 11px; pointer-events: none; }
 #scalebar { position: absolute; right: 12px; bottom: 28px; color: var(--muted); font-size: 11px; text-align: center; pointer-events: none; }
 #scalebar div { height: 6px; border: 1px solid var(--muted); border-top: 0; margin-bottom: 2px; }
-#modehint { position: absolute; left: 50%; bottom: 44px; transform: translateX(-50%); background: var(--highlight,#24405a); color: var(--ink,#fff);
-            padding: 4px 10px; border-radius: 4px; font-size: 12px; display: none; }
+#modehint { color:var(--text); max-width:calc(100% - 24px); white-space:nowrap; overflow:hidden; text-overflow:ellipsis; }
 #tab-analysis { line-height:1.45; }
 #tab-analysis .row { justify-content:space-between; }
 #powerFilters { display:grid; grid-template-columns:1fr 1fr; gap:8px; margin:12px 0; }

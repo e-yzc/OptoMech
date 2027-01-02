@@ -274,9 +274,10 @@ function measurePick(hit, snap = snapping, fixed = false) {
     anchor = surfaceAnchor(p,lastData,previewPosition,drafts,proposal || draftRays?.hardware) || anchor;
   }
   pending.push(anchor);
-  if (pending.length < pointCount[mode]) return drawMeasures();
+  if (pending.length < pointCount[mode]) { updateModeHint(); return drawMeasures(); }
   const anchors = pending;
   pending = [];
+  updateModeHint();
   rulers.add(mode,anchors);
 }
 function reading({id,kind,anchors}) {
@@ -363,9 +364,9 @@ function drawMeasures() {
   }
 }
 $('showMeasures').addEventListener('click',e => e.stopPropagation());
-$('clearListed').onclick = () => $('clearMeas').click();
-$('clearMeas').onclick = () => {
+$('clearListed').onclick = () => {
   down = null;
   pending = [];
+  updateModeHint();
   rulers.clear();
 };
