@@ -6,7 +6,7 @@ A mirror rotation of 0.1° turns the reflected beam by 0.2°. At either camera w
 
 ## Which way does each spot move?
 
-From the [OptoMech directory](index.html#run-a-scene), trace the original layout and make a working copy.
+From the [OptoMech directory](index.md#run-a-scene), trace the original layout and make a working copy.
 
 ```sh
 uv run optomech trace examples/beam_expander.yaml
@@ -30,4 +30,4 @@ The transmitted beam travels straight through the cube. The other beam undergoes
 
 The tiny initial offset is worth checking before you adjust anything else. Repeat both traces with `--rays 3000`. As the sampling gets finer, the initial centroids approach zero while the change stays close to 0.698 mm.
 
-You can use the same scene to [compare the parts list with the STEP assembly](cad_bom.html).
+You can use the same scene to [compare the parts list with the STEP assembly](cad_bom.md).

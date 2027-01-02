@@ -32,9 +32,29 @@ SCENES = {
     "cad_bom": Path("beam_expander.yaml"),
     "confocal_spectrometer": Path("showcase/confocal_spectrometer.yaml"),
 }
-EXPERIMENTS = tuple(SCENES)
+TRIPLET = Path("showcase/cooke_triplet.yaml")
+DOWNLOADS = {**SCENES, "triplet": TRIPLET}
+EXPERIMENTS = tuple(DOWNLOADS)
+SECTIONS = {
+    "Guide": ("index",),
+    "Bench Builder": ("bench", "bench_analysis", "bench_optimize"),
+    "Lens Design": ("lens", "lens_analysis", "lens_optimize"),
+    "CLI and Python": ("workflows", "python", "sequential", "agents"),
+    "Experiments": EXPERIMENTS,
+    "Reference": ("validation",),
+}
 LABELS = {
     "index": "Getting started",
+    "bench": "Layout and hardware",
+    "bench_analysis": "Beam measurements",
+    "bench_optimize": "Alignment and tolerances",
+    "lens": "Prescription editor",
+    "lens_analysis": "Image analysis",
+    "lens_optimize": "Lens optimization",
+    "workflows": "Bench commands",
+    "python": "Bench API",
+    "sequential": "Sequential lenses",
+    "triplet": "Cooke triplet",
     "agents": "Working with agents",
     "clipped_beam": "Beam clipping",
     "beam_expander": "Mirror tilt",
@@ -45,6 +65,16 @@ LABELS = {
     "validation": "Numerical validation",
 }
 DESCRIPTIONS = {
+    "bench": "Place components, align beams and fit mounts on an optical table in Bench Builder.",
+    "bench_analysis": "Read detector power and beam profiles, add monitors and measure distances on a 3D bench.",
+    "bench_optimize": "Focus a camera, set travel limits and check alignment sensitivity to assembly errors.",
+    "lens": "Enter a singlet in Lens Design and set the pupil, wavelengths, fields and apertures.",
+    "lens_analysis": "Check rays, compare focus planes and inspect diffraction in Lens Design.",
+    "lens_optimize": "Set variables, bounds and merit operands, then test temperature and manufacturing errors.",
+    "workflows": "Trace, align and check an optical bench with the OptoMech command line.",
+    "python": "Reuse a prepared bench in Python and compare placements, acceptance rules and temperatures.",
+    "sequential": "Trace and optimize ordered lenses with the command line and Python API.",
+    "triplet": "Compare the paraxial focus of a Cooke triplet with the best image plane for nine ray bundles.",
     "index": (
         "Open-source, AI-native optical system design, simulation and optimization with OptoMech. "
         "Trace beams in 3D, optimize alignment and check optomechanical clearances."
@@ -95,13 +125,14 @@ FIGURES = {
 def contents(current):
     def link(name):
         active = ' aria-current="page"' if name == current else ""
-        number = f"<span>{EXPERIMENTS.index(name) + 1:02d}</span>" if name in SCENES else ""
+        number = f"<span>{EXPERIMENTS.index(name) + 1:02d}</span>" if name in EXPERIMENTS else ""
         return f'<a href="{name}.html"{active}>{number}{LABELS[name]}</a>'
 
-    return f"""<nav aria-label="Documentation">
-<h2>Guide</h2>{link("index")}{link("agents")}
-<h2>Experiments</h2>{"".join(link(name) for name in SCENES)}
-<h2>Reference</h2>{link("validation")}
+    groups = "".join(
+        f"<h2>{heading}</h2>" + "".join(link(name) for name in names)
+        for heading, names in SECTIONS.items()
+    )
+    return f"""<nav aria-label="Documentation">{groups}
 <a href="{REPO}/blob/main/optomech/scene/SCENE.md">Scene format ↗</a>
 <a href="{REPO}/blob/main/docs/commands.md">CLI reference ↗</a>
 <a href="{REPO}/blob/main/docs/known-limits.md">Model limits ↗</a>
@@ -126,13 +157,17 @@ def diagram(name):
 def trace(source, directory):
     scene = source.name
     copyfile(ROOT / "examples" / source, directory / scene)
+    args = ["sequential", scene] if source == TRIPLET else ["trace", scene, "--png", source.stem + ".png"]
     result = subprocess.check_output(
-        ["uv", "run", "--project", str(ROOT), "--locked", "optomech", "trace", scene, "--png", source.stem + ".png"],
+        ["uv", "run", "--project", str(ROOT), "--locked", "optomech", *args],
         cwd=directory,
         env={key: val for key, val in os.environ.items() if key != "VIRTUAL_ENV"},
     )
     report = json.loads(result)
-    if not report["detectors"]:
+    if source == TRIPLET:
+        if len(report["fields"]) != 3 or report["stop_surface"] != 4:
+            raise ValueError(f"Unexpected prescription in {scene}")
+    elif not report["detectors"]:
         raise ValueError(f"{scene} has no detector readings")
 
 
@@ -167,23 +202,32 @@ def render(source, directory):
                 "href",
                 f"{REPO}/{kind}/main/{target.relative_to(ROOT)}" + (f"#{href.fragment}" if href.fragment else ""),
             )
+    else:
+        for link in article.iter("a"):
+            href = urlsplit(link.get("href", ""))
+            if not href.scheme and href.path.endswith(".md"):
+                link.set("href", href._replace(path=Path(href.path).with_suffix(".html").name).geturl())
     name = source.stem
     section = LABELS[name]
     verification = ""
     download = ""
-    if name in SCENES:
+    if name in EXPERIMENTS:
         section = f"Experiment {EXPERIMENTS.index(name) + 1:02d}"
-        filename = SCENES[name].name
+        filename = DOWNLOADS[name].name
         download = f"""<a href="{filename}" download="{filename}" title="{filename}">
 <svg width="16" height="16" viewBox="0 0 16 16" aria-hidden="true" fill="none"
 stroke="currentColor" stroke-width="1.5"><path d="M8 1v9m-4-4 4 4 4-4M2 10v4h12v-4"/></svg>Download YAML</a>"""
-        article.insert(2, diagram(name))
+        if name in SCENES:
+            article.insert(2, diagram(name))
     elif name == "index":
         verification = '<meta name="google-site-verification" content="6rvDYBJuP4zRvFrD0nfpLnHlzhnnv-oigxqsnyZKy0A"/>'
-        image = article.find("p[img]")
-        if image is not None:
-            article.remove(image)
-            article.insert(2, diagram("beam_expander"))
+    headings = article.findall("h2")
+    if len(headings) >= 4 and name not in EXPERIMENTS and name != "index":
+        links = ET.Element("ul", {"class": "topics", "aria-label": "On this page"})
+        for heading in headings:
+            item = ET.SubElement(links, "li")
+            ET.SubElement(item, "a", href="#" + heading.attrib["id"]).text = "".join(heading.itertext())
+        article.insert(list(article).index(headings[0]), links)
     for table in article.findall("table"):
         container = ET.Element("div", {"class": "table-scroll"})
         article.insert(list(article).index(table), container)
@@ -227,9 +271,9 @@ def build(directory):
         archive.write(ROOT / "LICENSE", "optomech/LICENSE")
     for name in SCENES:
         copyfile(CONTENT / "figures" / f"{name}.svg", directory / f"{name}.svg")
-    for scene in dict.fromkeys(SCENES.values()):
+    for scene in dict.fromkeys(DOWNLOADS.values()):
         trace(scene, directory)
-    sources = [CONTENT / f"{name}.md" for name in ("index", "agents", *SCENES)]
+    sources = [CONTENT / f"{name}.md" for name in LABELS if name != "validation"]
     pages = dict(render(source, directory) for source in [*sources, ROOT / "docs/validation.md"])
     sitemap = ET.Element("urlset", xmlns="http://www.sitemaps.org/schemas/sitemap/0.9")
     for page, tree in pages.items():

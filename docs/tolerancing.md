@@ -1,5 +1,7 @@
 # Bench and sequential tolerancing
 
+**Beta**. Start with the [Bench Builder sensitivity exercise](site/bench_optimize.md#test-detector-placement-beta) or [manufacturing errors in Lens Design](site/lens_optimize.md#test-manufacturing-errors-beta).
+
 For a joint search over process grades, material prices and optical geometry, see [manufacturing yield and cost](thermal.md#manufacturing-yield-and-cost-in-the-design-objective).
 
 To optimize an installed prescription before assessing yield, see [co-design across temperatures](thermal.md#co-design-across-temperatures).

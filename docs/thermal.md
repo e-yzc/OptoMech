@@ -1,5 +1,7 @@
 # Thermal analysis and tolerancing
 
+**Beta**. Follow the [Python temperature study](site/python.md#test-the-same-build-at-two-temperatures-beta) or [compare temperatures in Lens Design](site/lens_optimize.md#compare-temperatures-beta).
+
 Use `thermal` to trace a nominal assembly at a set of uniform temperatures. Use
 `tolerance` on the same file to test manufactured assemblies at those temperatures.
 Both commands use the native scalar geometric tracer. Temperatures are absolute kelvin,

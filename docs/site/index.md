@@ -1,43 +1,50 @@
-# Optical system design and simulation with OptoMech
+# OptoMech wiki
 
-Suppose you put a beamsplitter after a beam expander so you can monitor the beam on two cameras. You turn the last mirror a little to centre the spot on one camera. Which way does the spot move on the other?
-
-![A two-lens beam expander followed by a fold mirror, beamsplitter and two cameras](figures/beam_expander.svg)
-
-You can work this one out on paper. It's also a useful first experiment in OptoMech because you can follow each reflection in the drawing, then read off the displacement in each camera's own coordinates.
+To move a mirror and watch a spot cross a camera, open [Bench Builder](bench.md). To change the curvature of a lens and compare image quality across the field, open [Lens Design](lens.md).
 
 ## Run a scene
 
-OptoMech is open-source, AI-native software for optical system design, simulation and optimization.
-You can use the Python API, the command line or an [AI agent connected to the MCP server](agents.html).
-All three can trace the same YAML scene, including the light sources, optics and mounting hardware.
-
-The example above comes with the repository. With Git, [uv](https://docs.astral.sh/uv/) and a [C++17 compiler](https://github.com/e-yzc/OptoMech/blob/main/docs/native-backend.md) installed, run
+With Git, [uv](https://docs.astral.sh/uv/) and a [C++17 compiler](https://github.com/e-yzc/OptoMech/blob/main/docs/native-backend.md) installed, run these commands in a terminal.
 
 ```sh
 git clone https://github.com/e-yzc/OptoMech.git
 cd OptoMech
 uv sync --locked
-uv run optomech view examples/beam_expander.yaml
+uv run optomech gui --workspace examples/showcase
 ```
 
-Open [the viewer](http://localhost:8765) and switch to **Schematic**. Follow the beam from the two lenses to the fold mirror M1. Switch to **Iso** and turn on **Component labels** in **Layers** to identify the parts on the breadboard.
+The workspace opens in your browser. On **Home**, open either file below. This command opens the example directory directly, so make a copy before saving changes. For your own designs, run `uv run optomech gui` to use your saved home directory (initially `~/OptoMech`).
 
-Select M1 and open **Properties**. In **Analysis**, scroll to **Detector measurements**. You can now watch both camera centroids while you change the mirror's yaw.
+### Bench Builder
 
-<figure>
-<a href="../../examples/showcase/images/beam_expander_3d.png"><img src="../../examples/showcase/images/beam_expander_3d.png" alt="Beam expander in Iso view with the mirror properties and both camera readings below the bench" /></a>
-<figcaption><span>M1 at 135° yaw, before the tilt</span><a href="../../examples/showcase/images/beam_expander_3d.png">Full-size screenshot ↗</a></figcaption>
-</figure>
+Open `confocal_spectrometer.yaml`. In **3D**, follow the green beam to the sample. Select **spectrum** in **Beam Profile** to see the five lines. The [confocal experiment](confocal_spectrometer.md) shows how to predict their spacing from the grating angle.
 
-Stop the viewer with Ctrl+C when you're done. The [mirror tilt experiment](beam_expander.html) uses a copy of the file so you can compare the two alignments.
+- [Place optics and supports](bench.md), switch views and measure distances.
+- [Read detector results](bench_analysis.md) and check what blocks a beam.
+- [Optimize alignment](bench_optimize.md) and test sensitivity to assembly errors.
 
-## Other experiments
+### Lens Design
 
-- [Clipping by a mount and a post](clipped_beam.html). The mirror clears the beam by several centimetres. Its post intercepts more than a quarter of the light.
-- [Coupling two single-mode fibres](fiber_to_fiber.html). Almost all the light reaches the second fibre, but less than half enters the guided mode.
-- [Aligning a Michelson interferometer](michelson.html). Find the dark fringe and see why counting the rays at the camera gives the same answer before and after alignment.
-- [A parts list and STEP assembly](cad_bom.html). The two-camera bench above has 31 catalog items. Why does the CAD assembly contain 35 bodies?
-- [A confocal spectrometer](confocal_spectrometer.html). Predict where five emission lines land on the sensor and check the spacing against the grating equation.
+Open `cooke_triplet.yaml`. In **Analysis → Spots**, compare the three rows at 650 nm. In the [Cooke triplet experiment](triplet.md) you can check how far the best image plane lies from the paraxial focus.
 
-To model your own setup, start with the closest example and edit the [scene file](https://github.com/e-yzc/OptoMech/blob/main/optomech/scene/SCENE.md). You can also run the same calculation from [Python](https://github.com/e-yzc/OptoMech/blob/main/docs/commands.md#lightweight-installation-and-python) or [ask an agent to run it](agents.html). The [validation examples](validation.html) show which predictions you can check independently.
+- [Enter a prescription](lens.md) and set fields, wavelengths and apertures.
+- [Compare focus and diffraction](lens_analysis.md) and inspect individual rays.
+- [Optimize a lens](lens_optimize.md) and check tolerances. Thermal analysis and tolerancing are in beta.
+
+Switch editors in the top bar to return to your last design of each kind. Each tab keeps its own view, edits and undo history. The two file formats describe different systems. Switching tabs leaves each file in its original format.
+
+## Choose an installation
+
+The checkout uses Python 3.12 or newer and includes CAD by default. In the articles, replace `optomech` with `uv run optomech` when running from source. Commands that use `examples/` assume the repository root.
+
+- **Desktop**. Open the OptoMech launcher and keep it for future launches. The [launcher guide](https://github.com/e-yzc/OptoMech/blob/main/docs/native-launcher.md) covers installation and updates.
+- **Offline HTML**. Open `OptoMech.html` in a browser. **Save** uses browser storage. Use **Export YAML** before moving the file or clearing data, then **Import YAML** to reopen the design. Hardware checks use approximate shapes. Use the desktop edition for solid checks.
+- **Standalone CLI**. Extract the [package](https://github.com/e-yzc/OptoMech/blob/main/docs/native-backend.md#complete-standalone-cli) and keep its directory together. Run `bin/optomech` (`bin/optomech.exe` on Windows) or add the bin directory to your path. Use Tools for the editor, MCP, PNG, diffraction and surface prescriptions, or CAD for solid checks and STEP as well.
+
+## Work from a script
+
+Use the [bench CLI](workflows.md) to find missing light and check hardware. For a series of placements, [prepare the scene once in Python](python.md). For ordered lenses, [trace and refocus a prescription](sequential.md). An [agent with MCP](agents.md) can search the catalog and run a trace from the same bench file.
+
+## Check a prediction
+
+Try a [mirror tilt](beam_expander.md), identify a [clipping post](clipped_beam.md), maximize [fibre coupling](fiber_to_fiber.md), or find a [dark fringe](michelson.md). The [CAD experiment](cad_bom.md) accounts for each body in a STEP assembly. See [numerical validation](../validation.md) for comparisons with hand calculations and independent traces.

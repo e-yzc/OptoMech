@@ -4,7 +4,7 @@ The beam runs 75 mm above the breadboard. The centre of the mirror is at 130 mm.
 
 We can estimate the loss at the lens first. The source illuminates a uniform disc 26 mm across. The retaining ring of the LMR1/M mount leaves a 22.9 mm opening. From the ratio of the two areas, we'd expect the ring to block **1 − (22.9 / 26)² ≈ 22.4%** of the launched power.
 
-From the [repository root](index.html#run-a-scene), run the example with its original 600 rays and then with 3,000.
+From the [repository root](index.md#run-a-scene), run the example with its original 600 rays and then with 3,000.
 
 ```sh
 uv run optomech trace examples/clipped_beam.yaml

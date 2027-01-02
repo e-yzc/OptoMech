@@ -1,14 +1,14 @@
 # From a parts list to a STEP assembly
 
-The [two-camera beam expander](beam_expander.html) has 31 parts on its bill of materials. Open the STEP assembly in a CAD viewer and you'll find 35 bodies. To account for the difference, start with the camera in the reflected arm.
+The [two-camera beam expander](beam_expander.md) has 31 parts on its bill of materials. Open the STEP assembly in a CAD viewer and you'll find 35 bodies. To account for the difference, start with the camera in the reflected arm.
 
 ## One camera, two bodies
 
-Save [beam_expander.yaml](beam_expander.yaml) in an empty directory. With [uv](https://docs.astral.sh/uv/) installed, run these commands there. The CAD extra supplies the solid modeller. The first run downloads it.
+Use the [checkout](index.md#run-a-scene) with its default CAD dependencies. Run these commands from the repository root.
 
 ```sh
-uvx --python 3.12 --from "optomech[cad]==0.1.0" optomech bom beam_expander.yaml > parts.json
-uvx --python 3.12 --from "optomech[cad]==0.1.0" optomech step beam_expander.yaml --no-vendor --no-holes -o bench.step > step.json
+uv run optomech bom examples/beam_expander.yaml > parts.json
+uv run optomech step examples/beam_expander.yaml --no-vendor --no-holes -o bench.step > step.json
 ```
 
 Find `CS165MU/M` in `parts.json`. Its `quantity` is two and `used_by` lists both cameras. Now search the `bodies` array in `step.json` for `cam_reflected`. Two entries carry the same camera part number.
@@ -21,7 +21,7 @@ The drawing cuts away the housing and holder to show the thread adapter and the 
 ## Check the height against the trace
 
 ```sh
-uvx --python 3.12 --from "optomech[cad]==0.1.0" optomech trace beam_expander.yaml > trace.json
+uv run optomech trace examples/beam_expander.yaml --cad > trace.json
 ```
 
 The sensor centre is 23.62 mm above the bottom of the camera. To put it on the 75 mm beam axis, the top of the post must be **75 − 23.62 = 51.38 mm** above the breadboard. The 10 mm base and 30 mm holder leave 11.38 mm of post exposed. Of the 30 mm post, **18.62 mm** should sit inside the holder.

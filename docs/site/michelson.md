@@ -6,7 +6,7 @@ The cube splits a 633 nm beam into two arms, each 100 mm long. The returns add c
 
 ## Let the optimizer find the minimum
 
-The scene lets M1 move up to 300 nm either way along x. Its target is zero power at the camera port. From the [repository root](index.html#run-a-scene), run the following commands. Use a fresh output filename if you already have a `dark.yaml` you want to keep.
+The scene lets M1 move up to 300 nm either way along x. Its target is zero power at the camera port. From the [repository root](index.md#run-a-scene), run the following commands. Use a fresh output filename if you already have a `dark.yaml` you want to keep.
 
 ```sh
 uv run optomech trace examples/michelson.yaml

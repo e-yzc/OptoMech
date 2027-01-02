@@ -4,7 +4,7 @@ About 98% of the launched power reaches the face of the second fibre in this set
 
 An AL1225-B asphere collimates the light from the first 780HP fibre. A second, identical lens focuses it onto the receiving fibre. In the scene, the receiving end has two quite different diameters. The ferrule is 2.5 mm across. The mode field diameter is just 5 µm.
 
-Run the first trace from the [repository root](index.html#run-a-scene).
+Run the first trace from the [repository root](index.md#run-a-scene).
 
 ```sh
 uv run optomech trace examples/fiber_to_fiber.yaml

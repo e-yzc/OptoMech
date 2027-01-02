@@ -1,5 +1,7 @@
 # Commands
 
+For worked examples see the [bench CLI](site/workflows.md), [bench Python API](site/python.md) and [sequential lens workflows](site/sequential.md).
+
 Start with the [optical CLI](native-backend.md#complete-standalone-cli). Add its `bin`
 directory to your PATH. Use the same command with the Tools or CAD package for additional capabilities.
 
@@ -1341,7 +1343,7 @@ includes a scene you can trace without a checkout. For `trace_scene`, pass the Y
 | Installed wheel | Full path to the environment's `optomech` executable | `["mcp"]` |
 | Git checkout | `uv` | `["run", "--directory", "/absolute/path/to/OptoMech", "optomech", "mcp"]` |
 
-The base package checks collisions with simplified shapes. For solid geometry and STEP export,
+Request `collisions="primitives"` for approximate overlap checks. For solid geometry and STEP export,
 install the `cad` extra. With `uvx`, use `"optomech[cad]==0.1.0"` after `--from`.
 To trace with vendor geometry, [cache the STEP files](#fetch) for your
 scene and pass `vendor_bodies=True`.
