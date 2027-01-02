@@ -1,8 +1,8 @@
 # Native launcher
 
 The [download page](site/download.html) offers the published HTML editor and
-individual source builds. Run `uv run build.py desktop` for the full desktop
-app or `uv run build.py desktop-lite` for the optics-only app. These packages
+individual source builds. Run `uv run build_dist.py desktop` for the full desktop
+app or `uv run build_dist.py desktop-lite` for the optics-only app. These packages
 run directly. On Windows the builder needs the .NET SDK and .NET Framework 4.8
 targeting pack.
 

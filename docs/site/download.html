@@ -80,30 +80,30 @@ cd OptoMech</code></pre>
 <h2>Desktop</h2>
 <p class="note" id="platform">Build on the target platform. The app opens in its own window. Use <code>--browser</code> to open it in your browser.</p>
 <div class="row"><div><strong>Desktop with CAD</strong><span>Both editors, solid collision checks and STEP export.</span></div>
-<div class="command"><code>uv run build.py desktop</code></div></div>
+<div class="command"><code>uv run build_dist.py desktop</code></div></div>
 <div class="row"><div><strong>Desktop Lite</strong><span>Both editors with approximate hardware checks.</span></div>
-<div class="command"><code>uv run build.py desktop-lite</code></div></div>
+<div class="command"><code>uv run build_dist.py desktop-lite</code></div></div>
 <p class="note">Windows builds need the .NET SDK and .NET Framework 4.8 targeting pack. Linux uses GTK 3, WebKitGTK 4.1 and system Python with PyGObject for the desktop window.</p>
 </section>
 <section id="browser">
 <h2>Offline HTML</h2>
 <p class="note">Activate the <a href="https://emscripten.org/docs/getting_started/downloads.html">Emscripten SDK</a> before building. Open either file directly in a browser with WebGL 2.</p>
 <div class="row"><div><strong>Browser workspace</strong><span>Edit benches and lens prescriptions in OptoMech.html.</span></div>
-<div class="command"><code>uv run build.py html</code></div></div>
+<div class="command"><code>uv run build_dist.py html</code></div></div>
 <div class="row"><div><strong>Optical inspector</strong><span>Inspect YAML and trace rays in OptoMech-Optics.html.</span></div>
-<div class="command"><code>uv run build.py html-lite</code></div></div>
+<div class="command"><code>uv run build_dist.py html-lite</code></div></div>
 </section>
 <section id="cli">
 <h2>Command line</h2>
 <p class="note">Build on the target platform. Extract the archive and keep the OptoMech folder together.</p>
 <div class="row"><div><strong>CLI</strong><span>Trace and optimize from the terminal without Python.</span></div>
-<div class="command"><code>uv run build.py cli</code></div></div>
+<div class="command"><code>uv run build_dist.py cli</code></div></div>
 <div class="row"><div><strong>CLI with tools</strong><span>Add the browser editor, MCP, PNG output and diffraction.</span></div>
-<div class="command"><code>uv run build.py cli-tools</code></div></div>
+<div class="command"><code>uv run build_dist.py cli-tools</code></div></div>
 <div class="row"><div><strong>CLI with CAD</strong><span>Include all tools, solid checks and STEP export.</span></div>
-<div class="command"><code>uv run build.py cli-cad</code></div></div>
+<div class="command"><code>uv run build_dist.py cli-cad</code></div></div>
 </section>
-<footer><span>Find builds in <code>dist/</code>. Use <code>uv run build.py all</code> for all seven.</span>
+<footer><span>Find builds in <code>dist/</code>. Use <code>uv run build_dist.py all</code> for all seven.</span>
 <a href="../index.html#run-a-scene">Run your first scene →</a></footer>
 </article>
 </main>

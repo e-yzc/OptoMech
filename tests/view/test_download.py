@@ -13,8 +13,8 @@ PAGE = Path(__file__).resolve().parents[2] / "docs/site/download.html"
 
 def test_download_targets_and_links():
     html = PAGE.read_text(encoding="utf-8")
-    targets = runpy.run_path(str(PAGE.parents[2] / "build.py"))["TARGETS"]
-    assert sorted(re.findall(r'<code>uv run build.py ([a-z-]+)</code>', html)) == sorted([*targets, "all"])
+    targets = runpy.run_path(str(PAGE.parents[2] / "build_dist.py"))["TARGETS"]
+    assert sorted(re.findall(r'<code>uv run build_dist.py ([a-z-]+)</code>', html)) == sorted([*targets, "all"])
     assert 'href="https://github.com/e-yzc/OptoMech/releases/download/v0.1.0/OptoMech.html"' in html
     assert "/releases/download/viewer/" not in html
     assert ".click()" not in html

@@ -2,12 +2,13 @@
 
 import runpy
 import subprocess
+from importlib.machinery import PathFinder
 from pathlib import Path
 
 import pytest
 
 ROOT = Path(__file__).resolve().parents[1]
-BUILD = runpy.run_path(str(ROOT / "build.py"))
+BUILD = runpy.run_path(str(ROOT / "build_dist.py"))
 TARGETS = {
     "desktop": ("scripts/build_portable.py",),
     "desktop-lite": ("scripts/build_portable.py", "--without-cad"),
@@ -17,6 +18,12 @@ TARGETS = {
     "cli-tools": ("scripts/build_cli.py", "--with-tools"),
     "cli-cad": ("scripts/build_cli.py", "--with-cad"),
 }
+
+
+def test_checkout_does_not_shadow_wheel_frontend():
+    # cibuildwheel runs python -m build with the checkout first on sys.path.
+    spec = PathFinder.find_spec("build", [str(ROOT)])
+    assert spec is None or spec.loader is None  # An ignored build/ directory is fine.
 
 
 @pytest.mark.parametrize("target", [*TARGETS, "all"])

@@ -14,19 +14,19 @@ From the repository root, run one command for the edition you want.
 
 | Edition | Command | Output |
 | --- | --- | --- |
-| Desktop with CAD | `uv run build.py desktop` | `dist/` |
-| Desktop without CAD | `uv run build.py desktop-lite` | `dist/optics/` |
-| Offline editor | `uv run build.py html` | `dist/OptoMech.html` |
-| Offline optical inspector | `uv run build.py html-lite` | `dist/OptoMech-Optics.html` |
-| Standalone CLI | `uv run build.py cli` | `dist/cli/` |
-| CLI with editor, MCP and diffraction | `uv run build.py cli-tools` | `dist/cli-tools/` |
-| CLI with tools and CAD | `uv run build.py cli-cad` | `dist/cli-cad/` |
+| Desktop with CAD | `uv run build_dist.py desktop` | `dist/` |
+| Desktop without CAD | `uv run build_dist.py desktop-lite` | `dist/optics/` |
+| Offline editor | `uv run build_dist.py html` | `dist/OptoMech.html` |
+| Offline optical inspector | `uv run build_dist.py html-lite` | `dist/OptoMech-Optics.html` |
+| Standalone CLI | `uv run build_dist.py cli` | `dist/cli/` |
+| CLI with editor, MCP and diffraction | `uv run build_dist.py cli-tools` | `dist/cli-tools/` |
+| CLI with tools and CAD | `uv run build_dist.py cli-cad` | `dist/cli-cad/` |
 
 Build native editions on the target OS and CPU. Windows desktop builds also need the .NET SDK
 and .NET Framework 4.8 targeting pack. For HTML builds, activate the
 [Emscripten SDK](https://emscripten.org/docs/getting_started/downloads.html) (tested with 5.0.3).
-The first build needs network access for dependencies. Use `uv run build.py all --dry-run` to
-preview the commands or `uv run build.py all` to build all seven locally. Neither publishes releases.
+The first build needs network access for dependencies. Use `uv run build_dist.py all --dry-run` to
+preview the commands or `uv run build_dist.py all` to build all seven locally. Neither publishes releases.
 
 ## Bench Builder
 

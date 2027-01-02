@@ -30,7 +30,7 @@ TARGETS = {
 
 def main(argv=None):
     parser = argparse.ArgumentParser(
-        description=__doc__, prog="uv run build.py", formatter_class=argparse.RawDescriptionHelpFormatter,
+        description=__doc__, prog="uv run build_dist.py", formatter_class=argparse.RawDescriptionHelpFormatter,
         epilog="\n".join(f"  {name:14} {description}" for name, (description, _) in TARGETS.items())
         + "\n\nNative packages target this computer. Activate Emscripten for HTML builds. Outputs go to dist/.",
     )
